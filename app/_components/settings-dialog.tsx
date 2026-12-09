@@ -69,7 +69,7 @@ type View =
 const CLOSE_WITH_KEY =
   "Close without storing your recovery key? ICEPik can't show it again.";
 
-type Props = {
+export type SettingsProps = {
   supabase: Client;
   user: User | null;
   profile: ProfileTotals | null;
@@ -85,13 +85,25 @@ type Props = {
   // Sets what closing Settings (Close, Escape, a click outside) must ask
   // first, or null to close at once.
   onCloseGuard: (question: string | null) => void;
+  // Opens the setup (setup-screen.tsx) in place of Settings.
+  onOpenSetup?: () => void;
+  // Inside the setup's Account step: Settings starts at Log in or Save
+  // account, and has no main view. Where it would go back to the main view
+  // or close, it calls onExit instead: done is false for Back from the first
+  // view (back to the setup's choices), true once the account step is over.
+  start?: "save" | "login";
+  onExit?: (done: boolean) => void;
 };
+type Props = SettingsProps;
 
 export const PLACE_LABEL: Record<PlaceName, string> = { home: "Home", work: "Work" };
 
-export function SettingsDialog(props: Props) {
+export function SettingsDialog(outerProps: Props) {
+  const { start, onExit } = outerProps;
+  // In the setup, "close Settings" means the account step is over.
+  const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
   const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard } = props;
-  const [view, setView] = useState<View>("main");
+  const [view, setView] = useState<View>(start ?? "main");
   // The recovery key on screen, if any. React state only: it's gone when
   // its screen or Settings closes.
   const [shownKey, setShownKey] = useState<ShownKey | null>(null);
@@ -125,9 +137,11 @@ export function SettingsDialog(props: Props) {
   // Each view starts at the top. Its heading takes focus, so keyboard users
   // carry on from the top and screen readers read it; Back returns focus to
   // the button that opened the view, so keyboard users keep their place.
-  const opener = useRef<View>("main");
+  const opener = useRef<View>(start ?? "main");
   const focusNext = useRef<string | null>(null);
   const go = (next: View, focus: string | null = null) => {
+    // The setup has no main view: going there ends the account step.
+    if (next === "main" && onExit) return onExit(true);
     focusNext.current = focus;
     setView(next);
   };
@@ -135,7 +149,11 @@ export function SettingsDialog(props: Props) {
     opener.current = next;
     go(next);
   };
-  const back = () => go("main", `[data-opens="${opener.current}"]`);
+  const back = () => {
+    // In the setup, Back from the first view returns to its choices.
+    if (onExit) return onExit(view !== start);
+    go("main", `[data-opens="${opener.current}"]`);
+  };
   const showKey = (shown: ShownKey) => {
     setShownKey(shown);
     go("key");
@@ -271,6 +289,7 @@ function MainView({
   onShowPlace,
   hasKey,
   onOpen,
+  onOpenSetup,
 }: Props & { hasKey: boolean | null; onOpen: (view: View) => void }) {
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
@@ -530,6 +549,22 @@ function MainView({
           </button>
         </div>
       </section>
+
+      {/* Last, so nothing above it moves. */}
+      {onOpenSetup ? (
+        <section className="settings-section" aria-labelledby="setup-entry-title">
+          <h3 id="setup-entry-title">Setup</h3>
+          <p className="detail-hint">
+            Go through your account, location, saved places{demo ? "" : " and alerts"} again, one step
+            at a time.
+          </p>
+          <div className="button-row">
+            <button type="button" className="secondary-button" onClick={onOpenSetup}>
+              Open setup
+            </button>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

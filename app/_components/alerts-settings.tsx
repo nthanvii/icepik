@@ -7,6 +7,7 @@ import {
   enableAlerts,
   prepareAlerts,
   releaseAlerts,
+  showTestAlert,
   updateAlertSettings,
   useAlertSettings,
   type AlertResult,
@@ -34,6 +35,9 @@ type Row = { id: string; label: string; set: boolean };
 // lib/alerts/strings.ts. Opening it registers the service worker (so the
 // tap that turns alerts on can subscribe at once); leaving it with alerts
 // off removes the worker again.
+//
+// In the setup's Alerts step (setup-screen.tsx, no onBack): the step has its
+// own heading and buttons, and once alerts are on it offers a test alert.
 export function AlertsSettings({
   places,
   customPlaces,
@@ -41,8 +45,9 @@ export function AlertsSettings({
 }: {
   places: SavedPlaces;
   customPlaces: CustomPlace[];
-  onBack: () => void;
+  onBack?: () => void;
 }) {
+  const inSetup = !onBack;
   const settings = useAlertSettings();
   const location = useLocationAnswer();
   const [support, setSupport] = useState(alertSupport);
@@ -53,6 +58,7 @@ export function AlertsSettings({
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaBroken, setCaptchaBroken] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [confirmLast, setConfirmLast] = useState(false);
   // What the last action did, read from a polite live region.
   const [status, setStatus] = useState("");
@@ -144,6 +150,16 @@ export function AlertsSettings({
     });
   }
 
+  function test() {
+    if (testing) return;
+    setTesting(true);
+    setStatus("");
+    void showTestAlert().then((result) => {
+      setTesting(false);
+      setStatus(result.message);
+    });
+  }
+
   const needs = [
     watched.length === 0 ? alertText("needPlaceItem") : null,
     !understood ? alertText("needBoxItem") : null,
@@ -155,8 +171,11 @@ export function AlertsSettings({
 
   return (
     <>
-      <section className="settings-section" aria-labelledby="alerts-view-title">
-        <h3 id="alerts-view-title">{alertText("screenTitle")}</h3>
+      <section
+        className="settings-section"
+        aria-labelledby={inSetup ? undefined : "alerts-view-title"}
+      >
+        {inSetup ? null : <h3 id="alerts-view-title">{alertText("screenTitle")}</h3>}
         {support === "ok" && !settings.on && settings.turnedOffReason ? (
           <p className="detail-hint">
             {alertText(
@@ -289,7 +308,9 @@ export function AlertsSettings({
               </label>
             );
           })}
-          {!anySaved ? <p className="detail-hint">{alertText("noSavedPlaces")}</p> : null}
+          {!anySaved ? (
+            <p className="detail-hint">{alertText(inSetup ? "noSavedPlacesSetup" : "noSavedPlaces")}</p>
+          ) : null}
         </section>
       ) : null}
 
@@ -438,15 +459,29 @@ export function AlertsSettings({
         </section>
       ) : null}
 
+      {inSetup && support === "ok" && settings.on ? (
+        <section className="settings-section" aria-labelledby="alerts-test-title">
+          <h3 id="alerts-test-title">{alertText("testHeading")}</h3>
+          <p className="detail-hint">{alertText("testIntro")}</p>
+          <div className="button-row">
+            <button type="button" className="secondary-button" onClick={test} disabled={testing}>
+              {alertText("testButton")}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {/* What the last action did, also for screen readers. */}
       <p id={statusId} className="detail-hint" role="status" aria-live="polite">
         {status}
       </p>
-      <div className="form-actions sticky-actions">
-        <button type="button" className="secondary-button" onClick={onBack}>
-          {alertText("back")}
-        </button>
-      </div>
+      {onBack ? (
+        <div className="form-actions sticky-actions">
+          <button type="button" className="secondary-button" onClick={onBack}>
+            {alertText("back")}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }

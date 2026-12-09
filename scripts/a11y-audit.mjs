@@ -74,6 +74,10 @@ const STATES = [
   "save-error",
   "rights",
   "starter",
+  // The setup's Account step on a device with no saved account: before the
+  // recovery states, which save one.
+  "setup-account",
+  "setup-create",
   // Account recovery: these save accounts on the stand-in, so they come last.
   "forgot",
   "forgot-error",
@@ -93,6 +97,16 @@ const STATES = [
   "alerts-unsupported",
   "alerts-on",
   "alerts-last",
+  // The rest of the setup (setup-screen.tsx), opened from Settings. Last: by
+  // then an account is saved (setup-saved: "Keep using this account") and
+  // alerts are on, so the Alerts step shows the test alert; setup-preview
+  // allows location for the rest of the run.
+  "setup-saved",
+  "setup-location",
+  "setup-places",
+  "setup-alerts",
+  "setup-done",
+  "setup-preview",
 ];
 
 function option(name, fallback) {
@@ -416,9 +430,60 @@ const ALERT_STEPS = {
   },
 };
 
+// The setup, from Settings' "Open setup", moved on to its nth step.
+async function openSetup(page, steps = 0) {
+  await openSettings(page);
+  await page.click('.settings button:text-is("Open setup")');
+  await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
+  for (let i = 0; i < steps; i++) {
+    const before = await page.textContent("[data-setup-heading]");
+    await page.click(".setup-actions .primary-button");
+    await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
+  }
+  await page.waitForTimeout(300);
+}
+
+const SETUP_STEPS = {
+  async "setup-account"(page) {
+    await openSetup(page);
+  },
+  async "setup-create"(page) {
+    await openSetup(page);
+    await page.click('.setup-choice:has-text("Create an account")');
+  },
+  async "setup-saved"(page) {
+    await openSetup(page);
+  },
+  async "setup-location"(page) {
+    await openSetup(page, 1);
+  },
+  async "setup-places"(page) {
+    await openSetup(page, 2);
+  },
+  async "setup-alerts"(page) {
+    await openSetup(page, 3);
+  },
+  async "setup-done"(page) {
+    await openSetup(page, 4);
+  },
+  // The map while the setup steps aside: the blue dot, its label and the
+  // banner. The pointer rests on the banner, so the setup waits.
+  async "setup-preview"(page) {
+    await page.context().grantPermissions(["geolocation"], { origin: url });
+    await page.context().setGeolocation({ latitude: 39.9526, longitude: -75.1652, accuracy: 20 });
+    await openSetup(page, 1);
+    await page.click("[data-setup-location]");
+    await page.waitForSelector(".pick-banner .primary-button");
+    await page.hover(".pick-banner");
+    await page.waitForSelector(".my-location-label", { timeout: 20000 });
+    await page.waitForTimeout(800);
+  },
+};
+
 const STEPS = {
   ...RECOVERY_STEPS,
   ...ALERT_STEPS,
+  ...SETUP_STEPS,
   async home() {},
   async "map-only"(page, { compact }) {
     await page.click(compact ? ".rail-home" : ".rail-reports");
@@ -960,7 +1025,12 @@ async function auditSize(browser, size, scheme) {
     locale: "en-US",
   };
   const context = await browser.newContext(contextOptions);
-  await context.addInitScript(() => localStorage.setItem("icepik.location", "denied"));
+  // Location answered "no", and the setup (audited in its own states) done.
+  await context.addInitScript(() => {
+    localStorage.setItem("icepik.location", "denied");
+    localStorage.setItem("icepik.setup", "done");
+    localStorage.setItem("icepik.demo.setup", "done");
+  });
   await context.addInitScript(() => {
     // Stand-in push subscription and the "browser can't" flags of the
     // Alerts states (see ALERT_STEPS). Nothing reaches a push service.
@@ -1052,6 +1122,8 @@ async function auditSize(browser, size, scheme) {
       ({ version }) => {
         localStorage.setItem("icepik.policy-version", version);
         localStorage.setItem("icepik.location", "denied");
+        localStorage.setItem("icepik.setup", "done");
+        localStorage.setItem("icepik.demo.setup", "done");
       },
       { version: policy?.value ?? "" },
     );

@@ -263,6 +263,34 @@ export const ALERT_STRINGS = {
     text: "Alerts were turned off because this phone's subscription ended. You can turn them on again here.",
     note: "Alerts screen, off state, after the server forgot this phone.",
   },
+  // --- The test alert, in the setup's Alerts step (setup-screen.tsx). Made on
+  // the phone itself (lib/alerts/client.ts, showTestAlert()); nothing is sent.
+  testHeading: { text: "Send a test alert", note: "Heading above the test alert button, setup only. Short." },
+  testIntro: {
+    text: "See how an alert looks on this phone, and check that it reaches you. The test is made on this phone, not sent by ICEPik's server, and no sighting is involved.",
+    note: "Under the test heading, setup only. Three lines.",
+  },
+  testButton: { text: "Send a test alert", note: "Button that shows the test notification. Short." },
+  testTitle: {
+    text: "ICEPik test alert",
+    note: "Title of the test notification. Must never look like a real sighting. About 20 characters.",
+  },
+  testBody: {
+    text: "This is how alerts look. No sighting was reported.",
+    note: "Body of the test notification. One or two lines on a lock screen.",
+  },
+  testShown: {
+    text: "Test alert sent. Check your notifications.",
+    note: "Result after the test notification was shown, in the live region.",
+  },
+  testFailed: {
+    text: "The test alert couldn't be shown. Check that notifications are allowed for ICEPik in your phone's settings.",
+    note: "Result when the test notification failed, in the live region.",
+  },
+  noSavedPlacesSetup: {
+    text: "You haven't saved any places yet. Go back a step to save one, or set them later in Settings.",
+    note: "Setup only: under the place switches when no place is saved. Two lines.",
+  },
   reasonNoPlaces: {
     text: "Alerts were turned off because no places are left to watch. Switch on a place to turn them on again.",
     note: "Alerts screen, off state, after the last watched place was removed.",

@@ -18,6 +18,10 @@ const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 // Push alerts' settings (lib/alerts/client.ts). Real map only: /demo has no
 // alerts. No place or position in it, only which places are watched (ids).
 const ALERTS_KEY = "icepik.alerts";
+// "done" once the setup (setup-screen.tsx) was finished or skipped, so it
+// opens by itself only once. Kept apart for the demo, like saved places, so a
+// presenter can show it without the real map's setup being affected.
+const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
 
 function onDemoPage() {
   if (typeof window === "undefined") return false;
@@ -26,6 +30,7 @@ function onDemoPage() {
 }
 const placesKey = () => PLACES_KEYS[onDemoPage() ? "demo" : "real"];
 const customPlacesKey = () => CUSTOM_PLACES_KEYS[onDemoPage() ? "demo" : "real"];
+const setupKey = () => SETUP_KEYS[onDemoPage() ? "demo" : "real"];
 
 export const PLACE_NAME_MAX = 40;
 export const CUSTOM_PLACES_MAX = 25;
@@ -102,13 +107,15 @@ export function savePlace(name: PlaceName, place: SavedPlace | null) {
   return write(placesKey(), Object.keys(places).length ? JSON.stringify(places) : null);
 }
 
-export type LocationAnswer = "granted" | "denied" | "unavailable";
+// "declined": the person chose "Not now" in the setup, so the browser was
+// never asked. The "Show where I am" button still asks.
+export type LocationAnswer = "granted" | "denied" | "unavailable" | "declined";
 
 // null until location has been asked for once on this device.
 export function useLocationAnswer(): LocationAnswer | null | undefined {
   const raw = useStored(LOCATION_KEY);
   if (raw === undefined) return undefined;
-  return raw === "granted" || raw === "denied" || raw === "unavailable" ? raw : null;
+  return raw === "granted" || raw === "denied" || raw === "unavailable" || raw === "declined" ? raw : null;
 }
 
 export function rememberLocationAnswer(answer: LocationAnswer) {
@@ -123,6 +130,18 @@ export function useBackgroundMotion(): boolean {
 
 export function rememberBackgroundMotion(on: boolean) {
   return write(BACKGROUND_MOTION_KEY, on ? "on" : "off");
+}
+
+// undefined until storage can be read.
+export function useSetupDone(): boolean | undefined {
+  const raw = useStored(setupKey());
+  return raw === undefined ? undefined : raw === "done";
+}
+
+// False when it couldn't be stored: storage is blocked or full. The setup
+// then opens again on the next visit, which does no harm.
+export function rememberSetupDone() {
+  return write(setupKey(), "done");
 }
 
 export function useCustomPlaces(): CustomPlace[] {
@@ -245,6 +264,7 @@ function parseAlertSettings(raw: string | null | undefined): AlertSettings {
 export function clearDeviceStorage() {
   // Both the real map's places and the demo's, wherever it's run from.
   for (const key of [...Object.values(PLACES_KEYS), ...Object.values(CUSTOM_PLACES_KEYS)]) write(key, null);
+  for (const key of Object.values(SETUP_KEYS)) write(key, null);
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
   write(ALERTS_KEY, null);

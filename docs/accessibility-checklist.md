@@ -36,6 +36,27 @@ What the screens do for keyboard and screen-reader users:
 
 **Needs a person:** VoiceOver and TalkBack on the key screen and the key field (T2 below).
 
+## Setup screen (9 December 2026)
+
+The setup (`app/_components/setup-screen.tsx`) opens once after the terms are agreed, and again from Settings ("Open setup", a new last section). It is a dialog in Settings' style, one step at a time: Account, Location, Places, Alerts (not on `/demo`) and a summary. Its Log in and Save account are Settings' own forms, with their lamp, and its Alerts step is Settings' own Alerts screen, with a test alert once alerts are on. "Show where I am" in the Location step hides the setup (its layer is `hidden`, its state kept), centers the map on the person, pops the blue dot out with a "This is your location" label, and brings the setup back after 6 seconds. Checked against a production build and the stand-ins (`scripts/mock-supabase.mjs` for the real map and the demo), tiles blocked, the search stubbed, Playwright's position:
+
+- `node scripts/a11y-audit.mjs`: no failures in 706 screen states, the setup's Location, Places, Alerts (with the test alert), summary and map-preview states, and its Account step with a saved account, included. Its Account step with no saved account and its "Create an account" warnings were then audited on their own (the full run reached them after an account had been saved), with the other setup states again: no failures in 144 states. Notes only: the Places step's Move/Remove buttons are 16.6 px high on desktop and pass by the spacing exception, as in Settings (C).
+- `node scripts/glass-contrast.mjs`: 181 of 181 pass. The setup adds no see-through surface: the dialog is solid `--surface`, the label over the dot solid `--surface` with a white edge (as the searched place's label).
+- `node scripts/capture-layout.mjs --compare`: no difference above 1 px in 272 screen states (baseline commit 6949055), the same as the unchanged code. The scripts mark the setup as done, so they see the screens as before; the Settings section is below the fold of the captured state.
+- `node scripts/setup-flows.mjs` (new): 76 of 76, including: focus in the dialog when it opens and back to the start of the map or to Settings when it closes; Tab never leaving it; each new step's heading taking focus; Escape closing it (and, while the setup is away, bringing it back); focus returning to "Show where I am", "Set on map" or "Add another place" when the setup comes back; the map preview holding while the pointer is on its banner or the keyboard is in it; no animation with reduced motion; no setup text under 16 px and no sideways scroll at 390×844 and 844×390.
+- `node scripts/recovery-flows.mjs`: 45 of 45; `node scripts/alerts-flows.mjs`: 124 of 124.
+- Forced colors (emulated, 1280×800): the choice cards, the yellow warning, the blue note, the summary rows and the progress bar keep outlines or system colours; the chosen card and the focused card get the system highlight; the dot's label keeps its own colours over the map, which stays light.
+
+What the setup does for keyboard and screen-reader users:
+
+- It's a `role="dialog"` named "Set up ICEPik", with the map, the rail and the skip link `inert` behind it. "Step 2 of 4: Location" is text; the bar under it repeats it for the eye only (`aria-hidden`).
+- The account choices are radio buttons in a fieldset; the warnings for the chosen one ("Before you choose …") are tied to it with `aria-describedby`. Location, Places and Alerts say what can go wrong, and Places says everything stays on the device.
+- While the setup is away, the banner says in words what the label shows ("The blue dot is where you are. Your location stays on this device.") in a live region, and its "Back to setup" button takes focus. The return after 6 seconds is held while the pointer is on the banner or keyboard focus is in it (2.2.1): keyboard users go back with the button or Escape. Nothing is lost when it returns, and "Show me on the map again" repeats it.
+- The dot's pop and the label's rise run only with `prefers-reduced-motion: no-preference`. The map jumps instead of flying with reduced motion.
+- Status lines (what "Show where I am" found, what Remove did, the test alert) are live regions.
+
+**Needs a person:** VoiceOver and TalkBack through the whole setup, and the browser's own location prompt over it (T2 below).
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.

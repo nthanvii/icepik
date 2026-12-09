@@ -245,6 +245,28 @@ export async function releaseAlerts() {
   registration = null;
 }
 
+// --- The test alert (the setup's Alerts step) ---------------------------------
+
+// Shows one notification from this phone itself, through the worker that is
+// already registered while alerts are on: nothing goes to ICEPik's server or
+// to a push service. Its data has no sighting, so a tap only opens ICEPik.
+export async function showTestAlert(): Promise<AlertResult> {
+  if (alertSupport() !== "ok" || Notification.permission !== "granted") return refuse("testFailed");
+  try {
+    const reg = registration ?? (await currentRegistration()) ?? (await registerWorker());
+    await reg.showNotification(alertText("testTitle"), {
+      body: alertText("testBody"),
+      // A second test replaces the first.
+      tag: "icepik-test",
+      icon: "/icons/icon-192.png",
+      data: { test: true },
+    });
+    return { ok: true, message: alertText("testShown") };
+  } catch {
+    return refuse("testFailed");
+  }
+}
+
 // --- Turning alerts on -------------------------------------------------------
 
 let lastRefreshAt = 0;

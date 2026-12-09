@@ -268,6 +268,9 @@ async function newContext({ position = null } = {}) {
   await context.addInitScript(
     (answer) => {
       if (!localStorage.getItem("icepik.location")) localStorage.setItem("icepik.location", answer);
+      // The setup is checked by scripts/setup-flows.mjs.
+      localStorage.setItem("icepik.setup", "done");
+      localStorage.setItem("icepik.demo.setup", "done");
     },
     position ? "granted" : "denied",
   );

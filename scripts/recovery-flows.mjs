@@ -101,7 +101,12 @@ async function newPage(path = "/", size = "1280x800") {
     locale: "en-US",
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
-  await context.addInitScript(() => localStorage.setItem("icepik.location", "denied"));
+  // No location prompt, and the setup (scripts/setup-flows.mjs) done.
+  await context.addInitScript(() => {
+    localStorage.setItem("icepik.location", "denied");
+    localStorage.setItem("icepik.setup", "done");
+    localStorage.setItem("icepik.demo.setup", "done");
+  });
   const page = await context.newPage();
   await page.route("**/*cartocdn.com/**", (route) => route.abort());
   await page.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));

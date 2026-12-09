@@ -69,8 +69,9 @@ export type MapApi = {
   showPoint(point: Point, padding: Padding): void;
   showPoints(points: Point[], padding: Padding): void;
   // Center the free part of the map (inside the padding) on a point, zoomed
-  // in to at least minZoom.
-  centerOn(point: Point, padding: Padding, minZoom?: number): void;
+  // in to at least minZoom. Resolves once the map has stopped. animate:
+  // false jumps there (reduced motion).
+  centerOn(point: Point, padding: Padding, minZoom?: number, animate?: boolean): Promise<void>;
   // Show a point in detail before a pin goes near it: zoomed in to at least
   // minZoom with the point in view. Resolves once the map has stopped.
   focusSpot(point: Point, padding: Padding, minZoom: number): Promise<void>;
@@ -96,6 +97,9 @@ type Props = {
   onPlace: (point: Point) => void;
   searchResult: (Point & { label: string }) | null;
   myPosition: MyPosition | null;
+  // A label over the blue dot, which pops when it's set: "This is your
+  // location", in the setup. null: no label.
+  myPositionLabel?: string | null;
   savedPlaces: MapPlace[];
   onViewChange: (bounds: Bounds) => void;
   // Called with the URL template ({z}/{x}/{y}) of the vector tiles the map
@@ -119,6 +123,7 @@ export function SightingsMap({
   onPlace,
   searchResult,
   myPosition,
+  myPositionLabel = null,
   savedPlaces,
   onViewChange,
   onVectorTiles,
@@ -133,6 +138,7 @@ export function SightingsMap({
   const searchMarker = useRef<Leaflet.Marker | null>(null);
   const meMarker = useRef<Leaflet.Marker | null>(null);
   const meAccuracy = useRef<Leaflet.Circle | null>(null);
+  const meLabel = useRef<Leaflet.Marker | null>(null);
   const placeMarkers = useRef<Leaflet.LayerGroup | null>(null);
   const moved = useRef(false);
   // The MapLibre map drawing the vector map, while it does.
@@ -162,21 +168,33 @@ export function SightingsMap({
           { ...padding, maxZoom: 16 },
         );
       },
-      centerOn(point, padding, minZoom = 0) {
+      centerOn(point, padding, minZoom = 0, animate = true) {
         const L = leaflet.current;
         const instance = map.current;
-        if (!L || !instance) return;
+        if (!L || !instance) return Promise.resolve();
         const zoom = Math.max(instance.getZoom(), minZoom);
         const [left, top] = padding.paddingTopLeft;
         const [right, bottom] = padding.paddingBottomRight;
         // Shift the center so the point lands in the middle of the free area.
         const shift = L.point((left - right) / 2, (top - bottom) / 2);
         const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
+        const stopped = new Promise<void>((resolve) => {
+          // A move that changes nothing may not fire moveend: don't wait forever.
+          const timer = window.setTimeout(done, 2500);
+          function done() {
+            window.clearTimeout(timer);
+            instance?.off("moveend", done);
+            resolve();
+          }
+          instance.on("moveend", done);
+        });
         centering.current = true;
         // From far out (the whole country down to a city), fly there.
-        if (zoom - instance.getZoom() > 2) instance.flyTo(instance.unproject(middle, zoom), zoom, { duration: 1.5 });
+        if (!animate) instance.setView(instance.unproject(middle, zoom), zoom, { animate: false });
+        else if (zoom - instance.getZoom() > 2) instance.flyTo(instance.unproject(middle, zoom), zoom, { duration: 1.5 });
         else instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
         centering.current = false;
+        return stopped;
       },
       focusSpot(point, padding, minZoom) {
         const L = leaflet.current;
@@ -627,8 +645,10 @@ export function SightingsMap({
     if (!myPosition) {
       meMarker.current?.remove();
       meAccuracy.current?.remove();
+      meLabel.current?.remove();
       meMarker.current = null;
       meAccuracy.current = null;
+      meLabel.current = null;
       return;
     }
 
@@ -657,7 +677,38 @@ export function SightingsMap({
       meMarker.current.setLatLng(at);
       meAccuracy.current?.setLatLng(at).setRadius(myPosition.accuracy).setStyle(circleStyle);
     }
+    meLabel.current?.setLatLng(at);
   }, [ready, myPosition]);
+
+  // The label over the blue dot (the setup's "This is your location"). The
+  // dot pops each time the label appears. Decoration for the eye: map-app.tsx
+  // says the same in words to screen readers.
+  const hasMe = Boolean(myPosition);
+  useEffect(() => {
+    const L = leaflet.current;
+    const instance = map.current;
+    const dot = meMarker.current?.getElement()?.querySelector<HTMLElement>(".my-location");
+    if (!ready || !L || !instance || !hasMe || !myPositionLabel || !meMarker.current) return;
+    // Restart the pop: the class comes off, a reflow, then back on.
+    dot?.classList.remove("my-location-pop");
+    void dot?.offsetWidth;
+    dot?.classList.add("my-location-pop");
+    const label = document.createElement("span");
+    label.className = "my-location-label";
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = myPositionLabel;
+    meLabel.current = L.marker(meMarker.current.getLatLng(), {
+      pane: "me",
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({ className: "my-location-label-icon", html: label, iconSize: [0, 0] }),
+    }).addTo(instance);
+    return () => {
+      meLabel.current?.remove();
+      meLabel.current = null;
+      dot?.classList.remove("my-location-pop");
+    };
+  }, [ready, hasMe, myPositionLabel]);
 
   // Redraw pins and clusters when the pins, the selection or the zoom change.
   useEffect(() => {

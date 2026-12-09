@@ -425,8 +425,13 @@ async function captureSize(browser, size, scheme) {
     await page.screenshot({ path: join(dir, `${state}.png`) });
   };
 
-  // Location: answered "no" before, so no prompt or notice appears.
-  const noLocation = () => localStorage.setItem("icepik.location", "denied");
+  // Location: answered "no" before, so no prompt or notice appears. The
+  // setup (setup-screen.tsx) was done before too, so it doesn't open.
+  const noLocation = () => {
+    localStorage.setItem("icepik.location", "denied");
+    localStorage.setItem("icepik.setup", "done");
+    localStorage.setItem("icepik.demo.setup", "done");
+  };
 
   const context = await browser.newContext(contextOptions);
   await context.addInitScript(noLocation);
@@ -472,6 +477,8 @@ async function captureSize(browser, size, scheme) {
       ({ version }) => {
         localStorage.setItem("icepik.policy-version", version);
         localStorage.setItem("icepik.location", "denied");
+        localStorage.setItem("icepik.setup", "done");
+        localStorage.setItem("icepik.demo.setup", "done");
       },
       { version: policy?.value ?? "" },
     );

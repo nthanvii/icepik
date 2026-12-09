@@ -21,9 +21,13 @@ async function locationPermission(): Promise<PermissionStatus | null> {
 
 // The device's position, for the blue dot and for centering the map. It is
 // kept in memory only: never stored, sent to a server or logged. Only the
-// answer (allowed, refused, unavailable) is remembered, so people aren't
-// asked again on every visit.
-export function useMyPosition() {
+// answer (allowed, refused, unavailable, or "Not now" in the setup) is
+// remembered, so people aren't asked again on every visit.
+//
+// holdFirstAsk: the setup is open and asks for location in its own step, so
+// a first visit doesn't ask by itself yet. If the setup closes without an
+// answer, the first-visit ask happens then.
+export function useMyPosition(holdFirstAsk = false) {
   const answer = useLocationAnswer();
   const [position, setPosition] = useState<MyPosition | null>(null);
   const [status, setStatus] = useState<LocationStatus>("idle");
@@ -79,6 +83,21 @@ export function useMyPosition() {
     );
   }, [stop, refused]);
 
+  // First visit: say why, then let the browser ask.
+  const askFirst = useCallback(
+    (isCancelled: () => boolean) => {
+      setStatus("asking");
+      window.setTimeout(() => {
+        if (!isCancelled()) locate();
+        // Not asked after all (the setup opened again): not waiting.
+        else setStatus((current) => (current === "asking" ? "idle" : current));
+      }, ASK_DELAY_MS);
+    },
+    [locate],
+  );
+  // A first-visit ask that waited for the setup to close.
+  const firstAskHeld = useRef(false);
+
   // Once per page load, when storage can be read.
   const begin = useEffectEvent(async (isCancelled: () => boolean) => {
     const permission = await locationPermission();
@@ -92,15 +111,14 @@ export function useMyPosition() {
     } else if (state === "denied") {
       refused();
     } else if (answer === null) {
-      // First visit: say why, then let the browser ask.
-      setStatus("asking");
-      window.setTimeout(() => {
-        if (!isCancelled()) locate();
-      }, ASK_DELAY_MS);
+      // First visit. While the setup is open, its location step asks.
+      if (holdFirstAsk) firstAskHeld.current = true;
+      else askFirst(isCancelled);
     } else if (state === null) {
-      // No way to check without asking: go by the answer remembered.
+      // No way to check without asking: go by the answer remembered. "Not
+      // now" leaves it to the "Show where I am" button.
       if (answer === "granted") locate();
-      else if (answer) setStatus(answer);
+      else if (answer && answer !== "declined") setStatus(answer);
     }
     // Otherwise the browser would ask again, and it was asked before: wait
     // for the re-center button.
@@ -132,5 +150,26 @@ export function useMyPosition() {
     };
   }, [ready, stop]);
 
-  return { position, status, locate };
+  // The setup closed. If nobody answered in it, ask as a first visit does.
+  const askHeld = useEffectEvent((isCancelled: () => boolean) => {
+    if (holdFirstAsk || !firstAskHeld.current) return;
+    firstAskHeld.current = false;
+    if (answer !== null || watch.current !== null) return;
+    askFirst(isCancelled);
+  });
+  useEffect(() => {
+    let cancelled = false;
+    askHeld(() => cancelled);
+    // The setup opened again before the browser asked: it asks instead.
+    return () => {
+      cancelled = true;
+    };
+  }, [holdFirstAsk]);
+
+  // "Not now" in the setup: remembered, so the map doesn't ask by itself.
+  const decline = useCallback(() => {
+    rememberLocationAnswer("declined");
+  }, []);
+
+  return { position, status, locate, decline };
 }

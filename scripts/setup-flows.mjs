@@ -1,0 +1,631 @@
+// Drives the setup (app/_components/setup-screen.tsx) in Chromium, on the
+// real map (/) and on the demo (/demo), and checks what the person sees and
+// what the browser keeps:
+//
+//   - it opens by itself after the terms, once: finishing or closing it is
+//     remembered on this device, the demo's apart from the real map's;
+//   - it never asks for location by itself: the Location step asks, "Not
+//     now" is remembered and nothing asks after it, and closing the setup
+//     early leaves the map's own first-visit ask as it was;
+//   - each account choice shows its own warnings; Log in and Save account
+//     open Settings' own forms inside the setup, and Back returns;
+//   - "Show where I am": the setup steps aside, the map centers on the
+//     person, the blue dot pops out with "This is your location", and the
+//     setup comes back by itself (sooner with "Back to setup" or Escape,
+//     later while the pointer is on the banner), with focus where it was;
+//     with reduced motion nothing moves; outside the covered places, and on
+//     the demo away from its area, the setup stays and says why;
+//   - places chosen on the map from the setup are saved on this device only,
+//     and the setup comes back with focus on the button that chose them;
+//   - the Alerts step warns first, and once alerts are on its test alert is
+//     shown on the phone without telling ICEPik's server (only the
+//     notification's icon loads, as for a real alert);
+//   - Settings' "Open setup" opens it again, and focus goes back to Settings;
+//   - Escape and Close end it, and keyboard focus is always in it;
+//   - no coordinates reach a request URL, the console or the server's output.
+//
+//   node scripts/setup-flows.mjs       against the stand-ins (see below)
+//   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
+//            output>  --only first,account,location,preview,motion,outside,
+//            places,alerts,finish,settings,demo,phone  --shots <dir>
+//
+// Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
+// stand-in database on 54321, the demo's on 54322 (MOCK_DEMO=1
+// MOCK_PORT=54322), NEXT_PUBLIC_TURNSTILE_SITE_KEY empty and a throwaway
+// NEXT_PUBLIC_VAPID_PUBLIC_KEY (never a real key) for the alerts flow. Map
+// tiles are blocked, the place search and reverse lookup are stubbed, the
+// position is Playwright's, and the push subscription is a stub, so nothing
+// reaches CARTO, Nominatim, a geocoder or a push service.
+//
+// It prints only what passed and failed: never a coordinate, an id or an
+// endpoint.
+import { createRequire } from "node:module";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+function option(name, fallback) {
+  const at = process.argv.indexOf(`--${name}`);
+  return at > -1 ? process.argv[at + 1] : fallback;
+}
+const url = option("url", "http://127.0.0.1:3000");
+const serverLog = option("server-log");
+const shots = option("shots");
+const only = option("only")?.split(",");
+const wants = (name) => !only || only.includes(name);
+
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+for (const event of ["unhandledRejection", "uncaughtException"]) {
+  process.on(event, (error) => {
+    console.error(`Stopped: ${firstLine(error)}`);
+    process.exit(2);
+  });
+}
+
+// --- Results ---------------------------------------------------------------
+
+const results = [];
+function check(name, ok, detail = "") {
+  results.push(ok);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
+  return ok;
+}
+
+// Test positions, chosen so their digits are easy to find in any output:
+// Philadelphia (in the demo's area), Pittsburgh (covered, outside the demo's
+// area) and London (not covered).
+const PHILADELPHIA = { latitude: 39.95267, longitude: -75.16511 };
+const PITTSBURGH = { latitude: 40.44173, longitude: -79.99587 };
+const LONDON = { latitude: 51.50731, longitude: -0.12763 };
+const DIGITS = ["39.9526", "75.1651", "40.4417", "79.9958", "51.5073", "0.12763"];
+
+// --- Driving the app -------------------------------------------------------
+
+const browser = await chromium.launch();
+// Notifications need the full Chromium: its headless shell reports
+// notification permission as denied whatever is granted.
+let fullBrowser = null;
+const requestUrls = [];
+const consoleLines = [];
+
+// Runs before the app's own scripts. The browser's location permission
+// reads "prompt", as on a first visit, and every call that would make the
+// browser ask is counted. The push subscription is a stand-in (as in
+// scripts/alerts-flows.mjs); nothing reaches a push service.
+function pageStubs() {
+  window.__geoCalls = 0;
+  const geo = navigator.geolocation;
+  if (geo) {
+    for (const name of ["watchPosition", "getCurrentPosition"]) {
+      const real = geo[name].bind(geo);
+      geo[name] = (...args) => {
+        window.__geoCalls++;
+        return real(...args);
+      };
+    }
+  }
+  const query = navigator.permissions?.query?.bind(navigator.permissions);
+  if (query) {
+    navigator.permissions.query = (descriptor) =>
+      descriptor?.name === "geolocation"
+        ? Promise.resolve({ name: "geolocation", state: "prompt", onchange: null })
+        : query(descriptor);
+  }
+  if (typeof PushManager !== "undefined") {
+    const KEY = "__pushStub";
+    const b64 = (n) =>
+      btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+    const make = (state) =>
+      state && {
+        endpoint: state.endpoint,
+        expirationTime: null,
+        options: { userVisibleOnly: true },
+        getKey: () => null,
+        toJSON: () => ({ endpoint: state.endpoint, expirationTime: null, keys: { p256dh: state.p256dh, auth: state.auth } }),
+        unsubscribe: () => {
+          sessionStorage.removeItem(KEY);
+          return Promise.resolve(true);
+        },
+      };
+    PushManager.prototype.subscribe = function () {
+      const state = { endpoint: `https://fcm.googleapis.com/fcm/send/setup-test-${b64(18)}`, p256dh: b64(65), auth: b64(16) };
+      sessionStorage.setItem(KEY, JSON.stringify(state));
+      return Promise.resolve(make(state));
+    };
+    PushManager.prototype.getSubscription = function () {
+      try {
+        return Promise.resolve(make(JSON.parse(sessionStorage.getItem(KEY))));
+      } catch {
+        return Promise.resolve(null);
+      }
+    };
+  }
+}
+
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false } = {}) {
+  const [width, height] = size.split("x").map(Number);
+  if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
+  const context = await (notifications ? fullBrowser : browser).newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    hasTouch: width < 1280,
+    timezoneId: "UTC",
+    locale: "en-US",
+    reducedMotion,
+  });
+  const allowed = [...(position ? ["geolocation"] : []), ...(notifications ? ["notifications"] : [])];
+  if (allowed.length) await context.grantPermissions(allowed, { origin: url });
+  if (position) await context.setGeolocation({ ...position, accuracy: 20 });
+  await context.addInitScript(pageStubs);
+  await context.route("**/*cartocdn.com/**", (route) => route.abort());
+  await context.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
+  await context.route("**/api/reverse**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ label: "Market Street" }) }),
+  );
+  context.on("request", (request) => requestUrls.push(request.url()));
+  return context;
+}
+
+async function openPage(context, path = "/") {
+  const page = await context.newPage();
+  page.on("console", (message) => consoleLines.push(message.text()));
+  page.on("pageerror", (error) => {
+    consoleLines.push(String(error));
+    console.error(`      page error: ${firstLine(error)}`);
+  });
+  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  return page;
+}
+
+async function agree(page) {
+  await page.waitForSelector(".consent-text", { timeout: 120000 });
+  await page.waitForFunction(
+    () => {
+      const box = document.querySelector(".consent-text");
+      box.scrollTop = box.scrollHeight;
+      return document.querySelector(".consent-agree")?.getAttribute("aria-disabled") === "false";
+    },
+    null,
+    { polling: 250, timeout: 60000 },
+  );
+  await page.click(".consent-agree");
+  await waitForMap(page);
+}
+
+async function waitForMap(page) {
+  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 120000 });
+  await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
+}
+
+// A first visit: the terms, then the map with the setup over it.
+async function firstVisit(options = {}, path = "/") {
+  const context = await newContext(options);
+  const page = await openPage(context, path);
+  await agree(page);
+  return page;
+}
+
+const SETUP = '.modal-layer[data-kind="setup"]';
+const setupOpen = (page) => page.locator(`${SETUP}:not([hidden])`).count().then(Boolean);
+const waitSetupShown = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
+const waitSetupAway = (page) => page.waitForSelector(`${SETUP}[hidden]`, { state: "attached", timeout: 15000 });
+const heading = (page) => page.evaluate(() => document.querySelector("[data-setup-heading]")?.textContent ?? "");
+const progress = (page) => page.evaluate(() => document.querySelector(".setup-progress p")?.textContent ?? "");
+// Focus moves a frame after the screen changes: wait up to a second for it.
+const activeIs = (page, selector) =>
+  page
+    .waitForFunction((s) => document.activeElement?.matches(s), selector, { timeout: 1000 })
+    .then(() => true, () => false);
+const stored = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
+const geoCalls = (page) => page.evaluate(() => window.__geoCalls);
+// The app's notice, as screen readers hear it (the last status line on the page).
+const notice = (page) =>
+  page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
+const setupStatus = (page) => page.evaluate(() => document.querySelector(".setup-status")?.textContent ?? "");
+
+// The step's main button (Next, Not now, Continue…, Go to the map).
+async function next(page) {
+  const before = await heading(page);
+  await page.click(`${SETUP} .setup-actions .primary-button`);
+  await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
+}
+
+async function toStep(page, name) {
+  for (let i = 0; i < 5 && !(await progress(page)).endsWith(name); i++) await next(page);
+}
+
+async function shot(page, name) {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+// A free spot on the map, away from pins and controls.
+async function mapPoint(page) {
+  return page.evaluate(() => {
+    const map = document.querySelector(".map").getBoundingClientRect();
+    const free = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return el && el.closest(".leaflet-container") && !el.closest(".leaflet-control-container, .leaflet-marker-icon");
+    };
+    for (const fy of [0.35, 0.45, 0.25, 0.55])
+      for (const fx of [0.7, 0.6, 0.8, 0.5]) {
+        const x = map.left + map.width * fx;
+        const y = map.top + map.height * fy;
+        if (free(x, y)) return { x, y };
+      }
+    throw new Error("No free point on the map");
+  });
+}
+
+// --- The flows -------------------------------------------------------------
+
+if (wants("first")) {
+  const page = await firstVisit();
+  await waitSetupShown(page);
+  check("The setup opens by itself after the terms", await setupOpen(page));
+  check("It starts at Step 1 of 4: Account", (await progress(page)) === "Step 1 of 4: Account");
+  const focus = await page.evaluate(() => {
+    const dialog = document.activeElement?.closest('[role="dialog"]');
+    return dialog ? document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent : null;
+  });
+  check("Focus is in the dialog, named Set up ICEPik", focus === "Set up ICEPik", String(focus));
+  check("The map and its buttons are out of reach behind it", await page.evaluate(() => document.querySelector("main").inert && document.querySelector(".rail").inert));
+  await page.waitForTimeout(2500);
+  check("Nothing asks for location while the setup is open", (await geoCalls(page)) === 0);
+  check("The map's location line isn't shown over the setup", !(await notice(page)).includes("asks for your location"));
+  await shot(page, "setup-account");
+
+  // Close (X): remembered, and the map asks for location as a first visit does.
+  await page.click(`${SETUP} .modal-head .icon-button`);
+  await page.waitForSelector(SETUP, { state: "detached" });
+  check("Close ends the setup and remembers it", (await stored(page, "icepik.setup")) === "done");
+  check("Focus goes to the start of the map", await activeIs(page, "#main"));
+  await page.waitForFunction(() => window.__geoCalls > 0, null, { timeout: 10000 }).catch(() => {});
+  check("Closed without an answer, the map asks for location as before", (await geoCalls(page)) > 0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForMap(page);
+  await page.waitForTimeout(1000);
+  check("It doesn't open again on this device", !(await page.locator(SETUP).count()));
+  await page.context().close();
+}
+
+if (wants("account")) {
+  const page = await firstVisit();
+  await waitSetupShown(page);
+  const labels = await page.locator(".setup-choice .choice-label").allTextContents();
+  check("Three account choices: anonymous, log in, create", labels.join(" | ") === "Stay anonymous | Log in to an existing account | Create an account", labels.join(" | "));
+  const risks = {};
+  for (const label of labels) {
+    await page.click(`.setup-choice:has-text("${label}")`);
+    risks[label] = {
+      title: await page.textContent(".setup-risk-title"),
+      items: await page.locator(".setup .warning-list li").count(),
+      described: await page.evaluate(() => {
+        const input = document.querySelector(".setup-choice input:checked");
+        const id = input?.getAttribute("aria-describedby");
+        return Boolean(id && document.getElementById(id)?.querySelector(".warning-list"));
+      }),
+    };
+  }
+  check("Each choice shows its own warnings, tied to it for screen readers", labels.every((l) => risks[l].title.includes(l) && risks[l].items >= 2 && risks[l].described));
+  await shot(page, "setup-create-warnings");
+
+  await page.click('.setup-choice:has-text("Log in to an existing account")');
+  check("Log in's button says where it goes", (await page.textContent(".setup-actions .primary-button")) === "Continue to Log in");
+  await page.click(".setup-actions .primary-button");
+  await page.waitForSelector(`${SETUP} .account-form`);
+  check("Log in opens Settings' Log in form inside the setup", (await page.locator(`${SETUP} .account-form input[autocomplete="username"]`).count()) === 1);
+  await page.click(`${SETUP} .account-form .secondary-button:text-is("Back")`);
+  await page.waitForSelector(`${SETUP} .setup-choices`);
+  check("Its Back returns to the choices", (await heading(page)) === "How do you want to use ICEPik?");
+
+  await page.click('.setup-choice:has-text("Create an account")');
+  await page.click(".setup-actions .primary-button");
+  await page.waitForSelector(`${SETUP} .account-form`);
+  check("Create an account opens Save account inside the setup", (await page.locator(`${SETUP} .account-form input[autocomplete="new-password"]`).count()) >= 1);
+  await shot(page, "setup-save-account");
+  await page.click(`${SETUP} .account-form .secondary-button:text-is("Back")`);
+  await page.waitForSelector(`${SETUP} .setup-choices`);
+  await page.click('.setup-choice:has-text("Stay anonymous")');
+  await next(page);
+  check("Stay anonymous goes on to Location", (await progress(page)) === "Step 2 of 4: Location");
+  check("Each new step's heading takes focus", await activeIs(page, "[data-setup-heading]"));
+  await page.context().close();
+}
+
+if (wants("location")) {
+  const page = await firstVisit();
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  const text = await page.textContent(`${SETUP} .warning-list`);
+  check("Location warns about screens, what is sent, CARTO and the phone's service", ["screen", "stays on this device", "CARTO", "location service"].every((t) => text.includes(t)));
+  check("Unanswered, the step's button is Not now", (await page.textContent(".setup-actions .primary-button")) === "Not now");
+  await shot(page, "setup-location");
+  await next(page);
+  check("Not now is remembered as declined", (await stored(page, "icepik.location")) === "declined");
+  check("Not now didn't ask the browser", (await geoCalls(page)) === 0);
+  await page.click(`${SETUP} .modal-head .icon-button`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForMap(page);
+  await page.waitForTimeout(2500);
+  check("After Not now, the map doesn't ask by itself", (await geoCalls(page)) === 0 && !(await notice(page)).includes("asks for your location"));
+  await page.context().close();
+}
+
+if (wants("preview")) {
+  const page = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await page.click("[data-setup-location]");
+  await waitSetupAway(page);
+  check("Show where I am: the setup steps aside", !(await setupOpen(page)));
+  await page.waitForSelector(".my-location-label", { timeout: 15000 });
+  check("The dot pops out", await page.evaluate(() => document.querySelector(".my-location")?.classList.contains("my-location-pop")));
+  check("The dot's label says This is your location", (await page.textContent(".my-location-label")) === "This is your location");
+  check("The label is near the dot", await page.evaluate(() => {
+    const dot = document.querySelector(".my-location").getBoundingClientRect();
+    const label = document.querySelector(".my-location-label").getBoundingClientRect();
+    return label.bottom <= dot.top + 2 && label.bottom > dot.top - 30 && Math.abs((label.left + label.right) / 2 - (dot.left + dot.right) / 2) < 4;
+  }));
+  check("The map centers on the person", await page.evaluate(() => {
+    const dot = document.querySelector(".my-location").getBoundingClientRect();
+    return dot.left > 0 && dot.right < innerWidth && dot.top > 0 && dot.bottom < innerHeight;
+  }));
+  const banner = await page.textContent(".pick-banner [role=status]");
+  check("The banner says it in words, and that the location stays on this device", banner.includes("blue dot") && banner.includes("stays on this device"));
+  await shot(page, "setup-preview");
+  await page.mouse.move(2, 2);
+  const started = Date.now();
+  await waitSetupShown(page);
+  const took = Date.now() - started;
+  check("The setup comes back by itself", took > 3000 && took < 12000, `${took} ms`);
+  check("Focus returns to Show where I am", await activeIs(page, "[data-setup-location]"));
+  check("The label goes with the banner", !(await page.locator(".my-location-label").count()));
+  check("The step says location is on", (await setupStatus(page)).startsWith("Location is on"));
+  check("The answer is remembered as allowed", (await stored(page, "icepik.location")) === "granted");
+
+  // Back to setup, at once.
+  await page.click("[data-setup-location]");
+  await page.waitForSelector(".pick-banner .primary-button");
+  await page.click(".pick-banner .primary-button");
+  await waitSetupShown(page, 3000);
+  check("Back to setup returns at once", await activeIs(page, "[data-setup-location]"));
+
+  // Escape, from the keyboard: the banner holds while it has keyboard focus.
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".pick-banner .primary-button");
+  await page.waitForSelector(".my-location-label");
+  check("From the keyboard, focus goes to Back to setup", await activeIs(page, ".pick-banner .primary-button"));
+  await page.waitForTimeout(7500);
+  check("While the keyboard is in the banner, the setup waits", !(await setupOpen(page)));
+  await page.keyboard.press("Escape");
+  await waitSetupShown(page, 3000);
+  check("Escape returns to the setup, not out of it", (await progress(page)) === "Step 2 of 4: Location");
+
+  // The pointer on the banner holds it too.
+  await page.click("[data-setup-location]");
+  await page.waitForSelector(".my-location-label");
+  await page.hover(".pick-banner");
+  await page.waitForTimeout(7500);
+  check("While the pointer is on the banner, the setup waits", !(await setupOpen(page)));
+  await page.mouse.move(2, 2);
+  await waitSetupShown(page);
+  await page.context().close();
+}
+
+if (wants("motion")) {
+  const page = await firstVisit({ position: PHILADELPHIA, reducedMotion: "reduce" });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await page.click("[data-setup-location]");
+  await page.waitForSelector(".my-location-label", { timeout: 15000 });
+  const moving = await page.evaluate(() =>
+    [document.querySelector(".my-location"), document.querySelector(".my-location-label")].some((el) => el.getAnimations().length),
+  );
+  check("With reduced motion, the dot and label just appear", !moving);
+  await page.context().close();
+}
+
+if (wants("outside")) {
+  const page = await firstVisit({ position: LONDON });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await page.click("[data-setup-location]");
+  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("outside"), null, { timeout: 15000 });
+  check("Outside the covered places, the setup stays and says why", await setupOpen(page));
+  check("…and the map doesn't move there", !(await page.locator(".my-location-label").count()));
+  await page.context().close();
+}
+
+if (wants("places")) {
+  const page = await firstVisit();
+  await waitSetupShown(page);
+  await toStep(page, "Places");
+  check("Places says everything stays on this device", (await page.textContent(".setup-note h4")) === "Everything stays on this device");
+  await page.click('[data-setup-pick="home"]');
+  await waitSetupAway(page);
+  check("Set on map: the setup steps aside for the map", await page.locator(".pick-banner").isVisible());
+  const point = await mapPoint(page);
+  await page.mouse.click(point.x, point.y);
+  await waitSetupShown(page);
+  check("Home is saved on this device", Boolean(JSON.parse((await stored(page, "icepik.places")) ?? "{}").home));
+  check("The setup comes back with focus on Home's button", await activeIs(page, '[data-setup-pick="home"]'));
+  check("Home's row says it's saved", (await page.textContent(".place-row:has-text('Home') .row-meta")) === "Saved on this device");
+
+  // Another place, named.
+  await page.click('[data-setup-pick="custom"]');
+  await waitSetupAway(page);
+  const other = await mapPoint(page);
+  await page.mouse.click(other.x, other.y);
+  await page.waitForSelector(".place-form input");
+  await page.fill(".place-form input", "Clinic");
+  await page.click(".place-form .primary-button");
+  await waitSetupShown(page);
+  check("A named place is saved and listed in the setup", (await page.locator(".place-row:has-text('Clinic')").count()) === 1);
+  check("Focus returns to Add another place", await activeIs(page, '[data-setup-pick="custom"]'));
+
+  // Cancel while choosing: back to the setup, nothing saved.
+  await page.click('[data-setup-pick="work"]');
+  await waitSetupAway(page);
+  await page.keyboard.press("Escape");
+  await waitSetupShown(page);
+  check("Escape while choosing returns to the setup, with nothing saved", !JSON.parse((await stored(page, "icepik.places")) ?? "{}").work);
+  await shot(page, "setup-places");
+  await page.context().close();
+}
+
+if (wants("alerts")) {
+  const context = await newContext({ notifications: true });
+  await context.addInitScript(() => {
+    localStorage.setItem("icepik.places", JSON.stringify({ home: { lat: 39.95, lng: -75.16 } }));
+  });
+  const page = await openPage(context);
+  await agree(page);
+  await waitSetupShown(page);
+  await toStep(page, "Alerts");
+  check("The Alerts step warns before alerts can be turned on", (await page.locator("#alerts-warning-title").count()) === 1);
+  check("No test alert before alerts are on", !(await page.locator("#alerts-test-title").count()));
+  await shot(page, "setup-alerts");
+  await page.getByRole("switch", { name: "Home" }).check();
+  await page.getByLabel(/understand/i).check();
+  await page.getByRole("button", { name: "Turn on alerts" }).click();
+  await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
+  const before = requestUrls.length;
+  await page.getByRole("button", { name: "Send a test alert" }).click();
+  await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
+  const shown = await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag }));
+  });
+  check("The test alert shows on the phone", shown.some((n) => n.title === "ICEPik test alert" && n.tag === "icepik-test" && n.body.includes("No sighting")));
+  // The notification's icon is the only thing it may load, as a real alert does.
+  const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
+  check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
+  await shot(page, "setup-alerts-test");
+  await next(page);
+  check("Done says alerts are on", (await page.textContent(".setup-summary div:has-text('Alerts') dd")) === "On");
+  await context.close();
+}
+
+if (wants("finish")) {
+  const page = await firstVisit();
+  await waitSetupShown(page);
+  await toStep(page, "Alerts");
+  await next(page);
+  check("The last step is a summary", (await heading(page)) === "You're all set");
+  await shot(page, "setup-done");
+  await page.click(".setup-actions .primary-button");
+  await page.waitForSelector(SETUP, { state: "detached" });
+  check("Go to the map ends it and remembers it", (await stored(page, "icepik.setup")) === "done");
+  check("Focus goes to the start of the map", await activeIs(page, "#main"));
+  await page.context().close();
+}
+
+if (wants("settings")) {
+  const context = await newContext();
+  await context.addInitScript(() => localStorage.setItem("icepik.setup", "done"));
+  const page = await openPage(context);
+  await agree(page);
+  await page.waitForTimeout(500);
+  check("Once done, the setup doesn't open by itself", !(await page.locator(SETUP).count()));
+  await page.click(".rail-settings");
+  await page.waitForSelector(".modal .settings");
+  await page.click('.settings button:text-is("Open setup")');
+  await waitSetupShown(page);
+  check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 4: Account" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(SETUP, { state: "detached" });
+  check("Escape closes it, and focus goes back to Settings", await activeIs(page, ".rail-settings"));
+  // Tab stays in the dialog.
+  await page.click(".rail-settings");
+  await page.click('.settings button:text-is("Open setup")');
+  await waitSetupShown(page);
+  // Past the last control the browser's own buttons come next (the page's
+  // body here); never a control of the page behind.
+  const outside = new Set();
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Tab");
+    const where = await page.evaluate(() => {
+      const el = document.activeElement;
+      return !el || el === document.body || el.closest('.modal-layer[data-kind="setup"]') ? null : el.className || el.tagName;
+    });
+    if (where) outside.add(where);
+  }
+  check("Tab never leaves the setup for the page behind it", outside.size === 0, [...outside].join(", "));
+  await context.close();
+}
+
+if (wants("demo")) {
+  const context = await newContext({ position: PITTSBURGH });
+  await context.addInitScript(() => localStorage.setItem("icepik.setup", "done"));
+  const page = await openPage(context, "/demo");
+  await agree(page);
+  await waitSetupShown(page);
+  check("The demo has its own setup, even after the real map's", await setupOpen(page));
+  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 3: Account");
+  await toStep(page, "Location");
+  await page.click("[data-setup-location]");
+  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("demo"), null, { timeout: 15000 });
+  check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
+  await toStep(page, "Places");
+  await next(page);
+  check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div:has-text('Alerts')").count()));
+  await page.click(".setup-actions .primary-button");
+  await page.waitForSelector(SETUP, { state: "detached" });
+  check("The demo's setup is remembered apart", (await stored(page, "icepik.demo.setup")) === "done");
+  await context.close();
+}
+
+if (wants("phone")) {
+  for (const size of ["390x844", "844x390"]) {
+    const page = await firstVisit({ size, position: PHILADELPHIA });
+    await waitSetupShown(page);
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('.modal-layer[data-kind="setup"] *')]
+        .filter((el) => el.childNodes.length && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+        .filter((el) => el.getClientRects().length && parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map((el) => el.className || el.tagName),
+    );
+    check(`${size}: no setup text under 16px`, small.length === 0, [...new Set(small)].join(", "));
+    await toStep(page, "Location");
+    await page.click("[data-setup-location]");
+    await page.waitForSelector(".my-location-label", { timeout: 15000 });
+    const inView = await page.evaluate(() => {
+      const label = document.querySelector(".my-location-label").getBoundingClientRect();
+      const banner = document.querySelector(".pick-banner").getBoundingClientRect();
+      return label.top > 0 && label.left > 0 && label.right < innerWidth && label.bottom < banner.top;
+    });
+    check(`${size}: the dot and its label show above the banner`, inView);
+    await shot(page, `setup-preview-${size}`);
+    await page.click(".pick-banner .primary-button");
+    await waitSetupShown(page, 3000);
+    const steps = ["Location", "Places", "Alerts"];
+    let fits = true;
+    for (const step of steps) {
+      await toStep(page, step);
+      fits &&= await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    }
+    check(`${size}: no sideways scrolling`, fits);
+    await page.context().close();
+  }
+}
+
+await browser.close();
+await fullBrowser?.close();
+
+// No coordinates anywhere they could leak.
+const leaks = (text) => DIGITS.some((d) => text.includes(d));
+check("No coordinates in any request URL", !leaks(requestUrls.join("\n")));
+check("No coordinates in the browser console", !leaks(consoleLines.join("\n")));
+if (serverLog && existsSync(serverLog)) {
+  check("No coordinates in the server's output", !leaks(readFileSync(serverLog, "utf8")));
+}
+
+const failures = results.filter((ok) => !ok).length;
+console.log(`\n${failures ? `${failures} check(s) FAILED` : "All checks passed"} (${results.length} checks).`);
+process.exit(failures ? 1 : 0);

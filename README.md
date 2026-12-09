@@ -12,7 +12,7 @@ On GitHub, in [nthanvii/icepik](https://github.com/nthanvii/icepik). Vercel depl
 
 It started as Vercel's Next.js and Supabase starter. We then used Claude Code to build our design mockup on top of it, and connected it to the Supabase database our backend developer designed.
 
-- `app/_components/`: the screens, like the map, the report form and Settings.
+- `app/_components/`: the screens, like the map, the report form and Settings. `setup-screen.tsx` is the setup that opens once after the terms are agreed, and again from Settings ("Open setup"): account, location, saved places and alerts, one step at a time, each with what can go wrong.
 - `app/actions/sightings.ts`: posting, voting and deleting, which run on the server.
 - `app/actions/recovery.ts` and `lib/supabase/admin.ts`: the password reset with a recovery key, the only code that uses a Supabase secret key. Its screens are in `app/_components/account-recovery.tsx` and Settings.
 - `lib/`: the Supabase clients and shared code.
@@ -29,7 +29,7 @@ Everything is in Supabase, a database with user accounts built in. The tables an
 - **Who posted or voted on a sighting:** kept in two private tables that only that person can read, and deleted within an hour after the pin expires.
 - **Profiles:** each account's language setting, and how many sightings it has posted and votes it has cast in total.
 
-Home and work places stay in the browser and never reach the database. The map pictures come from CARTO and the address search from OpenStreetMap, and we don't store anything from them.
+Home and work places stay in the browser and never reach the database. So does whether the setup was finished or closed (`icepik.setup`, and `icepik.demo.setup` on `/demo`), so it opens by itself only once on each device. The map pictures come from CARTO and the address search from OpenStreetMap, and we don't store anything from them.
 
 Where the browser has WebGL 2, the map is drawn from CARTO's vector map instead of its pictures, by MapLibre GL, which is bundled from npm like Leaflet. So the Content-Security-Policy's `connect-src` also allows `https://basemaps.cartocdn.com` and `https://tiles.basemaps.cartocdn.com`, for the map's style, tiles, fonts and icons (none of them carry the CARTO key). Without WebGL 2, or if CARTO's vector map can't be loaded, the map shows CARTO's pictures as before.
 
