@@ -30,6 +30,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { blockCarto } from "./stand-in-tile.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -132,7 +133,9 @@ const SEARCH_RESULTS = [
 
 async function guard(page) {
   // Never load map tiles here, and never reach the place search service.
-  await page.route("**/*cartocdn.com/**", (route) => route.abort());
+  // CARTO is blocked; only the pin-spot check gets a stand-in tile
+  // (scripts/stand-in-tile.mjs), so "Submit a report" can open its form.
+  await blockCarto(page);
   await page.route("**/api/search**", (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify(SEARCH_RESULTS) }),
   );
