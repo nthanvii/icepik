@@ -216,11 +216,11 @@ const visible = (page, selector) =>
     return Boolean(el && getComputedStyle(el).visibility !== "hidden");
   }, selector);
 
-async function openSettings(page) {
+// Settings, at one of its tabs, from the profile menu (one entry per tab).
+async function openSettings(page, tab = "account") {
   const button = (await visible(page, ".rail-settings")) ? ".rail-settings" : ".panel-settings";
   await page.click(button);
-  // The button opens the profile menu; "All settings" opens Settings.
-  await page.click("#profile-menu .profile-menu-all button");
+  await page.click(`#profile-menu [data-tab="${tab}"]`);
   await page.waitForSelector(".modal .settings");
 }
 
@@ -355,7 +355,7 @@ const STEPS = {
     await page.waitForSelector(".pick-banner");
   },
   async name(page) {
-    await openSettings(page);
+    await openSettings(page, "places");
     await page.getByRole("button", { name: "Add a place" }).click();
     await page.waitForSelector(".pick-banner");
     const { x, y } = await mapPoint(page);

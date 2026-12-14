@@ -4,20 +4,9 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
-import { alertText } from "@/lib/alerts/strings";
 import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
-
-// The sections of Settings the menu goes straight to, by their headings' ids
-// (settings-dialog.tsx). null opens Settings at the top.
-export type SettingsSection =
-  | "account"
-  | "recovery"
-  | "places"
-  | "alerts"
-  | "display"
-  | "privacy"
-  | "setup-entry";
+import { settingsTabs, type SettingsTab } from "./settings-dialog";
 
 export const PROFILE_MENU_ID = "profile-menu";
 // The buttons that open it: the rail's Settings, and the phone's beside the search.
@@ -61,7 +50,7 @@ export function ProfileMenu({
   anchor: HTMLElement;
   user: User | null | undefined;
   profile: ProfileAvatarState;
-  onOpenSettings: (section: SettingsSection | null) => void;
+  onOpenSettings: (tab: SettingsTab) => void;
   // refocus: whether focus goes back to the button that opened it.
   onClose: (refocus: boolean) => void;
 }) {
@@ -95,16 +84,6 @@ export function ProfileMenu({
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [onClose]);
-
-  const sections: { id: SettingsSection; label: string }[] = [
-    { id: "account", label: "Account" },
-    ...(username ? [{ id: "recovery" as const, label: "Recovery key" }] : []),
-    { id: "places", label: "Saved places" },
-    ...(demo ? [] : [{ id: "alerts" as const, label: alertText("screenTitle") }]),
-    { id: "display", label: "Display" },
-    { id: "privacy", label: "Privacy" },
-    { id: "setup-entry", label: "Setup" },
-  ];
 
   return (
     <div
@@ -190,20 +169,16 @@ export function ProfileMenu({
         </p>
       ) : null}
 
+      {/* Settings' tabs, in the same order and words. */}
       <nav aria-label="Settings">
         <ul className="profile-menu-list">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <button type="button" onClick={() => onOpenSettings(section.id)}>
-                {section.label}
+          {settingsTabs(demo).map((tab) => (
+            <li key={tab.id}>
+              <button type="button" data-tab={tab.id} onClick={() => onOpenSettings(tab.id)}>
+                {tab.label}
               </button>
             </li>
           ))}
-          <li className="profile-menu-all">
-            <button type="button" onClick={() => onOpenSettings(null)}>
-              All settings
-            </button>
-          </li>
         </ul>
       </nav>
     </div>

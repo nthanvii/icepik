@@ -65,6 +65,10 @@ const STATES = [
   "report-nearby",
   "report-error",
   "settings",
+  "settings-places",
+  "settings-alerts",
+  "settings-general",
+  "settings-privacy",
   "profile",
   "policy",
   "clear",
@@ -213,10 +217,10 @@ async function openProfileMenu(page) {
   await page.waitForSelector("#profile-menu");
 }
 
-async function openSettings(page) {
+// Settings, at one of its tabs, from the profile menu (one entry per tab).
+async function openSettings(page, tab = "account") {
   await openProfileMenu(page);
-  // The button opens the profile menu; "All settings" opens Settings.
-  await page.click("#profile-menu .profile-menu-all button");
+  await page.click(`#profile-menu [data-tab="${tab}"]`);
   await page.waitForSelector(".modal .settings");
 }
 
@@ -401,7 +405,7 @@ async function alertsState(page, flag) {
 }
 
 async function openAlerts(page) {
-  await openSettings(page);
+  await openSettings(page, "alerts");
   await page.click('[data-opens="alerts"]');
   await page.waitForSelector("#alerts-view-title");
   await page.waitForTimeout(800);
@@ -455,7 +459,7 @@ const ALERT_STEPS = {
 
 // The setup, from Settings' "Open setup", moved on to its nth step.
 async function openSetup(page, steps = 0) {
-  await openSettings(page);
+  await openSettings(page, "general");
   await page.click('.settings button:text-is("Open setup")');
   await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
   for (let i = 0; i < steps; i++) {
@@ -548,7 +552,7 @@ const STEPS = {
     await page.waitForSelector(".pick-banner");
   },
   async name(page) {
-    await openSettings(page);
+    await openSettings(page, "places");
     await page.getByRole("button", { name: "Add a place" }).click();
     await page.waitForSelector(".pick-banner");
     const { x, y } = await mapPoint(page);
@@ -570,23 +574,36 @@ const STEPS = {
   async settings(page) {
     await openSettings(page);
   },
+  // Settings' other tabs (Account is "settings").
+  async "settings-places"(page) {
+    await openSettings(page, "places");
+  },
+  async "settings-alerts"(page) {
+    await openSettings(page, "alerts");
+  },
+  async "settings-general"(page) {
+    await openSettings(page, "general");
+  },
+  async "settings-privacy"(page) {
+    await openSettings(page, "privacy");
+  },
   // The profile menu, for an account that isn't saved: the silhouette.
   async profile(page) {
     await openProfileMenu(page);
     await page.waitForSelector("#profile-menu .avatar-generic");
   },
   async policy(page) {
-    await openSettings(page);
+    await openSettings(page, "privacy");
     await page.click('[data-opens="policy"]');
     await page.waitForSelector(".modal .policy");
   },
   async clear(page) {
-    await openSettings(page);
+    await openSettings(page, "privacy");
     await page.click('[data-opens="clear"]');
     await page.waitForSelector(".modal .form");
   },
   async delete(page) {
-    await openSettings(page);
+    await openSettings(page, "privacy");
     await page.click('[data-opens="delete"]');
     await page.waitForSelector(".modal .form");
   },

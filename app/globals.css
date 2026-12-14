@@ -2093,6 +2093,39 @@ textarea::placeholder {
   gap: 1.25rem;
 }
 
+/* Settings' tabs: pills like the Reports sheet's Nearby and Search, the
+   chosen one --blue-strong (white text 5.4:1). They wrap onto a second row
+   rather than scroll, down to 320px. */
+.settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.settings-tabs [role="tab"] {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border-radius: 62.4375rem;
+  background: var(--card);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  transition: background 0.15s;
+}
+
+.settings-tabs [role="tab"]:hover {
+  background: #3a3b40;
+}
+
+.settings-tabs [role="tab"][aria-selected="true"] {
+  background: var(--blue-strong);
+}
+
+.settings-panel {
+  display: grid;
+  gap: 1.25rem;
+}
+
 .settings-section {
   display: grid;
   gap: 0.75rem;
@@ -5225,24 +5258,14 @@ textarea::placeholder {
   background: var(--card);
 }
 
-.profile-menu-all {
-  margin-top: 0.25rem;
-  padding-top: 0.25rem;
-  border-top: 0.0625rem solid var(--line);
-}
-
-.profile-menu-all button {
-  color: #8ec3ee;
-  font-weight: 600;
-}
-
 /* Phones and tablets: one fixed text size, and nothing a person reads on a
    phone is under 16px. */
 @media (width < 1280px) {
   .profile-menu-who p,
   .profile-menu-list button,
   .profile-menu .detail-hint,
-  .profile-menu .secondary-button {
+  .profile-menu .secondary-button,
+  .settings-tabs [role="tab"] {
     font-size: 1rem;
   }
 
@@ -5265,5 +5288,15 @@ textarea::placeholder {
 
   .profile-menu-list button:hover {
     outline: 0.0625rem solid Highlight;
+  }
+
+  .settings-tabs [role="tab"] {
+    border: 0.0625rem solid ButtonText;
+  }
+
+  .settings-tabs [role="tab"][aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   PASSWORD_RULES,
   USERNAME_RULES,
@@ -69,6 +69,17 @@ type View =
 const CLOSE_WITH_KEY =
   "Close without storing your recovery key? ICEPik can't show it again.";
 
+// Settings' tabs. Alerts isn't on /demo.
+export type SettingsTab = "account" | "places" | "alerts" | "general" | "privacy";
+export const SETTINGS_TABS: { id: SettingsTab; label: string }[] = [
+  { id: "account", label: "Account" },
+  { id: "places", label: "Places" },
+  { id: "alerts", label: "Alerts" },
+  { id: "general", label: "General" },
+  { id: "privacy", label: "Privacy" },
+];
+export const settingsTabs = (demo: boolean) => SETTINGS_TABS.filter((t) => !(demo && t.id === "alerts"));
+
 export type SettingsProps = {
   supabase: Client;
   user: User | null;
@@ -93,6 +104,8 @@ export type SettingsProps = {
   // view (back to the setup's choices), true once the account step is over.
   start?: "save" | "login";
   onExit?: (done: boolean) => void;
+  // The tab Settings opens on (the profile menu's choice). Account if unset.
+  startTab?: SettingsTab;
 };
 type Props = SettingsProps;
 
@@ -104,6 +117,12 @@ export function SettingsDialog(outerProps: Props) {
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
   const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard } = props;
   const [view, setView] = useState<View>(start ?? "main");
+  const demo = useDemo();
+  // The tab on show. Kept here, not in the main view, so Back from Log in,
+  // Terms or Clear this device returns to the same tab.
+  const [tab, setTab] = useState<SettingsTab>(
+    props.startTab && settingsTabs(demo).some((t) => t.id === props.startTab) ? props.startTab : "account",
+  );
   // The recovery key on screen, if any. React state only: it's gone when
   // its screen or Settings closes.
   const [shownKey, setShownKey] = useState<ShownKey | null>(null);
@@ -176,6 +195,8 @@ export function SettingsDialog(outerProps: Props) {
   // The key has been stored: where each way of getting one goes next.
   function keyDone(shown: ShownKey) {
     setShownKey(null);
+    // Every way to a key starts on the Account tab, and comes back to it.
+    setTab("account");
     onCloseGuard(null);
     if (shown.reason === "saved") {
       setHasKey(true);
@@ -202,7 +223,9 @@ export function SettingsDialog(outerProps: Props) {
 
   return (
     <div className="settings">
-      {view === "main" ? <MainView {...props} hasKey={hasKey} onOpen={open} /> : null}
+      {view === "main" ? (
+        <MainView {...props} hasKey={hasKey} onOpen={open} tab={tab} onTab={setTab} />
+      ) : null}
       {view === "save" ? (
         <SaveAccount
           {...props}
@@ -212,6 +235,7 @@ export function SettingsDialog(outerProps: Props) {
             // Saved, but the sign-in or the key didn't work. Settings says
             // the account has no key and offers to make one.
             setHasKey(false);
+            setTab("account");
             onNotice("Your account is saved. Make your recovery key in Settings.");
             go("main", '[data-opens="newkey"]');
           }}
@@ -290,7 +314,14 @@ function MainView({
   hasKey,
   onOpen,
   onOpenSetup,
-}: Props & { hasKey: boolean | null; onOpen: (view: View) => void }) {
+  tab,
+  onTab,
+}: Props & {
+  hasKey: boolean | null;
+  onOpen: (view: View) => void;
+  tab: SettingsTab;
+  onTab: (tab: SettingsTab) => void;
+}) {
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
   const demo = useDemo();
@@ -302,105 +333,198 @@ function MainView({
     return `${near} ${near === 1 ? "sighting" : "sightings"} within 1 mile`;
   };
 
+  const tabs = settingsTabs(demo);
+  // Arrow keys move between the tabs (and show each), Home and End go to the ends.
+  function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
+    const at = tabs.findIndex((t) => t.id === tab);
+    const to =
+      event.key === "ArrowRight" ? (at + 1) % tabs.length
+      : event.key === "ArrowLeft" ? (at - 1 + tabs.length) % tabs.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? tabs.length - 1
+      : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    onTab(tabs[to].id);
+    document.getElementById(`settings-tab-${tabs[to].id}`)?.focus();
+  }
+
   return (
     <>
-      {demo ? (
-        <section className="settings-section" aria-labelledby="demo-title">
-          <h3 id="demo-title">Demo</h3>
-          <p>{DEMO_ABOUT} Your account here is a demo account, separate from the real map.</p>
-        </section>
-      ) : null}
-      <section className="settings-section" aria-labelledby="account-title">
-        <h3 id="account-title">Account</h3>
-        {username ? (
-          <p>
-            Saved as <strong>{username}</strong>. Log in with this username to use your account on
-            another phone.
-          </p>
-        ) : (
-          <p>
-            You&apos;re using an anonymous account that lives on this device. Save it with a username
-            and password to keep it if you switch phones.
-          </p>
-        )}
-        <div className="button-row">
-          {username ? null : (
-            <button type="button" className="primary-button" data-opens="save" onClick={() => onOpen("save")} disabled={!user}>
-              Save account
-            </button>
-          )}
-          <button type="button" className="secondary-button" data-opens="login" onClick={() => onOpen("login")}>
-            {username ? "Log in to another account" : "Log in"}
+      <div className="settings-tabs" role="tablist" aria-label="Settings">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`settings-tab-${t.id}`}
+            aria-selected={t.id === tab}
+            aria-controls="settings-panel"
+            tabIndex={t.id === tab ? 0 : -1}
+            onClick={() => onTab(t.id)}
+            onKeyDown={onTabKey}
+          >
+            {t.label}
           </button>
-        </div>
-        <dl className="totals">
-          <div>
-            <dt>Sightings posted</dt>
-            <dd>{profile?.sightings_posted ?? "–"}</dd>
-          </div>
-          <div>
-            <dt>Votes cast</dt>
-            <dd>{profile?.votes_cast ?? "–"}</dd>
-          </div>
-          <div>
-            <dt>On the map now</dt>
-            <dd>{activePosts}</dd>
-          </div>
-        </dl>
-      </section>
+        ))}
+      </div>
 
-      {username ? (
-        <section className="settings-section" aria-labelledby="recovery-title">
-          <h3 id="recovery-title">Recovery key</h3>
-          {hasKey === false ? (
-            <p>
-              This account has no recovery key yet. Without one, a forgotten password means starting
-              a new account.
-            </p>
-          ) : (
-            <p>
-              Your recovery key lets you set a new password if you forget yours. If you think someone
-              saw it, make a new one: the old one then stops working.
-            </p>
-          )}
-          <div className="button-row">
-            <button
-              type="button"
-              className={hasKey === false ? "primary-button" : "secondary-button"}
-              data-opens="newkey"
-              onClick={() => onOpen("newkey")}
-            >
-              {hasKey === false ? "Make a recovery key" : "Make a new recovery key"}
-            </button>
-          </div>
-        </section>
-      ) : null}
+      <div
+        className="settings-panel"
+        role="tabpanel"
+        id="settings-panel"
+        aria-labelledby={`settings-tab-${tab}`}
+      >
+        {tab === "account" ? (
+          <>
+            {demo ? (
+              <section className="settings-section" aria-labelledby="demo-title">
+                <h3 id="demo-title">Demo</h3>
+                <p>{DEMO_ABOUT} Your account here is a demo account, separate from the real map.</p>
+              </section>
+            ) : null}
+            <section className="settings-section" aria-labelledby="account-title">
+              <h3 id="account-title">Account</h3>
+              {username ? (
+                <p>
+                  Saved as <strong>{username}</strong>. Log in with this username to use your account on
+                  another phone.
+                </p>
+              ) : (
+                <p>
+                  You&apos;re using an anonymous account that lives on this device. Save it with a username
+                  and password to keep it if you switch phones.
+                </p>
+              )}
+              <div className="button-row">
+                {username ? null : (
+                  <button type="button" className="primary-button" data-opens="save" onClick={() => onOpen("save")} disabled={!user}>
+                    Save account
+                  </button>
+                )}
+                <button type="button" className="secondary-button" data-opens="login" onClick={() => onOpen("login")}>
+                  {username ? "Log in to another account" : "Log in"}
+                </button>
+              </div>
+              <dl className="totals">
+                <div>
+                  <dt>Sightings posted</dt>
+                  <dd>{profile?.sightings_posted ?? "–"}</dd>
+                </div>
+                <div>
+                  <dt>Votes cast</dt>
+                  <dd>{profile?.votes_cast ?? "–"}</dd>
+                </div>
+                <div>
+                  <dt>On the map now</dt>
+                  <dd>{activePosts}</dd>
+                </div>
+              </dl>
+            </section>
 
-      <section className="settings-section" aria-labelledby="places-title">
-        <h3 id="places-title">Saved places</h3>
-        <p className="detail-hint">
-          Kept on this device only and never sent anywhere. ICEPik checks them against the
-          sightings already on your map.
-        </p>
-        <ul className="place-list">
-          {(["home", "work"] as const).map((name) => {
-            const place = places[name];
-            return (
-              <li key={name} className="place-row">
-                <span className="place-icon">
-                  <PlaceIcon name={name} />
-                </span>
-                <span className="row-text">
-                  <span className="row-address">{PLACE_LABEL[name]}</span>
-                  <span className="row-meta">{place ? nearby(place) : "Not set"}</span>
-                </span>
-                <span className="place-actions">
-                  {place ? (
-                    <>
+            {username ? (
+              <section className="settings-section" aria-labelledby="recovery-title">
+                <h3 id="recovery-title">Recovery key</h3>
+                {hasKey === false ? (
+                  <p>
+                    This account has no recovery key yet. Without one, a forgotten password means starting
+                    a new account.
+                  </p>
+                ) : (
+                  <p>
+                    Your recovery key lets you set a new password if you forget yours. If you think someone
+                    saw it, make a new one: the old one then stops working.
+                  </p>
+                )}
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className={hasKey === false ? "primary-button" : "secondary-button"}
+                    data-opens="newkey"
+                    onClick={() => onOpen("newkey")}
+                  >
+                    {hasKey === false ? "Make a recovery key" : "Make a new recovery key"}
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+          </>
+        ) : null}
+
+        {tab === "places" ? (
+          <>
+            <section className="settings-section" aria-labelledby="places-title">
+              <h3 id="places-title">Saved places</h3>
+              <p className="detail-hint">
+                Kept on this device only and never sent anywhere. ICEPik checks them against the
+                sightings already on your map.
+              </p>
+              <ul className="place-list">
+                {(["home", "work"] as const).map((name) => {
+                  const place = places[name];
+                  return (
+                    <li key={name} className="place-row">
+                      <span className="place-icon">
+                        <PlaceIcon name={name} />
+                      </span>
+                      <span className="row-text">
+                        <span className="row-address">{PLACE_LABEL[name]}</span>
+                        <span className="row-meta">{place ? nearby(place) : "Not set"}</span>
+                      </span>
+                      <span className="place-actions">
+                        {place ? (
+                          <>
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`Show ${PLACE_LABEL[name]}`}
+                              onClick={() => onShowPlace(place)}
+                            >
+                              Show
+                            </button>
+                            <button
+                              type="button"
+                              className="text-button"
+                              aria-label={`Remove ${PLACE_LABEL[name]}`}
+                              onClick={() =>
+                                setPlaceStatus(
+                                  savePlace(name, null)
+                                    ? `${PLACE_LABEL[name]} removed from this device.`
+                                    : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
+                                )
+                              }>
+                              Remove
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-label={`Set on map: ${PLACE_LABEL[name]}`}
+                            onClick={() => onPickPlace(name)}
+                          >
+                            Set on map
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+                {customPlaces.map((place) => (
+                  <li key={place.id} className="place-row">
+                    <span className="place-icon">
+                      <PlaceIcon name="custom" />
+                    </span>
+                    <span className="row-text">
+                      <span className="row-address">{place.name}</span>
+                      <span className="row-meta">{nearby(place)}</span>
+                    </span>
+                    <span className="place-actions">
                       <button
                         type="button"
                         className="text-button"
-                        aria-label={`Show ${PLACE_LABEL[name]}`}
+                        aria-label={`Show ${place.name}`}
                         onClick={() => onShowPlace(place)}
                       >
                         Show
@@ -408,163 +532,131 @@ function MainView({
                       <button
                         type="button"
                         className="text-button"
-                        aria-label={`Remove ${PLACE_LABEL[name]}`}
-                        onClick={() =>
+                        aria-label={`Delete ${place.name}`}
+                        onClick={() => {
                           setPlaceStatus(
-                            savePlace(name, null)
-                              ? `${PLACE_LABEL[name]} removed from this device.`
-                              : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
-                          )
-                        }>
-                        Remove
+                            removeCustomPlace(place.id)
+                              ? `${place.name} deleted from this device.`
+                              : `Couldn't delete ${place.name}. Your browser's storage is blocked.`,
+                          );
+                        }}
+                      >
+                        Delete
                       </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Set on map: ${PLACE_LABEL[name]}`}
-                      onClick={() => onPickPlace(name)}
-                    >
-                      Set on map
-                    </button>
-                  )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {customPlaces.length < CUSTOM_PLACES_MAX ? (
+                <div className="button-row">
+                  <button type="button" className="secondary-button" onClick={() => onPickPlace("custom")}>
+                    Add a place
+                  </button>
+                </div>
+              ) : (
+                <p className="detail-hint">
+                  You&apos;ve saved {CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one to add
+                  another.
+                </p>
+              )}
+              <p className="detail-hint">
+                You can also save a place you searched for: tap the star in the search box.
+              </p>
+              {/* Says what Remove and Delete did, also to screen readers. */}
+              <p className="detail-hint" role="status">
+                {placeStatus}
+              </p>
+            </section>
+
+          </>
+        ) : null}
+
+        {tab === "alerts" ? (
+          <>
+            <section className="settings-section" aria-labelledby="alerts-title">
+              <h3 id="alerts-title">{alertText("screenTitle")}</h3>
+              <p className="detail-hint">{alertText("entryIntro")}</p>
+              <AlertsStatus />
+              <div className="button-row">
+                <button type="button" className="secondary-button" data-opens="alerts" onClick={() => onOpen("alerts")}>
+                  {alertText("entryButton")}
+                </button>
+              </div>
+            </section>
+          </>
+        ) : null}
+
+        {tab === "general" ? (
+          <>
+            <section className="settings-section" aria-labelledby="display-title">
+              <h3 id="display-title">Display</h3>
+              <label className="switch-row">
+                <span className="switch-text">
+                  <span id="motion-label" className="switch-label">
+                    Moving background
+                  </span>
+                  <span id="motion-hint" className="detail-hint">
+                    The slow blue background of the terms, Log in and Save account. Your choice stays on
+                    this device.
+                  </span>
                 </span>
-              </li>
-            );
-          })}
-          {customPlaces.map((place) => (
-            <li key={place.id} className="place-row">
-              <span className="place-icon">
-                <PlaceIcon name="custom" />
-              </span>
-              <span className="row-text">
-                <span className="row-address">{place.name}</span>
-                <span className="row-meta">{nearby(place)}</span>
-              </span>
-              <span className="place-actions">
-                <button
-                  type="button"
-                  className="text-button"
-                  aria-label={`Show ${place.name}`}
-                  onClick={() => onShowPlace(place)}
-                >
-                  Show
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={motion}
+                    onChange={(event) => rememberBackgroundMotion(event.target.checked)}
+                    aria-labelledby="motion-label"
+                    aria-describedby="motion-hint"
+                  />
+                  <span className="switch-track" aria-hidden="true" />
+                </span>
+              </label>
+            </section>
+
+            {onOpenSetup ? (
+              <section className="settings-section" aria-labelledby="setup-entry-title">
+                <h3 id="setup-entry-title">Setup</h3>
+                <p className="detail-hint">
+                  Go through your account, location, saved places{demo ? "" : " and alerts"} again, one step
+                  at a time.
+                </p>
+                <div className="button-row">
+                  <button type="button" className="secondary-button" onClick={onOpenSetup}>
+                    Open setup
+                  </button>
+                </div>
+              </section>
+            ) : null}
+          </>
+        ) : null}
+
+        {tab === "privacy" ? (
+          <>
+            <section className="settings-section" aria-labelledby="privacy-title">
+              <h3 id="privacy-title">Privacy</h3>
+              <div className="button-column">
+                <button type="button" className="secondary-button" data-opens="policy" onClick={() => onOpen("policy")}>
+                  Terms and privacy
+                </button>
+                <button type="button" className="secondary-button" data-opens="clear" onClick={() => onOpen("clear")}>
+                  Clear this device
                 </button>
                 <button
                   type="button"
-                  className="text-button"
-                  aria-label={`Delete ${place.name}`}
-                  onClick={() => {
-                    setPlaceStatus(
-                      removeCustomPlace(place.id)
-                        ? `${place.name} deleted from this device.`
-                        : `Couldn't delete ${place.name}. Your browser's storage is blocked.`,
-                    );
-                  }}
+                  className="danger-button"
+                  data-opens="delete"
+                  onClick={() => onOpen("delete")}
+                  disabled={!user}
                 >
-                  Delete
+                  Delete my account
                 </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-        {customPlaces.length < CUSTOM_PLACES_MAX ? (
-          <div className="button-row">
-            <button type="button" className="secondary-button" onClick={() => onPickPlace("custom")}>
-              Add a place
-            </button>
-          </div>
-        ) : (
-          <p className="detail-hint">
-            You&apos;ve saved {CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one to add
-            another.
-          </p>
-        )}
-        <p className="detail-hint">
-          You can also save a place you searched for: tap the star in the search box.
-        </p>
-        {/* Says what Remove and Delete did, also to screen readers. */}
-        <p className="detail-hint" role="status">
-          {placeStatus}
-        </p>
-      </section>
+              </div>
+            </section>
 
-      {demo ? null : (
-        <section className="settings-section" aria-labelledby="alerts-title">
-          <h3 id="alerts-title">{alertText("screenTitle")}</h3>
-          <p className="detail-hint">{alertText("entryIntro")}</p>
-          <AlertsStatus />
-          <div className="button-row">
-            <button type="button" className="secondary-button" data-opens="alerts" onClick={() => onOpen("alerts")}>
-              {alertText("entryButton")}
-            </button>
-          </div>
-        </section>
-      )}
-
-      <section className="settings-section" aria-labelledby="display-title">
-        <h3 id="display-title">Display</h3>
-        <label className="switch-row">
-          <span className="switch-text">
-            <span id="motion-label" className="switch-label">
-              Moving background
-            </span>
-            <span id="motion-hint" className="detail-hint">
-              The slow blue background of the terms, Log in and Save account. Your choice stays on
-              this device.
-            </span>
-          </span>
-          <span className="switch">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={motion}
-              onChange={(event) => rememberBackgroundMotion(event.target.checked)}
-              aria-labelledby="motion-label"
-              aria-describedby="motion-hint"
-            />
-            <span className="switch-track" aria-hidden="true" />
-          </span>
-        </label>
-      </section>
-
-      <section className="settings-section" aria-labelledby="privacy-title">
-        <h3 id="privacy-title">Privacy</h3>
-        <div className="button-column">
-          <button type="button" className="secondary-button" data-opens="policy" onClick={() => onOpen("policy")}>
-            Terms and privacy
-          </button>
-          <button type="button" className="secondary-button" data-opens="clear" onClick={() => onOpen("clear")}>
-            Clear this device
-          </button>
-          <button
-            type="button"
-            className="danger-button"
-            data-opens="delete"
-            onClick={() => onOpen("delete")}
-            disabled={!user}
-          >
-            Delete my account
-          </button>
-        </div>
-      </section>
-
-      {/* Last, so nothing above it moves. */}
-      {onOpenSetup ? (
-        <section className="settings-section" aria-labelledby="setup-entry-title">
-          <h3 id="setup-entry-title">Setup</h3>
-          <p className="detail-hint">
-            Go through your account, location, saved places{demo ? "" : " and alerts"} again, one step
-            at a time.
-          </p>
-          <div className="button-row">
-            <button type="button" className="secondary-button" onClick={onOpenSetup}>
-              Open setup
-            </button>
-          </div>
-        </section>
-      ) : null}
+          </>
+        ) : null}
+      </div>
     </>
   );
 }
