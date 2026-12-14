@@ -121,6 +121,8 @@ Changes to the checks:
 - **`a11y-audit.mjs`, scrolling boxes:** the "text spacing cuts off" check now stops at a box that scrolls. Text there can be scrolled into view. It had flagged text in Settings' scrolling pane as cut off by the dialog's rounded corners.
 - **`a11y-audit.mjs`, Know Your Rights states:** "rights" is the opening view (the list on phones). "rights-details" opens the first group, from the list on phones. The new "rights-report" is the group where every resource is highlighted.
 - **`capture-layout.mjs`:** waits for the new Know Your Rights.
+- **`recovery-flows.mjs`:** "Settings shows the saved account" looked for `.settings-section`, a class Settings stopped using in its redesign, so the run stopped there. It now reads the Account section itself (`section[aria-labelledby="account-title"]`).
+- **`alerts-flows.mjs`:** after Cancel on the "last opened" warning, focus goes back to the switch one frame later. The check read focus straight after the click, too soon, and found the page body. It now waits up to 3 seconds, as the "Alerts are on" focus check does. If it fails, it says where focus is.
 
 How it was checked: a production build against the stand-in, offline as above (every request not to this machine fails inside Chromium; search and reverse geocoding stubbed).
 
@@ -133,7 +135,15 @@ How it was checked: a production build against the stand-in, offline as above (e
 - The earlier check of the profile menu and Settings, rerun after Settings moved to the shared component: all pass.
 - `node scripts/glass-contrast.mjs`: 186 of 186 pass.
 - `eslint .` and `tsc` are clean.
-- `node scripts/a11y-audit.mjs` on every state: running when this was written; its result is added below when it ends.
+- `node scripts/a11y-audit.mjs` on every state, at every size, light and dark: 818 screen states, with no contrast, target, reflow or text-spacing failures.
+  - Four states need extras to be reached:
+    - `forgot-demo` needs the demo's stand-in.
+    - `alerts-refused`, `alerts-on` and `alerts-last` need a throwaway `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in the build.
+  - Rerun with both: all 64 of those screens pass.
+  - Run `alerts-refused` before `alerts-on`, as the full audit does. Listed after it, alerts are already on, so there is no "Turn on alerts" button to press.
+- `node scripts/setup-flows.mjs`: 76 of 76 pass.
+- `node scripts/recovery-flows.mjs`: 45 of 45 pass, after the fix to the check above.
+- `node scripts/alerts-flows.mjs`: 123 of 124 passed. The one failure was the check's timing (fixed above). Its part, `--only screen`, was then rerun: 39 of 39 pass.
 
 **Needs a person:** VoiceOver and TalkBack on Know Your Rights' tabs and list, and on the setup's sidebar (T2 below).
 

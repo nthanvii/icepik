@@ -1237,7 +1237,16 @@ if (wants("screen")) {
   check("Turning on the last-opened option shows its warning first", (await page.locator("#last-title").count()) === 1 && (await settings(page)).lastLocation === false);
   check("...with focus on its heading", (await focusedText()) === "Alerts near where you last opened ICEPik", await focusedText());
   await page.getByRole("button", { name: "Cancel" }).click();
-  check("Cancel leaves it off and returns focus to the switch", (await settings(page)).lastLocation === false && (await page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby"))) === "last-label");
+  const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby"));
+  await waitFor(async () => (await focusedLabel()) === "last-label", 3000, "focus").catch(() => {});
+  check(
+    "Cancel leaves it off and returns focus to the switch",
+    (await settings(page)).lastLocation === false && (await focusedLabel()) === "last-label",
+    await page.evaluate(() => {
+      const el = document.activeElement;
+      return `focus on ${el?.tagName.toLowerCase()}.${el?.className} "${el?.textContent?.trim().slice(0, 40)}"`;
+    }),
+  );
   await lastBox.click();
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
   await waitFor(async () => (await settings(page)).lastLocation === true, 5000, "the last-opened option");

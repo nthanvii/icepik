@@ -349,7 +349,7 @@ if (wants("save")) {
   await phone.waitForSelector(".modal", { state: "detached" });
   check("Done closes Settings, logged in", (await notice(phone)).includes(`Logged in as ${real.username}`));
   await openSettings(phone);
-  check("Settings shows the saved account", (await phone.locator(".settings-section").first().textContent()).includes(real.username));
+  check("Settings shows the saved account", (await phone.locator('section[aria-labelledby="account-title"]').textContent()).includes(real.username));
   await shot(phone, "settings-saved");
   await phone.context().close();
 
