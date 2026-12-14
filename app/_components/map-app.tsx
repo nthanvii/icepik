@@ -64,7 +64,8 @@ import {
 import { shortPlaceName } from "./map-pins";
 import { ReportForm } from "./report-form";
 import { RightsResources } from "./rights-resources";
-import { PLACE_LABEL, SettingsDialog, type SettingsProps, type SettingsTab } from "./settings-dialog";
+import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
+import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { SetupScreen } from "./setup-screen";
@@ -616,7 +617,8 @@ export function MapApp() {
   // places" in the side panel).
   function openSettingsAt(tab: SettingsTab, opener?: HTMLElement) {
     setSettingsTab(tab);
-    focusInDialog.current = `#settings-tab-${tab}`;
+    // The tab on tablets and desktop; the section's heading on phones.
+    focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
     openModal("settings", opener ?? profileMenu ?? undefined);
   }
 

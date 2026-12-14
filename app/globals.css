@@ -2093,37 +2093,309 @@ textarea::placeholder {
   gap: 1.25rem;
 }
 
-/* Settings' tabs: pills like the Reports sheet's Nearby and Search, the
-   chosen one --blue-strong (white text 5.4:1). They wrap onto a second row
-   rather than scroll, down to 320px. */
-.settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+/* Settings' sections (settings-dialog.tsx, settings-tabs.tsx).
+   Tablets and desktop: a sidebar in the colours of the app's own rail, with
+   the profile at the top and a tab per section; the chosen tab's icon sits
+   in the rail's blue chip (#39587b, as for an open Reports pane). The
+   section shows beside it, and the dialog keeps one size, so moving between
+   tabs moves nothing. Phones: a page with the profile and a list of the
+   sections, each opening as a page of its own. */
+.modal-layer .modal:has(.settings-shell[data-layout="wide"]) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(56rem, 100%);
+  height: min(40rem, calc(100dvh - 2.5rem));
+  padding: 0;
+  overflow: hidden;
 }
 
-.settings-tabs [role="tab"] {
-  min-height: 2.75rem;
-  padding: 0 1.125rem;
-  border-radius: 62.4375rem;
+.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .modal-head {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 1.5rem 1.25rem 0.75rem 1.5rem;
+  border-right: 0.0625rem solid var(--line);
+  background: var(--rail);
+}
+
+/* Close stays in the dialog's top right corner, over the section. */
+.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .modal-head .icon-button {
+  position: absolute;
+  top: 1.125rem;
+  right: 1.125rem;
+  z-index: 2;
+}
+
+.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .settings,
+.settings-shell[data-layout="wide"] {
+  display: contents;
+}
+
+.settings-aside {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem 1.25rem;
+  border-right: 0.0625rem solid var(--line);
+  background: var(--rail);
+}
+
+.settings-shell[data-layout="wide"] .settings-pane {
+  grid-area: 1 / 2 / 3 / 3;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.75rem;
+}
+
+.settings-shell[data-layout="wide"] .settings-pane-head {
+  /* Clear of Close. */
+  padding-right: 2.5rem;
+}
+
+.settings-shell[data-layout="compact"] {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.settings-pane {
+  display: grid;
+  align-content: start;
+  gap: 1.75rem;
+}
+
+/* Whose Settings: the picture, the name and whether it's saved. */
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 0.5rem 1.25rem;
+  border-bottom: 0.0625rem solid var(--line);
+}
+
+.settings-aside .avatar-large {
+  width: 2.75rem;
+}
+
+.settings-shell[data-layout="compact"] .settings-profile {
+  padding: 1rem;
+  border-bottom: 0;
+  border-radius: 1rem;
   background: var(--card);
-  color: #fff;
-  font-size: 0.9375rem;
+}
+
+.settings-profile-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.settings-profile-name {
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
   font-weight: 700;
+}
+
+.settings-profile-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* A section's icon: a rounded square, like the rail's. */
+.settings-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  transition: background 0.15s, color 0.15s;
+}
+
+.settings-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.settings-nav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.875rem;
+  color: #d6dbe7;
+  font-size: 1rem;
+  text-align: left;
   transition: background 0.15s;
 }
 
-.settings-tabs [role="tab"]:hover {
-  background: #3a3b40;
+/* Hover only where there's a pointer to hover with: on touch screens a
+   tapped row would stay lit. */
+@media (hover: hover) {
+  .settings-nav-item:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .settings-list-row:hover,
+  .settings-link:hover {
+    background: #3a3b40;
+  }
 }
 
-.settings-tabs [role="tab"][aria-selected="true"] {
-  background: var(--blue-strong);
+.settings-nav-item[aria-selected="true"] {
+  color: #fff;
+  font-weight: 600;
 }
 
-.settings-panel {
+.settings-nav-item[aria-selected="true"] .settings-icon {
+  background: #39587b;
+  color: #7caee6;
+}
+
+/* The section: its name and what it's for, then its groups. */
+.settings-pane-head {
   display: grid;
-  gap: 1.25rem;
+  gap: 0.375rem;
+}
+
+.settings-pane-head h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.settings-pane-head p {
+  color: var(--muted);
+}
+
+.settings-group {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings-group + .settings-group {
+  padding-top: 1.5rem;
+  border-top: 0.0625rem solid var(--line);
+}
+
+.settings-group h4 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* Phones: back to the list of sections. */
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: -0.75rem 0 -1rem -0.5rem;
+  padding: 0 0.5rem;
+  color: #8ec3ee;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.settings-back svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Rows on --card: the phone's list of sections and the links in Privacy,
+   like the saved places' rows. */
+.settings-list,
+.settings-links {
+  display: grid;
+}
+
+.settings-list {
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.settings-links {
+  gap: 0.5rem;
+}
+
+.settings-list-row,
+.settings-link {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.settings-link {
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.settings-list li + li .settings-list-row {
+  box-shadow: inset 0 0.0625rem 0 var(--surface);
+}
+
+.settings-list-row .settings-icon,
+.settings-card .settings-icon,
+.profile-menu-list .settings-icon {
+  background: rgb(79 147 200 / 0.2);
+  color: #8ec3ee;
+}
+
+.settings-list-text {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.settings-list-label {
+  font-weight: 600;
+}
+
+.settings-list-summary {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.settings-list-row .chevron,
+.settings-link .chevron {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--muted);
+}
+
+/* A status with its icon, on --card (Alerts). */
+.settings-card {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.settings-card p {
+  margin: 0;
 }
 
 .settings-section {
@@ -5245,9 +5517,12 @@ textarea::placeholder {
 }
 
 .profile-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
   min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.5rem;
   border-radius: 0.625rem;
   color: var(--text);
   font-size: 0.9375rem;
@@ -5258,6 +5533,17 @@ textarea::placeholder {
   background: var(--card);
 }
 
+.profile-menu-list .settings-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+}
+
+.profile-menu-list .settings-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
 /* Phones and tablets: one fixed text size, and nothing a person reads on a
    phone is under 16px. */
 @media (width < 1280px) {
@@ -5265,7 +5551,8 @@ textarea::placeholder {
   .profile-menu-list button,
   .profile-menu .detail-hint,
   .profile-menu .secondary-button,
-  .settings-tabs [role="tab"] {
+  .settings-profile-status,
+  .settings-list-summary {
     font-size: 1rem;
   }
 
@@ -5290,11 +5577,21 @@ textarea::placeholder {
     outline: 0.0625rem solid Highlight;
   }
 
-  .settings-tabs [role="tab"] {
-    border: 0.0625rem solid ButtonText;
+  .settings-aside {
+    border-right: 0.0625rem solid CanvasText;
   }
 
-  .settings-tabs [role="tab"][aria-selected="true"] {
+  .settings-list-row,
+  .settings-link,
+  .settings-card {
+    border: 0.0625rem solid CanvasText;
+  }
+
+  .settings-nav-item[aria-selected="true"] {
+    outline: 0.125rem solid Highlight;
+  }
+
+  .settings-nav-item[aria-selected="true"] .settings-icon {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;

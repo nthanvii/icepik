@@ -6,7 +6,7 @@ import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
 import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
-import { settingsTabs, type SettingsTab } from "./settings-dialog";
+import { SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
 
 export const PROFILE_MENU_ID = "profile-menu";
 // The buttons that open it: the rail's Settings, and the phone's beside the search.
@@ -175,6 +175,9 @@ export function ProfileMenu({
           {settingsTabs(demo).map((tab) => (
             <li key={tab.id}>
               <button type="button" data-tab={tab.id} onClick={() => onOpenSettings(tab.id)}>
+                <span className="settings-icon">
+                  <SettingsTabIcon tab={tab.id} />
+                </span>
                 {tab.label}
               </button>
             </li>
