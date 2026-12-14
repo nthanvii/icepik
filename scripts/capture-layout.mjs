@@ -385,7 +385,7 @@ const STEPS = {
   },
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .resource-list");
+    await page.waitForSelector(".modal .rights");
   },
 };
 

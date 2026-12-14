@@ -291,3 +291,155 @@ export function BellIcon() {
     </svg>
   );
 }
+
+// Know Your Rights: "For everyone", an open book.
+export function BookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 6.5C10.3 5.2 7.9 4.6 4 4.75v13.5c3.9-.15 6.3.45 8 1.75 1.7-1.3 4.1-1.9 8-1.75V4.75c-3.9-.15-6.3.45-8 1.75Zm0 0V20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// Know Your Rights: "If you need them" (legal help), scales.
+export function ScalesIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 4v16m-5 0h10M5 7.5h14M7 7.5l-3 6.5a3 3 0 0 0 6 0Zm10 0-3 6.5a3 3 0 0 0 6 0Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// Know Your Rights: "Report abuse or misconduct", a flag.
+export function FlagIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M5.5 21V4.5m0 0c4.5-2 7 2 13 0v9c-6 2-8.5-2-13 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// Know Your Rights: "For specific situations", a signpost.
+export function SignpostIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 3v18M9 21h6M5 5.5h11l2.5 2.5L16 10.5H5Zm14 7H8l-2.5 2.5L8 17.5h11Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// A note that warns: an outlined triangle, in the line style of the others.
+export function WarningIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M10.3 4.6 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M12 9.5v4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="16.75" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+// A note that tells: a circled "i".
+export function InfoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.75" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M12 11v5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="7.9" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+// A step that's done (the setup's sidebar), or a chosen option.
+export function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="m5.5 12.5 4.25 4.25L18.5 7.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// "What did you see?": a car (Vehicle).
+export function CarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 16.5v-4l2-5.25A2 2 0 0 1 7.9 6h8.2a2 2 0 0 1 1.9 1.25l2 5.25v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Zm0-4h16M7.5 17.5v2m9-2v2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="14.75" r="1.1" fill="currentColor" />
+      <circle cx="16" cy="14.75" r="1.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+// "What did you see?": a road barrier (Checkpoint).
+export function BarrierIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="7.5" width="18" height="6" rx="1.25" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="m7 7.5-3.5 6m9-6-3.5 6m9-6-3.5 6M6 13.5v6m12-6v6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+// "What did you see?": three dots (Other).
+export function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}

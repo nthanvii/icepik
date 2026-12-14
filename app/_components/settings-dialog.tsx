@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   PASSWORD_RULES,
   USERNAME_RULES,
@@ -50,6 +50,7 @@ import { Captcha, captchaEnabled } from "./captcha";
 import { ChevronIcon, PlaceIcon } from "./icons";
 import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
+import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
 
 // forgot: "Forgot password?" from Log in. key: a recovery key, shown once.
@@ -127,7 +128,7 @@ export function SettingsDialog(outerProps: Props) {
     setTab(next);
   }
   useEffect(() => {
-    document.querySelector(".settings-pane")?.scrollTo(0, 0);
+    document.querySelector(".split-pane")?.scrollTo(0, 0);
     document.querySelector(".modal")?.scrollTo(0, 0);
     const target = focusAfterTab.current ? document.querySelector<HTMLElement>(focusAfterTab.current) : null;
     focusAfterTab.current = null;
@@ -192,7 +193,7 @@ export function SettingsDialog(outerProps: Props) {
     // account and the recovery screens are pages, and the layer scrolls.
     document.querySelector(".modal")?.scrollTo(0, 0);
     document.querySelector(".modal-layer")?.scrollTo(0, 0);
-    document.querySelector(".settings-pane")?.scrollTo(0, 0);
+    document.querySelector(".split-pane")?.scrollTo(0, 0);
     const target = focusNext.current ? document.querySelector<HTMLElement>(focusNext.current) : null;
     focusNext.current = null;
     if (target) return target.focus();
@@ -357,33 +358,23 @@ function SettingsShell({
     privacy: "Terms, clear this device, delete",
   };
 
+  const items: SplitItem<SettingsTab>[] = tabs.map((t) => ({
+    id: t.id,
+    label: t.label,
+    icon: <SettingsTabIcon tab={t.id} />,
+    summary: summary[t.id],
+  }));
+
   if (compact) {
     return (
-      <div className="settings-shell" data-layout="compact">
+      <div className="split" data-layout="compact">
         {tab === null ? (
           <>
             <ProfileCard user={user} />
-            <nav aria-label="Settings sections">
-              <ul className="settings-list">
-                {tabs.map((t) => (
-                  <li key={t.id}>
-                    <button type="button" className="settings-list-row" data-tab-row={t.id} onClick={() => onTab(t.id)}>
-                      <span className="settings-icon">
-                        <SettingsTabIcon tab={t.id} />
-                      </span>
-                      <span className="settings-list-text">
-                        <span className="settings-list-label">{t.label}</span>
-                        <span className="settings-list-summary">{summary[t.id]}</span>
-                      </span>
-                      <ChevronIcon direction="right" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+            <SplitList items={items} label="Settings sections" rowAttr="data-tab-row" onChoose={onTab} />
           </>
         ) : (
-          <div className="settings-pane" id="settings-pane">
+          <div className="split-pane" id="settings-pane">
             {children}
           </div>
         )}
@@ -392,48 +383,21 @@ function SettingsShell({
   }
 
   const current = tab ?? "account";
-  // Up and down (or left and right) move between the tabs and show each;
-  // Home and End go to the ends. One Tab stop, then the open section.
-  function onKey(event: KeyboardEvent<HTMLButtonElement>) {
-    const at = tabs.findIndex((t) => t.id === current);
-    const next = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[
-      event.key
-    ];
-    if (next === undefined) return;
-    event.preventDefault();
-    const to = tabs[(next + tabs.length) % tabs.length].id;
-    onTab(to);
-    document.getElementById(`settings-tab-${to}`)?.focus();
-  }
-
   return (
-    <div className="settings-shell" data-layout="wide">
-      <div className="settings-aside">
+    <div className="split" data-layout="wide">
+      <div className="split-aside">
         <ProfileCard user={user} />
-        <div className="settings-nav" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              id={`settings-tab-${t.id}`}
-              className="settings-nav-item"
-              aria-selected={t.id === current}
-              aria-controls="settings-pane"
-              tabIndex={t.id === current ? 0 : -1}
-              onClick={() => onTab(t.id)}
-              onKeyDown={onKey}
-            >
-              <span className="settings-icon">
-                <SettingsTabIcon tab={t.id} />
-              </span>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <SplitTabs
+          items={items}
+          current={current}
+          label="Settings sections"
+          idFor={(id) => `settings-tab-${id}`}
+          paneId="settings-pane"
+          onChoose={onTab}
+        />
       </div>
       <div
-        className="settings-pane"
+        className="split-pane"
         id="settings-pane"
         role="tabpanel"
         aria-labelledby={`settings-tab-${current}`}
@@ -501,12 +465,9 @@ function TabPane({
   return (
     <>
       {compact ? (
-        <button type="button" className="settings-back" onClick={onList}>
-          <ChevronIcon direction="left" />
-          All settings
-        </button>
+        <BackLink onClick={onList}>All settings</BackLink>
       ) : null}
-      <header className="settings-pane-head">
+      <header className="page-head">
         <h3 id="settings-pane-title" tabIndex={-1}>
           {meta.label}
         </h3>
@@ -520,7 +481,7 @@ function TabPane({
               <p>{DEMO_ABOUT} Your account here is a demo account, separate from the real map.</p>
             </div>
           ) : null}
-          <section className="settings-group" aria-labelledby="account-title">
+          <section className="pane-group" aria-labelledby="account-title">
             <h4 id="account-title">{username ? "Saved account" : "This device's account"}</h4>
             {username ? (
               <p>
@@ -546,7 +507,7 @@ function TabPane({
             {user === null ? <p className="detail-hint">Your account is still being set up.</p> : null}
           </section>
 
-          <section className="settings-group" aria-labelledby="activity-title">
+          <section className="pane-group" aria-labelledby="activity-title">
             <h4 id="activity-title">Your activity</h4>
             <dl className="totals">
               <div>
@@ -565,7 +526,7 @@ function TabPane({
           </section>
 
           {username ? (
-            <section className="settings-group" aria-labelledby="recovery-title">
+            <section className="pane-group" aria-labelledby="recovery-title">
               <h4 id="recovery-title">Recovery key</h4>
               {hasKey === false ? (
                 <p>
@@ -594,7 +555,7 @@ function TabPane({
       ) : null}
 
       {tab === "places" ? (
-        <section className="settings-group" aria-labelledby="settings-pane-title">
+        <section className="pane-group" aria-labelledby="settings-pane-title">
       <ul className="place-list">
         {(["home", "work"] as const).map((name) => {
           const place = places[name];
@@ -705,9 +666,9 @@ function TabPane({
       ) : null}
 
       {tab === "alerts" ? (
-        <section className="settings-group" aria-labelledby="settings-pane-title">
-          <div className="settings-card">
-            <span className="settings-icon">
+        <section className="pane-group" aria-labelledby="settings-pane-title">
+          <div className="info-card">
+            <span className="icon-chip">
               <SettingsTabIcon tab="alerts" />
             </span>
             <AlertsStatus />
@@ -722,9 +683,9 @@ function TabPane({
 
       {tab === "general" ? (
         <>
-          <section className="settings-group" aria-labelledby="display-title">
+          <section className="pane-group" aria-labelledby="display-title">
             <h4 id="display-title">Display</h4>
-            <label className="switch-row settings-card">
+            <label className="switch-row info-card">
               <span className="switch-text">
                 <span id="motion-label" className="switch-label">
                   Moving background
@@ -748,7 +709,7 @@ function TabPane({
             </label>
           </section>
           {onOpenSetup ? (
-            <section className="settings-group" aria-labelledby="setup-entry-title">
+            <section className="pane-group" aria-labelledby="setup-entry-title">
               <h4 id="setup-entry-title">Setup</h4>
               <p>
                 Go through your account, location, saved places{demo ? "" : " and alerts"} again, one step at a
@@ -766,22 +727,22 @@ function TabPane({
 
       {tab === "privacy" ? (
         <>
-          <div className="settings-group">
-            <ul className="settings-links">
+          <div className="pane-group">
+            <ul className="link-rows">
               <li>
-                <button type="button" className="settings-link" data-opens="policy" onClick={() => onOpen("policy")}>
-                  <span className="settings-list-text">
-                    <span className="settings-list-label">Terms and privacy</span>
-                    <span className="settings-list-summary">What ICEPik keeps, who sees what, and for how long.</span>
+                <button type="button" className="link-row" data-opens="policy" onClick={() => onOpen("policy")}>
+                  <span className="list-row-text">
+                    <span className="list-row-label">Terms and privacy</span>
+                    <span className="list-row-summary">What ICEPik keeps, who sees what, and for how long.</span>
                   </span>
                   <ChevronIcon direction="right" />
                 </button>
               </li>
               <li>
-                <button type="button" className="settings-link" data-opens="clear" onClick={() => onOpen("clear")}>
-                  <span className="settings-list-text">
-                    <span className="settings-list-label">Clear this device</span>
-                    <span className="settings-list-summary">
+                <button type="button" className="link-row" data-opens="clear" onClick={() => onOpen("clear")}>
+                  <span className="list-row-text">
+                    <span className="list-row-label">Clear this device</span>
+                    <span className="list-row-summary">
                       Removes saved places from this browser and signs it out.
                     </span>
                   </span>
@@ -790,7 +751,7 @@ function TabPane({
               </li>
             </ul>
           </div>
-          <section className="settings-group settings-danger" aria-labelledby="delete-entry-title">
+          <section className="pane-group settings-danger" aria-labelledby="delete-entry-title">
             <h4 id="delete-entry-title">Delete my account</h4>
             <p>
               {username ? "It asks for your password first. " : ""}Your sightings stay on the map until they

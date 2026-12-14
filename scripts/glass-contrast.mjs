@@ -439,17 +439,23 @@ function lampRows(color) {
   ]) {
     rows.push({ surface: "Pause button", state: "lamp", label, value: ratio(color(fg), bg), rule, bg: hex(bg) });
   }
-  // The Moving background switch, in Settings on --surface.
+  // The switches (Moving background, Alerts): rows on --card, and --surface
+  // around them. On, the track is --blue: --blue-strong was too dark on --card.
   const card = color("var(--card)");
-  const blueStrong = color("var(--blue-strong)");
-  for (const [label, fg, bg] of [
-    ["--control-line: switch edge (off)", "var(--control-line)", surface],
-    ["--blue-strong: switch track (on)", "var(--blue-strong)", surface],
-    ["#c6c8ce: switch knob (off)", "#c6c8ce", card],
-    ["#ffffff: switch knob (on)", "#ffffff", blueStrong],
-    ["--blue: switch focus ring", "var(--blue)", surface],
+  const blue = color("var(--blue)");
+  for (const [state, around] of [
+    ["--card", card],
+    ["--surface", surface],
   ]) {
-    rows.push({ surface: "Moving background switch", state: "--surface", label, value: ratio(color(fg), bg), rule: GRAPHIC, bg: hex(bg) });
+    for (const [label, fg, bg] of [
+      ["--control-line: switch edge (off)", "var(--control-line)", around],
+      ["--blue: switch track (on)", "var(--blue)", around],
+      ["#c6c8ce: switch knob (off)", "#c6c8ce", card],
+      ["#ffffff: switch knob (on)", "#ffffff", blue],
+      ["--blue: switch focus ring", "var(--blue)", around],
+    ]) {
+      rows.push({ surface: "Moving background switch", state, label, value: ratio(color(fg), bg), rule: GRAPHIC, bg: hex(bg) });
+    }
   }
   return rows;
 }

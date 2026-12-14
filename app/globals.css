@@ -463,7 +463,7 @@ textarea::placeholder {
   height: 4.5rem;
   margin-bottom: 0.625rem;
   border: 0.0625rem dashed #4a515c;
-  border-radius: 50%;
+  border-radius: 1.25rem;
   color: #c4d1e5;
 }
 
@@ -538,12 +538,14 @@ textarea::placeholder {
   box-shadow: inset 0.1875rem 0 0 #fff;
 }
 
+/* Rounded squares, like every icon chip in the app (Settings' sections,
+   Know Your Rights' groups, the rail). */
 .row-icon {
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: 50%;
+  border-radius: 0.75rem;
 }
 
 .row-icon svg {
@@ -864,7 +866,7 @@ textarea::placeholder {
   align-items: center;
   gap: 0.875rem;
   padding: 1.25rem 1.25rem 1.125rem 1.5rem;
-  border-bottom: 0.1875rem solid var(--line);
+  border-bottom: 0.0625rem solid var(--line);
 }
 
 .detail-pin {
@@ -903,7 +905,7 @@ textarea::placeholder {
 
 .detail-body {
   padding: 1.25rem 1.5rem 1rem;
-  border-bottom: 0.1875rem solid var(--line);
+  border-bottom: 0.0625rem solid var(--line);
 }
 
 .detail-meta {
@@ -991,30 +993,45 @@ textarea::placeholder {
   line-height: 1.55;
 }
 
-/* Know Your Rights (rights-resources.tsx): a lead, the privacy warning,
-   then the resources in groups. Each resource is one card: what it's for
-   (the link), who runs it, what it is, what happens to your information
-   there (highlighted for DHS and ICE, whose text says so too), and what it
-   offers and its languages, opened on request. The warnings use the
-   colours of .warning-list. */
+/* Know Your Rights (rights-resources.tsx), laid out like Settings: the
+   groups are tabs in the sidebar (tablets, desktop) or a list (phones). A
+   group: its name and what it's for, the privacy warning, then its
+   resources. Each resource is one card: what it's for (the link), who runs
+   it, what it is, what happens to your information there (highlighted for
+   DHS and ICE, whose text says so too), and what it offers and its
+   languages, opened on request. The warnings use the colours of
+   .warning-list. */
+.modal .rights-lead {
+  color: var(--muted);
+}
+
+.split-aside .rights-lead {
+  padding: 0 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Wider than Settings' sidebar: the groups' names are longer. */
+.modal-layer .modal:has(.rights.split[data-layout="wide"]) {
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+}
+
 .rights-warning {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  margin-top: 1.125rem;
-  padding: 1rem 1.125rem;
+  gap: 0.875rem;
+  padding: 1rem;
   border-radius: 1rem;
   background: rgb(255 200 0 / 0.1);
   color: #ffe08a;
 }
 
-.rights-warning-icon svg {
-  display: block;
-  width: 1.5rem;
-  height: 1.5rem;
+.rights-warning .icon-chip {
+  background: rgb(255 200 0 / 0.16);
+  color: var(--yellow);
 }
 
-.rights-warning h3 {
+.rights-warning h4 {
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.4;
@@ -1027,25 +1044,9 @@ textarea::placeholder {
   line-height: 1.5;
 }
 
-.resource-group {
-  margin-top: 1.75rem;
-}
-
-.resource-group h3 {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.modal .resource-group-intro {
-  margin-top: 0.25rem;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-
 .resource-list {
   display: grid;
   gap: 0.75rem;
-  margin-top: 0.875rem;
 }
 
 .resource {
@@ -1182,7 +1183,6 @@ textarea::placeholder {
 }
 
 .modal .rights-checked {
-  margin-top: 1.5rem;
   color: var(--muted);
   font-size: 0.8125rem;
 }
@@ -1581,6 +1581,26 @@ textarea::placeholder {
 .report-form .choice:has(input:checked) {
   background: rgb(79 147 200 / 0.2);
   box-shadow: inset 0 0 0 0.125rem var(--blue);
+}
+
+/* Each kind's icon in its chip, as in Settings; the chosen one's turns blue. */
+.report-form .choice .icon-chip {
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.375rem;
+  border-radius: 0.5625rem;
+  background: rgb(79 147 200 / 0.2);
+  color: #8ec3ee;
+}
+
+.report-form .choice .icon-chip svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.report-form .choice:has(input:checked) .icon-chip {
+  background: var(--blue-strong);
+  color: #fff;
 }
 
 .choice:has(input:focus-visible) {
@@ -2100,7 +2120,7 @@ textarea::placeholder {
    section shows beside it, and the dialog keeps one size, so moving between
    tabs moves nothing. Phones: a page with the profile and a list of the
    sections, each opening as a page of its own. */
-.modal-layer .modal:has(.settings-shell[data-layout="wide"]) {
+.modal-layer .modal:has(.split[data-layout="wide"]) {
   position: relative;
   display: grid;
   grid-template-columns: 15rem minmax(0, 1fr);
@@ -2111,7 +2131,7 @@ textarea::placeholder {
   overflow: hidden;
 }
 
-.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .modal-head {
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head {
   grid-area: 1 / 1;
   margin: 0;
   padding: 1.5rem 1.25rem 0.75rem 1.5rem;
@@ -2120,19 +2140,19 @@ textarea::placeholder {
 }
 
 /* Close stays in the dialog's top right corner, over the section. */
-.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .modal-head .icon-button {
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button {
   position: absolute;
   top: 1.125rem;
   right: 1.125rem;
   z-index: 2;
 }
 
-.modal-layer .modal:has(.settings-shell[data-layout="wide"]) > .settings,
-.settings-shell[data-layout="wide"] {
+.modal-layer .modal:has(.split[data-layout="wide"]) > .settings,
+.split[data-layout="wide"] {
   display: contents;
 }
 
-.settings-aside {
+.split-aside {
   grid-area: 2 / 1;
   display: flex;
   flex-direction: column;
@@ -2144,24 +2164,24 @@ textarea::placeholder {
   background: var(--rail);
 }
 
-.settings-shell[data-layout="wide"] .settings-pane {
+.split[data-layout="wide"] .split-pane {
   grid-area: 1 / 2 / 3 / 3;
   min-height: 0;
   overflow-y: auto;
   padding: 1.75rem;
 }
 
-.settings-shell[data-layout="wide"] .settings-pane-head {
+.split[data-layout="wide"] .page-head {
   /* Clear of Close. */
   padding-right: 2.5rem;
 }
 
-.settings-shell[data-layout="compact"] {
+.split[data-layout="compact"] {
   display: grid;
   gap: 1.25rem;
 }
 
-.settings-pane {
+.split-pane {
   display: grid;
   align-content: start;
   gap: 1.75rem;
@@ -2177,11 +2197,11 @@ textarea::placeholder {
   border-bottom: 0.0625rem solid var(--line);
 }
 
-.settings-aside .avatar-large {
+.split-aside .avatar-large {
   width: 2.75rem;
 }
 
-.settings-shell[data-layout="compact"] .settings-profile {
+.split[data-layout="compact"] .settings-profile {
   padding: 1rem;
   border-bottom: 0;
   border-radius: 1rem;
@@ -2206,7 +2226,7 @@ textarea::placeholder {
 }
 
 /* A section's icon: a rounded square, like the rail's. */
-.settings-icon {
+.icon-chip {
   display: grid;
   flex: none;
   place-items: center;
@@ -2216,17 +2236,17 @@ textarea::placeholder {
   transition: background 0.15s, color 0.15s;
 }
 
-.settings-icon svg {
+.icon-chip svg {
   width: 1.25rem;
   height: 1.25rem;
 }
 
-.settings-nav {
+.split-tabs {
   display: grid;
   gap: 0.25rem;
 }
 
-.settings-nav-item {
+.split-tab {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -2243,59 +2263,59 @@ textarea::placeholder {
 /* Hover only where there's a pointer to hover with: on touch screens a
    tapped row would stay lit. */
 @media (hover: hover) {
-  .settings-nav-item:hover {
+  .split-tab:hover {
     background: rgb(255 255 255 / 0.08);
   }
 
-  .settings-list-row:hover,
-  .settings-link:hover {
+  .list-row:hover,
+  .link-row:hover {
     background: #3a3b40;
   }
 }
 
-.settings-nav-item[aria-selected="true"] {
+.split-tab[aria-selected="true"] {
   color: #fff;
   font-weight: 600;
 }
 
-.settings-nav-item[aria-selected="true"] .settings-icon {
+.split-tab[aria-selected="true"] .icon-chip {
   background: #39587b;
   color: #7caee6;
 }
 
 /* The section: its name and what it's for, then its groups. */
-.settings-pane-head {
+.page-head {
   display: grid;
   gap: 0.375rem;
 }
 
-.settings-pane-head h3 {
+.page-head h3 {
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.2;
 }
 
-.settings-pane-head p {
+.page-head p {
   color: var(--muted);
 }
 
-.settings-group {
+.pane-group {
   display: grid;
   gap: 0.75rem;
 }
 
-.settings-group + .settings-group {
+.pane-group + .pane-group {
   padding-top: 1.5rem;
   border-top: 0.0625rem solid var(--line);
 }
 
-.settings-group h4 {
+.pane-group h4 {
   font-size: 1.0625rem;
   font-weight: 700;
 }
 
 /* Phones: back to the list of sections. */
-.settings-back {
+.back-link {
   display: inline-flex;
   align-items: center;
   justify-self: start;
@@ -2308,30 +2328,30 @@ textarea::placeholder {
   font-weight: 600;
 }
 
-.settings-back svg {
+.back-link svg {
   width: 1.25rem;
   height: 1.25rem;
 }
 
 /* Rows on --card: the phone's list of sections and the links in Privacy,
    like the saved places' rows. */
-.settings-list,
-.settings-links {
+.row-list,
+.link-rows {
   display: grid;
 }
 
-.settings-list {
+.row-list {
   overflow: hidden;
   border-radius: 1rem;
   background: var(--card);
 }
 
-.settings-links {
+.link-rows {
   gap: 0.5rem;
 }
 
-.settings-list-row,
-.settings-link {
+.list-row,
+.link-row {
   display: flex;
   align-items: center;
   gap: 0.875rem;
@@ -2343,41 +2363,41 @@ textarea::placeholder {
   transition: background 0.15s;
 }
 
-.settings-link {
+.link-row {
   border-radius: 0.875rem;
   background: var(--card);
 }
 
-.settings-list li + li .settings-list-row {
+.row-list li + li .list-row {
   box-shadow: inset 0 0.0625rem 0 var(--surface);
 }
 
-.settings-list-row .settings-icon,
-.settings-card .settings-icon,
-.profile-menu-list .settings-icon {
+.list-row .icon-chip,
+.info-card .icon-chip,
+.profile-menu-list .icon-chip {
   background: rgb(79 147 200 / 0.2);
   color: #8ec3ee;
 }
 
-.settings-list-text {
+.list-row-text {
   display: grid;
   flex: 1;
   gap: 0.125rem;
   min-width: 0;
 }
 
-.settings-list-label {
+.list-row-label {
   font-weight: 600;
 }
 
-.settings-list-summary {
+.list-row-summary {
   overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.settings-list-row .chevron,
-.settings-link .chevron {
+.list-row .chevron,
+.link-row .chevron {
   flex: none;
   width: 1.125rem;
   height: 1.125rem;
@@ -2385,7 +2405,7 @@ textarea::placeholder {
 }
 
 /* A status with its icon, on --card (Alerts). */
-.settings-card {
+.info-card {
   display: flex;
   align-items: center;
   gap: 0.875rem;
@@ -2394,7 +2414,7 @@ textarea::placeholder {
   background: var(--card);
 }
 
-.settings-card p {
+.info-card p {
   margin: 0;
 }
 
@@ -2469,7 +2489,7 @@ textarea::placeholder {
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 50%;
+  border-radius: 0.625rem;
   background: rgb(79 147 200 / 0.2);
   color: #8ec3ee;
 }
@@ -2482,6 +2502,40 @@ textarea::placeholder {
 .place-actions {
   display: flex;
   gap: 0.75rem;
+}
+
+/* Settings' inner pages (Alerts, Terms, Clear, Delete), in the section's
+   pane: Back stays pinned to the bottom of the pane, not halfway down it. */
+.split[data-layout="wide"] .split-pane:has(> .sticky-actions) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.split[data-layout="wide"] .split-pane > .sticky-actions {
+  margin-top: auto;
+}
+
+/* The heading of a page that isn't one of the sections (Alerts, Clear,
+   Delete, Log in, Save account, the recovery screens) is a section's. */
+.split-pane > .settings-section:first-child > h3:first-child,
+.split-pane > .form > h3:first-child,
+.account-card > h3:first-child {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+/* Alerts' groups, as Settings' groups. */
+.settings-section > h3:not(:first-child),
+.settings-section:not(:first-child) > h3 {
+  font-size: 1.0625rem;
+}
+
+/* A switch with its words: a row on --card, as in General. */
+.settings-section label.switch-row:has(.switch) {
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--card);
 }
 
 
@@ -3218,8 +3272,8 @@ textarea::placeholder {
 
   .modal
     :is(
+      .rights-lead,
       .rights-warning p,
-      .resource-group-intro,
       .resource-by,
       .resource-summary,
       .resource-privacy,
@@ -3353,18 +3407,31 @@ textarea::placeholder {
     top: calc(var(--gutter) + var(--safe-top) + 19rem);
   }
 
-  /* Submit a report: the form. "What did you see?" is a column of rows, the
-     name on the left and what it means on the right. */
+  /* Submit a report: the form. "What did you see?" is a column of rows, as
+     Settings' list: the icon, then the name over what it means. */
   .choices {
     grid-template-columns: 1fr;
   }
 
   .report-form .choice {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 0.75rem;
+    column-gap: 0.875rem;
     min-height: 3.25rem;
     padding: 0.625rem 0.875rem;
+  }
+
+  .report-form .choice .icon-chip {
+    grid-row: 1 / span 2;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    border-radius: 0.625rem;
+  }
+
+  .report-form .choice .choice-label,
+  .report-form .choice .choice-hint {
+    grid-column: 2;
   }
 
   .report-submit {
@@ -4710,8 +4777,10 @@ textarea::placeholder {
   background: #c6c8ce;
 }
 
+/* --blue, not --blue-strong: the track is 3:1 against --card (3.8:1) as
+   well as --surface (5.1:1), and the white knob is 3.3:1 on it. */
 .switch input:checked + .switch-track {
-  background: var(--blue-strong);
+  background: var(--blue);
   box-shadow: none;
 }
 
@@ -5163,8 +5232,86 @@ textarea::placeholder {
 
 /* ---------------------------------------------------------------------------
    Setup (setup-screen.tsx): a dialog in Settings' style, one step at a time.
-   Its Log in and Save account are Settings' own views, with their look.
+   Tablets and desktop: Settings' dialog, with the steps down the sidebar
+   (the one you're on in the rail's blue chip, a tick on each one done) and
+   Back and Next pinned to the bottom of the step. Phones: a page, with the
+   bar. Its Log in and Save account are Settings' own views, with their look.
    --------------------------------------------------------------------------- */
+
+.modal-layer .modal:has(.setup.split[data-layout="wide"]) {
+  width: min(52rem, 100%);
+}
+
+.setup.split[data-layout="wide"] .split-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.setup.split[data-layout="wide"] .setup-actions {
+  margin-top: auto;
+}
+
+/* The sidebar shows the steps, so the bar isn't needed; the words stay, over
+   the step's heading. Clear of Close. */
+.setup.split[data-layout="wide"] .setup-bar {
+  display: none;
+}
+
+.setup.split[data-layout="wide"] .setup-progress {
+  padding-right: 2.5rem;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.875rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.setup-step .icon-chip {
+  box-shadow: inset 0 0 0 0.0625rem var(--line);
+}
+
+.setup-step[data-state="done"] {
+  color: #d6dbe7;
+}
+
+.setup-step[data-state="done"] .icon-chip {
+  background: rgb(79 147 200 / 0.2);
+  box-shadow: none;
+  color: #8ec3ee;
+}
+
+.setup-step[data-state="now"] {
+  color: #fff;
+  font-weight: 600;
+}
+
+.setup-step[data-state="now"] .icon-chip {
+  background: #39587b;
+  box-shadow: none;
+  color: #7caee6;
+}
+
+/* Each step's heading and its lead, as a Settings section's. */
+.setup h3[data-setup-heading] {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.setup h3[data-setup-heading] + p {
+  color: var(--muted);
+}
 
 /* "Step 2 of 4: Location", over a bar with a segment for each step. The
    bar repeats the words for the eye only. */
@@ -5199,20 +5346,47 @@ textarea::placeholder {
   gap: 0.5rem;
 }
 
+/* A row each, with a radio dot at its end: empty, or a white dot in --blue
+   once chosen (the card's blue edge says so too). */
 .setup-choice {
   position: relative;
   display: grid;
-  gap: 0.125rem;
-  padding: 0.75rem 0.875rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.875rem;
+  row-gap: 0.125rem;
+  padding: 0.875rem 1rem;
   border-radius: 0.875rem;
   background: var(--card);
   box-shadow: inset 0 0 0 0.0625rem var(--control-line);
   cursor: pointer;
 }
 
+.setup-choice > :not(input) {
+  grid-column: 1;
+}
+
+.setup-choice .choice-hint {
+  font-size: 0.875rem;
+}
+
+.setup-choice::after {
+  content: "";
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.125rem var(--control-line);
+}
+
 .setup-choice:has(input:checked) {
   background: rgb(79 147 200 / 0.2);
   box-shadow: inset 0 0 0 0.125rem var(--blue);
+}
+
+.setup-choice:has(input:checked)::after {
+  background: #fff;
+  box-shadow: inset 0 0 0 0.375rem var(--blue);
 }
 
 /* "Before you choose …", over the yellow list of what can go wrong. */
@@ -5289,7 +5463,8 @@ textarea::placeholder {
   .setup-progress,
   .setup-risk-title,
   .setup-note h4,
-  .setup-note p {
+  .setup-note p,
+  .setup-choice .choice-hint {
     font-size: 1rem;
   }
 }
@@ -5397,8 +5572,9 @@ textarea::placeholder {
    Profile picture and menu (profile-avatar.tsx, profile-menu.tsx)
    The picture takes the gear's place on the rail's Settings and on the
    phone's button beside the search, inside the same box, so nothing moves.
-   Colours are existing tokens. Always beside a text label, so the picture has
-   no contrast role; the tones still read on --card. */
+   Colours are existing tokens. On phones the picture is all the button
+   shows, so every tone reaches 3:1 on --card: --link 4.9:1, --blue 3.8:1,
+   --subtle 5.6:1, --text 12.4:1. */
 .avatar {
   display: grid;
   flex: none;
@@ -5439,7 +5615,7 @@ textarea::placeholder {
 }
 
 .avatar-tone-3 {
-  color: var(--lava-3);
+  color: var(--text);
 }
 
 /* The emoji is sized from its circle, so it fits at every size, and isn't
@@ -5533,13 +5709,13 @@ textarea::placeholder {
   background: var(--card);
 }
 
-.profile-menu-list .settings-icon {
+.profile-menu-list .icon-chip {
   width: 2rem;
   height: 2rem;
   border-radius: 0.5rem;
 }
 
-.profile-menu-list .settings-icon svg {
+.profile-menu-list .icon-chip svg {
   width: 1.125rem;
   height: 1.125rem;
 }
@@ -5552,7 +5728,7 @@ textarea::placeholder {
   .profile-menu .detail-hint,
   .profile-menu .secondary-button,
   .settings-profile-status,
-  .settings-list-summary {
+  .list-row-summary {
     font-size: 1rem;
   }
 
@@ -5577,23 +5753,44 @@ textarea::placeholder {
     outline: 0.0625rem solid Highlight;
   }
 
-  .settings-aside {
+  .split-aside {
     border-right: 0.0625rem solid CanvasText;
   }
 
-  .settings-list-row,
-  .settings-link,
-  .settings-card {
+  .list-row,
+  .link-row,
+  .info-card {
     border: 0.0625rem solid CanvasText;
   }
 
-  .settings-nav-item[aria-selected="true"] {
+  .split-tab[aria-selected="true"] {
     outline: 0.125rem solid Highlight;
   }
 
-  .settings-nav-item[aria-selected="true"] .settings-icon {
+  .split-tab[aria-selected="true"] .icon-chip,
+  .setup-step[data-state="now"] .icon-chip,
+  .report-form .choice:has(input:checked) .icon-chip {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  .setup-step[data-state="now"] {
+    outline: 0.125rem solid Highlight;
+  }
+
+  .rights-warning .icon-chip {
+    border: 0.0625rem solid CanvasText;
+  }
+
+  /* The radio dot: a ring, filled once chosen. */
+  .setup-choice::after {
+    border: 0.125rem solid CanvasText;
+  }
+
+  .setup-choice:has(input:checked)::after {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
   }
 }

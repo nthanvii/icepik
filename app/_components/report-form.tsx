@@ -15,7 +15,7 @@ import {
   type Sighting,
 } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
-import { SearchIcon, StatusIcon } from "./icons";
+import { BarrierIcon, CarIcon, MoreIcon, PersonIcon, PlaceIcon, SearchIcon, StatusIcon } from "./icons";
 import { shortPlaceName } from "./map-pins";
 import type { Point } from "./sightings-map";
 
@@ -31,6 +31,15 @@ type Props = {
   onCancel: () => void;
   onPosted: (sighting: Sighting) => void;
   onShowSighting: (id: string) => void;
+};
+
+// "What did you see?": each kind's icon, in its chip, as Settings' sections.
+const CATEGORY_ICON: Record<Category, React.ReactNode> = {
+  patrol: <PersonIcon />,
+  vehicle: <CarIcon />,
+  checkpoint: <BarrierIcon />,
+  raid: <PlaceIcon name="home" />,
+  other: <MoreIcon />,
 };
 
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
@@ -235,6 +244,9 @@ export function ReportForm({
                 aria-invalid={problem === "category" || undefined}
                 onChange={() => setCategory(option.value)}
               />
+              <span className="icon-chip" aria-hidden="true">
+                {CATEGORY_ICON[option.value]}
+              </span>
               <span className="choice-label">{option.label}</span>
               <span className="choice-hint">{option.hint}</span>
             </label>

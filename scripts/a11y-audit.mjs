@@ -79,6 +79,7 @@ const STATES = [
   "save-error",
   "rights",
   "rights-details",
+  "rights-report",
   "starter",
   // The setup's Account step on a device with no saved account: before the
   // recovery states, which save one.
@@ -627,14 +628,26 @@ const STEPS = {
     await page.click('.account-form button[type="submit"]');
     await page.waitForSelector(".account-form .form-error");
   },
+  // As it opens: the first group beside the sidebar (tablets, desktop), or
+  // the list of groups (phones).
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .resource-list");
+    await page.waitForSelector(".modal .rights");
   },
-  // Every resource's "What you'll find and languages" opened.
+  // The first group, with every resource's "What you'll find and languages"
+  // opened (on phones, opened from the list). It has a highlighted DHS or
+  // ICE resource.
   async "rights-details"(page) {
     await STEPS.rights(page);
+    if (await page.locator("[data-group-row]").count()) await page.click("[data-group-row]");
+    await page.waitForSelector(".modal .resource-list");
     await page.evaluate(() => document.querySelectorAll(".modal .resource-more").forEach((d) => (d.open = true)));
+  },
+  // The group of complaints: every resource in it is highlighted.
+  async "rights-report"(page) {
+    await STEPS.rights(page);
+    await page.click('[data-group-row="report"], #rights-tab-report');
+    await page.waitForSelector(".modal .resource-caution");
   },
 };
 
@@ -962,15 +975,32 @@ function clippedText() {
         continue;
       }
     }
-    // A box around it that hides what spills over and doesn't scroll.
+    // A box around it that hides what spills over and doesn't scroll. Text
+    // in a box that scrolls can be scrolled into that box's view, so past a
+    // scrolling box only the part inside it counts (Settings' section scrolls
+    // inside a dialog that hides what spills over its rounded corners).
+    const at = { left: text.left, right: text.right, top: text.top, bottom: text.bottom };
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const s = getComputedStyle(a);
       const hides = (v) => v === "hidden" || v === "clip";
+      const scrolls = (v) => v === "auto" || v === "scroll";
+      if (scrolls(s.overflowX) || scrolls(s.overflowY)) {
+        const box = a.getBoundingClientRect();
+        if (scrolls(s.overflowX)) {
+          at.left = Math.max(at.left, box.left);
+          at.right = Math.min(at.right, box.right);
+        }
+        if (scrolls(s.overflowY)) {
+          at.top = Math.max(at.top, box.top);
+          at.bottom = Math.min(at.bottom, box.bottom);
+        }
+        continue;
+      }
       if (!hides(s.overflowX) && !hides(s.overflowY)) continue;
       const box = a.getBoundingClientRect();
       const cut =
-        (hides(s.overflowX) && (text.left < box.left - 1 || text.right > box.right + 1)) ||
-        (hides(s.overflowY) && (text.top < box.top - 1 || text.bottom > box.bottom + 1));
+        (hides(s.overflowX) && (at.left < box.left - 1 || at.right > box.right + 1)) ||
+        (hides(s.overflowY) && (at.top < box.top - 1 || at.bottom > box.bottom + 1));
       if (cut) out[`${name(el)}|${node.textContent.trim().slice(0, 24)}`] = `cut off by ${name(a)}`;
       break;
     }

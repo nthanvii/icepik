@@ -175,7 +175,7 @@ export function ProfileMenu({
           {settingsTabs(demo).map((tab) => (
             <li key={tab.id}>
               <button type="button" data-tab={tab.id} onClick={() => onOpenSettings(tab.id)}>
-                <span className="settings-icon">
+                <span className="icon-chip">
                   <SettingsTabIcon tab={tab.id} />
                 </span>
                 {tab.label}

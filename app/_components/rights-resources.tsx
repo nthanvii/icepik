@@ -1,4 +1,9 @@
-import { ArrowIcon, ChevronIcon, ShieldIcon } from "./icons";
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLayout } from "@/lib/layout";
+import { ArrowIcon, BookIcon, ChevronIcon, FlagIcon, ScalesIcon, ShieldIcon, SignpostIcon } from "./icons";
+import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 
 // Know Your Rights: trusted resources outside ICEPik, with what each one is,
 // what it offers, its languages, and what happens to your information there.
@@ -23,11 +28,29 @@ type Resource = {
   privacy: string;
 };
 
-type Group = { title: string; intro?: string; resources: Resource[] };
+type GroupId = "everyone" | "legal" | "report" | "situations";
+
+type Group = {
+  id: GroupId;
+  title: string;
+  intro?: string;
+  // Phones: the line under the group's name in the list. Names what's in it.
+  summary: string;
+  resources: Resource[];
+};
+
+const GROUP_ICONS: Record<GroupId, ReactNode> = {
+  everyone: <BookIcon />,
+  legal: <ScalesIcon />,
+  report: <FlagIcon />,
+  situations: <SignpostIcon />,
+};
 
 const GROUPS: Group[] = [
   {
+    id: "everyone",
     title: "For everyone",
+    summary: "Your rights, Red Cards, legal help and court cases",
     intro: "Read these before you ever need them, and share them with your family.",
     resources: [
       {
@@ -136,7 +159,9 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    id: "legal",
     title: "If you need them",
+    summary: "Notario fraud, and checking a legal representative",
     resources: [
       {
         title: "Avoid notario fraud",
@@ -171,7 +196,9 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    id: "report",
     title: "Report abuse or misconduct",
+    summary: "Complaints about DHS and ICE staff",
     intro:
       "Use these after something has gone wrong. If you can, talk to a lawyer first: a complaint can affect your case.",
     resources: [
@@ -228,7 +255,9 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    id: "situations",
     title: "For specific situations",
+    summary: "Philadelphia, Native Americans, lawyers, churches and workplaces",
     resources: [
       {
         title: "Philadelphia resources for immigrants",
@@ -299,78 +328,153 @@ const GROUPS: Group[] = [
   },
 ];
 
+// Laid out like Settings: on tablets and desktop, the groups are tabs in a
+// sidebar beside the open group; on phones, a list of the groups, each
+// opening as a page with a way back. The privacy warning heads every group,
+// so it is always on screen above the links it is about.
 export function RightsResources() {
+  const compact = useLayout() === "phone";
+  const [chosen, setChosen] = useState<GroupId | null>(null);
+  const shown = chosen ?? (compact ? null : "everyone");
+  const group = GROUPS.find((g) => g.id === shown) ?? null;
+  // Phones: where focus goes once a group (or the list) shows.
+  const focusNext = useRef<string | null>(null);
+  function choose(next: GroupId | null) {
+    if (compact) focusNext.current = next ? "#rights-pane-title" : `[data-group-row="${shown}"]`;
+    setChosen(next);
+  }
+  useEffect(() => {
+    document.querySelector(".rights .split-pane")?.scrollTo(0, 0);
+    document.querySelector(".modal-layer[data-kind='rights'] .modal")?.scrollTo(0, 0);
+    const target = focusNext.current ? document.querySelector<HTMLElement>(focusNext.current) : null;
+    focusNext.current = null;
+    target?.focus({ preventScroll: true });
+  }, [shown]);
+
+  const items: SplitItem<GroupId>[] = GROUPS.map((g) => ({
+    id: g.id,
+    label: g.title,
+    icon: GROUP_ICONS[g.id],
+    summary: g.summary,
+  }));
+
+  const lead = (
+    <p className="rights-lead">
+      Trusted resources to keep close at hand. You have rights regardless of your immigration status.
+      This is general information, not legal advice.
+    </p>
+  );
+  const checked = (
+    <p className="rights-checked">
+      Checked against each site on 14 December 2026. Sites change, so look for the date on any guide
+      you use.
+    </p>
+  );
+
+  if (compact) {
+    return (
+      <div className="rights split" data-layout="compact">
+        {group ? (
+          <div className="split-pane" id="rights-pane">
+            <BackLink onClick={() => choose(null)}>All topics</BackLink>
+            <GroupPane group={group} />
+            {checked}
+          </div>
+        ) : (
+          <>
+            {lead}
+            <SplitList items={items} label="Know Your Rights topics" rowAttr="data-group-row" onChoose={choose} />
+            {checked}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const current = group ?? GROUPS[0];
   return (
-    <div className="rights">
-      <p className="rights-lead">
-        Trusted resources to keep close at hand. You have rights regardless of your immigration
-        status. This is general information, not legal advice.
-      </p>
-      <aside className="rights-warning" aria-labelledby="rights-warning-title">
-        <span className="rights-warning-icon">
-          <ShieldIcon />
-        </span>
-        <div>
-          <h3 id="rights-warning-title">Your information isn&apos;t protected there</h3>
-          <p>
-            These links leave ICEPik, and its privacy protections don&apos;t go with you. Each site
-            sees your visit, and what you type or search goes to whoever runs it: for some, the
-            U.S. government or ICE itself. ICEPik doesn&apos;t tell them you came from ICEPik.
-          </p>
-        </div>
-      </aside>
-      {GROUPS.map((group) => (
-        <section key={group.title} className="resource-group" aria-labelledby={idFor(group.title)}>
-          <h3 id={idFor(group.title)}>{group.title}</h3>
-          {group.intro ? <p className="resource-group-intro">{group.intro}</p> : null}
-          <ul className="resource-list">
-            {group.resources.map((resource) => (
-              <li key={resource.href} className="resource">
-                <a className="resource-link" href={resource.href} target="_blank" rel="noreferrer">
-                  <span>{resource.title}</span>
-                  <span className="visually-hidden"> (opens in a new tab)</span>
-                  <ArrowIcon />
-                </a>
-                <p className="resource-by">{resource.by}</p>
-                <p className="resource-summary">{resource.summary}</p>
-                <p className={resource.caution ? "resource-privacy resource-caution" : "resource-privacy"}>
-                  <ShieldIcon />
-                  <span>
-                    <strong>Your information: </strong>
-                    {resource.privacy}
-                  </span>
-                </p>
-                <details className="resource-more">
-                  <summary>
-                    <span>
-                      What you&apos;ll find and languages
-                      <span className="visually-hidden">: {resource.title}</span>
-                    </span>
-                    <ChevronIcon direction="down" />
-                  </summary>
-                  <ul>
-                    {resource.finds.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                  <p>
-                    <strong>Languages: </strong>
-                    {resource.languages}
-                  </p>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <p className="rights-checked">
-        Checked against each site on 14 December 2026. Sites change, so look for the date on any
-        guide you use.
-      </p>
+    <div className="rights split" data-layout="wide">
+      <div className="split-aside">
+        {lead}
+        <SplitTabs
+          items={items}
+          current={current.id}
+          label="Know Your Rights topics"
+          idFor={(id) => `rights-tab-${id}`}
+          paneId="rights-pane"
+          onChoose={choose}
+        />
+      </div>
+      <div className="split-pane" id="rights-pane" role="tabpanel" aria-labelledby={`rights-tab-${current.id}`}>
+        <GroupPane group={current} />
+        {checked}
+      </div>
     </div>
   );
 }
 
-function idFor(title: string) {
-  return `rights-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+// One group: its name and what it's for, the privacy warning, then its
+// resources, one card each.
+function GroupPane({ group }: { group: Group }) {
+  return (
+    <>
+      <header className="page-head">
+        <h3 id="rights-pane-title" tabIndex={-1}>
+          {group.title}
+        </h3>
+        {group.intro ? <p>{group.intro}</p> : null}
+      </header>
+      <aside className="rights-warning" aria-labelledby="rights-warning-title">
+        <span className="icon-chip">
+          <ShieldIcon />
+        </span>
+        <div>
+          <h4 id="rights-warning-title">Your information isn&apos;t protected there</h4>
+          <p>
+            These links leave ICEPik, and its privacy protections don&apos;t go with you. Each site sees
+            your visit, and what you type or search goes to whoever runs it: for some, the U.S.
+            government or ICE itself. ICEPik doesn&apos;t tell them you came from ICEPik.
+          </p>
+        </div>
+      </aside>
+      <ul className="resource-list" aria-labelledby="rights-pane-title">
+        {group.resources.map((resource) => (
+          <li key={resource.href} className="resource">
+            <a className="resource-link" href={resource.href} target="_blank" rel="noreferrer">
+              <span>{resource.title}</span>
+              <span className="visually-hidden"> (opens in a new tab)</span>
+              <ArrowIcon />
+            </a>
+            <p className="resource-by">{resource.by}</p>
+            <p className="resource-summary">{resource.summary}</p>
+            <p className={resource.caution ? "resource-privacy resource-caution" : "resource-privacy"}>
+              <ShieldIcon />
+              <span>
+                <strong>Your information: </strong>
+                {resource.privacy}
+              </span>
+            </p>
+            <details className="resource-more">
+              <summary>
+                <span>
+                  What you&apos;ll find and languages
+                  <span className="visually-hidden">: {resource.title}</span>
+                </span>
+                <ChevronIcon direction="down" />
+              </summary>
+              <ul>
+                {resource.finds.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <p>
+                <strong>Languages: </strong>
+                {resource.languages}
+              </p>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }

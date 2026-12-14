@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usernameOf } from "@/lib/accounts";
 import { useAlertSettings } from "@/lib/alerts/client";
 import {
@@ -13,7 +13,8 @@ import {
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings } from "./alerts-settings";
 import { useDemo } from "./demo-context";
-import { PlaceIcon } from "./icons";
+import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon } from "./icons";
+import { useLayout } from "@/lib/layout";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
 
 // The setup: account, location, saved places and alerts, one step at a time.
@@ -31,6 +32,14 @@ const STEP_NAME: Record<Step, string> = {
   places: "Places",
   alerts: "Alerts",
   done: "Done",
+};
+
+// The steps' icons in the sidebar (tablets and desktop), as in Settings.
+const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
+  account: <PersonIcon />,
+  location: <LocateIcon />,
+  places: <PinOutlineIcon />,
+  alerts: <BellIcon />,
 };
 
 // "keep": a saved account carries on as it is.
@@ -63,6 +72,7 @@ export const LOCATION_OUTSIDE_SETUP =
 
 export function SetupScreen({ settings, location, onShowLocation, onDeclineLocation, onPickPlace, onFinish }: Props) {
   const demo = useDemo();
+  const compact = useLayout() === "phone";
   // The demo has no alerts.
   const steps: Step[] = demo
     ? ["account", "location", "places", "done"]
@@ -84,6 +94,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
       return;
     }
     document.querySelector('.modal-layer[data-kind="setup"] .modal')?.scrollTo(0, 0);
+    document.querySelector('.modal-layer[data-kind="setup"] .split-pane')?.scrollTo(0, 0);
     document.querySelector('.modal-layer[data-kind="setup"]')?.scrollTo(0, 0);
     if (accountView !== "choose") return;
     document.querySelector<HTMLElement>("[data-setup-heading]")?.focus({ preventScroll: true });
@@ -107,21 +118,22 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     );
   }
 
-  return (
-    <div className="settings setup">
-      {step === "done" ? null : (
-        <div className="setup-progress">
-          <p>
-            Step {at + 1} of {total}: {STEP_NAME[step]}
-          </p>
-          <ol className="setup-bar" aria-hidden="true">
-            {steps.slice(0, total).map((name, i) => (
-              <li key={name} data-state={i < at ? "done" : i === at ? "now" : undefined} />
-            ))}
-          </ol>
-        </div>
-      )}
+  const progress =
+    step === "done" ? null : (
+      <div className="setup-progress">
+        <p>
+          Step {at + 1} of {total}: {STEP_NAME[step]}
+        </p>
+        <ol className="setup-bar" aria-hidden="true">
+          {steps.slice(0, total).map((name, i) => (
+            <li key={name} data-state={i < at ? "done" : i === at ? "now" : undefined} />
+          ))}
+        </ol>
+      </div>
+    );
 
+  const content = (
+    <>
       {step === "account" ? (
         <AccountStep settings={settings} onChoose={(view) => setAccountView(view)} onNext={next} />
       ) : null}
@@ -148,6 +160,45 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
       {step === "done" ? (
         <DoneStep settings={settings} location={location} onBack={back} onFinish={onFinish} />
       ) : null}
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className="settings setup split" data-layout="compact">
+        {progress}
+        {content}
+      </div>
+    );
+  }
+
+  // Tablets and desktop: the steps down a sidebar, as Settings' sections
+  // are, with the one you're on lit and a tick on each one done. Only a
+  // picture of where you are: Back and Next move between the steps.
+  return (
+    <div className="settings setup split" data-layout="wide">
+      <div className="split-aside">
+        <ol className="setup-steps" aria-label="Setup steps">
+          {steps.slice(0, total).map((name, i) => {
+            const state = step === "done" || i < at ? "done" : i === at ? "now" : "next";
+            return (
+              <li key={name} className="setup-step" data-state={state} aria-current={state === "now" ? "step" : undefined}>
+                <span className="icon-chip">
+                  {state === "done" ? <CheckIcon /> : STEP_ICON[name as Exclude<Step, "done">]}
+                </span>
+                <span>
+                  {STEP_NAME[name]}
+                  {state === "done" ? <span className="visually-hidden"> (done)</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div className="split-pane">
+        {progress}
+        {content}
+      </div>
     </div>
   );
 }
