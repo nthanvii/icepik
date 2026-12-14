@@ -1,4 +1,10 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { PauseIcon, PlayIcon } from "./icons";
+
+// How long the pause button stays at full strength before it fades.
+const HIDE_AFTER_MS = 10_000;
 
 // The moving blue background of the consent screen and of Log in and Save
 // account (styles: "Lava lamp" in app/globals.css). Decoration only, so
@@ -16,11 +22,21 @@ export function LavaLamp({ paused }: { paused: boolean }) {
 
 // Stops or restarts the lamp for now (WCAG 2.2.2). The "Moving background"
 // switch in Settings stops it on this device; then this button isn't shown.
+// After 10 seconds it fades to half strength on devices with a mouse; hovering
+// its corner or tabbing to it brings it back to full (it never leaves the tab
+// order, and phones keep it at full strength, since they can't hover: see
+// "Pause button" in globals.css).
 export function LavaToggle({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIdle(true), HIDE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <button
       type="button"
       className="icon-button lava-toggle"
+      data-idle={idle || undefined}
       aria-label={paused ? "Play background motion" : "Pause background motion"}
       onClick={(event) => {
         // In Settings, a click that reaches the layer closes the dialog.

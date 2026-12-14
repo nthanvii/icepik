@@ -4101,6 +4101,32 @@ textarea::placeholder {
   outline-color: var(--text);
 }
 
+/* After 10 seconds the button fades to half strength where there is a mouse:
+   hovering it (its ::before makes the spot a little bigger) or tabbing to it
+   brings it back to full. It stays in the tab order and the page. Devices
+   that can't hover keep it at full strength. */
+@media (hover: hover) and (pointer: fine) {
+  .lava-toggle {
+    transition: opacity 0.4s;
+  }
+
+  .lava-toggle::before {
+    content: "";
+    position: absolute;
+    inset: -1rem;
+  }
+
+  .lava-toggle[data-idle]:not(:hover, :focus-visible, :focus-within) {
+    opacity: 0.5;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .lava-toggle {
+    transition: none;
+  }
+}
+
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .consent {
     padding-bottom: calc(1rem + 2.75rem + 1rem + var(--safe-bottom));
