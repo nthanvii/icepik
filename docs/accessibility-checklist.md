@@ -79,6 +79,64 @@ What it does for keyboard and screen-reader users:
 
 **Needs a person:** VoiceOver and TalkBack on the menu and both Settings layouts (T2 below).
 
+## One look across the app (14 December 2026)
+
+The owner asked for the whole app to have Settings' new design. The map and its buttons are unchanged. Know Your Rights and the setup now use Settings' layout, and all three share one component for it (`split-view.tsx`):
+
+- On tablets and desktop: a dialog of one fixed size, with a sidebar in the rail's colours.
+- On phones: a page with a list, each row opening a page with a way back.
+
+Everything else takes the same pieces:
+
+- Rounded-square icon chips: Settings' sections, Know Your Rights' groups, the setup's steps, the report form's "What did you see?", each report's status, the place rows.
+- Rows and switches on `--card`.
+- One look for a page's heading and the line under it.
+- The setup's account choices have a radio dot.
+- The alert card's dividers are 1 px, as on phones.
+
+What it does for keyboard and screen-reader users:
+
+- **Know Your Rights, tablets and desktop:**
+  - The four groups are a vertical `tablist`, with one Tab stop. The arrow keys, Home and End move between the groups and show each one.
+  - The open group is a `tabpanel` named by its tab.
+- **Know Your Rights, phones:**
+  - The groups are buttons in a `nav`. Each opens its page with the heading focused.
+  - "All topics" returns to the list, with focus on that group's row.
+- **The privacy warning** ("Your information isn't protected there") heads every group, so it is always above the links it is about. It was once at the top of one long page.
+- **The setup's sidebar** shows where you are; it doesn't move you anywhere:
+  - The steps are an ordered list named "Setup steps".
+  - The current step has `aria-current="step"`. Each step done is ticked and says "(done)" to screen readers.
+  - "Step N of M: …" stays over each step's heading, which still takes focus.
+  - Back and Next stay pinned to the bottom of the dialog.
+- **Settings' inner pages:** Alerts, Terms, Clear and Delete keep Back pinned to the bottom of the section's pane, not halfway down it.
+- **The new icons** are hidden from screen readers. Each sits beside its words.
+
+Contrast fixes found on the way:
+
+- The switch's "on" track was `--blue-strong`, 2.31:1 on its new `--card` row. It is now `--blue`: 3.8:1 on `--card`, 5.1:1 on `--surface`, and the white knob 3.3:1 on it. `glass-contrast.mjs` now measures the switch on both surfaces.
+- One of the four identicon tones, `--lava-3`, was 1.8:1 on `--card`. On phones the picture is all the Settings button shows, so it counts. That tone is now `--text`; the others are 3.8:1 to 5.6:1.
+
+Changes to the checks:
+
+- **`a11y-audit.mjs`, scrolling boxes:** the "text spacing cuts off" check now stops at a box that scrolls. Text there can be scrolled into view. It had flagged text in Settings' scrolling pane as cut off by the dialog's rounded corners.
+- **`a11y-audit.mjs`, Know Your Rights states:** "rights" is the opening view (the list on phones). "rights-details" opens the first group, from the list on phones. The new "rights-report" is the group where every resource is highlighted.
+- **`capture-layout.mjs`:** waits for the new Know Your Rights.
+
+How it was checked: a production build against the stand-in, offline as above (every request not to this machine fails inside Chromium; search and reverse geocoding stubbed).
+
+- A scripted check of Know Your Rights and the setup's sidebar at 1280×800, 390×844 and 320×568: all 27 steps pass. It covered:
+  - Know Your Rights' tabs (one Tab stop, arrow keys, End, wrap-around in both directions) and that the pane is named by its tab.
+  - The warning heading each group, and the three highlighted complaints.
+  - Escape.
+  - The setup's steps: current, done, "(done)" read out, the heading focused, Back and Next at the bottom.
+  - Phones: the list of four, the group's heading focused, back to the right row, nothing under 16 px, no sideways scroll.
+- The earlier check of the profile menu and Settings, rerun after Settings moved to the shared component: all pass.
+- `node scripts/glass-contrast.mjs`: 186 of 186 pass.
+- `eslint .` and `tsc` are clean.
+- `node scripts/a11y-audit.mjs` on every state: running when this was written; its result is added below when it ends.
+
+**Needs a person:** VoiceOver and TalkBack on Know Your Rights' tabs and list, and on the setup's sidebar (T2 below).
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
