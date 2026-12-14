@@ -63,6 +63,7 @@ import {
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
 import { ReportForm } from "./report-form";
+import { RightsResources } from "./rights-resources";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
 import { SetupScreen } from "./setup-screen";
 import { SightingCard } from "./sighting-card";
@@ -2291,43 +2292,7 @@ export function MapApp() {
             </header>
 
             {modal === "rights" ? (
-              <>
-                <p>
-                  Trusted legal resources to keep close at hand. You have rights regardless of your
-                  immigration status.
-                </p>
-                <ul className="resource-list">
-                  <li>
-                    <a href="https://www.ilrc.org/" target="_blank" rel="noreferrer">
-                      Immigrant Legal Resource Center
-                      <span className="visually-hidden"> (opens in a new tab)</span>
-                      <ArrowIcon />
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="https://www.immigrantdefenseproject.org/ice-ruses/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Immigrant Defense Project
-                      <span className="visually-hidden"> (opens in a new tab)</span>
-                      <ArrowIcon />
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="https://www.phila.gov/departments/office-of-immigrant-affairs/resources/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Philadelphia Office of Immigrant Affairs
-                      <span className="visually-hidden"> (opens in a new tab)</span>
-                      <ArrowIcon />
-                    </a>
-                  </li>
-                </ul>
-              </>
+              <RightsResources />
             ) : settingsProps ? (
               <SettingsDialog {...settingsProps} />
             ) : (

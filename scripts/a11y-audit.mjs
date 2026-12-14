@@ -73,6 +73,7 @@ const STATES = [
   "save",
   "save-error",
   "rights",
+  "rights-details",
   "starter",
   // The setup's Account step on a device with no saved account: before the
   // recovery states, which save one.
@@ -585,6 +586,11 @@ const STEPS = {
   async rights(page) {
     await page.click(".rail-rights");
     await page.waitForSelector(".modal .resource-list");
+  },
+  // Every resource's "What you'll find and languages" opened.
+  async "rights-details"(page) {
+    await STEPS.rights(page);
+    await page.evaluate(() => document.querySelectorAll(".modal .resource-more").forEach((d) => (d.open = true)));
   },
 };
 
