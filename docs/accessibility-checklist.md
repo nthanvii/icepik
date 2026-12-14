@@ -57,22 +57,27 @@ What the setup does for keyboard and screen-reader users:
 
 **Needs a person:** VoiceOver and TalkBack through the whole setup, and the browser's own location prompt over it (T2 below).
 
-## Profile picture and menu (14 December 2026)
+## Profile picture, profile menu and Settings sections (14 December 2026)
 
-The owner approved the placement: the account's picture takes the gear's place on the rail's Settings and on the phone's button beside the search, in the same box, so nothing around it moves; the button opens a menu with the account, the picture's choices and the sections of Settings (`profile-avatar.tsx`, `profile-menu.tsx`, `lib/avatar.ts`). Checked against a production build and the stand-in, tiles blocked inside Chromium as well (MapLibre loads them from a web worker, which `page.route()` doesn't see), the search stubbed:
+The owner approved the placement and asked for Settings in tabs, then for a more cohesive design. The account's picture takes the gear's place on the rail's Settings and on the phone's button beside the search, in the same box, so nothing around it moves; the button opens a menu with the account, the picture's choices and Settings' five sections (`profile-avatar.tsx`, `profile-menu.tsx`, `lib/avatar.ts`, `settings-tabs.tsx`). Settings is a two-pane dialog on tablets and desktop (a sidebar of tabs, in the rail's colours, beside the open section) and, on phones, a list of the sections that each open as a page.
 
-- `node scripts/a11y-audit.mjs`, three new states (`profile`: the silhouette; `profile-saved`: the pattern; `profile-emoji`), with Settings, at the 7 sizes in both schemes and the two 320 px sizes: no failures in 64 screen states. It first found the emoji cut off by its circle with wider text spacing on a sideways phone; the emoji is now sized from its circle and not clipped.
-- The check scripts that opened Settings with the Settings button now go through the menu's "All settings".
+How it was checked: a production build against the stand-in, with every request that isn't to this machine sent to a proxy that isn't there, so it fails inside Chromium. Blocking tiles with `page.route()`, as the scripts do, misses the ones MapLibre loads from its web worker, and a DNS rule misses them where the network has its own proxy; some checks in this pass ran that way before this was found, so some map tile requests reached CARTO then (no key, no URL logged).
 
-What the menu does for keyboard and screen-reader users:
+- A scripted check of the menu and both Settings layouts at 1280×800, 1024×768, 820×1180, 390×844, 320×568 and 844×390: focus on opening and closing, Escape and Tab out of the menu, arrow keys, Home and End in the tabs, Back to the right section, the list and its rows on phones, no sideways scroll, nothing under 16 px on phones, the dialog's size unchanged between tabs: all pass.
+- An earlier run of `node scripts/a11y-audit.mjs` on the menu's three states (the silhouette, the pattern, an emoji) found the emoji cut off by its circle with wider text spacing on a sideways phone; the emoji is now sized from its circle and not clipped, and the rerun had no failures. The audit has new states for each Settings section (`settings-places`, `settings-alerts`, `settings-general`, `settings-privacy`) and the menu (`profile`, `profile-saved`, `profile-emoji`).
+- The check scripts open Settings through the menu, at the section they need.
 
-- The button keeps its name, "Settings", and says whether the menu is open (`aria-expanded`, `aria-controls`). The picture is hidden from screen readers: the name and the menu's heading (the username, or "Anonymous account") say whose it is.
-- The menu is a non-modal `role="dialog"` named by that heading. Focus moves to its first button when it opens. Escape, or Tab past either end, closes it and returns focus to the button; a click or tap outside closes it.
-- Each section opens Settings with that section's heading focused and scrolled into view; closing Settings returns focus to the button.
-- What the emoji buttons did is read from a live region. On phones nothing in the menu is under 16 px; on a short screen the menu scrolls.
-- No glass: the menu is solid `--surface`, like the dialogs. The picture's colours are existing tokens (`--card`, `--muted`, `--link`, `--blue`, `--subtle`, `--lava-3`); it always sits beside its text, so it has no contrast role.
+What it does for keyboard and screen-reader users:
 
-**Needs a person:** VoiceOver and TalkBack on the menu (T2 below).
+- The Settings button keeps its name, "Settings", and says whether the menu is open (`aria-expanded`, `aria-controls`). The picture is hidden from screen readers: the button's name and the menu's heading (the username, or "Anonymous account") say whose it is.
+- The menu is a non-modal `role="dialog"` named by that heading. Focus moves to its first button. Escape, or Tab past either end, closes it and returns focus to the button; a click or tap outside closes it. What the emoji buttons did is read from a live region.
+- Tablets and desktop: the sections are a vertical `tablist` (one Tab stop; arrow keys, Home and End move and show; the open section is the `tabpanel`). Opening Settings from the menu focuses that section's tab. The dialog keeps one size, so moving between tabs moves nothing.
+- Phones: the sections are a list of buttons in a `nav`; each opens its page with the heading focused, and "All settings" returns to the list with focus on that section's row. Opening from the menu focuses the section's heading.
+- Terms, Clear this device, Delete my account and Alerts open inside their section, and Back returns to the button that opened them, in that section.
+- On phones nothing in the menu or Settings is under 16 px. Hover colours only where a pointer can hover, so a tapped row doesn't stay lit.
+- No glass: the menu and Settings are solid, like the dialogs. Colours are existing tokens and values: `--rail`, `--card`, `--surface`, `--line`, `--muted`, the rail's own chip (#39587b, icon #7caee6) and the place rows' icon tint. The picture always sits beside its text, so it has no contrast role.
+
+**Needs a person:** VoiceOver and TalkBack on the menu and both Settings layouts (T2 below).
 
 ## Changes in this pass
 
