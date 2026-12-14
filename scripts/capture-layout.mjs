@@ -365,12 +365,22 @@ const STEPS = {
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");
   },
-  async "report-form"(page) {
+  // Started at a searched place, as in a11y-audit.mjs: the map opens on the
+  // whole country, where a tap can fall outside the places pins can go.
+  // Rittenhouse Square has no sighting near, so the form is the plain one.
+  async "report-form"(page, { layout }) {
+    if (layout === "phone") {
+      await openReports(page, true);
+      await page.click(".panel-tabs button:nth-child(2)");
+    }
+    await page.fill(".search input", "rittenhouse square");
+    await page.press(".search input", "Enter");
+    await page.waitForSelector(".search-results button");
+    await page.locator(".search-results button").nth(1).click();
+    await settle(page);
+    // Upright phones: the Reports sheet covers the map and its button.
+    if (layout === "phone") await page.click(".rail-home");
     await page.click(".report-button");
-    await page.waitForSelector(".pick-banner");
-    const { x, y } = await mapPoint(page);
-    await page.mouse.click(x, y);
-    await page.getByRole("button", { name: "Use this spot" }).click();
     await page.waitForSelector(".modal .report-form");
   },
   async settings(page) {
