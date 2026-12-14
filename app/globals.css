@@ -1553,6 +1553,9 @@ textarea::placeholder {
 
 .report-form .choice {
   position: relative;
+  /* A card with a one-line hint keeps its icon and name level with the
+     others in its row, instead of spreading them down the card. */
+  align-content: start;
   gap: 0.125rem;
   padding: 0.625rem 0.75rem;
   border-radius: 0.875rem;
