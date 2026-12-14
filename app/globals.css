@@ -1157,7 +1157,7 @@ textarea::placeholder {
 }
 
 .resource-more[open] summary .chevron {
-  transform: rotate(180deg);
+  rotate: 180deg;
 }
 
 .resource-more ul {
@@ -3699,6 +3699,17 @@ textarea::placeholder {
   }
 }
 
+/* Know Your Rights: the resources and the warning are layers inside the
+   dialog, so they get the glass's edge and top highlight, at every size,
+   but no shadow (the dialog has the one shadow) and no blur (never glass on
+   glass). */
+.resource,
+.rights-warning {
+  box-shadow:
+    inset 0 0.0625rem 0 var(--glass-shine),
+    inset 0 0 0 0.0625rem var(--glass-line);
+}
+
 /* ---------------------------------------------------------------------------
    Field edges
 
@@ -3736,9 +3747,9 @@ textarea::placeholder {
 /* ---------------------------------------------------------------------------
    Motion
 
-   Small and quick, on opacity and the translate and scale properties only
-   (not transform, which .pick-banner, .starter and .notice use to centre
-   themselves). Only when motion is welcome.
+   Small and quick, on opacity and the translate, scale and rotate
+   properties only (not transform, which .pick-banner, .starter and .notice
+   use to centre themselves). Only when motion is welcome.
    --------------------------------------------------------------------------- */
 
 @keyframes surface-enter {
@@ -3756,6 +3767,18 @@ textarea::placeholder {
     transition:
       background 0.15s,
       scale 0.15s;
+  }
+
+  .resource-more summary .chevron {
+    transition: rotate 0.2s ease;
+  }
+
+  .resource-link .arrow {
+    transition: translate 0.15s ease;
+  }
+
+  .resource-link:hover .arrow {
+    translate: 0.1875rem 0;
   }
 
   .panel-tabs button {
