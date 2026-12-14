@@ -1,4 +1,4 @@
-import { ArrowIcon } from "./icons";
+import { ArrowIcon, ChevronIcon, ShieldIcon } from "./icons";
 
 // Know Your Rights: trusted resources outside ICEPik, with what each one is,
 // what it offers, its languages, and what happens to your information there.
@@ -9,8 +9,13 @@ import { ArrowIcon } from "./icons";
 // came from ICEPik.
 
 type Resource = {
-  name: string;
+  // What it's for, as the card's title and the link's name.
+  title: string;
+  // Who runs it.
+  by: string;
   href: string;
+  // Run by DHS or ICE: its privacy line stands out (and says why).
+  caution?: boolean;
   summary: string;
   finds: string[];
   languages: string;
@@ -26,10 +31,11 @@ const GROUPS: Group[] = [
     intro: "Read these before you ever need them, and share them with your family.",
     resources: [
       {
-        name: "National Immigrant Justice Center: Know Your Rights",
+        title: "Know Your Rights guides",
+        by: "National Immigrant Justice Center · Nonprofit, Chicago",
         href: "https://immigrantjustice.org/for-immigrants/know-your-rights/",
         summary:
-          "Plain-language guides from a nonprofit in Chicago on what to do if ICE stops you, and how to prepare your family.",
+          "Plain-language guides on what to do if ICE stops you, and how to prepare your family.",
         finds: [
           "What to do if ICE comes to your door, stops your car or stops you outside, with examples of an ICE warrant and a warrant signed by a judge",
           "How to make a family safety plan and arrange care for children",
@@ -40,13 +46,14 @@ const GROUPS: Group[] = [
         languages:
           "The site has a translation menu for Spanish, French and Pashto. The “If You Encounter ICE” guide comes in English, Spanish, Haitian Creole and French.",
         privacy:
-          "Run by a nonprofit, not ICEPik. Its pages use Google and LinkedIn tracking, and any form you fill in, such as its newsletter, goes to the nonprofit.",
+          "Its pages use Google and LinkedIn tracking, and any form you fill in, such as its newsletter, goes to the nonprofit.",
       },
       {
-        name: "Immigrant Legal Resource Center: Red Cards",
+        title: "Red Cards to carry with you",
+        by: "Immigrant Legal Resource Center · Nonprofit",
         href: "https://www.ilrc.org/redcards",
         summary:
-          "Free wallet cards from a national nonprofit that help you use your constitutional rights if immigration officers come to you.",
+          "Free wallet cards that help you use your constitutional rights if immigration officers come to you.",
         finds: [
           "Card files to print yourself, at business-card size, with printing tips",
           "How nonprofits can order printed cards",
@@ -57,13 +64,14 @@ const GROUPS: Group[] = [
         languages:
           "Cards in 59 languages, including Spanish, Chinese, Arabic, Haitian Creole, French, Portuguese, Russian, Vietnamese, Swahili, Mam and Nahuatl. The website itself is in English.",
         privacy:
-          "Run by a nonprofit, not ICEPik. Printing cards asks for nothing, but its pages use Google tracking.",
+          "Printing cards asks for nothing, but its pages use Google tracking.",
       },
       {
-        name: "Immigrant Defense Project: ICE ruses",
+        title: "Tricks ICE uses to get you to open the door",
+        by: "Immigrant Defense Project · Nonprofit, New York",
         href: "https://www.immigrantdefenseproject.org/ice-ruses/",
         summary:
-          "A New York nonprofit explains the tricks ICE agents use to get people to open the door or talk to them, such as pretending to be local police.",
+          "How ICE agents get people to open the door or talk to them, such as by pretending to be local police, and what you can do.",
         finds: [
           "Common tricks in person and by phone: posing as police, a delivery worker or a court confirming your details",
           "Why it matters: ICE generally needs a warrant signed by a judge, or your consent, to enter a home",
@@ -73,13 +81,14 @@ const GROUPS: Group[] = [
         ],
         languages: "English and Spanish.",
         privacy:
-          "Run by a nonprofit, not ICEPik. Anything you send it, such as a request for legal advice, goes to the nonprofit.",
+          "Anything you send it, such as a request for legal advice, goes to the nonprofit.",
       },
       {
-        name: "Find free or low-cost legal help near you",
+        title: "Find free or low-cost legal help",
+        by: "Immigration Advocates Network · Nonprofit directory",
         href: "https://www.immigrationadvocates.org/legaldirectory/",
         summary:
-          "A national directory of over 900 nonprofit immigration legal services, from the Immigration Advocates Network. The best first place to look for affordable help.",
+          "A national directory of over 900 nonprofit immigration legal services. The best first place to look for affordable help.",
         finds: [
           "Search by state, county, ZIP code or detention facility",
           "Filter by the kind of help you need and the languages the staff speak",
@@ -89,11 +98,13 @@ const GROUPS: Group[] = [
         languages:
           "English, Spanish, Arabic, Chinese, Farsi, French, Haitian Creole, Hmong, Khmer, Korean, Russian and Vietnamese.",
         privacy:
-          "Run by nonprofits, not ICEPik. Searching asks for no name or ID. What you tell a provider goes to that provider.",
+          "Searching asks for no name or ID. What you tell a provider goes to that provider.",
       },
       {
-        name: "ICE Online Detainee Locator",
+        title: "Find someone detained by ICE",
+        by: "ICE · U.S. government",
         href: "https://locator.ice.gov/odls/",
+        caution: true,
         summary: "ICE's own tool to find out whether an adult is held by ICE, and where.",
         finds: [
           "Search by A-number and country of birth, or by exact name and country of birth",
@@ -107,10 +118,11 @@ const GROUPS: Group[] = [
           "This is ICE's own website. What you type, such as a person's name, country of birth and A-number, goes to ICE. ICE says it logs your IP address and the pages you visit, but not what you search, and doesn't use them for enforcement. ICEPik can't check that.",
       },
       {
-        name: "Immigration court case status",
+        title: "Immigration court case status",
+        by: "Justice Department · U.S. government",
         href: "https://acis.eoir.justice.gov/en/",
         summary:
-          "The immigration courts' official case information, from the Justice Department. Also by phone at 1-800-898-7180, 24 hours a day.",
+          "The immigration courts' official case information. Also by phone at 1-800-898-7180, 24 hours a day.",
         finds: [
           "The next hearing's date, time and place",
           "The judge's decision, and appeal deadlines",
@@ -119,7 +131,7 @@ const GROUPS: Group[] = [
         ],
         languages: "The website and the phone line are in English and Spanish.",
         privacy:
-          "Run by the U.S. Department of Justice, not ICE. The A-number and nationality you enter go to the Justice Department.",
+          "Not ICE. The A-number and nationality you enter go to the Justice Department.",
       },
     ],
   },
@@ -127,10 +139,11 @@ const GROUPS: Group[] = [
     title: "If you need them",
     resources: [
       {
-        name: "Avoid notario fraud",
+        title: "Avoid notario fraud",
+        by: "Justice Department · U.S. government",
         href: "https://www.justice.gov/eoir/notario-national-notice",
         summary:
-          "An official Justice Department warning: only licensed lawyers and accredited representatives may give you immigration legal advice. Notarios and “immigration consultants” may not. Read it before you pay anyone.",
+          "Only licensed lawyers and accredited representatives may give you immigration legal advice. Notarios and “immigration consultants” may not. Read this before you pay anyone.",
         finds: [
           "Warning signs, such as being asked to sign blank papers or to pay without a receipt",
           "Keep copies of everything that's filed for you",
@@ -138,13 +151,14 @@ const GROUPS: Group[] = [
           "How to check that someone may represent you",
         ],
         languages: "English and Spanish.",
-        privacy: "Run by the U.S. Department of Justice. It's information only and asks for nothing.",
+        privacy: "Information only: it asks for nothing.",
       },
       {
-        name: "Check a legal representative",
+        title: "Check a legal representative",
+        by: "Justice Department · U.S. government",
         href: "https://www.justice.gov/eoir/recognition-accreditation-roster-reports",
         summary:
-          "The Justice Department's lists of nonprofits allowed to represent immigrants, and of their accredited representatives: trained non-lawyers who may give legal help through those nonprofits.",
+          "Official lists of nonprofits allowed to represent immigrants, and of their accredited representatives: trained non-lawyers who may give legal help through those nonprofits.",
         finds: [
           "The list of recognized organizations",
           "The list of accredited representatives",
@@ -152,7 +166,7 @@ const GROUPS: Group[] = [
           "Updated often. An asterisk marks a renewal that's still pending",
         ],
         languages: "English.",
-        privacy: "Run by the U.S. Department of Justice. The lists are PDF files and ask for nothing.",
+        privacy: "PDF lists that ask for nothing.",
       },
     ],
   },
@@ -162,10 +176,12 @@ const GROUPS: Group[] = [
       "Use these after something has gone wrong. If you can, talk to a lawyer first: a complaint can affect your case.",
     resources: [
       {
-        name: "DHS civil rights complaint",
+        title: "File a civil rights complaint",
+        by: "DHS Office for Civil Rights and Civil Liberties · U.S. government",
         href: "https://www.dhs.gov/file-civil-rights-complaint",
+        caution: true,
         summary:
-          "Complain to the Department of Homeland Security's civil rights office if ICE, CBP or other DHS staff violated your civil rights, for example through discrimination, abuse or problems in detention.",
+          "If ICE, CBP or other DHS staff violated your civil rights, for example through discrimination, abuse or problems in detention.",
         finds: [
           "An online complaint form that gives you a confirmation number",
           "What kinds of problems it covers",
@@ -177,10 +193,12 @@ const GROUPS: Group[] = [
           "This office is part of DHS, the department that runs ICE. A complaint asks for your name, address, birth date and A-number. You can leave out your name, or ask that it not be passed on, but either may stop an investigation. What you send may be shared within DHS.",
       },
       {
-        name: "DHS Inspector General hotline",
+        title: "Report fraud or abuse by DHS staff",
+        by: "DHS Office of Inspector General · U.S. government",
         href: "https://www.oig.dhs.gov/hotline",
+        caution: true,
         summary:
-          "Report fraud, abuse or crimes by DHS employees or contractors, including ICE's, to DHS's Inspector General.",
+          "Report fraud, abuse or crimes by DHS employees or contractors, including ICE's.",
         finds: [
           "An online form, the phone line 1-800-323-8603 (TTY 1-844-889-4357), or mail",
           "Reports of retaliation against whistleblowers",
@@ -191,10 +209,12 @@ const GROUPS: Group[] = [
           "The Inspector General is part of DHS. You can report anonymously or confidentially, but the online form needs an email address for a complaint number, and its site says reports of immigration violations are passed to ICE.",
       },
       {
-        name: "ICE Office of Professional Responsibility",
+        title: "Report misconduct by ICE staff",
+        by: "ICE Office of Professional Responsibility · U.S. government",
         href: "https://www.ice.gov/about-ice/opr",
+        caution: true,
         summary:
-          "ICE's internal affairs office. It investigates misconduct by ICE employees and contractors, and inspects detention centers.",
+          "ICE's internal affairs office investigates misconduct by ICE employees and contractors, and inspects detention centers.",
         finds: [
           "Phone: 833-4ICE-OPR (833-442-3677)",
           "An email address and a web form",
@@ -211,10 +231,11 @@ const GROUPS: Group[] = [
     title: "For specific situations",
     resources: [
       {
-        name: "Philadelphia Office of Immigrant Affairs",
+        title: "Philadelphia resources for immigrants",
+        by: "Office of Immigrant Affairs · City of Philadelphia",
         href: "https://www.phila.gov/departments/office-of-immigrant-affairs/resources/",
         summary:
-          "The City of Philadelphia's links to guides, forms and tools for immigrants who live or work in Philadelphia, and for their employers.",
+          "Guides, forms and tools for immigrants who live or work in Philadelphia, and for their employers.",
         finds: [
           "Workers' rights: wage theft, paid sick leave, discrimination, retaliation and safety",
           "A searchable immigrant resource finder, and citizenship resources",
@@ -225,13 +246,14 @@ const GROUPS: Group[] = [
         languages:
           "English, Spanish, Chinese, Arabic, Haitian Creole, French, Swahili, Portuguese, Russian and Vietnamese.",
         privacy:
-          "Run by the City of Philadelphia, not ICE. The page asks for nothing, but it uses Google Analytics, and any form you send goes to the city.",
+          "Not ICE. The page asks for nothing, but it uses Google Analytics, and any form you send goes to the city.",
       },
       {
-        name: "Native American Rights Fund: if ICE approaches you",
+        title: "If you're Native American",
+        by: "Native American Rights Fund · Nonprofit",
         href: "https://narf.org/ice-resources-2026/",
         summary:
-          "For Native Americans: guidance for Tribal citizens questioned or detained by ICE, and for Native-serving nonprofits.",
+          "Guidance for Tribal citizens questioned or detained by ICE, and for Native-serving nonprofits.",
         finds: [
           "Your rights at home, in a car, at work, in public and in detention",
           "Carry Tribal or state ID, and ask for an interpreter",
@@ -239,13 +261,14 @@ const GROUPS: Group[] = [
           "How to report a rights violation to the fund: (303) 447-8760",
         ],
         languages: "English.",
-        privacy: "Run by a nonprofit, not ICEPik. The page has no forms. What you send the fund goes to the fund.",
+        privacy: "The page has no forms. What you send the fund goes to the fund.",
       },
       {
-        name: "Find a private immigration lawyer",
+        title: "Find a private immigration lawyer",
+        by: "American Immigration Lawyers Association",
         href: "https://www.ailalawyer.com/",
         summary:
-          "The American Immigration Lawyers Association's search for its member lawyers. Private lawyers usually charge fees.",
+          "Search the association's member lawyers. Private lawyers usually charge fees.",
         finds: [
           "Search by city, state or ZIP code and by type of case",
           "Filter by the languages a lawyer speaks",
@@ -254,13 +277,14 @@ const GROUPS: Group[] = [
         ],
         languages: "English and Spanish. You can look for a lawyer who speaks any of over 150 languages.",
         privacy:
-          "Run by a lawyers' association, not ICEPik. Searching asks for no name. It says it won't save or sell your IP address, but it uses Google tracking.",
+          "Searching asks for no name. It says it won't save or sell your IP address, but it uses Google tracking.",
       },
       {
-        name: "Immigrant Defenders Law Center: if ICE comes to a church, hospital or workplace",
+        title: "If ICE comes to a church, hospital or workplace",
+        by: "Immigrant Defenders Law Center · Nonprofit, California",
         href: "https://www.immdef.org/immigration-emergency",
         summary:
-          "One-page guides from a California nonprofit for when ICE comes to a place of worship, a hospital, or your home or work.",
+          "One-page guides for when ICE comes to a place of worship, a hospital, or your home or work.",
         finds: [
           "Know your rights at church, at the hospital, and at home or work",
           "At airports, during HSI “wellness checks”, and how to read immigration warrants",
@@ -269,7 +293,7 @@ const GROUPS: Group[] = [
         ],
         languages: "English and Spanish.",
         privacy:
-          "Run by a nonprofit, not ICEPik. The guides ask for nothing. The site has a newsletter sign-up and donations.",
+          "The guides ask for nothing. The site has a newsletter sign-up and donations.",
       },
     ],
   },
@@ -277,41 +301,52 @@ const GROUPS: Group[] = [
 
 export function RightsResources() {
   return (
-    <>
-      <p>
+    <div className="rights">
+      <p className="rights-lead">
         Trusted resources to keep close at hand. You have rights regardless of your immigration
         status. This is general information, not legal advice.
       </p>
-      <div className="resource-warning">
-        <h3>Your information isn&apos;t protected there</h3>
-        <p>
-          These links leave ICEPik, and ICEPik&apos;s privacy protections don&apos;t go with you.
-          Each site sees your visit, and anything you type or search there goes to whoever runs it.
-          Some are run by the U.S. government, including ICE itself. ICEPik doesn&apos;t tell them
-          you came from ICEPik. Each resource says who runs it.
-        </p>
-      </div>
+      <aside className="rights-warning" aria-labelledby="rights-warning-title">
+        <span className="rights-warning-icon">
+          <ShieldIcon />
+        </span>
+        <div>
+          <h3 id="rights-warning-title">Your information isn&apos;t protected there</h3>
+          <p>
+            These links leave ICEPik, and its privacy protections don&apos;t go with you. Each site
+            sees your visit, and what you type or search goes to whoever runs it: for some, the
+            U.S. government or ICE itself. ICEPik doesn&apos;t tell them you came from ICEPik.
+          </p>
+        </div>
+      </aside>
       {GROUPS.map((group) => (
         <section key={group.title} className="resource-group" aria-labelledby={idFor(group.title)}>
           <h3 id={idFor(group.title)}>{group.title}</h3>
-          {group.intro ? <p>{group.intro}</p> : null}
+          {group.intro ? <p className="resource-group-intro">{group.intro}</p> : null}
           <ul className="resource-list">
             {group.resources.map((resource) => (
               <li key={resource.href} className="resource">
-                <a href={resource.href} target="_blank" rel="noreferrer">
-                  {resource.name}
+                <a className="resource-link" href={resource.href} target="_blank" rel="noreferrer">
+                  <span>{resource.title}</span>
                   <span className="visually-hidden"> (opens in a new tab)</span>
                   <ArrowIcon />
                 </a>
-                <p>{resource.summary}</p>
-                <p className="resource-privacy">
-                  <strong>Your information: </strong>
-                  {resource.privacy}
+                <p className="resource-by">{resource.by}</p>
+                <p className="resource-summary">{resource.summary}</p>
+                <p className={resource.caution ? "resource-privacy resource-caution" : "resource-privacy"}>
+                  <ShieldIcon />
+                  <span>
+                    <strong>Your information: </strong>
+                    {resource.privacy}
+                  </span>
                 </p>
                 <details className="resource-more">
                   <summary>
-                    What you&apos;ll find and languages
-                    <span className="visually-hidden">: {resource.name}</span>
+                    <span>
+                      What you&apos;ll find and languages
+                      <span className="visually-hidden">: {resource.title}</span>
+                    </span>
+                    <ChevronIcon direction="down" />
                   </summary>
                   <ul>
                     {resource.finds.map((line) => (
@@ -328,7 +363,11 @@ export function RightsResources() {
           </ul>
         </section>
       ))}
-    </>
+      <p className="rights-checked">
+        Checked against each site on 14 December 2026. Sites change, so look for the date on any
+        guide you use.
+      </p>
+    </div>
   );
 }
 
