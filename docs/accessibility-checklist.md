@@ -57,6 +57,23 @@ What the setup does for keyboard and screen-reader users:
 
 **Needs a person:** VoiceOver and TalkBack through the whole setup, and the browser's own location prompt over it (T2 below).
 
+## Profile picture and menu (14 December 2026)
+
+The owner approved the placement: the account's picture takes the gear's place on the rail's Settings and on the phone's button beside the search, in the same box, so nothing around it moves; the button opens a menu with the account, the picture's choices and the sections of Settings (`profile-avatar.tsx`, `profile-menu.tsx`, `lib/avatar.ts`). Checked against a production build and the stand-in, tiles blocked inside Chromium as well (MapLibre loads them from a web worker, which `page.route()` doesn't see), the search stubbed:
+
+- `node scripts/a11y-audit.mjs`, three new states (`profile`: the silhouette; `profile-saved`: the pattern; `profile-emoji`), with Settings, at the 7 sizes in both schemes and the two 320 px sizes: no failures in 64 screen states. It first found the emoji cut off by its circle with wider text spacing on a sideways phone; the emoji is now sized from its circle and not clipped.
+- The check scripts that opened Settings with the Settings button now go through the menu's "All settings".
+
+What the menu does for keyboard and screen-reader users:
+
+- The button keeps its name, "Settings", and says whether the menu is open (`aria-expanded`, `aria-controls`). The picture is hidden from screen readers: the name and the menu's heading (the username, or "Anonymous account") say whose it is.
+- The menu is a non-modal `role="dialog"` named by that heading. Focus moves to its first button when it opens. Escape, or Tab past either end, closes it and returns focus to the button; a click or tap outside closes it.
+- Each section opens Settings with that section's heading focused and scrolled into view; closing Settings returns focus to the button.
+- What the emoji buttons did is read from a live region. On phones nothing in the menu is under 16 px; on a short screen the menu scrolls.
+- No glass: the menu is solid `--surface`, like the dialogs. The picture's colours are existing tokens (`--card`, `--muted`, `--link`, `--blue`, `--subtle`, `--lava-3`); it always sits beside its text, so it has no contrast role.
+
+**Needs a person:** VoiceOver and TalkBack on the menu (T2 below).
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.

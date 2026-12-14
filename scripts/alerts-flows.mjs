@@ -992,6 +992,8 @@ if (wants("teardown")) {
   await clearMockRequests();
   const rail = await page.locator(".rail-settings").isVisible();
   await page.click(rail ? ".rail-settings" : ".panel-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.click('[data-opens="clear"]');
   await page.click(".modal .danger-button");
   await page.waitForSelector(".consent-text", { timeout: 30000 });
@@ -1012,6 +1014,8 @@ if (wants("teardown")) {
   await clearMockRequests();
   const demoRail = await demo.locator(".rail-settings").isVisible();
   await demo.click(demoRail ? ".rail-settings" : ".panel-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await demo.click("#profile-menu .profile-menu-all button");
   await demo.click('[data-opens="clear"]');
   await demo.click(".modal .danger-button");
   await demo.waitForSelector(".consent-text", { timeout: 30000 });
@@ -1030,6 +1034,8 @@ if (wants("teardown")) {
   await enableWith(page);
   await clearMockRequests();
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.click('[data-opens="delete"]');
   await page.click('.modal button[type="submit"].danger-button');
   await waitFor(async () => (await settings(page))?.on === false, 15000, "alerts off").catch(() => undefined);
@@ -1137,6 +1143,8 @@ if (wants("screen")) {
   const openSettings = async () => {
     const rail = await page.locator(".rail-settings").isVisible();
     await page.click(rail ? ".rail-settings" : ".panel-settings");
+    // The button opens the profile menu; "All settings" opens Settings.
+    await page.click("#profile-menu .profile-menu-all button");
     await page.waitForSelector(".modal .settings");
   };
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
@@ -1255,6 +1263,8 @@ if (wants("screen")) {
   const demo = await openPage(demoContext, "/demo");
   const rail = await demo.locator(".rail-settings").isVisible();
   await demo.click(rail ? ".rail-settings" : ".panel-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await demo.click("#profile-menu .profile-menu-all button");
   await demo.waitForSelector(".modal .settings");
   check("On /demo Settings has no Alerts entry", (await demo.locator('[data-opens="alerts"]').count()) === 0);
   seen = await footprint(demo);

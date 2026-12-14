@@ -38,6 +38,7 @@ import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMyActivity } from "@/lib/use-my-activity";
 import { useMyPosition } from "@/lib/use-my-position";
+import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_ABOUT, DEMO_AREA, useDemo } from "./demo-context";
@@ -47,7 +48,6 @@ import {
   ChevronIcon,
   CloseIcon,
   DocumentIcon,
-  GearIcon,
   LocateIcon,
   MinusIcon,
   PauseIcon,
@@ -65,6 +65,8 @@ import { shortPlaceName } from "./map-pins";
 import { ReportForm } from "./report-form";
 import { RightsResources } from "./rights-resources";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
+import { ProfileAvatar } from "./profile-avatar";
+import { PROFILE_MENU_ID, ProfileMenu, type SettingsSection } from "./profile-menu";
 import { SetupScreen } from "./setup-screen";
 import { SightingCard } from "./sighting-card";
 import {
@@ -374,6 +376,8 @@ export function MapApp() {
   // Where focus goes when a dialog shows again: the report form after moving
   // its pin, the setup after placing a place or showing the person's location.
   const focusInDialog = useRef<string | null>(null);
+  // Set with focusInDialog when it names a section's heading: scroll to it.
+  const scrollInDialog = useRef(false);
   // The row or pin that opened the alert card, to go back to when it closes.
   const cardOpener = useRef<HTMLElement | null>(null);
   // Upright phones: the Reports sheet covers the whole map. The map, its pins
@@ -585,12 +589,37 @@ export function MapApp() {
   }
 
   // Open a dialog, remembering the control that opened it.
-  function openModal(kind: "rights" | "settings") {
+  function openModal(kind: "rights" | "settings", opener?: HTMLElement) {
+    setProfileMenu(null);
     if (!dialog) {
-      const active = document.activeElement;
+      const active = opener ?? document.activeElement;
       dialogOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
     setModal(kind);
+  }
+
+  // The profile menu: the Settings button's picture opens it, with the
+  // account and the sections of Settings. Holds the button that opened it.
+  const [profileMenu, setProfileMenu] = useState<HTMLElement | null>(null);
+  const avatar = useProfileAvatar(user);
+  function toggleProfileMenu(button: HTMLElement) {
+    setProfileMenu((open) => (open === button ? null : button));
+  }
+  const closeProfileMenu = useCallback(
+    (refocus: boolean) => {
+      if (refocus) profileMenu?.focus();
+      setProfileMenu(null);
+    },
+    [profileMenu],
+  );
+  // Settings, at a section's heading (null: at the top).
+  function openSettingsAt(section: SettingsSection | null) {
+    const opener = profileMenu ?? undefined;
+    if (section) {
+      focusInDialog.current = `#${section}-title`;
+      scrollInDialog.current = true;
+    }
+    openModal("settings", opener);
   }
 
   // What closing Settings must ask first: set while a recovery key is on
@@ -737,7 +766,8 @@ export function MapApp() {
   // Escape closes one thing at a time, the top one first: a dialog, the
   // report form, the place being named, choosing a spot, then a card.
   const onEscape = useEffectEvent(() => {
-    if (modal) closeModal();
+    if (profileMenu) closeProfileMenu(true);
+    else if (modal) closeModal();
     else if (setupShown) closeSetup();
     else if (preview) endPreview();
     else if (reportShown) cancelReport();
@@ -779,7 +809,11 @@ export function MapApp() {
       focusInDialog.current = null;
       const section = document.querySelector<HTMLElement>(".modal-layer:not([hidden]) .modal");
       const target = (into && section?.querySelector<HTMLElement>(into)) || section;
+      // A heading takes focus without joining the Tab order.
+      if (target && !target.hasAttribute("tabindex") && target.tabIndex < 0) target.tabIndex = -1;
       target?.focus({ preventScroll: true });
+      if (scrollInDialog.current && target !== section) target?.scrollIntoView({ block: "start" });
+      scrollInDialog.current = false;
       return;
     }
 
@@ -1671,13 +1705,17 @@ export function MapApp() {
           Know Your Rights
         </button>
 
+        {/* The account's picture, in place of a gear: it opens the profile
+            menu, with the sections of Settings. */}
         <button
           type="button"
           className="rail-item rail-settings"
-          onClick={() => openModal("settings")}
+          aria-expanded={profileMenu !== null && profileMenu.classList.contains("rail-settings")}
+          aria-controls={PROFILE_MENU_ID}
+          onClick={(event) => toggleProfileMenu(event.currentTarget)}
         >
           <span className="rail-icon">
-            <GearIcon />
+            <ProfileAvatar avatar={avatar.avatar} />
           </span>
           Settings
         </button>
@@ -1733,9 +1771,11 @@ export function MapApp() {
             type="button"
             className="panel-settings"
             aria-label="Settings"
-            onClick={() => openModal("settings")}
+            aria-expanded={profileMenu !== null && profileMenu.classList.contains("panel-settings")}
+            aria-controls={PROFILE_MENU_ID}
+            onClick={(event) => toggleProfileMenu(event.currentTarget)}
           >
-            <GearIcon />
+            <ProfileAvatar avatar={avatar.avatar} />
           </button>
 
           <form
@@ -2309,6 +2349,16 @@ export function MapApp() {
             </>
           ) : null}
         </div>
+      ) : null}
+
+      {profileMenu ? (
+        <ProfileMenu
+          anchor={profileMenu}
+          user={user}
+          profile={avatar}
+          onOpenSettings={openSettingsAt}
+          onClose={closeProfileMenu}
+        />
       ) : null}
 
       {supabase && user === null && !starterHidden ? (

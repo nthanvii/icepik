@@ -5087,3 +5087,183 @@ textarea::placeholder {
     animation: surface-enter 0.25s ease-out 0.3s backwards;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Profile picture and menu (profile-avatar.tsx, profile-menu.tsx)
+   The picture takes the gear's place on the rail's Settings and on the
+   phone's button beside the search, inside the same box, so nothing moves.
+   Colours are existing tokens. Always beside a text label, so the picture has
+   no contrast role; the tones still read on --card. */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.0625rem var(--glass-line);
+  color: var(--muted);
+}
+
+/* Wins over the rail's own icon sizes, open or closed. */
+.rail-icon .avatar svg,
+.panel-settings .avatar svg,
+.avatar svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.avatar-generic svg {
+  /* The shoulders are cut off by the circle, as in the classic picture. */
+  translate: 0 8%;
+}
+
+.avatar-tone-0 {
+  color: var(--link);
+}
+
+.avatar-tone-1 {
+  color: var(--blue);
+}
+
+.avatar-tone-2 {
+  color: var(--subtle);
+}
+
+.avatar-tone-3 {
+  color: var(--lava-3);
+}
+
+/* The emoji is sized from its circle, so it fits at every size, and isn't
+   clipped by it: wider text spacing (1.4.12) only makes its line taller. */
+.avatar-emoji {
+  overflow: visible;
+  container-type: size;
+}
+
+.avatar-emoji-glyph {
+  font-size: 60cqh;
+  line-height: 1;
+}
+
+.rail-icon .avatar {
+  width: auto;
+  height: min(2.25rem, 80%);
+}
+
+.panel-settings .avatar {
+  width: 2rem;
+}
+
+.avatar-large {
+  width: 3.5rem;
+}
+
+/* Solid, like the dialogs: it holds text and floats over the map. */
+.profile-menu {
+  position: fixed;
+  z-index: 1150;
+  display: grid;
+  gap: 1rem;
+  width: min(22rem, calc(100vw - 1rem));
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 0.0625rem solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 0.4);
+}
+
+.profile-menu-head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.profile-menu-who {
+  min-width: 0;
+}
+
+.profile-menu-who h2 {
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.profile-menu-who p {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.profile-menu-picture {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.profile-menu-list {
+  display: grid;
+  margin: 0 -0.5rem;
+  padding-top: 0.5rem;
+  border-top: 0.0625rem solid var(--line);
+}
+
+.profile-menu-list button {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.profile-menu-list button:hover {
+  background: var(--card);
+}
+
+.profile-menu-all {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 0.0625rem solid var(--line);
+}
+
+.profile-menu-all button {
+  color: #8ec3ee;
+  font-weight: 600;
+}
+
+/* Phones and tablets: one fixed text size, and nothing a person reads on a
+   phone is under 16px. */
+@media (width < 1280px) {
+  .profile-menu-who p,
+  .profile-menu-list button,
+  .profile-menu .detail-hint,
+  .profile-menu .secondary-button {
+    font-size: 1rem;
+  }
+
+  .profile-menu-who h2 {
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-menu {
+    animation: surface-enter 0.15s ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .avatar,
+  .profile-menu {
+    border: 0.0625rem solid CanvasText;
+  }
+
+  .profile-menu-list button:hover {
+    outline: 0.0625rem solid Highlight;
+  }
+}

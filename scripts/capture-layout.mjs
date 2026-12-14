@@ -219,6 +219,8 @@ const visible = (page, selector) =>
 async function openSettings(page) {
   const button = (await visible(page, ".rail-settings")) ? ".rail-settings" : ".panel-settings";
   await page.click(button);
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.waitForSelector(".modal .settings");
 }
 

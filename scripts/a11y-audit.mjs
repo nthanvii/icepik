@@ -65,6 +65,7 @@ const STATES = [
   "report-nearby",
   "report-error",
   "settings",
+  "profile",
   "policy",
   "clear",
   "delete",
@@ -85,6 +86,8 @@ const STATES = [
   "forgot-demo",
   "key",
   "settings-saved",
+  "profile-saved",
+  "profile-emoji",
   "newkey",
   "newkey-error",
   "key-error",
@@ -204,9 +207,16 @@ const visible = (page, selector) =>
     return Boolean(el && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none");
   }, selector);
 
-async function openSettings(page) {
+async function openProfileMenu(page) {
   const button = (await visible(page, ".rail-settings")) ? ".rail-settings" : ".panel-settings";
   await page.click(button);
+  await page.waitForSelector("#profile-menu");
+}
+
+async function openSettings(page) {
+  await openProfileMenu(page);
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.waitForSelector(".modal .settings");
 }
 
@@ -321,6 +331,18 @@ const RECOVERY_STEPS = {
   async "settings-saved"(page) {
     await openSettings(page);
     await page.waitForSelector('[data-opens="newkey"]');
+  },
+  // The profile menu of a saved account: its pattern, then an emoji.
+  async "profile-saved"(page) {
+    await page.evaluate(() => localStorage.removeItem("icepik.avatar-emoji"));
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-pattern");
+  },
+  async "profile-emoji"(page) {
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-pattern");
+    await page.getByRole("button", { name: "Random emoji" }).click();
+    await page.waitForSelector("#profile-menu .avatar-emoji");
   },
   async newkey(page) {
     await openNewKey(page);
@@ -547,6 +569,11 @@ const STEPS = {
   },
   async settings(page) {
     await openSettings(page);
+  },
+  // The profile menu, for an account that isn't saved: the silhouette.
+  async profile(page) {
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-generic");
   },
   async policy(page) {
     await openSettings(page);

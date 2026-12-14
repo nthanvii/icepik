@@ -136,6 +136,8 @@ async function newPage(path = "/", size = "1280x800") {
 async function openSettings(page) {
   const rail = await page.locator(".rail-settings").isVisible();
   await page.click(rail ? ".rail-settings" : ".panel-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.waitForSelector(".modal .settings");
 }
 

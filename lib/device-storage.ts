@@ -22,6 +22,10 @@ const ALERTS_KEY = "icepik.alerts";
 // opens by itself only once. Kept apart for the demo, like saved places, so a
 // presenter can show it without the real map's setup being affected.
 const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
+// A saved account's emoji profile picture, chosen at the person's request
+// (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
+// for that account only. Kept apart for the demo, like saved places.
+const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
 
 function onDemoPage() {
   if (typeof window === "undefined") return false;
@@ -31,6 +35,7 @@ function onDemoPage() {
 const placesKey = () => PLACES_KEYS[onDemoPage() ? "demo" : "real"];
 const customPlacesKey = () => CUSTOM_PLACES_KEYS[onDemoPage() ? "demo" : "real"];
 const setupKey = () => SETUP_KEYS[onDemoPage() ? "demo" : "real"];
+const avatarEmojiKey = () => AVATAR_EMOJI_KEYS[onDemoPage() ? "demo" : "real"];
 
 export const PLACE_NAME_MAX = 40;
 export const CUSTOM_PLACES_MAX = 25;
@@ -142,6 +147,34 @@ export function useSetupDone(): boolean | undefined {
 // then opens again on the next visit, which does no harm.
 export function rememberSetupDone() {
   return write(setupKey(), "done");
+}
+
+export type AvatarEmoji = { for: string; emoji: string };
+
+function parseAvatarEmoji(raw: string | null | undefined): AvatarEmoji | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<AvatarEmoji> | null;
+    return typeof value?.for === "string" && typeof value?.emoji === "string"
+      ? { for: value.for, emoji: value.emoji }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useAvatarEmoji(): AvatarEmoji | null {
+  const raw = useStored(avatarEmojiKey());
+  return useMemo(() => parseAvatarEmoji(raw), [raw]);
+}
+
+export function readAvatarEmoji() {
+  return parseAvatarEmoji(read(avatarEmojiKey()));
+}
+
+// null goes back to the pattern. False when it couldn't be stored.
+export function saveAvatarEmoji(value: AvatarEmoji | null) {
+  return write(avatarEmojiKey(), value ? JSON.stringify(value) : null);
 }
 
 export function useCustomPlaces(): CustomPlace[] {
@@ -265,6 +298,7 @@ export function clearDeviceStorage() {
   // Both the real map's places and the demo's, wherever it's run from.
   for (const key of [...Object.values(PLACES_KEYS), ...Object.values(CUSTOM_PLACES_KEYS)]) write(key, null);
   for (const key of Object.values(SETUP_KEYS)) write(key, null);
+  for (const key of Object.values(AVATAR_EMOJI_KEYS)) write(key, null);
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
   write(ALERTS_KEY, null);

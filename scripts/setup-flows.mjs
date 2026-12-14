@@ -534,6 +534,8 @@ if (wants("settings")) {
   await page.waitForTimeout(500);
   check("Once done, the setup doesn't open by itself", !(await page.locator(SETUP).count()));
   await page.click(".rail-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.waitForSelector(".modal .settings");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
@@ -543,6 +545,8 @@ if (wants("settings")) {
   check("Escape closes it, and focus goes back to Settings", await activeIs(page, ".rail-settings"));
   // Tab stays in the dialog.
   await page.click(".rail-settings");
+  // The button opens the profile menu; "All settings" opens Settings.
+  await page.click("#profile-menu .profile-menu-all button");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
   // Past the last control the browser's own buttons come next (the page's
