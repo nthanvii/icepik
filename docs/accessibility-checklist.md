@@ -147,6 +147,29 @@ How it was checked: a production build against the stand-in, offline as above (e
 
 **Needs a person:** VoiceOver and TalkBack on Know Your Rights' tabs and list, and on the setup's sidebar (T2 below).
 
+## New terms and layout baseline (14 December 2026)
+
+With the owner's approval, the terms (`app/_components/policy.tsx`, `POLICY_VERSION` `2026-12-14`) now cover the profile picture:
+- "What this device keeps" adds whether the setup was finished and the emoji picked as a profile picture.
+- A new item says how a saved account's picture is made.
+- "Clear this device" names the emoji.
+
+Everyone is asked to agree again.
+
+Also with the owner's approval, `scripts/layout-baseline.json` was re-recorded from commit adbb6ab, the redesign included.
+
+Before re-recording, `capture-layout.mjs --compare` against the old baseline (6949055) showed what moved:
+- 480 differences, all inside dialogs (Settings, Know Your Rights, the account and recovery forms) and the alert card's thinner dividers.
+- Nothing on the map, the rail or the map's buttons moved.
+
+Changes to the checks:
+- **`capture-layout.mjs`, report form:** it now starts the report form at a searched place, as the audit does. The old baseline had only "could not be reached" for that state.
+- **`capture-layout.mjs`, CARTO:** it now blocks CARTO with `blockCarto` (`scripts/stand-in-tile.mjs`), as the audit does.
+
+How it was checked:
+- The new baseline: 272 screen states, none unreachable. Compared with itself straight after: no differences.
+- `node scripts/a11y-audit.mjs --states consent,policy,starter`: no failures in 48 screen states with the new terms.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
