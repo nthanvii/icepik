@@ -1587,6 +1587,18 @@ textarea::placeholder {
   grid-column: span 2;
 }
 
+/* The narrowest phones: too narrow for two names side by side, so one
+   column, "Other" in it. (More specific than the phone rules below.) */
+@media (width < 360px) {
+  .report-form .choices {
+    grid-template-columns: 1fr;
+  }
+
+  .report-form .choices > .choice:last-child {
+    grid-column: auto;
+  }
+}
+
 .report-form .choice:has(input:checked) {
   background: rgb(79 147 200 / 0.2);
   box-shadow: inset 0 0 0 0.125rem var(--blue);
@@ -1615,6 +1627,33 @@ textarea::placeholder {
 .choice:has(input:focus-visible) {
   outline: 0.1875rem solid var(--blue);
   outline-offset: 0.125rem;
+}
+
+/* The chosen kind's hint under the kinds: phones only, where the cards show
+   just the names (see the phone rules). */
+.kind-now {
+  display: none;
+}
+
+/* Phones: "Add details (optional)" stands in for the details box until it's
+   tapped. A full-width row in the box's colours, its words in blue. */
+.add-details {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+  color: #8ec3ee;
+  font-weight: 600;
+  text-align: left;
+}
+
+.add-details svg {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .count-row {
@@ -3416,35 +3455,59 @@ textarea::placeholder {
     top: calc(var(--gutter) + var(--safe-top) + 19rem);
   }
 
-  /* Submit a report: the form. "What did you see?" is a column of rows, as
-     Settings' list: the icon, then the name over what it means. */
-  .choices {
-    grid-template-columns: 1fr;
+  /* Submit a report: the form, made to fit an iPhone-sized screen without
+     scrolling (the owner chose this, 15 December 2026). "What did you see?"
+     is two kinds to a row, icon and name, "Other" across the last row; the
+     chosen kind's hint shows under them. Each hint stays in its card for
+     screen readers. Cancel and Post sit side by side. */
+  .report-form {
+    gap: 0.75rem;
   }
 
-  .report-form .choice:last-child {
-    grid-column: auto;
+  .choices {
+    grid-template-columns: 1fr 1fr;
   }
 
   .report-form .choice {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    column-gap: 0.875rem;
-    min-height: 3.25rem;
-    padding: 0.625rem 0.875rem;
+    column-gap: 0.625rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .report-form .choice .icon-chip {
-    grid-row: 1 / span 2;
-    width: 2.25rem;
-    height: 2.25rem;
     margin: 0;
-    border-radius: 0.625rem;
   }
 
-  .report-form .choice .choice-label,
   .report-form .choice .choice-hint {
-    grid-column: 2;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kind-now {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .kind-now b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .report-form .form-actions {
+    flex-direction: row;
+  }
+
+  .report-form .form-actions > * {
+    flex: 1;
   }
 
   .report-submit {
@@ -3607,15 +3670,6 @@ textarea::placeholder {
 
   .place-form ~ .notice {
     top: auto;
-  }
-
-  /* Two columns again: there's the width for them, and little height. */
-  .choices {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .report-form .choice:last-child {
-    grid-column: span 2;
   }
 
   /* On its side there's little height: the terms get most of it. */
@@ -4912,6 +4966,7 @@ textarea::placeholder {
       .secondary-button,
       .danger-button,
       .report-button,
+      .add-details,
       .vote,
       .panel-tabs button,
       .panel-settings,

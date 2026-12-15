@@ -15,7 +15,17 @@ import {
   type Sighting,
 } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
-import { BarrierIcon, CarIcon, MoreIcon, PersonIcon, PlaceIcon, SearchIcon, StatusIcon } from "./icons";
+import { useLayout } from "@/lib/layout";
+import {
+  BarrierIcon,
+  CarIcon,
+  MoreIcon,
+  PersonIcon,
+  PlaceIcon,
+  PlusIcon,
+  SearchIcon,
+  StatusIcon,
+} from "./icons";
 import { shortPlaceName } from "./map-pins";
 import type { Point } from "./sightings-map";
 
@@ -42,6 +52,11 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
   other: <MoreIcon />,
 };
 
+// A kind's hint after its name ("Checkpoint: agents stopping…"), lower-cased
+// unless it starts with a capitalised word such as ICE.
+const afterColon = (hint: string) =>
+  /^[A-Z][a-z]/.test(hint) ? hint[0].toLowerCase() + hint.slice(1) : hint;
+
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
   if (value.trim() === "") return null;
@@ -67,6 +82,12 @@ export function ReportForm({
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
   const [description, setDescription] = useState("");
+  // Phones: the details box opens when asked for, so the form fits the
+  // screen without scrolling. Larger screens always show it.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsBox = useRef<HTMLTextAreaElement>(null);
+  const showDetails = useLayout() !== "phone" || detailsOpen || description !== "";
+  const chosen = CATEGORIES.find((option) => option.value === category);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // Which field the message is about, so the field says it's invalid and
@@ -252,6 +273,13 @@ export function ReportForm({
             </label>
           ))}
         </div>
+        {/* Phones show only the kinds' names, two to a row, and the chosen
+            one's hint here. Screen readers hear each hint with its kind. */}
+        {chosen ? (
+          <p className="kind-now" aria-hidden="true">
+            <b>{chosen.label}:</b> {afterColon(chosen.hint)}
+          </p>
+        ) : null}
       </fieldset>
 
       <div className="count-row">
@@ -302,22 +330,37 @@ export function ReportForm({
         <small>Street names or a block, never a house number.</small>
       </label>
 
-      <label>
-        Details (optional)
-        <textarea
-          rows={3}
-          value={description}
-          maxLength={LIMITS.description}
-          placeholder="What did you see?"
-          onChange={(event) => setDescription(event.target.value)}
-        />
-        <small>
-          Public, and nobody checks it first. Don&apos;t include names or home addresses.{" "}
-          <span className="counter">
-            {description.length}/{LIMITS.description}
-          </span>
-        </small>
-      </label>
+      {showDetails ? (
+        <label>
+          Details (optional)
+          <textarea
+            ref={detailsBox}
+            rows={3}
+            value={description}
+            maxLength={LIMITS.description}
+            placeholder="What did you see?"
+            onChange={(event) => setDescription(event.target.value)}
+          />
+          <small>
+            Public, and nobody checks it first. Don&apos;t include names or home addresses.{" "}
+            <span className="counter">
+              {description.length}/{LIMITS.description}
+            </span>
+          </small>
+        </label>
+      ) : (
+        <button
+          type="button"
+          className="add-details"
+          onClick={() => {
+            setDetailsOpen(true);
+            requestAnimationFrame(() => detailsBox.current?.focus());
+          }}
+        >
+          <PlusIcon />
+          Add details (optional)
+        </button>
+      )}
 
       <p className="form-tip">
         For your safety, you can post after you&apos;ve left the area. A pin posted on the spot shows
