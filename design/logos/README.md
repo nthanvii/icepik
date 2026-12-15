@@ -15,6 +15,18 @@ Each logo has these versions:
 
 `node scripts/white-backing.mjs` makes every `-white-backing.svg` from the file next to it, and `node scripts/white-backing.mjs --check` fails if any is missing or out of date. Run it again after changing a logo with the cube. The backing is a copy of the first path in the cube's luminance mask (`ice-alpha`, or `alpha` in `ice_cube_clean`), which is the cube's outline: a plain white path, no filter, so design tools show it too. It is drawn just before the camera and the cube, so it sits exactly under them. Checked by render: every solid pixel of the cube and camera is on the backing; only anti-aliased edge pixels fall outside it.
 
+## Outline icon (notification badge)
+
+`icepik_icon/icepik_icon-outline.svg` is a white, one-colour version of the icon for small sizes such as Android's status bar. Only the cube's outline is kept, thickened so it holds up at 24 px; the see-through faces are gone. The camera is fully solid, with its lens and light details cut out so it still reads as a camera.
+
+It was made from `icepik_icon-faithful.svg`:
+
+- **The outline** is the cube's blue shape (`#04a5e5`) with the other cube shapes (the faces) cut out of it. It is thickened by 22 units with an SVG `feMorphology` dilate filter.
+- **The camera** is the camera group at its original size and place, as a mask: colours darker than 50% luminance are kept and lighter ones are cut out.
+- **The view box** is widened by 40 units on each side to make room for the thicker outline.
+
+Design tools that ignore SVG filters show the outline at its original thickness.
+
 ## Used by the app
 
 | File in the app | Copied from |
@@ -25,7 +37,7 @@ Each logo has these versions:
 | `public/brand/icepik-logo-tall-dark-text.svg` | `icepik_07_inline_text-bottom/icepik_07_inline_text-bottom-faithful-dark-text.svg` |
 | `app/icon.svg` | `icepik_icon/icepik_icon-faithful.svg` |
 | `public/icons/*.png` (install icons) and `app/apple-icon.png` | `icepik_icon/icepik_icon-faithful-white-backing.svg`, drawn on #1a1e22 by `scripts/render-icons.mjs` |
-| `public/icons/badge-96.png` (Android's notification badge) | `icepik_icon/icepik_icon-faithful.svg`, white on transparent, by `scripts/render-icons.mjs --badge` |
+| `public/icons/badge-96.png` (Android's notification badge) | `icepik_icon/icepik_icon-outline.svg`, white on transparent, by `scripts/render-icons.mjs --badge` |
 
 `app/_components/brand-logo.tsx` shows the dark-text logo only in high contrast mode with a light theme. Everywhere else the logo sits on a dark background.
 

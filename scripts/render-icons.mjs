@@ -18,7 +18,8 @@
 //
 // The notification badge, public/icons/badge-96.png, is drawn differently.
 // Android shows it in the status bar and uses only its alpha, so it comes from
-// icepik_icon-faithful.svg (no white backing, which would turn into a solid
+// icepik_icon-outline.svg (the cube's outline, thickened, and the camera with
+// its lens and details cut out; a see-through cube would turn into a faint
 // blob) at about 90% of the width on a transparent page, and every pixel is
 // then made white, keeping its alpha. It is checked for transparent corners
 // and no logo pixel on the outer 1 px edge, and shrunk 1% at a time like the
@@ -35,7 +36,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(root, "design/logos/icepik_icon/icepik_icon-faithful-white-backing.svg");
-const BADGE_SOURCE = join(root, "design/logos/icepik_icon/icepik_icon-faithful.svg");
+const BADGE_SOURCE = join(root, "design/logos/icepik_icon/icepik_icon-outline.svg");
 const BACKGROUND = "#1a1e22";
 const BG = [0x1a, 0x1e, 0x22];
 // A pixel counts as logo when any channel differs from the background by

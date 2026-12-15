@@ -356,7 +356,7 @@ Asked for by the owner: small details that make the app nicer, including animate
 - **iPhone switches.** The six switches give Safari's haptic tick on iPhone (iOS 18+) when flipped.
 
 **Installed app and alerts** (`public/sw.js`, `app/manifest.ts`, `scripts/render-icons.mjs`):
-- **Android badge.** Alerts on Android show ICEPik's cube in the status bar (`public/icons/badge-96.png`, white on transparent, drawn by `scripts/render-icons.mjs --badge`). Before, it showed a generic square.
+- **Android badge.** Alerts on Android show ICEPik's cube in the status bar (`public/icons/badge-96.png`, white on transparent, drawn by `scripts/render-icons.mjs --badge`). Before, it showed a generic square. It's drawn from `design/logos/icepik_icon/icepik_icon-outline.svg`: the cube's outline, thickened, and the camera solid with its lens cut out, so it stays clear at status-bar size.
 - **Opening the installed app.** Opening it again goes back to the open window instead of starting a second one (`launch_handler`).
 
 How it was checked, against a production build and the stand-ins, offline:
