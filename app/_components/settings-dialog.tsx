@@ -858,6 +858,7 @@ function SaveAccount({
           <input
             autoComplete="username"
             autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
             maxLength={20}
             value={username}
@@ -981,6 +982,7 @@ function LogIn({
           <input
             autoComplete="username"
             autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
             maxLength={20}
             value={username}

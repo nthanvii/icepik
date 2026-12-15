@@ -1805,6 +1805,13 @@ export function MapApp() {
               <input
                 ref={searchInput}
                 type="search"
+                // Searched addresses aren't kept in the browser's form
+                // history (a shared phone would offer them to the next
+                // person), and street names aren't "corrected".
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="search"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
@@ -2049,6 +2056,7 @@ export function MapApp() {
                 maxLength={PLACE_NAME_MAX}
                 placeholder="For example: Mom's house"
                 autoComplete="off"
+                enterKeyHint="done"
                 autoFocus
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />

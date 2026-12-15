@@ -127,9 +127,55 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Small things nobody should notice:
+   - Turning a phone on its side doesn't blow the text up (iOS and Android
+     enlarge it on their own otherwise). Pinch zoom and the browser's text
+     size setting still work.
+   - Pulling down at the top of a list or a dialog doesn't reload the page
+     (Chrome on Android), which would lose a half-written report. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+/* A scroll that reaches the end of a list or dialog stops there, instead of
+   moving the page or the map behind it. */
+.panel-cards,
+.report-list,
+.detail-card,
+.modal,
+.modal-layer,
+.consent-text,
+.split-aside,
+.split-pane,
+.search-results,
+.profile-menu {
+  overscroll-behavior: contain;
+}
+
 button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Two quick taps on a control are two taps, never a zoom (pinch zoom still
+   works everywhere). The map keeps its own gestures. */
+button,
+a,
+label,
+input,
+textarea,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+/* A field the browser scrolls into view (focus, an error) keeps its label
+   and a little room above it, instead of stopping at the very edge, under a
+   dialog's heading. */
+.modal :is(input, textarea, select) {
+  scroll-margin-block: 3.5rem 1.5rem;
 }
 
 :focus-visible {
@@ -1307,6 +1353,16 @@ textarea::placeholder {
   font-weight: 400;
   resize: vertical;
   outline: none;
+}
+
+/* The details box grows with what's typed (where browsers can), up to about
+   eight lines, instead of scrolling inside three. */
+@supports (field-sizing: content) {
+  .report-form textarea {
+    field-sizing: content;
+    min-height: calc(3lh + 1.5rem + 0.125rem);
+    max-height: calc(8lh + 1.5rem + 0.125rem);
+  }
 }
 
 .form input:focus,

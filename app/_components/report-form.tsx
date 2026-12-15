@@ -84,9 +84,13 @@ export function ReportForm({
   const [description, setDescription] = useState("");
   // Phones: the details box opens when asked for, so the form fits the
   // screen without scrolling. Larger screens always show it.
+  // Left empty, it folds back into "Add details (optional)".
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsBox = useRef<HTMLTextAreaElement>(null);
-  const showDetails = useLayout() !== "phone" || detailsOpen || description !== "";
+  const pointerDown = useRef(false);
+  const phone = useLayout() === "phone";
+  const showDetails = !phone || detailsOpen || description !== "";
+  const charactersLeft = LIMITS.description - description.length;
   const chosen = CATEGORIES.find((option) => option.value === category);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -135,8 +139,55 @@ export function ReportForm({
 
   // Nothing is posted until "Post sighting" is pressed: Enter in a field,
   // which browsers treat as submitting the form, does nothing here.
+  // Enter in a text or number field never sends the report: it moves on to
+  // the next field, as a phone keyboard's "Next" key promises. Not while an
+  // input method is composing (Enter then picks the word).
   function onKeyDown(event: React.KeyboardEvent<HTMLFormElement>) {
-    if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+    const field = event.target;
+    if (event.key !== "Enter" || !(field instanceof HTMLInputElement)) return;
+    if (event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (field.type === "radio") return;
+    const fields = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        'input:not([type="radio"]), textarea, .add-details',
+      ),
+    ];
+    fields[fields.indexOf(field) + 1]?.focus();
+  }
+
+  // A finger or mouse button is down: the form mustn't change size under it.
+  useEffect(() => {
+    const down = () => (pointerDown.current = true);
+    const up = () => (pointerDown.current = false);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
+
+  // Phones: details left empty fold back into "Add details (optional)" when
+  // the box loses focus. Not while the finger that moved focus is still
+  // down (the form would shrink under it, and a tap meant for Post sighting
+  // would land on something else), and not when focus only left the page
+  // (switching apps to copy something keeps the box open).
+  function foldIfEmpty() {
+    const fold = () => {
+      if (document.activeElement === detailsBox.current) return;
+      if (detailsBox.current?.value.trim()) return;
+      setDescription("");
+      setDetailsOpen(false);
+    };
+    if (pointerDown.current) {
+      document.addEventListener("pointerup", () => window.setTimeout(fold), { once: true });
+      document.addEventListener("pointercancel", () => window.setTimeout(fold), { once: true });
+    } else {
+      window.setTimeout(fold);
+    }
   }
 
   // The search icon replaces the "Searched" notice once the pin has moved.
@@ -297,6 +348,11 @@ export function ReportForm({
               problem === "counts" && parseCount(agents) === undefined ? errorId : undefined
             }
             value={agents}
+            autoComplete="off"
+            enterKeyHint="next"
+            // A focused number box would change under the mouse wheel as the
+            // page scrolls; letting go of it keeps the count.
+            onWheel={(event) => event.currentTarget.blur()}
             onChange={(event) => setAgents(event.target.value)}
           />
         </label>
@@ -314,6 +370,11 @@ export function ReportForm({
               problem === "counts" && parseCount(vehicles) === undefined ? errorId : undefined
             }
             value={vehicles}
+            autoComplete="off"
+            enterKeyHint="next"
+            // A focused number box would change under the mouse wheel as the
+            // page scrolls; letting go of it keeps the count.
+            onWheel={(event) => event.currentTarget.blur()}
             onChange={(event) => setVehicles(event.target.value)}
           />
         </label>
@@ -321,8 +382,13 @@ export function ReportForm({
 
       <label>
         Location
+        {/* Autofill off: a shared phone's browser mustn't offer past report
+            locations to the next person. Street names aren't "corrected". */}
         <input
           value={label}
+          autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="next"
           maxLength={LIMITS.label}
           placeholder="Street names, like Broad St & Girard Ave"
           onChange={(event) => setTypedLabel(event.target.value)}
@@ -339,6 +405,10 @@ export function ReportForm({
             value={description}
             maxLength={LIMITS.description}
             placeholder="What did you see?"
+            autoComplete="off"
+            onBlur={() => {
+              if (phone) foldIfEmpty();
+            }}
             onChange={(event) => setDescription(event.target.value)}
           />
           <small>
@@ -347,6 +417,15 @@ export function ReportForm({
               {description.length}/{LIMITS.description}
             </span>
           </small>
+          {/* The box stops taking letters at the limit without a sound:
+              screen readers hear when it's near and when it's reached. */}
+          <span className="visually-hidden" aria-live="polite">
+            {charactersLeft === 0
+              ? "No characters left."
+              : charactersLeft <= 20
+                ? "20 characters or fewer left."
+                : ""}
+          </span>
         </label>
       ) : (
         <button

@@ -25,6 +25,11 @@ export const metadata: Metadata = {
   // Safari's documented tag is the apple- one (and startup images need it),
   // so send both.
   other: { "apple-mobile-web-app-capable": "yes" },
+  // Safari and some Android browsers turn numbers, times and addresses in a
+  // page into call and map links. A sighting's counts, times and street names
+  // are none of those: a stray tap mustn't start a phone call or open
+  // another map app with the street.
+  formatDetection: { telephone: false, address: false, email: false, date: false },
 };
 
 // "cover" lets the page reach under a phone's notch and home indicator, and
