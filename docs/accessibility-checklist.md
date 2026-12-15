@@ -194,6 +194,96 @@ How it was checked, against a production build and the stand-ins, offline:
 - **Forced colours (emulated, 390×844):** every card and button keeps an outline, and the chosen kind stays marked. "Add details" got its outline in this change.
 - **`capture-layout.mjs --compare`:** only the phone sizes of the report form changed. The baseline was then re-recorded with the owner's approval of this layout.
 
+## Small things (15 December 2026)
+
+Fixes most people won't notice, found by going through every screen. Nothing moves on the page.
+
+**Report form** (`report-form.tsx`, `globals.css`):
+- **Empty details fold back on phones.** Details left empty fold back into "Add details (optional)" when focus moves on, and spaces count as empty. They don't fold while the finger that moved focus is still down, so a tap on Post sighting isn't lost to the form shrinking. They don't fold when only the page lost focus either.
+- **Enter moves on.** In a count or Location, Enter goes to the next field, and the phone keyboard shows Next. This never happens while an input method is composing a word.
+- **Autofill and autocorrect are off.** Counts and Location have autofill off, so a shared phone doesn't offer past report locations. Location isn't autocorrected or spellchecked, because some browsers' enhanced spellcheck sends the text to their servers.
+- **Counts ignore the mouse wheel.** The wheel no longer changes a focused count while scrolling.
+- **The details box grows** with the text, up to about eight lines.
+- **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.
+
+**Phones and the page** (`layout.tsx`, `globals.css`, `map-app.tsx`):
+- **Text size holds on rotation.** iOS no longer enlarges text when a phone turns sideways.
+- **No numbers become links.** Phone numbers, addresses and dates in sightings no longer turn into links.
+- **Scrolling stays put.** Scrolling a list, card or dialog to its end no longer scrolls or pull-to-refreshes the page behind it.
+- **Taps don't wait.** Buttons and fields react without the double-tap-to-zoom wait.
+- **Fields stay in view.** A focused field in a dialog stops clear of the dialog's edges.
+- **The search box:**
+  - no autofill, autocorrect or spellcheck;
+  - the keyboard shows Search;
+  - on touch screens, the keyboard goes down once there are results so it doesn't cover them (with none, it stays up to try again).
+- **Escape:**
+  - A held key's repeats don't close layer after layer.
+  - An Escape that cancels a word being composed (Chinese, Japanese, Korean input) doesn't close the dialog.
+- **Naming a saved place:** the name filled in from the search is selected, so typing replaces it. Spellcheck is off, because the hint promises the name stays on the device.
+
+**Sighting card** (`sighting-card.tsx`, `map-app.tsx`, `lib/sightings.ts`, `app/actions/sightings.ts`):
+- **Focus stays in the card.** It no longer drops to the page when the card's buttons change (voting, Delete, confirming a delete, the location check). It goes to the button that took the old one's place.
+  - While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus.
+  - "Try again" says "Checking your location…" while it checks.
+- **Location turned on later counts.** If location is turned on in the browser while a card is open, the card notices and offers voting.
+- **A vanishing card is explained.** When a card's sighting expires or is taken down while the card is open, the notice says "That sighting is no longer on the map." Focus goes back to the pin or row that opened it.
+- **Times say "hr".** "2 hr 5 min ago", not "2h 5m": screen readers read "h" as a letter.
+- **Line breaks are kept.** A description's line breaks show. Stray spaces at line ends and runs of blank lines are tidied before saving.
+
+**Accounts and saved places** (`settings-dialog.tsx`, `account-recovery.tsx`, `setup-screen.tsx`, `profile-menu.tsx`, `lib/focus.ts`):
+- **Errors send the cursor to the field.** After an error the cursor goes to the field to fix, with its text selected, so typing replaces it. For a wrong login that's the password, or the username if that's what's missing. This covers Save account, Log in, Delete my account, Forgot password and Make a new recovery key.
+- **No autocorrect on usernames.** Username fields are never autocorrected.
+- **Usernames and keys aren't translated.** A browser's page translation leaves them alone (`translate="no"`).
+- **The recovery key is guarded on reload.** While it shows, reloading or leaving the page asks first, as closing Settings already did.
+- **Focus stays after Remove and Delete.** After Remove or Delete of a saved place, in Settings or in setup, focus goes to the same row ("Set on map") or the next one instead of the page.
+
+How it was checked, against a production build and the stand-ins, offline (tiles blocked, search stubbed):
+- **Two scripted checks, at 390×844 by touch and 1280×800 by mouse, with one run on `/demo`:** all pass. They covered:
+  - every item above that a script can reach (the expired card by moving the page's clock forward three days);
+  - a tap on Post sighting still reaching it while the empty details fold.
+- **`node scripts/a11y-audit.mjs`** on the 19 states these touch, at the 7 sizes in both schemes and the two 320 px sizes (282 screen states): no failures. "profile" couldn't be reached when it ran after the account states, an ordering effect of the audit. Run on its own, it had no failures at all 16 sizes. `glass-contrast.mjs`: 186 of 186.
+- **Flows:** `setup-flows.mjs` 76 of 76, `recovery-flows.mjs` 45 of 45, `alerts-flows.mjs` 124 of 124.
+- **`capture-layout.mjs --compare`:** the first run found two slips, fixed in the next section: the details box's empty height, and "Password for …" splitting onto two lines on Make a new recovery key. After the fixes there are no differences in 272 screen states.
+- **`npx eslint`** on the changed files: no problems. **`tsc`:** no new errors.
+
+## Messages and the report form's Escape (15 December 2026)
+
+Asked for by the owner: people found the notice's pause button odd, and Escape could throw away a typed report.
+
+**Messages (notices)** (`map-app.tsx`, `settings-dialog.tsx`, `lib/device-storage.ts`, `globals.css`, `policy.tsx`):
+- **A close button replaces the pause button.** It's named "Close message", and is 28.5 px on desktop (2.25rem; 2.5.8 asks for 24) and 44 px on tablets and phones. The notice keeps its place and size.
+- **Faster ways to close it:**
+  - the close button;
+  - Escape while focus is in the notice, which closes only the notice and not a dialog under it;
+  - a swipe sideways of more than 4rem on a touch screen. A shorter drag puts it back. The swipe has the close button as its one-tap alternative (2.5.1).
+  
+  If focus was in the notice, it goes back where it was before.
+- **WCAG 2.2.1 without a pause button.** A notice still closes by itself after 20 seconds, and the time limit can be stopped in these ways:
+  - **Settings → General → "Keep messages until I close them"** turns it off before it's ever met (2.2.1's "Turn off"). It's off by default and kept on this device only. Clear this device forgets it. The terms now name it in "What this device keeps" and in what Clear this device removes, so `POLICY_VERSION` is `2026-12-15` and everyone is asked to agree once more. The owner approved this on 15 December 2026.
+  - **A tap or click on the notice** keeps that notice until it's closed or replaced.
+  - **Pointing at it, or focus in it,** stops the time while it lasts, as before.
+  
+  Screen readers hear every notice from the live region, whatever the timer does.
+
+**The report form** (`report-form.tsx`, `map-app.tsx`):
+- **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask.
+- **The details box's height is restored.** Since the "Small things" change, an empty details box on tablets and phones was one line high instead of three: a later touch-size rule won. On desktop it was 1.5 px taller. It is now the three rows it was, everywhere.
+
+**Labels.** "Password for …" on Delete my account and Make a new recovery key had moved the username onto a line of its own. It's back on one line.
+
+How it was checked, against a production build and the stand-ins, offline:
+- **A scripted check (1280×800 by mouse, 390×844 by touch, `/demo` for the notice, the page's clock moved forward):** all pass. It covered every item above:
+  - the time limit, untouched, pointed at, clicked and with the switch on;
+  - close, Escape and focus going back;
+  - a swipe, a short drag and a tap;
+  - the switch saving and forgetting;
+  - Escape on an empty and a typed report, both answers, and Cancel not asking.
+- **The three scripted checks** (this one and the two for "Small things") all pass on the final build.
+- **`node scripts/a11y-audit.mjs`** at the 7 sizes in both schemes and the two 320 px sizes: no failures. It covered the terms, policy, home, alert card, the report form and its error and nearby states, Settings' General and Places, the setup's Places, search results, naming a place, profile, Log in and Save account errors, Forgot password's error, the new recovery key screens and Delete my account (384 screen states over two runs). "newkey" was reached in the audit's own order, after "key".
+- **Flows:** `setup-flows.mjs` 76 of 76, `recovery-flows.mjs` 45 of 45, `alerts-flows.mjs` 124 of 124.
+- **`capture-layout.mjs --compare`:** no differences in 272 screen states (baseline from commit 19d612d), so the baseline wasn't re-recorded.
+- **`npx eslint`** on the changed files: no problems. **`tsc`:** no new errors.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
@@ -221,7 +311,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | The search box's focus ring is 2 px outside its edge, like the other fields (it was two 1 px lines, under 2 px at desktop sizes). | `globals.css` | 2.2 |
 | `scripts/a11y-audit.mjs` (new). | `scripts/` | 1.5, 2.3, 3.2, 3.4 |
 | **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `map-app.tsx`, `globals.css` | 2.1, 2.2 |
-| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. | `map-app.tsx`, `globals.css` | 2.2 |
+| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. (15 December 2026: the pause button became a close button; see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026).) | `map-app.tsx`, `globals.css` | 2.2 |
 | **Approved D, as changed by the owner.** The alert card's heading keeps its one line on desktop (two on phones and tablets). When it is cut short, a chevron button ("Full address", `aria-expanded`) or a click on the heading shows all of it (problem 14). | `sighting-card.tsx`, `globals.css` | 2.4, 3.1, 4.4 |
 | **Approved E.** A report row's summary and status line wrap instead of being cut short. | `globals.css` | 3.1, 4.4 |
 | **Approved F.** Under 260 px tall (1280×800 at 400%) the + and − buttons, which sat under "Submit a report", are hidden. | `globals.css` | 3.2 |
@@ -277,7 +367,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
   - **No traps:** none found; Escape closes, in order, a dialog, the report form, the place being named, choosing a spot, then a card (F11).
   - **Things that didn't work by keyboard and now do:** placing a pin for a report, home, work or a new place (needed a click on the map; now Enter on the map, and the banner says so while the map has keyboard focus); opening a pin or cluster (P2); the Settings pages (focus was lost when the button that opened them went away).
   - **Focus ring:** a 3 px blue outline (`--blue`), 3.3:1 or more on every surface (glass-contrast.mjs); fields add a 2 px blue ring. The search box's ring was thinner and now matches. Focus put on the dialog, `<main>` or a Settings heading by the app shows no ring; the next Tab lands on a control that has one.
-  - **Notices (2.2.1):** they stay 20 seconds and have a pause button that keyboard, touch and pointer users can reach; the second Tab stop on the page, and one Shift+Tab from a dialog.
+  - **Notices (2.2.1):** they stay 20 seconds. Settings' "Keep messages until I close them" turns the time limit off, and a tap or click on a notice keeps it; the time also stops while it's pointed at or focused. Its close button is the second Tab stop on the page, and one Shift+Tab from a dialog. (Until 15 December 2026 this was a pause button.)
   - **Focus not obscured (2.4.11):** `scroll-padding` keeps focus clear of the phone's title bar and the terms' Back bar (problem 6). Behind the phone's Reports sheet nothing is reachable any more (P17); search results close when focus leaves them. The keyboard pass found nothing fully hidden behind author content except the cases the W3C note allows: pins under the docked alert card and under the place-name form, which Escape now closes without moving focus. At 400% zoom the + and − buttons were hidden under "Submit a report"; they are now left out below 260 px of height (3.2).
 - **Where:** `map-app.tsx`, `settings-dialog.tsx`, `globals.css`; every screen.
 
@@ -411,7 +501,7 @@ The owner was asked once, with a screenshot and a recommendation for each, and a
 | | Finding | Recommendation | Owner | Result |
 |---|---|---|---|---|
 | A | Notices show under dialogs: "Account saved" can't be seen (problem 7). Screen readers already hear it (Fix now). | Show the notice on top of the dialog, in the same place. | Yes: "every notice should be on top"; then "on desktop, the top right; on tablets and phones, the top center" | Done. Notices are above everything at every size, and no longer share a place with the account set-up message at the bottom. Desktop: the top right corner, over the map, clear of the dialogs; while an alert card is open (it is docked at the top right), just to the left of it, clear of its heading and Close button. Tablets and phones: centered under the bar across the top of the map, or under a phone dialog's title bar; on upright phones narrow enough to leave the map buttons and Settings clear. |
-| B | Notices disappear after 6 seconds (problem 8; WCAG 2.2.1 Timing Adjustable). | Keep each notice until the person's next tap, click or key. | No: "extend the duration or other solutions"; then "let keyboard and touch users pause, with the longer duration" | Done. Notices stay 20 seconds; a pause button keeps one until it is played again (the same pattern as the lava lamp's button: "Keep this message" / "Let this message close"); focus or the pointer in the notice also stops the time. The notice comes right after the skip link in the page, so it is the second Tab stop, and Shift+Tab from a dialog's first control reaches it. 2.2.1 is met by the pause (a person can stop the time limit). |
+| B | Notices disappear after 6 seconds (problem 8; WCAG 2.2.1 Timing Adjustable). | Keep each notice until the person's next tap, click or key. | No: "extend the duration or other solutions"; then "let keyboard and touch users pause, with the longer duration" | Done. Notices stay 20 seconds; a pause button keeps one until it is played again (the same pattern as the lava lamp's button: "Keep this message" / "Let this message close"); focus or the pointer in the notice also stops the time. The notice comes right after the skip link in the page, so it is the second Tab stop, and Shift+Tab from a dialog's first control reaches it. 2.2.1 is met by the pause (a person can stop the time limit). On 15 December 2026, at the owner's request, the pause button gave way to a close button; 2.2.1 is now met by Settings' "Keep messages until I close them" and a tap or click on the notice (see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026)). |
 | C | Desktop text buttons ("Move pin"; Show/Remove/Set on map) are 16.6 px high (problem 10). They pass 2.5.8 by spacing. | Leave them. | Yes | Left as they are. |
 | D | The alert card's heading is cut short on desktop, with the rest only in a `title` tooltip (problem 14); the WCAG text spacing cuts it too. | Let it wrap to two lines, as on phones. | Yes; then "click-to-expand, but stop the wrap at one line" | Done. One line on desktop, as before (phones and tablets keep their two lines from the redesign). Cut short, a chevron button beside it, or a click on it, shows the whole address; the button is there only when the heading is cut short, and it notices text spacing and font size changes. The `title` tooltip is gone. |
 | E | A report row's summary and status line are cut short with the WCAG text spacing (1.4.12) on phones and tablets, and the "already reported nearby" status line is cut at 320 px. | Let them wrap; rows grow only when the text doesn't fit. | Yes | Done. `scripts/a11y-audit.mjs` reports no text spacing failure. |
@@ -431,7 +521,7 @@ The owner was asked once, with a screenshot and a recommendation for each, and a
 | 5 | `.consent-text` label with no role | Fixed (2.1) |
 | 6 | Sticky bars can cover the focused control | Fixed (2.2, 3.8) |
 | 7 | A notice that appears while a dialog is open is behind it | Fixed: screen readers (Fix now); on screen, on top of everything (A) |
-| 8 | Notices disappear after 6 seconds | Fixed: 20 s, with a pause button for every input (B) |
+| 8 | Notices disappear after 6 seconds | Fixed: 20 s, with a way to keep them for every input (B; a pause button until 15 December 2026, now Settings' switch and a tap or click) |
 | 9 | New-tab links don't say so | Fixed (2.4) |
 | 10 | Desktop text buttons under 24 px | Pass by spacing; left as is (C) |
 | 11 | Desktop text size from the window size | Pass by zoom; the browser's font size setting now works (I) |
@@ -499,7 +589,7 @@ Use Safari on an iPhone and Chrome on an Android phone, held upright.
 3. **Reports:** double-tap Reports: "expanded". Swipe: the map and its pins should not be reachable now. Each row says its street, what was seen, the status and the time.
 4. **Search:** type "city hall" and search. Expect "2 places found, listed after the search box" (or "No places found"). Choose one: expect "Searched place marked on the map".
 5. **Settings:** open it. Expect "Settings, dialog" and the title. Swiping should never leave the dialog. Open Log in: expect "Log in to a saved account, heading". Submit empty: expect "Username or password is wrong" and the fields "invalid". Go Back: you land on the Log in button. Close: you land on the Settings button.
-6. **Save account:** save with a username and password. Back in Settings, expect "Account saved. Your username is …" to be read. Swipe back from the dialog's Close button: expect the notice and "Keep this message, button". Double-tap it: the notice stays until "Let this message close" is double-tapped.
+6. **Save account:** save with a username and password. Back in Settings, expect "Account saved. Your username is …" to be read. Swipe back from the dialog's Close button: expect the notice and "Close message, button". Double-tap it: the notice goes, and focus goes back into Settings.
 7. **Know Your Rights:** each link ends with "opens in a new tab". The tab bar stays reachable.
 8. **Submit a report:** expect the banner to be read ("Tap the map where you saw ICE…"). Place the pin by double-tapping the map, Use this spot, then the form: "Report a sighting, dialog". Post with nothing chosen: expect "Choose what you saw" and the choices "invalid".
 9. Note anything read twice, skipped, or read in the wrong order.
