@@ -39,6 +39,8 @@ type Props = {
   now: number;
   onMoveSpot: () => void;
   onCancel: () => void;
+  // Whether anything has been entered, so Escape can ask before it's lost.
+  onTyped?: (typed: boolean) => void;
   onPosted: (sighting: Sighting) => void;
   onShowSighting: (id: string) => void;
 };
@@ -72,6 +74,7 @@ export function ReportForm({
   now,
   onMoveSpot,
   onCancel,
+  onTyped,
   onPosted,
   onShowSighting,
 }: Props) {
@@ -107,6 +110,19 @@ export function ReportForm({
 
   const pointKey = `${point.lat},${point.lng}`;
   const label = typedLabel ?? (suggested?.key === pointKey ? suggested.label : "");
+
+  // A kind chosen, a count, the location edited or details typed: losing
+  // that to a stray Escape is asked about first (map-app.tsx).
+  const typed =
+    category !== null ||
+    agents !== "" ||
+    vehicles !== "" ||
+    typedLabel !== null ||
+    description.trim() !== "";
+  useEffect(() => {
+    onTyped?.(typed);
+  }, [typed, onTyped]);
+  useEffect(() => () => onTyped?.(false), [onTyped]);
 
   // Suggest street names for the rounded spot. The point goes in the request
   // body, and the server asks the geocoder, so it never sees this device.

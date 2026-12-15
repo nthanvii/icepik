@@ -431,7 +431,9 @@ export function MakeRecoveryKey({
         {/* Tells password managers which saved login to fill. */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <label>
-          Password for <span translate="no">{username}</span>
+          <span>
+            Password for <span translate="no">{username}</span>
+          </span>
           <input
             type="password"
             autoComplete="current-password"

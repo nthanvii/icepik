@@ -1,10 +1,11 @@
 // Change the version whenever the text below changes: everyone is asked to
 // agree again. The accepted version is kept in localStorage only.
-export const POLICY_VERSION = "2026-12-14";
+export const POLICY_VERSION = "2026-12-15";
 
 // Plain-language terms and privacy notice, shown before anything else loads.
-// The owner approved this text on 28 November 2026, and the profile picture's
-// part of "What this device keeps" on 14 December 2026.
+// The owner approved this text on 28 November 2026, the profile picture's
+// part of "What this device keeps" on 14 December 2026, and the choice for
+// keeping messages on 15 December 2026.
 export function PolicyText() {
   return (
     <div className="policy">
@@ -139,10 +140,10 @@ export function PolicyText() {
         <li>No ads, analytics or tracking.</li>
         <li>
           <strong>What this device keeps.</strong> Your sign-in, your home, work and other saved
-          places, your answer about location, your choice for the moving background, your alert
-          settings, whether you finished the setup, the emoji you picked as your profile picture (if
-          you picked one), and which version of these terms you agreed to. Saved places and these
-          choices are never sent to us.
+          places, your answer about location, your choices for the moving background and for
+          keeping messages until you close them, your alert settings, whether you finished the
+          setup, the emoji you picked as your profile picture (if you picked one), and which version
+          of these terms you agreed to. Saved places and these choices are never sent to us.
         </li>
         <li>
           <strong>Your profile picture.</strong> Without a saved account it is a plain outline. With
@@ -154,7 +155,7 @@ export function PolicyText() {
           You can delete your account in Settings; a saved account asks for its password first.
           Your sightings stay on the map until they expire, with no link to you.
           &ldquo;Clear this device&rdquo; turns alerts off, removes saved places, the background
-          choice and your profile emoji, and signs this device out.
+          and message choices and your profile emoji, and signs this device out.
         </li>
       </ul>
     </div>

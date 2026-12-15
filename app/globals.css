@@ -1356,12 +1356,14 @@ textarea::placeholder {
 }
 
 /* The details box grows with what's typed (where browsers can), up to about
-   eight lines, instead of scrolling inside three. */
+   eight lines, instead of scrolling inside three. Empty, it's the three rows
+   it was (3 lines and its padding; it has no border). "label" outranks the
+   touch sizes' min-height of 3rem further down. */
 @supports (field-sizing: content) {
-  .report-form textarea {
+  .report-form label textarea {
     field-sizing: content;
-    min-height: calc(3lh + 1.5rem + 0.125rem);
-    max-height: calc(8lh + 1.5rem + 0.125rem);
+    min-height: calc(3lh + 1.5rem);
+    max-height: calc(8lh + 1.5rem);
   }
 }
 
@@ -5217,7 +5219,8 @@ textarea::placeholder {
 
 /* A and B. Notices: on top of everything (only the skip link, while
    focused, is above them), at the top right on desktop and the top center on
-   tablets and phones, with a button that keeps them on screen. They sit
+   tablets and phones, with a close button. A swipe sideways also closes one
+   (map-app.tsx), so the page doesn't take sideways moves on it. They sit
    outside the map in the page, so fixed to the window. */
 .app > .notice {
   position: fixed;
@@ -5232,28 +5235,29 @@ textarea::placeholder {
   padding-block: 0.375rem;
   padding-inline: 1.25rem 0.375rem;
   transform: none;
+  touch-action: pan-y;
 }
 
 /* On the light notice: dark icon (14.9:1), focus ring --blue-strong (4.8:1;
    --blue would be 3.0:1 here). */
-.notice-pause {
+.notice-close {
   flex: none;
   width: 2.25rem;
   height: 2.25rem;
   color: #1d1f26;
 }
 
-.notice-pause:hover {
+.notice-close:hover {
   background: rgb(0 0 0 / 0.08);
 }
 
-.notice-pause:focus-visible {
+.notice-close:focus-visible {
   outline-color: var(--blue-strong);
 }
 
-.notice-pause svg {
-  width: 1.125rem;
-  height: 1.125rem;
+.notice-close svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 /* Desktop with an alert card open: the card is docked at the top right, so
@@ -5273,7 +5277,7 @@ textarea::placeholder {
     transform: translateX(-50%);
   }
 
-  .notice-pause {
+  .notice-close {
     width: 2.75rem;
     height: 2.75rem;
   }

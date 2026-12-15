@@ -15,6 +15,8 @@ const LOCATION_KEY = "icepik.location";
 const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.custom-places" };
 // "on" or "off": the moving background (Settings, "Moving background").
 const BACKGROUND_MOTION_KEY = "icepik.background-motion";
+// "on": messages (the app's notices) stay until closed, with no time limit.
+const KEEP_NOTICES_KEY = "icepik.keep-notices";
 // Push alerts' settings (lib/alerts/client.ts). Real map only: /demo has no
 // alerts. No place or position in it, only which places are watched (ids).
 const ALERTS_KEY = "icepik.alerts";
@@ -135,6 +137,15 @@ export function useBackgroundMotion(): boolean {
 
 export function rememberBackgroundMotion(on: boolean) {
   return write(BACKGROUND_MOTION_KEY, on ? "on" : "off");
+}
+
+// Off unless turned on in Settings: notices then have no time limit.
+export function useKeepNotices(): boolean {
+  return useStored(KEEP_NOTICES_KEY) === "on";
+}
+
+export function rememberKeepNotices(on: boolean) {
+  return write(KEEP_NOTICES_KEY, on ? "on" : null);
 }
 
 // undefined until storage can be read.
@@ -301,6 +312,7 @@ export function clearDeviceStorage() {
   for (const key of Object.values(AVATAR_EMOJI_KEYS)) write(key, null);
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
+  write(KEEP_NOTICES_KEY, null);
   write(ALERTS_KEY, null);
   write(POLICY_KEY, null);
 }

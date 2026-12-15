@@ -18,9 +18,11 @@ import {
   CUSTOM_PLACES_MAX,
   clearDeviceStorage,
   rememberBackgroundMotion,
+  rememberKeepNotices,
   removeCustomPlace,
   savePlace,
   useBackgroundMotion,
+  useKeepNotices,
   type CustomPlace,
   type PlaceName,
   type SavedPlace,
@@ -454,6 +456,7 @@ function TabPane({
 }) {
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
+  const keepNotices = useKeepNotices();
   const demo = useDemo();
   const [placeStatus, setPlaceStatus] = useState("");
   const meta = SETTINGS_TABS.find((t) => t.id === tab)!;
@@ -709,6 +712,30 @@ function TabPane({
                   onChange={(event) => rememberBackgroundMotion(event.target.checked)}
                   aria-labelledby="motion-label"
                   aria-describedby="motion-hint"
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </span>
+            </label>
+            {/* WCAG 2.2.1: the time limit on messages can be turned off
+                before meeting it. */}
+            <label className="switch-row info-card">
+              <span className="switch-text">
+                <span id="keep-notices-label" className="switch-label">
+                  Keep messages until I close them
+                </span>
+                <span id="keep-notices-hint" className="detail-hint">
+                  Messages like &ldquo;Sighting posted&rdquo; close by themselves after 20 seconds.
+                  Tapping or clicking one also keeps it. Your choice stays on this device.
+                </span>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={keepNotices}
+                  onChange={(event) => rememberKeepNotices(event.target.checked)}
+                  aria-labelledby="keep-notices-label"
+                  aria-describedby="keep-notices-hint"
                 />
                 <span className="switch-track" aria-hidden="true" />
               </span>
@@ -1141,7 +1168,9 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
           {/* Tells password managers which saved login to fill. */}
           <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly hidden />
           <label>
-            Password for <span translate="no">{username}</span>
+            <span>
+              Password for <span translate="no">{username}</span>
+            </span>
             <input
               type="password"
               autoComplete="current-password"

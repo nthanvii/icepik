@@ -10,6 +10,7 @@ import {
   shorten,
   savePlace,
   useBackgroundMotion,
+  useKeepNotices,
   useCustomPlaces,
   useLocationAnswer,
   useSavedPlaces,
@@ -50,9 +51,7 @@ import {
   DocumentIcon,
   LocateIcon,
   MinusIcon,
-  PauseIcon,
   PinIcon,
-  PlayIcon,
   PinOutlineIcon,
   PlaceIcon,
   PlusIcon,
@@ -205,6 +204,8 @@ const LOCATION_OUTSIDE =
 // the blue dot, and how long the map shows it before the setup comes back.
 const MY_LOCATION_LABEL = "This is your location";
 const LOCATION_PREVIEW_MS = 6000;
+// Asked when Escape would close a report form with something entered.
+const DISCARD_REPORT = "Discard this report? What you entered won't be sent.";
 
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
@@ -408,16 +409,25 @@ export function MapApp() {
   }, [supabase]);
 
   // A notice stays 20 seconds (it was 6: too short to read for many people).
-  // The time stops while the pointer is over it or focus is in it, and its
-  // pause button keeps it until it's played again (WCAG 2.2.1).
+  // WCAG 2.2.1, without a pause button: the time stops while the pointer is
+  // over it or focus is in it, and for good once it's tapped or clicked.
+  // Settings' "Keep messages until I close them" turns the time limit off.
+  // Its close button, Escape in it, or a swipe sideways closes it at once.
   const NOTICE_MS = 20000;
-  const [noticePaused, setNoticePaused] = useState(false);
-  const noticePausedRef = useRef(false);
+  const keepNotices = useKeepNotices();
+  const keepNoticesRef = useRef(keepNotices);
+  useEffect(() => {
+    keepNoticesRef.current = keepNotices;
+    if (keepNotices) window.clearTimeout(noticeTimer.current);
+  }, [keepNotices]);
+  // Tapped or clicked: this notice stays until it's closed or replaced.
+  const noticeKept = useRef(false);
   // The message on screen, and a pending re-show of it (see showNotice).
   const noticeNow = useRef("");
   const noticeAgain = useRef<number | undefined>(undefined);
   const startNoticeTimer = useCallback(() => {
     window.clearTimeout(noticeTimer.current);
+    if (keepNoticesRef.current || noticeKept.current) return;
     noticeTimer.current = window.setTimeout(() => {
       noticeNow.current = "";
       setNotice("");
@@ -425,8 +435,7 @@ export function MapApp() {
   }, []);
   const showNotice = useCallback(
     (message: string) => {
-      noticePausedRef.current = false;
-      setNoticePaused(false);
+      noticeKept.current = false;
       window.clearTimeout(noticeAgain.current);
       if (noticeNow.current === message) {
         // The same message again (a second pin refused in a row): screen
@@ -496,18 +505,55 @@ export function MapApp() {
     };
   }, [demo, showNotice]);
   const holdNotice = () => window.clearTimeout(noticeTimer.current);
-  const releaseNotice = () => {
-    if (!noticePausedRef.current) startNoticeTimer();
-  };
-  const toggleNoticePause = () => {
-    const paused = !noticePausedRef.current;
-    noticePausedRef.current = paused;
-    setNoticePaused(paused);
-    // Played again: the 20 seconds start over at once, even if focus stays on
-    // the button (a tap on a touch screen leaves it there).
-    if (paused) holdNotice();
-    else startNoticeTimer();
-  };
+  const releaseNotice = () => startNoticeTimer();
+  const noticeBox = useRef<HTMLDivElement>(null);
+  // Where focus was before it went into the notice: it goes back there when
+  // the notice closes.
+  const focusBeforeNotice = useRef<HTMLElement | null>(null);
+  function dismissNotice() {
+    window.clearTimeout(noticeTimer.current);
+    window.clearTimeout(noticeAgain.current);
+    const hadFocus = noticeBox.current?.contains(document.activeElement) ?? false;
+    noticeNow.current = "";
+    setNotice("");
+    if (hadFocus) {
+      const back = focusBeforeNotice.current;
+      window.requestAnimationFrame(() => focusFirst([back, "#main"]));
+    }
+  }
+  // A finger or pen on the notice: a tap keeps it; a swipe sideways of more
+  // than 4rem closes it (the close button does the same in one tap, WCAG
+  // 2.5.1). The notice follows the finger and fades; let go short of that
+  // and it goes back.
+  const noticeSwipe = useRef<{ id: number; x: number; dx: number } | null>(null);
+  function resetNoticeSwipe() {
+    noticeSwipe.current = null;
+    noticeBox.current?.style.removeProperty("translate");
+    noticeBox.current?.style.removeProperty("opacity");
+  }
+  function onNoticePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (!notice || (event.target as Element).closest("button")) return;
+    noticeSwipe.current = { id: event.pointerId, x: event.clientX, dx: 0 };
+  }
+  function onNoticePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const swipe = noticeSwipe.current;
+    if (!swipe || swipe.id !== event.pointerId || event.pointerType === "mouse") return;
+    swipe.dx = event.clientX - swipe.x;
+    const box = event.currentTarget;
+    box.style.translate = `${swipe.dx}px 0`;
+    box.style.opacity = String(Math.max(0.25, 1 - Math.abs(swipe.dx) / 240));
+  }
+  function onNoticePointerUp(event: React.PointerEvent<HTMLDivElement>) {
+    const swipe = noticeSwipe.current;
+    if (!swipe || swipe.id !== event.pointerId) return;
+    const far = Math.abs(swipe.dx) > 64;
+    resetNoticeSwipe();
+    if (far) return dismissNotice();
+    if (Math.abs(swipe.dx) < 8) {
+      noticeKept.current = true;
+      holdNotice();
+    }
+  }
 
   // The report is over (posted, or the person went to a sighting near it):
   // leave everything where it is now.
@@ -621,6 +667,12 @@ export function MapApp() {
     focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
     openModal("settings", opener ?? profileMenu ?? undefined);
   }
+
+  // Whether the report form has anything entered (report-form.tsx).
+  const reportTyped = useRef(false);
+  const setReportTyped = useCallback((typed: boolean) => {
+    reportTyped.current = typed;
+  }, []);
 
   // What closing Settings must ask first: set while a recovery key is on
   // screen (it's shown only once), otherwise null.
@@ -770,7 +822,11 @@ export function MapApp() {
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
     else if (preview) endPreview();
-    else if (reportShown) cancelReport();
+    else if (reportShown) {
+      // Something entered isn't thrown away by one key press. The form's
+      // Cancel and Close buttons are clear choices, so they don't ask.
+      if (!reportTyped.current || window.confirm(DISCARD_REPORT)) cancelReport();
+    }
     // A report starting at a searched place, still checking its spot.
     else if (checkingSpot && !picking && !reportFormOpen) cancelReport();
     else if (naming) closeNaming();
@@ -1667,14 +1723,31 @@ export function MapApp() {
       </a>
       {/* Notices sit on top of everything (desktop: top right; tablets and
           phones: top center), outside the map and the dialogs, so their
-          pause button works while a dialog is open. Screen readers hear them
+          close button works while a dialog is open. Screen readers hear them
           from the live copy at the end. */}
       {noticeText ? (
         <div
+          ref={noticeBox}
           className="notice"
           onPointerEnter={holdNotice}
           onPointerLeave={releaseNotice}
-          onFocus={holdNotice}
+          onPointerDown={onNoticePointerDown}
+          onPointerMove={onNoticePointerMove}
+          onPointerUp={onNoticePointerUp}
+          onPointerCancel={resetNoticeSwipe}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.repeat || !notice) return;
+            // Only the notice closes, not the dialog or form under it.
+            event.stopPropagation();
+            dismissNotice();
+          }}
+          onFocus={(event) => {
+            const from = event.relatedTarget;
+            if (from instanceof HTMLElement && !event.currentTarget.contains(from)) {
+              focusBeforeNotice.current = from;
+            }
+            holdNotice();
+          }}
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) releaseNotice();
           }}
@@ -1683,11 +1756,11 @@ export function MapApp() {
           {notice ? (
             <button
               type="button"
-              className="icon-button notice-pause"
-              aria-label={noticePaused ? "Let this message close" : "Keep this message"}
-              onClick={toggleNoticePause}
+              className="icon-button notice-close"
+              aria-label="Close message"
+              onClick={dismissNotice}
             >
-              {noticePaused ? <PlayIcon /> : <PauseIcon />}
+              <CloseIcon />
             </button>
           ) : null}
         </div>
@@ -2290,6 +2363,7 @@ export function MapApp() {
               now={now}
               onMoveSpot={() => setPicking("report")}
               onCancel={cancelReport}
+              onTyped={setReportTyped}
               onPosted={posted}
               onShowSighting={(id) => {
                 endReport();
