@@ -42,6 +42,9 @@ export const viewport: Viewport = {
   // The app's --surface colour: tints the browser bar and the installed app's
   // title bar.
   themeColor: "#1a1e22",
+  // The app is dark: the browser draws its own scrollbars, form controls and
+  // first paint dark too. The map still follows the device's setting.
+  colorScheme: "dark",
 };
 
 export default async function RootLayout({

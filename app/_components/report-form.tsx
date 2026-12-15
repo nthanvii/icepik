@@ -123,6 +123,13 @@ export function ReportForm({
     onTyped?.(typed);
   }, [typed, onTyped]);
   useEffect(() => () => onTyped?.(false), [onTyped]);
+  // Reloading, closing the tab or leaving the site asks too, as Escape does.
+  useEffect(() => {
+    if (!typed) return;
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [typed]);
 
   // Suggest street names for the rounded spot. The point goes in the request
   // body, and the server asks the geocoder, so it never sees this device.

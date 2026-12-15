@@ -133,12 +133,14 @@ export function SightingCard({
             aria-expanded={expanded}
             aria-controls="detail-title"
             aria-label="Full address"
+            title="Full address"
             onClick={() => setExpanded(!expanded)}
           >
-            <ChevronIcon direction={expanded ? "up" : "down"} />
+            {/* Turned over by CSS when open (aria-expanded), so it can turn. */}
+            <ChevronIcon direction="down" />
           </button>
         ) : null}
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close sighting">
+        <button type="button" className="icon-button" onClick={onClose} aria-label="Close sighting" title="Close sighting (Esc)" aria-keyshortcuts="Escape">
           <CloseIcon />
         </button>
       </header>
@@ -151,8 +153,11 @@ export function SightingCard({
           <span>{voteCounts(sighting)}</span>
         </p>
         <p className="detail-meta">
-          Posted {timeAgo(sighting.created_at, now)} · on the map until{" "}
-          {clockTime(sighting.expires_at)}
+          Posted{" "}
+          <time dateTime={sighting.created_at} title={`Posted at ${clockTime(sighting.created_at)}`}>
+            {timeAgo(sighting.created_at, now)}
+          </time>{" "}
+          · on the map until <time dateTime={sighting.expires_at}>{clockTime(sighting.expires_at)}</time>
         </p>
         {myVote ? (
           <p className="detail-meta">
@@ -195,6 +200,8 @@ function VoteControls({
   const [problem, setProblem] = useState<LocationProblem | null>(null);
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
+  // The vote that just went through: its arrow plays a short bounce once.
+  const [landed, setLanded] = useState<VoteType | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // The demo votes from anywhere: no location is asked for or sent.
   const demo = useDemo();
@@ -256,6 +263,7 @@ function VoteControls({
 
   async function vote(choice: VoteType) {
     setVoting(choice);
+    setLanded(null);
     setMessage(null);
     const here = demo ? null : await locate();
     if (
@@ -272,7 +280,10 @@ function VoteControls({
       ),
     );
     setVoting(null);
-    if (result.ok) onVoted(result.data, choice);
+    if (result.ok) {
+      setLanded(choice);
+      onVoted(result.data, choice);
+    }
     else if (GONE.has(result.message)) onGone(sighting.id, result.message);
     else setMessage(result.message);
   }
@@ -284,7 +295,13 @@ function VoteControls({
     body = (
       <>
         <p className="vote-question">Are they still there?</p>
-        <VoteButtons myVote={myVote} voting={voting} onVote={vote} />
+        <VoteButtons
+          myVote={myVote}
+          voting={voting}
+          landed={landed}
+          onLanded={() => setLanded(null)}
+          onVote={vote}
+        />
         <p className="detail-hint">
           Demo: vote from anywhere. One confirmation marks a sighting Verified, one dispute marks it
           Disputed, and you can switch your vote.
@@ -339,7 +356,13 @@ function VoteControls({
     body = (
       <>
         <p className="vote-question">Are they still there?</p>
-        <VoteButtons myVote={myVote} voting={voting} onVote={vote} />
+        <VoteButtons
+          myVote={myVote}
+          voting={voting}
+          landed={landed}
+          onLanded={() => setLanded(null)}
+          onVote={vote}
+        />
         {myVote ? <p className="detail-hint">You can switch your vote.</p> : null}
       </>
     );
@@ -360,10 +383,14 @@ function VoteControls({
 function VoteButtons({
   myVote,
   voting,
+  landed,
+  onLanded,
   onVote,
 }: {
   myVote: VoteType | undefined;
   voting: VoteType | null;
+  landed: VoteType | null;
+  onLanded: () => void;
   onVote: (choice: VoteType) => void;
 }) {
   return (
@@ -374,6 +401,8 @@ function VoteButtons({
         aria-pressed={myVote === "confirm"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("confirm")}
+        data-landed={landed === "confirm" || undefined}
+        onAnimationEnd={landed === "confirm" ? onLanded : undefined}
       >
         <ChevronIcon direction="up" />
         {voting === "confirm" ? "Confirming…" : "Yes, confirm"}
@@ -384,6 +413,8 @@ function VoteButtons({
         aria-pressed={myVote === "dispute"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("dispute")}
+        data-landed={landed === "dispute" || undefined}
+        onAnimationEnd={landed === "dispute" ? onLanded : undefined}
       >
         <ChevronIcon direction="down" />
         {voting === "dispute" ? "Disputing…" : "No, dispute"}

@@ -2,7 +2,8 @@ import type { MetadataRoute } from "next";
 
 // Lets a phone install ICEPik to its home screen. The colour is --surface
 // (#1a1e22), the same as the viewport's theme-color in layout.tsx. The icons
-// come from scripts/render-icons.mjs.
+// come from scripts/render-icons.mjs. Launching the installed app again
+// brings up its open window rather than a second copy.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
@@ -12,6 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    launch_handler: { client_mode: ["focus-existing", "auto"] },
     theme_color: "#1a1e22",
     background_color: "#1a1e22",
     icons: [

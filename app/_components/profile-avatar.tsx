@@ -15,7 +15,7 @@ export function ProfileAvatar({ avatar, className = "" }: { avatar: Avatar; clas
   }
 
   if (avatar.kind === "pattern") {
-    // The 5×5 grid sits inside the circle: an 8-unit box, a 1.5-unit margin.
+    // The 5×5 grid sits inside the frame: an 8-unit box, a 1.5-unit margin.
     return (
       <span className={`${kind} avatar-tone-${avatar.tone}`} aria-hidden="true">
         <svg viewBox="0 0 8 8">
@@ -36,7 +36,7 @@ export function ProfileAvatar({ avatar, className = "" }: { avatar: Avatar; clas
     );
   }
 
-  // The classic silhouette: a head and shoulders, cut off by the circle.
+  // The classic silhouette: a head and shoulders, cut off by the frame.
   return (
     <span className={kind} aria-hidden="true">
       <svg viewBox="0 0 24 24">

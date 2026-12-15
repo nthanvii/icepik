@@ -13,7 +13,7 @@ export function PinIcon() {
 
 export function CloseIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="close-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M5 5l14 14M19 5 5 19"
         stroke="currentColor"
@@ -387,7 +387,9 @@ export function InfoIcon() {
 export function CheckIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
+      {/* pathLength 1: the setup's tick can draw itself in (globals.css). */}
       <path
+        pathLength={1}
         d="m5.5 12.5 4.25 4.25L18.5 7.5"
         fill="none"
         stroke="currentColor"

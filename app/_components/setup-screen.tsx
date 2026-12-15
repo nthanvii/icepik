@@ -15,6 +15,7 @@ import { AlertsSettings } from "./alerts-settings";
 import { useDemo } from "./demo-context";
 import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
+import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
 
@@ -107,6 +108,9 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   };
   const next = () => go(steps[Math.min(at + 1, steps.length - 1)]);
   const back = () => go(steps[Math.max(at - 1, 0)]);
+  // Back (the phone's or the browser's) goes a step back, like the step's
+  // own Back button; from the first step it closes the setup.
+  useBackStep("setup", at > 0 && accountView === "choose", back);
 
   // Log in and Save account: Settings' views, with their own buttons.
   if (step === "account" && accountView !== "choose" && settings) {

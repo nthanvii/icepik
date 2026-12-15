@@ -24,6 +24,7 @@ import type { Client } from "@/lib/supabase/client";
 import { BrandLogo } from "./brand-logo";
 import { Captcha, captchaEnabled } from "./captcha";
 import { useDemo } from "./demo-context";
+import { CheckIcon } from "./icons";
 
 // The recovery-key screens in Settings: the key shown once, "Forgot
 // password?", "Make a new recovery key", and the offer to make one after
@@ -94,6 +95,11 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
   const [stored, setStored] = useState(false);
   const [nudge, setNudge] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  // Copy shows "Copied" for 2 seconds. The status says it each time: it's
+  // emptied first, so a second press is heard too.
+  const [copied, setCopied] = useState(false);
+  const copyTimers = useRef<number[]>([]);
+  useEffect(() => () => copyTimers.current.forEach((timer) => window.clearTimeout(timer)), []);
   const checkbox = useRef<HTMLInputElement>(null);
   const errorId = `${useId()}-error`;
   const groups = recoveryKeyGroups(shown.key);
@@ -110,10 +116,21 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setCopyStatus(
-        "Copied. Paste it into your password manager, then copy something else, so the key doesn't stay on your clipboard.",
-      );
+      copyTimers.current.forEach((timer) => window.clearTimeout(timer));
+      setCopyStatus("");
+      setCopied(true);
+      copyTimers.current = [
+        window.setTimeout(
+          () =>
+            setCopyStatus(
+              "Copied. Paste it into your password manager, then copy something else, so the key doesn't stay on your clipboard.",
+            ),
+          100,
+        ),
+        window.setTimeout(() => setCopied(false), 2000),
+      ];
     } catch {
+      setCopied(false);
       setCopyStatus("This browser didn't let ICEPik copy it. Write the key down instead.");
     }
   }
@@ -147,8 +164,17 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
         {/* What Copy did, under it. Empty, it takes no room. */}
         <div className="copy-block">
           <div className="button-row">
-            <button type="button" className="secondary-button" onClick={copy}>
-              Copy
+            {/* Its name stays "Copy" while it shows "Copied": the status
+                below says what happened, once. */}
+            <button type="button" className="secondary-button copy-button" aria-label="Copy" onClick={copy}>
+              {copied ? (
+                <>
+                  <CheckIcon />
+                  Copied
+                </>
+              ) : (
+                "Copy"
+              )}
             </button>
           </div>
           <p className="detail-hint" role="status">

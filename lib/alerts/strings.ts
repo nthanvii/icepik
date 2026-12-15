@@ -173,7 +173,7 @@ export const ALERT_STRINGS = {
   placesHeading: { text: "Places to watch", note: "Heading above the place switches." },
   placeNotSet: { text: "Not set", note: "Under an unset Home or Work switch. Short." },
   noSavedPlaces: {
-    text: "You haven't saved any places yet. Set Home or Work from Saved places in Settings, or save a place from the map: search for it and tap the star.",
+    text: "You haven't saved any places yet. Set Home or Work from Places in Settings, or save a place from the map: search for it and tap the star.",
     note: "Under the place switches when no place is saved. Three lines.",
   },
   placesHint: {

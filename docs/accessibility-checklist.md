@@ -284,6 +284,102 @@ How it was checked, against a production build and the stand-ins, offline:
 - **`capture-layout.mjs --compare`:** no differences in 272 screen states (baseline from commit 19d612d), so the baseline wasn't re-recorded.
 - **`npx eslint`** on the changed files: no problems. **`tsc`:** no new errors.
 
+## Finishing touches (15 December 2026)
+
+Asked for by the owner: small details that make the app nicer, including animated icons, a squircle profile picture frame, the desktop list's clipped shadow, and the phone's Back button closing Settings. The owner chose the extra items, the word "sightings", and re-recording the layout baseline.
+
+**Back closes what's on top** (`lib/use-back-layers.ts`, `map-app.tsx`, `settings-dialog.tsx`, `rights-resources.tsx`, `setup-screen.tsx`):
+- **What it closes.** The phone's Back button or gesture, the installed app's Back and the browser's Back close one layer at a time, in Escape's order: the profile menu, a dialog, the setup, the report form, naming a place, choosing a spot, a card. After those it closes search results and, on phones, the Reports sheet. Only with nothing open does Back leave ICEPik.
+- **One view back inside a dialog.** In Settings, Know Your Rights and the setup, Back first goes one view back, like their own Back links:
+  - from Log in, Forgot password and the other account views to their section;
+  - on phones, from a section opened from "All settings" to that list;
+  - from a Know Your Rights topic to the topics;
+  - from a setup step to the step before.
+  
+  Focus goes where the on-screen Back puts it. A Settings section opened from the profile menu closes on Back, because the person never saw a list behind it.
+- **It asks first where Escape does.** With a typed report or a recovery key on screen, Back asks first. If the person stays, the entry comes back, so the next Back asks again.
+- **How it works.** Each open layer gets a history entry at the same address. The entry holds only a number (how many layers), never an id, place or anything typed, since browsers keep history on disk. Closing a layer any other way (its button, Escape, a tap outside) takes its entry away, so Back never lands on a closed layer.
+- **No reloads and no requests.** Each entry keeps Next.js's own history marker, so Back doesn't reload the page. The check recorded no requests to the server on Back.
+- **Without a first tap.** Browsers ignore entries added before the first tap or key press, so a setup that opens by itself on a first visit gets its entry after the first tap. Desktop mouse Back buttons also close layers first.
+
+**Keyboard and screen readers:**
+- **Search shortcut.** Ctrl+K (Cmd+K on a Mac) focuses the search box on tablets and desktop, but not while a dialog or the profile menu is open. The box says so with `aria-keyshortcuts`. A Ctrl or Cmd shortcut is outside 2.1.4.
+- **Tooltips on icon-only buttons.** These now have a tooltip (`title`) as well as their name:
+  - Clear search, Show where I am, Zoom in and out, Full address, Close message;
+  - the closers Escape closes, which say "Close (Esc)" and have `aria-keyshortcuts="Escape"`.
+- **The tab title names the open dialog:** "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" ("ICEPik demo" on /demo). It never names a place, a sighting or the report form. The owner approved this (decision 4, which section 1.2 had left alone).
+- **Focus after the pick banner.** When the "Tap the map" banner or the place-name form goes away with focus in it (Cancel, or a place saved by tapping), focus now goes to the map. Before, it went to the page.
+- **Tablet list position.** On tablets, closing a card puts the list back where it was, with its row in view. The Reports tab still opens it at the top.
+- **Copy feedback.** The recovery key's Copy button shows "✓ Copied" for 2 seconds. Its width doesn't change, and its name stays "Copy". The status under it is emptied and filled again, so a second press is heard too.
+- **Times.** Times on rows and cards are `<time>` elements. A no-break space keeps each number with its unit ("40 min", "1 hr", "100 m"). The card's "Posted …" shows the clock time as a tooltip.
+
+**The sightings list** (`map-app.tsx`, `lib/use-live-sightings.ts`):
+- **"Sightings".** Counts and list messages say "sightings": "3 sightings", "Loading sightings…", "Couldn't load sightings", "No sightings in this area", "Show all N sightings". The Reports tab, "Nearby reports" and "Submit a report" stay as they are. The panel card's "Know your rights" is now "Know Your Rights", like everywhere else, and the Alerts text says "Places in Settings", the tab's name.
+- **Try again.** When the list can't load, it says "Check your connection, then try again." with a Try again button ("Trying again…" while it runs). When the list comes back, focus goes to its heading, not the page.
+- **No "0" while loading.** "0 sightings" and the area's 0/0/0 no longer show while the list loads or after a failed first load: in a safety app that read like an all-clear. The count is empty, and each stat shows a dash that screen readers hear as "not loaded".
+- **"Not live".** If the browser goes offline, or the live connection drops after it had connected, for more than 3 seconds:
+  - the list's count changes to "Not live · updated 12:05 PM";
+  - the message "Connection lost. New sightings won't show until you're back online." shows once for each drop.
+  
+  It goes back to the count as soon as the list is live again. A network that never lets the live connection through isn't flagged: the list then works as it always has.
+- **Phone numbers.** The seven hotline numbers in Know Your Rights are `tel:` links, underlined as well as blue (1.4.1). The vanity number "833-4ICE-OPR" stays text, with the digits after it linked.
+
+**Look and motion** (`globals.css`, `icons.tsx`, `sighting-card.tsx`, `alerts-settings.tsx`):
+- **Motion everywhere follows `prefers-reduced-motion`.** Every new movement is inside `(prefers-reduced-motion: no-preference)`. Anything that changes state has its end state outside that block, so it still shows without motion. None of it lasts more than 1 second, except the locate pulse, which stops after 4.5 seconds (2.2.2).
+- **Icons:**
+  - a chosen rail item, Settings tab or report kind pops its icon once;
+  - the card's address chevron turns over;
+  - "Submit a report"'s + turns into a × while it checks a searched spot;
+  - "Show where I am" pulses while it looks, five times at most;
+  - a vote that goes through nods its arrow;
+  - a finished setup step draws its tick;
+  - Settings' Alerts bell rings once after alerts are turned on;
+  - close buttons' × turns on hover;
+  - links' arrows and chevrons nudge on hover.
+- **Messages** ease in. A swipe let go early glides back.
+- **Profile picture frame.** The frame is a squircle (`corner-shape: squircle` where browsers have it, a rounded square elsewhere).
+- **Desktop list shadow.** The floating list's cards had their shadows cut off at the list's edges, and so did the search box's. The list's scroll area now has room for them, and the map still pads for the cards themselves.
+- **Surfaces and states:**
+  - report-kind and setup choices show a hover;
+  - rows, tabs and menu items darken while pressed on touch;
+  - a focused row's outline is no longer clipped by its list;
+  - the split views' Close button is solid over scrolled content;
+  - selected text uses the app's blue.
+- **Contrast setting.** With "Increase contrast" (`prefers-contrast: more`), glass is solid, as with reduced transparency.
+- **Dark controls.** `color-scheme: dark` (and its meta tag) gives the browser's own scrollbars, checkboxes and sliders the dark look from the first paint. The map's light and dark styles still follow the device.
+- **Scrollbars.** Dialog and list scrollbars are thin and grey. Wide Settings and Know Your Rights panes keep the scrollbar's space, so content doesn't shift when it appears.
+- **iPad text.** On iPad in landscape (desktop layout with touch), fields use at least 16 px text, so Safari doesn't zoom in on focus.
+- **iPhone status bar.** In the installed iPhone app, a soft dark fade under the status bar keeps the clock readable over a light map. Forced colours hide it.
+- **iPhone switches.** The six switches give Safari's haptic tick on iPhone (iOS 18+) when flipped.
+
+**Installed app and alerts** (`public/sw.js`, `app/manifest.ts`, `scripts/render-icons.mjs`):
+- **Android badge.** Alerts on Android show ICEPik's cube in the status bar (`public/icons/badge-96.png`, white on transparent, drawn by `scripts/render-icons.mjs --badge`). Before, it showed a generic square.
+- **Opening the installed app.** Opening it again goes back to the open window instead of starting a second one (`launch_handler`).
+
+How it was checked, against a production build and the stand-ins, offline:
+- **A new scripted check (390×844 by touch, 1280×800, `/demo`):** all pass. It covered:
+  - Back through Settings' Log in, the phone section list, Know Your Rights' topics, a card, and a typed report (asking, Stay, Discard);
+  - entries taken away when a dialog closes by its button;
+  - no reload and no request to the server on Back;
+  - the tab titles;
+  - Ctrl+K;
+  - Try again, with focus moving to the list's heading;
+  - the empty counts while loading;
+  - "Not live" and its message offline, and the count back online;
+  - `tel:` links;
+  - `<time>` and no-break spaces;
+  - a vote's mark going once its animation has played;
+  - no message animation with reduced motion.
+- **The three earlier scripted checks** all pass.
+- **`node scripts/a11y-audit.mjs`:** running when this was written; its result follows in the next commit.
+- **Flows:** `setup-flows.mjs` 76 of 76, `recovery-flows.mjs` 45 of 45, `alerts-flows.mjs` 124 of 124. That now includes a check that alerts carry the badge.
+- **`capture-layout.mjs --compare`:** the only differences were the desktop list's scroll area growing to hold the card shadows (it reaches 1.875rem further each side and 2.5rem lower). The cards themselves didn't move. The owner approved re-recording, so the baseline is now re-recorded.
+- **`npx eslint`** on the changed files: no problems. **`tsc`:** no new errors.
+- **Not checked here:**
+  - the haptic and the status bar fade need a real iPhone;
+  - the badge needs a real Android phone;
+  - Back on Chrome for Android should be tried once on a real phone ([T2](#t2-voiceover-on-ios-and-talkback-on-android)).
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
@@ -328,7 +424,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 1.2 Give every route a unique, descriptive, translated `<title>` with the Metadata API. The route announcer reads `document.title`, then `<h1>`, then the URL path.
 - **Status:** Pass, with notes.
-- **Evidence:** There are two routes, each with its own title set with the Metadata API: `/`, "ICEPik", and `/demo` (added after this check), "ICEPik demo", kept out of search results. The demo is the same app on a separate database with looser verification rules; `scripts/a11y-audit.mjs` passes on it too. It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title is an Ask-first decision (decision 4) and was not proposed.
+- **Evidence:** There are two routes, each with its own title set with the Metadata API: `/`, "ICEPik", and `/demo` (added after this check), "ICEPik demo", kept out of search results. The demo is the same app on a separate database with looser verification rules; `scripts/a11y-audit.mjs` passes on it too. It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title was Ask-first decision 4. On 15 December 2026 the owner approved naming the open dialog: "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" (never a place or sighting); see [Finishing touches](#finishing-touches-15-december-2026).
 - **Where:** `app/layout.tsx`, `consent-screen.tsx`, `map-app.tsx`.
 
 ### 1.3 Use `next/link` for internal navigation, so client-side transitions are announced.
@@ -363,7 +459,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 - **Evidence:**
   - **Modals:** Settings, Know Your Rights and the report form now take focus on opening, keep Tab inside the dialog layer (`inert` on the rail and the map, not a focus trap), and return focus to the control that opened them (problem 1, F10). Fallbacks when that control is gone: Settings → the Settings button that shows; Know Your Rights → its tab; the report form → the new sighting's card (after posting, or after choosing a sighting nearby), else "Submit a report"; "Set on map" and "Add a place" → the map, ready for Enter. Checked by script at six sizes: Tab never leaves the dialog layer in 30 presses; Escape and Close return focus.
   - **Skip link:** the first Tab stop on the map screens; it moves focus to `<main>`, shows only while focused, moves nothing (problem 2). The consent screen has no navigation before its content, so it has none.
-  - **Order:** desktop: skip link, rail, map (arrows pan, + and − zoom), pins, credits, search, report rows, Know your rights link, Submit, map buttons. Phones: skip link, tab bar, map, pins, credits, Settings, search, Submit, map buttons. The map comes before the search box because it comes first in the page. With the skip link that order is workable; moving the search first would change what keyboard users meet, so it is left as it is.
+  - **Order:** desktop: skip link, rail, map (arrows pan, + and − zoom), pins, credits, search, report rows, Know Your Rights link, Submit, map buttons. Phones: skip link, tab bar, map, pins, credits, Settings, search, Submit, map buttons. The map comes before the search box because it comes first in the page. With the skip link that order is workable; moving the search first would change what keyboard users meet, so it is left as it is.
   - **No traps:** none found; Escape closes, in order, a dialog, the report form, the place being named, choosing a spot, then a card (F11).
   - **Things that didn't work by keyboard and now do:** placing a pin for a report, home, work or a new place (needed a click on the map; now Enter on the map, and the banner says so while the map has keyboard focus); opening a pin or cluster (P2); the Settings pages (focus was lost when the button that opened them went away).
   - **Focus ring:** a 3 px blue outline (`--blue`), 3.3:1 or more on every surface (glass-contrast.mjs); fields add a 2 px blue ring. The search box's ring was thinner and now matches. Focus put on the dialog, `<main>` or a Settings heading by the app shows no ring; the next Tab lands on a control that has one.
@@ -419,7 +515,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 3.5 A single-tap alternative to pinch or path gestures, and a non-drag alternative to dragging.
 - **Status:** Pass for pinch and the report pin; Not in this pass for moving the map freely (problem 12).
-- **Evidence:** Pinch: + and − buttons. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N reports"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
+- **Evidence:** Pinch: + and − buttons. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N sightings"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
 - **Where:** map.
 
 ### 3.6 Nothing works only by shake or tilt.

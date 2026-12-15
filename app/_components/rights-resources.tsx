@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLayout } from "@/lib/layout";
+import { useBackStep } from "@/lib/use-back-layers";
 import { ArrowIcon, BookIcon, ChevronIcon, FlagIcon, ScalesIcon, ShieldIcon, SignpostIcon } from "./icons";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 
@@ -343,6 +344,8 @@ export function RightsResources() {
     if (compact) focusNext.current = next ? "#rights-pane-title" : `[data-group-row="${shown}"]`;
     setChosen(next);
   }
+  // Phones: Back from a topic returns to the list, like "All topics".
+  useBackStep("rights", compact && chosen !== null, () => choose(null));
   useEffect(() => {
     document.querySelector(".rights .split-pane")?.scrollTo(0, 0);
     document.querySelector(".modal-layer[data-kind='rights'] .modal")?.scrollTo(0, 0);
@@ -413,6 +416,37 @@ export function RightsResources() {
   );
 }
 
+// US phone numbers as the resources write them: 1-888-351-4024,
+// 833-442-3677 or (303) 447-8760. A vanity number such as 833-4ICE-OPR has
+// letters, so it doesn't match and stays text beside its digits.
+const PHONE = /(\(\d{3}\) \d{3}-\d{4}|\b(?:1-)?\d{3}-\d{3}-\d{4}\b)/;
+
+// Text with each phone number as a link to call it. The app turns off the
+// phone's own number detection (layout.tsx), so hotlines need real links.
+// The number shows exactly as written, and doesn't break across lines.
+function WithPhones({ text }: { text: string }) {
+  const parts = text.split(PHONE);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) => {
+    // split() puts each number at an odd index.
+    if (i % 2 === 0) return part;
+    const digits = part.replace(/\D/g, "");
+    const tel =
+      digits.length === 10
+        ? `+1${digits}`
+        : digits.length === 11 && digits.startsWith("1")
+          ? `+${digits}`
+          : null;
+    return tel ? (
+      <a key={i} className="tel-link" href={`tel:${tel}`}>
+        {part}
+      </a>
+    ) : (
+      part
+    );
+  });
+}
+
 // One group: its name and what it's for, the privacy warning, then its
 // resources, one card each.
 function GroupPane({ group }: { group: Group }) {
@@ -446,12 +480,14 @@ function GroupPane({ group }: { group: Group }) {
               <ArrowIcon />
             </a>
             <p className="resource-by">{resource.by}</p>
-            <p className="resource-summary">{resource.summary}</p>
+            <p className="resource-summary">
+              <WithPhones text={resource.summary} />
+            </p>
             <p className={resource.caution ? "resource-privacy resource-caution" : "resource-privacy"}>
               <ShieldIcon />
               <span>
                 <strong>Your information: </strong>
-                {resource.privacy}
+                <WithPhones text={resource.privacy} />
               </span>
             </p>
             <details className="resource-more">
@@ -464,12 +500,14 @@ function GroupPane({ group }: { group: Group }) {
               </summary>
               <ul>
                 {resource.finds.map((line) => (
-                  <li key={line}>{line}</li>
+                  <li key={line}>
+                    <WithPhones text={line} />
+                  </li>
                 ))}
               </ul>
               <p>
                 <strong>Languages: </strong>
-                {resource.languages}
+                <WithPhones text={resource.languages} />
               </p>
             </details>
           </li>

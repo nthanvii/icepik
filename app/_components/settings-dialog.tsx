@@ -36,6 +36,7 @@ import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
 import { focusInvalid, keepFocusInList } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
+import { useBackStep } from "@/lib/use-back-layers";
 import {
   AskForRecoveryKey,
   CAPTCHA_FAILED,
@@ -46,7 +47,7 @@ import {
   useCaptcha,
   type ShownKey,
 } from "./account-recovery";
-import { AlertsSettings } from "./alerts-settings";
+import { AlertsSettings, alertsJustTurnedOn, forgetAlertsJustTurnedOn } from "./alerts-settings";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_ABOUT, useDemo } from "./demo-context";
 import { Captcha, captchaEnabled } from "./captcha";
@@ -126,10 +127,14 @@ export function SettingsDialog(outerProps: Props) {
     props.startTab && settingsTabs(demo).some((t) => t.id === props.startTab) ? props.startTab : null,
   );
   const shownTab = tab ?? (compact ? null : "account");
+  // Phones: whether the list of sections has been on screen since Settings
+  // opened. Settings opens at a section, so until then Back closes it.
+  const [usedList, setUsedList] = useState(false);
   // Where focus goes once a section (or, on phones, the list) shows.
   const focusAfterTab = useRef<string | null>(null);
   function chooseTab(next: SettingsTab | null) {
     if (compact) focusAfterTab.current = next ? "#settings-pane-title" : `[data-tab-row="${shownTab}"]`;
+    if (next === null) setUsedList(true);
     setTab(next);
   }
   useEffect(() => {
@@ -193,6 +198,15 @@ export function SettingsDialog(outerProps: Props) {
     setShownKey(shown);
     go("key");
   };
+  // Back (the phone's or the browser's) goes where the on-screen Back goes:
+  // from a view to the section it came from, and on phones from a section to
+  // the list. Not from a recovery key: closing asks first there.
+  useBackStep(
+    onExit ? "setup" : "settings",
+    !["main", "key", "nokey"].includes(view),
+    view === "forgot" ? () => go("login", '[data-opens="forgot"]') : back,
+  );
+  useBackStep("settings", compact && usedList && tab !== null && view === "main", () => chooseTab(null));
   useEffect(() => {
     // The dialog scrolls on tablets and desktop; on phones Log in, Save
     // account and the recovery screens are pages, and the layer scrolls.
@@ -676,12 +690,7 @@ function TabPane({
 
       {tab === "alerts" ? (
         <section className="pane-group" aria-labelledby="settings-pane-title">
-          <div className="info-card">
-            <span className="icon-chip">
-              <SettingsTabIcon tab="alerts" />
-            </span>
-            <AlertsStatus />
-          </div>
+          <AlertsInfo />
           <div className="button-row">
             <button type="button" className="secondary-button" data-opens="alerts" onClick={() => onOpen("alerts")}>
               {alertText("entryButton")}
@@ -708,6 +717,8 @@ function TabPane({
                 <input
                   type="checkbox"
                   role="switch"
+                  // Safari on iPhone: a haptic tick when it flips (the system setting).
+                  {...{ switch: "" }}
                   checked={motion}
                   onChange={(event) => rememberBackgroundMotion(event.target.checked)}
                   aria-labelledby="motion-label"
@@ -732,6 +743,8 @@ function TabPane({
                 <input
                   type="checkbox"
                   role="switch"
+                  // Safari on iPhone: a haptic tick when it flips (the system setting).
+                  {...{ switch: "" }}
                   checked={keepNotices}
                   onChange={(event) => rememberKeepNotices(event.target.checked)}
                   aria-labelledby="keep-notices-label"
@@ -808,9 +821,19 @@ function TabPane({
   );
 }
 
-function AlertsStatus() {
+function AlertsInfo() {
   const { on } = useAlertSettings();
-  return <p className="detail-hint">{alertText(on ? "entryOn" : "entryOff")}</p>;
+  // Just back from turning alerts on: the bell rings once (globals.css).
+  const [ring] = useState(alertsJustTurnedOn);
+  useEffect(() => forgetAlertsJustTurnedOn(), []);
+  return (
+    <div className="info-card">
+      <span className="icon-chip" data-ring={(ring && on) || undefined}>
+        <SettingsTabIcon tab="alerts" />
+      </span>
+      <p className="detail-hint">{alertText(on ? "entryOn" : "entryOff")}</p>
+    </div>
+  );
 }
 
 function SaveAccount({

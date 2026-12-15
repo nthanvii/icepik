@@ -659,7 +659,7 @@ if (wants("enable") || wants("push") || wants("tap")) {
     const shown = () =>
       page.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration("/");
-        return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, icon: n.icon, data: n.data, timestamp: n.timestamp, requireInteraction: n.requireInteraction }));
+        return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, icon: n.icon, badge: n.badge, data: n.data, timestamp: n.timestamp, requireInteraction: n.requireInteraction }));
       });
     const closeAll = () =>
       page.evaluate(async () => {
@@ -685,7 +685,7 @@ if (wants("enable") || wants("push") || wants("tap")) {
       list.length === 1 && list[0].title === "Raid reported near one of your places" && list[0].body === "Open ICEPik to see where.",
       JSON.stringify(list.map((x) => [x.title, x.body])),
     );
-    check("...tagged with the sighting id, with the icon, the time and { id, lat, lng }", list[0]?.tag === sid && list[0].icon.endsWith("/icons/icon-192.png") && list[0].timestamp === Date.parse(at) && list[0].data?.id === sid && typeof list[0].data.lat === "number" && !list[0].requireInteraction);
+    check("...tagged with the sighting id, with the icon and badge, the time and { id, lat, lng }", list[0]?.tag === sid && list[0].icon.endsWith("/icons/icon-192.png") && list[0].badge?.endsWith("/icons/badge-96.png") && list[0].timestamp === Date.parse(at) && list[0].data?.id === sid && typeof list[0].data.lat === "number" && !list[0].requireInteraction);
     sid = id();
     list = await deliver(message({ id: sid, ...far, cat: "patrol", at }));
     check(

@@ -31,6 +31,17 @@ let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
 type Row = { id: string; label: string; set: boolean };
 
+// When alerts were last turned on here, so the Settings card the person
+// goes back to can ring its bell once (settings-dialog.tsx). Not state:
+// the card is mounted after this screen closes.
+let justTurnedOnAt = 0;
+export function alertsJustTurnedOn() {
+  return Date.now() - justTurnedOnAt < 60_000;
+}
+export function forgetAlertsJustTurnedOn() {
+  justTurnedOnAt = 0;
+}
+
 // The Alerts screen, a sub-view of Settings on / only. Every text is in
 // lib/alerts/strings.ts. Opening it registers the service worker (so the
 // tap that turns alerts on can subscribe at once); leaving it with alerts
@@ -130,8 +141,10 @@ export function AlertsSettings({
       setBusy(false);
       setStatus(result.message);
       setSupport(alertSupport());
-      if (result.ok) focusState();
-      else if (captchaEnabled) {
+      if (result.ok) {
+        justTurnedOnAt = Date.now();
+        focusState();
+      } else if (captchaEnabled) {
         // A token works once.
         setToken(null);
         setCaptchaReset((count) => count + 1);
@@ -230,6 +243,8 @@ export function AlertsSettings({
             <input
               type="checkbox"
               role="switch"
+              // Safari on iPhone: a haptic tick when it flips (the system setting).
+              {...{ switch: "" }}
               checked={settings.nearMeInApp}
               onChange={(event) => void change({ nearMeInApp: event.target.checked })}
               aria-labelledby="near-me-label"
@@ -297,6 +312,8 @@ export function AlertsSettings({
                   <input
                     type="checkbox"
                     role="switch"
+                    // Safari on iPhone: a haptic tick when it flips (the system setting).
+                    {...{ switch: "" }}
                     checked={on}
                     disabled={!row.set || tooMany}
                     onChange={(event) => togglePlace(row.id, event.target.checked)}
@@ -391,6 +408,8 @@ export function AlertsSettings({
               <input
                 type="checkbox"
                 role="switch"
+                // Safari on iPhone: a haptic tick when it flips (the system setting).
+                {...{ switch: "" }}
                 checked={settings.showDetails}
                 onChange={(event) => void change({ showDetails: event.target.checked })}
                 aria-labelledby="details-label"
@@ -444,6 +463,8 @@ export function AlertsSettings({
                   ref={lastSwitch}
                   type="checkbox"
                   role="switch"
+                  // Safari on iPhone: a haptic tick when it flips (the system setting).
+                  {...{ switch: "" }}
                   checked={settings.lastLocation}
                   onChange={(event) => {
                     if (event.target.checked) setConfirmLast(true);

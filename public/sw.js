@@ -18,6 +18,8 @@ const STORE = "copy";
 const DB_VERSION = 1;
 const METERS_PER_MILE = 1609.344;
 const ICON = "/icons/icon-192.png";
+// Android draws the status-bar icon from this, using only its alpha.
+const BADGE = "/icons/badge-96.png";
 
 // English fallback for the texts the page stores (lib/alerts/strings.ts,
 // serviceWorkerTexts()). Keep in step.
@@ -196,6 +198,7 @@ function compose(message, copy) {
     tag: message.id,
     data: { id: message.id, lat: message.lat, lng: message.lng },
     icon: ICON,
+    badge: BADGE,
   };
   if (message.at !== null) options.timestamp = message.at;
 
@@ -241,14 +244,14 @@ async function handlePush(data) {
   }
   if (!note) {
     const texts = usableTexts(copy.texts);
-    note = { title: texts.brokenTitle, options: { icon: ICON } };
+    note = { title: texts.brokenTitle, options: { icon: ICON, badge: BADGE } };
   }
 
   try {
     await self.registration.showNotification(note.title, note.options);
   } catch {
     // Only if the first call itself was refused: show the plainest one.
-    await self.registration.showNotification(FALLBACK_TEXTS.brokenTitle, { icon: ICON });
+    await self.registration.showNotification(FALLBACK_TEXTS.brokenTitle, { icon: ICON, badge: BADGE });
   }
 }
 

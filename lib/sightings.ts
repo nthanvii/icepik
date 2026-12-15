@@ -63,14 +63,15 @@ export function isActive(sighting: Sighting, now: number) {
 export function timeAgo(iso: string, now: number) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60000);
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
   // Pins last hours, not days, so the minutes still matter: "1 hr 40 min
   // ago" and "1 hr 5 min ago" aren't the same sighting. "hr", not "h",
-  // which screen readers read as a letter.
+  // which screen readers read as a letter. A no-break space keeps each
+  // number with its unit when the line wraps.
   if (hours < 24) {
     const rest = minutes % 60;
-    return rest ? `${hours} hr ${rest} min ago` : `${hours} hr ago`;
+    return rest ? `${hours} hr ${rest} min ago` : `${hours} hr ago`;
   }
   return plural(Math.floor(hours / 24), "day") + " ago";
 }

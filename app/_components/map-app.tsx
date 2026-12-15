@@ -1,7 +1,8 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
   CUSTOM_PLACES_MAX,
   PLACE_NAME_MAX,
@@ -26,6 +27,7 @@ import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/l
 import {
   OUTSIDE_SERVICE_AREA,
   STATUS_LABEL,
+  clockTime,
   sightingSummary,
   sightingTitle,
   statusOf,
@@ -182,6 +184,7 @@ type Picking = "report" | PlaceName | "custom" | null;
 const largeAreaFor = (name: PlaceName) =>
   `That's a large area. Search for an address inside it, or tap your ${name === "home" ? "home" : "workplace"} on the map.`;
 
+const CONNECTION_LOST = "Connection lost. New sightings won't show until you're back online.";
 const PLACES_FULL = `You've saved ${CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one in Settings first.`;
 // Named places listed in the side panel; the rest are in Settings.
 const PANEL_PLACES = 3;
@@ -260,8 +263,8 @@ function compactPadding(): Padding {
   return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
 }
 
-function reportCount(count: number) {
-  return `${count} ${count === 1 ? "report" : "reports"}`;
+function sightingCount(count: number) {
+  return `${count} ${count === 1 ? "sighting" : "sightings"}`;
 }
 
 function inBounds(point: Point, bounds: Bounds) {
@@ -283,8 +286,9 @@ export function MapApp() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   // New pins from Realtime, for the in-app notice (set further down).
   const newSightingRef = useRef<((sighting: Sighting) => void) | null>(null);
-  const { sightings, loadState, now, upsert, remove } = useLiveSightings(supabase, (sighting) =>
-    newSightingRef.current?.(sighting),
+  const { sightings, loadState, now, upsert, remove, reload, live, lastSync } = useLiveSightings(
+    supabase,
+    (sighting) => newSightingRef.current?.(sighting),
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
   const places = useSavedPlaces();
@@ -354,11 +358,20 @@ export function MapApp() {
   // The dialog on screen, if any. The report form's layer is hidden while its
   // pin is moved on the map, and then it isn't one.
   const reportShown = reportFormOpen && draft !== null && picking !== "report";
+  // A report starting at a searched place, still checking its spot.
+  const lonelyCheck = checkingSpot && !picking && !reportFormOpen;
   // The setup steps aside (its layer is hidden, its state kept) while a
   // place is chosen on the map and while it shows the person's location.
   const [preview, setPreview] = useState<"moving" | "shown" | null>(null);
   const setupShown = setupShowing && !modal && !picking && !naming && preview === null;
   const dialog = modal ?? (reportShown ? "report" : setupShown ? "setup" : null);
+  // The tab's title names the dialog on screen, never a place or a sighting
+  // (it shows in tabs and history).
+  const section = modal === "settings" ? "Settings" : modal === "rights" ? "Know Your Rights" : setupShown ? "Set up" : null;
+  useEffect(() => {
+    const base = demo ? "ICEPik demo" : "ICEPik";
+    document.title = section ? `${section} · ${base}` : base;
+  }, [section, demo]);
   // Why the setup's "Show where I am" couldn't show the dot on the map.
   const [setupLocationProblem, setSetupLocationProblem] = useState<"outside" | "demo" | null>(null);
   // "Show where I am" in the setup is waiting for the position.
@@ -453,6 +466,30 @@ export function MapApp() {
     if (demo) showNotice(DEMO_ABOUT);
   }, [demo, showNotice]);
 
+  // Said once each time the list stops being live, not again until it's
+  // back. Only after a first load: before that there's nothing out of date.
+  const lostSaid = useRef(false);
+  useEffect(() => {
+    if (live) lostSaid.current = false;
+    else if (lastSync && !lostSaid.current) {
+      lostSaid.current = true;
+      showNotice(CONNECTION_LOST);
+    }
+  }, [live, lastSync, showNotice]);
+
+  // "Try again" after the list couldn't load. The button goes once the list
+  // shows, so focus moves to the list's heading instead of the page.
+  const [retrying, setRetrying] = useState(false);
+  async function retryLoad() {
+    if (retrying) return;
+    setRetrying(true);
+    await reload();
+    setRetrying(false);
+    window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById("nearby-title")?.focus();
+    });
+  }
+
   // Push alerts (lib/alerts): on the real map only, never on /demo.
   const alertSettings = useAlertSettings();
   const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
@@ -528,6 +565,8 @@ export function MapApp() {
   const noticeSwipe = useRef<{ id: number; x: number; dx: number } | null>(null);
   function resetNoticeSwipe() {
     noticeSwipe.current = null;
+    // Without the mark, the notice glides back (globals.css).
+    noticeBox.current?.removeAttribute("data-swiping");
     noticeBox.current?.style.removeProperty("translate");
     noticeBox.current?.style.removeProperty("opacity");
   }
@@ -540,6 +579,7 @@ export function MapApp() {
     if (!swipe || swipe.id !== event.pointerId || event.pointerType === "mouse") return;
     swipe.dx = event.clientX - swipe.x;
     const box = event.currentTarget;
+    box.setAttribute("data-swiping", "");
     box.style.translate = `${swipe.dx}px 0`;
     box.style.opacity = String(Math.max(0.25, 1 - Math.abs(swipe.dx) / 240));
   }
@@ -791,9 +831,22 @@ export function MapApp() {
     cardOpener.current = null;
     close();
     if (wasInCard) {
-      window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
+      window.requestAnimationFrame(() => {
+        focusFirst([opener, ".map-shell .leaflet-container"]);
+        if (opener?.closest(".panel-cards")) opener.scrollIntoView({ block: "nearest" });
+      });
     }
   }
+
+  // The list is back where it was when the card opened (same commit, before
+  // it's painted).
+  const listScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (selectedId || groupIds || listScroll.current === null) return;
+    const list = document.getElementById("panel-cards");
+    if (list?.getClientRects().length) list.scrollTop = listScroll.current;
+    listScroll.current = null;
+  }, [selectedId, groupIds]);
 
   // Pick-mode keyboard: Enter or Space on the focused map places the pin (or
   // the place) at the map's center. The arrow keys move the map first.
@@ -817,7 +870,7 @@ export function MapApp() {
 
   // Escape closes one thing at a time, the top one first: a dialog, the
   // report form, the place being named, choosing a spot, then a card.
-  const onEscape = useEffectEvent(() => {
+  function closeTop() {
     if (profileMenu) closeProfileMenu(true);
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
@@ -828,19 +881,70 @@ export function MapApp() {
       if (!reportTyped.current || window.confirm(DISCARD_REPORT)) cancelReport();
     }
     // A report starting at a searched place, still checking its spot.
-    else if (checkingSpot && !picking && !reportFormOpen) cancelReport();
+    else if (lonelyCheck) cancelReport();
     else if (naming) closeNaming();
     else if (picking) leavePicking();
     else if (selectedId) closeCard(() => setSelectedId(null));
     else if (groupIds) closeCard(() => setGroupIds(null));
+  }
+  const onEscape = useEffectEvent(closeTop);
+  // Ctrl+K (Cmd+K on a Mac) goes to the search box, with a keyboard, on
+  // tablets and desktop. Not while a dialog or the profile menu is open.
+  const onSearchShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (dialog || profileMenu || readLayout() === "phone") return;
+    const input = searchInput.current;
+    if (!input?.getClientRects().length || input.closest("[inert]")) return;
+    if (getComputedStyle(input).visibility === "hidden") return;
+    event.preventDefault();
+    input.focus();
+    input.select();
   });
+
+  // Back (the phone's, the installed app's or the browser's) does what
+  // Escape does, but first goes one view back inside a dialog, and then also
+  // closes search results and, on phones, the Reports sheet. Only
+  // with nothing open does it leave ICEPik (lib/use-back-layers.ts).
+  const [backSteps, setBackSteps] = useState<BackStep[]>([]);
+  const registerBackStep = useCallback((step: BackStep) => {
+    setBackSteps((steps) => [...steps, step]);
+    return () => setBackSteps((steps) => steps.filter((other) => other !== step));
+  }, []);
+  // Only the steps of the dialog on screen; none while the profile menu is
+  // over it.
+  const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === dialog);
+  function backPressed() {
+    const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
+    if (step) return step.run();
+    if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)
+      return closeTop();
+    if (resultsOpen) return closeResults();
+    if (layout === "phone" && panelOpen) setPanelOpen(false);
+  }
+  const backDepth =
+    [
+      profileMenu,
+      modal,
+      setupShowing,
+      preview,
+      reportShown || lonelyCheck,
+      naming,
+      picking,
+      selectedId || groupIds,
+      resultsOpen,
+      // Phones only: on tablets the list is docked open, not a layer.
+      layout === "phone" && panelOpen === true,
+    ].filter(Boolean).length + liveSteps.length;
+  useBackLayers(backDepth, backPressed);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       // Not while an input method is composing a word (Escape then cancels
       // the word, not the report), and not for a held key's repeats, which
       // would close layer after layer.
-      if (event.key !== "Escape" || event.repeat) return;
       if (event.isComposing || event.keyCode === 229) return;
+      const k = event.key.toLowerCase() === "k";
+      if (k && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return onSearchShortcut(event);
+      if (event.key !== "Escape" || event.repeat) return;
       onEscape();
     }
 
@@ -1146,6 +1250,7 @@ export function MapApp() {
       setSelectedId(null);
       setGroupIds(null);
     }
+    listScroll.current = null;
     document.getElementById("panel-cards")?.scrollTo(0, 0);
     setPanelOpen(true);
   }
@@ -1176,9 +1281,13 @@ export function MapApp() {
     const detail = document.querySelector(".detail-card")?.getBoundingClientRect();
     if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
 
+    // The list's right edge: its cards plus 0.75rem, as before its scroll
+    // area grew to hold their shadow (globals.css).
+    const style = panel ? getComputedStyle(panel) : null;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const left =
-      panel && getComputedStyle(panel).visibility !== "hidden"
-        ? panel.getBoundingClientRect().right - shell.left
+      panel && style && style.visibility !== "hidden"
+        ? panel.getBoundingClientRect().right - parseFloat(style.paddingRight) + 0.75 * rem - shell.left
         : 0;
     const right = detail ? shell.right - detail.left : 0;
     return { paddingTopLeft: [left + 48, 96], paddingBottomRight: [right + 48, 48] };
@@ -1186,6 +1295,10 @@ export function MapApp() {
 
   // Open a sighting's card and bring its pin into view.
   function selectSighting(id: string) {
+    // Tablets: the card takes the list's place, and the list forgets how far
+    // down it was. Keep that, to put back when the card closes.
+    const list = document.getElementById("panel-cards");
+    if (!selectedId && !groupIds && list?.getClientRects().length) listScroll.current = list.scrollTop;
     const active = document.activeElement;
     cardOpener.current =
       active instanceof HTMLElement &&
@@ -1367,9 +1480,19 @@ export function MapApp() {
     if (picking === "report" && !reportFormOpen) cancelReport();
     else if (picking === "report") backToForm();
     else {
+      focusAfterBanner();
       setPlaceDraft(null);
       setPicking(null);
     }
+  }
+
+  // The banner or the naming form goes away with focus in it: focus the map,
+  // not the page. The setup puts focus back itself (focusInDialog).
+  function focusAfterBanner() {
+    if (setupShowing || !document.activeElement?.closest(".pick-banner")) return;
+    window.requestAnimationFrame(() =>
+      focusFirst([".map-shell .leaflet-container", ".report-button:not([inert])"]),
+    );
   }
 
   // Back to the form without using a new spot: a check still running for a
@@ -1409,6 +1532,7 @@ export function MapApp() {
 
   // Home and work are kept to about 10 m, on this device only.
   function saveHomeOrWork(name: PlaceName, point: Point) {
+    focusAfterBanner();
     const saved = savePlace(name, {
       lat: Math.round(point.lat * 1e4) / 1e4,
       lng: Math.round(point.lng * 1e4) / 1e4,
@@ -1453,7 +1577,7 @@ export function MapApp() {
     setNaming(null);
     const opener = namingOpener.current;
     namingOpener.current = null;
-    if (!opener) return;
+    if (!opener) return focusAfterBanner();
     // The star hides while the form is open: focus the one shown again.
     window.requestAnimationFrame(() =>
       (opener.isConnected
@@ -1663,16 +1787,19 @@ export function MapApp() {
   }
   const morePlaces = customPlaces.length - PANEL_PLACES;
 
-  let listMessage: { title: string; text?: string } | null = null;
+  // Counts only once there's something to count: "0 sightings" while
+  // loading would read like an all-clear.
+  const listReady = Boolean(supabase) && loadState === "ready" && Boolean(bounds);
+  let listMessage: { title: string; text?: string; retry?: boolean } | null = null;
   if (!supabase) {
     listMessage = { title: "Not connected", text: "ICEPik isn't connected to its database yet." };
   } else if (loadState === "loading" || !bounds) {
-    listMessage = { title: "Loading reports…" };
+    listMessage = { title: "Loading sightings…" };
   } else if (loadState === "error") {
-    listMessage = { title: "Couldn't load reports", text: "Check your connection." };
+    listMessage = { title: "Couldn't load sightings", text: "Check your connection, then try again.", retry: true };
   } else if (!nearby.length) {
     listMessage = {
-      title: "No reports in this area",
+      title: "No sightings in this area",
       text: "Try moving the map or searching another location.",
     };
   }
@@ -1707,6 +1834,7 @@ export function MapApp() {
       : notice || (me.status === "asking" && !setupShowing ? LOCATION_ASK : "");
 
   return (
+    <BackSteps value={registerBackStep}>
     <div className="app" data-panel={panelState} data-modal={modal ?? undefined} data-tab={reportsTab}>
       {/* The first Tab stop. Shown only while focused; fixed, so it moves
           nothing. It focuses the main content without changing the URL. */}
@@ -1758,6 +1886,7 @@ export function MapApp() {
               type="button"
               className="icon-button notice-close"
               aria-label="Close message"
+              title="Close message"
               onClick={dismissNotice}
             >
               <CloseIcon />
@@ -1926,6 +2055,8 @@ export function MapApp() {
                 }}
                 placeholder="Search an address or place"
                 aria-label="Search an address or place"
+                // Ctrl+K or Cmd+K comes here (onSearchShortcut).
+                aria-keyshortcuts="Control+K Meta+K"
               />
               {searching ? <span className="search-status">Searching…</span> : null}
               {searchResult && query === searchResult.label && !naming ? (
@@ -1944,6 +2075,7 @@ export function MapApp() {
                   type="button"
                   className="icon-button search-clear"
                   aria-label="Clear search"
+                  title="Clear search"
                   onClick={clearSearch}
                 >
                   <CloseIcon />
@@ -2008,8 +2140,16 @@ export function MapApp() {
           <div id="panel-cards" className="panel-cards" inert={panelState === "closed"}>
             <section className="card nearby-card" aria-labelledby="nearby-title">
               <header className="card-head">
-                <h2 id="nearby-title">Nearby reports</h2>
-                <span>{reportCount(nearby.length)}</span>
+                <h2 id="nearby-title" tabIndex={-1}>
+                  Nearby reports
+                </h2>
+                <span>
+                  {!live && lastSync
+                    ? `Not live · updated ${clockTime(new Date(lastSync).toISOString())}`
+                    : listReady
+                      ? sightingCount(nearby.length)
+                      : ""}
+                </span>
               </header>
               <div className="report-list">
                 {listMessage ? (
@@ -2019,13 +2159,23 @@ export function MapApp() {
                     </span>
                     <p className="list-empty-title">{listMessage.title}</p>
                     {listMessage.text ? <p>{listMessage.text}</p> : null}
+                    {listMessage.retry ? (
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-disabled={retrying || undefined}
+                        onClick={() => void retryLoad()}
+                      >
+                        {retrying ? "Trying again…" : "Try again"}
+                      </button>
+                    ) : null}
                     {bounds && !nearby.length && sightings.length ? (
                       <button
                         type="button"
                         className="link-button"
                         onClick={() => showPoints(sightings)}
                       >
-                        Show all {reportCount(sightings.length)}
+                        Show all {sightingCount(sightings.length)}
                         <ArrowIcon />
                       </button>
                     ) : null}
@@ -2084,7 +2234,7 @@ export function MapApp() {
                 <ShieldIcon />
               </span>
               <div>
-                <h2 id="rights-card-title">Know your rights</h2>
+                <h2 id="rights-card-title">Know Your Rights</h2>
                 <p>Find trusted information and legal support.</p>
                 <button type="button" className="link-button" onClick={() => openModal("rights")}>
                   View resources
@@ -2096,13 +2246,21 @@ export function MapApp() {
             <section className="card" aria-labelledby="area-title">
               <header className="card-head">
                 <h2 id="area-title">This area</h2>
-                <span>{reportCount(nearby.length)}</span>
+                <span>{listReady ? sightingCount(nearby.length) : ""}</span>
               </header>
               <ul className="area-stats">
                 {STATUSES.map((status) => (
                   <li key={status}>
                     <span className={`stat-dot status-text-${status}`} />
-                    <strong>{counts[status]}</strong> {STATUS_LABEL[status]}
+                    {listReady ? (
+                      <strong>{counts[status]}</strong>
+                    ) : (
+                      <strong>
+                        <span aria-hidden="true">–</span>
+                        <span className="visually-hidden">not loaded</span>
+                      </strong>
+                    )}{" "}
+                    {STATUS_LABEL[status]}
                   </li>
                 ))}
               </ul>
@@ -2133,6 +2291,8 @@ export function MapApp() {
                 className="icon-button"
                 onClick={() => closeCard(() => setGroupIds(null))}
                 aria-label="Close"
+                title="Close (Esc)"
+                aria-keyshortcuts="Escape"
               >
                 <CloseIcon />
               </button>
@@ -2295,6 +2455,7 @@ export function MapApp() {
             type="button"
             className="map-control"
             aria-label="Show where I am"
+            title="Show where I am"
             aria-busy={me.status === "asking" || me.status === "finding"}
             onClick={centerOnMe}
           >
@@ -2305,6 +2466,7 @@ export function MapApp() {
               type="button"
               className="map-control"
               aria-label="Zoom in"
+              title="Zoom in"
               onClick={() => mapApi.current?.zoomIn()}
             >
               <PlusIcon />
@@ -2313,6 +2475,7 @@ export function MapApp() {
               type="button"
               className="map-control"
               aria-label="Zoom out"
+              title="Zoom out"
               onClick={() => mapApi.current?.zoomOut()}
             >
               <MinusIcon />
@@ -2342,7 +2505,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="report-title">Report a sighting</h2>
-              <button type="button" className="icon-button" onClick={cancelReport} aria-label="Close">
+              <button type="button" className="icon-button" onClick={cancelReport} aria-label="Close" title="Close (Esc)" aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2390,7 +2553,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="setup-title">Set up ICEPik</h2>
-              <button type="button" className="icon-button" onClick={closeSetup} aria-label="Close setup">
+              <button type="button" className="icon-button" onClick={closeSetup} aria-label="Close setup" title="Close setup (Esc)" aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2443,6 +2606,8 @@ export function MapApp() {
                 className="icon-button"
                 onClick={closeModal}
                 aria-label="Close"
+                title="Close (Esc)"
+                aria-keyshortcuts="Escape"
               >
                 <CloseIcon />
               </button>
@@ -2492,6 +2657,7 @@ export function MapApp() {
         {noticeText}
       </p>
     </div>
+    </BackSteps>
   );
 }
 
@@ -2520,7 +2686,7 @@ function SightingRow({
         <span className="row-meta">
           <span className={`status-text-${status}`}>{STATUS_LABEL[status]}</span>
           {" · "}
-          {timeAgo(sighting.created_at, now)}
+          <time dateTime={sighting.created_at}>{timeAgo(sighting.created_at, now)}</time>
           {mine ? " · your post" : ""}
         </span>
       </span>
