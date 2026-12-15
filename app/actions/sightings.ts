@@ -79,12 +79,22 @@ export async function postSighting(
       agent_count: input.agentCount ?? null,
       vehicle_count: input.vehicleCount ?? null,
       location_label: input.locationLabel?.trim() || null,
-      description: input.description?.trim() || null,
+      description: tidyLines(input.description) || null,
     })
     .select()
     .single()
 
   return error ? failure(error) : { ok: true, data }
+}
+
+// Details keep their line breaks (the card shows them), but not a run of
+// empty lines, spaces at a line's end, or Windows line endings.
+function tidyLines(text: string | null | undefined) {
+  return (text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 export async function voteOnSighting(

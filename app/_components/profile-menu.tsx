@@ -118,7 +118,9 @@ export function ProfileMenu({
       <div className="profile-menu-head">
         <ProfileAvatar avatar={profile.avatar} className="avatar-large" />
         <div className="profile-menu-who">
-          <h2 id="profile-menu-title">{username ?? "Anonymous account"}</h2>
+          <h2 id="profile-menu-title" translate={username ? "no" : undefined}>
+            {username ?? "Anonymous account"}
+          </h2>
           <p>{username ? "Saved account" : user ? "Not saved" : "Still being set up"}</p>
         </div>
       </div>

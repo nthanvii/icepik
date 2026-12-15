@@ -383,11 +383,14 @@ export function ReportForm({
       <label>
         Location
         {/* Autofill off: a shared phone's browser mustn't offer past report
-            locations to the next person. Street names aren't "corrected". */}
+            locations to the next person. Street names aren't "corrected",
+            and spellcheck is off: some browsers' enhanced spellcheck sends
+            the text to their servers. */}
         <input
           value={label}
           autoComplete="off"
           autoCorrect="off"
+          spellCheck={false}
           enterKeyHint="next"
           maxLength={LIMITS.label}
           placeholder="Street names, like Broad St & Girard Ave"

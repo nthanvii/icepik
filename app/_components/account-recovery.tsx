@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@supabase/supabase-js";
-import { Fragment, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { resetPasswordWithRecoveryKey } from "@/app/actions/recovery";
 import {
   DEMO_RECOVERY_KEY_NOTE,
@@ -18,6 +18,7 @@ import {
   recoveryKeyGroups,
   usernameOf,
 } from "@/lib/accounts";
+import { focusInvalid } from "@/lib/focus";
 import { runAction } from "@/lib/run-action";
 import type { Client } from "@/lib/supabase/client";
 import { BrandLogo } from "./brand-logo";
@@ -98,6 +99,14 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
   const groups = recoveryKeyGroups(shown.key);
   const text = groups.join("-");
 
+  // ICEPik's own ways out ask first (closeGuard); so do the browser's while
+  // the key is on screen: reloading, closing the tab or going back.
+  useEffect(() => {
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, []);
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -124,8 +133,10 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
       <div className="account-card">
         <h3>Your recovery key</h3>
         <p>{intro} ICEPik shows it only this once.</p>
-        {/* Every character in view: it wraps only between groups of 4. */}
-        <p className="recovery-key">
+        {/* Every character in view: it wraps only between groups of 4.
+            translate="no": a translated page would turn groups such as
+            "cafe" into "café", and the key written down wouldn't work. */}
+        <p className="recovery-key" translate="no">
           {groups.map((group, index) => (
             <Fragment key={index}>
               <span>{index < groups.length - 1 ? `${group}-` : group}</span>
@@ -217,8 +228,9 @@ export function ForgotPassword({
       : {};
   const unsaved = user?.is_anonymous ?? false;
 
-  async function reset(event: React.FormEvent) {
+  async function reset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     const problems: [typeof field, string | null][] = [
       ["username", checkUsername(username)],
       ["key", checkRecoveryKey(key, demo)],
@@ -228,6 +240,7 @@ export function ForgotPassword({
     const problem = problems.find(([, text]) => text);
     if (problem) {
       setField(problem[0]);
+      focusInvalid(form);
       return setMessage(problem[1]);
     }
 
@@ -250,6 +263,7 @@ export function ForgotPassword({
         result.message.startsWith("That password") ||
         result.message === "Choose a stronger password.";
       setField(result.message === RECOVERY_NO_MATCH ? "match" : aboutPassword ? "password" : null);
+      focusInvalid(form);
       return setMessage(result.message);
     }
     // The used key no longer works. Sign in with the new password and this
@@ -373,11 +387,13 @@ export function MakeRecoveryKey({
   const errorId = `${useId()}-error`;
   const invalid = wrongPassword ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
-  async function make(event: React.FormEvent) {
+  async function make(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     if (!loginId) return setMessage("Save your account with a username and password first.");
     if (!password) {
       setWrongPassword(true);
+      focusInvalid(form);
       return setMessage("Enter your password to make a recovery key.");
     }
 
@@ -389,6 +405,7 @@ export function MakeRecoveryKey({
     if (error) {
       setBusy(false);
       setWrongPassword(error.code === "invalid_credentials");
+      focusInvalid(form);
       return setMessage(error.code === "invalid_credentials" ? "That password is wrong." : authErrorMessage(error));
     }
     // Any older key stops working.
@@ -414,7 +431,7 @@ export function MakeRecoveryKey({
         {/* Tells password managers which saved login to fill. */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <label>
-          Password for {username}
+          Password for <span translate="no">{username}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -479,7 +496,7 @@ export function AskForRecoveryKey({
       <div className="account-card">
         <h3>Make a recovery key</h3>
         <p>
-          You&apos;re logged in as {username}. This account has no recovery key, so if you forget
+          You&apos;re logged in as <span translate="no">{username}</span>. This account has no recovery key, so if you forget
           your password, you&apos;d have to start a new account. ICEPik can make one now and show it
           once.
         </p>

@@ -73,6 +73,25 @@ export function SightingCard({
   const [truncated, setTruncated] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
+  // Buttons in the footer replace themselves ("Delete this sighting" by its
+  // question, "Use my location" by the vote buttons). When the focused one
+  // goes, focus goes to what took its place, not to the top of the page:
+  // the safe choice if one is marked, else the first button.
+  const footer = useRef<HTMLDivElement>(null);
+  const focusInFooter = useRef(false);
+  useEffect(() => {
+    const box = footer.current;
+    if (!box) return;
+    const observer = new MutationObserver(() => {
+      const active = document.activeElement;
+      if (!focusInFooter.current || (active !== document.body && active !== box)) return;
+      const next =
+        box.querySelector<HTMLElement>("[data-focus-first]") ?? box.querySelector<HTMLElement>("button");
+      (next ?? box).focus();
+    });
+    observer.observe(box, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const h2 = heading.current;
     const copy = measure.current;
@@ -142,7 +161,18 @@ export function SightingCard({
         ) : null}
       </div>
 
-      <div className="detail-footer">
+      <div
+        ref={footer}
+        className="detail-footer"
+        tabIndex={-1}
+        onFocus={() => (focusInFooter.current = true)}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (next instanceof Node && !event.currentTarget.contains(next)) {
+            focusInFooter.current = false;
+          }
+        }}
+      >
         {isMine ? (
           <OwnSighting sighting={sighting} onDeleted={onDeleted} />
         ) : signedIn ? (
@@ -187,26 +217,40 @@ function VoteControls({
 
   // If location is already allowed, check the distance right away, so the
   // buttons show only when a vote can succeed.
+  // Allowing location later, in the browser's site settings, takes effect in
+  // a card that's already open (it said "Turn on location…").
   useEffect(() => {
     if (demo) return;
     let cancelled = false;
+    let watched: PermissionStatus | null = null;
+    async function check() {
+      setLocating(true);
+      try {
+        const here = await currentPosition();
+        if (!cancelled) {
+          setFix(here);
+          setProblem(null);
+        }
+      } catch {
+        if (!cancelled) setProblem("unavailable");
+      } finally {
+        if (!cancelled) setLocating(false);
+      }
+    }
     navigator.permissions
       ?.query({ name: "geolocation" })
-      .then(async (permission) => {
-        if (cancelled || permission.state !== "granted") return;
-        setLocating(true);
-        try {
-          const here = await currentPosition();
-          if (!cancelled) setFix(here);
-        } catch {
-          if (!cancelled) setProblem("unavailable");
-        } finally {
-          if (!cancelled) setLocating(false);
-        }
+      .then((permission) => {
+        if (cancelled) return;
+        watched = permission;
+        permission.onchange = () => {
+          if (!cancelled && permission.state === "granted") void check();
+        };
+        if (permission.state === "granted") void check();
       })
       .catch(() => {});
     return () => {
       cancelled = true;
+      if (watched) watched.onchange = null;
     };
   }, [demo]);
 
@@ -258,15 +302,25 @@ function VoteControls({
     body = (
       <>
         <p className="detail-note">We couldn&apos;t get your location.</p>
-        <button type="button" className="secondary-button" onClick={locate} disabled={locating}>
-          Try again
+        <button
+          type="button"
+          className="secondary-button"
+          aria-disabled={locating || undefined}
+          onClick={() => void (locating || locate())}
+        >
+          {locating ? "Checking your location…" : "Try again"}
         </button>
       </>
     );
   } else if (distance === null) {
     body = (
       <>
-        <button type="button" className="secondary-button" onClick={locate} disabled={locating}>
+        <button
+          type="button"
+          className="secondary-button"
+          aria-disabled={locating || undefined}
+          onClick={() => void (locating || locate())}
+        >
           {locating ? "Checking your location…" : "Use my location to confirm or dispute"}
         </button>
         <p className="detail-hint">
@@ -318,8 +372,8 @@ function VoteButtons({
         type="button"
         className="vote vote-up"
         aria-pressed={myVote === "confirm"}
-        disabled={voting !== null}
-        onClick={() => onVote("confirm")}
+        aria-disabled={voting !== null || undefined}
+        onClick={() => voting === null && onVote("confirm")}
       >
         <ChevronIcon direction="up" />
         {voting === "confirm" ? "Confirming…" : "Yes, confirm"}
@@ -328,8 +382,8 @@ function VoteButtons({
         type="button"
         className="vote vote-down"
         aria-pressed={myVote === "dispute"}
-        disabled={voting !== null}
-        onClick={() => onVote("dispute")}
+        aria-disabled={voting !== null || undefined}
+        onClick={() => voting === null && onVote("dispute")}
       >
         <ChevronIcon direction="down" />
         {voting === "dispute" ? "Disputing…" : "No, dispute"}
@@ -362,14 +416,21 @@ function OwnSighting({
       {confirming ? (
         <div className="confirm-row">
           <span>Delete it for everyone?</span>
-          <button type="button" className="danger-button" onClick={remove} disabled={busy}>
+          <button
+            type="button"
+            className="danger-button"
+            aria-disabled={busy || undefined}
+            onClick={() => void (busy || remove())}
+          >
             {busy ? "Deleting…" : "Delete"}
           </button>
+          {/* Focus lands here when the question appears: the safe choice. */}
           <button
             type="button"
             className="secondary-button"
-            onClick={() => setConfirming(false)}
-            disabled={busy}
+            data-focus-first
+            aria-disabled={busy || undefined}
+            onClick={() => busy || setConfirming(false)}
           >
             Cancel
           </button>

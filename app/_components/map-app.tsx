@@ -780,7 +780,12 @@ export function MapApp() {
   });
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onEscape();
+      // Not while an input method is composing a word (Escape then cancels
+      // the word, not the report), and not for a held key's repeats, which
+      // would close layer after layer.
+      if (event.key !== "Escape" || event.repeat) return;
+      if (event.isComposing || event.keyCode === 229) return;
+      onEscape();
     }
 
     window.addEventListener("keydown", onKeyDown);
@@ -905,6 +910,23 @@ export function MapApp() {
   }, [resultsOpen, closeResults]);
 
   const selected = selectedId ? (sightings.find((s) => s.id === selectedId) ?? null) : null;
+
+  // The open card's sighting left the map while it was open: it expired, or
+  // was taken down somewhere else. Say so, instead of the card just
+  // vanishing, and if focus was in it, take it back to the pin or row that
+  // opened it.
+  const onSelectedGone = useEffectEvent(() => {
+    const opener = cardOpener.current;
+    cardOpener.current = null;
+    setSelectedId(null);
+    showNotice("That sighting is no longer on the map.");
+    if (document.activeElement === document.body) {
+      window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
+    }
+  });
+  useEffect(() => {
+    if (selectedId && !selected && loadState === "ready") onSelectedGone();
+  }, [selectedId, selected, loadState]);
   const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
   // Phones start with the list closed, everything else with it open. Desktop
   // leaves an untouched panel to CSS ("auto"); phones and tablets always say
@@ -1479,6 +1501,15 @@ export function MapApp() {
       if (!controller.signal.aborted) {
         setResults(found);
         setNoResults(found.length === 0);
+        // On a touch screen the keyboard goes down once there are results,
+        // so it doesn't cover them. With none, it stays up to try again.
+        if (
+          found.length &&
+          document.activeElement === searchInput.current &&
+          window.matchMedia("(pointer: coarse)").matches
+        ) {
+          searchInput.current?.blur();
+        }
       }
     } catch {
       if (controller.signal.aborted) return;
@@ -1516,7 +1547,8 @@ export function MapApp() {
   // search, then the results, then the search itself. Only an Escape in an
   // empty box reaches the window's handler, which cancels placing a pin.
   function onSearchKeyDown(event: React.KeyboardEvent) {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.repeat) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     const inResults = (event.target as Element).closest(".search-results") !== null;
 
     if (searching) {
@@ -2057,7 +2089,13 @@ export function MapApp() {
                 placeholder="For example: Mom's house"
                 autoComplete="off"
                 enterKeyHint="done"
+                // Never sent to a browser's online spellcheck: the hint
+                // promises it's saved on this device only.
+                spellCheck={false}
                 autoFocus
+                // A name filled in from the search is selected, so typing
+                // replaces it instead of adding to its end.
+                onFocus={(event) => event.currentTarget.select()}
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />
             </label>

@@ -32,6 +32,7 @@ import { projectFor } from "@/lib/supabase/config";
 import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
+import { focusInvalid, keepFocusInList } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import {
   AskForRecoveryKey,
@@ -52,6 +53,8 @@ import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
+
+const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
 // forgot: "Forgot password?" from Log in. key: a recovery key, shown once.
 // newkey: "Make a new recovery key". nokey: the offer to make one after
@@ -485,7 +488,7 @@ function TabPane({
             <h4 id="account-title">{username ? "Saved account" : "This device's account"}</h4>
             {username ? (
               <p>
-                Saved as <strong>{username}</strong>. Log in with this username to use your account on
+                Saved as <strong translate="no">{username}</strong>. Log in with this username to use your account on
                 another phone.
               </p>
             ) : (
@@ -583,13 +586,15 @@ function TabPane({
                       type="button"
                       className="text-button"
                       aria-label={`Remove ${PLACE_LABEL[name]}`}
-                      onClick={() =>
+                      onClick={(event) => {
+                        keepFocusInList(event.currentTarget);
                         setPlaceStatus(
                           savePlace(name, null)
                             ? `${PLACE_LABEL[name]} removed from this device.`
                             : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
-                        )
-                      }>
+                        );
+                      }}
+                    >
                       Remove
                     </button>
                   </>
@@ -629,7 +634,8 @@ function TabPane({
                 type="button"
                 className="text-button"
                 aria-label={`Delete ${place.name}`}
-                onClick={() => {
+                onClick={(event) => {
+                  keepFocusInList(event.currentTarget);
                   setPlaceStatus(
                     removeCustomPlace(place.id)
                       ? `${place.name} deleted from this device.`
@@ -798,14 +804,16 @@ function SaveAccount({
   const invalid = (name: typeof field) =>
     field === name ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     const usernameProblem = checkUsername(username);
     const passwordProblem = checkPassword(password);
     const repeatProblem = password === repeat ? null : "The passwords don't match.";
     const problem = usernameProblem ?? passwordProblem ?? repeatProblem;
     if (problem) {
       setField(usernameProblem ? "username" : passwordProblem ? "password" : "repeat");
+      focusInvalid(form);
       return setMessage(problem);
     }
 
@@ -824,6 +832,7 @@ function SaveAccount({
             ? "password"
             : null,
       );
+      focusInvalid(form);
       return setMessage(authErrorMessage(error));
     }
     // Saved. The database makes a recovery key only within 10 minutes of a
@@ -929,10 +938,12 @@ function LogIn({
   const invalid = wrong ? { "aria-invalid": true, "aria-describedby": errorId } : {};
   const unsaved = user?.is_anonymous ?? false;
 
-  async function logIn(event: React.FormEvent) {
+  async function logIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     if (checkUsername(username) || !password) {
       setWrong(true);
+      focusInvalid(form, checkUsername(username) ? undefined : CURRENT_PASSWORD);
       return setMessage("Username or password is wrong.");
     }
 
@@ -949,6 +960,7 @@ function LogIn({
     if (error) {
       setBusy(false);
       setWrong(error.code === "invalid_credentials");
+      focusInvalid(form, CURRENT_PASSWORD);
       return setMessage(authErrorMessage(error));
     }
     // A saved account without a recovery key (an interrupted save, or one
@@ -1064,10 +1076,12 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const errorId = `${useId()}-error`;
   const invalid = wrongPassword ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
-  async function deleteAccount(event: React.FormEvent) {
+  async function deleteAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     if (loginId !== null && !password) {
       setWrongPassword(true);
+      focusInvalid(form);
       return setMessage("Enter your password to delete this account.");
     }
 
@@ -1088,6 +1102,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
       if (error) {
         setBusy(false);
         setWrongPassword(error.code === "invalid_credentials");
+        focusInvalid(form);
         return setMessage(
           error.code === "invalid_credentials" ? "That password is wrong." : authErrorMessage(error),
         );
@@ -1126,7 +1141,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
           {/* Tells password managers which saved login to fill. */}
           <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly hidden />
           <label>
-            Password for {username}
+            Password for <span translate="no">{username}</span>
             <input
               type="password"
               autoComplete="current-password"

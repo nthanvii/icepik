@@ -65,7 +65,13 @@ export function timeAgo(iso: string, now: number) {
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  // Pins last hours, not days, so the minutes still matter: "1 hr 40 min
+  // ago" and "1 hr 5 min ago" aren't the same sighting. "hr", not "h",
+  // which screen readers read as a letter.
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? `${hours} hr ${rest} min ago` : `${hours} hr ago`;
+  }
   return plural(Math.floor(hours / 24), "day") + " ago";
 }
 

@@ -15,6 +15,7 @@ import { AlertsSettings } from "./alerts-settings";
 import { useDemo } from "./demo-context";
 import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
+import { keepFocusInList } from "@/lib/focus";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
 
 // The setup: account, location, saved places and alerts, one step at a time.
@@ -331,7 +332,7 @@ function AccountStep({
         <StepHeading>How do you want to use ICEPik?</StepHeading>
         {username ? (
           <p>
-            This device is logged in as <strong>{username}</strong>.
+            This device is logged in as <strong translate="no">{username}</strong>.
           </p>
         ) : (
           <p>
@@ -535,13 +536,14 @@ function PlacesStep({
                       type="button"
                       className="text-button"
                       aria-label={`Remove ${PLACE_LABEL[name]}`}
-                      onClick={() =>
+                      onClick={(event) => {
+                        keepFocusInList(event.currentTarget);
                         setStatus(
                           savePlace(name, null)
                             ? `${PLACE_LABEL[name]} removed from this device.`
                             : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
-                        )
-                      }
+                        );
+                      }}
                     >
                       Remove
                     </button>
@@ -564,13 +566,14 @@ function PlacesStep({
                   type="button"
                   className="text-button"
                   aria-label={`Delete ${place.name}`}
-                  onClick={() =>
+                  onClick={(event) => {
+                    keepFocusInList(event.currentTarget);
                     setStatus(
                       removeCustomPlace(place.id)
                         ? `${place.name} deleted from this device.`
                         : `Couldn't delete ${place.name}. Your browser's storage is blocked.`,
-                    )
-                  }
+                    );
+                  }}
                 >
                   Delete
                 </button>
