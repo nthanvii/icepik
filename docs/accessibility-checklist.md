@@ -170,6 +170,30 @@ How it was checked:
 - The new baseline: 272 screen states, none unreachable. Compared with itself straight after: no differences.
 - `node scripts/a11y-audit.mjs --states consent,policy,starter`: no failures in 48 screen states with the new terms.
 
+## Report form on phones, without scrolling (15 December 2026)
+
+The owner chose this from four versions (`app/_components/report-form.tsx`, `app/globals.css`). On desktop and tablets, "Other", the fifth kind, now spans two cards instead of leaving a hole beside it.
+
+On phones:
+- **What did you see?** is two kinds to a row, each an icon and a name, with "Other" across the last row. Below 360 px the kinds are one column.
+- **The chosen kind's hint** shows under the kinds. Every hint stays in its card, visually hidden, so screen readers hear it with its kind. The line under the kinds is `aria-hidden`, so it isn't read twice.
+- **Details** opens when "Add details (optional)" is tapped, and focus goes into the box. Once something is typed, it stays open.
+- **Cancel and Post sit side by side**, and the form's spacing is a little tighter.
+
+A 390×844 phone now fits the whole form (it was 386 px too tall). At 360×667 it is 220 px too tall, instead of 647.
+
+How it was checked, against a production build and the stand-ins, offline:
+- **A scripted check at 390×844, 360×667, 320×568, 844×390 and 1280×800:** all pass. It covered:
+  - It fits at 390×844, with no sideways scroll at any size.
+  - On phones no text is under 16 px and every target is at least 44 px.
+  - The hint line keeps "ICE" capitalised.
+  - "Add details" opens the box with focus in it.
+  - "Other" reaches the end of its row.
+  - Desktop still shows the details box and no hint line.
+- **`node scripts/a11y-audit.mjs --states report-form,report-nearby,report-error`:** no failures.
+- **Forced colours (emulated, 390×844):** every card and button keeps an outline, and the chosen kind stays marked. "Add details" got its outline in this change.
+- **`capture-layout.mjs --compare`:** only the phone sizes of the report form changed. The baseline was then re-recorded with the owner's approval of this layout.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
