@@ -339,6 +339,9 @@ Asked for by the owner: small details that make the app nicer, including animate
 - **Messages** ease in. A swipe let go early glides back.
 - **Profile picture frame.** The frame is a squircle (`corner-shape: squircle` where browsers have it, a rounded square elsewhere).
 - **Desktop list shadow.** The floating list's cards had their shadows cut off at the list's edges, and so did the search box's. The list's scroll area now has room for them, and the map still pads for the cards themselves.
+  - The search block and the Nearby card read as one card, but the side shadow beside them used to dip where they meet. Each one now draws its shadow from a layer that reaches 3rem past the join and is cut there, so the shadow runs straight through, at rest and while scrolling.
+  - At display scaling that isn't a whole number (125% on Windows, for one), a bright line could show across the join where the two see-through boxes touched. The Nearby card now starts 2px up, under the search block, so the two overlap; its content stays where it was. The join sits on a whole CSS pixel, and the search block's shadow is cut on the row where the list's edge falls. Checked at 42 window sizes for each of 90%, 100%, 110%, 125%, 150%, 175% and 200%: no line and no step in the shadow.
+  - With scrollbars that take room (Windows, or macOS set to always show them), the list grows outwards by the scrollbar's width. The cards are now as wide as the search block above them; before, they were 10px narrower. This is a small layout change on those computers.
 - **Surfaces and states:**
   - report-kind and setup choices show a hover;
   - rows, tabs and menu items darken while pressed on touch;
@@ -371,9 +374,9 @@ How it was checked, against a production build and the stand-ins, offline:
   - a vote's mark going once its animation has played;
   - no message animation with reduced motion.
 - **The three earlier scripted checks** all pass.
-- **`node scripts/a11y-audit.mjs`:** running when this was written; its result follows in the next commit.
+- **`node scripts/a11y-audit.mjs`:** 882 screen states, no failures (12 notes); glass contrast 186 of 186.
 - **Flows:** `setup-flows.mjs` 76 of 76, `recovery-flows.mjs` 45 of 45, `alerts-flows.mjs` 124 of 124. That now includes a check that alerts carry the badge.
-- **`capture-layout.mjs --compare`:** the only differences were the desktop list's scroll area growing to hold the card shadows (it reaches 1.875rem further each side and 2.5rem lower). The cards themselves didn't move. The owner approved re-recording, so the baseline is now re-recorded.
+- **`capture-layout.mjs --compare`:** the only differences were the desktop list's scroll area growing to hold the card shadows (it reaches 1.875rem further each side and 2.5rem lower), and the Nearby card starting 2px higher, under the search block. Nothing visible moved. The owner approved re-recording, so the baseline is now re-recorded.
 - **`npx eslint`** on the changed files: no problems. **`tsc`:** no new errors.
 - **Not checked here:**
   - the haptic and the status bar fade need a real iPhone;

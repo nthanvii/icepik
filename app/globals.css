@@ -4177,11 +4177,11 @@ textarea::placeholder {
   }
 
   .nearby-card {
+    position: relative;
     box-shadow:
       inset 0.0625rem 0 0 var(--glass-line),
       inset -0.0625rem 0 0 var(--glass-line),
-      inset 0 -0.0625rem 0 var(--glass-line),
-      var(--glass-shadow);
+      inset 0 -0.0625rem 0 var(--glass-line);
   }
 
   /* The cards' shadow fades out instead of stopping in straight lines: the
@@ -4193,24 +4193,60 @@ textarea::placeholder {
   }
 
   .panel-cards {
-    margin: 0 -1.875rem -2.5rem;
+    /* A scrollbar that takes room widens the list outwards by its width
+       (--list-scrollbar, measured in map-app.tsx), so the cards stay as wide
+       as the search block above them and keep their room for the shadow. */
+    margin: -2px calc(-1.875rem - var(--list-scrollbar, 0px)) -2.5rem -1.875rem;
     padding: 0 1.875rem 2.5rem;
-    scroll-padding-block: 0.75rem 2.5rem;
+    scroll-padding-block: calc(0.75rem + 2px) 2.5rem;
   }
 
-  /* Above the list's top edge, the search block draws the same shadow down
-     its sides, ending at the join, so the two meet without a line. On a
-     layer of its own, so the search results that drop from the block aren't
-     clipped. */
+  /* The Nearby card starts 2px up, under the search block, and its content
+     2px down, so nothing moves. Two see-through boxes that only touch let
+     the map show through as a bright line where they meet on a part of a
+     screen pixel (at 125% display scaling, for one); overlapping, they
+     can't. Under the block it's hidden by the block's own glass. */
+  .nearby-card {
+    padding-top: 2px;
+  }
+
+  /* The search block and the Nearby card read as one card, but they are two
+     boxes, and a box's shadow thins out towards its ends: two shadows meeting
+     at the join leave a dent in the shadow beside it. So each draws its
+     shadow from a layer that reaches 3rem past the join and is cut off at
+     the join: the block's reaches down behind the card (cut by clip-path),
+     the card's reaches up behind the block (cut by the list's top edge,
+     2px above the join).
+     Neither thins out there, so the side shadow runs straight through. The
+     card's layer is inside the list, so it scrolls and slides with the card
+     and stays under the cards that follow. The block's is on a layer of its
+     own, so the search results that drop from it aren't clipped. */
   .app:not([data-panel="closed"]) .search::before {
     content: "";
     position: absolute;
-    inset: 0;
+    inset: 0 0 -3rem;
     z-index: -1;
-    border-radius: inherit;
+    border-radius: 1rem 1rem 0 0;
     box-shadow: var(--glass-shadow);
-    clip-path: inset(-2.5rem -2.5rem 0 -2.5rem);
+    clip-path: inset(-2.5rem -2.5rem calc(3rem + 2px + var(--join-cut, 0px)) -2.5rem);
     pointer-events: none;
+  }
+
+  .nearby-card::after {
+    content: "";
+    position: absolute;
+    inset: -3rem 0 0;
+    z-index: -1;
+    border-radius: 0 0 1rem 1rem;
+    box-shadow: var(--glass-shadow);
+    pointer-events: none;
+  }
+
+  /* map-app.tsx moves the panel down by under a pixel (--join-nudge) so the
+     join, and the line 2px above it where the two shadows meet, fall on
+     whole CSS pixels. */
+  .panel {
+    top: calc(1.75rem + var(--join-nudge, 0px));
   }
 }
 

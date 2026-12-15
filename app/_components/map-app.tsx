@@ -1095,6 +1095,58 @@ export function MapApp() {
   const panelState =
     panelOpen === null && !compact ? "auto" : panelShown ? "open" : "closed";
 
+  // Desktop: the search block and the Nearby card under it read as one card
+  // (globals.css). Two small adjustments keep it that way. A scrollbar that
+  // takes room (Windows, or macOS set to always show them) widens the list
+  // outwards by its width, so the cards stay as wide as the block. And the
+  // two shadows, which meet just above the join, have to meet on a row of
+  // screen pixels, or the row between them shows lighter or darker: the join
+  // goes on a whole CSS pixel (--join-nudge), and the block's shadow is cut
+  // where the list's edge lands on screen (--join-cut). Written in the next
+  // frame, after the sizes they read have settled.
+  useEffect(() => {
+    if (layout !== "desktop") return;
+    const panel = document.querySelector<HTMLElement>(".panel");
+    const search = searchForm.current;
+    const list = document.getElementById("panel-cards");
+    if (!panel || !search || !list) return;
+    let frame = 0;
+    function adjust() {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        list!.style.setProperty("--list-scrollbar", `${list!.offsetWidth - list!.clientWidth}px`);
+        const ratio = window.devicePixelRatio || 1;
+        const nudged = parseFloat(panel!.style.getPropertyValue("--join-nudge")) || 0;
+        const bottom = search!.getBoundingClientRect().bottom;
+        const join = bottom - nudged;
+        const nudge = Math.max(0, Math.ceil(join - 0.01) - join);
+        // Layout rounds positions to 1/64 px, so the join read back can be a
+        // hair off what was asked: close enough is left alone, or the panel
+        // (whose height the nudge changes) would be resized every frame.
+        const moved = Math.abs(nudge - nudged) >= 1 / 32;
+        if (moved) panel!.style.setProperty("--join-nudge", `${nudge.toFixed(3)}px`);
+        // The list's top edge, 2px above the join, rounded down to a row of
+        // screen pixels as the browser clips it there.
+        const edge = ((moved ? join + nudge : bottom) - 2) * ratio;
+        const cut = Math.max(0, (edge - Math.floor(edge + 0.01)) / ratio);
+        search!.style.setProperty("--join-cut", `${cut.toFixed(3)}px`);
+      });
+    }
+    adjust();
+    const observer = new ResizeObserver(adjust);
+    observer.observe(search);
+    observer.observe(list);
+    window.addEventListener("resize", adjust);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", adjust);
+      panel.style.removeProperty("--join-nudge");
+      search.style.removeProperty("--join-cut");
+      list.style.removeProperty("--list-scrollbar");
+    };
+  }, [layout]);
+
   // Upright phones: whether the Reports sheet covers the whole map.
   // Measured after each render that can change it, and on resize.
   useEffect(() => {
@@ -1282,12 +1334,13 @@ export function MapApp() {
     if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
 
     // The list's right edge: its cards plus 0.75rem, as before its scroll
-    // area grew to hold their shadow (globals.css).
+    // area grew to hold their shadow (globals.css). The margin pulls that
+    // area back to the cards' edge.
     const style = panel ? getComputedStyle(panel) : null;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const left =
       panel && style && style.visibility !== "hidden"
-        ? panel.getBoundingClientRect().right - parseFloat(style.paddingRight) + 0.75 * rem - shell.left
+        ? panel.getBoundingClientRect().right + parseFloat(style.marginRight) + 0.75 * rem - shell.left
         : 0;
     const right = detail ? shell.right - detail.left : 0;
     return { paddingTopLeft: [left + 48, 96], paddingBottomRight: [right + 48, 48] };
