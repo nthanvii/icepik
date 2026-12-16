@@ -109,9 +109,20 @@ function collect() {
     // A recovery key on screen is never read or printed.
     if (!shown(parent) || parent.closest(".recovery-key")) continue;
     // A message with tags is drawn in pieces: the pieces between its tags
-    // have no brackets of their own, but the element they are in does.
-    const whole = parent.textContent.replace(/\s+/g, " ").trim();
-    const piece = /^\[/.test(whole) && /\]$/.test(whole);
+    // have no brackets of their own, but the element they are in does. So
+    // does a text inside a tag, such as the bold lead-in of a policy item:
+    // the brackets are on the element around the tag (the first one that
+    // isn't inline), which holds the whole message.
+    const bracketed = (element) => {
+      const whole = element.textContent.replace(/\s+/g, " ").trim();
+      return /^\[/.test(whole) && /\]$/.test(whole);
+    };
+    const INLINE = new Set(["STRONG", "B", "EM", "I", "SPAN", "A", "CODE", "MARK", "SMALL", "U"]);
+    let piece = bracketed(parent);
+    for (let up = parent; !piece && INLINE.has(up.tagName) && up.parentElement; ) {
+      up = up.parentElement;
+      piece = bracketed(up);
+    }
     out.push({ kind: "text", text, where: short(parent), third: thirdParty(parent), piece });
   }
   for (const element of document.body.querySelectorAll("[aria-label], [title], [alt], [placeholder]")) {

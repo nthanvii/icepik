@@ -235,8 +235,11 @@ async function next(page) {
   await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
 }
 
+// An account choice, by its English label or its en-XA form.
+const choice = (page, label) => page.locator(".setup-choice").filter({ hasText: either(label) }).click();
+
 async function toStep(page, name) {
-  for (let i = 0; i < 5 && !(await progress(page)).endsWith(name); i++) await next(page);
+  for (let i = 0; i < 5 && !either(name).test(await progress(page)); i++) await next(page);
 }
 
 async function shot(page, name) {
@@ -302,7 +305,7 @@ if (wants("account")) {
   check("Three account choices: anonymous, log in, create", labels.join(" | ") === "Stay anonymous | Log in to an existing account | Create an account", labels.join(" | "));
   const risks = {};
   for (const label of labels) {
-    await page.click(`.setup-choice:has-text("${label}")`);
+    await choice(page, label);
     risks[label] = {
       title: await page.textContent(".setup-risk-title"),
       items: await page.locator(".setup .warning-list li").count(),
@@ -316,7 +319,7 @@ if (wants("account")) {
   check("Each choice shows its own warnings, tied to it for screen readers", labels.every((l) => risks[l].title.includes(l) && risks[l].items >= 2 && risks[l].described));
   await shot(page, "setup-create-warnings");
 
-  await page.click('.setup-choice:has-text("Log in to an existing account")');
+  await choice(page, "Log in to an existing account");
   check("Log in's button says where it goes", (await page.textContent(".setup-actions .primary-button")) === "Continue to Log in");
   await page.click(".setup-actions .primary-button");
   await page.waitForSelector(`${SETUP} .account-form`);
@@ -325,14 +328,14 @@ if (wants("account")) {
   await page.waitForSelector(`${SETUP} .setup-choices`);
   check("Its Back returns to the choices", (await heading(page)) === "How do you want to use ICEPik?");
 
-  await page.click('.setup-choice:has-text("Create an account")');
+  await choice(page, "Create an account");
   await page.click(".setup-actions .primary-button");
   await page.waitForSelector(`${SETUP} .account-form`);
   check("Create an account opens Save account inside the setup", (await page.locator(`${SETUP} .account-form input[autocomplete="new-password"]`).count()) >= 1);
   await shot(page, "setup-save-account");
   await page.click(`${SETUP} .account-form .secondary-button:text-is("Back")`);
   await page.waitForSelector(`${SETUP} .setup-choices`);
-  await page.click('.setup-choice:has-text("Stay anonymous")');
+  await choice(page, "Stay anonymous");
   await next(page);
   check("Stay anonymous goes on to Location", (await progress(page)) === "Step 2 of 4: Location");
   check("Each new step's heading takes focus", await activeIs(page, "[data-setup-heading]"));
@@ -456,7 +459,7 @@ if (wants("places")) {
   await waitSetupShown(page);
   check("Home is saved on this device", Boolean(JSON.parse((await stored(page, "icepik.places")) ?? "{}").home));
   check("The setup comes back with focus on Home's button", await activeIs(page, '[data-setup-pick="home"]'));
-  check("Home's row says it's saved", (await page.textContent(".place-row:has-text('Home') .row-meta")) === "Saved on this device");
+  check("Home's row says it's saved", (await page.locator(".place-row").filter({ hasText: either("Home") }).locator(".row-meta").textContent()) === "Saved on this device");
 
   // Another place, named.
   await page.click('[data-setup-pick="custom"]');
@@ -509,7 +512,7 @@ if (wants("alerts")) {
   check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
   await shot(page, "setup-alerts-test");
   await next(page);
-  check("Done says alerts are on", (await page.textContent(".setup-summary div:has-text('Alerts') dd")) === "On");
+  check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
   await context.close();
 }
 
@@ -579,7 +582,7 @@ if (wants("demo")) {
   check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
   await toStep(page, "Places");
   await next(page);
-  check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div:has-text('Alerts')").count()));
+  check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).count()));
   await page.click(".setup-actions .primary-button");
   await page.waitForSelector(SETUP, { state: "detached" });
   check("The demo's setup is remembered apart", (await stored(page, "icepik.demo.setup")) === "done");
