@@ -217,7 +217,7 @@ export function addCustomPlace(name: string, place: SavedPlace): AddPlaceResult 
   let unique = cleanName(name);
   if (places.length >= CUSTOM_PLACES_MAX) return { status: "limit", name: unique };
   const taken = new Set(places.map((p) => p.name.toLowerCase()));
-  for (let n = 2; taken.has(unique.toLowerCase()); n++) {
+  for (let n = 2; unique && taken.has(unique.toLowerCase()); n++) {
     const suffix = ` ${n}`;
     unique = shorten(cleanName(name), PLACE_NAME_MAX - suffix.length) + suffix;
   }
@@ -242,8 +242,10 @@ export function shorten(text: string, max: number) {
   return Array.from(text).slice(0, max).join("");
 }
 
+// A name left empty stays empty: no English is saved on the phone. A place
+// without a name is called by its kind where it is shown (place.custom).
 export function cleanName(name: string) {
-  return shorten(name.replace(/\s+/g, " ").trim(), PLACE_NAME_MAX).trim() || "Saved place";
+  return shorten(name.replace(/\s+/g, " ").trim(), PLACE_NAME_MAX).trim();
 }
 
 function newId() {

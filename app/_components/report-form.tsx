@@ -3,14 +3,18 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
-import { errorKey } from "@/lib/errors";
-import { t } from "@/lib/i18n/core";
+import { errorKey, type ErrorCode } from "@/lib/errors";
+import { formatNumber } from "@/lib/i18n/format";
+import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
   CATEGORIES,
   LIMITS,
-  STATUS_LABEL,
+  categoryHint,
+  categoryKeyName,
+  categoryLabel,
   sightingTitle,
+  statusLabel,
   statusOf,
   timeAgo,
   type Category,
@@ -56,11 +60,6 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
   other: <MoreIcon />,
 };
 
-// A kind's hint after its name ("Checkpoint: agents stopping…"), lower-cased
-// unless it starts with a capitalised word such as ICE.
-const afterColon = (hint: string) =>
-  /^[A-Z][a-z]/.test(hint) ? hint[0].toLowerCase() + hint.slice(1) : hint;
-
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
   if (value.trim() === "") return null;
@@ -80,6 +79,7 @@ export function ReportForm({
   onPosted,
   onShowSighting,
 }: Props) {
+  const { t, tr } = useT();
   const [category, setCategory] = useState<Category | null>(null);
   const [agents, setAgents] = useState("");
   const [vehicles, setVehicles] = useState("");
@@ -96,14 +96,13 @@ export function ReportForm({
   const phone = useLayout() === "phone";
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
-  const chosen = CATEGORIES.find((option) => option.value === category);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<ErrorCode | null>(null);
   // Which field the message is about, so the field says it's invalid and
   // points at the message (null: the message is about the whole form).
   const [problem, setProblem] = useState<"category" | "counts" | null>(null);
   // Said to screen readers when the search icon has put the pin back.
-  const [returnStatus, setReturnStatus] = useState("");
+  const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
   const id = useId();
   const demo = useDemo();
@@ -143,15 +142,25 @@ export function ReportForm({
       body: JSON.stringify({ lat: point.lat, lng: point.lng }),
     })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { label?: string } | null) => {
-        if (!cancelled && data?.label) {
-          setSuggested({ key: `${point.lat},${point.lng}`, label: data.label.slice(0, LIMITS.label) });
+      .then((data: { street?: string; block?: number | null } | null) => {
+        if (!cancelled && data?.street) {
+          // The label is built here, from a message, so each language orders it its own way.
+          const label =
+            typeof data.block === "number"
+              ? t("place.blockOf", {
+                  block: formatNumber(data.block, { useGrouping: false }),
+                  street: data.street,
+                })
+              : data.street;
+          setSuggested({ key: `${point.lat},${point.lng}`, label: label.slice(0, LIMITS.label) });
         }
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
+  // Not t: the label is made when the answer arrives, in the language of that moment.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [point.lat, point.lng]);
 
   const nearby = sightings
@@ -219,9 +228,9 @@ export function ReportForm({
   // It goes away when used, so focus moves on to "Move pin".
   function returnToSearch() {
     searched?.onReturn();
-    setReturnStatus("");
+    setPinReturned(false);
     window.requestAnimationFrame(() => {
-      setReturnStatus("Pin moved back to the searched place.");
+      setPinReturned(true);
       moveButton.current?.focus();
     });
   }
@@ -235,11 +244,11 @@ export function ReportForm({
 
     if (!category) {
       setProblem("category");
-      return setMessage(t("error.chooseCategory"));
+      return setMessage("chooseCategory");
     }
     if (agentCount === undefined || vehicleCount === undefined) {
       setProblem("counts");
-      return setMessage(t("error.countsRange"));
+      return setMessage("countsRange");
     }
 
     setBusy(true);
@@ -260,7 +269,7 @@ export function ReportForm({
 
     // On failure everything the person typed stays in the form.
     if (result.ok) onPosted(result.data);
-    else setMessage(t(errorKey(result.code)));
+    else setMessage(result.code);
   }
 
   return (
@@ -271,8 +280,8 @@ export function ReportForm({
             <div className="spot-searched" title={searched.label}>
               <SearchIcon />
               {/* The short name shows; screen readers get the full one. */}
-              <span aria-hidden="true">Searched: {searchedName}</span>
-              <span className="visually-hidden">Searched: {searched.label}</span>
+              <span aria-hidden="true">{t("place.searched", { name: searchedName })}</span>
+              <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
             </div>
           ) : null}
           <p className="spot-line">
@@ -280,29 +289,29 @@ export function ReportForm({
               <button
                 type="button"
                 className="spot-searched-return"
-                aria-label={`Move the pin back to the searched place, ${searchedName}`}
-                title={`Move the pin back to the searched place, ${searchedName}`}
+                aria-label={t("report.returnPin", { name: searchedName })}
+                title={t("report.returnPin", { name: searchedName })}
                 onClick={returnToSearch}
               >
                 <SearchIcon />
               </button>
             ) : null}
-            {/* A no-break space keeps "100 m" together on narrow screens. */}
-            <span>Pin placed on the map. Its location is rounded to about 100&nbsp;m.</span>
+            {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
+            <span>{t("report.pinPlaced")}</span>
           </p>
         </div>
         <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
-          Move pin
+          {t("report.movePin")}
         </button>
       </div>
       <p className="visually-hidden" role="status">
-        {searched && !searched.moved ? returnStatus : ""}
+        {searched && !searched.moved && pinReturned ? t("report.pinReturned") : ""}
       </p>
 
       {nearby.length ? (
         <section className="nearby" aria-labelledby={nearbyTitleId}>
-          <h3 id={nearbyTitleId}>Already reported nearby?</h3>
-          <p>Confirm an existing sighting instead of posting it again.</p>
+          <h3 id={nearbyTitleId}>{t("report.nearbyTitle")}</h3>
+          <p>{t("report.nearbyIntro")}</p>
           <ul>
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
@@ -313,9 +322,11 @@ export function ReportForm({
                   <span className="row-text">
                     <span className="row-address">{sightingTitle(sighting)}</span>
                     <span className="row-meta">
-                      {STATUS_LABEL[statusOf(sighting)]} · {timeAgo(sighting.created_at, now)} ·{" "}
-                      {t("distance.away", { distance: formatDistance(distance) })}
-                      {myPosts.has(sighting.id) ? " · your post" : ""}
+                      {t(myPosts.has(sighting.id) ? "sighting.metaMine" : "sighting.meta", {
+                        status: statusLabel(statusOf(sighting)),
+                        age: timeAgo(sighting.created_at, now),
+                        distance: t("distance.away", { distance: formatDistance(distance) }),
+                      })}
                     </span>
                   </span>
                 </button>
@@ -329,45 +340,45 @@ export function ReportForm({
         className="choice-group"
         aria-describedby={problem === "category" ? errorId : undefined}
       >
-        <legend>What did you see?</legend>
+        <legend>{t("report.categoryLegend")}</legend>
         <div className="choices">
           {CATEGORIES.map((option) => (
-            <label key={option.value} className="choice">
+            <label key={option} className="choice">
               <input
                 type="radio"
                 name="category"
-                value={option.value}
-                checked={category === option.value}
+                value={option}
+                checked={category === option}
                 aria-invalid={problem === "category" || undefined}
-                onChange={() => setCategory(option.value)}
+                onChange={() => setCategory(option)}
               />
               <span className="icon-chip" aria-hidden="true">
-                {CATEGORY_ICON[option.value]}
+                {CATEGORY_ICON[option]}
               </span>
-              <span className="choice-label">{option.label}</span>
-              <span className="choice-hint">{option.hint}</span>
+              <span className="choice-label">{categoryLabel(option)}</span>
+              <span className="choice-hint">{categoryHint(option)}</span>
             </label>
           ))}
         </div>
         {/* Phones show only the kinds' names, two to a row, and the chosen
             one's hint here. Screen readers hear each hint with its kind. */}
-        {chosen ? (
+        {category ? (
           <p className="kind-now" aria-hidden="true">
-            <b>{chosen.label}:</b> {afterColon(chosen.hint)}
+            {tr(`report.kindNow.${categoryKeyName(category)}`, {}, { b: (chunks) => <b>{chunks}</b> })}
           </p>
         ) : null}
       </fieldset>
 
       <div className="count-row">
         <label>
-          Agents
+          {t("report.agents")}
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={LIMITS.count}
             step={1}
-            placeholder="Not sure"
+            placeholder={t("report.countPlaceholder")}
             aria-invalid={(problem === "counts" && parseCount(agents) === undefined) || undefined}
             aria-describedby={
               problem === "counts" && parseCount(agents) === undefined ? errorId : undefined
@@ -382,14 +393,14 @@ export function ReportForm({
           />
         </label>
         <label>
-          Vehicles
+          {t("report.vehicles")}
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={LIMITS.count}
             step={1}
-            placeholder="Not sure"
+            placeholder={t("report.countPlaceholder")}
             aria-invalid={(problem === "counts" && parseCount(vehicles) === undefined) || undefined}
             aria-describedby={
               problem === "counts" && parseCount(vehicles) === undefined ? errorId : undefined
@@ -406,7 +417,7 @@ export function ReportForm({
       </div>
 
       <label>
-        Location
+        {t("report.location")}
         {/* Autofill off: a shared phone's browser mustn't offer past report
             locations to the next person. Street names aren't "corrected",
             and spellcheck is off: some browsers' enhanced spellcheck sends
@@ -418,21 +429,21 @@ export function ReportForm({
           spellCheck={false}
           enterKeyHint="next"
           maxLength={LIMITS.label}
-          placeholder="Street names, like Broad St & Girard Ave"
+          placeholder={t("report.locationPlaceholder")}
           onChange={(event) => setTypedLabel(event.target.value)}
         />
-        <small>Street names or a block, never a house number.</small>
+        <small>{t("report.locationHelp")}</small>
       </label>
 
       {showDetails ? (
         <label>
-          Details (optional)
+          {t("report.details")}
           <textarea
             ref={detailsBox}
             rows={3}
             value={description}
             maxLength={LIMITS.description}
-            placeholder="What did you see?"
+            placeholder={t("report.detailsPlaceholder")}
             autoComplete="off"
             onBlur={() => {
               if (phone) foldIfEmpty();
@@ -440,7 +451,7 @@ export function ReportForm({
             onChange={(event) => setDescription(event.target.value)}
           />
           <small>
-            Public, and nobody checks it first. Don&apos;t include names or home addresses.{" "}
+            {t("report.detailsHelp")}{" "}
             <span className="counter">
               {description.length}/{LIMITS.description}
             </span>
@@ -449,9 +460,9 @@ export function ReportForm({
               screen readers hear when it's near and when it's reached. */}
           <span className="visually-hidden" aria-live="polite">
             {charactersLeft === 0
-              ? "No characters left."
+              ? t("report.charsNone")
               : charactersLeft <= 20
-                ? "20 characters or fewer left."
+                ? t("report.charsFew")
                 : ""}
           </span>
         </label>
@@ -465,27 +476,24 @@ export function ReportForm({
           }}
         >
           <PlusIcon />
-          Add details (optional)
+          {t("report.addDetails")}
         </button>
       )}
 
-      <p className="form-tip">
-        For your safety, you can post after you&apos;ve left the area. A pin posted on the spot shows
-        people you were just there.
-      </p>
+      <p className="form-tip">{t("report.safetyTip")}</p>
 
       {message ? (
         <p id={errorId} className="form-error" role="alert">
-          {message}
+          {t(errorKey(message))}
         </p>
       ) : null}
 
       <div className="form-actions">
         <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("report.cancel")}
         </button>
         <button type="submit" className="primary-button report-submit" disabled={busy}>
-          {busy ? "Posting…" : "Post sighting"}
+          {busy ? t("report.posting") : t("report.post")}
         </button>
       </div>
     </form>

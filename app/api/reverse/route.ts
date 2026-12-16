@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     }
 
     const data: { address?: NominatimAddress } = await response.json();
-    return NextResponse.json({ label: streetLabel(data.address ?? {}) });
+    return NextResponse.json(streetParts(data.address ?? {}));
   } catch {
     return NextResponse.json(
       { error: "Reverse geocoding service unavailable" },
@@ -77,19 +77,21 @@ export async function POST(request: Request) {
   }
 }
 
-// "1200 block of North Broad Street", "North Broad Street", or the
-// neighborhood when there's no street.
-function streetLabel(address: NominatimAddress) {
+// The parts of a label, not the finished sentence: the phone builds "1200
+// block of North Broad Street" from its own message, in the reader's language.
+// block: the house number rounded down to the hundred, when it is 100 or
+// more; street: the street, or the neighborhood when there's no street ("" when
+// there is neither).
+function streetParts(address: NominatimAddress): { street: string; block: number | null } {
   const street = address.road ?? address.pedestrian ?? address.footway ?? address.path;
   const area =
     address.neighbourhood ?? address.quarter ?? address.suburb ?? address.city_district;
 
-  if (!street) return (area ?? "").slice(0, MAX_LABEL);
+  if (!street) return { street: (area ?? "").slice(0, MAX_LABEL), block: null };
 
   const houseNumber = Number.parseInt(address.house_number ?? "", 10);
-  const label =
-    houseNumber >= 100
-      ? `${Math.floor(houseNumber / 100) * 100} block of ${street}`
-      : street;
-  return label.slice(0, MAX_LABEL);
+  return {
+    street: street.slice(0, MAX_LABEL),
+    block: houseNumber >= 100 ? Math.floor(houseNumber / 100) * 100 : null,
+  };
 }

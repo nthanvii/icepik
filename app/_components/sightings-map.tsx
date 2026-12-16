@@ -3,12 +3,14 @@
 import type * as Leaflet from "leaflet";
 import type { Map as VectorMap } from "maplibre-gl";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { t } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { readLayout } from "@/lib/layout";
 import { type Sighting } from "@/lib/sightings";
 import type { MyPosition } from "@/lib/use-my-position";
 import {
   DRAFT_PIN_MARKUP,
-  MY_LOCATION_MARKUP,
+  myLocationMarkup,
   clusterMarkup,
   clusterSightings,
   clusterTitle,
@@ -149,6 +151,9 @@ export function SightingsMap({
   const [zoom, setZoom] = useState(13);
 
   // Leaflet handlers are attached once; they call the latest props.
+  // Marker texts are made when a marker is drawn: redraw them when the language changes.
+  const { language } = useT();
+  const centred = useRef<unknown>(null);
   const latest = useRef({ onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn });
   useEffect(() => {
     latest.current = { onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn };
@@ -633,7 +638,7 @@ export function SightingsMap({
         }),
       }).addTo(layer);
     }
-  }, [ready, savedPlaces]);
+  }, [ready, savedPlaces, language]);
 
   // The blue dot follows the position. Nothing happens when it's tapped, so
   // taps go through to the map.
@@ -671,14 +676,18 @@ export function SightingsMap({
         pane: "me",
         interactive: false,
         keyboard: false,
-        icon: L.divIcon({ className: "my-location-icon", html: MY_LOCATION_MARKUP, iconSize: [0, 0] }),
+        icon: L.divIcon({ className: "my-location-icon", html: myLocationMarkup(), iconSize: [0, 0] }),
       }).addTo(instance);
     } else {
       meMarker.current.setLatLng(at);
+      meMarker.current
+        .getElement()
+        ?.querySelector(".my-location")
+        ?.setAttribute("aria-label", t("map.yourLocation"));
       meAccuracy.current?.setLatLng(at).setRadius(myPosition.accuracy).setStyle(circleStyle);
     }
     meLabel.current?.setLatLng(at);
-  }, [ready, myPosition]);
+  }, [ready, myPosition, language]);
 
   // The label over the blue dot (the setup's "This is your location"). The
   // dot pops each time the label appears. Decoration for the eye: map-app.tsx
@@ -782,7 +791,7 @@ export function SightingsMap({
         }
       });
     }
-  }, [ready, sightings, selectedId, zoom]);
+  }, [ready, sightings, selectedId, zoom, language]);
 
   // The pin someone is placing for a new report. It can be dragged.
   useEffect(() => {
@@ -801,7 +810,7 @@ export function SightingsMap({
     if (!draftMarker.current) {
       draftMarker.current = L.marker([draft.lat, draft.lng], {
         draggable: true,
-        title: "New sighting",
+        title: t("map.draftPin"),
         zIndexOffset: 2000,
         icon: L.divIcon({ className: "pin-icon", html: DRAFT_PIN_MARKUP, iconSize: [0, 0] }),
       })
@@ -812,8 +821,9 @@ export function SightingsMap({
         .addTo(instance);
     } else {
       draftMarker.current.setLatLng([draft.lat, draft.lng]);
+      draftMarker.current.getElement()?.setAttribute("title", t("map.draftPin"));
     }
-  }, [ready, draft, placing]);
+  }, [ready, draft, placing, language]);
 
   useEffect(() => {
     const L = leaflet.current;
@@ -836,8 +846,12 @@ export function SightingsMap({
         iconSize: [0, 0],
       }),
     }).addTo(instance);
-    instance.setView([searchResult.lat, searchResult.lng], 16, { animate: true });
-  }, [ready, searchResult]);
+    // Only a new result moves the map, not a redraw for a new language.
+    if (centred.current !== searchResult) {
+      centred.current = searchResult;
+      instance.setView([searchResult.lat, searchResult.lng], 16, { animate: true });
+    }
+  }, [ready, searchResult, language]);
 
   return <div ref={node} className="map" />;
 }

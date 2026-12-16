@@ -4,14 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import { t } from "@/lib/i18n/core";
-import { tr } from "@/lib/i18n/react";
+import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
-  STATUS_LABEL,
   clockTime,
   sightingSummary,
   sightingTitle,
+  statusLabel,
   statusOf,
   timeAgo,
   voteCounts,
@@ -68,6 +67,7 @@ export function SightingCard({
   onGone,
   onDeleted,
 }: Props) {
+  const { t, tr } = useT();
   const status = statusOf(sighting);
   const title = sightingTitle(sighting);
   // A long address is cut short (one line on desktop, two on phones and
@@ -135,15 +135,15 @@ export function SightingCard({
             className="icon-button detail-title-toggle"
             aria-expanded={expanded}
             aria-controls="detail-title"
-            aria-label="Full address"
-            title="Full address"
+            aria-label={t("card.fullAddress")}
+            title={t("card.fullAddress")}
             onClick={() => setExpanded(!expanded)}
           >
             {/* Turned over by CSS when open (aria-expanded), so it can turn. */}
             <ChevronIcon direction="down" />
           </button>
         ) : null}
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Close sighting" title="Close sighting (Esc)" aria-keyshortcuts="Escape">
+        <button type="button" className="icon-button" onClick={onClose} aria-label={t("card.closeLabel")} title={t("card.closeTitle")} aria-keyshortcuts="Escape">
           <CloseIcon />
         </button>
       </header>
@@ -152,7 +152,7 @@ export function SightingCard({
         <p className="detail-summary">{sightingSummary(sighting)}</p>
         {sighting.description ? <p className="detail-description">{sighting.description}</p> : null}
         <p className="detail-status">
-          <span className={`badge badge-${status}`}>{STATUS_LABEL[status]}</span>
+          <span className={`badge badge-${status}`}>{statusLabel(status)}</span>
           <span>{voteCounts(sighting)}</span>
         </p>
         <p className="detail-meta">
@@ -174,7 +174,7 @@ export function SightingCard({
         </p>
         {myVote ? (
           <p className="detail-meta">
-            Your vote: {myVote === "confirm" ? "confirmed" : "disputed"}
+            {t(myVote === "confirm" ? "card.yourVoteConfirm" : "card.yourVoteDispute")}
           </p>
         ) : null}
       </div>
@@ -209,13 +209,14 @@ function VoteControls({
   onVoted,
   onGone,
 }: Pick<Props, "sighting" | "myVote" | "onVoted" | "onGone">) {
+  const { t } = useT();
   const [fix, setFix] = useState<Fix | null>(null);
   const [problem, setProblem] = useState<LocationProblem | null>(null);
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
   // The vote that just went through: its arrow plays a short bounce once.
   const [landed, setLanded] = useState<VoteType | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<ErrorCode | null>(null);
   // The demo votes from anywhere: no location is asked for or sent.
   const demo = useDemo();
 
@@ -298,7 +299,7 @@ function VoteControls({
       onVoted(result.data, choice);
     }
     else if (GONE.has(result.code)) onGone(sighting.id, result.code);
-    else setMessage(t(errorKey(result.code)));
+    else setMessage(result.code);
   }
 
   const distance = fix ? distanceMeters(fix.lat, fix.lng, sighting.lat, sighting.lng) : null;
@@ -307,7 +308,7 @@ function VoteControls({
   if (demo) {
     body = (
       <>
-        <p className="vote-question">Are they still there?</p>
+        <p className="vote-question">{t("card.voteQuestion")}</p>
         <VoteButtons
           myVote={myVote}
           voting={voting}
@@ -315,10 +316,7 @@ function VoteControls({
           onLanded={() => setLanded(null)}
           onVote={vote}
         />
-        <p className="detail-hint">
-          Demo: vote from anywhere. One confirmation marks a sighting Verified, one dispute marks it
-          Disputed, and you can switch your vote.
-        </p>
+        <p className="detail-hint">{t("card.demoHint")}</p>
       </>
     );
   } else if (problem === "denied") {
@@ -338,7 +336,7 @@ function VoteControls({
           aria-disabled={locating || undefined}
           onClick={() => void (locating || locate())}
         >
-          {locating ? "Checking your location…" : "Try again"}
+          {locating ? t("card.locating") : t("card.tryAgain")}
         </button>
       </>
     );
@@ -351,11 +349,9 @@ function VoteControls({
           aria-disabled={locating || undefined}
           onClick={() => void (locating || locate())}
         >
-          {locating ? "Checking your location…" : "Use my location to confirm or dispute"}
+          {locating ? t("card.locating") : t("card.useLocation")}
         </button>
-        <p className="detail-hint">
-          You need to be within 1 km. Your location is checked, not stored.
-        </p>
+        <p className="detail-hint">{t("card.within1km")}</p>
       </>
     );
   } else if (distance > VOTE_RADIUS_M) {
@@ -367,7 +363,7 @@ function VoteControls({
   } else {
     body = (
       <>
-        <p className="vote-question">Are they still there?</p>
+        <p className="vote-question">{t("card.voteQuestion")}</p>
         <VoteButtons
           myVote={myVote}
           voting={voting}
@@ -375,7 +371,7 @@ function VoteControls({
           onLanded={() => setLanded(null)}
           onVote={vote}
         />
-        {myVote ? <p className="detail-hint">You can switch your vote.</p> : null}
+        {myVote ? <p className="detail-hint">{t("card.switchVote")}</p> : null}
       </>
     );
   }
@@ -385,7 +381,7 @@ function VoteControls({
       {body}
       {message ? (
         <p className="form-error" role="alert">
-          {message}
+          {t(errorKey(message))}
         </p>
       ) : null}
     </>
@@ -405,6 +401,7 @@ function VoteButtons({
   onLanded: () => void;
   onVote: (choice: VoteType) => void;
 }) {
+  const { t } = useT();
   return (
     <div className="vote-row">
       <button
@@ -417,7 +414,7 @@ function VoteButtons({
         onAnimationEnd={landed === "confirm" ? onLanded : undefined}
       >
         <ChevronIcon direction="up" />
-        {voting === "confirm" ? "Confirming…" : "Yes, confirm"}
+        {voting === "confirm" ? t("card.confirming") : t("card.confirm")}
       </button>
       <button
         type="button"
@@ -429,7 +426,7 @@ function VoteButtons({
         onAnimationEnd={landed === "dispute" ? onLanded : undefined}
       >
         <ChevronIcon direction="down" />
-        {voting === "dispute" ? "Disputing…" : "No, dispute"}
+        {voting === "dispute" ? t("card.disputing") : t("card.dispute")}
       </button>
     </div>
   );
@@ -439,9 +436,10 @@ function OwnSighting({
   sighting,
   onDeleted,
 }: Pick<Props, "sighting" | "onDeleted">) {
+  const { t } = useT();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<ErrorCode | null>(null);
   const demo = useDemo();
 
   async function remove() {
@@ -450,7 +448,7 @@ function OwnSighting({
     const result = await runAction(() => deleteSighting(sighting.id, demo));
     setBusy(false);
     if (result.ok) onDeleted(sighting.id);
-    else setMessage(t(errorKey(result.code)));
+    else setMessage(result.code);
   }
 
   return (
@@ -458,14 +456,14 @@ function OwnSighting({
       <p className="detail-note">{t("error.voteOwnPost")}</p>
       {confirming ? (
         <div className="confirm-row">
-          <span>Delete it for everyone?</span>
+          <span>{t("card.deleteQuestion")}</span>
           <button
             type="button"
             className="danger-button"
             aria-disabled={busy || undefined}
             onClick={() => void (busy || remove())}
           >
-            {busy ? "Deleting…" : "Delete"}
+            {busy ? t("card.deleting") : t("card.delete")}
           </button>
           {/* Focus lands here when the question appears: the safe choice. */}
           <button
@@ -475,17 +473,17 @@ function OwnSighting({
             aria-disabled={busy || undefined}
             onClick={() => busy || setConfirming(false)}
           >
-            Cancel
+            {t("card.cancel")}
           </button>
         </div>
       ) : (
         <button type="button" className="secondary-button" onClick={() => setConfirming(true)}>
-          Delete this sighting
+          {t("card.deleteButton")}
         </button>
       )}
       {message ? (
         <p className="form-error" role="alert">
-          {message}
+          {t(errorKey(message))}
         </p>
       ) : null}
     </>

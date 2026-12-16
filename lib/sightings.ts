@@ -7,20 +7,9 @@ export type Category = Database["public"]["Enums"]["sighting_category"];
 export type VoteType = Database["public"]["Enums"]["vote_type"];
 export type Status = "verified" | "unverified" | "disputed";
 
-// Same order and values as the database's sighting_category type.
-export const CATEGORIES: { value: Category; label: string; hint: string }[] = [
-  { value: "patrol", label: "Patrol", hint: "Agents walking or driving around" },
-  { value: "vehicle", label: "Vehicle", hint: "ICE or unmarked vehicles waiting" },
-  { value: "checkpoint", label: "Checkpoint", hint: "Agents stopping or checking people" },
-  { value: "raid", label: "Raid", hint: "Agents entering a home or workplace" },
-  { value: "other", label: "Other", hint: "Something else" },
-];
-
-export const STATUS_LABEL: Record<Status, string> = {
-  verified: "Verified",
-  unverified: "Unverified",
-  disputed: "Disputed",
-};
+// Same order and values as the database's sighting_category type. Names and
+// hints are texts: categoryLabel() and categoryHint().
+export const CATEGORIES: readonly Category[] = ["patrol", "vehicle", "checkpoint", "raid", "other"];
 
 // Limits the database enforces, mirrored in the post form.
 export const LIMITS = { label: 120, description: 280, count: 99 } as const;
@@ -30,28 +19,44 @@ export function statusOf(sighting: Sighting): Status {
   return status === "verified" || status === "disputed" ? status : "unverified";
 }
 
+// The part of a category's message keys. "other" is "misc" there: a key
+// ending in .other would read as a plural form.
+export function categoryKeyName(category: Category) {
+  return CATEGORIES.includes(category) && category !== "other" ? category : "misc";
+}
+
 export function categoryLabel(category: Category) {
-  return CATEGORIES.find((c) => c.value === category)?.label ?? "Other";
+  return t(`category.${categoryKeyName(category)}`);
+}
+
+export function categoryHint(category: Category) {
+  return t(`category.${categoryKeyName(category)}.hint`);
+}
+
+export function statusLabel(status: Status) {
+  return t(`status.${status}`);
 }
 
 export function sightingTitle(sighting: Sighting) {
-  return sighting.location_label || `${categoryLabel(sighting.category)} sighting`;
+  return sighting.location_label || t(`sighting.fallbackTitle.${categoryKeyName(sighting.category)}`);
 }
 
-function plural(count: number, word: string) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
+// Between the parts of a row of facts: decoration, not a word.
+export const META_SEPARATOR = " · ";
 
 // "Vehicle · 2 agents · 1 vehicle". Counts left empty mean "not sure".
 export function sightingSummary(sighting: Sighting) {
   const parts = [categoryLabel(sighting.category)];
-  if (sighting.agent_count != null) parts.push(plural(sighting.agent_count, "agent"));
-  if (sighting.vehicle_count != null) parts.push(plural(sighting.vehicle_count, "vehicle"));
-  return parts.join(" · ");
+  if (sighting.agent_count != null) parts.push(tp("sighting.agents", sighting.agent_count));
+  if (sighting.vehicle_count != null) parts.push(tp("sighting.vehicles", sighting.vehicle_count));
+  return parts.join(META_SEPARATOR);
 }
 
 export function voteCounts(sighting: Sighting) {
-  return `${plural(sighting.confirm_count, "confirmation")} · ${plural(sighting.dispute_count, "dispute")}`;
+  return t("sighting.votes", {
+    confirmations: tp("sighting.confirmations", sighting.confirm_count),
+    disputes: tp("sighting.disputes", sighting.dispute_count),
+  });
 }
 
 export function isActive(sighting: Sighting, now: number) {

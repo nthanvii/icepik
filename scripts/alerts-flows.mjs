@@ -278,7 +278,7 @@ async function newContext({ position = null } = {}) {
   await context.route("**/*cartocdn.com/**", (route) => route.abort());
   await context.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
   await context.route("**/api/reverse**", (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ label: "Market Street" }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }),
   );
   context.on("request", (request) => requestUrls.push(request.url()));
   context.on("console", (message) => consoleLines.push(message.text()));

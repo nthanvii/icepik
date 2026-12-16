@@ -631,42 +631,45 @@ function TabPane({
             </li>
           );
         })}
-        {customPlaces.map((place) => (
-          <li key={place.id} className="place-row">
-            <span className="place-icon">
-              <PlaceIcon name="custom" />
-            </span>
-            <span className="row-text">
-              <span className="row-address">{place.name}</span>
-              <span className="row-meta">{nearby(place)}</span>
-            </span>
-            <span className="place-actions">
-              <button
-                type="button"
-                className="text-button"
-                aria-label={`Show ${place.name}`}
-                onClick={() => onShowPlace(place)}
-              >
-                Show
-              </button>
-              <button
-                type="button"
-                className="text-button"
-                aria-label={`Delete ${place.name}`}
-                onClick={(event) => {
-                  keepFocusInList(event.currentTarget);
-                  setPlaceStatus(
-                    removeCustomPlace(place.id)
-                      ? `${place.name} deleted from this device.`
-                      : t("error.placeDeleteBlocked", { place: place.name }),
-                  );
-                }}
-              >
-                Delete
-              </button>
-            </span>
-          </li>
-        ))}
+        {customPlaces.map((place) => {
+          const name = place.name || t("place.custom");
+          return (
+            <li key={place.id} className="place-row">
+              <span className="place-icon">
+                <PlaceIcon name="custom" />
+              </span>
+              <span className="row-text">
+                <span className="row-address">{name}</span>
+                <span className="row-meta">{nearby(place)}</span>
+              </span>
+              <span className="place-actions">
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`Show ${name}`}
+                  onClick={() => onShowPlace(place)}
+                >
+                  Show
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`Delete ${name}`}
+                  onClick={(event) => {
+                    keepFocusInList(event.currentTarget);
+                    setPlaceStatus(
+                      removeCustomPlace(place.id)
+                        ? `${name} deleted from this device.`
+                        : t("error.placeDeleteBlocked", { place: name }),
+                    );
+                  }}
+                >
+                  Delete
+                </button>
+              </span>
+            </li>
+          );
+        })}
       </ul>
       {customPlaces.length < CUSTOM_PLACES_MAX ? (
         <div className="button-row">
