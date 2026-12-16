@@ -115,7 +115,7 @@ export function watchedPlaces(settings: AlertSettings): WatchedPlace[] {
       if (place) out.push({ id, label: t(PLACE_LABELS[id]), lat: place.lat, lng: place.lng });
     } else {
       const place = custom.find((p) => p.id === id);
-      if (place) out.push({ id, label: place.name, lat: place.lat, lng: place.lng });
+      if (place) out.push({ id, label: place.name || t("place.custom"), lat: place.lat, lng: place.lng });
     }
   }
   return out;
