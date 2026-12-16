@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
-import { t } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_ABOUT, useDemo } from "./demo-context";
+import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import { POLICY_VERSION, PolicyText } from "./policy";
 
@@ -12,6 +12,7 @@ import { POLICY_VERSION, PolicyText } from "./policy";
 // the person agrees. Agreeing is remembered in this browser only; nothing
 // about it is sent to the server.
 export function ConsentScreen({ updated }: { updated: boolean }) {
+  const { t } = useT();
   const [blocked, setBlocked] = useState(false);
   // "I agree" works once the end of the terms has been on screen. When the
   // whole text fits in its box, that's right away.
@@ -52,12 +53,9 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
     <main className="consent">
       <section className="consent-card" aria-labelledby="consent-title">
         <BrandLogo className="consent-logo" />
-        <h1 id="consent-title">{updated ? "Our terms have changed" : "Before you start"}</h1>
-        <p className="consent-intro">
-          ICEPik is a community map of possible ICE activity in Philadelphia. Please read how it
-          works and what it keeps. The map loads only after you agree.
-        </p>
-        {demo ? <p className="consent-intro">{DEMO_ABOUT}</p> : null}
+        <h1 id="consent-title">{updated ? t("consent.titleUpdated") : t("consent.titleFirst")}</h1>
+        <p className="consent-intro">{t("consent.intro")}</p>
+        {demo ? <p className="consent-intro">{t("demo.about")}</p> : null}
         {/* A region, so its name is read when it takes focus (it takes
             focus so the keyboard can scroll it). */}
         <div
@@ -65,7 +63,7 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
           className="consent-text"
           role="region"
           tabIndex={0}
-          aria-label="Terms and privacy"
+          aria-label={t("consent.termsLabel")}
         >
           <PolicyText />
           <span ref={textEnd} className="consent-text-end" aria-hidden="true" />
@@ -83,7 +81,7 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
             aria-describedby={readToEnd ? undefined : "consent-why"}
             onClick={agree}
           >
-            I agree
+            {t("consent.agree")}
           </button>
           {readToEnd ? null : (
             <p id="consent-why" className="consent-why">

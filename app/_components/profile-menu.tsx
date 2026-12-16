@@ -4,7 +4,8 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
-import { t } from "@/lib/i18n/core";
+import type { MessageKey } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
 import { SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
@@ -55,11 +56,13 @@ export function ProfileMenu({
   // refocus: whether focus goes back to the button that opened it.
   onClose: (refocus: boolean) => void;
 }) {
+  const { t } = useT();
   const demo = useDemo();
   const menu = useRef<HTMLDivElement>(null);
   // Placed from the first paint, so focus can move into it at once.
   const [place, setPlace] = useState<CSSProperties>(() => placeBeside(anchor));
-  const [status, setStatus] = useState("");
+  // The key of what was said, read aloud; "" for nothing yet.
+  const [status, setStatus] = useState<MessageKey | "">("");
   const username = usernameOf(user ?? null);
   const emoji = profile.avatar.kind === "emoji";
 
@@ -120,9 +123,9 @@ export function ProfileMenu({
         <ProfileAvatar avatar={profile.avatar} className="avatar-large" />
         <div className="profile-menu-who">
           <h2 id="profile-menu-title" translate={username ? "no" : undefined}>
-            {username ?? "Anonymous account"}
+            {username ?? t("profile.anonymous")}
           </h2>
-          <p>{username ? "Saved account" : user ? "Not saved" : "Still being set up"}</p>
+          <p>{username ? t("profile.statusSaved") : user ? t("profile.statusNotSaved") : t("profile.statusSettingUp")}</p>
         </div>
       </div>
 
@@ -133,47 +136,34 @@ export function ProfileMenu({
               type="button"
               className="secondary-button"
               onClick={() =>
-                setStatus(
-                  profile.chooseRandomEmoji()
-                    ? "Your profile picture is a new emoji."
-                    : t("error.avatarChangeBlocked"),
-                )
+                setStatus(profile.chooseRandomEmoji() ? "profile.emojiNew" : "error.avatarChangeBlocked")
               }
             >
-              {emoji ? "Another emoji" : "Random emoji"}
+              {emoji ? t("profile.emojiAnother") : t("profile.emojiRandom")}
             </button>
             {emoji ? (
               <button
                 type="button"
                 className="secondary-button"
                 onClick={() =>
-                  setStatus(
-                    profile.choosePattern()
-                      ? "Your profile picture is your pattern again."
-                      : t("error.avatarChangeBlocked"),
-                  )
+                  setStatus(profile.choosePattern() ? "profile.patternAgain" : "error.avatarChangeBlocked")
                 }
               >
-                Use my pattern
+                {t("profile.patternUse")}
               </button>
             ) : null}
           </div>
-          <p className="detail-hint">
-            Your pattern is made on this device from a scrambled code, never your username. An emoji
-            stays on this device.
-          </p>
+          <p className="detail-hint">{t("profile.pictureHint")}</p>
           <p className="visually-hidden" role="status">
-            {status}
+            {status ? t(status) : ""}
           </p>
         </div>
       ) : user ? (
-        <p className="detail-hint profile-menu-picture">
-          Save your account to get a profile picture of your own.
-        </p>
+        <p className="detail-hint profile-menu-picture">{t("profile.saveForPicture")}</p>
       ) : null}
 
       {/* Settings' tabs, in the same order and words. */}
-      <nav aria-label="Settings">
+      <nav aria-label={t("profile.navLabel")}>
         <ul className="profile-menu-list">
           {settingsTabs(demo).map((tab) => (
             <li key={tab.id}>
@@ -181,7 +171,7 @@ export function ProfileMenu({
                 <span className="icon-chip">
                   <SettingsTabIcon tab={tab.id} />
                 </span>
-                {tab.label}
+                {t(tab.label)}
               </button>
             </li>
           ))}

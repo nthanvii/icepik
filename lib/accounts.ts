@@ -7,15 +7,20 @@ import type { ErrorCode } from "./errors";
 // for someone else's account.
 const LOGIN_DOMAIN = "@icepik.invalid";
 
-export const USERNAME_RULES = "3 to 20 lowercase letters, numbers or underscores";
-export const PASSWORD_RULES = "At least 15 characters. A few random words work well";
+// The numbers the rules texts show (messages/en.json: account.usernameRules,
+// account.passwordRules, account.recoveryKeyRules) are these constants, the
+// ones the checks below use, so a text and its rule can't drift apart.
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 20;
 // NIST's minimum when a password is an account's only protection. Supabase
 // enforces the same minimum (Authentication -> Minimum password length) and
 // counts it in characters (Unicode code points), as this file does.
-const MIN_PASSWORD_LENGTH = 15;
+export const MIN_PASSWORD_LENGTH = 15;
 // Supabase refuses passwords over 72 bytes (bcrypt's limit). Letters with
 // accents take 2 bytes and emoji 4, so a password with them fits fewer.
 const MAX_PASSWORD_BYTES = 72;
+
+const USERNAME_PATTERN = new RegExp(`^[a-z0-9_]{${USERNAME_MIN_LENGTH},${USERNAME_MAX_LENGTH}}$`);
 
 export function normalizeUsername(input: string) {
   return input.trim().toLowerCase();
@@ -33,7 +38,7 @@ export function usernameOf(user: User | null) {
 
 // The checks below return an error code (lib/errors.ts), or null when fine.
 export function checkUsername(username: string): ErrorCode | null {
-  return /^[a-z0-9_]{3,20}$/.test(normalizeUsername(username)) ? null : "usernameInvalid";
+  return USERNAME_PATTERN.test(normalizeUsername(username)) ? null : "usernameInvalid";
 }
 
 export function checkPassword(password: string): ErrorCode | null {
@@ -56,9 +61,10 @@ export const PASSWORD_PROBLEMS: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
 // Recovery keys: 128 random bits shown as 8 groups of 4 (0-9 and a-f), for
 // example 3f9a-0c21-…. People may type them with or without the dashes, with
 // spaces, or in capitals; the database ignores all of that too.
-export const RECOVERY_KEY_RULES = "8 groups of 4 letters and numbers. Dashes and spaces don't matter";
-export const DEMO_RECOVERY_KEY_NOTE =
-  "Demo only: any letters and numbers work as the key here. On the real ICEPik, only the account's own key does.";
+export const RECOVERY_KEY_GROUPS = 8;
+export const RECOVERY_KEY_GROUP_SIZE = 4;
+const RECOVERY_KEY_LENGTH = RECOVERY_KEY_GROUPS * RECOVERY_KEY_GROUP_SIZE;
+const RECOVERY_KEY_PATTERN = new RegExp(`^[0-9a-f]{${RECOVERY_KEY_LENGTH}}$`);
 
 export function normalizeRecoveryKey(input: string) {
   return input.replace(/[\s-]/g, "").toLowerCase();
@@ -69,12 +75,12 @@ export function normalizeRecoveryKey(input: string) {
 export function checkRecoveryKey(input: string, demo: boolean): ErrorCode | null {
   const key = normalizeRecoveryKey(input);
   if (demo) return /^[a-z0-9]{1,64}$/.test(key) ? null : "recoveryKeyDemoFormat";
-  return /^[0-9a-f]{32}$/.test(key) ? null : "recoveryKeyFormat";
+  return RECOVERY_KEY_PATTERN.test(key) ? null : "recoveryKeyFormat";
 }
 
 // The key in its groups of 4, for showing it.
 export function recoveryKeyGroups(key: string) {
-  return normalizeRecoveryKey(key).match(/.{1,4}/g) ?? [];
+  return normalizeRecoveryKey(key).match(new RegExp(`.{1,${RECOVERY_KEY_GROUP_SIZE}}`, "g")) ?? [];
 }
 
 // Supabase Auth errors carry a stable `code`; never match on the message.
