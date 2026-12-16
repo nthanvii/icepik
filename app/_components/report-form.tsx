@@ -314,7 +314,7 @@ export function ReportForm({
                     <span className="row-address">{sightingTitle(sighting)}</span>
                     <span className="row-meta">
                       {STATUS_LABEL[statusOf(sighting)]} · {timeAgo(sighting.created_at, now)} ·{" "}
-                      {formatDistance(distance)} away
+                      {t("distance.away", { distance: formatDistance(distance) })}
                       {myPosts.has(sighting.id) ? " · your post" : ""}
                     </span>
                   </span>

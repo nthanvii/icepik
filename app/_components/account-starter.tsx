@@ -75,9 +75,9 @@ export function AccountStarter({
   // auth-js keeps a failed refresh for 60 seconds before trying again, so
   // "Try again" can't help right away. Its own retry restores the account.
   const message = cantRestore
-    ? "We couldn't restore your account. It comes back on its own when you're online."
+    ? t("error.restoreFailed")
     : captchaFailed
-      ? "The security check couldn't load. Check your connection, then try again."
+      ? t("error.captchaLoadFailedStarter")
       : error
         ? t(errorKey(error))
         : null;

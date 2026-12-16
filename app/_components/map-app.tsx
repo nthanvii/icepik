@@ -145,11 +145,10 @@ function isLargeArea(item: SearchResult) {
   return Math.max(tall, wide) > LARGE_AREA_M;
 }
 
-const LARGE_AREA =
-  "That's a large area. Search for an address or a place inside it, or clear the search and tap the map.";
-const SNAP_FAILED: Record<Exclude<Extract<SnapResult, { ok: false }>["reason"], "outside">, string> = {
-  "none-nearby": "No spot for a pin near here. Pins go on land within 200 m of a road or path.",
-  unavailable: "Couldn't check this spot. Try again.",
+const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCode> = {
+  "none-nearby": "spotNone",
+  unavailable: "spotCheckFailed",
+  outside: "outsideServiceArea",
 };
 
 // Where ICE works (lib/service-area.ts). The map loads it once it has started
@@ -181,28 +180,19 @@ type ReportSnapshot = {
 type Picking = "report" | PlaceName | "custom" | null;
 
 // Home or work from a search for a whole city or area: tap it instead.
-const largeAreaFor = (name: PlaceName) =>
-  `That's a large area. Search for an address inside it, or tap your ${name === "home" ? "home" : "workplace"} on the map.`;
+const largeAreaFor = (name: PlaceName) => t(name === "home" ? "error.largeAreaHome" : "error.largeAreaWork");
 
-const CONNECTION_LOST = "Connection lost. New sightings won't show until you're back online.";
-const PLACES_FULL = `You've saved ${CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one in Settings first.`;
+const placesFull = () => t("error.placesFull", { max: CUSTOM_PLACES_MAX });
 // Named places listed in the side panel; the rest are in Settings.
 const PANEL_PLACES = 3;
-const PLACE_NOT_SAVED =
-  "Couldn't save this place on this device. Your browser's storage is full or blocked.";
 
 const STATUSES: Status[] = ["verified", "unverified", "disputed"];
 
 // Shown while the browser asks for the person's location.
 const LOCATION_ASK =
   "ICEPik asks for your location to show where you are and center the map. It stays on this device.";
-const LOCATION_DENIED =
-  "ICEPik can't see your location. To center the map on you, allow location for this site in your browser's settings.";
-const LOCATION_UNAVAILABLE = "Your device couldn't find your location. Try again in a moment.";
 // How close the map flies in when the person's location first arrives: a city.
 const CITY_ZOOM = 13;
-const LOCATION_OUTSIDE =
-  "You're outside the places ICEPik covers: the 50 states, DC, Puerto Rico, the U.S. Virgin Islands, Guam and the Northern Mariana Islands.";
 // The setup's location step shows the person where they are: the label over
 // the blue dot, and how long the map shows it before the setup comes back.
 const MY_LOCATION_LABEL = "This is your location";
@@ -352,6 +342,8 @@ export function MapApp() {
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [notice, setNotice] = useState("");
+  // Which notice is showing, where code needs to know: the demo's opening one.
+  const [noticeKind, setNoticeKind] = useState<"demo-about" | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -447,8 +439,9 @@ export function MapApp() {
     }, NOTICE_MS);
   }, []);
   const showNotice = useCallback(
-    (message: string) => {
+    (message: string, kind: "demo-about" | null = null) => {
       noticeKept.current = false;
+      setNoticeKind(kind);
       window.clearTimeout(noticeAgain.current);
       if (noticeNow.current === message) {
         // The same message again (a second pin refused in a row): screen
@@ -463,7 +456,7 @@ export function MapApp() {
   );
   // The demo says what it is when it opens.
   useEffect(() => {
-    if (demo) showNotice(DEMO_ABOUT);
+    if (demo) showNotice(DEMO_ABOUT, "demo-about");
   }, [demo, showNotice]);
 
   // Said once each time the list stops being live, not again until it's
@@ -473,7 +466,7 @@ export function MapApp() {
     if (live) lostSaid.current = false;
     else if (lastSync && !lostSaid.current) {
       lostSaid.current = true;
-      showNotice(CONNECTION_LOST);
+      showNotice(t("error.connectionLost"));
     }
   }, [live, lastSync, showNotice]);
 
@@ -1079,7 +1072,7 @@ export function MapApp() {
     const opener = cardOpener.current;
     cardOpener.current = null;
     setSelectedId(null);
-    showNotice("That sighting is no longer on the map.");
+    showNotice(t("error.selectedSightingGone"));
     if (document.activeElement === document.body) {
       window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
     }
@@ -1201,7 +1194,7 @@ export function MapApp() {
       centerOnMeNext.current = false;
       centeredOnMe.current = true;
       if (covered) mapApi.current.centerOn(position, mapPadding(), 15);
-      else showNotice(LOCATION_OUTSIDE);
+      else showNotice(t("error.locationOutside"));
     } else if (!centeredOnMe.current) {
       // The first position: from the whole country, fly to the person's city.
       // Not in the demo, which stays on its sample sightings.
@@ -1257,8 +1250,8 @@ export function MapApp() {
     // The setup's Location step says why itself.
     if (me.status === "denied" || me.status === "unavailable") previewWanted.current = false;
     if (!centerOnMeNext.current) return;
-    if (me.status === "denied") showNotice(LOCATION_DENIED);
-    else if (me.status === "unavailable") showNotice(LOCATION_UNAVAILABLE);
+    if (me.status === "denied") showNotice(t("error.locationDenied"));
+    else if (me.status === "unavailable") showNotice(t("error.locationUnavailable"));
     else return;
     centerOnMeNext.current = false;
   });
@@ -1272,10 +1265,10 @@ export function MapApp() {
       const covered = await loadServiceArea()
         .then((inArea) => inArea(position))
         .catch(() => true);
-      if (!covered) return showNotice(LOCATION_OUTSIDE);
+      if (!covered) return showNotice(t("error.locationOutside"));
       return mapApi.current?.centerOn(position, mapPadding(), 15);
     }
-    if (me.status === "denied") return showNotice(LOCATION_DENIED);
+    if (me.status === "denied") return showNotice(t("error.locationDenied"));
     centerOnMeNext.current = true;
     // Asks first if the browser hasn't been allowed; the line says why.
     me.locate();
@@ -1400,10 +1393,10 @@ export function MapApp() {
   }
 
   function startReport() {
-    if (!supabase) return showNotice("ICEPik isn't connected to its database yet.");
+    if (!supabase) return showNotice(t("error.notConnected"));
     if (!user) {
       setStarterHidden(false);
-      return showNotice("Your account is still being set up. Try again in a moment.");
+      return showNotice(t("error.accountNotReady"));
     }
     // Tapped again while it checks the spot near a searched place: stop.
     if (checkingSpot) return cancelReport();
@@ -1465,7 +1458,7 @@ export function MapApp() {
     setCheckingSpot(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    showNotice(result.reason === "outside" ? t("error.outsideServiceArea") : SNAP_FAILED[result.reason]);
+    showNotice(t(errorKey(SNAP_FAILED[result.reason])));
     return "refused";
   }
 
@@ -1479,7 +1472,7 @@ export function MapApp() {
       const outside = await loadServiceArea()
         .then((inArea) => !anySpotIn(place, inArea))
         .catch(() => false);
-      return showNotice(outside ? t("error.outsideServiceArea") : LARGE_AREA);
+      return showNotice(t(outside ? "error.outsideServiceArea" : "error.largeArea"));
     }
     // Dropped if, meanwhile, the search changed, a dialog opened or another
     // spot is being chosen.
@@ -1590,7 +1583,7 @@ export function MapApp() {
       lat: Math.round(point.lat * 1e4) / 1e4,
       lng: Math.round(point.lng * 1e4) / 1e4,
     });
-    showNotice(saved ? `${PLACE_LABEL[name]} saved on this device.` : PLACE_NOT_SAVED);
+    showNotice(saved ? `${PLACE_LABEL[name]} saved on this device.` : t("error.placeNotSaved"));
     setPlaceDraft(null);
     setPicking(null);
   }
@@ -1620,8 +1613,8 @@ export function MapApp() {
     if (!naming) return;
     const { status, name } = addCustomPlace(naming.name, naming);
     if (status === "saved") showNotice(`${name} saved on this device.`);
-    else if (status === "limit") showNotice(PLACES_FULL);
-    else showNotice(PLACE_NOT_SAVED);
+    else if (status === "limit") showNotice(placesFull());
+    else showNotice(t("error.placeNotSaved"));
     closeNaming();
   }
 
@@ -1642,7 +1635,7 @@ export function MapApp() {
 
   function nameSearchedPlace(event: React.MouseEvent<HTMLButtonElement>) {
     if (!searchResult) return;
-    if (customPlaces.length >= CUSTOM_PLACES_MAX) return showNotice(PLACES_FULL);
+    if (customPlaces.length >= CUSTOM_PLACES_MAX) return showNotice(placesFull());
     setPicking(null);
     setPlaceDraft(null);
     startNaming(searchResult, event.currentTarget);
@@ -1845,11 +1838,11 @@ export function MapApp() {
   const listReady = Boolean(supabase) && loadState === "ready" && Boolean(bounds);
   let listMessage: { title: string; text?: string; retry?: boolean } | null = null;
   if (!supabase) {
-    listMessage = { title: "Not connected", text: "ICEPik isn't connected to its database yet." };
+    listMessage = { title: t("error.listNotConnectedTitle"), text: t("error.notConnected") };
   } else if (loadState === "loading" || !bounds) {
     listMessage = { title: "Loading sightings…" };
   } else if (loadState === "error") {
-    listMessage = { title: "Couldn't load sightings", text: "Check your connection, then try again.", retry: true };
+    listMessage = { title: t("error.listLoadFailedTitle"), text: t("error.listLoadFailed"), retry: true };
   } else if (!nearby.length) {
     listMessage = {
       title: "No sightings in this area",
@@ -1882,7 +1875,7 @@ export function MapApp() {
   // On a first visit to /demo, the demo's opening notice and the reason for
   // the location prompt show together, so the prompt is never unexplained.
   const noticeText =
-    notice === DEMO_ABOUT && me.status === "asking"
+    notice && noticeKind === "demo-about" && me.status === "asking"
       ? `${DEMO_ABOUT} ${LOCATION_ASK}`
       : notice || (me.status === "asking" && !setupShowing ? LOCATION_ASK : "");
 
@@ -2138,7 +2131,7 @@ export function MapApp() {
               {resultsOpen ? (
                 <ul className="search-results">
                   {searchError ? (
-                    <li className="search-empty">Search is unavailable right now.</li>
+                    <li className="search-empty">{t("error.searchUnavailable")}</li>
                   ) : noResults ? (
                     <li className="search-empty">No places found.</li>
                   ) : (
@@ -2159,7 +2152,7 @@ export function MapApp() {
             {searching
               ? "Searching…"
               : searchError
-                ? "Search is unavailable right now."
+                ? t("error.searchUnavailable")
                 : results.length
                   ? `${results.length} ${results.length === 1 ? "place" : "places"} found, listed after the search box.`
                   : noResults
@@ -2198,7 +2191,7 @@ export function MapApp() {
                 </h2>
                 <span>
                   {!live && lastSync
-                    ? `Not live · updated ${clockTime(new Date(lastSync).toISOString())}`
+                    ? t("time.notLiveUpdated", { time: clockTime(new Date(lastSync).toISOString()) })
                     : listReady
                       ? sightingCount(nearby.length)
                       : ""}
@@ -2671,7 +2664,7 @@ export function MapApp() {
             ) : settingsProps ? (
               <SettingsDialog {...settingsProps} />
             ) : (
-              <p>ICEPik isn&apos;t connected to its database yet.</p>
+              <p>{t("error.notConnected")}</p>
             )}
           </section>
           {/* Shown only with Log in or Save account (CSS :has). */}

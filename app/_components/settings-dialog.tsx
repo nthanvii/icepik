@@ -41,11 +41,11 @@ import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import {
   AskForRecoveryKey,
-  CAPTCHA_FAILED,
   ForgotPassword,
   MakeRecoveryKey,
   RecoveryKeyShown,
   signInWithPasswordAgain,
+  useCaptchaMessage,
   useCaptcha,
   type ShownKey,
 } from "./account-recovery";
@@ -526,7 +526,7 @@ function TabPane({
                 {username ? "Log in to another account" : "Log in"}
               </button>
             </div>
-            {user === null ? <p className="detail-hint">Your account is still being set up.</p> : null}
+            {user === null ? <p className="detail-hint">{t("error.accountSettingUp")}</p> : null}
           </section>
 
           <section className="pane-group" aria-labelledby="activity-title">
@@ -610,7 +610,7 @@ function TabPane({
                         setPlaceStatus(
                           savePlace(name, null)
                             ? `${PLACE_LABEL[name]} removed from this device.`
-                            : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
+                            : t("error.placeRemoveBlocked", { place: PLACE_LABEL[name] }),
                         );
                       }}
                     >
@@ -658,7 +658,7 @@ function TabPane({
                   setPlaceStatus(
                     removeCustomPlace(place.id)
                       ? `${place.name} deleted from this device.`
-                      : `Couldn't delete ${place.name}. Your browser's storage is blocked.`,
+                      : t("error.placeDeleteBlocked", { place: place.name }),
                   );
                 }}
               >
@@ -676,8 +676,7 @@ function TabPane({
         </div>
       ) : (
         <p className="detail-hint">
-          You&apos;ve saved {CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one to add
-          another.
+          {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
         </p>
       )}
       <p className="detail-hint">
@@ -861,7 +860,7 @@ function SaveAccount({
     const form = event.currentTarget;
     const usernameProblem = checkUsername(username);
     const passwordProblem = checkPassword(password);
-    const repeatProblem = password === repeat ? null : "The passwords don't match.";
+    const repeatProblem = password === repeat ? null : t("error.passwordsDontMatch");
     if (usernameProblem || passwordProblem || repeatProblem) {
       setField(usernameProblem ? "username" : passwordProblem ? "password" : "repeat");
       focusInvalid(form);
@@ -984,6 +983,7 @@ function LogIn({
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const captchaMessage = useCaptchaMessage(setMessage);
   // "Username or password is wrong" is about both fields.
   const [wrong, setWrong] = useState(false);
   const errorId = `${useId()}-error`;
@@ -1082,9 +1082,9 @@ function LogIn({
             onToken={(next) => {
               setToken(next);
               // The widget retries on its own after some errors.
-              if (next) setMessage((current) => (current === CAPTCHA_FAILED ? null : current));
+              if (next) captchaMessage.clear();
             }}
-            onError={() => setMessage(CAPTCHA_FAILED)}
+            onError={captchaMessage.show}
             resetKey={captchaReset}
           />
         ) : null}
@@ -1124,6 +1124,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const captchaMessage = useCaptchaMessage(setMessage);
   const [wrongPassword, setWrongPassword] = useState(false);
   const errorId = `${useId()}-error`;
   const invalid = wrongPassword ? { "aria-invalid": true, "aria-describedby": errorId } : {};
@@ -1134,7 +1135,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     if (loginId !== null && !password) {
       setWrongPassword(true);
       focusInvalid(form);
-      return setMessage("Enter your password to delete this account.");
+      return setMessage(t("error.deleteAccountPasswordMissing"));
     }
 
     setBusy(true);
@@ -1211,9 +1212,9 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
               onToken={(next) => {
                 setToken(next);
                 // The widget retries on its own after some errors.
-                if (next) setMessage((current) => (current === CAPTCHA_FAILED ? null : current));
+                if (next) captchaMessage.clear();
               }}
-              onError={() => setMessage(CAPTCHA_FAILED)}
+              onError={captchaMessage.show}
               resetKey={captchaReset}
             />
           ) : null}

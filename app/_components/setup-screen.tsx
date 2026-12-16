@@ -17,6 +17,7 @@ import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon 
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
+import { t } from "@/lib/i18n/core";
 import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
 
 // The setup: account, location, saved places and alerts, one step at a time.
@@ -68,9 +69,6 @@ type Props = {
   onPickPlace: (name: PlaceName | "custom") => void;
   onFinish: () => void;
 };
-
-export const LOCATION_OUTSIDE_SETUP =
-  "You're outside the places ICEPik covers, so the map can't show you. It covers the 50 states, DC, Puerto Rico, the U.S. Virgin Islands, Guam and the Northern Mariana Islands.";
 
 export function SetupScreen({ settings, location, onShowLocation, onDeclineLocation, onPickPlace, onFinish }: Props) {
   const demo = useDemo();
@@ -248,7 +246,7 @@ function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => 
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{title}</StepHeading>
-        <p>ICEPik isn&apos;t connected to its database yet.</p>
+        <p>{t("error.notConnected")}</p>
       </section>
       <StepButtons onBack={onBack} onNext={onNext} />
     </>
@@ -322,9 +320,9 @@ function AccountStep({
   function carryOn() {
     setMessage("");
     if (!settings && chosen !== "anonymous" && chosen !== "keep") {
-      return setMessage("ICEPik isn't connected to its database yet. You can carry on without an account for now.");
+      return setMessage(t("error.setupNotConnected"));
     }
-    if (waiting) return setMessage("Your anonymous account is still being set up. Try again in a moment.");
+    if (waiting) return setMessage(t("error.setupAccountNotReady"));
     if (chosen === "create") return onChoose("save");
     if (chosen === "login") return onChoose("login");
     onNext();
@@ -416,14 +414,13 @@ function LocationStep({
   let state: string;
   if (status === "asking") state = "Waiting for your answer in the browser's question…";
   else if (status === "finding") state = "Finding where you are…";
-  else if (on && problem === "outside") state = LOCATION_OUTSIDE_SETUP;
+  else if (on && problem === "outside") state = t("error.setupOutside");
   else if (on && problem === "demo")
     state = "Location is on. The demo stays on its sample sightings, so the map doesn't move to where you are.";
   else if (on) state = "Location is on. The blue dot shows where you are.";
   else if (status === "denied")
-    state =
-      "Location is blocked for ICEPik. To allow it, open your browser's settings for this site. You can carry on without it.";
-  else if (status === "unavailable") state = "Your device couldn't find your location. Try again in a moment.";
+    state = t("error.setupLocationBlocked");
+  else if (status === "unavailable") state = t("error.locationUnavailable");
   else if (answer === "declined") state = "Location is off. You chose “Not now”.";
   else state = "";
 
@@ -545,7 +542,7 @@ function PlacesStep({
                         setStatus(
                           savePlace(name, null)
                             ? `${PLACE_LABEL[name]} removed from this device.`
-                            : `Couldn't remove ${PLACE_LABEL[name]}. Your browser's storage is blocked.`,
+                            : t("error.placeRemoveBlocked", { place: PLACE_LABEL[name] }),
                         );
                       }}
                     >
@@ -575,7 +572,7 @@ function PlacesStep({
                     setStatus(
                       removeCustomPlace(place.id)
                         ? `${place.name} deleted from this device.`
-                        : `Couldn't delete ${place.name}. Your browser's storage is blocked.`,
+                        : t("error.placeDeleteBlocked", { place: place.name }),
                     );
                   }}
                 >
@@ -598,8 +595,7 @@ function PlacesStep({
           </div>
         ) : (
           <p className="detail-hint">
-            You&apos;ve saved {CUSTOM_PLACES_MAX} places, as many as ICEPik keeps. Delete one to add
-            another.
+            {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
           </p>
         )}
         <p className="detail-hint">

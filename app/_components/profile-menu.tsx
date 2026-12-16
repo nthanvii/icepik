@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
+import { t } from "@/lib/i18n/core";
 import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
 import { SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
@@ -135,7 +136,7 @@ export function ProfileMenu({
                 setStatus(
                   profile.chooseRandomEmoji()
                     ? "Your profile picture is a new emoji."
-                    : "Couldn't change it. Your browser's storage is blocked.",
+                    : t("error.avatarChangeBlocked"),
                 )
               }
             >
@@ -149,7 +150,7 @@ export function ProfileMenu({
                   setStatus(
                     profile.choosePattern()
                       ? "Your profile picture is your pattern again."
-                      : "Couldn't change it. Your browser's storage is blocked.",
+                      : t("error.avatarChangeBlocked"),
                   )
                 }
               >

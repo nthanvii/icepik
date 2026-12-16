@@ -5,6 +5,7 @@ import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { t } from "@/lib/i18n/core";
+import { tr } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
   STATUS_LABEL,
@@ -155,11 +156,21 @@ export function SightingCard({
           <span>{voteCounts(sighting)}</span>
         </p>
         <p className="detail-meta">
-          Posted{" "}
-          <time dateTime={sighting.created_at} title={`Posted at ${clockTime(sighting.created_at)}`}>
-            {timeAgo(sighting.created_at, now)}
-          </time>{" "}
-          · on the map until <time dateTime={sighting.expires_at}>{clockTime(sighting.expires_at)}</time>
+          {tr(
+            "time.postedUntil",
+            { age: timeAgo(sighting.created_at, now), time: clockTime(sighting.expires_at) },
+            {
+              posted: (chunks) => (
+                <time
+                  dateTime={sighting.created_at}
+                  title={t("time.postedAt", { time: clockTime(sighting.created_at) })}
+                >
+                  {chunks}
+                </time>
+              ),
+              until: (chunks) => <time dateTime={sighting.expires_at}>{chunks}</time>,
+            },
+          )}
         </p>
         {myVote ? (
           <p className="detail-meta">
@@ -185,7 +196,7 @@ export function SightingCard({
         ) : signedIn ? (
           <VoteControls sighting={sighting} myVote={myVote} onVoted={onVoted} onGone={onGone} />
         ) : (
-          <p className="detail-note">Your account is still being set up.</p>
+          <p className="detail-note">{t("error.accountSettingUp")}</p>
         )}
       </div>
     </section>
@@ -313,14 +324,14 @@ function VoteControls({
   } else if (problem === "denied") {
     body = (
       <>
-        <p className="detail-note">Turn on location to confirm or dispute a sighting.</p>
-        <p className="detail-hint">Allow location for this site in your browser&apos;s settings.</p>
+        <p className="detail-note">{t("error.voteNeedsLocation")}</p>
+        <p className="detail-hint">{t("error.voteLocationOffHint")}</p>
       </>
     );
   } else if (problem === "unavailable") {
     body = (
       <>
-        <p className="detail-note">We couldn&apos;t get your location.</p>
+        <p className="detail-note">{t("error.voteLocationFailed")}</p>
         <button
           type="button"
           className="secondary-button"
@@ -350,8 +361,7 @@ function VoteControls({
   } else if (distance > VOTE_RADIUS_M) {
     body = (
       <p className="detail-note">
-        You need to be within 1 km of a sighting to confirm or dispute it. You&apos;re about{" "}
-        {formatDistance(distance)} away.
+        {t("error.voteTooFarDistance", { distance: formatDistance(distance) })}
       </p>
     );
   } else {
@@ -445,7 +455,7 @@ function OwnSighting({
 
   return (
     <>
-      <p className="detail-note">You posted this sighting, so you can&apos;t confirm or dispute it.</p>
+      <p className="detail-note">{t("error.voteOwnPost")}</p>
       {confirming ? (
         <div className="confirm-row">
           <span>Delete it for everyone?</span>

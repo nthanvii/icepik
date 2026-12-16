@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
+import { t } from "@/lib/i18n/core";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_ABOUT, useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
@@ -71,8 +72,7 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
         </div>
         {blocked ? (
           <p className="form-error" role="alert">
-            Your browser is blocking site data for ICEPik, so it can&apos;t remember that you agreed
-            or keep your account. Allow site data for this site, then reload the page.
+            {t("error.siteDataBlocked")}
           </p>
         ) : null}
         <div className="consent-actions">
@@ -87,7 +87,7 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
           </button>
           {readToEnd ? null : (
             <p id="consent-why" className="consent-why">
-              Scroll to the end of the terms to agree.
+              {t("error.consentScrollFirst")}
             </p>
           )}
         </div>

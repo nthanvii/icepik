@@ -1713,5 +1713,477 @@
     "tags": [],
     "labelOf": null,
     "refersTo": []
+  },
+  "error.restoreFailed": {
+    "note": "Account starter: the saved session couldn't be restored (offline).",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.captchaLoadFailedStarter": {
+    "note": "Account starter: the CAPTCHA widget couldn't load.",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.captchaLoadFailed": {
+    "note": "Account forms (save, log in, reset, recovery key, delete): the CAPTCHA widget couldn't load.",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordsDontMatch": {
+    "note": "Account forms: the password and its repeat differ.",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.deleteAccountPasswordMissing": {
+    "note": "Delete account: sent without the password.",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyPasswordMissing": {
+    "note": "Make a recovery key: sent without the password.",
+    "screen": "account",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.placeRemoveBlocked": {
+    "note": "Settings and setup, Places: removing Home or Work failed.",
+    "screen": "places",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "place": "Home or Work (the saved place's label)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.placeDeleteBlocked": {
+    "note": "Settings and setup, Places: deleting a named place failed.",
+    "screen": "places",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "place": "a name the person typed, up to 40 characters"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.avatarChangeBlocked": {
+    "note": "Profile menu: the profile picture couldn't be changed.",
+    "screen": "profile",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.placeNotSaved": {
+    "note": "Map: a place couldn't be saved on this device.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.placesFull": {
+    "note": "Map: saving one more named place over the limit.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "max": "the limit of named places, 25"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.locationDenied": {
+    "note": "Map notice: location permission is refused.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.locationUnavailable": {
+    "note": "Map notice and the setup's Location step: no position could be found.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.setupLocationBlocked": {
+    "note": "Setup, Location step: location permission is refused.",
+    "screen": "setup",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.setupOutside": {
+    "note": "Setup, Location step: the person is outside the covered places.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteLocationOffHint": {
+    "note": "Sighting card: under error.voteNeedsLocation when location is refused.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteLocationFailed": {
+    "note": "Sighting card: the position for a vote couldn't be found. A Try again button follows.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteTooFarDistance": {
+    "note": "Sighting card: the person is too far to vote. Its first sentence is error.voteTooFar.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "distance": "a distance, for example 1.4 km (distance.*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.setupNotConnected": {
+    "note": "Setup, Account step: the app has no database configured. Rare.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.setupAccountNotReady": {
+    "note": "Setup, Account step: the anonymous account isn't ready yet.",
+    "screen": "setup",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.notConnected": {
+    "note": "Map notice and the list's message: the app has no database configured. Rare.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.accountNotReady": {
+    "note": "Map notice: reporting before the anonymous account is ready.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.listNotConnectedTitle": {
+    "note": "Sightings list: title above error.notConnected. Short.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.listLoadFailedTitle": {
+    "note": "Sightings list: title when the list couldn't load. Short.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.listLoadFailed": {
+    "note": "Sightings list: under error.listLoadFailedTitle, above a Try again button.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.searchUnavailable": {
+    "note": "Place search: the search service failed.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.spotNone": {
+    "note": "Map: no place for a pin near the tapped spot (200 m is the rule).",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.spotCheckFailed": {
+    "note": "Map: the spot check failed.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.largeArea": {
+    "note": "Map: reporting at a searched city or area.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.largeAreaHome": {
+    "note": "Map: setting Home from a searched city or area.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.largeAreaWork": {
+    "note": "Map: setting Work from a searched city or area.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.connectionLost": {
+    "note": "Map notice: the live connection dropped.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.siteDataBlocked": {
+    "note": "Consent screen: the browser blocks localStorage, so agreeing can't be remembered.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.postedAt": {
+    "note": "Sighting card: tooltip (title) of the age, with the clock time it was posted.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "time": "a time of day, for example 10:05 AM"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.postedUntil": {
+    "note": "Sighting card, under the status: when it was posted and when the pin leaves the map. <posted> wraps the age (its tooltip is time.postedAt), <until> the clock time.",
+    "screen": "card",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {
+      "age": "the sighting's age, from time.* (for example 5 min ago)",
+      "time": "a time of day, for example 10:05 AM"
+    },
+    "tags": [
+      "posted",
+      "until"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.notLiveUpdated": {
+    "note": "Sightings list header when the live connection is down, with the last update's time.",
+    "screen": "map",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "time": "a time of day, for example 10:05 AM"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "distance.away": {
+    "note": "Report form, nearby sightings row: how far the sighting is.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "distance": "a distance, for example 120 m (distance.*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.locationOutside": {
+    "note": "Map notice: the person's position is outside the covered places, so the map doesn't move to it.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.selectedSightingGone": {
+    "note": "Map notice: the open card's sighting expired or was taken down while it was open. Not the alert one (alerts.sightingGone).",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteOwnPost": {
+    "note": "Sighting card, own sighting: voting is not offered.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.accountSettingUp": {
+    "note": "Sighting card and Settings: shown instead of the controls until the anonymous account is ready.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.placesFullHint": {
+    "note": "Settings and setup, Places: shown instead of the add button at the limit.",
+    "screen": "places",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "max": "the limit of named places, 25"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.copyFailed": {
+    "note": "Recovery key screen: copying the key failed.",
+    "screen": "account",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.keyNotStored": {
+    "note": "Recovery key screen: Done tapped before ticking that the key is stored.",
+    "screen": "account",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.consentScrollFirst": {
+    "note": "Consent screen: under I agree until the terms are read to the end.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
   }
 }

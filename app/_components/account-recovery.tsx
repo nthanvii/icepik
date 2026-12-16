@@ -37,13 +37,12 @@ import { CheckIcon } from "./icons";
 // A recovery key is kept in React state only, never in localStorage, cookies
 // or a URL, and is gone once its screen closes.
 
-export const CAPTCHA_FAILED =
-  "The security check couldn't load. Check your connection, then go back and try again.";
 
 // The Turnstile check for one form. A token works once: call used() after
 // sending it, and the widget makes a new one.
 export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<string | null>>) {
   const [token, setToken] = useState<string | null>(null);
+  const captchaMessage = useCaptchaMessage(setMessage);
   const [resetKey, setResetKey] = useState(0);
   const widget = captchaEnabled ? (
     <Captcha
@@ -51,9 +50,9 @@ export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<s
       onToken={(next) => {
         setToken(next);
         // The widget retries on its own after some errors.
-        if (next) setMessage((current) => (current === CAPTCHA_FAILED ? null : current));
+        if (next) captchaMessage.clear();
       }}
-      onError={() => setMessage(CAPTCHA_FAILED)}
+      onError={captchaMessage.show}
       resetKey={resetKey}
     />
   ) : null;
@@ -63,6 +62,26 @@ export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<s
     options: token ? { captchaToken: token } : undefined,
     used: () => {
       if (captchaEnabled) setResetKey((count) => count + 1);
+    },
+  };
+}
+
+// The CAPTCHA widget's "couldn't load" message, cleared once a token arrives
+// after all, unless another message has replaced it since. A form keeps its
+// message as text, so this remembers which text it showed rather than
+// reading what is on screen.
+export function useCaptchaMessage(setMessage: Dispatch<SetStateAction<string | null>>) {
+  const shown = useRef<string | null>(null);
+  return {
+    show: () => {
+      const text = t("error.captchaLoadFailed");
+      shown.current = text;
+      setMessage(text);
+    },
+    clear: () => {
+      const text = shown.current;
+      shown.current = null;
+      if (text !== null) setMessage((current) => (current === text ? null : current));
     },
   };
 }
@@ -132,7 +151,7 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
       ];
     } catch {
       setCopied(false);
-      setCopyStatus("This browser didn't let ICEPik copy it. Write the key down instead.");
+      setCopyStatus(t("error.copyFailed"));
     }
   }
 
@@ -202,7 +221,7 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
         </label>
         {nudge && !stored ? (
           <p id={errorId} className="form-error" role="alert">
-            Store your key first, then tick the box.
+            {t("error.keyNotStored")}
           </p>
         ) : null}
         <div className="form-actions">
@@ -263,7 +282,7 @@ export function ForgotPassword({
       ["username", code(checkUsername(username))],
       ["key", code(checkRecoveryKey(key, demo))],
       ["password", code(checkPassword(password))],
-      ["repeat", password === repeat ? null : "The passwords don't match."],
+      ["repeat", password === repeat ? null : t("error.passwordsDontMatch")],
     ];
     const problem = problems.find(([, text]) => text);
     if (problem) {
@@ -415,11 +434,11 @@ export function MakeRecoveryKey({
   async function make(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!loginId) return setMessage("Save your account with a username and password first.");
+    if (!loginId) return setMessage(t("error.recoveryKeyNeedsAccount"));
     if (!password) {
       setWrongPassword(true);
       focusInvalid(form);
-      return setMessage("Enter your password to make a recovery key.");
+      return setMessage(t("error.recoveryKeyPasswordMissing"));
     }
 
     setBusy(true);
