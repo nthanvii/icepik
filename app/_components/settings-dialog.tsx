@@ -15,7 +15,7 @@ import {
 } from "@/lib/accounts";
 import { disableAlerts, useAlertSettings } from "@/lib/alerts/client";
 import { databaseErrorCode } from "@/lib/errors";
-import { t as tCore, type MessageKey } from "@/lib/i18n/core";
+import { type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import {
   CUSTOM_PLACES_MAX,
@@ -108,17 +108,6 @@ export type SettingsProps = {
   startTab?: SettingsTab;
 };
 type Props = SettingsProps;
-
-// Home and Work in the current language. Read when shown (a getter), so
-// setup-screen.tsx, which still imports this, follows the language too.
-export const PLACE_LABEL: Record<PlaceName, string> = {
-  get home() {
-    return tCore("place.home");
-  },
-  get work() {
-    return tCore("place.work");
-  },
-};
 
 export function SettingsDialog(outerProps: Props) {
   const { t } = useT();

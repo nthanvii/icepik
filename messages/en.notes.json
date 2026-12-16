@@ -6334,5 +6334,2844 @@
     "tags": [],
     "labelOf": null,
     "refersTo": []
+  },
+  "setup.stepAccount": {
+    "note": "Name of the first setup step, in the “Step 1 of 4” line and the sidebar of tablets and desktop. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.stepLocation": {
+    "note": "Name of the second setup step, in the “Step 2 of 4” line and the sidebar. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.stepPlaces": {
+    "note": "Name of the third setup step, in the “Step 3 of 4” line and the sidebar. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.stepAlerts": {
+    "note": "Name of the fourth setup step, in the “Step 4 of 4” line and the sidebar. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.progress": {
+    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "n": "the step's number, 1 to 4",
+      "total": "how many steps there are, 3 or 4",
+      "name": "the step's name (setup.step*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.stepsAria": {
+    "note": "Accessible name of the list of steps in the sidebar (tablets and desktop). Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.stepDone": {
+    "note": "Hidden text read by screen readers after the name of a step that is finished, for example “Account (done)”. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.notConnectedPlaces": {
+    "note": "Heading of the Places step when ICEPik isn't connected to its database. It is followed by error.notConnected.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.notConnectedAlerts": {
+    "note": "Heading of the Alerts step when ICEPik isn't connected to its database. It is followed by error.notConnected.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.back": {
+    "note": "Button at the bottom of each setup step after the first. Goes to the step before. Left of the Next button.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.next": {
+    "note": "Button at the bottom of each setup step. Goes to the next step. Same button as setup.continueLogin and setup.continueSave, which replace it on the first step.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.accountHeading": {
+    "note": "Heading of the first setup step. A question.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.accountLoggedIn": {
+    "note": "First setup step, when this device already has a saved account. <user> wraps the username in bold; the username is never translated.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "username": "the account's username, typed by the person"
+    },
+    "tags": [
+      "user"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.accountNoNeed": {
+    "note": "First setup step, when this device has no saved account. Two sentences. “Settings” is the Settings menu.",
+    "screen": "setup",
+    "tier": 1,
+    "max": 160,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.accountLegend": {
+    "note": "Accessible name of the group of account choices on the first setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.anonymousLabel": {
+    "note": "Radio choice on the first setup step: keep the anonymous account of this device. Also named in setup.riskTitle.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.anonymousHint": {
+    "note": "Hint under the “Stay anonymous” choice.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.anonymousRisk1": {
+    "note": "Warning shown while “Stay anonymous” is chosen. “Clear this device” is the button in Settings.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "setup.anonymousRisk2": {
+    "note": "Warning shown while “Stay anonymous” is chosen.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.loginLabel": {
+    "note": "Radio choice on the first setup step: log in to an account saved before. Also named in setup.riskTitle.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.loginHint": {
+    "note": "Hint under the “Log in to an existing account” choice.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.loginRisk1": {
+    "note": "Warning shown while “Log in to an existing account” is chosen. “Clear this device” is the button in Settings.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "setup.loginRisk2": {
+    "note": "Warning shown while “Log in to an existing account” is chosen. Privacy text: keep every fact.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.loginRisk3": {
+    "note": "Warning shown while “Log in to an existing account” is chosen. “Log in” is the button that opens the log-in form. Cloudflare is a company name and stays as it is.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.loginButton"
+    ]
+  },
+  "setup.createLabel": {
+    "note": "Radio choice on the first setup step: save this device's account with a username and password. Also named in setup.riskTitle.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.createHint": {
+    "note": "Hint under the “Create an account” choice.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.createRisk1": {
+    "note": "Warning shown while “Create an account” is chosen.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.createRisk2": {
+    "note": "Warning shown while “Create an account” is chosen. Privacy text: keep every fact.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.createRisk3": {
+    "note": "Warning shown while “Create an account” is chosen.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.createRisk4": {
+    "note": "Warning shown while “Create an account” is chosen. Cloudflare is a company name and stays as it is.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.keepLabel": {
+    "note": "Radio choice on the first setup step when the device is logged in to a saved account. Also named in setup.riskTitle.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.keepHint": {
+    "note": "Hint under the “Keep using this account” choice.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.keepRisk1": {
+    "note": "Warning shown while “Keep using this account” is chosen. Privacy text: keep every fact.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.keepRisk2": {
+    "note": "Warning shown while “Keep using this account” is chosen. “Clear this device” is the button in Settings.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "setup.loginUnsavedRisk": {
+    "note": "Extra warning on the first setup step while “Log in to an existing account” is chosen and this device's account is anonymous.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.riskTitle": {
+    "note": "Heading of the warnings on the first setup step. {choice} is the label of the choice that is selected.",
+    "screen": "setup",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {
+      "choice": "the selected choice's label: setup.anonymousLabel, loginLabel, createLabel or keepLabel"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.continueLogin": {
+    "note": "Button of the first setup step while “Log in to an existing account” is chosen. It replaces Next and opens the log-in form. “Log in” is the button of that form.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.loginButton"
+    ]
+  },
+  "setup.continueSave": {
+    "note": "Button of the first setup step while “Create an account” is chosen. It replaces Next and opens the save-account form. “Save account” is the button of that form.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.saveAccountButton"
+    ]
+  },
+  "setup.locationHeading": {
+    "note": "Heading of the second setup step. A question.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationIntro": {
+    "note": "Second setup step, first paragraph.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 170,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationRiskTitle": {
+    "note": "Heading of the list of warnings about location on the second setup step.",
+    "screen": "setup",
+    "tier": 1,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationRisk1": {
+    "note": "Warning about location, second setup step.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationRisk2": {
+    "note": "Warning about location, second setup step. Privacy text: keep every fact, including “1 km” and “once”.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationRisk3": {
+    "note": "Warning about location, second setup step. CARTO is a company name and stays as it is.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationRisk4": {
+    "note": "Warning about location, second setup step. Apple and Google are company names and stay as they are.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationHintDemo": {
+    "note": "Hint above the location button in the demo, where the map doesn't move. “Steps aside” means the setup window hides for a moment.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationHint": {
+    "note": "Hint above the location button in the real app. “Steps aside” means the setup window hides for a moment.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 120,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.showWhereIAm": {
+    "note": "Button on the second setup step that asks the browser for the person's location.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.showMeAgain": {
+    "note": "Same button as setup.showWhereIAm, once location is on.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationAsking": {
+    "note": "Status line while the browser's own location question is open.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationFinding": {
+    "note": "Status line while the phone is working out where it is.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationOnDemo": {
+    "note": "Status line in the demo once location is on.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationOn": {
+    "note": "Status line once location is on.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.locationDeclined": {
+    "note": "Status line after the person chose “Not now”. Names the button setup.notNow.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "setup.notNow"
+    ]
+  },
+  "setup.notNow": {
+    "note": "Button of the second setup step in place of Next while location hasn't been answered. Declines location and goes on.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesHeading": {
+    "note": "Heading of the third setup step.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesIntro": {
+    "note": "Third setup step, first paragraph, in the real app.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 160,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesIntroDemo": {
+    "note": "Third setup step, first paragraph, in the demo (which has no alerts).",
+    "screen": "setup",
+    "tier": 2,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesNoteTitle": {
+    "note": "Heading of the note box on the third setup step.",
+    "screen": "setup",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesNote": {
+    "note": "Note box on the third setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesNoteDemo": {
+    "note": "Note box on the third setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeSaved": {
+    "note": "Second line of the Home and Work rows on the third setup step, once the place is saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeNotSet": {
+    "note": "Second line of the Home and Work rows on the third setup step, when no place is saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeMove": {
+    "note": "Button on the Home and Work rows when the place is saved. Lets the person choose it again on the map.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeSetOnMap": {
+    "note": "Button on the Home and Work rows when the place isn't saved yet. Lets the person choose it on the map.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeMoveAria": {
+    "note": "Accessible name of the Move button of a Home or Work row. Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": "setup.placeMove",
+    "refersTo": []
+  },
+  "setup.placeSetOnMapAria": {
+    "note": "Accessible name of the Set on map button of a Home or Work row. Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": "setup.placeSetOnMap",
+    "refersTo": []
+  },
+  "setup.placeRemove": {
+    "note": "Button on the Home and Work rows that removes the saved place from this device.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placeRemoveAria": {
+    "note": "Accessible name of the Remove button of a Home or Work row. Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": "setup.placeRemove",
+    "refersTo": []
+  },
+  "setup.placeRemoved": {
+    "note": "Status line, read by screen readers, after Home or Work was removed.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.customSaved": {
+    "note": "Second line of each other saved place (a school, a clinic…) on the third setup step.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.customDelete": {
+    "note": "Button on each other saved place on the third setup step. Deletes the place from this device.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.customDeleteAria": {
+    "note": "Accessible name of the Delete button of another saved place. Read by screen readers. Not shown.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": "setup.customDelete",
+    "refersTo": []
+  },
+  "setup.customDeleted": {
+    "note": "Status line, read by screen readers, after another saved place was deleted.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.addPlace": {
+    "note": "Button on the third setup step that lets the person choose one more place on the map.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 24,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesHint": {
+    "note": "Hint under the places list. “Steps aside” means the setup window hides while the person taps the map.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsHeading": {
+    "note": "Heading of the fourth setup step. A question.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsIntro": {
+    "note": "Fourth setup step, first paragraph.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 150,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneHeading": {
+    "note": "Heading of the last setup step.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAccount": {
+    "note": "Label in the summary list on the last setup step, above the account's state.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAccountSaved": {
+    "note": "Value of the account line in the summary: the account is saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "username": "the account's username, typed by the person"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAccountAnonymous": {
+    "note": "Value of the account line in the summary: the account isn't saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneLocation": {
+    "note": "Label in the summary list on the last setup step, above the location's state.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneLocationOn": {
+    "note": "Value of the location line in the summary. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneLocationOff": {
+    "note": "Value of the location line in the summary. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.donePlaces": {
+    "note": "Label in the summary list on the last setup step, above the number of saved places.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.donePlacesNone": {
+    "note": "Value of the saved places line in the summary when no place is saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.donePlacesCount.one": {
+    "note": "Value of the saved places line in the summary when one place is saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "the number of saved places: 1"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.donePlacesCount.other": {
+    "note": "Value of the saved places line in the summary when several places are saved.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "the number of saved places: 2 or more"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAlerts": {
+    "note": "Label in the summary list on the last setup step, above the alerts' state. Not shown in the demo.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAlertsOn": {
+    "note": "Value of the alerts line in the summary. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneAlertsOff": {
+    "note": "Value of the alerts line in the summary. One word.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneFooter": {
+    "note": "Last paragraph of the last setup step. “Settings” is the Settings menu.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneButton": {
+    "note": "Button of the last setup step. Closes the setup.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.termsHeading": {
+    "note": "Heading of the terms of use part of the terms and privacy notice.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacyHeading": {
+    "note": "Heading of the privacy part of the terms and privacy notice.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.sightings": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.ownEyes": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.noIdentifying": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.noHarm": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.keepSecrets": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.terms.notLegalAdvice": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.noName": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.recoveryKey": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.sightingsPublic": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.nobodySeesWho": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.location": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.blueDot": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.providers": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the buttons “Log in”, “Save account”, “Forgot password”, “Make a new recovery key” and “Delete my account”: use each one word for word as the button is translated (the quoted “Forgot password” is the button “Forgot password?” without its question mark).",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "settings.loginButton",
+      "settings.saveAccountButton",
+      "settings.recoveryMakeNew",
+      "settings.deleteEntryButton"
+    ]
+  },
+  "policy.privacy.noAnonymity": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.alertsOptional": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.alertsServer": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It names the “Alerts” screen: use its translated title.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "alerts.screenTitle"
+    ]
+  },
+  "policy.privacy.pushCompanies": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.lockedPhone": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the switch “Show place and distance in alerts”: use its translated label word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "alerts.detailsLabel"
+    ]
+  },
+  "policy.privacy.alertsLastOpened": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. Its bold lead-in is the heading of the “last opened” alert warning: use that heading's translation word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "alerts.lastHeading"
+    ]
+  },
+  "policy.privacy.alertsFarther": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.alertsEnd": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Clear this device”: use its translated label word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "policy.privacy.noTracking": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.deviceKeeps": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.profilePicture": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.deleteAccount": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. It quotes the button “Clear this device”: use its translated label word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "rights.kind.nonprofit": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: a nonprofit.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.kind.nonprofitChicago": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: a nonprofit in Chicago.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.kind.nonprofitNewYork": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: a nonprofit in New York.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.kind.nonprofitCalifornia": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: a nonprofit in California.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.kind.nonprofitDirectory": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: a directory run by a nonprofit.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.kind.usGovernment": {
+    "note": "Second part of the “who runs it” line of a resource, after the organisation's name and “ · ”: run by the U.S. government.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.lead": {
+    "note": "Opening paragraph of the Know Your Rights screen. Legal text: keep every fact.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 200,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.checked": {
+    "note": "Line at the bottom of every Know Your Rights topic. Keep the date and its meaning: it is when the resources were last checked.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 130,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.topicsLabel": {
+    "note": "Accessible name of the list (phones) or tab list (tablets and desktop) of Know Your Rights topics. Read by screen readers. Not shown.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.allTopics": {
+    "note": "Link at the top of a topic on phones. Goes back to the list of topics.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.warningTitle": {
+    "note": "Heading of the warning that heads every topic of the Know Your Rights screen.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.warningBody": {
+    "note": "Privacy warning that heads every topic of the Know Your Rights screen. Keep every fact.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 300,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opensNewTab": {
+    "note": "Hidden text read by screen readers after the name of a resource link, for example “Find someone detained by ICE (opens in a new tab)”. Not shown.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.moreSummary": {
+    "note": "Label of the button that opens more details about a resource. <sr> wraps hidden text read only by screen readers, which tells which resource the button is for. {title} is the resource's title.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "title": "the title of the resource, for example rights.locator.title"
+    },
+    "tags": [
+      "sr"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.privacyLead": {
+    "note": "Bold lead-in of the privacy line of every resource. The text of the line follows it; a space is added after this text.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.languagesLead": {
+    "note": "Bold lead-in of the line that says which languages a resource is offered in. The text of the line follows it; a space is added after this text.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.everyone.title": {
+    "note": "Name of a topic on the Know Your Rights screen: tab or list row, and the heading of the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.everyone.summary": {
+    "note": "Line under the topic's name in the list of topics on phones. Names what is in the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {
+      "redCardsName": "the name of the Red Cards programme of the Immigrant Legal Resource Center, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.everyone.intro": {
+    "note": "Paragraph under the topic's heading.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 160,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.title": {
+    "note": "Title of the resource run by National Immigrant Justice Center: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.summary": {
+    "note": "Summary of the resource run by National Immigrant Justice Center, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by National Immigrant Justice Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by National Immigrant Justice Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by National Immigrant Justice Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by National Immigrant Justice Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.find5": {
+    "note": "Line 5 of the list “What you'll find” about the resource run by National Immigrant Justice Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.languages": {
+    "note": "Which languages the resource run by National Immigrant Justice Center is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "guide": "the title of a guide on the site, kept as it is (in English)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.nijc.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by National Immigrant Justice Center, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "google": "the company name Google, kept as it is",
+      "linkedin": "the company name LinkedIn, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.title": {
+    "note": "Title of the resource run by Immigrant Legal Resource Center: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.summary": {
+    "note": "Summary of the resource run by Immigrant Legal Resource Center, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Immigrant Legal Resource Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Immigrant Legal Resource Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Immigrant Legal Resource Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "redCardsName": "the name of the Red Cards programme of the Immigrant Legal Resource Center, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Immigrant Legal Resource Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.find5": {
+    "note": "Line 5 of the list “What you'll find” about the resource run by Immigrant Legal Resource Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.languages": {
+    "note": "Which languages the resource run by Immigrant Legal Resource Center is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.redCards.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Immigrant Legal Resource Center, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "google": "the company name Google, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.title": {
+    "note": "Title of the resource run by Immigrant Defense Project: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.summary": {
+    "note": "Summary of the resource run by Immigrant Defense Project, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Immigrant Defense Project, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Immigrant Defense Project, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Immigrant Defense Project, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Immigrant Defense Project, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.find5": {
+    "note": "Line 5 of the list “What you'll find” about the resource run by Immigrant Defense Project, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.languages": {
+    "note": "Which languages the resource run by Immigrant Defense Project is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ruses.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Immigrant Defense Project, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.title": {
+    "note": "Title of the resource run by Immigration Advocates Network: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.summary": {
+    "note": "Summary of the resource run by Immigration Advocates Network, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Immigration Advocates Network, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Immigration Advocates Network, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Immigration Advocates Network, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Immigration Advocates Network, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.languages": {
+    "note": "Which languages the resource run by Immigration Advocates Network is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.directory.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Immigration Advocates Network, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.title": {
+    "note": "Title of the resource run by ICE: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.summary": {
+    "note": "Summary of the resource run by ICE, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by ICE, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by ICE, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by ICE, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by ICE, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. Phone numbers are inside <tel> or <tty> tags: keep each tag around its number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "phone": "a phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.languages": {
+    "note": "Which languages the resource run by ICE is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.locator.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by ICE, after the bold “Your information:”. Privacy and safety text: keep every fact. This site is run by DHS or ICE, and the line is shown in a warning colour. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.title": {
+    "note": "Title of the resource run by Justice Department: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.summary": {
+    "note": "Summary of the resource run by Justice Department, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "phone": "a phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.languages": {
+    "note": "Which languages the resource run by Justice Department is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.acis.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Justice Department, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "justice": "the U.S. Justice Department, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.legal.title": {
+    "note": "Name of a topic on the Know Your Rights screen: tab or list row, and the heading of the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.legal.summary": {
+    "note": "Line under the topic's name in the list of topics on phones. Names what is in the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.title": {
+    "note": "Title of the resource run by Justice Department: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.summary": {
+    "note": "Summary of the resource run by Justice Department, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.languages": {
+    "note": "Which languages the resource run by Justice Department is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.notario.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Justice Department, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.title": {
+    "note": "Title of the resource run by Justice Department: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.summary": {
+    "note": "Summary of the resource run by Justice Department, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Justice Department, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.languages": {
+    "note": "Which languages the resource run by Justice Department is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.roster.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Justice Department, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.report.title": {
+    "note": "Name of a topic on the Know Your Rights screen: tab or list row, and the heading of the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.report.summary": {
+    "note": "Line under the topic's name in the list of topics on phones. Names what is in the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.report.intro": {
+    "note": "Paragraph under the topic's heading.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 160,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.title": {
+    "note": "Title of the resource run by DHS Office for Civil Rights and Civil Liberties: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.summary": {
+    "note": "Summary of the resource run by DHS Office for Civil Rights and Civil Liberties, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by DHS Office for Civil Rights and Civil Liberties, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by DHS Office for Civil Rights and Civil Liberties, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by DHS Office for Civil Rights and Civil Liberties, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by DHS Office for Civil Rights and Civil Liberties, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.languages": {
+    "note": "Which languages the resource run by DHS Office for Civil Rights and Civil Liberties is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.crcl.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by DHS Office for Civil Rights and Civil Liberties, after the bold “Your information:”. Privacy and safety text: keep every fact. This site is run by DHS or ICE, and the line is shown in a warning colour. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.title": {
+    "note": "Title of the resource run by DHS Office of Inspector General: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.summary": {
+    "note": "Summary of the resource run by DHS Office of Inspector General, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by DHS Office of Inspector General, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. Phone numbers are inside <tel> or <tty> tags: keep each tag around its number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "phone": "a phone number, kept as it is; it is also the target of the link around it",
+      "tty": "a TTY phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel",
+      "tty"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by DHS Office of Inspector General, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by DHS Office of Inspector General, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.languages": {
+    "note": "Which languages the resource run by DHS Office of Inspector General is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.oig.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by DHS Office of Inspector General, after the bold “Your information:”. Privacy and safety text: keep every fact. This site is run by DHS or ICE, and the line is shown in a warning colour. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.title": {
+    "note": "Title of the resource run by ICE Office of Professional Responsibility: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.summary": {
+    "note": "Summary of the resource run by ICE Office of Professional Responsibility, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by ICE Office of Professional Responsibility, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. Phone numbers are inside <tel> or <tty> tags: keep each tag around its number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "vanity": "a phone number written with letters, kept as it is",
+      "phone": "a phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by ICE Office of Professional Responsibility, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by ICE Office of Professional Responsibility, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by ICE Office of Professional Responsibility, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.languages": {
+    "note": "Which languages the resource run by ICE Office of Professional Responsibility is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.opr.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by ICE Office of Professional Responsibility, after the bold “Your information:”. Privacy and safety text: keep every fact. This site is run by DHS or ICE, and the line is shown in a warning colour. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.situations.title": {
+    "note": "Name of a topic on the Know Your Rights screen: tab or list row, and the heading of the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.situations.summary": {
+    "note": "Line under the topic's name in the list of topics on phones. Names what is in the topic.",
+    "screen": "rights",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.title": {
+    "note": "Title of the resource run by Office of Immigrant Affairs · City of Philadelphia: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.summary": {
+    "note": "Summary of the resource run by Office of Immigrant Affairs · City of Philadelphia, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Office of Immigrant Affairs · City of Philadelphia, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Office of Immigrant Affairs · City of Philadelphia, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Office of Immigrant Affairs · City of Philadelphia, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Office of Immigrant Affairs · City of Philadelphia, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.find5": {
+    "note": "Line 5 of the list “What you'll find” about the resource run by Office of Immigrant Affairs · City of Philadelphia, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.languages": {
+    "note": "Which languages the resource run by Office of Immigrant Affairs · City of Philadelphia is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.phila.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Office of Immigrant Affairs · City of Philadelphia, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "googleAnalytics": "the product name Google Analytics, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.title": {
+    "note": "Title of the resource run by Native American Rights Fund: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.summary": {
+    "note": "Summary of the resource run by Native American Rights Fund, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Native American Rights Fund, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Native American Rights Fund, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Native American Rights Fund, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Native American Rights Fund, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. Phone numbers are inside <tel> or <tty> tags: keep each tag around its number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "phone": "a phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.languages": {
+    "note": "Which languages the resource run by Native American Rights Fund is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.narf.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Native American Rights Fund, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.title": {
+    "note": "Title of the resource run by American Immigration Lawyers Association: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.summary": {
+    "note": "Summary of the resource run by American Immigration Lawyers Association, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by American Immigration Lawyers Association, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by American Immigration Lawyers Association, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by American Immigration Lawyers Association, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by American Immigration Lawyers Association, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.languages": {
+    "note": "Which languages the resource run by American Immigration Lawyers Association is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.ailLawyer.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by American Immigration Lawyers Association, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "google": "the company name Google, kept as it is"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.title": {
+    "note": "Title of the resource run by Immigrant Defenders Law Center: the card's heading and the name of the link to its site. Describes what the site is for. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.summary": {
+    "note": "Summary of the resource run by Immigrant Defenders Law Center, under its title. Two sentences at most. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. The phone number is inside a <tel> tag: keep the tag around the number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.find1": {
+    "note": "Line 1 of the list “What you'll find” about the resource run by Immigrant Defenders Law Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.find2": {
+    "note": "Line 2 of the list “What you'll find” about the resource run by Immigrant Defenders Law Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.find3": {
+    "note": "Line 3 of the list “What you'll find” about the resource run by Immigrant Defenders Law Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.find4": {
+    "note": "Line 4 of the list “What you'll find” about the resource run by Immigrant Defenders Law Center, in the details that open under its card. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are. Phone numbers are inside <tel> or <tty> tags: keep each tag around its number.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "phone": "a phone number, kept as it is; it is also the target of the link around it"
+    },
+    "tags": [
+      "tel"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.languages": {
+    "note": "Which languages the resource run by Immigrant Defenders Law Center is offered in, after the bold “Languages:”. Language names are translated; keep the list complete and in this order. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "rights.immdef.privacy": {
+    "note": "What happens to a person's information on the site of the resource run by Immigrant Defenders Law Center, after the bold “Your information:”. Privacy and safety text: keep every fact. Describes an outside organisation's site as checked on 14 December 2026: keep every fact, and don't add or soften anything. Names of organisations, programmes and guides, and phone numbers, are placeholders or tags and stay as they are.",
+    "screen": "rights",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
   }
 }
