@@ -142,7 +142,7 @@ async function guard(page) {
   await page.route("**/api/reverse**", (route) =>
     route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({ label: "Market Street" }),
+      body: JSON.stringify({ street: "Market Street", block: null }),
     }),
   );
   // "On the map until 11:30 PM": the same text, so the same width, at any hour.

@@ -2185,5 +2185,2219 @@
     "tags": [],
     "labelOf": null,
     "refersTo": []
+  },
+  "category.patrol": {
+    "note": "Name of the sighting category “patrol”: a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.patrol.hint": {
+    "note": "Short description of the category “patrol”, under its name in the report form's choices (tablet and desktop; screen readers read it with the name). Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.kindNow.patrol": {
+    "note": "Phones only: under the report form's choices, the chosen category “patrol” in bold with its description after the colon. <b> wraps the name and the colon. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.fallbackTitle.patrol": {
+    "note": "Title of a sighting that has no location label (the poster left it empty), for the category “patrol”: the card's heading and the lists' first line. Keep it short; it is cut after two lines.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.vehicle": {
+    "note": "Name of the sighting category “vehicle”: a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.vehicle.hint": {
+    "note": "Short description of the category “vehicle”, under its name in the report form's choices (tablet and desktop; screen readers read it with the name). Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.kindNow.vehicle": {
+    "note": "Phones only: under the report form's choices, the chosen category “vehicle” in bold with its description after the colon. <b> wraps the name and the colon. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.fallbackTitle.vehicle": {
+    "note": "Title of a sighting that has no location label (the poster left it empty), for the category “vehicle”: the card's heading and the lists' first line. Keep it short; it is cut after two lines.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.checkpoint": {
+    "note": "Name of the sighting category “checkpoint”: a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.checkpoint.hint": {
+    "note": "Short description of the category “checkpoint”, under its name in the report form's choices (tablet and desktop; screen readers read it with the name). Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.kindNow.checkpoint": {
+    "note": "Phones only: under the report form's choices, the chosen category “checkpoint” in bold with its description after the colon. <b> wraps the name and the colon. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.fallbackTitle.checkpoint": {
+    "note": "Title of a sighting that has no location label (the poster left it empty), for the category “checkpoint”: the card's heading and the lists' first line. Keep it short; it is cut after two lines.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.raid": {
+    "note": "Name of the sighting category “raid”: a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.raid.hint": {
+    "note": "Short description of the category “raid”, under its name in the report form's choices (tablet and desktop; screen readers read it with the name). Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.kindNow.raid": {
+    "note": "Phones only: under the report form's choices, the chosen category “raid” in bold with its description after the colon. <b> wraps the name and the colon. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.fallbackTitle.raid": {
+    "note": "Title of a sighting that has no location label (the poster left it empty), for the category “raid”: the card's heading and the lists' first line. Keep it short; it is cut after two lines.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.misc": {
+    "note": "Name of the sighting category “other” (anything that is not one of the others): a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "category.misc.hint": {
+    "note": "Short description of the category “other”, under its name in the report form's choices (tablet and desktop; screen readers read it with the name). Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.kindNow.misc": {
+    "note": "Phones only: under the report form's choices, the chosen category “other” in bold with its description after the colon. <b> wraps the name and the colon. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.fallbackTitle.misc": {
+    "note": "Title of a sighting that has no location label (the poster left it empty), for the category “other”: the card's heading and the lists' first line. Keep it short; it is cut after two lines.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "status.verified": {
+    "note": "Status of a sighting (at least one person confirmed it): a badge on the card and the first word of a list row's second line. One line.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pin.title.verified": {
+    "note": "Accessible name of a sighting's marker on the map (read aloud, not shown), for a verified sighting: its title, then its status. {title} is the location the poster gave, or the fallback title.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "title": "the sighting's title: its location, or the category and the word sighting"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.verified.one": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “verified” (1). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.verified.other": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “verified” (2 or more). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "status.unverified": {
+    "note": "Status of a sighting (nobody has confirmed or disputed it yet): a badge on the card and the first word of a list row's second line. One line.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pin.title.unverified": {
+    "note": "Accessible name of a sighting's marker on the map (read aloud, not shown), for a unverified sighting: its title, then its status. {title} is the location the poster gave, or the fallback title.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "title": "the sighting's title: its location, or the category and the word sighting"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.unverified.one": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “unverified” (1). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.unverified.other": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “unverified” (2 or more). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "status.disputed": {
+    "note": "Status of a sighting (people have disputed it): a badge on the card and the first word of a list row's second line. One line.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pin.title.disputed": {
+    "note": "Accessible name of a sighting's marker on the map (read aloud, not shown), for a disputed sighting: its title, then its status. {title} is the location the poster gave, or the fallback title.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "title": "the sighting's title: its location, or the category and the word sighting"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.disputed.one": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “disputed” (1). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.status.disputed.other": {
+    "note": "Part of a map cluster's accessible name: how many sightings of status “disputed” (2 or more). Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.title.one": {
+    "note": "Accessible name of a map cluster (read aloud, not shown) when it holds 1 sighting. {parts} is a comma-separated list made of cluster.status.* texts.",
+    "screen": "map",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {
+      "count": "a number, already formatted",
+      "parts": "a comma-separated list, for example 2 verified, 1 disputed"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "cluster.title.other": {
+    "note": "Accessible name of a map cluster (read aloud, not shown): how many sightings are at this spot, then the count of each status. {parts} is a comma-separated list made of cluster.status.* texts.",
+    "screen": "map",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {
+      "count": "a number, already formatted",
+      "parts": "a comma-separated list, for example 2 verified, 1 disputed"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.agents.one": {
+    "note": "Part of a sighting's summary line (“Vehicle · 2 agents · 1 vehicle”): how many agents were seen (1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.agents.other": {
+    "note": "Part of a sighting's summary line (“Vehicle · 2 agents · 1 vehicle”): how many agents were seen (0 or more than 1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.vehicles.one": {
+    "note": "Part of a sighting's summary line: how many vehicles were seen (1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.vehicles.other": {
+    "note": "Part of a sighting's summary line: how many vehicles were seen (0 or more than 1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.confirmations.one": {
+    "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.confirmations.other": {
+    "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (0 or more than 1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.disputes.one": {
+    "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.disputes.other": {
+    "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (0 or more than 1).",
+    "screen": "card",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.votes": {
+    "note": "The card's vote line, next to the status badge: confirmations, then disputes, from sighting.confirmations.* and sighting.disputes.*. Put them in the order your language reads best.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "confirmations": "for example 2 confirmations",
+      "disputes": "for example 1 dispute"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.yourLocation": {
+    "note": "Accessible name of the blue dot that marks where the person is on the map. Not shown; read aloud.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.draftPin": {
+    "note": "Tooltip and accessible name of the draggable pin that marks the spot for a new sighting report.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.savedMarker": {
+    "note": "Accessible name of a saved place's diamond on the map (not shown; read aloud). {label} is Home, Work, or a name the person typed. “Saved on this device” means it is stored only on this phone.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "label": "Home, Work, or a name the person typed (up to 40 characters)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.searchedAria": {
+    "note": "Accessible name of the marker on a searched place (read aloud; the full name from the map data). The marker shows place.searched.",
+    "screen": "map",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {
+      "label": "the full place name from the search result, which can be long"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.searched": {
+    "note": "Label on the map next to a searched place, and in the report form when the pin was placed on a searched place. {name} is the short name of the place. One line, cut if too long.",
+    "screen": "map",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "name": "a short place name from the search result"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.fullAddress": {
+    "note": "Tooltip and accessible name of the small arrow button in a sighting card's heading that shows or hides the whole address when it is cut short. Icon button, no visible text.",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.closeLabel": {
+    "note": "Accessible name of the sighting card's close (X) button. Icon button, no visible text. Its tooltip is card.closeTitle.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.closeTitle": {
+    "note": "Tooltip of the sighting card's close (X) button. “Esc” is the Escape key on a keyboard; keep the key name as printed on keyboards in your language.",
+    "screen": "card",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.yourVoteConfirm": {
+    "note": "Line on a sighting card when the person has confirmed this sighting (“confirmed” means they said it is still there).",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.yourVoteDispute": {
+    "note": "Line on a sighting card when the person has disputed this sighting (“disputed” means they said it is not there).",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.voteQuestion": {
+    "note": "Question above the two vote buttons on a sighting card. “They” are the agents of the sighting.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.demoHint": {
+    "note": "Hint under the vote buttons in the demo only (a practice version of the app). Up to three lines. Use the same words as the status badges.",
+    "screen": "card",
+    "tier": 2,
+    "max": 140,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "status.verified",
+      "status.disputed"
+    ]
+  },
+  "card.locating": {
+    "note": "Text of the location button on a sighting card while the phone is finding the person's position. Replaces card.useLocation or card.tryAgain; one line.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.tryAgain": {
+    "note": "Button on a sighting card after the phone could not find the person's location. Tries to find it again.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.useLocation": {
+    "note": "Button on a sighting card. Tapping it asks the phone for the person's position, which ICEPik uses only to check they are within 1 km of the sighting. Up to two lines.",
+    "screen": "card",
+    "tier": 1,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.within1km": {
+    "note": "Hint under the card.useLocation button. Says who can vote and that the location is not kept. Must stay accurate: nothing about the position is stored. Up to three lines.",
+    "screen": "card",
+    "tier": 1,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.switchVote": {
+    "note": "Hint under the vote buttons once the person has voted: they can change their vote.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.confirming": {
+    "note": "Text of the confirm button while the vote is being sent.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.confirm": {
+    "note": "Vote button on a sighting card: the agents are still there. Half the card's width at 360 px, one line, about 15 characters fit.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.disputing": {
+    "note": "Text of the dispute button while the vote is being sent.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.dispute": {
+    "note": "Vote button on a sighting card: the agents are not there. Half the card's width at 360 px, one line, about 15 characters fit.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.deleteQuestion": {
+    "note": "Question on the card of the person's own sighting, shown after they tap card.deleteButton. Deleting removes the sighting from the map for all users.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.deleting": {
+    "note": "Text of the Delete button while the sighting is being deleted.",
+    "screen": "card",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.delete": {
+    "note": "Red button that confirms deleting the person's own sighting, next to card.cancel.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.cancel": {
+    "note": "Button that cancels deleting the person's own sighting. Next to card.delete.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.deleteButton": {
+    "note": "Button on the card of the person's own sighting. Tapping it asks card.deleteQuestion first.",
+    "screen": "card",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.blockOf": {
+    "note": "Suggested location for a new report, made from the map's street name: the hundred-block of the street, for example “1200 block of North Broad Street”. The person can edit it. Up to 120 characters in total.",
+    "screen": "report",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "block": "the house number rounded down to the hundred, for example 1200",
+      "street": "a street name from the map data"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.returnPin": {
+    "note": "Tooltip and accessible name of the small magnifier button in the report form that puts the pin back on the searched place. Icon button, no visible text.",
+    "screen": "report",
+    "tier": 2,
+    "max": 90,
+    "placeholders": {
+      "name": "a short place name from the search result"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.pinReturned": {
+    "note": "Said aloud to screen readers (not shown) after the magnifier button has moved the pin back to the searched place.",
+    "screen": "report",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.pinPlaced": {
+    "note": "Line at the top of the report form. Tells the person the location of the report is made less exact, to about 100 metres. Keep the no-break space inside “100 m” so it stays together. Up to three lines.",
+    "screen": "report",
+    "tier": 1,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.movePin": {
+    "note": "Text button at the right of the report form's first line: lets the person move the pin on the map. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.nearbyTitle": {
+    "note": "Heading of the list of existing sightings close to the new pin, in the report form.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.nearbyIntro": {
+    "note": "Sentence under report.nearbyTitle. Up to two lines.",
+    "screen": "report",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.meta": {
+    "note": "Second line of a sighting's row in a list: its status, how long ago it was posted and how far it is from the person. Put the parts in the order your language reads best. One line, cut if too long.",
+    "screen": "map",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "age": "for example 5 min ago (time.*)",
+      "distance": "for example 120 m away (distance.away)",
+      "status": "Verified, Unverified or Disputed (status.*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.metaMine": {
+    "note": "Same as sighting.meta, for a sighting the person posted themselves: it ends with “your post”. One line, cut if too long.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "age": "for example 5 min ago (time.*)",
+      "distance": "for example 120 m away (distance.away)",
+      "status": "Verified, Unverified or Disputed (status.*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.categoryLegend": {
+    "note": "Heading of the category choices in the report form (Patrol, Vehicle, Checkpoint, Raid, Other).",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.agents": {
+    "note": "Label of the number box for how many agents were seen. Half the form's width, one line. Here “agents” means immigration enforcement officers.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.vehicles": {
+    "note": "Label of the number box for how many vehicles were seen. Half the form's width, one line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.countPlaceholder": {
+    "note": "Grey hint inside the empty agents and vehicles number boxes. Leaving a box empty means the person is not sure of the number.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.location": {
+    "note": "Label of the text box where the person describes the place of the sighting.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.locationPlaceholder": {
+    "note": "Grey example inside the empty location box. Use two real street names that cross in a city your readers know, or keep these ones.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.locationHelp": {
+    "note": "Small help text under the location box. A privacy rule: reports never carry an exact address. Up to two lines.",
+    "screen": "report",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.details": {
+    "note": "Label of the optional box where the person can add a description of the sighting.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.detailsPlaceholder": {
+    "note": "Grey hint inside the empty details box.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.detailsHelp": {
+    "note": "Small help text under the details box, before the character counter. Warns that the text is shown to everyone at once and is not reviewed, and that it must not name people or give addresses. Up to three lines.",
+    "screen": "report",
+    "tier": 1,
+    "max": 85,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.charsNone": {
+    "note": "Said aloud to screen readers (not shown) when the details box is full.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.charsFew": {
+    "note": "Said aloud to screen readers (not shown) when the details box has 20 or fewer characters left.",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.addDetails": {
+    "note": "Button on phones that opens the optional details box. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.safetyTip": {
+    "note": "Safety tip above the report form's buttons. Advises waiting until they have left the area before posting. Up to four lines.",
+    "screen": "report",
+    "tier": 1,
+    "max": 130,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.cancel": {
+    "note": "Button that closes the report form without posting. Left of report.post.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.posting": {
+    "note": "Text of the Post button while the report is being sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.post": {
+    "note": "Main button that sends the report so it appears on the map for everyone. Right of report.cancel.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.title": {
+    "note": "Title of the browser tab on the map, when no dialog is open. The name of the app; keep it as it is.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.titleDemo": {
+    "note": "Title of the browser tab on the demo map (a practice version of the app), when no dialog is open.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.titleSettings": {
+    "note": "Title of the browser tab while Settings is open. Settings is the dialog with the person's account, places and choices.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "nav.settings"
+    ]
+  },
+  "page.titleSettingsDemo": {
+    "note": "Title of the browser tab while Settings is open in the demo.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "nav.settings"
+    ]
+  },
+  "page.titleRights": {
+    "note": "Title of the browser tab while the Know Your Rights page is open.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.titleRightsDemo": {
+    "note": "Title of the browser tab while the Know Your Rights page is open in the demo.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.titleSetup": {
+    "note": "Title of the browser tab while the first-run setup is open.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "page.titleSetupDemo": {
+    "note": "Title of the browser tab while the first-run setup is open in the demo.",
+    "screen": "meta",
+    "tier": 3,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "nav.skip": {
+    "note": "Link for keyboard users, the first stop when pressing Tab. Visible only while it has focus; it jumps past the menu to the map.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "nav.home": {
+    "note": "Tab in the tab bar (phones) and the side menu (tablets, desktop): goes back to just the map. Not the saved place Home (place.home). One line, about 10 characters fit at 360 px.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "nav.reports": {
+    "note": "Tab in the tab bar and the side menu: opens the list of sightings near the map. One line, about 10 characters fit at 360 px.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "nav.rights": {
+    "note": "Tab in the tab bar and the side menu: opens information and legal help for people facing immigration enforcement. One line; on a phone's tab bar about 16 characters fit.",
+    "screen": "map",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "nav.settings": {
+    "note": "Tab in the tab bar and the side menu, shown next to the person's picture: opens the menu to Settings (account, saved places, alerts, choices). One line, about 10 characters fit at 360 px.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.heading": {
+    "note": "Heading for screen readers only (not shown) at the top of the page, naming the map.",
+    "screen": "map",
+    "tier": 3,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.headingDemo": {
+    "note": "Heading for screen readers only (not shown) at the top of the demo page.",
+    "screen": "map",
+    "tier": 3,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.close": {
+    "note": "Tooltip and accessible name of the X button that closes a message shown at the top of the screen. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.locationAsk": {
+    "note": "Message shown while the browser is asking the person for permission to use their location. Must say that the location is not sent anywhere. Up to four lines.",
+    "screen": "map",
+    "tier": 1,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.myLocationLabel": {
+    "note": "Label drawn over the blue dot on the map during setup, for a few seconds, to show where the person is. One short line; keep it short, it sits on the map.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.discard": {
+    "note": "Question in the browser's own confirm box, asked when the person presses Escape while the report form has something typed in. OK discards the report, Cancel keeps it.",
+    "screen": "report",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.panel.settings": {
+    "note": "Accessible name of the round picture button beside the search box on phones, which opens the Settings menu. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.submit": {
+    "note": "Accessible name of the magnifier button inside the search box. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.placeholder": {
+    "note": "Grey hint inside the empty search box, and its accessible name. One line, about 28 characters fit at 360 px next to the buttons.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.searching": {
+    "note": "Small text inside the search box while a search is running.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.saveThis": {
+    "note": "Tooltip and accessible name of the star button in the search box, which saves the searched place on this device. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.clear": {
+    "note": "Tooltip and accessible name of the X button in the search box that empties it. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.noResults": {
+    "note": "Shown in the list under the search box when a search found nothing.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.statusSearching": {
+    "note": "Said aloud to screen readers (not shown) while a search is running.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.statusNone": {
+    "note": "Said aloud to screen readers (not shown) when a search found nothing.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.statusFound.one": {
+    "note": "Said aloud to screen readers (not shown) when a search found 1 place; the list follows the search box.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.statusFound.other": {
+    "note": "Said aloud to screen readers (not shown) when a search found several places; the list follows the search box.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.tabs.label": {
+    "note": "Accessible name of the pair of tabs (Nearby, Search) at the top of the Reports sheet on phones. Not shown.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.tabs.nearby": {
+    "note": "Tab in the Reports sheet on phones: shows the list of sightings near the map. Half the sheet's width, one line.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.tabs.search": {
+    "note": "Tab in the Reports sheet on phones: shows the search. Half the sheet's width, one line.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.search.paneTitle": {
+    "note": "Heading in the empty Search tab of the Reports sheet on phones, under a magnifier icon.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.nearby.title": {
+    "note": "Heading of the card listing sightings in the part of the map on screen.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.sightingCount.one": {
+    "note": "Count shown at the right of the Nearby reports and This area headings (1 sighting).",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.sightingCount.other": {
+    "note": "Count shown at the right of the Nearby reports and This area headings (0 or several sightings).",
+    "screen": "map",
+    "tier": 2,
+    "max": 17,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.loading": {
+    "note": "Shown in the Nearby reports card while the list is loading.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.emptyTitle": {
+    "note": "Bold line in the Nearby reports card when the map shows no sightings.",
+    "screen": "map",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.emptyText": {
+    "note": "Line under map.list.emptyTitle.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.retrying": {
+    "note": "Text of the retry link in the Nearby reports card while the list is loading again.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.retry": {
+    "note": "Link in the Nearby reports card after the list failed to load. Tries again.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.showAll.one": {
+    "note": "Link in the Nearby reports card when the part of the map on screen has none, but there is 1 elsewhere: moves the map to show it.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.list.showAll.other": {
+    "note": "Link in the Nearby reports card when the part of the map on screen has none, but there are several elsewhere: moves the map to show them all.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.title": {
+    "note": "Heading of the card listing the person's saved places (Home, Work, named places), stored only on this device.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.within": {
+    "note": "Small text at the right of the Your places heading: the sighting counts below are for 1 mile around each place.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.nearby.one": {
+    "note": "Second line of a saved place's row: 1 sighting within 1 mile.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.nearby.other": {
+    "note": "Second line of a saved place's row: several sightings within 1 mile.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.none": {
+    "note": "Second line of a saved place's row when no sighting is within 1 mile.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.places.more.one": {
+    "note": "Link under the Your places list, when more places are saved than the card lists: 1 more place. Opens the Places part of Settings. The words “Settings” must match nav.settings.",
+    "screen": "map",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "nav.settings"
+    ]
+  },
+  "map.places.more.other": {
+    "note": "Link under the Your places list, when more places are saved than the card lists: several more. Opens the Places part of Settings. The word “Settings” must match nav.settings.",
+    "screen": "map",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "nav.settings"
+    ]
+  },
+  "map.rights.title": {
+    "note": "Heading of the card that links to the Know Your Rights page, in the Reports panel. Not the tab (nav.rights).",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.rights.text": {
+    "note": "Line in the Know Your Rights card.",
+    "screen": "map",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.rights.view": {
+    "note": "Link in the Know Your Rights card that opens the page.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.area.title": {
+    "note": "Heading of the card that counts the sightings in the part of the map on screen, by status.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.area.stat": {
+    "note": "A line of the This area card: how many sightings have a status, with the count in bold. Put the parts in the order your language reads best.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number",
+      "status": "Verified, Unverified or Disputed (status.*)"
+    },
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.area.notLoaded": {
+    "note": "Said aloud to screen readers (not shown) in the This area card in place of a count that is not loaded yet; the count is drawn as a dash.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.group.title.one": {
+    "note": "Heading of the card listing the sightings at one spot on the map (1).",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.group.title.other": {
+    "note": "Heading of the card listing the sightings at one spot on the map (several).",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.group.close": {
+    "note": "Accessible name of the X button of the card listing the sightings at one spot. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.group.closeTitle": {
+    "note": "Tooltip of the X button of the card listing the sightings at one spot. “Esc” is the Escape key.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.naming.label": {
+    "note": "Label of the box where the person names a place they are saving on this device.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.naming.placeholder": {
+    "note": "Grey example inside the empty place-name box.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.naming.tip": {
+    "note": "Hint under the place-name box. A privacy promise: saved places stay on this phone and are never sent to ICEPik or anyone else. Must stay accurate.",
+    "screen": "map",
+    "tier": 1,
+    "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.naming.cancel": {
+    "note": "Button that closes the place-naming form without saving. Left of map.naming.save.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.naming.save": {
+    "note": "Button that saves the named place on this device.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.reportChecking": {
+    "note": "Message in the banner at the bottom while the app checks that a pin can go at the chosen spot.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.reportDrag": {
+    "note": "Message in the banner after a pin was put on the map for a new report.",
+    "screen": "map",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.reportTap": {
+    "note": "Message in the banner when the person starts a report: they tap the place on the map where they saw immigration agents. “ICE” is the agency's name; keep it.",
+    "screen": "map",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.custom": {
+    "note": "Message in the banner when the person is choosing a place to save. Must say the place is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 75,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.home": {
+    "note": "Message in the banner when the person is choosing where they live. Must say the place is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 75,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.work": {
+    "note": "Message in the banner when the person is choosing where they work. Must say the place is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 75,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.goesAtHome": {
+    "note": "Message in the banner when Home was started from a searched place, which is where it will go. “Home” is the saved place (place.home). Must say it is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 95,
+    "placeholders": {
+      "name": "a short place name from the search result"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.hint.goesAtWork": {
+    "note": "Message in the banner when Work was started from a searched place, which is where it will go. “Work” is the saved place (place.work). Must say it is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 95,
+    "placeholders": {
+      "name": "a short place name from the search result"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.keyboardHelp": {
+    "note": "Said aloud to screen readers (not shown) after the banner's message, while the map waits for a spot.",
+    "screen": "map",
+    "tier": 2,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.keyHintReport": {
+    "note": "Shown in the banner for keyboard users when the map has focus, while placing a report's pin.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.keyHintPlace": {
+    "note": "Shown in the banner for keyboard users when the map has focus, while choosing a place to save.",
+    "screen": "map",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.backToForm": {
+    "note": "Button in the banner, when the person moves a report's pin: goes back to the report form without moving it.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.cancel": {
+    "note": "Button in the banner that stops choosing a spot on the map.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.useSpot": {
+    "note": "Button in the banner that accepts the pin's spot for a new report and shows the report form.",
+    "screen": "map",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.save.home": {
+    "note": "Button in the banner that saves the chosen spot as the person's home, on this device only.",
+    "screen": "map",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "pick.save.work": {
+    "note": "Button in the banner that saves the chosen spot as the person's workplace, on this device only.",
+    "screen": "map",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "preview.moving": {
+    "note": "Message in the banner while the map moves to show the person's position during setup.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "preview.shown": {
+    "note": "Message in the banner after the map shows the person's position during setup. Must say the location is not sent anywhere.",
+    "screen": "map",
+    "tier": 1,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "preview.back": {
+    "note": "Button in the banner that returns to the first-run setup.",
+    "screen": "map",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.report.start": {
+    "note": "Main button at the bottom of the map: starts a new sighting report. One line.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.report.checking": {
+    "note": "Text of the main report button while the app checks the spot near a searched place. The part inside <sr> is only said aloud to screen readers (keep the leading space).",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [
+      "sr"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.controls.locate": {
+    "note": "Tooltip and accessible name of the map button that shows the person's position. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.controls.zoomIn": {
+    "note": "Tooltip and accessible name of the map's plus button. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.controls.zoomOut": {
+    "note": "Tooltip and accessible name of the map's minus button. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.searchedStatus.checking": {
+    "note": "Said aloud to screen readers (not shown) while a report started at a searched place is checking its spot.",
+    "screen": "map",
+    "tier": 2,
+    "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "map.searchedStatus.marked": {
+    "note": "Said aloud to screen readers (not shown) when a searched place is marked on the map.",
+    "screen": "map",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {
+      "name": "a short place name from the search result"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.modalTitle": {
+    "note": "Title of the dialog with the report form.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.close": {
+    "note": "Accessible name of the X button of the report dialog. Icon button, no visible text.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.closeTitle": {
+    "note": "Tooltip of the X button of the report dialog. “Esc” is the Escape key.",
+    "screen": "report",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.title": {
+    "note": "Title of the first-run setup dialog.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.close": {
+    "note": "Accessible name of the X button of the setup dialog. Icon button, no visible text.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.closeTitle": {
+    "note": "Tooltip of the X button of the setup dialog. “Esc” is the Escape key.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "modal.rights.title": {
+    "note": "Title of the Know Your Rights dialog. Not the tab (nav.rights).",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "modal.settings.title": {
+    "note": "Title of the Settings dialog.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "modal.close": {
+    "note": "Accessible name of the X button of the Settings and Know Your Rights dialogs. Icon button, no visible text.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "modal.closeTitle": {
+    "note": "Tooltip of the X button of the Settings and Know Your Rights dialogs. “Esc” is the Escape key.",
+    "screen": "map",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.new": {
+    "note": "Name of a place that is being named and is not saved yet: part of the accessible name of its diamond on the map (place.savedMarker). Not shown as text.",
+    "screen": "map",
+    "tier": 3,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.custom": {
+    "note": "Name for a saved place that the person gave no name, in the Your places list, on the map and in messages. Not Home or Work.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.savedHome": {
+    "note": "Message after the person saved their home. “Home” is the saved place (place.home). Must say it is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.savedWork": {
+    "note": "Message after the person saved their workplace. “Work” is the saved place (place.work). Must say it is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.savedCustom": {
+    "note": "Message after the person saved a named place. {name} is what they typed (up to 40 characters), or place.custom. Must say it is stored only on this phone.",
+    "screen": "map",
+    "tier": 1,
+    "max": 80,
+    "placeholders": {
+      "name": "a name the person typed (up to 40 characters), or place.custom"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.posted": {
+    "note": "Message after the person posted a report. Says the report is public on the map.",
+    "screen": "map",
+    "tier": 1,
+    "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.thanksConfirm": {
+    "note": "Message after the person confirmed a sighting.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.thanksDispute": {
+    "note": "Message after the person disputed a sighting.",
+    "screen": "map",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.deleted": {
+    "note": "Message after the person deleted their own sighting.",
+    "screen": "map",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.row": {
+    "note": "Last line of a sighting's row in a list: its status (coloured by <state>) and how long ago it was posted (<when>). Put the parts in the order your language reads best.",
+    "screen": "map",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "age": "for example 5 min ago (time.*)",
+      "status": "Verified, Unverified or Disputed (status.*)"
+    },
+    "tags": [
+      "state",
+      "when"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "sighting.rowMine": {
+    "note": "Same as sighting.row, for a sighting the person posted themselves: it ends with “your post”.",
+    "screen": "map",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {
+      "age": "for example 5 min ago (time.*)",
+      "status": "Verified, Unverified or Disputed (status.*)"
+    },
+    "tags": [
+      "state",
+      "when"
+    ],
+    "labelOf": null,
+    "refersTo": []
   }
 }

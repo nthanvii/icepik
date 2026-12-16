@@ -1,4 +1,10 @@
-import { STATUS_LABEL, sightingTitle, statusOf, type Sighting, type Status } from "@/lib/sightings";
+import { formatList } from "@/lib/i18n/format";
+import { t, tp } from "@/lib/i18n/core";
+import { sightingTitle, statusOf, type Sighting, type Status } from "@/lib/sightings";
+
+// Text that goes into marker markup as an attribute value.
+const attr = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const PIN_SHAPE = "M32 95C26 79 7 59 6 36a26 26 0 0 1 52 0c-1 23-20 43-26 59Z";
 
@@ -59,7 +65,8 @@ export const DRAFT_PIN_MARKUP = `<svg class="pin pin-draft" viewBox="0 0 64 100"
 // Where the person is: a round blue dot with a white ring, the usual "you are
 // here" mark. Round, so it can't pass for a pin, and a stronger blue than the
 // new-report pin.
-export const MY_LOCATION_MARKUP = `<span class="my-location" role="img" aria-label="Your location"></span>`;
+export const myLocationMarkup = () =>
+  `<span class="my-location" role="img" aria-label="${attr(t("map.yourLocation"))}"></span>`;
 
 export type SavedPlaceKind = "home" | "work" | "custom";
 
@@ -79,7 +86,7 @@ export function savedPlaceElement(kind: SavedPlaceKind, label: string, pending =
   const element = document.createElement("span");
   element.className = `saved-place saved-place-${kind}${pending ? " saved-place-new" : ""}`;
   element.setAttribute("role", "img");
-  element.setAttribute("aria-label", `${label}, saved on this device`);
+  element.setAttribute("aria-label", t("place.savedMarker", { label }));
   element.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SAVED_PLACE_GLYPH[kind]}</svg>`;
   return element;
 }
@@ -104,13 +111,13 @@ export function searchedPlaceElement(label: string) {
   element.className = "searched-label";
   // Screen readers get the full name; the label shows a short one.
   element.setAttribute("role", "img");
-  element.setAttribute("aria-label", `Searched place: ${label}`);
+  element.setAttribute("aria-label", t("place.searchedAria", { label }));
   element.innerHTML = MAGNIFIER;
 
   const name = document.createElement("span");
   name.className = "searched-name";
   name.setAttribute("aria-hidden", "true");
-  name.textContent = `Searched: ${shortPlaceName(label)}`;
+  name.textContent = t("place.searched", { name: shortPlaceName(label) });
   element.append(name);
   return element;
 }
@@ -128,7 +135,7 @@ export function clusterMarkup(members: Sighting[]) {
 // Marker titles are what screen readers announce (the SVGs are hidden from
 // them), so they include the status, not just the place.
 export function pinTitle(sighting: Sighting) {
-  return `${sightingTitle(sighting)}, ${STATUS_LABEL[statusOf(sighting)].toLowerCase()}`;
+  return t(`pin.title.${statusOf(sighting)}`, { title: sightingTitle(sighting) });
 }
 
 export function clusterTitle(members: Sighting[]) {
@@ -137,8 +144,8 @@ export function clusterTitle(members: Sighting[]) {
     count: members.filter((s) => statusOf(s) === status).length,
   }))
     .filter(({ count }) => count > 0)
-    .map(({ status, count }) => `${count} ${STATUS_LABEL[status].toLowerCase()}`);
-  return `${members.length} sightings here: ${counts.join(", ")}`;
+    .map(({ status, count }) => tp(`cluster.status.${status}`, count));
+  return tp("cluster.title", members.length, { parts: formatList(counts, "unit") });
 }
 
 export type Cluster = { members: Sighting[]; lat: number; lng: number };

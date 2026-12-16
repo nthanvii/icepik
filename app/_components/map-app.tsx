@@ -19,18 +19,19 @@ import {
   type PlaceName,
 } from "@/lib/device-storage";
 import { useAlertSettings } from "@/lib/alerts/client";
-import { alertCategory, alertText, formatMiles, METERS_PER_MILE } from "@/lib/alerts/strings";
+import { alertCategory, formatMiles, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import { t } from "@/lib/i18n/core";
+import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { readLayout, useLayout } from "@/lib/layout";
 import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
-  STATUS_LABEL,
   clockTime,
   sightingSummary,
   sightingTitle,
+  statusLabel,
   statusOf,
   timeAgo,
   type Sighting,
@@ -66,7 +67,7 @@ import {
 import { shortPlaceName } from "./map-pins";
 import { ReportForm } from "./report-form";
 import { RightsResources } from "./rights-resources";
-import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
+import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
@@ -179,26 +180,29 @@ type ReportSnapshot = {
 // work, or a new place to name).
 type Picking = "report" | PlaceName | "custom" | null;
 
-// Home or work from a search for a whole city or area: tap it instead.
-const largeAreaFor = (name: PlaceName) => t(name === "home" ? "error.largeAreaHome" : "error.largeAreaWork");
+// A message at the top of the screen: the key of its text and the values to
+// fill in, so it follows a change of language while it shows. A string is a
+// finished text from elsewhere (the demo's opening notice, other files' notices).
+type NoticeMessage = { key: MessageKey; values?: Values };
+type Notice = string | NoticeMessage;
+const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
+const noticeSignature = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
-const placesFull = () => t("error.placesFull", { max: CUSTOM_PLACES_MAX });
+// Home or work from a search for a whole city or area: tap it instead.
+const largeAreaFor = (name: PlaceName): MessageKey =>
+  name === "home" ? "error.largeAreaHome" : "error.largeAreaWork";
+
+const placesFull = () => msg("error.placesFull", { max: CUSTOM_PLACES_MAX });
 // Named places listed in the side panel; the rest are in Settings.
 const PANEL_PLACES = 3;
 
 const STATUSES: Status[] = ["verified", "unverified", "disputed"];
 
-// Shown while the browser asks for the person's location.
-const LOCATION_ASK =
-  "ICEPik asks for your location to show where you are and center the map. It stays on this device.";
 // How close the map flies in when the person's location first arrives: a city.
 const CITY_ZOOM = 13;
 // The setup's location step shows the person where they are: the label over
 // the blue dot, and how long the map shows it before the setup comes back.
-const MY_LOCATION_LABEL = "This is your location";
 const LOCATION_PREVIEW_MS = 6000;
-// Asked when Escape would close a report form with something entered.
-const DISCARD_REPORT = "Discard this report? What you entered won't be sent.";
 
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
@@ -253,10 +257,6 @@ function compactPadding(): Padding {
   return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
 }
 
-function sightingCount(count: number) {
-  return `${count} ${count === 1 ? "sighting" : "sightings"}`;
-}
-
 function inBounds(point: Point, bounds: Bounds) {
   return (
     point.lat >= bounds.south &&
@@ -267,6 +267,9 @@ function inBounds(point: Point, bounds: Bounds) {
 }
 
 export function MapApp() {
+  const { t, tp, tr } = useT();
+  const sightingCount = (count: number) => tp("map.sightingCount", count);
+  const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
   const [supabase] = useState<Client | null>(() =>
@@ -341,7 +344,7 @@ export function MapApp() {
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
   // Which notice is showing, where code needs to know: the demo's opening one.
   const [noticeKind, setNoticeKind] = useState<"demo-about" | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -359,11 +362,17 @@ export function MapApp() {
   const dialog = modal ?? (reportShown ? "report" : setupShown ? "setup" : null);
   // The tab's title names the dialog on screen, never a place or a sighting
   // (it shows in tabs and history).
-  const section = modal === "settings" ? "Settings" : modal === "rights" ? "Know Your Rights" : setupShown ? "Set up" : null;
+  const pageTitleKey: MessageKey =
+    modal === "settings"
+      ? demo ? "page.titleSettingsDemo" : "page.titleSettings"
+      : modal === "rights"
+        ? demo ? "page.titleRightsDemo" : "page.titleRights"
+        : setupShown
+          ? demo ? "page.titleSetupDemo" : "page.titleSetup"
+          : demo ? "page.titleDemo" : "page.title";
   useEffect(() => {
-    const base = demo ? "ICEPik demo" : "ICEPik";
-    document.title = section ? `${section} · ${base}` : base;
-  }, [section, demo]);
+    document.title = t(pageTitleKey);
+  }, [pageTitleKey, t]);
   // Why the setup's "Show where I am" couldn't show the dot on the map.
   const [setupLocationProblem, setSetupLocationProblem] = useState<"outside" | "demo" | null>(null);
   // "Show where I am" in the setup is waiting for the position.
@@ -435,21 +444,22 @@ export function MapApp() {
     if (keepNoticesRef.current || noticeKept.current) return;
     noticeTimer.current = window.setTimeout(() => {
       noticeNow.current = "";
-      setNotice("");
+      setNotice(null);
     }, NOTICE_MS);
   }, []);
   const showNotice = useCallback(
-    (message: string, kind: "demo-about" | null = null) => {
+    (message: Notice, kind: "demo-about" | null = null) => {
       noticeKept.current = false;
       setNoticeKind(kind);
       window.clearTimeout(noticeAgain.current);
-      if (noticeNow.current === message) {
+      const signature = noticeSignature(message);
+      if (noticeNow.current === signature) {
         // The same message again (a second pin refused in a row): screen
         // readers only announce a change, so it goes away for a moment first.
-        setNotice("");
+        setNotice(null);
         noticeAgain.current = window.setTimeout(() => setNotice(message), 150);
       } else setNotice(message);
-      noticeNow.current = message;
+      noticeNow.current = signature;
       startNoticeTimer();
     },
     [startNoticeTimer],
@@ -466,7 +476,7 @@ export function MapApp() {
     if (live) lostSaid.current = false;
     else if (lastSync && !lostSaid.current) {
       lostSaid.current = true;
-      showNotice(t("error.connectionLost"));
+      showNotice(msg("error.connectionLost"));
     }
   }, [live, lastSync, showNotice]);
 
@@ -526,7 +536,7 @@ export function MapApp() {
         const meters = distanceMeters(position.lat, position.lng, sighting.lat, sighting.lng);
         if (meters > distanceMiles * METERS_PER_MILE) return;
         showNotice(
-          alertText("inAppNotice", { category: alertCategory(sighting.category), distance: formatMiles(meters) }),
+          msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatMiles(meters) }),
         );
       }, 1500);
     };
@@ -545,7 +555,7 @@ export function MapApp() {
     window.clearTimeout(noticeAgain.current);
     const hadFocus = noticeBox.current?.contains(document.activeElement) ?? false;
     noticeNow.current = "";
-    setNotice("");
+    setNotice(null);
     if (hadFocus) {
       const back = focusBeforeNotice.current;
       window.requestAnimationFrame(() => focusFirst([back, "#main"]));
@@ -871,7 +881,7 @@ export function MapApp() {
     else if (reportShown) {
       // Something entered isn't thrown away by one key press. The form's
       // Cancel and Close buttons are clear choices, so they don't ask.
-      if (!reportTyped.current || window.confirm(DISCARD_REPORT)) cancelReport();
+      if (!reportTyped.current || window.confirm(translateNow("report.discard"))) cancelReport();
     }
     // A report starting at a searched place, still checking its spot.
     else if (lonelyCheck) cancelReport();
@@ -1072,7 +1082,7 @@ export function MapApp() {
     const opener = cardOpener.current;
     cardOpener.current = null;
     setSelectedId(null);
-    showNotice(t("error.selectedSightingGone"));
+    showNotice(msg("error.selectedSightingGone"));
     if (document.activeElement === document.body) {
       window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
     }
@@ -1194,7 +1204,7 @@ export function MapApp() {
       centerOnMeNext.current = false;
       centeredOnMe.current = true;
       if (covered) mapApi.current.centerOn(position, mapPadding(), 15);
-      else showNotice(t("error.locationOutside"));
+      else showNotice(msg("error.locationOutside"));
     } else if (!centeredOnMe.current) {
       // The first position: from the whole country, fly to the person's city.
       // Not in the demo, which stays on its sample sightings.
@@ -1250,8 +1260,8 @@ export function MapApp() {
     // The setup's Location step says why itself.
     if (me.status === "denied" || me.status === "unavailable") previewWanted.current = false;
     if (!centerOnMeNext.current) return;
-    if (me.status === "denied") showNotice(t("error.locationDenied"));
-    else if (me.status === "unavailable") showNotice(t("error.locationUnavailable"));
+    if (me.status === "denied") showNotice(msg("error.locationDenied"));
+    else if (me.status === "unavailable") showNotice(msg("error.locationUnavailable"));
     else return;
     centerOnMeNext.current = false;
   });
@@ -1265,10 +1275,10 @@ export function MapApp() {
       const covered = await loadServiceArea()
         .then((inArea) => inArea(position))
         .catch(() => true);
-      if (!covered) return showNotice(t("error.locationOutside"));
+      if (!covered) return showNotice(msg("error.locationOutside"));
       return mapApi.current?.centerOn(position, mapPadding(), 15);
     }
-    if (me.status === "denied") return showNotice(t("error.locationDenied"));
+    if (me.status === "denied") return showNotice(msg("error.locationDenied"));
     centerOnMeNext.current = true;
     // Asks first if the browser hasn't been allowed; the line says why.
     me.locate();
@@ -1368,7 +1378,7 @@ export function MapApp() {
   const openRequested = useEffectEvent((request: OpenRequest) => {
     if (sightings.some((s) => s.id === request.id)) return showSighting(request.id);
     void mapApi.current?.focusSpot(request, mapPadding(), DETAIL_ZOOM);
-    showNotice(alertText("sightingGone"));
+    showNotice(msg("alerts.sightingGone"));
   });
   const handledOpen = useRef<OpenRequest | null>(null);
   useEffect(() => {
@@ -1393,10 +1403,10 @@ export function MapApp() {
   }
 
   function startReport() {
-    if (!supabase) return showNotice(t("error.notConnected"));
+    if (!supabase) return showNotice(msg("error.notConnected"));
     if (!user) {
       setStarterHidden(false);
-      return showNotice(t("error.accountNotReady"));
+      return showNotice(msg("error.accountNotReady"));
     }
     // Tapped again while it checks the spot near a searched place: stop.
     if (checkingSpot) return cancelReport();
@@ -1458,7 +1468,7 @@ export function MapApp() {
     setCheckingSpot(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    showNotice(t(errorKey(SNAP_FAILED[result.reason])));
+    showNotice(msg(errorKey(SNAP_FAILED[result.reason])));
     return "refused";
   }
 
@@ -1472,7 +1482,7 @@ export function MapApp() {
       const outside = await loadServiceArea()
         .then((inArea) => !anySpotIn(place, inArea))
         .catch(() => false);
-      return showNotice(t(outside ? "error.outsideServiceArea" : "error.largeArea"));
+      return showNotice(msg(outside ? "error.outsideServiceArea" : "error.largeArea"));
     }
     // Dropped if, meanwhile, the search changed, a dialog opened or another
     // spot is being chosen.
@@ -1569,7 +1579,7 @@ export function MapApp() {
     setPicking(name);
     if (!shownSearch || name === "custom") return;
     // Home or work: a whole city or area is too vague, so tap it instead.
-    if (shownSearch.large) return showNotice(largeAreaFor(name));
+    if (shownSearch.large) return showNotice(msg(largeAreaFor(name)));
     // The pin waits at the searched place for "Save"; a tap moves it.
     setPlaceDraft({ lat: shownSearch.lat, lng: shownSearch.lng, label: shownSearch.label });
     void mapApi.current?.focusSpot(shownSearch, mapPadding(), DETAIL_ZOOM);
@@ -1583,7 +1593,9 @@ export function MapApp() {
       lat: Math.round(point.lat * 1e4) / 1e4,
       lng: Math.round(point.lng * 1e4) / 1e4,
     });
-    showNotice(saved ? `${PLACE_LABEL[name]} saved on this device.` : t("error.placeNotSaved"));
+    showNotice(
+      saved ? msg(name === "home" ? "place.savedHome" : "place.savedWork") : msg("error.placeNotSaved"),
+    );
     setPlaceDraft(null);
     setPicking(null);
   }
@@ -1612,9 +1624,10 @@ export function MapApp() {
     event.preventDefault();
     if (!naming) return;
     const { status, name } = addCustomPlace(naming.name, naming);
-    if (status === "saved") showNotice(`${name} saved on this device.`);
+    // A place saved without a name has none stored: it is called by its kind.
+    if (status === "saved") showNotice(msg("place.savedCustom", { name: name || t("place.custom") }));
     else if (status === "limit") showNotice(placesFull());
-    else showNotice(t("error.placeNotSaved"));
+    else showNotice(msg("error.placeNotSaved"));
     closeNaming();
   }
 
@@ -1660,43 +1673,44 @@ export function MapApp() {
       const spot = places[name];
       if (homeOrWorkDraft === name && placeDraft) {
         const { lat, lng } = placeDraft;
-        list.push({ lat, lng, key: `new-${name}`, kind: name, label: PLACE_LABEL[name], pending: true });
-      } else if (spot) list.push({ ...spot, key: name, kind: name, label: PLACE_LABEL[name] });
+        list.push({ lat, lng, key: `new-${name}`, kind: name, label: placeName(name), pending: true });
+      } else if (spot) list.push({ ...spot, key: name, kind: name, label: placeName(name) });
     }
     for (const spot of customPlaces) {
-      list.push({ lat: spot.lat, lng: spot.lng, key: spot.id, kind: "custom", label: spot.name });
+      list.push({ lat: spot.lat, lng: spot.lng, key: spot.id, kind: "custom", label: spot.name || t("place.custom") });
     }
     if (naming) {
-      list.push({ lat: naming.lat, lng: naming.lng, key: "new", kind: "custom", label: "New place", pending: true });
+      list.push({ lat: naming.lat, lng: naming.lng, key: "new", kind: "custom", label: t("place.new"), pending: true });
     }
     return list;
-  }, [places, customPlaces, naming, picking, placeDraft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeName only reads t
+  }, [places, customPlaces, naming, picking, placeDraft, t]);
 
   function posted(sighting: Sighting) {
     upsert(sighting);
     activity.addPost(sighting.id);
     endReport();
     selectSighting(sighting.id);
-    showNotice("Sighting posted. Everyone can see it now.");
+    showNotice(msg("notice.posted"));
   }
 
   function voted(sighting: Sighting, vote: VoteType) {
     upsert(sighting);
     activity.setVote(sighting.id, vote);
-    showNotice(vote === "confirm" ? "Thanks for confirming." : "Thanks. Your dispute was counted.");
+    showNotice(msg(vote === "confirm" ? "notice.thanksConfirm" : "notice.thanksDispute"));
   }
 
   function gone(id: string, code: ErrorCode) {
     remove(id);
     setSelectedId(null);
-    showNotice(t(errorKey(code)));
+    showNotice(msg(errorKey(code)));
   }
 
   function deleted(id: string) {
     remove(id);
     activity.removePost(id);
     setSelectedId(null);
-    showNotice("Sighting deleted.");
+    showNotice(msg("notice.deleted"));
   }
 
   async function searchPlaces(event: React.FormEvent) {
@@ -1824,12 +1838,12 @@ export function MapApp() {
   const placeRows: { key: string; kind: "home" | "work" | "custom"; label: string; spot: Point }[] = [];
   for (const name of ["home", "work"] as const) {
     const spot = places[name];
-    if (spot) placeRows.push({ key: name, kind: name, label: PLACE_LABEL[name], spot });
+    if (spot) placeRows.push({ key: name, kind: name, label: placeName(name), spot });
   }
   // A few named places here; the rest are in Settings, so the sightings
   // list keeps its room.
   for (const spot of customPlaces.slice(0, PANEL_PLACES)) {
-    placeRows.push({ key: spot.id, kind: "custom", label: spot.name, spot });
+    placeRows.push({ key: spot.id, kind: "custom", label: spot.name || t("place.custom"), spot });
   }
   const morePlaces = customPlaces.length - PANEL_PLACES;
 
@@ -1840,13 +1854,13 @@ export function MapApp() {
   if (!supabase) {
     listMessage = { title: t("error.listNotConnectedTitle"), text: t("error.notConnected") };
   } else if (loadState === "loading" || !bounds) {
-    listMessage = { title: "Loading sightings…" };
+    listMessage = { title: t("map.list.loading") };
   } else if (loadState === "error") {
     listMessage = { title: t("error.listLoadFailedTitle"), text: t("error.listLoadFailed"), retry: true };
   } else if (!nearby.length) {
     listMessage = {
-      title: "No sightings in this area",
-      text: "Try moving the map or searching another location.",
+      title: t("map.list.emptyTitle"),
+      text: t("map.list.emptyText"),
     };
   }
 
@@ -1874,10 +1888,15 @@ export function MapApp() {
 
   // On a first visit to /demo, the demo's opening notice and the reason for
   // the location prompt show together, so the prompt is never unexplained.
+  const noticeContent = notice
+    ? typeof notice === "string"
+      ? notice
+      : t(notice.key, notice.values)
+    : "";
   const noticeText =
     notice && noticeKind === "demo-about" && me.status === "asking"
-      ? `${DEMO_ABOUT} ${LOCATION_ASK}`
-      : notice || (me.status === "asking" && !setupShowing ? LOCATION_ASK : "");
+      ? `${DEMO_ABOUT} ${t("map.locationAsk")}`
+      : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
   return (
     <BackSteps value={registerBackStep}>
@@ -1893,7 +1912,7 @@ export function MapApp() {
           mainRef.current?.focus();
         }}
       >
-        Skip to main content
+        {t("nav.skip")}
       </a>
       {/* Notices sit on top of everything (desktop: top right; tablets and
           phones: top center), outside the map and the dialogs, so their
@@ -1931,8 +1950,8 @@ export function MapApp() {
             <button
               type="button"
               className="icon-button notice-close"
-              aria-label="Close message"
-              title="Close message"
+              aria-label={t("notice.close")}
+              title={t("notice.close")}
               onClick={dismissNotice}
             >
               <CloseIcon />
@@ -1954,7 +1973,7 @@ export function MapApp() {
           <span className="rail-icon">
             <PlaceIcon name="home" />
           </span>
-          Home
+          {t("nav.home")}
         </button>
 
         <button
@@ -1967,7 +1986,7 @@ export function MapApp() {
           <span className="rail-icon">
             <ReportsIcon />
           </span>
-          Reports
+          {t("nav.reports")}
         </button>
 
         <button
@@ -1979,7 +1998,7 @@ export function MapApp() {
           <span className="rail-icon">
             <DocumentIcon />
           </span>
-          Know Your Rights
+          {t("nav.rights")}
         </button>
 
         {/* The account's picture, in place of a gear: it opens the profile
@@ -1994,7 +2013,7 @@ export function MapApp() {
           <span className="rail-icon">
             <ProfileAvatar avatar={avatar.avatar} />
           </span>
-          Settings
+          {t("nav.settings")}
         </button>
       </nav>
 
@@ -2015,7 +2034,7 @@ export function MapApp() {
             setMapKeyboardFocus(false);
         }}
       >
-        <h1 className="visually-hidden">{demo ? "ICEPik demo map" : "ICEPik map"}</h1>
+        <h1 className="visually-hidden">{t(demo ? "map.headingDemo" : "map.heading")}</h1>
         <SightingsMap
           ref={mapApi}
           sightings={sightings}
@@ -2030,7 +2049,7 @@ export function MapApp() {
           onPlace={place}
           searchResult={searchResult}
           myPosition={me.position}
-          myPositionLabel={preview === "shown" ? MY_LOCATION_LABEL : null}
+          myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
           savedPlaces={mapPlaces}
           onViewChange={setBounds}
           // The pin check reads the very tiles the map draws with, so the
@@ -2047,7 +2066,7 @@ export function MapApp() {
           <button
             type="button"
             className="panel-settings"
-            aria-label="Settings"
+            aria-label={t("map.panel.settings")}
             aria-expanded={profileMenu !== null && profileMenu.classList.contains("panel-settings")}
             aria-controls={PROFILE_MENU_ID}
             onClick={(event) => toggleProfileMenu(event.currentTarget)}
@@ -2077,7 +2096,7 @@ export function MapApp() {
               <button
                 type="submit"
                 className="icon-button search-submit"
-                aria-label="Search"
+                aria-label={t("map.search.submit")}
                 tabIndex={-1}
               >
                 <SearchIcon />
@@ -2099,18 +2118,18 @@ export function MapApp() {
                   // the clear button: the place leaves the map too.
                   if (!event.target.value) endSearch();
                 }}
-                placeholder="Search an address or place"
-                aria-label="Search an address or place"
+                placeholder={t("map.search.placeholder")}
+                aria-label={t("map.search.placeholder")}
                 // Ctrl+K or Cmd+K comes here (onSearchShortcut).
                 aria-keyshortcuts="Control+K Meta+K"
               />
-              {searching ? <span className="search-status">Searching…</span> : null}
+              {searching ? <span className="search-status">{t("map.search.searching")}</span> : null}
               {searchResult && query === searchResult.label && !naming ? (
                 <button
                   type="button"
                   className="icon-button search-save"
-                  aria-label="Save this place"
-                  title="Save this place"
+                  aria-label={t("map.search.saveThis")}
+                  title={t("map.search.saveThis")}
                   onClick={nameSearchedPlace}
                 >
                   <PlaceIcon name="custom" />
@@ -2120,8 +2139,8 @@ export function MapApp() {
                 <button
                   type="button"
                   className="icon-button search-clear"
-                  aria-label="Clear search"
-                  title="Clear search"
+                  aria-label={t("map.search.clear")}
+                  title={t("map.search.clear")}
                   onClick={clearSearch}
                 >
                   <CloseIcon />
@@ -2133,7 +2152,7 @@ export function MapApp() {
                   {searchError ? (
                     <li className="search-empty">{t("error.searchUnavailable")}</li>
                   ) : noResults ? (
-                    <li className="search-empty">No places found.</li>
+                    <li className="search-empty">{t("map.search.noResults")}</li>
                   ) : (
                     results.map((item) => (
                       <li key={`${item.lat},${item.lon}`}>
@@ -2150,18 +2169,18 @@ export function MapApp() {
           {/* Tells screen readers what the search is doing. */}
           <p className="visually-hidden" role="status">
             {searching
-              ? "Searching…"
+              ? t("map.search.statusSearching")
               : searchError
                 ? t("error.searchUnavailable")
                 : results.length
-                  ? `${results.length} ${results.length === 1 ? "place" : "places"} found, listed after the search box.`
+                  ? tp("map.search.statusFound", results.length)
                   : noResults
-                    ? "No places found."
+                    ? t("map.search.statusNone")
                     : ""}
           </p>
 
           {/* Phones only: the Reports sheet shows the list or the search. */}
-          <div className="panel-tabs" role="group" aria-label="Reports">
+          <div className="panel-tabs" role="group" aria-label={t("map.tabs.label")}>
             <button
               type="button"
               aria-pressed={reportsTab === "nearby"}
@@ -2170,24 +2189,24 @@ export function MapApp() {
                 closeResults();
               }}
             >
-              Nearby
+              {t("map.tabs.nearby")}
             </button>
             <button type="button" aria-pressed={reportsTab === "search"} onClick={showSearchTab}>
-              Search
+              {t("map.tabs.search")}
             </button>
           </div>
           <div className="search-pane list-empty">
             <span className="list-empty-icon">
               <SearchIcon />
             </span>
-            <p className="list-empty-title">Search an address or place</p>
+            <p className="list-empty-title">{t("map.search.paneTitle")}</p>
           </div>
 
           <div id="panel-cards" className="panel-cards" inert={panelState === "closed"}>
             <section className="card nearby-card" aria-labelledby="nearby-title">
               <header className="card-head">
                 <h2 id="nearby-title" tabIndex={-1}>
-                  Nearby reports
+                  {t("map.nearby.title")}
                 </h2>
                 <span>
                   {!live && lastSync
@@ -2212,7 +2231,7 @@ export function MapApp() {
                         aria-disabled={retrying || undefined}
                         onClick={() => void retryLoad()}
                       >
-                        {retrying ? "Trying again…" : "Try again"}
+                        {retrying ? t("map.list.retrying") : t("map.list.retry")}
                       </button>
                     ) : null}
                     {bounds && !nearby.length && sightings.length ? (
@@ -2221,7 +2240,7 @@ export function MapApp() {
                         className="link-button"
                         onClick={() => showPoints(sightings)}
                       >
-                        Show all {sightingCount(sightings.length)}
+                        {tp("map.list.showAll", sightings.length)}
                         <ArrowIcon />
                       </button>
                     ) : null}
@@ -2244,8 +2263,8 @@ export function MapApp() {
             {placeRows.length ? (
               <section className="card" aria-labelledby="places-card-title">
                 <header className="card-head">
-                  <h2 id="places-card-title">Your places</h2>
-                  <span>within 1 mile</span>
+                  <h2 id="places-card-title">{t("map.places.title")}</h2>
+                  <span>{t("map.places.within")}</span>
                 </header>
                 {placeRows.map((row) => {
                   const near = nearPlace(row.spot).length;
@@ -2257,9 +2276,7 @@ export function MapApp() {
                       <span className="row-text">
                         <span className="row-address">{row.label}</span>
                         <span className="row-meta">
-                          {near
-                            ? `${near} ${near === 1 ? "sighting" : "sightings"} nearby`
-                            : "No sightings nearby"}
+                          {near ? tp("map.places.nearby", near) : t("map.places.none")}
                         </span>
                       </span>
                       <ChevronIcon direction="right" />
@@ -2268,7 +2285,7 @@ export function MapApp() {
                 })}
                 {morePlaces > 0 ? (
                   <button type="button" className="link-button places-more" onClick={(event) => openSettingsAt("places", event.currentTarget)}>
-                    {morePlaces} more saved {morePlaces === 1 ? "place" : "places"} in Settings
+                    {tp("map.places.more", morePlaces)}
                     <ArrowIcon />
                   </button>
                 ) : null}
@@ -2280,10 +2297,10 @@ export function MapApp() {
                 <ShieldIcon />
               </span>
               <div>
-                <h2 id="rights-card-title">Know Your Rights</h2>
-                <p>Find trusted information and legal support.</p>
+                <h2 id="rights-card-title">{t("map.rights.title")}</h2>
+                <p>{t("map.rights.text")}</p>
                 <button type="button" className="link-button" onClick={() => openModal("rights")}>
-                  View resources
+                  {t("map.rights.view")}
                   <ArrowIcon />
                 </button>
               </div>
@@ -2291,7 +2308,7 @@ export function MapApp() {
 
             <section className="card" aria-labelledby="area-title">
               <header className="card-head">
-                <h2 id="area-title">This area</h2>
+                <h2 id="area-title">{t("map.area.title")}</h2>
                 <span>{listReady ? sightingCount(nearby.length) : ""}</span>
               </header>
               <ul className="area-stats">
@@ -2299,14 +2316,16 @@ export function MapApp() {
                   <li key={status}>
                     <span className={`stat-dot status-text-${status}`} />
                     {listReady ? (
-                      <strong>{counts[status]}</strong>
+                      tr("map.area.stat", { count: counts[status], status: statusLabel(status) }, { b: (chunks) => <strong>{chunks}</strong> })
                     ) : (
-                      <strong>
-                        <span aria-hidden="true">–</span>
-                        <span className="visually-hidden">not loaded</span>
-                      </strong>
-                    )}{" "}
-                    {STATUS_LABEL[status]}
+                      <>
+                        <strong>
+                          <span aria-hidden="true">–</span>
+                          <span className="visually-hidden">{t("map.area.notLoaded")}</span>
+                        </strong>{" "}
+                        {statusLabel(status)}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -2331,13 +2350,13 @@ export function MapApp() {
           <section className="detail-card" aria-labelledby="group-title">
             <header className="detail-head">
               <PinIcon />
-              <h2 id="group-title">{group.length} sightings here</h2>
+              <h2 id="group-title">{tp("map.group.title", group.length)}</h2>
               <button
                 type="button"
                 className="icon-button"
                 onClick={() => closeCard(() => setGroupIds(null))}
-                aria-label="Close"
-                title="Close (Esc)"
+                aria-label={t("map.group.close")}
+                title={t("map.group.closeTitle")}
                 aria-keyshortcuts="Escape"
               >
                 <CloseIcon />
@@ -2361,11 +2380,11 @@ export function MapApp() {
         {naming ? (
           <form className="pick-banner place-form" onSubmit={saveNamedPlace}>
             <label className="place-form-field">
-              Name this place
+              {t("map.naming.label")}
               <input
                 value={naming.name}
                 maxLength={PLACE_NAME_MAX}
-                placeholder="For example: Mom's house"
+                placeholder={t("map.naming.placeholder")}
                 autoComplete="off"
                 enterKeyHint="done"
                 // Never sent to a browser's online spellcheck: the hint
@@ -2378,13 +2397,13 @@ export function MapApp() {
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />
             </label>
-            <p className="place-form-tip">Saved on this device only, never sent anywhere.</p>
+            <p className="place-form-tip">{t("map.naming.tip")}</p>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={closeNaming}>
-                Cancel
+                {t("map.naming.cancel")}
               </button>
               <button type="submit" className="primary-button">
-                Save place
+                {t("map.naming.save")}
               </button>
             </div>
           </form>
@@ -2394,31 +2413,27 @@ export function MapApp() {
             <p id="pick-help" role="status">
               {picking === "report"
                 ? checkingSpot
-                  ? "Checking the spot…"
+                  ? t("pick.hint.reportChecking")
                   : draft
-                    ? "Drag the pin, or tap somewhere else to move it."
-                    : "Tap the map where you saw ICE."
+                    ? t("pick.hint.reportDrag")
+                    : t("pick.hint.reportTap")
                 : picking === "custom"
-                  ? "Tap the place you want to save. It's saved on this device only."
+                  ? t("pick.hint.custom")
                   : placeDraft
-                    ? `${PLACE_LABEL[picking]} goes at ${shortPlaceName(placeDraft.label)}. Tap the map to move it. It's saved on this device only.`
-                    : `Tap your ${picking === "home" ? "home" : "workplace"} on the map. It's saved on this device only.`}
-              <span className="visually-hidden">
-                {" "}
-                With a keyboard, move the map with the arrow keys, then press Enter on the map to
-                choose its center.
-              </span>
+                    ? t(picking === "home" ? "pick.hint.goesAtHome" : "pick.hint.goesAtWork", {
+                        name: shortPlaceName(placeDraft.label),
+                      })
+                    : t(picking === "home" ? "pick.hint.home" : "pick.hint.work")}
+              <span className="visually-hidden"> {t("pick.keyboardHelp")}</span>
             </p>
             {mapKeyboardFocus ? (
               <p className="pick-key-hint" aria-hidden="true">
-                {picking === "report"
-                  ? "Press Enter to put the pin at the center of the map."
-                  : "Press Enter to choose the center of the map."}
+                {picking === "report" ? t("pick.keyHintReport") : t("pick.keyHintPlace")}
               </p>
             ) : null}
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={leavePicking}>
-                {picking === "report" && reportFormOpen ? "Back to the form" : "Cancel"}
+                {picking === "report" && reportFormOpen ? t("pick.backToForm") : t("pick.cancel")}
               </button>
               {picking === "report" && draft ? (
                 <button
@@ -2430,7 +2445,7 @@ export function MapApp() {
                     setReportFormOpen(true);
                   }}
                 >
-                  Use this spot
+                  {t("pick.useSpot")}
                 </button>
               ) : null}
               {(picking === "home" || picking === "work") && placeDraft ? (
@@ -2439,7 +2454,7 @@ export function MapApp() {
                   className="primary-button"
                   onClick={() => saveHomeOrWork(picking, placeDraft)}
                 >
-                  Save {picking === "home" ? "home" : "workplace"}
+                  {t(picking === "home" ? "pick.save.home" : "pick.save.work")}
                 </button>
               ) : null}
             </div>
@@ -2459,13 +2474,11 @@ export function MapApp() {
             }}
           >
             <p role="status">
-              {preview === "moving"
-                ? "Showing where you are…"
-                : "The blue dot is where you are. Your location stays on this device."}
+              {preview === "moving" ? t("preview.moving") : t("preview.shown")}
             </p>
             <div className="form-actions">
               <button type="button" className="primary-button" onClick={endPreview}>
-                Back to setup
+                {t("preview.back")}
               </button>
             </div>
           </div>
@@ -2480,13 +2493,9 @@ export function MapApp() {
             <PlusIcon />
             {/* Starting at a searched place: the spot near it is being checked
                 (Escape stops it). */}
-            {checkingSpot ? (
-              <>
-                Checking the spot…<span className="visually-hidden"> Press again to stop.</span>
-              </>
-            ) : (
-              "Submit a report"
-            )}
+            {checkingSpot
+              ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
+              : t("map.report.start")}
           </button>
         )}
 
@@ -2500,8 +2509,8 @@ export function MapApp() {
           <button
             type="button"
             className="map-control"
-            aria-label="Show where I am"
-            title="Show where I am"
+            aria-label={t("map.controls.locate")}
+            title={t("map.controls.locate")}
             aria-busy={me.status === "asking" || me.status === "finding"}
             onClick={centerOnMe}
           >
@@ -2511,8 +2520,8 @@ export function MapApp() {
             <button
               type="button"
               className="map-control"
-              aria-label="Zoom in"
-              title="Zoom in"
+              aria-label={t("map.controls.zoomIn")}
+              title={t("map.controls.zoomIn")}
               onClick={() => mapApi.current?.zoomIn()}
             >
               <PlusIcon />
@@ -2520,8 +2529,8 @@ export function MapApp() {
             <button
               type="button"
               className="map-control"
-              aria-label="Zoom out"
-              title="Zoom out"
+              aria-label={t("map.controls.zoomOut")}
+              title={t("map.controls.zoomOut")}
               onClick={() => mapApi.current?.zoomOut()}
             >
               <MinusIcon />
@@ -2533,9 +2542,9 @@ export function MapApp() {
             report starting there is checking its spot. */}
         <p className="visually-hidden" role="status">
           {searchResult && checkingSpot && !picking
-            ? "Checking the spot near the searched place…"
+            ? t("map.searchedStatus.checking")
             : searchResult
-              ? `Searched place marked on the map: ${shortPlaceName(searchResult.label)}. Clear the search to remove it.`
+              ? t("map.searchedStatus.marked", { name: shortPlaceName(searchResult.label) })
               : ""}
         </p>
       </main>
@@ -2550,8 +2559,8 @@ export function MapApp() {
             tabIndex={-1}
           >
             <header className="modal-head">
-              <h2 id="report-title">Report a sighting</h2>
-              <button type="button" className="icon-button" onClick={cancelReport} aria-label="Close" title="Close (Esc)" aria-keyshortcuts="Escape">
+              <h2 id="report-title">{t("report.modalTitle")}</h2>
+              <button type="button" className="icon-button" onClick={cancelReport} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2598,8 +2607,8 @@ export function MapApp() {
             tabIndex={-1}
           >
             <header className="modal-head">
-              <h2 id="setup-title">Set up ICEPik</h2>
-              <button type="button" className="icon-button" onClick={closeSetup} aria-label="Close setup" title="Close setup (Esc)" aria-keyshortcuts="Escape">
+              <h2 id="setup-title">{t("setup.title")}</h2>
+              <button type="button" className="icon-button" onClick={closeSetup} aria-label={t("setup.close")} title={t("setup.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2646,13 +2655,13 @@ export function MapApp() {
             onClick={(event) => event.stopPropagation()}
           >
             <header className="modal-head">
-              <h2 id="modal-title">{modal === "rights" ? "Know Your Rights" : "Settings"}</h2>
+              <h2 id="modal-title">{t(modal === "rights" ? "modal.rights.title" : "modal.settings.title")}</h2>
               <button
                 type="button"
                 className="icon-button"
                 onClick={closeModal}
-                aria-label="Close"
-                title="Close (Esc)"
+                aria-label={t("modal.close")}
+                title={t("modal.closeTitle")}
                 aria-keyshortcuts="Escape"
               >
                 <CloseIcon />
@@ -2720,6 +2729,7 @@ function SightingRow({
   pressed: boolean;
   onClick: () => void;
 }) {
+  const { tr } = useT();
   const status = statusOf(sighting);
   return (
     <button type="button" className="report-row" aria-pressed={pressed} onClick={onClick}>
@@ -2730,10 +2740,14 @@ function SightingRow({
         <span className="row-address">{sightingTitle(sighting)}</span>
         <span className="row-title">{sightingSummary(sighting)}</span>
         <span className="row-meta">
-          <span className={`status-text-${status}`}>{STATUS_LABEL[status]}</span>
-          {" · "}
-          <time dateTime={sighting.created_at}>{timeAgo(sighting.created_at, now)}</time>
-          {mine ? " · your post" : ""}
+          {tr(
+            mine ? "sighting.rowMine" : "sighting.row",
+            { status: statusLabel(status), age: timeAgo(sighting.created_at, now) },
+            {
+              state: (chunks) => <span className={`status-text-${status}`}>{chunks}</span>,
+              when: (chunks) => <time dateTime={sighting.created_at}>{chunks}</time>,
+            },
+          )}
         </span>
       </span>
     </button>

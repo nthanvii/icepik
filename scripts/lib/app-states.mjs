@@ -1,0 +1,664 @@
+// The screen states of ICEPik, and how to reach each one, shared by
+// scripts/a11y-audit.mjs and scripts/i18n/leftovers.mjs. Moved out of
+// a11y-audit.mjs as it was: the same states, steps and stand-ins.
+//
+// Needs the app on --url (default http://127.0.0.1:3000), built and started
+// against the stand-in database (scripts/mock-supabase.mjs on port 54321).
+// Map tiles are blocked and the place search and reverse lookup are stubbed
+// (see guard), so nothing here reaches CARTO or Nominatim.
+import { randomBytes } from "node:crypto";
+import { blockCarto } from "../stand-in-tile.mjs";
+import { pseudo } from "../i18n/pseudo.mjs";
+
+function option(name, fallback) {
+  const at = process.argv.indexOf(`--${name}`);
+  return at > -1 ? process.argv[at + 1] : fallback;
+}
+
+export const url = option("url", "http://127.0.0.1:3000");
+
+// Some steps find a control by its words. Once a text is a message (and in
+// the fake language en-XA, scripts/i18n/leftovers.mjs), the words are not the
+// English ones, so a control is found by either: the English text or its en-XA
+// form. Under English alone this finds exactly what the plain text did.
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const eitherSource = (english, whole) => {
+  const body = `${escapeRegExp(english)}|${escapeRegExp(pseudo(english))}`;
+  return whole ? `^\\s*(?:${body})\\s*$` : `(?:${body})`;
+};
+// For getByRole's name and filter({ hasText }): a substring, or the whole text.
+const either = (english, whole = false) => new RegExp(eitherSource(english, whole));
+
+
+export const STATES = [
+  "consent",
+  "home",
+  "map-only",
+  "alert",
+  "reports-nearby",
+  "reports-selected",
+  "reports-search",
+  "search-results",
+  "pick",
+  "name",
+  "report-form",
+  "report-nearby",
+  "report-error",
+  "settings",
+  "settings-places",
+  "settings-alerts",
+  "settings-general",
+  "settings-privacy",
+  "profile",
+  "policy",
+  "clear",
+  "delete",
+  "login",
+  "login-error",
+  "save",
+  "save-error",
+  "rights",
+  "rights-details",
+  "rights-report",
+  "starter",
+  // The setup's Account step on a device with no saved account: before the
+  // recovery states, which save one.
+  "setup-account",
+  "setup-create",
+  // Account recovery: these save accounts on the stand-in, so they come last.
+  "forgot",
+  "forgot-error",
+  "forgot-demo",
+  "key",
+  "settings-saved",
+  "profile-saved",
+  "profile-emoji",
+  "newkey",
+  "newkey-error",
+  "key-error",
+  "nokey",
+  // Alerts: they need the app built with a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY
+  // (see the top). The "on" states come last: they turn alerts on.
+  "alerts",
+  "alerts-refused",
+  "alerts-ios",
+  "alerts-blocked",
+  "alerts-unsupported",
+  "alerts-on",
+  "alerts-last",
+  // The rest of the setup (setup-screen.tsx), opened from Settings. Last: by
+  // then an account is saved (setup-saved: "Keep using this account") and
+  // alerts are on, so the Alerts step shows the test alert; setup-preview
+  // allows location for the rest of the run.
+  "setup-saved",
+  "setup-location",
+  "setup-places",
+  "setup-alerts",
+  "setup-done",
+  "setup-preview",
+];
+
+// --- Driving the app (as in scripts/capture-layout.mjs) --------------------
+
+const SEARCH_RESULTS = [
+  { display_name: "City Hall, Philadelphia, Pennsylvania", lat: "39.9524", lon: "-75.1636" },
+  {
+    display_name: "Rittenhouse Square, Philadelphia, Pennsylvania",
+    lat: "39.9496",
+    lon: "-75.1718",
+  },
+];
+
+export async function guard(page) {
+  // Nothing reaches CARTO; the pin-spot check gets a stand-in tile
+  // (scripts/stand-in-tile.mjs), so the report form can be checked.
+  await blockCarto(page);
+  await page.route("**/api/search**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(SEARCH_RESULTS) }),
+  );
+  await page.route("**/api/reverse**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }),
+  );
+}
+
+export async function settle(page) {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => {}));
+    await Promise.race([Promise.all(running), new Promise((r) => setTimeout(r, 3000))]);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+  await page.waitForTimeout(300);
+}
+
+export async function passConsent(page) {
+  await page.waitForSelector(".consent-text");
+  await page.waitForFunction(
+    () => {
+      const box = document.querySelector(".consent-text");
+      box.scrollTop = 0;
+      box.scrollTop = box.scrollHeight;
+      return document.querySelector(".consent-agree")?.getAttribute("aria-disabled") === "false";
+    },
+    null,
+    { polling: 250 },
+  );
+  await page.click(".consent-agree");
+}
+
+export async function openApp(page) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForFunction(() => !document.querySelector(".starter"));
+  await settle(page);
+}
+
+const visible = (page, selector) =>
+  page.evaluate((s) => {
+    const el = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length);
+    return Boolean(el && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none");
+  }, selector);
+
+async function openProfileMenu(page) {
+  const button = (await visible(page, ".rail-settings")) ? ".rail-settings" : ".panel-settings";
+  await page.click(button);
+  await page.waitForSelector("#profile-menu");
+}
+
+// Settings, at one of its tabs, from the profile menu (one entry per tab).
+async function openSettings(page, tab = "account") {
+  await openProfileMenu(page);
+  await page.click(`#profile-menu [data-tab="${tab}"]`);
+  await page.waitForSelector(".modal .settings");
+}
+
+async function mapPoint(page) {
+  return page.evaluate(() => {
+    const map = document.querySelector(".map").getBoundingClientRect();
+    const free = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return el && el.closest(".leaflet-container") && !el.closest(".leaflet-control-container, .leaflet-marker-icon");
+    };
+    for (const fy of [0.45, 0.35, 0.55, 0.25, 0.65]) {
+      for (const fx of [0.7, 0.6, 0.8, 0.5, 0.4, 0.3]) {
+        const x = map.left + map.width * fx;
+        const y = map.top + map.height * fy;
+        if (free(x, y)) return { x, y };
+      }
+    }
+    // A very small window (400% zoom): any free spot will do.
+    for (let y = map.top + 4; y < map.bottom; y += 4)
+      for (let x = map.left + 4; x < map.right; x += 4) if (free(x, y)) return { x, y };
+    throw new Error("No free point on the map");
+  });
+}
+
+async function openReports(page, compact) {
+  if (compact) await page.click(".rail-reports");
+  await page.waitForSelector(".report-list .report-row");
+}
+
+// The report form, started at a searched place ("Submit a report" with a
+// place in the search box), as the README describes. The map opens on the
+// whole country, where a tap can fall outside the places pins can go, and an
+// emulated tap on a touch screen doesn't reliably reach the map, so the
+// search starts it instead. City Hall is within 200 m of a fixture sighting,
+// so the form lists the sightings nearby; Rittenhouse Square has none near.
+async function startReportAt(page, onPin, layout) {
+  if (layout === "phone") {
+    await openReports(page, true);
+    await page.click(".panel-tabs button:nth-child(2)");
+  }
+  await page.fill(".search input", onPin ? "city hall" : "rittenhouse square");
+  await page.press(".search input", "Enter");
+  await page.waitForSelector(".search-results button");
+  await page.locator(".search-results button").nth(onPin ? 0 : 1).click();
+  await settle(page);
+  // Upright phones: the Reports sheet covers the map and its button.
+  if (layout === "phone") await page.click(".rail-home");
+  await page.click(".report-button");
+  await page.waitForSelector(".modal .report-form");
+}
+
+// --- Account recovery (as in scripts/capture-layout.mjs) --------------------
+
+// A test password for the stand-in, never printed.
+const PASSWORD = `${randomBytes(9).toString("base64url")} audit check`;
+const newUsername = () => `rktest_${randomBytes(5).toString("hex")}`;
+const STAND_IN = "http://127.0.0.1:54321";
+
+async function openForgot(page) {
+  await openSettings(page);
+  await page.click('[data-opens="login"]');
+  await page.waitForSelector(".account-form");
+  await page.click('[data-opens="forgot"]');
+  await page.waitForSelector(".account-form input[maxlength='64']");
+}
+
+async function openNewKey(page) {
+  await openSettings(page);
+  await page.click('[data-opens="newkey"]');
+  await page.waitForSelector(".account-form");
+}
+
+// A saved account with no recovery key, made straight on the stand-in (as
+// an interrupted save leaves one).
+async function accountWithoutKey() {
+  const headers = { apikey: "test-anon-key", "Content-Type": "application/json" };
+  const session = await (await fetch(`${STAND_IN}/auth/v1/signup`, { method: "POST", headers, body: "{}" })).json();
+  const username = newUsername();
+  await fetch(`${STAND_IN}/auth/v1/user`, {
+    method: "PUT",
+    headers: { ...headers, Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ email: `${username}@icepik.invalid`, password: PASSWORD }),
+  });
+  return username;
+}
+
+const RECOVERY_STEPS = {
+  async forgot(page) {
+    await openForgot(page);
+  },
+  async "forgot-error"(page) {
+    await openForgot(page);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".account-form .form-error");
+  },
+  async "forgot-demo"(page) {
+    await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForFunction(() => !document.querySelector(".starter"));
+    await settle(page);
+    await openForgot(page);
+  },
+  async key(page) {
+    await openSettings(page);
+    await page.click('[data-opens="save"]');
+    await page.waitForSelector(".account-form");
+    await page.fill(".account-form input[autocomplete='username']", newUsername());
+    for (const input of await page.locator('.account-form input[type="password"]').all()) await input.fill(PASSWORD);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".recovery-key");
+  },
+  async "settings-saved"(page) {
+    await openSettings(page);
+    await page.waitForSelector('[data-opens="newkey"]');
+  },
+  // The profile menu of a saved account: its pattern, then an emoji.
+  async "profile-saved"(page) {
+    await page.evaluate(() => localStorage.removeItem("icepik.avatar-emoji"));
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-pattern");
+  },
+  async "profile-emoji"(page) {
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-pattern");
+    await page.getByRole("button", { name: either("Random emoji") }).click();
+    await page.waitForSelector("#profile-menu .avatar-emoji");
+  },
+  async newkey(page) {
+    await openNewKey(page);
+  },
+  async "newkey-error"(page) {
+    await openNewKey(page);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".account-form .form-error");
+  },
+  // A new key, with what Copy did and the message for Done before the box.
+  async "key-error"(page) {
+    await openNewKey(page);
+    await page.fill('.account-form input[type="password"]', PASSWORD);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".recovery-key");
+    await page.getByRole("button", { name: either("Copy") }).click();
+    await page.waitForFunction(() => document.querySelector(".copy-block [role=status]")?.textContent);
+    await page.getByRole("button", { name: either("Done") }).click();
+    await page.waitForSelector(".account-form .form-error");
+  },
+  async nokey(page) {
+    const username = await accountWithoutKey();
+    await openSettings(page);
+    await page.click('[data-opens="login"]');
+    await page.waitForSelector(".account-form");
+    await page.fill(".account-form input[autocomplete='username']", username);
+    await page.fill('.account-form input[type="password"]', PASSWORD);
+    await page.click('.account-form button[type="submit"]');
+    await page.locator(".account-form .primary-button").filter({ hasText: either("Make my recovery key") }).waitFor();
+  },
+};
+
+
+// --- Alerts (Settings > Alerts) ---------------------------------------------
+// The browser's push subscription is a stand-in (see alertStubs), and the
+// states that depend on the browser (an iPhone outside the Home Screen app,
+// blocked or missing notifications) are made with a flag kept in
+// sessionStorage, read by alertStubs on each load.
+const ALERT_PLACES = {
+  home: { lat: 39.9612, lng: -75.1588 },
+  custom: [{ id: "a11y-place-clinic", name: "Clinic", lat: 39.9405, lng: -75.1503 }],
+};
+
+async function alertsState(page, flag) {
+  await page.evaluate(
+    ({ flag, places }) => {
+      if (flag) sessionStorage.setItem("__a11y_alerts", flag);
+      else sessionStorage.removeItem("__a11y_alerts");
+      localStorage.setItem("icepik.places", JSON.stringify({ home: places.home }));
+      localStorage.setItem("icepik.custom-places", JSON.stringify(places.custom));
+    },
+    { flag, places: ALERT_PLACES },
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".pin-icon", { state: "attached" });
+}
+
+async function openAlerts(page) {
+  await openSettings(page, "alerts");
+  await page.click('[data-opens="alerts"]');
+  await page.waitForSelector("#alerts-view-title");
+  await page.waitForTimeout(800);
+}
+
+// Alerts on, through the real button, with the stand-in subscription.
+async function alertsOn(page) {
+  await alertsState(page, null);
+  await openAlerts(page);
+  if (await page.locator("#alerts-on-title").count()) return;
+  const home = page.locator("#alert-place-home").locator("xpath=ancestor::label//input");
+  if (!(await home.isChecked())) await home.click();
+  await page.locator('.settings input[type="checkbox"]:not([role])').check();
+  await page.waitForFunction((source) => new RegExp(source).test(document.body.textContent), eitherSource("Ready to turn on."), {
+    timeout: 20000,
+  });
+  await page.click(".settings .primary-button");
+  await page.waitForSelector("#alerts-on-title", { timeout: 20000 });
+  await page.waitForTimeout(500);
+}
+
+const ALERT_STEPS = {
+  async alerts(page) {
+    await alertsState(page, null);
+    await openAlerts(page);
+  },
+  async "alerts-refused"(page) {
+    await STEPS.alerts(page);
+    await page.click(".settings .primary-button", { force: true });
+    await page.waitForFunction(() => document.querySelector(".settings [role=status]")?.textContent.trim());
+  },
+  async "alerts-ios"(page) {
+    await alertsState(page, "ios");
+    await openAlerts(page);
+  },
+  async "alerts-blocked"(page) {
+    await alertsState(page, "blocked");
+    await openAlerts(page);
+  },
+  async "alerts-unsupported"(page) {
+    await alertsState(page, "unsupported");
+    await openAlerts(page);
+  },
+  async "alerts-on"(page) {
+    await alertsOn(page);
+  },
+  async "alerts-last"(page) {
+    await alertsOn(page);
+    await page.locator("#last-label").locator("xpath=ancestor::label//input").click();
+    await page.waitForSelector("#last-title");
+  },
+};
+
+// The setup, from Settings' "Open setup", moved on to its nth step.
+async function openSetup(page, steps = 0) {
+  await openSettings(page, "general");
+  await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
+  await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
+  for (let i = 0; i < steps; i++) {
+    const before = await page.textContent("[data-setup-heading]");
+    await page.click(".setup-actions .primary-button");
+    await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
+  }
+  await page.waitForTimeout(300);
+}
+
+const SETUP_STEPS = {
+  async "setup-account"(page) {
+    await openSetup(page);
+  },
+  async "setup-create"(page) {
+    await openSetup(page);
+    await page.locator(".setup-choice").filter({ hasText: either("Create an account") }).click();
+  },
+  async "setup-saved"(page) {
+    await openSetup(page);
+  },
+  async "setup-location"(page) {
+    await openSetup(page, 1);
+  },
+  async "setup-places"(page) {
+    await openSetup(page, 2);
+  },
+  async "setup-alerts"(page) {
+    await openSetup(page, 3);
+  },
+  async "setup-done"(page) {
+    await openSetup(page, 4);
+  },
+  // The map while the setup steps aside: the blue dot, its label and the
+  // banner. The pointer rests on the banner, so the setup waits.
+  async "setup-preview"(page) {
+    await page.context().grantPermissions(["geolocation"], { origin: url });
+    await page.context().setGeolocation({ latitude: 39.9526, longitude: -75.1652, accuracy: 20 });
+    await openSetup(page, 1);
+    await page.click("[data-setup-location]");
+    await page.waitForSelector(".pick-banner .primary-button");
+    await page.hover(".pick-banner");
+    await page.waitForSelector(".my-location-label", { timeout: 20000 });
+    await page.waitForTimeout(800);
+  },
+};
+
+export const STEPS = {
+  ...RECOVERY_STEPS,
+  ...ALERT_STEPS,
+  ...SETUP_STEPS,
+  async home() {},
+  async "map-only"(page, { compact }) {
+    await page.click(compact ? ".rail-home" : ".rail-reports");
+  },
+  async alert(page, { compact }) {
+    await openReports(page, compact);
+    await page.click(".report-list .report-row");
+    await page.waitForSelector(".detail-card");
+  },
+  async "reports-nearby"(page, { compact }) {
+    await openReports(page, compact);
+  },
+  // A row stays pressed while its card is open (phones: open the list again).
+  async "reports-selected"(page, { compact, layout }) {
+    if (layout === "tablet") return false;
+    await openReports(page, compact);
+    await page.click(".report-list .report-row");
+    await page.waitForSelector(".detail-card");
+    if (compact) await page.click(".rail-reports");
+    await page.waitForSelector('.report-row[aria-pressed="true"]');
+  },
+  async "reports-search"(page, { layout }) {
+    if (layout !== "phone") return false;
+    await openReports(page, true);
+    await page.click(".panel-tabs button:nth-child(2)");
+    await page.waitForSelector(".search-pane", { state: "visible" });
+  },
+  async "search-results"(page, { layout }) {
+    if (layout === "phone") {
+      await openReports(page, true);
+      await page.click(".panel-tabs button:nth-child(2)");
+    }
+    await page.fill(".search input", "city hall");
+    await page.press(".search input", "Enter");
+    await page.waitForSelector(".search-results button");
+  },
+  async pick(page) {
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+  },
+  async name(page) {
+    await openSettings(page, "places");
+    await page.getByRole("button", { name: either("Add a place") }).click();
+    await page.waitForSelector(".pick-banner");
+    const { x, y } = await mapPoint(page);
+    await page.mouse.click(x, y);
+    await page.waitForSelector(".place-form");
+  },
+  async "report-form"(page, { layout }) {
+    await startReportAt(page, false, layout);
+  },
+  async "report-nearby"(page, { layout }) {
+    await startReportAt(page, true, layout);
+    await page.waitForSelector(".modal .nearby");
+  },
+  async "report-error"(page, { layout }) {
+    await startReportAt(page, false, layout);
+    await page.click(".report-submit");
+    await page.waitForSelector(".modal .form-error");
+  },
+  async settings(page) {
+    await openSettings(page);
+  },
+  // Settings' other tabs (Account is "settings").
+  async "settings-places"(page) {
+    await openSettings(page, "places");
+  },
+  async "settings-alerts"(page) {
+    await openSettings(page, "alerts");
+  },
+  async "settings-general"(page) {
+    await openSettings(page, "general");
+  },
+  async "settings-privacy"(page) {
+    await openSettings(page, "privacy");
+  },
+  // The profile menu, for an account that isn't saved: the silhouette.
+  async profile(page) {
+    await openProfileMenu(page);
+    await page.waitForSelector("#profile-menu .avatar-generic");
+  },
+  async policy(page) {
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="policy"]');
+    await page.waitForSelector(".modal .policy");
+  },
+  async clear(page) {
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="clear"]');
+    await page.waitForSelector(".modal .form");
+  },
+  async delete(page) {
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="delete"]');
+    await page.waitForSelector(".modal .form");
+  },
+  async login(page) {
+    await openSettings(page);
+    await page.click('[data-opens="login"]');
+    await page.waitForSelector(".account-form");
+  },
+  async "login-error"(page) {
+    await STEPS.login(page);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".account-form .form-error");
+  },
+  async save(page) {
+    await openSettings(page);
+    await page.click('[data-opens="save"]');
+    await page.waitForSelector(".account-form");
+  },
+  async "save-error"(page) {
+    await STEPS.save(page);
+    await page.click('.account-form button[type="submit"]');
+    await page.waitForSelector(".account-form .form-error");
+  },
+  // As it opens: the first group beside the sidebar (tablets, desktop), or
+  // the list of groups (phones).
+  async rights(page) {
+    await page.click(".rail-rights");
+    await page.waitForSelector(".modal .rights");
+  },
+  // The first group, with every resource's "What you'll find and languages"
+  // opened (on phones, opened from the list). It has a highlighted DHS or
+  // ICE resource.
+  async "rights-details"(page) {
+    await STEPS.rights(page);
+    if (await page.locator("[data-group-row]").count()) await page.click("[data-group-row]");
+    await page.waitForSelector(".modal .resource-list");
+    await page.evaluate(() => document.querySelectorAll(".modal .resource-more").forEach((d) => (d.open = true)));
+  },
+  // The group of complaints: every resource in it is highlighted.
+  async "rights-report"(page) {
+    await STEPS.rights(page);
+    await page.click('[data-group-row="report"], #rights-tab-report');
+    await page.waitForSelector(".modal .resource-caution");
+  },
+};
+
+
+// The init scripts of every context that reaches these states: location
+// answered "no", the setup done, and the stand-in push subscription.
+export async function installInitScripts(context) {
+  // Location answered "no", and the setup (audited in its own states) done.
+  await context.addInitScript(() => {
+    localStorage.setItem("icepik.location", "denied");
+    localStorage.setItem("icepik.setup", "done");
+    localStorage.setItem("icepik.demo.setup", "done");
+  });
+  await context.addInitScript(() => {
+    // Stand-in push subscription and the "browser can't" flags of the
+    // Alerts states (see ALERT_STEPS). Nothing reaches a push service.
+    const flag = sessionStorage.getItem("__a11y_alerts");
+    const KEY = "__a11yPushStub";
+    const b64 = (n) => {
+      const bytes = crypto.getRandomValues(new Uint8Array(n));
+      return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const read = () => {
+      try {
+        return JSON.parse(sessionStorage.getItem(KEY));
+      } catch {
+        return null;
+      }
+    };
+    const make = (state) =>
+      state && {
+        endpoint: state.endpoint,
+        expirationTime: null,
+        options: { userVisibleOnly: true },
+        getKey: () => null,
+        toJSON: () => ({ endpoint: state.endpoint, expirationTime: null, keys: { p256dh: state.p256dh, auth: state.auth } }),
+        unsubscribe: () => {
+          sessionStorage.removeItem(KEY);
+          return Promise.resolve(true);
+        },
+      };
+    if (typeof PushManager !== "undefined") {
+      PushManager.prototype.subscribe = () => {
+        const state = { endpoint: `https://fcm.googleapis.com/fcm/send/a11y-${b64(18)}`, p256dh: b64(65), auth: b64(16) };
+        sessionStorage.setItem(KEY, JSON.stringify(state));
+        return Promise.resolve(make(state));
+      };
+      PushManager.prototype.getSubscription = () => Promise.resolve(make(read()));
+    }
+    const permission = flag === "blocked" ? "denied" : "granted";
+    if (typeof Notification !== "undefined") {
+      Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
+    }
+    if (flag === "ios") {
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+      });
+      delete window.PushManager;
+    }
+    if (flag === "unsupported") delete window.Notification;
+  });
+}

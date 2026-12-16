@@ -111,7 +111,7 @@ async function newPage(path = "/", size = "1280x800") {
   await page.route("**/*cartocdn.com/**", (route) => route.abort());
   await page.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
   await page.route("**/api/reverse**", (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ label: "Market Street" }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }),
   );
   page.on("request", (request) => requestUrls.push(request.url()));
   page.on("pageerror", (error) => console.error(`      page error: ${firstLine(error)}`));
