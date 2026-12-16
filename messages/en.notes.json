@@ -3170,7 +3170,7 @@
     "refersTo": []
   },
   "page.titleDemo": {
-    "note": "Title of the browser tab on the demo map (a practice version of the app), when no dialog is open.",
+    "note": "Title of the browser tab on the demo map (a practice version of the app), when no dialog is open. It is also the title the server sends before the app opens.",
     "screen": "meta",
     "tier": 3,
     "max": 25,
