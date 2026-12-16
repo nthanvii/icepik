@@ -24,6 +24,10 @@ if (
 }
 
 const nextConfig: NextConfig = {
+  // Always defined, so builds without it treat it as a constant "" and leave
+  // out what only NEXT_PUBLIC_I18N_DEV=1 builds have: the fake language en-XA
+  // and the translation override (lib/i18n/languages.ts, react.tsx).
+  env: { NEXT_PUBLIC_I18N_DEV: process.env.NEXT_PUBLIC_I18N_DEV ?? "" },
   // `next dev` logs every Server Function call with its arguments by default,
   // which would print places, push keys and device secrets to the terminal
   // (AGENTS.md: never log them). Production never logs them.

@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
+import { errorKey } from "@/lib/errors";
+import { t } from "@/lib/i18n/core";
 import { runAction } from "@/lib/run-action";
 import {
   CATEGORIES,
@@ -233,11 +235,11 @@ export function ReportForm({
 
     if (!category) {
       setProblem("category");
-      return setMessage("Choose what you saw.");
+      return setMessage(t("error.chooseCategory"));
     }
     if (agentCount === undefined || vehicleCount === undefined) {
       setProblem("counts");
-      return setMessage("Counts must be whole numbers from 0 to 99.");
+      return setMessage(t("error.countsRange"));
     }
 
     setBusy(true);
@@ -258,7 +260,7 @@ export function ReportForm({
 
     // On failure everything the person typed stays in the form.
     if (result.ok) onPosted(result.data);
-    else setMessage(result.message);
+    else setMessage(t(errorKey(result.code)));
   }
 
   return (

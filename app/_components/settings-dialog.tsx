@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   PASSWORD_RULES,
   USERNAME_RULES,
-  authErrorMessage,
+  authErrorCode,
   checkPassword,
   checkUsername,
   loginIdFor,
@@ -14,6 +14,8 @@ import {
 } from "@/lib/accounts";
 import { disableAlerts, useAlertSettings } from "@/lib/alerts/client";
 import { alertText } from "@/lib/alerts/strings";
+import { databaseErrorCode, errorKey } from "@/lib/errors";
+import { t } from "@/lib/i18n/core";
 import {
   CUSTOM_PLACES_MAX,
   clearDeviceStorage,
@@ -860,11 +862,11 @@ function SaveAccount({
     const usernameProblem = checkUsername(username);
     const passwordProblem = checkPassword(password);
     const repeatProblem = password === repeat ? null : "The passwords don't match.";
-    const problem = usernameProblem ?? passwordProblem ?? repeatProblem;
-    if (problem) {
+    if (usernameProblem || passwordProblem || repeatProblem) {
       setField(usernameProblem ? "username" : passwordProblem ? "password" : "repeat");
       focusInvalid(form);
-      return setMessage(problem);
+      const code = usernameProblem ?? passwordProblem;
+      return setMessage(code ? t(errorKey(code)) : repeatProblem);
     }
 
     setBusy(true);
@@ -883,7 +885,7 @@ function SaveAccount({
             : null,
       );
       focusInvalid(form);
-      return setMessage(authErrorMessage(error));
+      return setMessage(t(errorKey(authErrorCode(error))));
     }
     // Saved. The database makes a recovery key only within 10 minutes of a
     // password sign-in, so sign in with the new password (this form's CAPTCHA
@@ -994,7 +996,7 @@ function LogIn({
     if (checkUsername(username) || !password) {
       setWrong(true);
       focusInvalid(form, checkUsername(username) ? undefined : CURRENT_PASSWORD);
-      return setMessage("Username or password is wrong.");
+      return setMessage(t("error.loginWrong"));
     }
 
     setBusy(true);
@@ -1011,7 +1013,7 @@ function LogIn({
       setBusy(false);
       setWrong(error.code === "invalid_credentials");
       focusInvalid(form, CURRENT_PASSWORD);
-      return setMessage(authErrorMessage(error));
+      return setMessage(t(errorKey(authErrorCode(error))));
     }
     // A saved account without a recovery key (an interrupted save, or one
     // from before recovery keys) is asked once to make one.
@@ -1154,7 +1156,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
         setWrongPassword(error.code === "invalid_credentials");
         focusInvalid(form);
         return setMessage(
-          error.code === "invalid_credentials" ? "That password is wrong." : authErrorMessage(error),
+          t(errorKey(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error))),
         );
       }
       // Signing in started a new session. End the one it replaced, so its
@@ -1166,8 +1168,8 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     const { error } = await supabase.rpc("delete_my_account");
     if (error) {
       setBusy(false);
-      // P0001: a message from ICEPik's own database checks, written for users.
-      return setMessage(error.code === "P0001" ? error.message : "Something went wrong. Please try again.");
+      // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
+      return setMessage(t(errorKey(databaseErrorCode(error))));
     }
     // Push alerts have no account, so they outlive it: turn them off too.
     // Not on /demo, where the account is the demo's.

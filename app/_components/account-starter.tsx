@@ -2,7 +2,9 @@
 
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
-import { authErrorMessage } from "@/lib/accounts";
+import { authErrorCode } from "@/lib/accounts";
+import { errorKey, type ErrorCode } from "@/lib/errors";
+import { useT } from "@/lib/i18n/react";
 import type { Client } from "@/lib/supabase/client";
 import { Captcha, captchaEnabled } from "./captcha";
 
@@ -34,7 +36,8 @@ export function AccountStarter({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaFailed, setCaptchaFailed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorCode | null>(null);
+  const { t } = useT();
   // One check and one sign-up per attempt, even when effects run twice in
   // development.
   const checked = useRef(-1);
@@ -63,7 +66,7 @@ export function AccountStarter({
       .signInAnonymously(token ? { options: { captchaToken: token } } : undefined)
       .then(({ error }) => {
         if (!error) return;
-        setError(authErrorMessage(error));
+        setError(authErrorCode(error));
         // A CAPTCHA token works once.
         if (captchaEnabled) setCaptchaReset((count) => count + 1);
       });
@@ -75,7 +78,9 @@ export function AccountStarter({
     ? "We couldn't restore your account. It comes back on its own when you're online."
     : captchaFailed
       ? "The security check couldn't load. Check your connection, then try again."
-      : error;
+      : error
+        ? t(errorKey(error))
+        : null;
 
   return (
     <div className="starter" role="status">

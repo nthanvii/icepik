@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
+import { errorKey, type ErrorCode } from "@/lib/errors";
+import { t } from "@/lib/i18n/core";
 import { runAction } from "@/lib/run-action";
 import {
   STATUS_LABEL,
@@ -18,8 +20,8 @@ import {
 import { useDemo } from "./demo-context";
 import { ChevronIcon, CloseIcon, PinIcon } from "./icons";
 
-// Messages from the database that mean the pin should leave the map.
-const GONE = new Set(["This sighting has expired.", "This sighting no longer exists."]);
+// Errors from the database that mean the pin should leave the map.
+const GONE: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["sightingExpired", "sightingMissing"]);
 
 type Fix = { lat: number; lng: number };
 type LocationProblem = "denied" | "unavailable";
@@ -50,7 +52,7 @@ type Props = {
   signedIn: boolean;
   onClose: () => void;
   onVoted: (sighting: Sighting, vote: VoteType) => void;
-  onGone: (id: string, message: string) => void;
+  onGone: (id: string, code: ErrorCode) => void;
   onDeleted: (id: string) => void;
 };
 
@@ -284,8 +286,8 @@ function VoteControls({
       setLanded(choice);
       onVoted(result.data, choice);
     }
-    else if (GONE.has(result.message)) onGone(sighting.id, result.message);
-    else setMessage(result.message);
+    else if (GONE.has(result.code)) onGone(sighting.id, result.code);
+    else setMessage(t(errorKey(result.code)));
   }
 
   const distance = fix ? distanceMeters(fix.lat, fix.lng, sighting.lat, sighting.lng) : null;
@@ -438,7 +440,7 @@ function OwnSighting({
     const result = await runAction(() => deleteSighting(sighting.id, demo));
     setBusy(false);
     if (result.ok) onDeleted(sighting.id);
-    else setMessage(result.message);
+    else setMessage(t(errorKey(result.code)));
   }
 
   return (

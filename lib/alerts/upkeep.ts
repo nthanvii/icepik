@@ -9,15 +9,18 @@
 //     of turning the option on) becomes the last-opened spot. It never asks
 //     for location: it uses a position the map already has;
 //   - a tapped notification: hands its sighting to the map once;
-//   - alerts that went off by themselves: a notice says why.
+//   - alerts that went off by themselves: a notice says why;
+//   - the language changed: the worker's texts follow it.
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { CustomPlace, SavedPlaces } from "@/lib/device-storage";
+import { useActiveLanguage } from "@/lib/i18n/react";
 import {
   msSinceRefresh,
   recordLastSpot,
   refreshAlerts,
   retryPending,
+  writeAlertTexts,
   syncPlaces,
   takePendingOpen,
   type TurnedOffReason,
@@ -75,6 +78,15 @@ export function useAlertsUpkeep({
       window.removeEventListener("online", onOnline);
     };
   }, [enabled, on]);
+
+  // The language changed (not on the first render: the refresh covers it).
+  const { lang } = useActiveLanguage();
+  const seenLang = useRef(lang);
+  useEffect(() => {
+    if (!enabled || lang === seenLang.current) return;
+    seenLang.current = lang;
+    if (on) void writeAlertTexts();
+  }, [enabled, on, lang]);
 
   // Saved places changed (not on the first render: the refresh covers it).
   const signature = JSON.stringify([places, customPlaces]);

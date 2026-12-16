@@ -26,22 +26,15 @@
 //   if (result.ok) keep result.data.id and the secret on the device only.
 
 import type { PostgrestError } from "@supabase/supabase-js";
+import { pushDatabaseError } from "@/lib/errors";
 import { MAX_ALERT_CELLS } from "@/lib/push-cells";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export type PushError = "invalid" | "captcha" | "endpoint_taken" | "not_found" | "not_configured" | "failed";
-export type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError; message: string };
+// The error is a code; the Alerts screen says what it means (lib/alerts/client.ts).
+export type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
 export type PushKeys = { endpoint: string; p256dh: string; auth: string };
-
-const MESSAGES: Record<PushError, string> = {
-  invalid: "Something went wrong. Please try again.",
-  captcha: "Please complete the check and try again.",
-  endpoint_taken: "Alerts are already on for this browser.",
-  not_found: "These alerts were turned off. Turn them on again.",
-  not_configured: "Alerts aren't available on this version of the site.",
-  failed: "Something went wrong. Please try again.",
-};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 32 random bytes in base64url, without padding.
@@ -172,15 +165,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function failure(error: PushError): { ok: false; error: PushError; message: string } {
-  return { ok: false, error, message: MESSAGES[error] };
+function failure(error: PushError): { ok: false; error: PushError } {
+  return { ok: false, error };
 }
 
-// Never passes the database's own message on, and never logs it.
+// Never passes the database's own message on, and never logs it. The
+// database's push_* messages are codes (lib/errors.ts).
 function databaseFailure(error: PostgrestError) {
-  if (error.message === "push_endpoint_taken") return failure("endpoint_taken");
+  const code = pushDatabaseError(error);
+  if (code === "push_endpoint_taken") return failure("endpoint_taken");
   // push_invalid, or a table check (23514): input the checks above should
   // already have refused.
-  if (error.message === "push_invalid" || error.code === "23514") return failure("invalid");
+  if (code === "push_invalid" || error.code === "23514") return failure("invalid");
   return failure("failed");
 }
