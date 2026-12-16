@@ -1,0 +1,1717 @@
+{
+  "alerts.privateTitle": {
+    "note": "Notification title, the default (details switch off). Same words inside or beyond the alert distance. About 45 characters.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 45,
+    "placeholders": {
+      "category": "a category name, for example Patrol"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.privateBody": {
+    "note": "Notification body, the default. One line.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.detailTitle": {
+    "note": "Notification title with “Show place and distance in alerts” on. {place} is Home, Work, a custom place's name (up to 40 characters) or lastPlace. Can wrap or be cut on a lock screen.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {
+      "category": "a category name, for example Patrol",
+      "distance": "a distance in miles, for example 0.4 mi (alerts.distanceMiles)",
+      "place": "Home, Work, a name the person typed (up to 40 characters), or alerts.lastPlace"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.detailBodyNear": {
+    "note": "Notification body with details on, sighting within the alert distance. One line.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.detailBodyFar": {
+    "note": "Notification body with details on, sighting beyond the alert distance ({limit} is 1, 2 or 5). One line.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 50,
+    "placeholders": {
+      "limit": "the alert distance in miles: 1, 2 or 5"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.noPlaceTitle": {
+    "note": "Notification title when this phone has no watched place stored. Short.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {
+      "category": "a category name, for example Patrol"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.noPlaceBody": {
+    "note": "Notification body when no watched place is stored. One line.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.brokenTitle": {
+    "note": "Notification title when the push message is empty or can't be read. No body.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastPlace": {
+    "note": "{place} in detailTitle, when the nearest watched spot is the last-opened one. About 30 characters.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceMiles": {
+    "note": "{distance} in detailTitle and inAppNotice: miles with one decimal, at least 0.1. Short.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 10,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.fallbackCategory": {
+    "note": "{category} for “Other” or an unknown category, in notifications and inAppNotice. One word.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.inAppNotice": {
+    "note": "The notice shown while ICEPik is open, for a new sighting within the alert distance of the live position. Notices hold about 3 lines on phones.",
+    "screen": "notice",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "category": "a category name, for example Patrol",
+      "distance": "a distance in miles, for example 0.4 mi (alerts.distanceMiles)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.sightingGone": {
+    "note": "Notice after tapping an alert whose sighting has expired or was deleted; the map centres on its point. One or two lines.",
+    "screen": "notice",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.stoppedExpired": {
+    "note": "Notice when the server no longer has this phone's alerts (not_found on open). Two or three lines.",
+    "screen": "notice",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.stoppedNoPlaces": {
+    "note": "Notice when the last watched place was removed. Two or three lines.",
+    "screen": "notice",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.stoppedBlocked": {
+    "note": "Notice when notification permission was taken away or the browser dropped the subscription. Two lines.",
+    "screen": "notice",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needUnderstood": {
+    "note": "Refusal: Turn on alerts tapped with the warning's box unticked.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needPlace": {
+    "note": "Refusal: Turn on alerts tapped with no place switched on.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.tooManyCells": {
+    "note": "Refusal: the squares would exceed the server's limit (MAX_ALERT_CELLS).",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.tooManyPlaces": {
+    "note": "Refusal when a sixth place is switched on; also the line under the disabled switches.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.keepOnePlace": {
+    "note": "Refusal: switching off the last watched place while alerts are on.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.notReady": {
+    "note": "Refusal: the tap came before the service worker was active.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.notAllowed": {
+    "note": "Result: the browser or the person refused notification permission at the tap.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.subscribeFailed": {
+    "note": "Result: pushManager.subscribe() failed for another reason.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.tapAgain": {
+    "note": "Result: the browser held an old subscription (endpoint_taken); it was removed, so a second tap works.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "alerts.turnOn"
+    ]
+  },
+  "alerts.networkFailed": {
+    "note": "Result: createPushSubscription didn't answer (offline); the subscription was undone.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.saveFailed": {
+    "note": "Result: the IndexedDB copy couldn't be written; everything was undone.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turnedOn": {
+    "note": "Result after turning alerts on.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.screenTitle": {
+    "note": "Heading of the Alerts screen and the label of its Settings section. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.entryIntro": {
+    "note": "Settings main screen, under the Alerts heading. Two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.entryOn": {
+    "note": "Settings main screen: status line under the Alerts entry. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.entryOff": {
+    "note": "Settings main screen: status line under the Alerts entry. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.entryButton": {
+    "note": "Button on the Settings main screen that opens the Alerts screen. One word.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.back": {
+    "note": "Button that leaves the Alerts screen.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceLegend": {
+    "note": "Label of the distance slider, shown with its current value. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceOption": {
+    "note": "The slider's visible value and its three stop labels: 1, 2 or 5. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceValueTextOne": {
+    "note": "Spoken value of the distance slider at 1 mile (aria-valuetext). Not shown.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceValueText": {
+    "note": "Spoken value of the distance slider at 2 or 5 miles (aria-valuetext). Not shown.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": 20,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceNote": {
+    "note": "Under the distance slider. Two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.nearMeLabel": {
+    "note": "Label of the in-app notice switch. Up to two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.nearMeHint": {
+    "note": "Hint under the in-app notice switch. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.notConfigured": {
+    "note": "Shown when the app has no VAPID key. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.installIntro": {
+    "note": "Intro of the numbered install steps (iOS, outside the Home Screen app).",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.installStep1": {
+    "note": "Install step 1. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.installStep2": {
+    "note": "Install step 2. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.installStep3": {
+    "note": "Install step 3. Two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "alerts.screenTitle"
+    ]
+  },
+  "alerts.iosTooOld": {
+    "note": "Shown in the Home Screen app on an older iOS. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.unsupported": {
+    "note": "Shown when the browser lacks push. One line.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.blockedHelp": {
+    "note": "Shown when notification permission is denied. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.placesHeading": {
+    "note": "Heading above the place switches.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.placeNotSet": {
+    "note": "Under an unset Home or Work switch. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.noSavedPlaces": {
+    "note": "Under the place switches when no place is saved. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "place.home",
+      "place.work"
+    ]
+  },
+  "alerts.placesHint": {
+    "note": "Under the heading of the place switches.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.whatAlertsDo": {
+    "note": "Alerts off: first paragraph, before the warning. Four lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warningHeading": {
+    "note": "Heading of the location warning.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning1": {
+    "note": "Warning paragraph 1. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning2": {
+    "note": "Warning paragraph 2. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning3": {
+    "note": "Warning paragraph 3. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning4": {
+    "note": "Warning paragraph 4. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning5": {
+    "note": "Warning paragraph 5. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.warning6": {
+    "note": "Warning paragraph 6. Long page text.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.understoodLabel": {
+    "note": "Label of the warning's checkbox. Up to three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turnOn": {
+    "note": "Primary button. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turningOn": {
+    "note": "Label of the button while the request runs.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needsLead": {
+    "note": "Start of the line next to the button listing what's missing.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needPlaceItem": {
+    "note": "Item in the still-needed list.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needBoxItem": {
+    "note": "Item in the still-needed list.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needCheckItem": {
+    "note": "Item in the still-needed list.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needReadyItem": {
+    "note": "Item in the still-needed list.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.readyToTurnOn": {
+    "note": "Line next to the button when nothing is missing.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.captchaFailed": {
+    "note": "Shown when the Turnstile widget fails.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.captchaWait": {
+    "note": "Refusal: tapped before the token arrived.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.alertsAreOn": {
+    "note": "Heading of the on state. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.thirtyDays": {
+    "note": "Line under the on heading.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turnOff": {
+    "note": "Button that turns alerts off. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turningOff": {
+    "note": "Label while turning off.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.turnedOff": {
+    "note": "Result after turning alerts off, in the live region.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.detailsLabel": {
+    "note": "Label of the details switch. Up to two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.detailsHint": {
+    "note": "Hint under the details switch. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastLabel": {
+    "note": "Label of the last-opened switch. Up to two lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastHint": {
+    "note": "Hint under the last-opened switch. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastNoLocation": {
+    "note": "Note under the last-opened switch when location isn't allowed. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastHeading": {
+    "note": "Heading of the last-opened warning.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastWarning": {
+    "note": "Warning before the last-opened option turns on. Five lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastConfirm": {
+    "note": "Confirm button of the last-opened warning.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastCancel": {
+    "note": "Cancel button of the last-opened warning.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.reasonBlocked": {
+    "note": "Alerts screen, off state, after notifications were blocked.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.reasonExpired": {
+    "note": "Alerts screen, off state, after the server forgot this phone.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testHeading": {
+    "note": "Heading above the test alert button, setup only. Short.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testIntro": {
+    "note": "Under the test heading, setup only. Three lines.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testButton": {
+    "note": "Button that shows the test notification. Short.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testTitle": {
+    "note": "Title of the test notification. Must never look like a real sighting. About 20 characters.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testBody": {
+    "note": "Body of the test notification. One or two lines on a lock screen.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testShown": {
+    "note": "Result after the test notification was shown, in the live region.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.testFailed": {
+    "note": "Result when the test notification failed, in the live region.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.noSavedPlacesSetup": {
+    "note": "Setup only: under the place switches when no place is saved. Two lines.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.reasonNoPlaces": {
+    "note": "Alerts screen, off state, after the last watched place was removed.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.category.patrol": {
+    "note": "{category} in notifications and the in-app notice, for a patrol sighting. One word.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.category.vehicle": {
+    "note": "{category} in notifications and the in-app notice, for a vehicle sighting. One word.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.category.checkpoint": {
+    "note": "{category} in notifications and the in-app notice, for a checkpoint sighting. One word.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.category.raid": {
+    "note": "{category} in notifications and the in-app notice, for a raid sighting. One word.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.home": {
+    "note": "The saved place Home (where someone lives), as a name: in alerts ({place}) and on the Alerts screen's switches. Not the Home tab.",
+    "screen": "alerts",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "place.work": {
+    "note": "The saved place Work (where someone works), as a name: in alerts ({place}) and on the Alerts screen's switches.",
+    "screen": "alerts",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.generic": {
+    "note": "Any failure without a more useful message: unknown database errors, bad input, a server that didn't answer properly.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.offline": {
+    "note": "A request failed and the phone has no connection.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.rateLimited": {
+    "note": "A request failed while online: most often the hosting's rate limit.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.noDemo": {
+    "note": "On /demo, when the demo's database isn't configured. Rare.",
+    "screen": "error",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.sessionExpired": {
+    "note": "The database refused the request because the sign-in session ended.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.pickSpot": {
+    "note": "Report form: sent without a point on the map.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.outsideServiceArea": {
+    "note": "A pin outside the places ICE works: report form refusal and the map's notice. Two or three lines.",
+    "screen": "error",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.chooseCategory": {
+    "note": "Report form: sent without a category.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.countsRange": {
+    "note": "Report form: a count outside 0 to 99.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.labelTooLong": {
+    "note": "Report form: the place name is too long.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.descriptionTooLong": {
+    "note": "Report form: the description is too long.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.usernameLocked": {
+    "note": "Database: renaming a saved account's username.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.usernameInvalid": {
+    "note": "Database and account forms: a username that breaks the rule.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.noPhone": {
+    "note": "Database: an attempt to add a phone number. Rare.",
+    "screen": "error",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.postRateLimit": {
+    "note": "Database: a sixth report within an hour.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteSignIn": {
+    "note": "Database: a vote without a session.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteNeedsLocation": {
+    "note": "A vote without the phone's position (server check and database).",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.sightingMissing": {
+    "note": "Database: a vote on a deleted sighting. The card then closes.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.sightingExpired": {
+    "note": "Database: a vote on an expired sighting. The card then closes.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteOwnSighting": {
+    "note": "Database: voting on one's own report.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.voteTooFar": {
+    "note": "Database: a vote from too far away. 1 km is the database's rule.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.deleteAccountSignIn": {
+    "note": "Database: deleting an account without a session.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.deleteAccountReauth": {
+    "note": "Database: deleting an account without a recent password check. The form then asks for the password.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.deleteSightingSignIn": {
+    "note": "Database: deleting a report without a session.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.deleteSightingNotYours": {
+    "note": "Database: deleting someone else's or an expired report.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyNeedsAccount": {
+    "note": "Database: making a recovery key for an anonymous account.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyReauth": {
+    "note": "Database: making a recovery key without a recent password check. The form then asks for the password.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordTooShort": {
+    "note": "Account forms: a password under 15 characters.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordTooLong": {
+    "note": "Account forms: a password over 72 bytes.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryNoMatch": {
+    "note": "Password reset: unknown username or wrong key (one answer for both).",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyDemoFormat": {
+    "note": "Password reset on /demo: a key with other characters.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyFormat": {
+    "note": "Password reset: a key of the wrong form.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.usernameTaken": {
+    "note": "Saving an account: the username exists.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.loginWrong": {
+    "note": "Logging in: wrong username or password (one answer for both).",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.currentPasswordWrong": {
+    "note": "Changing the password: the current one is wrong.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWrong": {
+    "note": "Confirming with the password (delete account, recovery key): it's wrong.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.samePassword": {
+    "note": "Changing the password to the same one.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWeak": {
+    "note": "Supabase refused the password as weak, without a known reason.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWeakLength": {
+    "note": "Supabase refused the password: too short.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWeakCharacters": {
+    "note": "Supabase refused the password: it lacks required kinds of characters.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWeakPwned": {
+    "note": "Supabase refused the password: it is in a list of leaked passwords.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.passwordWeakReset": {
+    "note": "Password reset: the new password was refused as weak.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.usernameUnusable": {
+    "note": "Supabase refused the login ID made from the username.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.captchaFailed": {
+    "note": "Supabase refused the CAPTCHA token.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.authRateLimited": {
+    "note": "Supabase Auth's rate limit.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.anonymousDisabled": {
+    "note": "Supabase has anonymous sign-ins off. For whoever runs the site. Rare.",
+    "screen": "error",
+    "tier": 2,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.resetUnavailable": {
+    "note": "Password reset without the server key. Rare.",
+    "screen": "error",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.demoResetUnavailable": {
+    "note": "Password reset on /demo without the demo's server key. Rare.",
+    "screen": "error",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyNotReplaced": {
+    "note": "Password reset: the password changed, but the new key couldn't be made.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.pushCaptcha": {
+    "note": "Turning on alerts: the security check failed on the server.",
+    "screen": "error",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.pushEndpointTaken": {
+    "note": "Alerts: the server already has this browser's subscription.",
+    "screen": "error",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.pushNotFound": {
+    "note": "Alerts: the server no longer has this phone's subscription.",
+    "screen": "error",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.pushNotConfigured": {
+    "note": "Alerts without server keys. Rare.",
+    "screen": "error",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.justNow": {
+    "note": "A sighting's age under a minute, lowercase: it follows a dot in a line (Verified · just now).",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.minutesAgo.one": {
+    "note": "A sighting's age in minutes (1). “min” is short for minutes; keep the no-break space.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.minutesAgo.other": {
+    "note": "A sighting's age in minutes (2 to 59). Keep the no-break space.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.hoursAgo.one": {
+    "note": "A sighting's age in whole hours (1). “hr”, not “h”, which screen readers read as a letter.",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.hoursAgo.other": {
+    "note": "A sighting's age in whole hours (2 to 23).",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.hoursMinutesAgo": {
+    "note": "A sighting's age in hours and minutes, for example 1 hr 40 min ago. Pins last hours, so the minutes matter.",
+    "screen": "map",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "hours": "a number of hours, 1 to 23",
+      "minutes": "a number of minutes, 1 to 59"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.daysAgo.one": {
+    "note": "A sighting's age in days (1).",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.daysAgo.other": {
+    "note": "A sighting's age in days (2 or more).",
+    "screen": "map",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "distance.meters": {
+    "note": "A distance under 1 km, in metres rounded to 10. Keep the no-break space.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "distance.kilometers": {
+    "note": "A distance of 1 km or more, with one decimal. Keep the no-break space.",
+    "screen": "map",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "meta.description": {
+    "note": "The page's description for search results, link previews and the installed app. One sentence.",
+    "screen": "meta",
+    "tier": 2,
+    "max": 120,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  }
+}

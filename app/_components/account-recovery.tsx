@@ -7,8 +7,8 @@ import {
   DEMO_RECOVERY_KEY_NOTE,
   PASSWORD_RULES,
   RECOVERY_KEY_RULES,
-  RECOVERY_NO_MATCH,
-  authErrorMessage,
+  PASSWORD_PROBLEMS,
+  authErrorCode,
   checkPassword,
   checkRecoveryKey,
   checkUsername,
@@ -18,7 +18,9 @@ import {
   recoveryKeyGroups,
   usernameOf,
 } from "@/lib/accounts";
+import { databaseErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
 import { focusInvalid } from "@/lib/focus";
+import { t } from "@/lib/i18n/core";
 import { runAction } from "@/lib/run-action";
 import type { Client } from "@/lib/supabase/client";
 import { BrandLogo } from "./brand-logo";
@@ -37,7 +39,6 @@ import { CheckIcon } from "./icons";
 
 export const CAPTCHA_FAILED =
   "The security check couldn't load. Check your connection, then go back and try again.";
-const TRY_AGAIN = "Something went wrong. Please try again.";
 
 // The Turnstile check for one form. A token works once: call used() after
 // sending it, and the widget makes a new one.
@@ -257,10 +258,11 @@ export function ForgotPassword({
   async function reset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    const code = (problem: ErrorCode | null) => (problem ? t(errorKey(problem)) : null);
     const problems: [typeof field, string | null][] = [
-      ["username", checkUsername(username)],
-      ["key", checkRecoveryKey(key, demo)],
-      ["password", checkPassword(password)],
+      ["username", code(checkUsername(username))],
+      ["key", code(checkRecoveryKey(key, demo))],
+      ["password", code(checkPassword(password))],
       ["repeat", password === repeat ? null : "The passwords don't match."],
     ];
     const problem = problems.find(([, text]) => text);
@@ -284,13 +286,10 @@ export function ForgotPassword({
       setBusy(false);
       // The server's answers about the new password (lib/accounts.ts and
       // app/actions/recovery.ts) point at that field.
-      const aboutPassword =
-        result.message.startsWith("Use a password") ||
-        result.message.startsWith("That password") ||
-        result.message === "Choose a stronger password.";
-      setField(result.message === RECOVERY_NO_MATCH ? "match" : aboutPassword ? "password" : null);
+      const aboutPassword = PASSWORD_PROBLEMS.has(result.code);
+      setField(result.code === "recoveryNoMatch" ? "match" : aboutPassword ? "password" : null);
       focusInvalid(form);
-      return setMessage(result.message);
+      return setMessage(t(errorKey(result.code)));
     }
     // The used key no longer works. Sign in with the new password and this
     // form's CAPTCHA token, which the reset didn't use, while the new key
@@ -432,14 +431,14 @@ export function MakeRecoveryKey({
       setBusy(false);
       setWrongPassword(error.code === "invalid_credentials");
       focusInvalid(form);
-      return setMessage(error.code === "invalid_credentials" ? "That password is wrong." : authErrorMessage(error));
+      return setMessage(t(errorKey(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error))));
     }
     // Any older key stops working.
     const { data: key, error: keyError } = await supabase.rpc("create_recovery_key");
     setBusy(false);
     if (keyError || !key) {
-      // P0001: a message from ICEPik's own database checks, written for users.
-      return setMessage(keyError?.code === "P0001" ? keyError.message : TRY_AGAIN);
+      // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
+      return setMessage(t(errorKey(databaseErrorCode(keyError))));
     }
     onKey({ key, reason: hasKey === false ? "first" : "new", username, signedIn: true });
   }
@@ -514,8 +513,9 @@ export function AskForRecoveryKey({
     const { data: key, error } = await supabase.rpc("create_recovery_key");
     setBusy(false);
     if (!error && key) return onKey({ key, reason: "first", username, signedIn: true });
-    if (error?.code === "P0001" && error.message.startsWith("Enter your password again")) return onNeedPassword();
-    setMessage(error?.code === "P0001" ? error.message : TRY_AGAIN);
+    const code = databaseErrorCode(error);
+    if (code === "recoveryKeyReauth") return onNeedPassword();
+    setMessage(t(errorKey(code)));
   }
 
   return (

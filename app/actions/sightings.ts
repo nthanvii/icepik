@@ -16,12 +16,13 @@
 //   the session cookie.
 // - Never console.log the input. Vercel keeps runtime logs, and the input holds
 //   coordinates and pin ids.
-// - Return errors as values. Next.js hides the message of a thrown error in
-//   production, and the database's messages are already written for users.
+// - Return errors as values: codes (lib/errors.ts), which the screen shows in
+//   the reader's language. Next.js hides the message of a thrown error in
+//   production. The database's own messages map to codes by their text.
 //
 // Usage from a client component:
 //   const result = await voteOnSighting({ sightingId, vote: 'confirm', myLat, myLng })
-//   if (!result.ok) showMessage(result.message)
+//   if (!result.ok) showMessage(t(errorKey(result.code)))
 //
 // The demo at /demo passes demo = true as the last argument. That only picks
 // the demo database (its own project, with looser rules); anything else
@@ -32,14 +33,14 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import { pickDemo } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
 import { inServiceArea } from '@/lib/service-area'
-import { OUTSIDE_SERVICE_AREA } from '@/lib/sightings'
+import { databaseErrorCode, type ErrorCode } from '@/lib/errors'
 import type { Database } from '@/database.types'
 
 type Sighting = Database['public']['Tables']['sightings']['Row']
 type Category = Database['public']['Enums']['sighting_category']
 type Vote = Database['public']['Enums']['vote_type']
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; message: string }
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode }
 
 export type NewSighting = {
   lat: number
@@ -54,8 +55,6 @@ export type NewSighting = {
 const CATEGORIES: readonly Category[] = ['patrol', 'vehicle', 'checkpoint', 'raid', 'other']
 const VOTES: readonly Vote[] = ['confirm', 'dispute']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const TRY_AGAIN = 'Something went wrong. Please try again.'
-const NO_DEMO = "The demo isn't set up yet."
 
 // pickDemo() (lib/supabase/config.ts): true for the demo database, false for
 // the real one, null if the demo was asked for but isn't set up.
@@ -65,9 +64,9 @@ export async function postSighting(
   demo?: boolean,
 ): Promise<ActionResult<Sighting>> {
   const useDemo = pickDemo(demo)
-  if (useDemo === null) return { ok: false, message: NO_DEMO }
+  if (useDemo === null) return { ok: false, code: 'noDemo' }
   const problem = checkNewSighting(input)
-  if (problem) return { ok: false, message: problem }
+  if (problem) return { ok: false, code: problem }
 
   const supabase = await createClient(useDemo)
   const { data, error } = await supabase
@@ -108,14 +107,14 @@ export async function voteOnSighting(
   demo?: boolean,
 ): Promise<ActionResult<Sighting>> {
   const useDemo = pickDemo(demo)
-  if (useDemo === null) return { ok: false, message: NO_DEMO }
-  if (!isRecord(input)) return { ok: false, message: TRY_AGAIN }
+  if (useDemo === null) return { ok: false, code: 'noDemo' }
+  if (!isRecord(input)) return { ok: false, code: 'generic' }
   const located = isInRange(input.myLat, -90, 90) && isInRange(input.myLng, -180, 180)
   if (!located && !useDemo) {
-    return { ok: false, message: 'Turn on location to confirm or dispute a sighting.' }
+    return { ok: false, code: 'voteNeedsLocation' }
   }
   if (!UUID.test(String(input.sightingId)) || !VOTES.includes(input.vote)) {
-    return { ok: false, message: TRY_AGAIN }
+    return { ok: false, code: 'generic' }
   }
 
   const supabase = await createClient(useDemo)
@@ -135,8 +134,8 @@ export async function deleteSighting(
   demo?: boolean,
 ): Promise<ActionResult<null>> {
   const useDemo = pickDemo(demo)
-  if (useDemo === null) return { ok: false, message: NO_DEMO }
-  if (!UUID.test(String(sightingId))) return { ok: false, message: TRY_AGAIN }
+  if (useDemo === null) return { ok: false, code: 'noDemo' }
+  if (!UUID.test(String(sightingId))) return { ok: false, code: 'generic' }
 
   const supabase = await createClient(useDemo)
   const { error } = await supabase.rpc('delete_my_sighting', { target_sighting_id: sightingId })
@@ -146,19 +145,19 @@ export async function deleteSighting(
 
 // Server actions are public endpoints, so check the input even though the
 // database enforces the same rules.
-function checkNewSighting(input: unknown): string | null {
-  if (!isRecord(input)) return TRY_AGAIN
+function checkNewSighting(input: unknown): ErrorCode | null {
+  if (!isRecord(input)) return 'generic'
   if (!isInRange(input.lat, -90, 90) || !isInRange(input.lng, -180, 180)) {
-    return 'Pick a spot on the map first.'
+    return 'pickSpot'
   }
   // Only where ICE works (lib/service-area.ts), as the map allows.
-  if (!inServiceArea({ lat: input.lat, lng: input.lng })) return OUTSIDE_SERVICE_AREA
-  if (!CATEGORIES.includes(input.category as Category)) return 'Choose what you saw.'
+  if (!inServiceArea({ lat: input.lat, lng: input.lng })) return 'outsideServiceArea'
+  if (!CATEGORIES.includes(input.category as Category)) return 'chooseCategory'
   if (!isCount(input.agentCount) || !isCount(input.vehicleCount)) {
-    return 'Counts must be whole numbers from 0 to 99.'
+    return 'countsRange'
   }
-  if (!isOptionalText(input.locationLabel, 120)) return 'Keep the location under 120 characters.'
-  if (!isOptionalText(input.description, 280)) return 'Keep the description under 280 characters.'
+  if (!isOptionalText(input.locationLabel, 120)) return 'labelTooLong'
+  if (!isOptionalText(input.description, 280)) return 'descriptionTooLong'
   return null
 }
 
@@ -179,12 +178,10 @@ function isCount(value: unknown): boolean {
 }
 
 function failure(error: PostgrestError): ActionResult<never> {
-  // P0001 = a message from ICEPik's own database checks, written for users.
-  if (error.code === 'P0001') return { ok: false, message: error.message }
+  // P0001 = a message from ICEPik's own database checks: its code.
+  if (error.code === 'P0001') return { ok: false, code: databaseErrorCode(error) }
   // 42501 = no session: the function's permission check or row-level
   // security refused it, usually because the session cookie expired.
-  if (error.code === '42501') {
-    return { ok: false, message: 'Your session has expired. Reload the page and try again.' }
-  }
-  return { ok: false, message: TRY_AGAIN }
+  if (error.code === '42501') return { ok: false, code: 'sessionExpired' }
+  return { ok: false, code: 'generic' }
 }

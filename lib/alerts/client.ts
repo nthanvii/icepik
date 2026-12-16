@@ -31,11 +31,16 @@ import {
 } from "@/lib/device-storage";
 import { cellsAround, MAX_ALERT_CELLS, MAX_ALERT_PLACES } from "@/lib/push-cells";
 import { deleteCopy, readCopy, readOne, takeOne, writeCopy, type AlertsCopy } from "./idb";
+import { t, type MessageKey } from "@/lib/i18n/core";
+import type { PushError } from "@/app/actions/push";
 import { alertText, METERS_PER_MILE, serviceWorkerTexts, type AlertStringKey } from "./strings";
 
 export type AlertSupport = "not-configured" | "install-ios" | "ios-too-old" | "blocked" | "unsupported" | "ok";
 export type TurnedOffReason = null | "blocked" | "expired" | "no-places";
-export type AlertResult = { ok: true; message: string } | { ok: false; message: string };
+// status: the message key of what to say in the Alerts screen's live region
+// (an alerts.* or error.* key), or null for nothing. A key, not a sentence,
+// so it shows in the language of the moment.
+export type AlertResult = { ok: true; status: MessageKey | null } | { ok: false; status: MessageKey };
 // What a refresh or a sync came to.
 export type SyncOutcome = "off" | "ok" | "failed" | "blocked" | "expired" | "no-places";
 export type WatchedPlace = { id: string; label: string; lat: number; lng: number };
@@ -46,8 +51,9 @@ const ACTIVATE_TIMEOUT_MS = 15000;
 // Turning off waits this long for the server's delete, then goes on: Clear
 // this device must finish on a stalled network too.
 const DELETE_TIMEOUT_MS = 10000;
-// The labels of Home and Work, as everywhere else in the app.
-const PLACE_LABELS: Record<string, string> = { home: "Home", work: "Work" };
+// The labels of Home and Work, as everywhere else in the app, in the current
+// language. Names people typed stay as they are.
+const PLACE_LABELS: Record<string, MessageKey> = { home: "place.home", work: "place.work" };
 
 // --- What the browser can do -----------------------------------------------
 
@@ -106,7 +112,7 @@ export function watchedPlaces(settings: AlertSettings): WatchedPlace[] {
   for (const id of settings.placeIds) {
     if (id === "home" || id === "work") {
       const place = saved[id];
-      if (place) out.push({ id, label: PLACE_LABELS[id], lat: place.lat, lng: place.lng });
+      if (place) out.push({ id, label: t(PLACE_LABELS[id]), lat: place.lat, lng: place.lng });
     } else {
       const place = custom.find((p) => p.id === id);
       if (place) out.push({ id, label: place.name, lat: place.lat, lng: place.lng });
@@ -209,7 +215,17 @@ async function quietly(step: () => Promise<unknown> | undefined) {
 }
 
 const refuse = (key: AlertStringKey): Promise<AlertResult> =>
-  Promise.resolve({ ok: false, message: alertText(key) });
+  Promise.resolve({ ok: false, status: `alerts.${key}` as MessageKey });
+
+// What the Alerts screen says when the server refused (app/actions/push.ts).
+const PUSH_ERROR_STATUS: Record<PushError, MessageKey> = {
+  invalid: "error.generic",
+  failed: "error.generic",
+  captcha: "error.pushCaptcha",
+  endpoint_taken: "alerts.tapAgain",
+  not_found: "error.pushNotFound",
+  not_configured: "error.pushNotConfigured",
+};
 
 // --- The Alerts screen opens and closes ---------------------------------------
 
@@ -261,7 +277,7 @@ export async function showTestAlert(): Promise<AlertResult> {
       icon: "/icons/icon-192.png",
       data: { test: true },
     });
-    return { ok: true, message: alertText("testShown") };
+    return { ok: true, status: "alerts.testShown" };
   } catch {
     return refuse("testFailed");
   }
@@ -319,7 +335,7 @@ async function finishEnabling(
     const refused =
       (typeof Notification !== "undefined" && Notification.permission !== "granted") ||
       (error instanceof DOMException && error.name === "NotAllowedError");
-    return { ok: false, message: alertText(refused ? "notAllowed" : "subscribeFailed") };
+    return { ok: false, status: refused ? "alerts.notAllowed" : "alerts.subscribeFailed" };
   }
 
   const json = subscription.toJSON();
@@ -328,7 +344,7 @@ async function finishEnabling(
   const auth = json.keys?.auth;
   if (!endpoint || !p256dh || !auth) {
     await quietly(() => subscription.unsubscribe());
-    return { ok: false, message: alertText("subscribeFailed") };
+    return { ok: false, status: "alerts.subscribeFailed" };
   }
 
   const secret = newSecret();
@@ -337,14 +353,14 @@ async function finishEnabling(
     created = await createPushSubscription({ endpoint, p256dh, auth, cells, secret, captchaToken });
   } catch {
     await quietly(() => subscription.unsubscribe());
-    return { ok: false, message: alertText("networkFailed") };
+    return { ok: false, status: "alerts.networkFailed" };
   }
   if (!created.ok) {
     // endpoint_taken: the server still has this browser's old subscription.
     // Dropping it here makes the next tap subscribe afresh (the old row ends
     // when its push service answers 410).
     await quietly(() => subscription.unsubscribe());
-    return { ok: false, message: created.error === "endpoint_taken" ? alertText("tapAgain") : created.message };
+    return { ok: false, status: PUSH_ERROR_STATUS[created.error] };
   }
 
   const device = { id: created.data.id, secret, vapidKey: VAPID_PUBLIC_KEY, endpoint };
@@ -366,11 +382,11 @@ async function finishEnabling(
     if (!saveAlertSettings({ ...settings, on: true })) throw new Error("storage");
   } catch {
     await undo();
-    return { ok: false, message: alertText("saveFailed") };
+    return { ok: false, status: "alerts.saveFailed" };
   }
   lastRefreshAt = Date.now();
   setReason(null);
-  return { ok: true, message: alertText("turnedOn") };
+  return { ok: true, status: "alerts.turnedOn" };
 }
 
 // --- Turning alerts off ------------------------------------------------------
@@ -594,7 +610,7 @@ export async function updateAlertSettings(patch: Partial<Omit<AlertSettings, "on
     before = alertCells(watchedPlaces(current), oldLast, current.distanceMiles);
   }
   if (!saveAlertSettings(next)) return refuse("saveFailed");
-  if (!current.on) return { ok: true, message: "" };
+  if (!current.on) return { ok: true, status: null };
 
   try {
     await writeCopy({
@@ -609,20 +625,38 @@ export async function updateAlertSettings(patch: Partial<Omit<AlertSettings, "on
     // The squares are still sent; the notifications use the old copy.
   }
   if (!sameCells(before, cells)) scheduleSync();
-  return { ok: true, message: "" };
+  return { ok: true, status: null };
+}
+
+// After the language changes: the notification texts and the labels of Home
+// and Work, in the new language. Only while alerts are on: a write would
+// create the copy otherwise.
+export async function writeAlertTexts() {
+  const settings = readAlertSettings();
+  if (!settings.on) return;
+  await quietly(() =>
+    writeCopy({ texts: serviceWorkerTexts(), places: copyPlaces(watchedPlaces(settings)) }),
+  );
 }
 
 // Test hooks for scripts/alerts-flows.mjs, in `next dev` only: the
 // production build drops this block.
 if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
+  // Results also carry the text the Alerts screen shows for their status.
+  const withText =
+    <A extends unknown[]>(run: (...args: A) => Promise<AlertResult>) =>
+    async (...args: A) => {
+      const result = await run(...args);
+      return { ...result, message: result.status ? t(result.status) : "" };
+    };
   (window as unknown as Record<string, unknown>).__icepikAlerts = {
     alertSupport,
     alertCells,
     prepareAlerts,
     releaseAlerts,
-    enableAlerts,
+    enableAlerts: withText(enableAlerts),
     disableAlerts,
-    updateAlertSettings,
+    updateAlertSettings: withText(updateAlertSettings),
     refreshAlerts,
     retryPending,
     syncPlaces,

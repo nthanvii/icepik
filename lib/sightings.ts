@@ -1,4 +1,6 @@
 import type { Database } from "@/database.types";
+import { t, tp } from "@/lib/i18n/core";
+import { formatNumber, formatTime } from "@/lib/i18n/format";
 
 export type Sighting = Database["public"]["Tables"]["sightings"]["Row"];
 export type Category = Database["public"]["Enums"]["sighting_category"];
@@ -22,10 +24,6 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 // Limits the database enforces, mirrored in the post form.
 export const LIMITS = { label: 120, description: 280, count: 99 } as const;
-
-// Shown when a pin would go outside the places ICE works (lib/service-area.ts).
-export const OUTSIDE_SERVICE_AREA =
-  "Pins can't go here. ICEPik covers the 50 states, DC, Puerto Rico, the U.S. Virgin Islands, Guam and the Northern Mariana Islands, where ICE works.";
 
 export function statusOf(sighting: Sighting): Status {
   const status = sighting.verification_status;
@@ -60,10 +58,12 @@ export function isActive(sighting: Sighting, now: number) {
   return Date.parse(sighting.expires_at) > now;
 }
 
+// In the current language (messages/en.json, time.*). Message templates, not
+// Intl.RelativeTimeFormat, which writes "5 min. ago".
 export function timeAgo(iso: string, now: number) {
   const minutes = Math.floor((now - Date.parse(iso)) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("time.justNow");
+  if (minutes < 60) return tp("time.minutesAgo", minutes);
   const hours = Math.floor(minutes / 60);
   // Pins last hours, not days, so the minutes still matter: "1 hr 40 min
   // ago" and "1 hr 5 min ago" aren't the same sighting. "hr", not "h",
@@ -71,11 +71,14 @@ export function timeAgo(iso: string, now: number) {
   // number with its unit when the line wraps.
   if (hours < 24) {
     const rest = minutes % 60;
-    return rest ? `${hours} hr ${rest} min ago` : `${hours} hr ago`;
+    return rest
+      ? t("time.hoursMinutesAgo", { hours: formatNumber(hours), minutes: formatNumber(rest) })
+      : tp("time.hoursAgo", hours);
   }
-  return plural(Math.floor(hours / 24), "day") + " ago";
+  return tp("time.daysAgo", Math.floor(hours / 24));
 }
 
+// "10:05 AM": the time of day in the app's language, not the browser's.
 export function clockTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return formatTime(iso);
 }

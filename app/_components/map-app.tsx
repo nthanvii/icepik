@@ -20,12 +20,13 @@ import {
 } from "@/lib/device-storage";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, alertText, formatMiles, METERS_PER_MILE } from "@/lib/alerts/strings";
+import { errorKey, type ErrorCode } from "@/lib/errors";
+import { t } from "@/lib/i18n/core";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { readLayout, useLayout } from "@/lib/layout";
 import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
-  OUTSIDE_SERVICE_AREA,
   STATUS_LABEL,
   clockTime,
   sightingSummary,
@@ -146,10 +147,9 @@ function isLargeArea(item: SearchResult) {
 
 const LARGE_AREA =
   "That's a large area. Search for an address or a place inside it, or clear the search and tap the map.";
-const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], string> = {
+const SNAP_FAILED: Record<Exclude<Extract<SnapResult, { ok: false }>["reason"], "outside">, string> = {
   "none-nearby": "No spot for a pin near here. Pins go on land within 200 m of a road or path.",
   unavailable: "Couldn't check this spot. Try again.",
-  outside: OUTSIDE_SERVICE_AREA,
 };
 
 // Where ICE works (lib/service-area.ts). The map loads it once it has started
@@ -1465,7 +1465,7 @@ export function MapApp() {
     setCheckingSpot(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    showNotice(SNAP_FAILED[result.reason]);
+    showNotice(result.reason === "outside" ? t("error.outsideServiceArea") : SNAP_FAILED[result.reason]);
     return "refused";
   }
 
@@ -1479,7 +1479,7 @@ export function MapApp() {
       const outside = await loadServiceArea()
         .then((inArea) => !anySpotIn(place, inArea))
         .catch(() => false);
-      return showNotice(outside ? OUTSIDE_SERVICE_AREA : LARGE_AREA);
+      return showNotice(outside ? t("error.outsideServiceArea") : LARGE_AREA);
     }
     // Dropped if, meanwhile, the search changed, a dialog opened or another
     // spot is being chosen.
@@ -1693,10 +1693,10 @@ export function MapApp() {
     showNotice(vote === "confirm" ? "Thanks for confirming." : "Thanks. Your dispute was counted.");
   }
 
-  function gone(id: string, message: string) {
+  function gone(id: string, code: ErrorCode) {
     remove(id);
     setSelectedId(null);
-    showNotice(message);
+    showNotice(t(errorKey(code)));
   }
 
   function deleted(id: string) {

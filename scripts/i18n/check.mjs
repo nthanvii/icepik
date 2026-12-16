@@ -1,0 +1,241 @@
+// Checks ICEPik's message files. No keys, no network.
+//
+//   node scripts/i18n/check.mjs                  the files in messages/
+//   node scripts/i18n/check.mjs --messages <dir> another folder (a copy to try)
+//
+// Every language file in the registry (lib/i18n/languages.ts) against English
+// (messages/en.json) and its notes (messages/en.notes.json):
+//   - the same keys as English, and no empty texts;
+//   - the same {placeholders} and <tags> as English;
+//   - each plural key has every category Intl.PluralRules lists for the
+//     language's format locale (Spanish "many" may fall back to "other");
+//   - texts within `max` where a note sets one;
+//   - each accessible name contains its labelOf text, and each text the exact
+//     text of every key in its refersTo;
+//   - no translation identical to its English, unless it is made only of
+//     ICEPik, ICE, units, numbers, placeholders and punctuation.
+// And English itself:
+//   - one note per key, whose placeholders and tags match the text;
+//   - public/sw.js's FALLBACK_TEXTS equal the English alerts texts;
+//   - lib/errors.ts's table has every user-facing `raise exception` message
+//     in database/, word for word, and each code has an error.* text.
+// With only en.json, English is checked against itself and the rest.
+// The fake language en-XA (scripts/i18n/pseudo.mjs) is generated, longer on
+// purpose, and not checked here.
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const arg = (name) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : undefined;
+};
+const dir = path.resolve(arg("messages") ?? path.join(root, "messages"));
+const read = (file) => fs.readFileSync(file, "utf8");
+
+const problems = [];
+const problem = (where, text) => problems.push(`${where}: ${text}`);
+let checks = 0;
+
+// --- The registry ------------------------------------------------------------
+
+const registrySource = read(path.join(root, "lib/i18n/languages.ts"));
+const baseBlock = registrySource.match(/const BASE = \{([\s\S]*?)\n\} satisfies/)?.[1] ?? "";
+const languages = [...baseBlock.matchAll(/^ {2}(\w+): \{([\s\S]*?)\},?$/gm)].map((m) => ({
+  code: m[1],
+  formatLocale: m[2].match(/formatLocale: "([^"]+)"/)?.[1],
+  enabled: /enabled: true/.test(m[2]),
+  loads: /load:/.test(m[2]),
+}));
+if (!languages.some((l) => l.code === "en")) problem("lib/i18n/languages.ts", "the registry couldn't be read");
+for (const l of languages) {
+  checks++;
+  if (!l.formatLocale) problem(`registry ${l.code}`, "no formatLocale");
+  else if (!Intl.PluralRules.supportedLocalesOf([l.formatLocale]).length) problem(`registry ${l.code}`, `unknown locale ${l.formatLocale}`);
+  const file = path.join(dir, `${l.code}.json`);
+  if (l.code !== "en" && l.enabled && !(fs.existsSync(file) && l.loads)) {
+    problem(`registry ${l.code}`, "enabled, but it has no message file or no load()");
+  }
+}
+
+// --- Helpers -------------------------------------------------------------------
+
+const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const tags = (text) => [...text.matchAll(/<(\/?)(\w+)>/g)].map((m) => m[1] + m[2]).sort();
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const pluralBases = (messages) =>
+  [...new Set(Object.keys(messages).filter((k) => k.endsWith(".other")).map((k) => k.slice(0, -".other".length)))];
+const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
+// Words a translation may keep as they are.
+const SAME_OK = /^(?:ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$/u;
+
+const en = JSON.parse(read(path.join(dir, "en.json")));
+const notes = JSON.parse(read(path.join(dir, "en.notes.json")));
+
+// --- English and its notes -------------------------------------------------------
+
+for (const [key, text] of Object.entries(en)) {
+  checks++;
+  if (typeof text !== "string" || !text.trim()) problem(`en ${key}`, "empty text");
+  if (/&[a-z]+;|&#\d+;/i.test(text)) problem(`en ${key}`, "HTML entity: use the character itself");
+  if (/<(?!\/?\w+>)/.test(text)) problem(`en ${key}`, "HTML in a message: use named tags only");
+  const note = notes[key];
+  if (!note) {
+    problem(`en.notes ${key}`, "no note");
+    continue;
+  }
+  if (typeof note.note !== "string" || !note.note) problem(`en.notes ${key}`, "no note text");
+  if (typeof note.screen !== "string" || !note.screen) problem(`en.notes ${key}`, "no screen");
+  if (![1, 2, 3].includes(note.tier)) problem(`en.notes ${key}`, "tier must be 1, 2 or 3");
+  if (note.max !== null && !(Number.isInteger(note.max) && note.max > 0)) problem(`en.notes ${key}`, "max must be null or a whole number");
+  if (!same(Object.keys(note.placeholders ?? {}).sort(), [...new Set(placeholders(text))].sort())) {
+    problem(`en ${key}`, `placeholders ${JSON.stringify(placeholders(text))} differ from the note's ${JSON.stringify(Object.keys(note.placeholders ?? {}))}`);
+  }
+  const openTags = [...new Set(tags(text).filter((t) => !t.startsWith("/")))].sort();
+  if (!same([...(note.tags ?? [])].sort(), openTags)) problem(`en ${key}`, `tags ${JSON.stringify(openTags)} differ from the note's`);
+  for (const other of [note.labelOf, ...(note.refersTo ?? [])].filter(Boolean)) {
+    if (!(other in en)) problem(`en.notes ${key}`, `names a key that doesn't exist: ${other}`);
+  }
+}
+for (const key of Object.keys(notes)) if (!(key in en)) problem(`en.notes ${key}`, "a note for a key that doesn't exist");
+for (const base of pluralBases(en)) {
+  checks++;
+  for (const category of new Intl.PluralRules("en-US").resolvedOptions().pluralCategories) {
+    if (!(`${base}.${category}` in en)) problem(`en ${base}`, `no .${category}`);
+  }
+}
+
+// --- Every language, English included ----------------------------------------------
+
+function checkLanguage(code, formatLocale, messages) {
+  const label = code;
+  for (const key of Object.keys(en)) {
+    checks++;
+    if (!(key in messages)) {
+      problem(`${label} ${key}`, "missing");
+      continue;
+    }
+    const text = messages[key];
+    if (typeof text !== "string" || !text.trim()) problem(`${label} ${key}`, "empty text");
+    if (code !== "en") {
+      if (!same(placeholders(text), placeholders(en[key]))) {
+        problem(`${label} ${key}`, `placeholders ${JSON.stringify(placeholders(text))}, English has ${JSON.stringify(placeholders(en[key]))}`);
+      }
+      if (!same(tags(text), tags(en[key]))) problem(`${label} ${key}`, `tags ${JSON.stringify(tags(text))}, English has ${JSON.stringify(tags(en[key]))}`);
+      if (text === en[key] && !SAME_OK.test(text)) problem(`${label} ${key}`, "identical to English");
+    }
+    const note = notes[key];
+    if (note?.max && text.length > note.max) problem(`${label} ${key}`, `${text.length} characters, more than ${note.max}`);
+    if (note?.labelOf && messages[note.labelOf] && !text.includes(messages[note.labelOf])) {
+      problem(`${label} ${key}`, `doesn't contain its label ${note.labelOf} (“${messages[note.labelOf]}”)`);
+    }
+    for (const other of note?.refersTo ?? []) {
+      if (messages[other] && !text.includes(messages[other])) problem(`${label} ${key}`, `doesn't contain ${other} (“${messages[other]}”)`);
+    }
+  }
+  for (const key of Object.keys(messages)) {
+    // A language may add plural categories English doesn't have.
+    const base = key.replace(PLURAL_SUFFIX, "");
+    if (!(key in en) && !(base !== key && `${base}.other` in en)) problem(`${label} ${key}`, "not in English");
+  }
+  const categories = new Intl.PluralRules(formatLocale).resolvedOptions().pluralCategories;
+  for (const base of pluralBases(en)) {
+    checks++;
+    for (const category of categories) {
+      if (code === "es" && category === "many") continue;
+      if (!(`${base}.${category}` in messages)) problem(`${label} ${base}`, `no .${category} (${formatLocale} uses ${categories.join(", ")})`);
+    }
+  }
+}
+
+checkLanguage("en", "en-US", en);
+const checked = ["en"];
+for (const l of languages) {
+  const file = path.join(dir, `${l.code}.json`);
+  if (l.code === "en" || !fs.existsSync(file)) continue;
+  checkLanguage(l.code, l.formatLocale, JSON.parse(read(file)));
+  checked.push(l.code);
+}
+for (const file of fs.readdirSync(dir)) {
+  const code = file.replace(/\.json$/, "");
+  if (!file.endsWith(".json") || file.endsWith(".notes.json") || code === "en-XA") continue;
+  if (!languages.some((l) => l.code === code)) problem(`messages/${file}`, "not in the registry (lib/i18n/languages.ts)");
+}
+
+// --- The service worker's English copy ------------------------------------------------
+
+const sw = read(path.join(root, "public/sw.js"));
+const fallbackSource = sw.match(/const FALLBACK_TEXTS = (\{[\s\S]*?\n\});/)?.[1];
+if (!fallbackSource) {
+  problem("public/sw.js", "FALLBACK_TEXTS not found");
+} else {
+  // A plain object literal: quote its keys and read it as JSON (never run it).
+  const fallback = JSON.parse(
+    fallbackSource.replace(/([{,]\s*)([A-Za-z_]\w*):/g, '$1"$2":').replace(/,(\s*[}\]])/g, "$1"),
+  );
+  const expected = { v: 1, categories: {} };
+  for (const [key, text] of Object.entries(en)) {
+    const category = key.match(/^alerts\.category\.(\w+)$/)?.[1];
+    if (category) expected.categories[category] = text;
+  }
+  for (const field of Object.keys(fallback)) {
+    checks++;
+    if (field === "v" || field === "categories") continue;
+    if (!(`alerts.${field}` in en)) problem(`sw.js FALLBACK_TEXTS.${field}`, "no alerts text of that name");
+    else if (fallback[field] !== en[`alerts.${field}`]) {
+      problem(`sw.js FALLBACK_TEXTS.${field}`, `“${fallback[field]}”, messages/en.json has “${en[`alerts.${field}`]}”`);
+    }
+  }
+  if (fallback.v !== 1) problem("sw.js FALLBACK_TEXTS.v", "must be 1");
+  if (!same(fallback.categories, expected.categories)) problem("sw.js FALLBACK_TEXTS.categories", "differ from alerts.category.*");
+  // Everything serviceWorkerTexts() writes must be in the fallback too.
+  const written = [...read(path.join(root, "lib/alerts/strings.ts")).matchAll(/^ {4}(\w+): text\("\w+"\),$/gm)].map((m) => m[1]);
+  for (const field of written) if (!(field in fallback)) problem(`sw.js FALLBACK_TEXTS`, `no ${field}`);
+  if (written.length < 10) problem("lib/alerts/strings.ts", "serviceWorkerTexts() couldn't be read");
+}
+
+// --- Database messages ------------------------------------------------------------
+
+const errorsSource = read(path.join(root, "lib/errors.ts"));
+const table = Object.fromEntries(
+  [...(errorsSource.match(/DATABASE_MESSAGES[^=]*= \{([\s\S]*?)\n\};/)?.[1] ?? "").matchAll(/^ {2}"((?:[^"\\]|\\.)*)": "(\w+)",$/gm)].map(
+    (m) => [JSON.parse(`"${m[1]}"`), m[2]],
+  ),
+);
+if (Object.keys(table).length === 0) problem("lib/errors.ts", "DATABASE_MESSAGES couldn't be read");
+const sqlFiles = ["database/icepik_schema.sql", "database/icepik_demo_changes.sql"]
+  .concat(fs.readdirSync(path.join(root, "database/migrations")).map((f) => `database/migrations/${f}`))
+  .filter((f) => f.endsWith(".sql"));
+const sqlMessages = new Set();
+for (const file of sqlFiles) {
+  for (const m of read(path.join(root, file)).matchAll(/raise exception '((?:[^']|'')*)'/g)) {
+    const text = m[1].replace(/''/g, "'");
+    // Codes for app/actions/push.ts, and the demo file's note to whoever runs it.
+    if (/^push_\w+$/.test(text) || text.startsWith("Stopped before changing anything")) continue;
+    sqlMessages.add(text);
+  }
+}
+for (const text of sqlMessages) {
+  checks++;
+  if (!(text in table)) problem("lib/errors.ts DATABASE_MESSAGES", `no code for the database's “${text}”`);
+}
+for (const [text, code] of Object.entries(table)) {
+  checks++;
+  if (!sqlMessages.has(text)) problem("lib/errors.ts DATABASE_MESSAGES", `“${text}” isn't a message in database/`);
+  if (!(`error.${code}` in en)) problem("lib/errors.ts DATABASE_MESSAGES", `error.${code} has no text`);
+}
+
+// --- Result ----------------------------------------------------------------------
+
+const relative = path.relative(root, dir) || ".";
+if (problems.length) {
+  for (const line of problems) console.log(`FAIL ${line}`);
+  console.log(`\n${problems.length} problem(s) in ${checks} checks (${relative}: ${checked.join(", ")}).`);
+  process.exit(1);
+}
+console.log(
+  `i18n check passed: ${checks} checks; ${Object.keys(en).length} English texts and notes; languages checked: ${checked.join(", ")}; ` +
+    `service worker fallback; ${sqlMessages.size} database messages.`,
+);

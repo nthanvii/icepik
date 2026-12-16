@@ -7,11 +7,6 @@ export async function runAction<T>(action: () => Promise<ActionResult<T>>): Prom
   try {
     return await action();
   } catch {
-    return {
-      ok: false,
-      message: navigator.onLine
-        ? "Too many tries. Wait a minute."
-        : "You're offline. Check your connection and try again.",
-    };
+    return { ok: false, code: navigator.onLine ? "rateLimited" : "offline" };
   }
 }

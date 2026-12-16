@@ -1,3 +1,5 @@
+import { formatMeters } from "@/lib/i18n/format";
+
 export const ONE_MILE_M = 1609;
 // The server's limit for confirming or disputing a sighting.
 export const VOTE_RADIUS_M = 1000;
@@ -21,7 +23,7 @@ export function roundCoord(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+// "120 m" or "1.4 km", in the current language (lib/i18n/format.ts).
 export function formatDistance(meters: number) {
-  if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
-  return `${(meters / 1000).toFixed(1)} km`;
+  return formatMeters(meters);
 }

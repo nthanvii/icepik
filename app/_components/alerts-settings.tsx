@@ -13,6 +13,8 @@ import {
   type AlertResult,
 } from "@/lib/alerts/client";
 import { alertText } from "@/lib/alerts/strings";
+import type { MessageKey } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { ALERT_DISTANCES_MI } from "@/lib/push-cells";
 import {
   useLocationAnswer,
@@ -71,8 +73,10 @@ export function AlertsSettings({
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [confirmLast, setConfirmLast] = useState(false);
-  // What the last action did, read from a polite live region.
-  const [status, setStatus] = useState("");
+  // What the last action did, read from a polite live region: a message key,
+  // shown in the current language.
+  const [status, setStatus] = useState<MessageKey | null>(null);
+  const { t } = useT();
   const statusId = useId();
   const needsId = useId();
   const stateHeading = useRef<HTMLHeadingElement>(null);
@@ -103,8 +107,8 @@ export function AlertsSettings({
   }, [confirmLast]);
 
   const rows: Row[] = [
-    { id: "home", label: "Home", set: Boolean(places.home) },
-    { id: "work", label: "Work", set: Boolean(places.work) },
+    { id: "home", label: t("place.home"), set: Boolean(places.home) },
+    { id: "work", label: t("place.work"), set: Boolean(places.work) },
     ...customPlaces.map((place) => ({ id: place.id, label: place.name, set: true })),
   ];
   const existing = new Set(rows.filter((row) => row.set).map((row) => row.id));
@@ -114,7 +118,7 @@ export function AlertsSettings({
 
   async function change(patch: Parameters<typeof updateAlertSettings>[0]) {
     const result = await updateAlertSettings(patch);
-    setStatus(result.message);
+    setStatus(result.status);
     return result;
   }
 
@@ -126,9 +130,9 @@ export function AlertsSettings({
   // before anything that waits, so nothing here awaits first.
   function turnOn() {
     if (busy) return;
-    setStatus("");
+    setStatus(null);
     const refusedFirst = !understood || watched.length === 0;
-    if (!refusedFirst && captchaEnabled && !token) return setStatus(alertText("captchaWait"));
+    if (!refusedFirst && captchaEnabled && !token) return setStatus("alerts.captchaWait");
     setBusy(true);
     let pending: Promise<AlertResult>;
     try {
@@ -139,7 +143,7 @@ export function AlertsSettings({
     }
     void pending.then((result) => {
       setBusy(false);
-      setStatus(result.message);
+      setStatus(result.status);
       setSupport(alertSupport());
       if (result.ok) {
         justTurnedOnAt = Date.now();
@@ -159,17 +163,17 @@ export function AlertsSettings({
       setBusy(false);
       focusState();
       setUnderstood(false);
-      setStatus(alertText("turnedOff"));
+      setStatus("alerts.turnedOff");
     });
   }
 
   function test() {
     if (testing) return;
     setTesting(true);
-    setStatus("");
+    setStatus(null);
     void showTestAlert().then((result) => {
       setTesting(false);
-      setStatus(result.message);
+      setStatus(result.status);
     });
   }
 
@@ -494,7 +498,7 @@ export function AlertsSettings({
 
       {/* What the last action did, also for screen readers. */}
       <p id={statusId} className="detail-hint" role="status" aria-live="polite">
-        {status}
+        {status ? t(status) : ""}
       </p>
       {onBack ? (
         <div className="form-actions sticky-actions">

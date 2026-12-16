@@ -21,6 +21,24 @@ const ICON = "/icons/icon-192.png";
 // Android draws the status-bar icon from this, using only its alpha.
 const BADGE = "/icons/badge-96.png";
 
+// One decimal, in the texts' format locale when the page stored one (copies
+// written before it existed have none: then as before). No thousands
+// separators, as the page (lib/i18n/format.ts).
+function formatMiles(miles, locale) {
+  if (typeof locale === "string") {
+    try {
+      return new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+        useGrouping: false,
+      }).format(miles);
+    } catch {
+      // An unknown locale: as before.
+    }
+  }
+  return miles.toFixed(1);
+}
+
 // English fallback for the texts the page stores (lib/alerts/strings.ts,
 // serviceWorkerTexts()). Keep in step.
 const FALLBACK_TEXTS = {
@@ -217,7 +235,7 @@ function compose(message, copy) {
   }
   const limit = typeof settings.distanceMiles === "number" ? settings.distanceMiles : 1;
   const miles = Math.max(0.1, Math.round(nearest.meters / METERS_PER_MILE / 0.1) * 0.1);
-  const distance = fill(texts.distanceMiles, { n: miles.toFixed(1) });
+  const distance = fill(texts.distanceMiles, { n: formatMiles(miles, texts.locale) });
   const far = nearest.meters > limit * METERS_PER_MILE;
   return {
     title: fill(texts.detailTitle, { category, distance, place: nearest.label }),

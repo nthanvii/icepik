@@ -1,0 +1,46 @@
+// The languages ICEPik knows: the only list of them. Adding a language takes
+// one entry here and one file in messages/ (its `load` line imports it), then
+// `enabled: true` once its texts are checked (scripts/i18n/check.mjs).
+//
+// formatLocale is what times, numbers and distances follow. Spanish uses
+// es-US (10:05 a.m., 1,234.5), not plain es (1234,5). Indonesian uses id
+// (10.05, 1.234,5); change it here if its readers prefer another.
+
+export type Messages = Record<string, string>;
+
+export type LanguageInfo = {
+  // Its name in its own language, for the language picker.
+  name: string;
+  formatLocale: string;
+  // Only enabled languages are picked from the phone's or browser's settings.
+  enabled: boolean;
+  // English is bundled with the app (lib/i18n/core.ts); other languages load
+  // their file while the splash shows, so a phone downloads only its own.
+  load?: () => Promise<Messages>;
+};
+
+const BASE = {
+  en: { name: "English", formatLocale: "en-US", enabled: true },
+  es: { name: "Español", formatLocale: "es-US", enabled: false },
+  id: { name: "Bahasa Indonesia", formatLocale: "id", enabled: false },
+} satisfies Record<string, LanguageInfo>;
+
+export type LangCode = keyof typeof BASE;
+
+// Development builds (NEXT_PUBLIC_I18N_DEV=1) add a fake language for layout
+// tests here at run time (lib/i18n/dev.ts); other builds never load that file.
+export const LANGUAGES: Partial<Record<LangCode, LanguageInfo>> = { ...BASE };
+
+export const DEFAULT_LANG: LangCode = "en";
+
+export function languageInfo(code: LangCode): LanguageInfo {
+  return LANGUAGES[code] ?? BASE.en;
+}
+
+export function enabledLanguages(): LangCode[] {
+  return (Object.keys(LANGUAGES) as LangCode[]).filter((code) => LANGUAGES[code]?.enabled);
+}
+
+export function isLangCode(value: unknown): value is LangCode {
+  return typeof value === "string" && Object.hasOwn(LANGUAGES, value);
+}

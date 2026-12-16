@@ -56,6 +56,9 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
+  // <html lang> and the description follow Accept-Language (app/layout.tsx),
+  // so a cache must keep one copy per language.
+  response.headers.append("Vary", "Accept-Language");
   return response;
 }
 

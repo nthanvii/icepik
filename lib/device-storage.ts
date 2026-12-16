@@ -28,6 +28,10 @@ const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
 // (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
 // for that account only. Kept apart for the demo, like saved places.
 const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
+// The language chosen in ICEPik: a code from lib/i18n/languages.ts. No key:
+// follow the phone's languages. Like everything here it never leaves this
+// browser: a language can hint at where someone is from.
+const LANGUAGE_KEY = "icepik.language";
 
 function onDemoPage() {
   if (typeof window === "undefined") return false;
@@ -92,6 +96,17 @@ function useStored(key: string) {
 
 export function useAcceptedPolicyVersion() {
   return useStored(POLICY_KEY);
+}
+
+export function useStoredLanguage() {
+  return useStored(LANGUAGE_KEY);
+}
+
+// code null: follow the phone again. False when it couldn't be stored. The
+// language picker calls this; the consent screen only when "I agree" is
+// tapped.
+export function rememberLanguage(code: string | null) {
+  return write(LANGUAGE_KEY, code);
 }
 
 // False when the browser blocks site data. ICEPik can't work then, even from
@@ -314,6 +329,7 @@ export function clearDeviceStorage() {
   write(BACKGROUND_MOTION_KEY, null);
   write(KEEP_NOTICES_KEY, null);
   write(ALERTS_KEY, null);
+  write(LANGUAGE_KEY, null);
   write(POLICY_KEY, null);
 }
 

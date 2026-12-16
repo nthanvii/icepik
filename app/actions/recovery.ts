@@ -20,8 +20,8 @@
 // can't reach the real project, and the real reset always needs the real key.
 
 import type { ActionResult } from "@/app/actions/sightings";
+import type { ErrorCode } from "@/lib/errors";
 import {
-  RECOVERY_NO_MATCH,
   checkPassword,
   checkRecoveryKey,
   checkUsername,
@@ -34,12 +34,7 @@ import { pickDemo } from "@/lib/supabase/config";
 type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
 type ResetResult = ActionResult<{ newRecoveryKey: string }>;
 
-// One answer for unknown usernames and wrong keys.
-const NO_MATCH = RECOVERY_NO_MATCH;
-const TRY_AGAIN = "Something went wrong. Please try again.";
-const NO_DEMO = "The demo isn't set up yet.";
-const KEY_NOT_REPLACED =
-  "Your password was changed, but ICEPik couldn't make your new recovery key. Reset again with the same key to get one.";
+// Unknown usernames and wrong keys get one answer: recoveryNoMatch.
 
 export async function resetPasswordWithRecoveryKey(
   input: {
@@ -50,32 +45,32 @@ export async function resetPasswordWithRecoveryKey(
   demo?: boolean,
 ): Promise<ResetResult> {
   const useDemo = pickDemo(demo);
-  if (useDemo === null) return { ok: false, message: NO_DEMO };
+  if (useDemo === null) return { ok: false, code: "noDemo" };
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return { ok: false, message: TRY_AGAIN };
+    return { ok: false, code: "generic" };
   }
   const username = typeof input.username === "string" ? normalizeUsername(input.username) : "";
   const recoveryKey = typeof input.recoveryKey === "string" ? input.recoveryKey : "";
   const newPassword = typeof input.newPassword === "string" ? input.newPassword : "";
 
   if (checkUsername(username) || recoveryKey.length === 0 || recoveryKey.length > 64) {
-    return { ok: false, message: NO_MATCH };
+    return { ok: false, code: "recoveryNoMatch" };
   }
   const passwordProblem = checkPassword(newPassword);
-  if (passwordProblem) return { ok: false, message: passwordProblem };
+  if (passwordProblem) return { ok: false, code: passwordProblem };
 
   if (useDemo) return resetDemoPassword(username, recoveryKey, newPassword);
 
   // Only Vercel's Production environment has the secret key.
   const admin = createAdminClient();
-  if (!admin) return { ok: false, message: "Password reset isn't available on this version of the site." };
+  if (!admin) return { ok: false, code: "resetUnavailable" };
 
   const { data: userId, error } = await admin.rpc("check_recovery_key", {
     p_username: username,
     p_key: recoveryKey,
   });
-  if (error) return { ok: false, message: TRY_AGAIN };
-  if (!userId) return { ok: false, message: NO_MATCH };
+  if (error) return { ok: false, code: "generic" };
+  if (!userId) return { ok: false, code: "recoveryNoMatch" };
 
   return setPasswordAndReplaceKey(admin, userId, newPassword);
 }
@@ -88,15 +83,15 @@ async function resetDemoPassword(
   newPassword: string,
 ): Promise<ResetResult> {
   const keyProblem = checkRecoveryKey(recoveryKey, true);
-  if (keyProblem) return { ok: false, message: keyProblem };
+  if (keyProblem) return { ok: false, code: keyProblem };
 
   // Built only from the demo project's URL and DEMO_SUPABASE_SECRET_KEY.
   const admin = createDemoAdminClient();
-  if (!admin) return { ok: false, message: "The demo's password reset isn't set up yet." };
+  if (!admin) return { ok: false, code: "demoResetUnavailable" };
 
   const userId = await findDemoAccount(admin, loginIdFor(username));
-  if (userId === undefined) return { ok: false, message: TRY_AGAIN };
-  if (userId === null) return { ok: false, message: NO_MATCH };
+  if (userId === undefined) return { ok: false, code: "generic" };
+  if (userId === null) return { ok: false, code: "recoveryNoMatch" };
 
   return setPasswordAndReplaceKey(admin, userId, newPassword);
 }
@@ -131,10 +126,8 @@ async function setPasswordAndReplaceKey(
     password: newPassword,
   });
   if (passwordError) {
-    return {
-      ok: false,
-      message: passwordError.code === "weak_password" ? "Choose a stronger password." : TRY_AGAIN,
-    };
+    const code: ErrorCode = passwordError.code === "weak_password" ? "passwordWeakReset" : "generic";
+    return { ok: false, code };
   }
 
   // Replace the used key, trying twice. The password has already changed, so
@@ -146,5 +139,5 @@ async function setPasswordAndReplaceKey(
     });
     if (!keyError && newRecoveryKey) return { ok: true, data: { newRecoveryKey } };
   }
-  return { ok: false, message: KEY_NOT_REPLACED };
+  return { ok: false, code: "recoveryKeyNotReplaced" };
 }
