@@ -46,7 +46,7 @@ import { useMyPosition } from "@/lib/use-my-position";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_ABOUT, DEMO_AREA, useDemo } from "./demo-context";
+import { DEMO_AREA, useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import {
   ArrowIcon,
@@ -466,7 +466,7 @@ export function MapApp() {
   );
   // The demo says what it is when it opens.
   useEffect(() => {
-    if (demo) showNotice(DEMO_ABOUT, "demo-about");
+    if (demo) showNotice(msg("demo.about"), "demo-about");
   }, [demo, showNotice]);
 
   // Said once each time the list stops being live, not again until it's
@@ -1895,7 +1895,7 @@ export function MapApp() {
     : "";
   const noticeText =
     notice && noticeKind === "demo-about" && me.status === "asking"
-      ? `${DEMO_ABOUT} ${t("map.locationAsk")}`
+      ? t("demo.aboutWithLocationAsk")
       : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
   return (

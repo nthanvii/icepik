@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/react";
 import { PauseIcon, PlayIcon } from "./icons";
 
 // How long the pause button stays at full strength before it fades.
@@ -27,6 +28,7 @@ export function LavaLamp({ paused }: { paused: boolean }) {
 // order, and phones keep it at full strength, since they can't hover: see
 // "Pause button" in globals.css).
 export function LavaToggle({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  const { t } = useT();
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIdle(true), HIDE_AFTER_MS);
@@ -37,7 +39,7 @@ export function LavaToggle({ paused, onToggle }: { paused: boolean; onToggle: ()
       type="button"
       className="icon-button lava-toggle"
       data-idle={idle || undefined}
-      aria-label={paused ? "Play background motion" : "Pause background motion"}
+      aria-label={paused ? t("lava.play") : t("lava.pause")}
       onClick={(event) => {
         // In Settings, a click that reaches the layer closes the dialog.
         event.stopPropagation();

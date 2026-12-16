@@ -42,6 +42,7 @@
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { either } from "./lib/app-states.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -491,12 +492,12 @@ if (wants("alerts")) {
   check("The Alerts step warns before alerts can be turned on", (await page.locator("#alerts-warning-title").count()) === 1);
   check("No test alert before alerts are on", !(await page.locator("#alerts-test-title").count()));
   await shot(page, "setup-alerts");
-  await page.getByRole("switch", { name: "Home" }).check();
+  await page.getByRole("switch", { name: either("Home", true) }).check();
   await page.getByLabel(/understand/i).check();
-  await page.getByRole("button", { name: "Turn on alerts" }).click();
+  await page.getByRole("button", { name: either("Turn on alerts") }).click();
   await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
   const before = requestUrls.length;
-  await page.getByRole("button", { name: "Send a test alert" }).click();
+  await page.getByRole("button", { name: either("Send a test alert") }).click();
   await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
   const shown = await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration("/");

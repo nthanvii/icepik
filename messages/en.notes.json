@@ -356,43 +356,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "alerts.distanceLegend": {
-    "note": "Label of the distance slider, shown with its current value. Short.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "alerts.distanceOption": {
     "note": "The slider's visible value and its three stop labels: 1, 2 or 5. Short.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
-    "placeholders": {
-      "n": "a number"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.distanceValueTextOne": {
-    "note": "Spoken value of the distance slider at 1 mile (aria-valuetext). Not shown.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.distanceValueText": {
-    "note": "Spoken value of the distance slider at 2 or 5 miles (aria-valuetext). Not shown.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": 20,
     "placeholders": {
       "n": "a number"
     },
@@ -665,16 +633,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "alerts.needsLead": {
-    "note": "Start of the line next to the button listing what's missing.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "alerts.needPlaceItem": {
     "note": "Item in the still-needed list.",
     "screen": "alerts",
@@ -827,16 +785,6 @@
   },
   "alerts.lastHint": {
     "note": "Hint under the last-opened switch. Three lines.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.lastNoLocation": {
-    "note": "Note under the last-opened switch when location isn't allowed. Three lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -4397,6 +4345,1993 @@
       "state",
       "when"
     ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "account.usernameRules": {
+    "note": "Hint under the Username box on Save account and the sign-up forms. {min} and {max} are the limits the app checks (3 and 20). A fragment, no final full stop.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "min": "a number: the shortest username",
+      "max": "a number: the longest username"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "account.passwordRules": {
+    "note": "Hint under a password box on Save account, Reset your password and the change-password form. {min} is the shortest password the app accepts (15). Two short sentences, no final full stop.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "min": "a number: the shortest password"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "account.recoveryKeyRules": {
+    "note": "Hint under the Recovery key box on Reset your password. {groups} is 8 and {size} is 4: a key looks like 3f9a-0c21-… and may be typed with or without dashes and spaces.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "groups": "a number: how many groups (8)",
+      "size": "a number: characters in each group (4)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.demoKeyNote": {
+    "note": "Second hint under the Recovery key box, shown only on the demo. Warns that the demo accepts any key while the real app accepts only the account's own key. Must stay accurate.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.copiedStatus": {
+    "note": "Status line read aloud, and shown under the Copy button, after the person copies their recovery key. Advises not leaving the key on the clipboard.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownSaved": {
+    "note": "Recovery key screen, first paragraph, right after saving an account. The key appears below it; the key is shown once.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownResetSignedIn": {
+    "note": "Recovery key screen, first paragraph, after a password reset when the person is also logged in. The key they used to reset no longer works.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownReset": {
+    "note": "Recovery key screen, first paragraph, after a password reset when logging in with the new password didn't work (Done then goes to Log in). The key they used no longer works.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownNew": {
+    "note": "Recovery key screen, first paragraph, after the person made a replacement key. The previous key stops working.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownFirst": {
+    "note": "Recovery key screen, first paragraph, for an account's first recovery key made after saving.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownTitle": {
+    "note": "Heading of the screen that shows the recovery key once.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.copyButton": {
+    "note": "Button under the recovery key. Copies the key to the clipboard. Its visible text stays this word.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.copyAria": {
+    "note": "Accessible name of the Copy button under the recovery key. It stays the same while the button shows recovery.copiedButton; the status line says what happened.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": "recovery.copyButton",
+    "refersTo": []
+  },
+  "recovery.copiedButton": {
+    "note": "Visible text of the Copy button for 2 seconds after copying, next to a tick icon.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.warnPaper": {
+    "note": "First warning under the recovery key: where to keep it safely and where not to.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.warnAnyone": {
+    "note": "Second warning under the recovery key: whoever has the key can take over the account.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.warnNoKey": {
+    "note": "Third warning under the recovery key: without it a forgotten password can't be recovered.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.storedLabel": {
+    "note": "Label of the checkbox the person ticks before they can press Done on the recovery key screen.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.shownDone": {
+    "note": "Button that closes the recovery key screen. Works only once the box recovery.storedLabel is ticked.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetTitle": {
+    "note": "Heading of the screen reached from “Forgot password?” on Log in.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetIntro": {
+    "note": "Paragraph under the heading of Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.unsavedWarning": {
+    "note": "Warning on Reset your password when this phone's account isn't saved and has no sightings on the map. Logging in to another account loses this one.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.unsavedWarningPosts.one": {
+    "note": "Same warning as recovery.unsavedWarning, when the unsaved account has 1 sighting on the map.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.unsavedWarningPosts.other": {
+    "note": "Same warning as recovery.unsavedWarning, when the unsaved account has more than 1 sighting on the map.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetUsernameLabel": {
+    "note": "Label of the username box on Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetKeyLabel": {
+    "note": "Label of the recovery key box on Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetNewPasswordLabel": {
+    "note": "Label of the new-password box on Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetRepeatLabel": {
+    "note": "Label of the repeat-password box on Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetBack": {
+    "note": "Button on Reset your password. Goes back to Log in.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetting": {
+    "note": "Label of the Reset password button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.resetButton": {
+    "note": "Button that sends the recovery key and the new password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeTitleFirst": {
+    "note": "Heading of the screen where an account with no recovery key makes its first one, from Settings.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeTitleNew": {
+    "note": "Heading of the screen where an account makes a replacement recovery key, from Settings.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeIntroFirst": {
+    "note": "Paragraph under recovery.makeTitleFirst.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeIntroNew": {
+    "note": "Paragraph under recovery.makeTitleNew. The old key stops working.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makePasswordLabel": {
+    "note": "Label of the password box when making a recovery key. The <user> tag wraps the account's username and keeps it out of translation tools.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [
+      "user"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makePasswordHint": {
+    "note": "Hint under the password box when making a recovery key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeBack": {
+    "note": "Button on the make-a-recovery-key screen. Goes back to Settings.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.making": {
+    "note": "Label of the make-a-key button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeButtonFirst": {
+    "note": "Button that makes an account's first recovery key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.makeButtonNew": {
+    "note": "Button that makes a replacement recovery key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.askTitle": {
+    "note": "Heading of the offer, shown after logging in to an account that has no recovery key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.askIntro": {
+    "note": "Offer after logging in to an account with no recovery key. The <user> tag wraps the username and keeps it out of translation tools.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [
+      "user"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.askLater": {
+    "note": "Button that dismisses the offer to make a recovery key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.askMaking": {
+    "note": "Label of the Make my recovery key button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "recovery.askButton": {
+    "note": "Button that makes the recovery key at once and shows it.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.tabAccount": {
+    "note": "Name of the Account section: a tab in Settings (tablets and desktop), a row in the Settings list (phones), a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.tabPlaces": {
+    "note": "Name of the Places section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.tabAlerts": {
+    "note": "Name of the Alerts section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Not on the demo. Doesn't wrap: one line, beside an icon.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.tabGeneral": {
+    "note": "Name of the General section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.tabPrivacy": {
+    "note": "Name of the Privacy section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.leadAccount": {
+    "note": "Line under the Account section's heading.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.leadPlaces": {
+    "note": "Line under the Places section's heading. A privacy promise: saved places never leave this device. Must stay accurate.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.leadGeneral": {
+    "note": "Line under the General section's heading.",
+    "screen": "settings",
+    "tier": 3,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.leadPrivacy": {
+    "note": "Line under the Privacy section's heading.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.closeWithKey": {
+    "note": "The browser's own confirm box, asked when Settings is closed while the recovery key is on screen. OK closes; Cancel stays. A warning that the key can't be shown again.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.sectionsLabel": {
+    "note": "Accessible name of the list (phones) or tab list (tablets and desktop) of Settings sections. Not shown.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryAccountSaved": {
+    "note": "Line under “Account” in the Settings list on phones, for a saved account. {username} is the person's username.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryAccountNotSaved": {
+    "note": "Line under “Account” in the Settings list on phones, when the account isn't saved.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryPlaces.one": {
+    "note": "Line under “Places” in the Settings list on phones: 1 saved place.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryPlaces.other": {
+    "note": "Line under “Places” in the Settings list on phones: more than 1 saved place.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryPlacesNone": {
+    "note": "Line under “Places” in the Settings list on phones, when no place is saved.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryAlertsOn": {
+    "note": "Line under “Alerts” in the Settings list on phones.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryAlertsOff": {
+    "note": "Line under “Alerts” in the Settings list on phones.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryMotionOn": {
+    "note": "Line under “General” in the Settings list on phones.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryMotionOff": {
+    "note": "Line under “General” in the Settings list on phones.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.summaryPrivacy": {
+    "note": "Line under “Privacy” in the Settings list on phones. Lists what the section holds: the terms, clearing this device, deleting the account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.profileAnonymous": {
+    "note": "Name line of the profile card at the top of Settings, when the account isn't saved and has no username.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.profileSettingUp": {
+    "note": "Name line of the profile card while the account is being set up.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.profileDemo": {
+    "note": "Status line of the profile card on the demo.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.profileSaved": {
+    "note": "Status line of the profile card for a saved account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.profileDeviceOnly": {
+    "note": "Status line of the profile card when the account isn't saved: it exists only on this phone and can't be got back elsewhere.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.allSettings": {
+    "note": "Link at the top of a Settings section on phones. Goes back to the list of sections.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.demoAccountNote": {
+    "note": "Box at the top of the Account section on the demo. Says what the demo is and that its account is separate from the real map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.accountHeadingSaved": {
+    "note": "Heading of the first group in the Account section, for a saved account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.accountHeadingDevice": {
+    "note": "Heading of the first group in the Account section, when the account isn't saved.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.accountSaved": {
+    "note": "Paragraph in the Account section for a saved account. The <name> tag wraps the username (bold, never translated).",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [
+      "name"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.accountAnonymous": {
+    "note": "Paragraph in the Account section when the account isn't saved. Says it exists only on this device, and what saving does.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveAccountButton": {
+    "note": "Button in the Account section. Opens the Save your account form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginAnotherButton": {
+    "note": "Button in the Account section for a saved account. Opens the log-in form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 32,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginButton": {
+    "note": "Button in the Account section when the account isn't saved. Opens the log-in form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.activityHeading": {
+    "note": "Heading of the group of totals in the Account section.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.activityPosted": {
+    "note": "Label of a total in Your activity: how many sightings the person has posted. The number is beside it.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.activityVotes": {
+    "note": "Label of a total in Your activity: how many confirms and disputes the person has made.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.activityOnMap": {
+    "note": "Label of a total in Your activity: how many of the person's sightings are on the map now.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.recoveryHeading": {
+    "note": "Heading of the recovery key group in the Account section. Shown for a saved account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.recoveryNone": {
+    "note": "Paragraph in the recovery key group when the account has no key. A warning about what happens if the password is forgotten.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.recoveryHave": {
+    "note": "Paragraph in the recovery key group when the account has a key. Says when to make a new one.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.recoveryMakeFirst": {
+    "note": "Button in the recovery key group when the account has no key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.recoveryMakeNew": {
+    "note": "Button in the recovery key group when the account has a key.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeNotSet": {
+    "note": "Second line of the Home or Work row when that place isn't saved.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeNearby.one": {
+    "note": "Second line of a saved place's row in Settings: 1 sighting within 1 mile of it.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeNearby.other": {
+    "note": "Second line of a saved place's row in Settings: a number of sightings (0 or more than 1) within 1 mile of it.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeShow": {
+    "note": "Button on a saved place's row. Shows the place on the map.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeShowAria": {
+    "note": "Accessible name of the Show button on a saved place's row. Starts with the visible word.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "place": "Home, Work, or the name the person gave a saved place"
+    },
+    "tags": [],
+    "labelOf": "settings.placeShow",
+    "refersTo": []
+  },
+  "settings.placeRemove": {
+    "note": "Button on the Home or Work row. Removes the place from this device.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeRemoveAria": {
+    "note": "Accessible name of the Remove button on the Home or Work row. Starts with the visible word.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "place": "Home or Work"
+    },
+    "tags": [],
+    "labelOf": "settings.placeRemove",
+    "refersTo": []
+  },
+  "settings.placeRemoved": {
+    "note": "Status line under the list of places after Remove: the place is gone from this device. Also read aloud.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "place": "Home or Work"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeSetOnMap": {
+    "note": "Button on the Home or Work row when that place isn't saved. Goes to the map to pick it.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeSetOnMapAria": {
+    "note": "Accessible name of the Set on map button. Starts with the visible words.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "place": "Home or Work"
+    },
+    "tags": [],
+    "labelOf": "settings.placeSetOnMap",
+    "refersTo": []
+  },
+  "settings.placeDelete": {
+    "note": "Button on a custom saved place's row. Deletes the place from this device.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeDeleteAria": {
+    "note": "Accessible name of the Delete button on a custom place's row. Starts with the visible word. {place} is the name the person gave it, or “Saved place”.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "place": "Home, Work, or the name the person gave a saved place"
+    },
+    "tags": [],
+    "labelOf": "settings.placeDelete",
+    "refersTo": []
+  },
+  "settings.placeDeleted": {
+    "note": "Status line under the list of places after Delete: the place is gone from this device. Also read aloud. {place} is the name the person gave it, or “Saved place”.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "place": "Home, Work, or the name the person gave a saved place"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placeAdd": {
+    "note": "Button under the list of places. Goes to the map to pick a new place.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.placesSearchHint": {
+    "note": "Hint under the list of places. The star is an icon in the map's search box.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.displayHeading": {
+    "note": "Heading of the first group in the General section.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.motionLabel": {
+    "note": "Label of a switch in General. Turns the slow blue moving background on or off.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.motionHint": {
+    "note": "Hint under the Moving background switch. Names the “Log in” and “Save account” screens. Says the choice is kept on this device only.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "settings.loginButton",
+      "settings.saveAccountButton"
+    ]
+  },
+  "settings.keepLabel": {
+    "note": "Label of a switch in General. Stops messages at the top of the screen from closing by themselves (an accessibility setting).",
+    "screen": "settings",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.keepHint": {
+    "note": "Hint under the Keep messages switch. “Sighting posted” quotes the first words of the message notice.posted. 20 seconds is how long messages show. Says the choice is kept on this device only.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.setupHeading": {
+    "note": "Heading of the group in General that reopens the setup.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.setupIntro": {
+    "note": "Paragraph in the Setup group (real map). Lists the setup's steps.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.setupIntroDemo": {
+    "note": "Paragraph in the Setup group on the demo, which has no alerts step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.setupButton": {
+    "note": "Button that opens the setup (the “Set up ICEPik” steps).",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.termsRow": {
+    "note": "Name of a row in Privacy that opens the terms. Single line, beside a chevron.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.termsRowSummary": {
+    "note": "Line under the Terms and privacy row.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearRow": {
+    "note": "Name of a row in Privacy that opens the clear-this-device screen. Single line, beside a chevron.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearRowSummary": {
+    "note": "Line under the Clear this device row.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 65,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteHeading": {
+    "note": "Heading of the danger group in Privacy.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteIntroSaved": {
+    "note": "Paragraph in the Delete my account group for a saved account. Says what happens to the person's sightings.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteIntro": {
+    "note": "Paragraph in the Delete my account group when the account isn't saved (no password). Says what happens to the person's sightings.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteEntryButton": {
+    "note": "Button in the danger group in Privacy. Opens the delete-account form.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.policyBack": {
+    "note": "Button under the terms, which stays in view while they scroll. Goes back to Privacy.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveTitle": {
+    "note": "Heading of the form that saves the account with a username and password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveWarnName": {
+    "note": "First warning at the top of the Save your account form: pick a username that doesn't identify the person.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveWarnKey": {
+    "note": "Second warning at the top of the Save your account form: what happens if both the recovery key and the password are lost.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveUsernameLabel": {
+    "note": "Label of the username box on Save your account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.savePasswordLabel": {
+    "note": "Label of the password box on Save your account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveRepeatLabel": {
+    "note": "Label of the repeat-password box on Save your account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveBack": {
+    "note": "Button on Save your account. Goes back to Settings.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saving": {
+    "note": "Label of the Save account button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.saveSubmit": {
+    "note": "Button on Save your account that saves the account.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginTitle": {
+    "note": "Heading of the log-in form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 32,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginUnsavedWarning": {
+    "note": "Warning on the log-in form when this phone's account isn't saved and has no sightings on the map. Logging in to another account loses this one.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginUnsavedWarningPosts.one": {
+    "note": "Same warning as settings.loginUnsavedWarning, when the unsaved account has 1 sighting on the map.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginUnsavedWarningPosts.other": {
+    "note": "Same warning as settings.loginUnsavedWarning, when the unsaved account has more than 1 sighting on the map.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginUsernameLabel": {
+    "note": "Label of the username box on the log-in form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginPasswordLabel": {
+    "note": "Label of the password box on the log-in form. The Forgot password? link sits on the same line.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginForgot": {
+    "note": "Link-style button on the log-in form, on the password label's line. Opens Reset your password.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginBack": {
+    "note": "Button on the log-in form. Goes back to Settings.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loggingIn": {
+    "note": "Label of the Log in button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.loginSubmit": {
+    "note": "Button on the log-in form that logs in.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteTitle": {
+    "note": "Heading of the form that deletes the account.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteWarning": {
+    "note": "Paragraph at the top of the delete-account form. Says exactly what is deleted and what stays. Must stay accurate.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deletePasswordLabel": {
+    "note": "Label of the password box on the delete-account form. The <user> tag wraps the username and keeps it out of translation tools.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [
+      "user"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deletePasswordHint": {
+    "note": "Hint under the password box on the delete-account form.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteCancel": {
+    "note": "Button on the delete-account form. Goes back without deleting.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleting": {
+    "note": "Label of the Delete my account button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteSubmit": {
+    "note": "Button on the delete-account form that deletes the account for good.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearTitle": {
+    "note": "Heading of the clear-this-device screen.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearIntroAnonymous": {
+    "note": "Paragraph on the clear-this-device screen when the account isn't saved. Says what is removed and that the account can't be got back.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearIntroSaved": {
+    "note": "Paragraph on the clear-this-device screen when the account is saved. Says what is removed and that the person can log back in.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearCancel": {
+    "note": "Button on the clear-this-device screen. Goes back without clearing.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearing": {
+    "note": "Label of the Clear this device button while it works.",
+    "screen": "settings",
+    "tier": 3,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearSubmit": {
+    "note": "Button that clears this device's data and signs out.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticeAccountSaved": {
+    "note": "Message at the top of the screen after saving an account.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticePasswordChanged": {
+    "note": "Message at the top of the screen after a password reset when logging in again didn't work. The log-in form follows.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticeLoggedIn": {
+    "note": "Message at the top of the screen after any log-in or password reset that logged the person in.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "username": "the account's username, plain text"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticeKeyReadyFirst": {
+    "note": "Message at the top of the screen after the person stored their first recovery key.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticeKeyReadyNew": {
+    "note": "Message at the top of the screen after the person stored a replacement recovery key.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.noticeSavedNoKey": {
+    "note": "Message at the top of the screen when the account was saved but its recovery key couldn't be made. “Settings” is the name of the Settings dialog (nav.settings).",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "nav.settings"
+    ]
+  },
+  "settings.noticeAccountDeleted": {
+    "note": "Message at the top of the screen after the account was deleted.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceLegendValue": {
+    "note": "Label of the distance slider, with its current value after the colon (the <value> tag makes it bold). {distance} is alerts.distanceOption: 1 mi, 2 mi or 5 mi. Short.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {
+      "distance": "the alert distance with its unit, from alerts.distanceOption: 1 mi, 2 mi or 5 mi"
+    },
+    "tags": [
+      "value"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceValueText.one": {
+    "note": "Spoken value of the distance slider at 1 mile (aria-valuetext). Not shown.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceValueText.other": {
+    "note": "Spoken value of the distance slider at 2 or 5 miles (aria-valuetext). Not shown.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": 20,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.needsList": {
+    "note": "Line next to the Turn on alerts button listing what's missing. {items} is a list of the items alerts.needPlaceItem, needBoxItem, needCheckItem and needReadyItem, joined by commas in the language's own style.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "items": "a list of short phrases, for example: switch on a place, tick the box"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.lastHintNoLocation": {
+    "note": "Hint under the last-opened switch when location isn't allowed for ICEPik: the usual hint (alerts.lastHint) followed by what to do. Three lines.",
+    "screen": "alerts",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "demo.about": {
+    "note": "What the demo says about itself: at the top of the demo's terms screen and as the demo's opening message at the top of the map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
+    "screen": "demo",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "demo.aboutWithLocationAsk": {
+    "note": "The demo's opening message on a first visit, when the browser is also about to ask for location: demo.about followed by the reason for the location prompt (map.locationAsk). Says location stays on this device. Shown at the top of the map.",
+    "screen": "demo",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.anonymous": {
+    "note": "Name line at the top of the profile menu, when the account isn't saved and has no username.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.statusSaved": {
+    "note": "Line under the name in the profile menu, for a saved account.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.statusNotSaved": {
+    "note": "Line under the name in the profile menu, when the account isn't saved.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.statusSettingUp": {
+    "note": "Line under the name in the profile menu while the account is being set up.",
+    "screen": "profile",
+    "tier": 3,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.emojiNew": {
+    "note": "Status read aloud (not shown) after the person chose a random emoji as their picture.",
+    "screen": "profile",
+    "tier": 3,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.patternAgain": {
+    "note": "Status read aloud (not shown) after the person went back to their pattern as their picture.",
+    "screen": "profile",
+    "tier": 3,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.emojiAnother": {
+    "note": "Button in the profile menu, when the picture is already an emoji. Picks a different random emoji.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.emojiRandom": {
+    "note": "Button in the profile menu, when the picture is the pattern. Picks a random emoji.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.patternUse": {
+    "note": "Button in the profile menu, shown while the picture is an emoji. Goes back to the pattern.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.pictureHint": {
+    "note": "Hint in the profile menu under the picture buttons. Says how the picture is made and that it stays on this device. Must stay accurate.",
+    "screen": "profile",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.saveForPicture": {
+    "note": "Hint in the profile menu when the account isn't saved yet.",
+    "screen": "profile",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "profile.navLabel": {
+    "note": "Accessible name of the list of Settings sections inside the profile menu. Not shown.",
+    "screen": "profile",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "starter.viewMap": {
+    "note": "Button under the message when setting up the anonymous account failed. Closes the message and shows the map without an account.",
+    "screen": "starter",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "starter.tryAgain": {
+    "note": "Button under the message when setting up the anonymous account failed. Tries again.",
+    "screen": "starter",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "starter.settingUp": {
+    "note": "Message shown while the anonymous account is being created, right after agreeing to the terms. Read aloud.",
+    "screen": "starter",
+    "tier": 3,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.titleFirst": {
+    "note": "Heading of the first screen, which asks the person to agree to the terms. First visit. Large heading.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.titleUpdated": {
+    "note": "Heading of the first screen when the terms changed since the person last agreed. Large heading.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.intro": {
+    "note": "First paragraph under the heading of the consent screen. “ICE” is the immigration enforcement agency. Says the map loads only after agreeing.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.termsLabel": {
+    "note": "Accessible name of the scrolling box that holds the terms on the consent screen. Read when it takes focus. Not shown.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.agree": {
+    "note": "Button on the consent screen that accepts the terms. Large button.",
+    "screen": "consent",
+    "tier": 1,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "lava.play": {
+    "note": "Accessible name of the small icon button, in a corner of the consent, Log in and Save account screens, when the moving background is paused. Icon only, not shown.",
+    "screen": "consent",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "lava.pause": {
+    "note": "Accessible name of the small icon button, in a corner of the consent, Log in and Save account screens, while the background moves. Icon only, not shown.",
+    "screen": "consent",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
     "labelOf": null,
     "refersTo": []
   }

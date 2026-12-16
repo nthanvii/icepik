@@ -27,7 +27,7 @@ const eitherSource = (english, whole) => {
   return whole ? `^\\s*(?:${body})\\s*$` : `(?:${body})`;
 };
 // For getByRole's name and filter({ hasText }): a substring, or the whole text.
-const either = (english, whole = false) => new RegExp(eitherSource(english, whole));
+export const either = (english, whole = false) => new RegExp(eitherSource(english, whole));
 
 
 export const STATES = [

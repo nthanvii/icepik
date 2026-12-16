@@ -4,10 +4,10 @@ import type { User } from "@supabase/supabase-js";
 import { Fragment, useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { resetPasswordWithRecoveryKey } from "@/app/actions/recovery";
 import {
-  DEMO_RECOVERY_KEY_NOTE,
-  PASSWORD_RULES,
-  RECOVERY_KEY_RULES,
+  MIN_PASSWORD_LENGTH,
   PASSWORD_PROBLEMS,
+  RECOVERY_KEY_GROUPS,
+  RECOVERY_KEY_GROUP_SIZE,
   authErrorCode,
   checkPassword,
   checkRecoveryKey,
@@ -20,7 +20,8 @@ import {
 } from "@/lib/accounts";
 import { databaseErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
 import { focusInvalid } from "@/lib/focus";
-import { t } from "@/lib/i18n/core";
+import type { MessageKey, Values } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import type { Client } from "@/lib/supabase/client";
 import { BrandLogo } from "./brand-logo";
@@ -38,9 +39,16 @@ import { CheckIcon } from "./icons";
 // or a URL, and is gone once its screen closes.
 
 
+// A form's message, kept as its key and values and turned into text when it is
+// shown, so a message already on screen follows a change of language.
+export type Msg = { key: MessageKey; values?: Values };
+
+// The message for an error code (lib/errors.ts).
+export const errorMsg = (code: ErrorCode): Msg => ({ key: errorKey(code) });
+
 // The Turnstile check for one form. A token works once: call used() after
 // sending it, and the widget makes a new one.
-export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<string | null>>) {
+export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<Msg | null>>) {
   const [token, setToken] = useState<string | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   const [resetKey, setResetKey] = useState(0);
@@ -67,21 +75,20 @@ export function useCaptcha(action: string, setMessage: Dispatch<SetStateAction<s
 }
 
 // The CAPTCHA widget's "couldn't load" message, cleared once a token arrives
-// after all, unless another message has replaced it since. A form keeps its
-// message as text, so this remembers which text it showed rather than
-// reading what is on screen.
-export function useCaptchaMessage(setMessage: Dispatch<SetStateAction<string | null>>) {
-  const shown = useRef<string | null>(null);
+// after all, unless another message has replaced it since. This remembers
+// which message it showed rather than reading what is on screen.
+export function useCaptchaMessage(setMessage: Dispatch<SetStateAction<Msg | null>>) {
+  const shown = useRef<Msg | null>(null);
   return {
     show: () => {
-      const text = t("error.captchaLoadFailed");
-      shown.current = text;
-      setMessage(text);
+      const message = errorMsg("captchaLoadFailed");
+      shown.current = message;
+      setMessage(message);
     },
     clear: () => {
-      const text = shown.current;
+      const message = shown.current;
       shown.current = null;
-      if (text !== null) setMessage((current) => (current === text ? null : current));
+      if (message !== null) setMessage((current) => (current === message ? null : current));
     },
   };
 }
@@ -112,9 +119,11 @@ export type KeyReason = "saved" | "reset" | "new" | "first";
 export type ShownKey = { key: string; reason: KeyReason; username: string; signedIn: boolean };
 
 export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: () => void }) {
+  const { t } = useT();
   const [stored, setStored] = useState(false);
   const [nudge, setNudge] = useState(false);
-  const [copyStatus, setCopyStatus] = useState("");
+  // The key of the status text, or "" for none.
+  const [copyStatus, setCopyStatus] = useState<MessageKey | "">("");
   // Copy shows "Copied" for 2 seconds. The status says it each time: it's
   // emptied first, so a second press is heard too.
   const [copied, setCopied] = useState(false);
@@ -142,34 +151,30 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
       copyTimers.current = [
         window.setTimeout(
           () =>
-            setCopyStatus(
-              "Copied. Paste it into your password manager, then copy something else, so the key doesn't stay on your clipboard.",
-            ),
+            setCopyStatus("recovery.copiedStatus"),
           100,
         ),
         window.setTimeout(() => setCopied(false), 2000),
       ];
     } catch {
       setCopied(false);
-      setCopyStatus(t("error.copyFailed"));
+      setCopyStatus("error.copyFailed");
     }
   }
 
-  const intro = {
-    saved: `Your account is saved as ${shown.username}. This is its recovery key.`,
-    reset: shown.signedIn
-      ? `Your password is changed and you're logged in as ${shown.username}. This is your new recovery key: the one you used no longer works.`
-      : `Your password is changed. This is your new recovery key: the one you used no longer works.`,
-    new: "This is your new recovery key. The old one no longer works.",
-    first: "This is your recovery key.",
-  }[shown.reason];
+  const intro: MessageKey = {
+    saved: "recovery.shownSaved",
+    reset: shown.signedIn ? "recovery.shownResetSignedIn" : "recovery.shownReset",
+    new: "recovery.shownNew",
+    first: "recovery.shownFirst",
+  }[shown.reason] as MessageKey;
 
   return (
     <div className="form account-form">
       <BrandLogo className="auth-logo" />
       <div className="account-card">
-        <h3>Your recovery key</h3>
-        <p>{intro} ICEPik shows it only this once.</p>
+        <h3>{t("recovery.shownTitle")}</h3>
+        <p>{t(intro, { username: shown.username })}</p>
         {/* Every character in view: it wraps only between groups of 4.
             translate="no": a translated page would turn groups such as
             "cafe" into "café", and the key written down wouldn't work. */}
@@ -186,28 +191,25 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
           <div className="button-row">
             {/* Its name stays "Copy" while it shows "Copied": the status
                 below says what happened, once. */}
-            <button type="button" className="secondary-button copy-button" aria-label="Copy" onClick={copy}>
+            <button type="button" className="secondary-button copy-button" aria-label={t("recovery.copyAria")} onClick={copy}>
               {copied ? (
                 <>
                   <CheckIcon />
-                  Copied
+                  {t("recovery.copiedButton")}
                 </>
               ) : (
-                "Copy"
+                t("recovery.copyButton")
               )}
             </button>
           </div>
           <p className="detail-hint" role="status">
-            {copyStatus}
+            {copyStatus ? t(copyStatus) : ""}
           </p>
         </div>
         <ul className="warning-list">
-          <li>
-            Write it on paper or keep it in a password manager. Don&apos;t keep it in a note, photo
-            or file on this phone.
-          </li>
-          <li>Anyone with your username and this key can set a new password for your account.</li>
-          <li>Without this key, a forgotten password means starting a new account.</li>
+          <li>{t("recovery.warnPaper")}</li>
+          <li>{t("recovery.warnAnyone")}</li>
+          <li>{t("recovery.warnNoKey")}</li>
         </ul>
         <label className="check-row">
           <input
@@ -217,7 +219,7 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
             onChange={(event) => setStored(event.target.checked)}
             {...(nudge && !stored ? { "aria-invalid": true, "aria-describedby": errorId } : {})}
           />
-          <span>I&apos;ve written down or stored my recovery key.</span>
+          <span>{t("recovery.storedLabel")}</span>
         </label>
         {nudge && !stored ? (
           <p id={errorId} className="form-error" role="alert">
@@ -234,7 +236,7 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
               checkbox.current?.focus();
             }}
           >
-            Done
+            {t("recovery.shownDone")}
           </button>
         </div>
       </div>
@@ -257,13 +259,14 @@ export function ForgotPassword({
   onBack: () => void;
   onKey: (shown: ShownKey) => void;
 }) {
+  const { t, tp } = useT();
   const demo = useDemo();
   const [username, setUsername] = useState("");
   const [key, setKey] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
   // The fields the message is about ("match": the username and the key).
   const [field, setField] = useState<"username" | "key" | "match" | "password" | "repeat" | null>(null);
   const captcha = useCaptcha("reset-password", setMessage);
@@ -277,12 +280,12 @@ export function ForgotPassword({
   async function reset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const code = (problem: ErrorCode | null) => (problem ? t(errorKey(problem)) : null);
-    const problems: [typeof field, string | null][] = [
+    const code = (problem: ErrorCode | null) => (problem ? errorMsg(problem) : null);
+    const problems: [typeof field, Msg | null][] = [
       ["username", code(checkUsername(username))],
       ["key", code(checkRecoveryKey(key, demo))],
       ["password", code(checkPassword(password))],
-      ["repeat", password === repeat ? null : t("error.passwordsDontMatch")],
+      ["repeat", password === repeat ? null : errorMsg("passwordsDontMatch")],
     ];
     const problem = problems.find(([, text]) => text);
     if (problem) {
@@ -308,7 +311,7 @@ export function ForgotPassword({
       const aboutPassword = PASSWORD_PROBLEMS.has(result.code);
       setField(result.code === "recoveryNoMatch" ? "match" : aboutPassword ? "password" : null);
       focusInvalid(form);
-      return setMessage(t(errorKey(result.code)));
+      return setMessage(errorMsg(result.code));
     }
     // The used key no longer works. Sign in with the new password and this
     // form's CAPTCHA token, which the reset didn't use, while the new key
@@ -327,19 +330,15 @@ export function ForgotPassword({
     <form className="form account-form" onSubmit={reset} noValidate>
       <BrandLogo className="auth-logo" />
       <div className="account-card">
-        <h3>Reset your password</h3>
-        <p>Use the recovery key ICEPik showed you when you saved your account.</p>
+        <h3>{t("recovery.resetTitle")}</h3>
+        <p>{t("recovery.resetIntro")}</p>
         {unsaved ? (
           <ul className="warning-list">
-            <li>
-              This device&apos;s account isn&apos;t saved
-              {activePosts ? `, and it has ${activePosts} sighting${activePosts === 1 ? "" : "s"} on the map` : ""}.
-              If you reset and log in to another account, you can&apos;t get back to this one.
-            </li>
+            <li>{activePosts ? tp("recovery.unsavedWarningPosts", activePosts) : t("recovery.unsavedWarning")}</li>
           </ul>
         ) : null}
         <label>
-          Username
+          {t("recovery.resetUsernameLabel")}
           <input
             autoComplete="username"
             autoCapitalize="none"
@@ -352,7 +351,7 @@ export function ForgotPassword({
           />
         </label>
         <label>
-          Recovery key
+          {t("recovery.resetKeyLabel")}
           <input
             autoComplete="off"
             autoCapitalize="none"
@@ -363,11 +362,13 @@ export function ForgotPassword({
             onChange={(event) => setKey(event.target.value)}
             {...invalid("key")}
           />
-          <small>{RECOVERY_KEY_RULES}</small>
-          {demo ? <small>{DEMO_RECOVERY_KEY_NOTE}</small> : null}
+          <small>
+            {t("account.recoveryKeyRules", { groups: RECOVERY_KEY_GROUPS, size: RECOVERY_KEY_GROUP_SIZE })}
+          </small>
+          {demo ? <small>{t("recovery.demoKeyNote")}</small> : null}
         </label>
         <label>
-          New password
+          {t("recovery.resetNewPasswordLabel")}
           <input
             type="password"
             autoComplete="new-password"
@@ -375,10 +376,10 @@ export function ForgotPassword({
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
           />
-          <small>{PASSWORD_RULES}</small>
+          <small>{t("account.passwordRules", { min: MIN_PASSWORD_LENGTH })}</small>
         </label>
         <label>
-          Repeat new password
+          {t("recovery.resetRepeatLabel")}
           <input
             type="password"
             autoComplete="new-password"
@@ -390,15 +391,15 @@ export function ForgotPassword({
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {message}
+            {t(message.key, message.values)}
           </p>
         ) : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            Back
+            {t("recovery.resetBack")}
           </button>
           <button type="submit" className="primary-button" disabled={busy || !captcha.ready}>
-            {busy ? "Resetting…" : "Reset password"}
+            {busy ? t("recovery.resetting") : t("recovery.resetButton")}
           </button>
         </div>
       </div>
@@ -421,11 +422,12 @@ export function MakeRecoveryKey({
   onBack: () => void;
   onKey: (shown: ShownKey) => void;
 }) {
+  const { t, tr } = useT();
   const loginId = user?.email ?? null;
   const username = usernameOf(user) ?? loginId ?? "";
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
   const [wrongPassword, setWrongPassword] = useState(false);
   const captcha = useCaptcha("recovery-key", setMessage);
   const errorId = `${useId()}-error`;
@@ -434,11 +436,11 @@ export function MakeRecoveryKey({
   async function make(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!loginId) return setMessage(t("error.recoveryKeyNeedsAccount"));
+    if (!loginId) return setMessage(errorMsg("recoveryKeyNeedsAccount"));
     if (!password) {
       setWrongPassword(true);
       focusInvalid(form);
-      return setMessage(t("error.recoveryKeyPasswordMissing"));
+      return setMessage(errorMsg("recoveryKeyPasswordMissing"));
     }
 
     setBusy(true);
@@ -450,14 +452,14 @@ export function MakeRecoveryKey({
       setBusy(false);
       setWrongPassword(error.code === "invalid_credentials");
       focusInvalid(form);
-      return setMessage(t(errorKey(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error))));
+      return setMessage(errorMsg(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error)));
     }
     // Any older key stops working.
     const { data: key, error: keyError } = await supabase.rpc("create_recovery_key");
     setBusy(false);
     if (keyError || !key) {
       // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
-      return setMessage(t(errorKey(databaseErrorCode(keyError))));
+      return setMessage(errorMsg(databaseErrorCode(keyError)));
     }
     onKey({ key, reason: hasKey === false ? "first" : "new", username, signedIn: true });
   }
@@ -466,18 +468,12 @@ export function MakeRecoveryKey({
     <form className="form account-form" onSubmit={make} noValidate>
       <BrandLogo className="auth-logo" />
       <div className="account-card">
-        <h3>{hasKey === false ? "Make a recovery key" : "Make a new recovery key"}</h3>
-        <p>
-          {hasKey === false
-            ? "With a recovery key, you can set a new password if you forget yours."
-            : "Your current recovery key stops working as soon as the new one is made."}
-        </p>
+        <h3>{hasKey === false ? t("recovery.makeTitleFirst") : t("recovery.makeTitleNew")}</h3>
+        <p>{hasKey === false ? t("recovery.makeIntroFirst") : t("recovery.makeIntroNew")}</p>
         {/* Tells password managers which saved login to fill. */}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
         <label>
-          <span>
-            Password for <span translate="no">{username}</span>
-          </span>
+          <span>{tr("recovery.makePasswordLabel", { username }, { user: (c) => <span translate="no">{c}</span> })}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -485,20 +481,20 @@ export function MakeRecoveryKey({
             onChange={(event) => setPassword(event.target.value)}
             {...invalid}
           />
-          <small>Needed to make a recovery key.</small>
+          <small>{t("recovery.makePasswordHint")}</small>
         </label>
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {message}
+            {t(message.key, message.values)}
           </p>
         ) : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            Back
+            {t("recovery.makeBack")}
           </button>
           <button type="submit" className="primary-button" disabled={busy || !captcha.ready}>
-            {busy ? "Making…" : hasKey === false ? "Make a key" : "Make new key"}
+            {busy ? t("recovery.making") : hasKey === false ? t("recovery.makeButtonFirst") : t("recovery.makeButtonNew")}
           </button>
         </div>
       </div>
@@ -523,8 +519,9 @@ export function AskForRecoveryKey({
   onKey: (shown: ShownKey) => void;
   onNeedPassword: () => void;
 }) {
+  const { t, tr } = useT();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
 
   async function make() {
     setBusy(true);
@@ -534,30 +531,26 @@ export function AskForRecoveryKey({
     if (!error && key) return onKey({ key, reason: "first", username, signedIn: true });
     const code = databaseErrorCode(error);
     if (code === "recoveryKeyReauth") return onNeedPassword();
-    setMessage(t(errorKey(code)));
+    setMessage(errorMsg(code));
   }
 
   return (
     <div className="form account-form">
       <BrandLogo className="auth-logo" />
       <div className="account-card">
-        <h3>Make a recovery key</h3>
-        <p>
-          You&apos;re logged in as <span translate="no">{username}</span>. This account has no recovery key, so if you forget
-          your password, you&apos;d have to start a new account. ICEPik can make one now and show it
-          once.
-        </p>
+        <h3>{t("recovery.askTitle")}</h3>
+        <p>{tr("recovery.askIntro", { username }, { user: (c) => <span translate="no">{c}</span> })}</p>
         {message ? (
           <p className="form-error" role="alert">
-            {message}
+            {t(message.key, message.values)}
           </p>
         ) : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onLater} disabled={busy}>
-            Not now
+            {t("recovery.askLater")}
           </button>
           <button type="button" className="primary-button" onClick={make} disabled={busy}>
-            {busy ? "Making…" : "Make my recovery key"}
+            {busy ? t("recovery.askMaking") : t("recovery.askButton")}
           </button>
         </div>
       </div>
