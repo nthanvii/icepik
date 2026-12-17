@@ -23,6 +23,9 @@
 //   node scripts/a11y-audit.mjs                  everything; exit 1 on a failure
 //   Options: --sizes 1280x800,390x844  --schemes light,dark  --states home,alert
 //            --url http://127.0.0.1:3000  --skip-glass  --verbose
+//            --lang es  in that language (messages/es.json), through the
+//              development override: needs a build with NEXT_PUBLIC_I18N_DEV=1.
+//              Every screen is checked to be in it (<html lang>) first.
 //
 // The alerts states need the app built with a throwaway
 // NEXT_PUBLIC_VAPID_PUBLIC_KEY (any 65-byte P-256 point in base64url, never a
@@ -38,9 +41,37 @@
 // recorded: the output names elements by their classes, never by HTML or URL.
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { STATES, STEPS, guard, installInitScripts, openApp, passConsent, settle, url } from "./lib/app-states.mjs";
+import {
+  STATES,
+  STEPS,
+  LanguageError,
+  guard,
+  installInitScripts,
+  lang,
+  openApp,
+  passConsent,
+  settle,
+  showLanguage,
+  url,
+  waitForLanguage,
+} from "./lib/app-states.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/a11y-audit.mjs",
+  about: "checks contrast, target size, reflow and text spacing (WCAG 2.2 AA) on every screen state.",
+  flags: {
+    sizes: "WxH,WxH:only these sizes",
+    schemes: "light,dark:only these schemes",
+    states: "a,b:only these states",
+    url: "url:the app (default http://127.0.0.1:3000)",
+    lang: "code:in that language (needs NEXT_PUBLIC_I18N_DEV=1)",
+  },
+  switches: { "skip-glass": "don't run glass-contrast.mjs first", verbose: "list the notes too" },
+  example: "node scripts/a11y-audit.mjs --states home,alert",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -74,7 +105,10 @@ process.on("unhandledRejection", (error) => {
 let glassFailed = false;
 if (!process.argv.includes("--skip-glass")) {
   const run = spawnSync(process.execPath, [join(here, "glass-contrast.mjs")], { encoding: "utf8" });
-  const summary = run.stdout.trim().split("\n").at(-1);
+  // Its last line before its closing summary{…} block.
+  const lines = run.stdout.trim().split("\n");
+  const end = lines.findIndex((line) => line.startsWith("summary{"));
+  const summary = (end > -1 ? lines.slice(0, end) : lines).at(-1);
   glassFailed = run.status !== 0;
   console.log(`Glass and lamp contrast (scripts/glass-contrast.mjs): ${summary}`);
   if (glassFailed) console.log("  FAIL: run scripts/glass-contrast.mjs for the details.");
@@ -535,11 +569,13 @@ async function auditSize(browser, size, scheme) {
   };
   const context = await browser.newContext(contextOptions);
   await installInitScripts(context);
+  if (lang) await showLanguage(context);
   const page = await context.newPage();
   await guard(page);
   page.on("pageerror", (error) => console.error(`  ${size} ${scheme}: page error: ${firstLine(error)}`));
 
   await page.goto(url, { waitUntil: "domcontentloaded" });
+  if (lang) await waitForLanguage(page);
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await audit(page, `${size} ${scheme} consent`, sizeLayout);
   await passConsent(page);
@@ -554,8 +590,10 @@ async function auditSize(browser, size, scheme) {
     await openApp(page);
     try {
       if ((await STEPS[state](page, { layout, compact })) === false) continue;
+      if (lang) await waitForLanguage(page);
       await audit(page, `${size} ${scheme} ${state}`, sizeLayout);
     } catch (error) {
+      if (error instanceof LanguageError) throw error;
       problems.push(`${size} ${scheme} ${state}: state could not be reached (${firstLine(error)})`);
       // A picture of where it stopped, for finding out why (outside the repo).
       if (process.env.A11Y_FAILURE_SHOTS) {
@@ -573,6 +611,7 @@ async function auditSize(browser, size, scheme) {
       .flatMap((o) => o.localStorage)
       .find((item) => item.name === "icepik.policy-version");
     const starter = await browser.newContext(contextOptions);
+    if (lang) await showLanguage(starter);
     await starter.addInitScript(
       ({ version }) => {
         localStorage.setItem("icepik.policy-version", version);
@@ -587,6 +626,7 @@ async function auditSize(browser, size, scheme) {
     await sp.route("**/auth/v1/signup**", () => {});
     await sp.goto(url, { waitUntil: "domcontentloaded" });
     await sp.waitForSelector(".starter");
+    if (lang) await waitForLanguage(sp);
     await audit(sp, `${size} ${scheme} starter`, sizeLayout);
     await starter.close();
   }
@@ -616,11 +656,16 @@ await Promise.all(
       console.log(`checked ${job[0]} ${job[1]}`);
     }
   }),
-);
+).catch((error) => {
+  // The page isn't in the language asked for (--lang): stop, saying why.
+  if (!(error instanceof LanguageError)) throw error;
+  console.error(error.message);
+  process.exit(2);
+});
 await browser.close();
 
 console.log(
-  `\n${totals.states} screen states: ${totals.text} text elements, ${totals.icon} icons and ` +
+  `\n${totals.states} screen states${lang ? ` in ${lang}` : ""}: ${totals.text} text elements, ${totals.icon} icons and ` +
     `${totals.edge} field edges measured on opaque surfaces (${totals.glass} on glass, ` +
     `proved by glass-contrast.mjs); ${totals.targets} pointer targets.`,
 );
@@ -633,6 +678,13 @@ if (notes.size && verbose) {
 if (problems.length || glassFailed) {
   console.log(`\n${problems.length + (glassFailed ? 1 : 0)} failure(s):`);
   for (const line of problems) console.log(`  ${line}`);
+  summary(
+    ["states", "failures", "notes"],
+    [totals.states, problems.length + (glassFailed ? 1 : 0), notes.size],
+    [...(glassFailed ? ["glass-contrast.mjs"] : []), ...problems],
+    10,
+  );
   process.exit(1);
 }
 console.log("\nNo failures.");
+summary(["states", "failures", "notes"], [totals.states, 0, notes.size]);

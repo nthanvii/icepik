@@ -8,6 +8,13 @@
 // Options: --sizes 1280x800,390x844  --schemes light,dark  --states home,alert
 //          --url http://127.0.0.1:3000  --shots <dir>  --tolerance 1
 //
+// In another language (needs a build with NEXT_PUBLIC_I18N_DEV=1, which shows
+// it through the development override; every screen is checked to be in it):
+//   node scripts/capture-layout.mjs --lang es --compare   compare with
+//                                    scripts/layout-baseline.es.json
+//   node scripts/capture-layout.mjs --lang es --record    write that baseline
+//                                    (only with the owner's OK)
+//
 // Needs the app on --url, built and started against the stand-in database
 // (scripts/mock-supabase.mjs on port 54321); see "Verification setup" in
 // PLAN.md. Map tiles are blocked (a blank map is the worst case for
@@ -31,11 +38,34 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "./stand-in-tile.mjs";
+import { LanguageError, either, lang, showLanguage, waitForLanguage } from "./lib/app-states.mjs";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/capture-layout.mjs",
+  about: "records where the key elements sit (the baseline), or with --compare checks that nothing moved.",
+  flags: {
+    sizes: "WxH,WxH:only these sizes",
+    schemes: "light,dark:only these schemes",
+    states: "a,b:only these states",
+    url: "url:the app (default http://127.0.0.1:3000)",
+    shots: "dir:where screenshots go",
+    tolerance: "px:default 1",
+    lang: "code:in that language (needs NEXT_PUBLIC_I18N_DEV=1)",
+  },
+  switches: { compare: "compare with the baseline; exit 1 on a difference", record: "with --lang: write its baseline (owner's OK)", verbose: "list new states and elements" },
+  example: "node scripts/capture-layout.mjs --compare",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const BASELINE = join(here, "layout-baseline.json");
+// With --lang, the language's own baseline, recorded only with --record.
+const BASELINE = join(here, lang ? `layout-baseline.${lang}.json` : "layout-baseline.json");
+if (lang && !process.argv.includes("--compare") && !process.argv.includes("--record")) {
+  console.error(`With --lang, give --compare, or --record to write ${BASELINE.slice(here.length + 1)} (only with the owner's OK).`);
+  process.exit(2);
+}
 
 const SIZES = ["1280x800", "1024x768", "820x1180", "768x1024", "390x844", "360x667", "844x390"];
 const SCHEMES = ["light", "dark"];
@@ -77,7 +107,7 @@ const sizes = list(option("sizes"), SIZES);
 const schemes = list(option("schemes"), SCHEMES);
 const states = list(option("states"), STATES);
 const tolerance = Number(option("tolerance", "1"));
-const shots = option("shots", join(tmpdir(), "icepik-capture", compare ? "current" : "baseline"));
+const shots = option("shots", join(tmpdir(), "icepik-capture", `${lang ? `${lang}-` : ""}${compare ? "current" : "baseline"}`));
 
 // Key elements: [name, selector, how many (1 = first only, Infinity = all)].
 const KEYS = [
@@ -369,7 +399,7 @@ const STEPS = {
   },
   async name(page) {
     await openSettings(page, "places");
-    await page.getByRole("button", { name: "Add a place" }).click();
+    await page.getByRole("button", { name: lang ? either("Add a place") : "Add a place" }).click();
     await page.waitForSelector(".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
@@ -445,6 +475,7 @@ async function captureSize(browser, size, scheme) {
   const dir = join(shots, `${size}-${scheme}`);
   mkdirSync(dir, { recursive: true });
   const record = async (page, state) => {
+    if (lang) await waitForLanguage(page);
     await settle(page);
     result[state] = await measure(page);
     await page.screenshot({ path: join(dir, `${state}.png`) });
@@ -460,6 +491,7 @@ async function captureSize(browser, size, scheme) {
 
   const context = await browser.newContext(contextOptions);
   await context.addInitScript(noLocation);
+  if (lang) await showLanguage(context);
   const page = await context.newPage();
   await guard(page);
   page.on("pageerror", (error) =>
@@ -485,6 +517,7 @@ async function captureSize(browser, size, scheme) {
       if ((await STEPS[state](page, { layout, compact })) === false) continue;
       await record(page, state);
     } catch (error) {
+      if (error instanceof LanguageError) throw error;
       console.error(`  ${size} ${scheme} ${state}: ${error.message.split("\n")[0]}`);
       result[state] = { error: true };
     }
@@ -498,6 +531,7 @@ async function captureSize(browser, size, scheme) {
       .flatMap((o) => o.localStorage)
       .find((item) => item.name === "icepik.policy-version");
     const starter = await browser.newContext(contextOptions);
+    if (lang) await showLanguage(starter);
     await starter.addInitScript(
       ({ version }) => {
         localStorage.setItem("icepik.policy-version", version);
@@ -584,12 +618,21 @@ await Promise.all(
       console.log(`captured ${size} ${scheme}`);
     }
   }),
-);
+).catch((error) => {
+  // The page isn't in the language asked for (--lang): stop, saying why.
+  if (!(error instanceof LanguageError)) throw error;
+  console.error(error.message);
+  process.exit(2);
+});
 await browser.close();
 
 if (compare) {
   if (!existsSync(BASELINE)) {
-    console.error("No baseline: run without --compare first.");
+    console.error(
+      lang
+        ? `No ${BASELINE.slice(here.length + 1)}: record it with --lang ${lang} --record (only with the owner's OK).`
+        : "No baseline: run without --compare first.",
+    );
     process.exit(2);
   }
   const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
@@ -605,13 +648,16 @@ if (compare) {
     );
     if (process.argv.includes("--verbose")) for (const line of added) console.log(`  ${line}`);
   }
+  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
+  const newStates = added.filter((line) => line.endsWith("new state")).length;
   if (lines.length) {
     console.log(`${lines.length} difference(s):`);
     for (const line of lines) console.log(`  ${line}`);
+    summary(["states", "differences", "new"], [count, lines.length, newStates], lines, 10);
     process.exit(1);
   }
-  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
   console.log(`No differences in ${count} screen states.`);
+  summary(["states", "differences", "new"], [count, 0, newStates]);
 } else {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: here }).toString().trim();
   const ordered = Object.fromEntries(
@@ -622,4 +668,6 @@ if (compare) {
     `${JSON.stringify({ commit, created: new Date().toISOString(), tolerance, positions: ordered }, null, 1)}\n`,
   );
   console.log(`Baseline written from commit ${commit}. Screenshots: ${shots}`);
+  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
+  summary(["states", "recorded"], [count, count]);
 }

@@ -43,6 +43,14 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either } from "./lib/app-states.mjs";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/setup-flows.mjs",
+  about: "drives the setup screen in Chromium, on the map and the demo, against the stand-ins.",
+  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, phone)", shots: "dir:screenshots for a person" },
+  example: "node scripts/setup-flows.mjs --only first,finish",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -67,8 +75,10 @@ for (const event of ["unhandledRejection", "uncaughtException"]) {
 // --- Results ---------------------------------------------------------------
 
 const results = [];
+const failed = [];
 function check(name, ok, detail = "") {
   results.push(ok);
+  if (!ok) failed.push(name);
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
   return ok;
 }
@@ -636,4 +646,5 @@ if (serverLog && existsSync(serverLog)) {
 
 const failures = results.filter((ok) => !ok).length;
 console.log(`\n${failures ? `${failures} check(s) FAILED` : "All checks passed"} (${results.length} checks).`);
+summary(["checks", "passed", "failed"], [results.length, results.length - failures, failures], failed);
 process.exit(failures ? 1 : 0);

@@ -2,6 +2,7 @@
 //
 //   node scripts/i18n/check.mjs                  the files in messages/
 //   node scripts/i18n/check.mjs --messages <dir> another folder (a copy to try)
+//   --full  print every problem (by default: the totals and the first 10)
 //
 // Every language file in the registry (lib/i18n/languages.ts) against English
 // (messages/en.json) and its notes (messages/en.notes.json):
@@ -13,7 +14,17 @@
 //   - each accessible name contains its labelOf text, and each text the exact
 //     text of every key in its refersTo;
 //   - no translation identical to its English, unless it is made only of
-//     ICEPik, ICE, units, numbers, placeholders and punctuation.
+//     ICEPik, ICE, units, numbers, placeholders and punctuation;
+//   - no stale translation: when messages/<code>.source.json exists
+//     (npm run i18n:stamp), each key's English still matches the fingerprint
+//     recorded there (scripts/i18n/fingerprint.mjs).
+// And messages/glossary.json, when it exists: every term gives a form for
+// every language in the registry.
+// And messages/decisions.json, when it exists (scripts/i18n/decisions.mjs):
+// its shape, every key in English and every language in the registry, unique
+// cause ids, attempts numbered up from 1, no `observed` while open, and no
+// decided wording overwritten without a record (a key whose latest attempt is
+// kept must read as that attempt's `to`).
 // And English itself:
 //   - one note per key, whose placeholders and tags match the text;
 //   - public/sw.js's FALLBACK_TEXTS equal the English alerts texts;
@@ -26,13 +37,21 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readSource, staleKeys } from "./fingerprint.mjs";
+import { cli, fail, list, next, top } from "../lib/cli.mjs";
+import { logProblems, readLog } from "./decisions.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (name) => {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-};
-const dir = path.resolve(arg("messages") ?? path.join(root, "messages"));
+const args = cli({
+  name: "scripts/i18n/check.mjs",
+  about: "checks the message files (keys, placeholders, tags, plurals, max, labelOf, refersTo, stale, glossary). No network.",
+  flags: { messages: "dir:another messages folder (a copy to try)" },
+  switches: { full: "print every problem" },
+  example: "npm run i18n:check",
+});
+const full = Boolean(args.full);
+const dir = path.resolve(args.messages ?? path.join(root, "messages"));
+if (!fs.existsSync(path.join(dir, "en.json"))) fail("no-messages", `No en.json in ${path.relative(root, dir) || dir}`, "Give a folder that holds en.json and en.notes.json");
 const read = (file) => fs.readFileSync(file, "utf8");
 
 const problems = [];
@@ -140,6 +159,9 @@ function checkLanguage(code, formatLocale, messages) {
     const base = key.replace(PLURAL_SUFFIX, "");
     if (!(key in en) && !(base !== key && `${base}.other` in en)) problem(`${label} ${key}`, "not in English");
   }
+  if (code !== "en") {
+    for (const { key, detail } of staleKeys(en, readSource(dir, code))) problem(`${label} ${key}`, `stale: ${detail}`);
+  }
   const categories = new Intl.PluralRules(formatLocale).resolvedOptions().pluralCategories;
   for (const base of pluralBases(en)) {
     checks++;
@@ -160,8 +182,54 @@ for (const l of languages) {
 }
 for (const file of fs.readdirSync(dir)) {
   const code = file.replace(/\.json$/, "");
-  if (!file.endsWith(".json") || file.endsWith(".notes.json") || code === "en-XA") continue;
+  if (!file.endsWith(".json") || file.endsWith(".notes.json") || file.endsWith(".source.json") || code === "en-XA") continue;
+  if (code === "glossary" || code === "decisions") continue;
   if (!languages.some((l) => l.code === code)) problem(`messages/${file}`, "not in the registry (lib/i18n/languages.ts)");
+}
+for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".source.json"))) {
+  const code = file.slice(0, -".source.json".length);
+  if (!fs.existsSync(path.join(dir, `${code}.json`))) problem(`messages/${file}`, `fingerprints for ${code}, which has no message file`);
+}
+
+// --- The glossary -------------------------------------------------------------------
+
+const glossaryFile = path.join(dir, "glossary.json");
+let glossaryTerms = 0;
+if (fs.existsSync(glossaryFile)) {
+  const glossary = JSON.parse(read(glossaryFile));
+  for (const [term, entry] of Object.entries(glossary)) {
+    checks++;
+    glossaryTerms++;
+    for (const l of languages) {
+      if (l.code === "en") continue;
+      if (typeof entry?.[l.code] !== "string" || !entry[l.code].trim()) problem(`glossary ${term}`, `no form for ${l.code}`);
+    }
+  }
+}
+
+// --- The decision log ---------------------------------------------------------------
+
+const logPath = path.join(dir, "decisions.json");
+let loggedAttempts = 0;
+if (fs.existsSync(logPath)) {
+  let log = null;
+  try {
+    log = readLog(dir);
+  } catch (error) {
+    problem("decisions.json", `isn't valid JSON (${error.message})`);
+  }
+  if (log !== null) {
+    const messageCache = {};
+    const messagesOf = (code) => {
+      if (code === "en") return en;
+      const file = path.join(dir, `${code}.json`);
+      return (messageCache[code] ??= fs.existsSync(file) ? JSON.parse(read(file)) : null);
+    };
+    const result = logProblems(log, { enKeys: new Set(Object.keys(en)), langs: new Set(languages.map((l) => l.code)), messagesOf });
+    loggedAttempts = result.attempts;
+    checks += 1 + result.attempts;
+    for (const [where, text] of result.found) problem(where, text);
+  }
 }
 
 // --- The service worker's English copy ------------------------------------------------
@@ -230,12 +298,27 @@ for (const [text, code] of Object.entries(table)) {
 // --- Result ----------------------------------------------------------------------
 
 const relative = path.relative(root, dir) || ".";
+const others = checked.filter((code) => code !== "en");
 if (problems.length) {
-  for (const line of problems) console.log(`FAIL ${line}`);
-  console.log(`\n${problems.length} problem(s) in ${checks} checks (${relative}: ${checked.join(", ")}).`);
+  // "es nav.rights: missing" → where "es nav.rights", problem "missing".
+  const rows = problems.map((line) => {
+    const at = line.indexOf(": ");
+    return [line.slice(0, at), line.slice(at + 2)];
+  });
+  const byFile = {};
+  for (const [where] of rows) byFile[where.split(" ")[0]] = (byFile[where.split(" ")[0]] ?? 0) + 1;
+  console.log(`${problems.length} problem(s) in ${checks} checks (${relative}: ${checked.join(", ")}).`);
+  list("byFile", ["file", "problems"], Object.entries(byFile).sort((a, b) => b[1] - a[1]));
+  list("problems", ["where", "problem"], top(rows, full), { full, total: rows.length });
+  // Fix what it names, then check again.
+  next([full ? "npm run i18n:check" : "npm run i18n:check -- --full", others.length ? `node scripts/i18n/flag.mjs --lang ${others[0]}` : "npm run i18n:status"]);
   process.exit(1);
 }
 console.log(
   `i18n check passed: ${checks} checks; ${Object.keys(en).length} English texts and notes; languages checked: ${checked.join(", ")}; ` +
-    `service worker fallback; ${sqlMessages.size} database messages.`,
+    `service worker fallback; ${sqlMessages.size} database messages` +
+    (glossaryTerms ? `; ${glossaryTerms} glossary terms` : "") +
+    (loggedAttempts ? `; ${loggedAttempts} logged decision attempt(s).` : "."),
 );
+console.log(`0 problems in ${checks} checks.`);
+next(others.length ? others.slice(0, 3).map((code) => `node scripts/i18n/flag.mjs --lang ${code}`) : ["npm run i18n:status"]);
