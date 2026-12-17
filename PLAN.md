@@ -5,7 +5,8 @@ file's metadata, can be seen only while their pin is on the map and are deleted 
 **Waiting for the owner's approval; no feature code is written yet.** The previous PLAN.md (account
 recovery screens, all done) is in git history at `b674278`.
 
-Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`).
+Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `main` merged in at
+`bfd9fd7` (the policy, settings and setup texts moved into the message files).
 
 ## Checklist
 
@@ -207,12 +208,15 @@ another one."), `photoNeedsAccount`, `photoAccountTooNew`, `photoNotYours`, `pho
 `photoInvalid`, `photosUnavailable`, `photoGone`. `lib/errors.ts` maps the four new database messages;
 `scripts/i18n/check.mjs` already checks that table against the SQL.
 
-## Policy text (`policy.tsx`, new `POLICY_VERSION` "2026-12-16"; needs the owner's approval)
+## Policy text (new `POLICY_VERSION` "2026-12-16"; needs the owner's approval)
 
-- Terms of use, **changed**: "Don’t include names, home addresses, faces, license plates or anything
+Since `bfd9fd7` the words live in `messages/en.json`, one message per list item, and `policy.tsx`
+lists the keys and holds `POLICY_VERSION`.
+
+- Terms of use, **changed** (`policy.terms.noIdentifying`): "Don’t include names, home addresses, faces, license plates or anything
   else that identifies a person, in words or in photos. Descriptions and photos are public and nobody
   checks them before they appear."
-- Privacy, **new**, after "Sightings are public": "**Photos.** A saved account can add up to 3 photos
+- Privacy, **new** (`policy.privacy.photos`, after `policy.privacy.sightingsPublic`): "**Photos.** A saved account can add up to 3 photos
   to a report it posts, starting an hour after the account was saved. Before a photo leaves this
   device, ICEPik makes a new, smaller copy of it. The original file, with the place and time it was
   taken and the phone or camera that took it, is never sent. What the picture shows is sent as it is:
@@ -296,7 +300,7 @@ New: `database/migrations/20261216_sighting_photos.sql`, `app/actions/photos.ts`
 `supabase/functions/purge-photos/index.ts`, `scripts/photo-flows.mjs`. Changed:
 `database/icepik_schema.sql`, `database.types.ts`, `lib/supabase/admin.ts` (its comment: a third use),
 `lib/errors.ts`, `lib/sightings.ts`, `app/_components/report-form.tsx`, `sighting-card.tsx`,
-`map-app.tsx` (the notice after posting), `policy.tsx`, `app/globals.css`, `messages/en.json`,
+`map-app.tsx` (the notice after posting), `policy.tsx` (the new key and `POLICY_VERSION`), `app/globals.css`, `messages/en.json`,
 `messages/en.notes.json`, `scripts/mock-supabase.mjs`, `scripts/lib/app-states.mjs`,
 `capture-layout.mjs`, `layout-baseline.json` (approved states only), `docs/database-handoff.md`,
 `docs/TO-DO.md`, README.md. Not changed: `proxy.ts`, `next.config.ts`, `package.json`.
