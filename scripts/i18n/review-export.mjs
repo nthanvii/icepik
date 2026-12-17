@@ -6,6 +6,7 @@
 //   node scripts/i18n/review-export.mjs --lang en    English screenshots only,
 //                                                     for the translator
 //   Options: --states home,alert  --url http://127.0.0.1:3000
+//            --full  print every group, and each state as it goes
 //
 // Writes i18n-review/<code>/data.json and i18n-review/<code>/shots/<state>.<lang>.jpg
 // (390x844, light, JPEG quality 70). data.json:
@@ -30,23 +31,29 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectShownTexts, matcher } from "./match.mjs";
-import { visitStates } from "./visit.mjs";
-import { STATES, LanguageError, lang, languageMessages, url } from "../lib/app-states.mjs";
+import { cli, fail, list, next, record, top } from "../lib/cli.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const args = cli({
+  name: "scripts/i18n/review-export.mjs",
+  about: "writes the review page's data: keys grouped by screen, with 390x844 screenshots in English and the language.",
+  flags: { lang: "code:es, id (or en: English screenshots only)", states: "a,b:only these states", url: "url:the app (default http://127.0.0.1:3000)" },
+  switches: { full: "print every group, and each state as it goes" },
+  example: "node scripts/i18n/review-export.mjs --lang en",
+});
+const full = Boolean(args.full);
+const option = (name) => args[name];
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+if (!args.lang) fail("no-lang", "No language given", "Add --lang es (or en, for English screenshots only)");
+if (args.lang !== "en" && !fs.existsSync(path.join(root, `messages/${args.lang}.json`))) {
+  fail("no-file", `No messages/${args.lang}.json`, "Translate it first (docs/translation.md), or use --lang en");
+}
+// Loaded once the arguments are known: app-states.mjs reads --lang and --url.
+const { visitStates } = await import("./visit.mjs");
+const { STATES, LanguageError, lang, languageMessages, url } = await import("../lib/app-states.mjs");
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
-const option = (name) => {
-  const at = process.argv.indexOf(`--${name}`);
-  return at > -1 ? process.argv[at + 1] : undefined;
-};
-const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
-const stop = (text) => {
-  console.error(text);
-  process.exit(2);
-};
-
-if (!lang) stop("Give the language: --lang es (or en, for English screenshots only).");
 const SIZE = "390x844";
 const MAX_GROUP = 60;
 const states = option("states") ? option("states").split(",").filter((s) => STATES.includes(s)) : [...STATES];
@@ -80,7 +87,7 @@ for (const [name, target] of [
   try {
     await fetch(target, { headers: { apikey: "test-anon-key" } });
   } catch {
-    stop(`The ${name} isn't running on ${target}. See the top of this file.`);
+    fail("not-running", `The ${name} isn't running on ${target}`, "Start it as in docs/translation.md, Setting up");
   }
 }
 
@@ -113,13 +120,16 @@ try {
       onDone: (size, state, why) => {
         done++;
         if (why && why !== "skipped" && code === lang) notReached.push({ state, why });
-        console.error(`[${done}/${states.length}] ${code} ${state}${why ? `: ${why}` : ""}`);
+        if (full) console.error(`[${done}/${states.length}] ${code} ${state}${why ? `: ${why}` : ""}`);
       },
     });
   }
 } catch (error) {
   await browser.close();
-  stop(error instanceof LanguageError ? error.message : firstLine(error));
+  if (error instanceof LanguageError) {
+    fail("no-dev-build", error.message.split(". ")[0], "Build with NEXT_PUBLIC_I18N_DEV=1 and a load() line for the language (see docs/translation.md)");
+  }
+  fail("failed", firstLine(error), "Run it again with --full to see the state it stopped at");
 }
 await browser.close();
 
@@ -183,11 +193,23 @@ for (const shown of [true, false]) {
 const data = { lang, english: "en", size: SIZE, groups, notReached };
 fs.writeFileSync(path.join(outDir, "data.json"), `${JSON.stringify(data, null, 2)}\n`);
 const shownKeys = Object.keys(shownIn).length;
+record("ran", ["lang", "states", "size", "keys", "seen", "screenshots"], [lang, states.length, SIZE, Object.keys(en).length, shownKeys, languages.join(" ")]);
 console.log(
   `${groups.length} groups (${groups.filter((g) => g.shown).length} shown on screens), ${Object.keys(en).length} keys ` +
     `(${shownKeys} seen on ${Object.keys(shots).length} states); screenshots in ${languages.join(" and ")}.`,
 );
-for (const g of groups) console.log(`  ${String(g.keys.length).padStart(4)}  ${g.title}${g.part ? ` (${g.part})` : ""}: ${g.states.length} state(s)`);
-for (const n of notReached) console.log(`not reached: ${n.state}: ${n.why}`);
+list(
+  "groups",
+  ["id", "title", "keys", "states"],
+  top(groups, full).map((g) => [g.id, `${g.title}${g.part ? ` (${g.part})` : ""}`, g.keys.length, g.states.length]),
+  { full, total: groups.length },
+);
+if (notReached.length) list("notReached", ["state", "why"], top(notReached, full).map((n) => [n.state, n.why]), { full, total: notReached.length });
+else console.log(`0 states not reached of ${states.length}.`);
 console.log(`Written to ${path.relative(root, outDir)}/data.json`);
+const steps = [];
+if (notReached.length) steps.push(`node scripts/i18n/review-export.mjs --lang ${lang} --states ${[...new Set(notReached.map((n) => n.state))].slice(0, 5).join(",")}`);
+if (lang === "en") steps.push("npm run i18n:check   # after translating with the screenshots in i18n-review/en/shots/ (docs/translation.md)");
+else steps.push(`npm run i18n:status -- --lang ${lang}   # the data for the native speakers' review is ready`);
+next(steps);
 process.exit(notReached.length ? 1 : 0);

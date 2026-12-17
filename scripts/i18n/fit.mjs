@@ -22,6 +22,9 @@
 //              candidate through the override, without a rebuild, on the states
 //              that show that key (from the last full report), and writes which fit
 //            --fresh-en  measure English again instead of using its cache
+//            --full  print every problem, listed text and state as it goes
+//              (by default: totals, the 10 keys with the most problems, and
+//              where the report is)
 //
 // Writes i18n-out/fit.<code>.json: problems (key, state, size, kind, selector,
 // text, available and needed pixels, lines here and in English, and a
@@ -30,7 +33,8 @@
 // was seen in), unmeasured (keys never seen on a screen: they keep to the max
 // in their notes) and notReached. A run with --states or --sizes replaces only
 // those states and sizes in the report. With --try: i18n-out/fit-try.<code>.json.
-// Exit 1 when there are problems (or a candidate doesn't fit), 2 when it can't run.
+// Exit 1 when there are problems (or a candidate doesn't fit), 2 when it can't run
+// (an error{code,message,fix} block on stderr).
 //
 // English is the reference: what English already cuts, spills or overlaps at
 // the same element is listed, not failed. Its measurements are kept in
@@ -55,24 +59,39 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { matcher } from "./match.mjs";
-import { visitStates } from "./visit.mjs";
-import { STATES, LanguageError, lang, languageMessages, url } from "../lib/app-states.mjs";
+import { cli, fail, list, next, record, top } from "../lib/cli.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const args = cli({
+  name: "scripts/i18n/fit.mjs",
+  about: "measures whether a language's texts fit every screen state at 8 sizes (needs the development build).",
+  flags: {
+    lang: "code:es, id, en-XA or en",
+    states: "a,b:only these states (the report keeps the rest)",
+    sizes: "WxH,WxH:only these sizes",
+    url: "url:the app (default http://127.0.0.1:3000)",
+    try: "file.json:test candidate wordings { key: [text, …] }",
+  },
+  switches: { "fresh-en": "measure English again, not from its cache", full: "print every problem, and each state as it goes" },
+  example: "node scripts/i18n/fit.mjs --lang es --try i18n-out/try.es.json",
+});
+const full = Boolean(args.full);
+const option = (name) => args[name];
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+if (!args.lang) fail("no-lang", "No language to measure", "Add --lang es (or en-XA, or en)");
+if (args.lang === "en-XA" && !fs.existsSync(path.join(root, "messages/en-XA.json"))) {
+  fail("no-file", "No messages/en-XA.json", "Run npm run i18n:pseudo, then build with NEXT_PUBLIC_I18N_DEV=1");
+}
+if (args.lang !== "en" && !fs.existsSync(path.join(root, `messages/${args.lang}.json`))) {
+  fail("no-file", `No messages/${args.lang}.json`, "Translate it first (docs/translation.md), or pick another language");
+}
+// Loaded once the arguments are known: app-states.mjs reads --lang and --url.
+const { visitStates } = await import("./visit.mjs");
+const { STATES, LanguageError, lang, languageMessages, url } = await import("../lib/app-states.mjs");
 
 const { chromium } = createRequire(import.meta.url)("playwright");
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const outDir = path.join(root, "i18n-out");
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
-const option = (name) => {
-  const at = process.argv.indexOf(`--${name}`);
-  return at > -1 ? process.argv[at + 1] : undefined;
-};
-const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
-const stop = (text) => {
-  console.error(text);
-  process.exit(2);
-};
-
-if (!lang) stop("Give the language to measure: --lang es (or en-XA, or en).");
 const SIZES = ["1280x800", "1024x768", "820x1180", "768x1024", "390x844", "360x667", "844x390", "320x568"];
 const pick = (value, all) => (value ? value.split(",").filter((v) => all.includes(v)) : all);
 const sizes = pick(option("sizes"), SIZES);
@@ -357,7 +376,7 @@ async function measureAll(browser, code, texts, wanted, label) {
     if (why && why !== "skipped") notReached.push({ size, state, why });
     const pair = results[`${size} ${state}`];
     const count = pair?.count ?? 0;
-    console.error(`[${done}/${total}] ${label} ${size} ${state}: ${why ?? `${count} problem(s)`}`);
+    if (full) console.error(`[${done}/${total}] ${label} ${size} ${state}: ${why ?? `${count} problem(s)`}`);
   };
   const visit = async (page, size, state) => {
     const measured = await page.evaluate(measurePage);
@@ -507,22 +526,25 @@ for (const [name, target] of [
   try {
     await fetch(target, { headers: { apikey: "test-anon-key" } });
   } catch {
-    stop(`The ${name} isn't running on ${target}. See the top of this file.`);
+    fail("not-running", `The ${name} isn't running on ${target}`, "Start it as in docs/translation.md, Setting up");
   }
 }
 
 const browser = await chromium.launch();
-const quit = async (text) => {
+const quit = async (code, text, fix) => {
   await browser.close().catch(() => {});
-  stop(text);
+  fail(code, text, fix);
 };
-process.on("unhandledRejection", (error) => quit(firstLine(error)));
+process.on("unhandledRejection", (error) => quit("failed", firstLine(error), "Run it again with --full to see the state it stopped at"));
 
 try {
   if (tryFile) await tryCandidates();
   else await fullRun();
 } catch (error) {
-  await quit(error instanceof LanguageError ? error.message : firstLine(error));
+  if (error instanceof LanguageError) {
+    await quit("no-dev-build", error.message.split(". ")[0], "Build with NEXT_PUBLIC_I18N_DEV=1 and a load() line for the language (see docs/translation.md)");
+  }
+  await quit("failed", firstLine(error), "Run it again with --full to see the state it stopped at");
 }
 
 async function fullRun() {
@@ -558,23 +580,71 @@ async function fullRun() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(reportFile, `${JSON.stringify(report, null, 2)}\n`);
 
-  const byKind = {};
-  for (const p of judged.problems) byKind[p.kind] = (byKind[p.kind] ?? 0) + 1;
-  console.log(`\n${lang}: ${Object.values(results).filter((r) => !r.skipped).length} screen states measured at ${sizes.length} size(s).`);
-  for (const [kind, count] of Object.entries(byKind)) console.log(`${String(count).padStart(5)}  ${kind}`);
-  const keys = new Set(judged.problems.map((p) => p.key ?? `(${p.selector})`));
-  console.log(`${judged.problems.length} problem(s) in ${keys.size} text(s); ${judged.listed.length} listed, not failed.`);
-  console.log(`${unmeasured.length} key(s) not seen on any screen measured so far: they keep to their notes' max.`);
-  for (const n of notReached) console.log(`not reached: ${n.size} ${n.state}: ${n.why}`);
-  console.log(`Report: ${path.relative(root, reportFile)}`);
+  printRun({ report, results, notReached, wanted, unmeasured });
   process.exit(judged.problems.length || notReached.length ? 1 : 0);
+}
+
+// What a run prints: what it ran on, the totals, the 10 keys with the most
+// problems and where the report is; with --full, every problem and listed text.
+// (Declarations, not consts: the run above awaits before this line is reached.)
+function kindName(kind) {
+  return kind.replace(/ /g, "-");
+}
+function where(p) {
+  return `${p.state}@${p.size}`;
+}
+function printRun({ results, notReached, wanted, unmeasured }) {
+  const measured = Object.values(results).filter((r) => !r.skipped).length;
+  const { problems, listed } = judged;
+  const nameOf = (p) => p.key ?? `(${p.selector})`;
+  record("ran", ["lang", "states", "sizes", "measured", "notReached"], [lang, wanted.length, sizes.length, measured, notReached.length]);
+  const byKey = new Map();
+  for (const p of problems) {
+    const entry = byKey.get(nameOf(p)) ?? { count: 0, kinds: new Set(), first: p };
+    entry.count++;
+    entry.kinds.add(kindName(p.kind));
+    byKey.set(nameOf(p), entry);
+  }
+  if (!problems.length) {
+    console.log(`0 problems in ${measured} states at ${sizes.length} sizes; ${listed.length} listed, not failed.`);
+  } else {
+    console.log(`${problems.length} problem(s) in ${byKey.size} text(s); ${listed.length} listed, not failed.`);
+    const byKind = {};
+    for (const p of problems) byKind[kindName(p.kind)] = (byKind[kindName(p.kind)] ?? 0) + 1;
+    list("kinds", ["kind", "problems"], Object.entries(byKind).sort((a, b) => b[1] - a[1]));
+  }
+  console.log(`${unmeasured.length} key(s) not seen on any screen measured so far: they keep to their notes' max.`);
+  if (full) {
+    list("problems", ["key", "kind", "where", "detail", "available", "needed", "lines", "linesEnglish", "crop"], problems.map((p) => [nameOf(p), kindName(p.kind), where(p), p.detail, p.available, p.needed, p.lines, p.linesEnglish, p.crop]), { full });
+    list("listed", ["key", "kind", "where", "detail"], listed.map((p) => [nameOf(p), kindName(p.kind), where(p), p.detail]), { full });
+  } else if (problems.length) {
+    const ranked = [...byKey].sort((a, b) => b[1].count - a[1].count);
+    list(
+      "top",
+      ["key", "problems", "kinds", "where"],
+      top(ranked).map(([key, e]) => [key, e.count, [...e.kinds].join(" "), `${where(e.first)}${e.count > 1 ? ` +${e.count - 1}` : ""}`]),
+      { total: ranked.length },
+    );
+  }
+  if (notReached.length) list("notReached", ["state", "size", "why"], top(notReached, full).map((n) => [n.state, n.size, n.why]), { full, total: notReached.length });
+  console.log(`report: ${path.relative(root, reportFile)}${problems.length && crop ? ` (crops in i18n-out/fit-crops/${lang}/)` : ""}`);
+  const steps = [];
+  if (problems.length && !full) steps.push(`node scripts/i18n/fit.mjs --lang ${lang} --full   # every problem`);
+  if (problems.length && lang !== "en") steps.push(`node scripts/i18n/fit.mjs --lang ${lang} --try i18n-out/try.${lang}.json   # candidates { "key": ["…"] }`);
+  if (notReached.length) steps.push(`node scripts/i18n/fit.mjs --lang ${lang} --states ${[...new Set(notReached.map((n) => n.state))].slice(0, 5).join(",")}`);
+  if (!steps.length) {
+    if (lang === "en") steps.push("node scripts/i18n/fit.mjs --lang en-XA");
+    else if (lang === "en-XA") steps.push("node scripts/i18n/leftovers.mjs");
+    else steps.push(`npm run i18n:stamp -- --lang ${lang}`, `node scripts/i18n/review-export.mjs --lang ${lang}`);
+  }
+  next(steps.slice(0, 3));
 }
 
 async function tryCandidates() {
   const candidates = Object.fromEntries(
     Object.entries(readJson(path.resolve(tryFile))).map(([key, value]) => [key, Array.isArray(value) ? value : [value]]),
   );
-  for (const key of Object.keys(candidates)) if (!(key in en)) await quit(`${key}: not a key of messages/en.json`);
+  for (const key of Object.keys(candidates)) if (!(key in en)) await quit("unknown-key", `${key} is not a key of messages/en.json`, `Fix the key in ${tryFile}`);
   const rounds = Math.max(...Object.values(candidates).map((list) => list.length));
   const results = [];
   const shownBefore = previous?.lang === lang ? previous.shown : null;
@@ -614,9 +684,23 @@ async function tryCandidates() {
   const file = path.join(outDir, `fit-try.${lang}.json`);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(results, null, 2)}\n`);
-  for (const r of results) {
-    console.log(`${r.fits ? "FITS   " : "NO FIT "} ${r.key}: ${JSON.stringify(r.candidate)}${r.problems.length ? ` (${r.problems.length} problem(s), first: ${r.problems[0].kind} at ${r.problems[0].size} ${r.problems[0].state})` : ""}${r.note ? ` ${r.note}` : ""}`);
-  }
-  console.log(`Report: ${path.relative(root, file)}`);
+  const fitting = results.filter((r) => r.fits).length;
+  console.log(`${fitting} of ${results.length} candidate(s) fit.`);
+  const ordered = [...results.filter((r) => !r.fits), ...results.filter((r) => r.fits)];
+  list(
+    "candidates",
+    ["key", "fits", "candidate", "problems", "first", "note"],
+    top(ordered, full).map((r) => [r.key, r.fits ? "yes" : "no", r.candidate, r.problems.length, r.problems[0] ? `${kindName(r.problems[0].kind)} at ${r.problems[0].state}@${r.problems[0].size}` : "", r.note]),
+    { full, total: ordered.length },
+  );
+  console.log(`report: ${path.relative(root, file)}`);
+  const keys = [...new Set(results.filter((r) => r.fits).map((r) => r.key))];
+  next(
+    fitting === results.length
+      ? [`node scripts/i18n/fit.mjs --lang ${lang}   # once the fitting wordings are in messages/${lang}.json`]
+      : [`node scripts/i18n/fit.mjs --lang ${lang} --try ${tryFile}   # with other wordings for the keys that don't fit`].concat(
+          keys.length ? [`node scripts/i18n/fit.mjs --lang ${lang}   # once the fitting wordings are in messages/${lang}.json`] : [],
+        ),
+  );
   process.exit(results.every((r) => r.fits) ? 0 : 1);
 }

@@ -2,6 +2,7 @@
 //
 //   node scripts/i18n/check.mjs                  the files in messages/
 //   node scripts/i18n/check.mjs --messages <dir> another folder (a copy to try)
+//   --full  print every problem (by default: the totals and the first 10)
 //
 // Every language file in the registry (lib/i18n/languages.ts) against English
 // (messages/en.json) and its notes (messages/en.notes.json):
@@ -32,13 +33,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readSource, staleKeys } from "./fingerprint.mjs";
+import { cli, fail, list, next, top } from "../lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (name) => {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-};
-const dir = path.resolve(arg("messages") ?? path.join(root, "messages"));
+const args = cli({
+  name: "scripts/i18n/check.mjs",
+  about: "checks the message files (keys, placeholders, tags, plurals, max, labelOf, refersTo, stale, glossary). No network.",
+  flags: { messages: "dir:another messages folder (a copy to try)" },
+  switches: { full: "print every problem" },
+  example: "npm run i18n:check",
+});
+const full = Boolean(args.full);
+const dir = path.resolve(args.messages ?? path.join(root, "messages"));
+if (!fs.existsSync(path.join(dir, "en.json"))) fail("no-messages", `No en.json in ${path.relative(root, dir) || dir}`, "Give a folder that holds en.json and en.notes.json");
 const read = (file) => fs.readFileSync(file, "utf8");
 
 const problems = [];
@@ -260,9 +267,20 @@ for (const [text, code] of Object.entries(table)) {
 // --- Result ----------------------------------------------------------------------
 
 const relative = path.relative(root, dir) || ".";
+const others = checked.filter((code) => code !== "en");
 if (problems.length) {
-  for (const line of problems) console.log(`FAIL ${line}`);
-  console.log(`\n${problems.length} problem(s) in ${checks} checks (${relative}: ${checked.join(", ")}).`);
+  // "es nav.rights: missing" → where "es nav.rights", problem "missing".
+  const rows = problems.map((line) => {
+    const at = line.indexOf(": ");
+    return [line.slice(0, at), line.slice(at + 2)];
+  });
+  const byFile = {};
+  for (const [where] of rows) byFile[where.split(" ")[0]] = (byFile[where.split(" ")[0]] ?? 0) + 1;
+  console.log(`${problems.length} problem(s) in ${checks} checks (${relative}: ${checked.join(", ")}).`);
+  list("byFile", ["file", "problems"], Object.entries(byFile).sort((a, b) => b[1] - a[1]));
+  list("problems", ["where", "problem"], top(rows, full), { full, total: rows.length });
+  // Fix what it names, then check again.
+  next([full ? "npm run i18n:check" : "npm run i18n:check -- --full", others.length ? `node scripts/i18n/flag.mjs --lang ${others[0]}` : "npm run i18n:status"]);
   process.exit(1);
 }
 console.log(
@@ -270,3 +288,5 @@ console.log(
     `service worker fallback; ${sqlMessages.size} database messages` +
     (glossaryTerms ? `; ${glossaryTerms} glossary terms.` : "."),
 );
+console.log(`0 problems in ${checks} checks.`);
+next(others.length ? others.slice(0, 3).map((code) => `node scripts/i18n/flag.mjs --lang ${code}`) : ["npm run i18n:status"]);

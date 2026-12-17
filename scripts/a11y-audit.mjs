@@ -57,6 +57,21 @@ import {
 } from "./lib/app-states.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/a11y-audit.mjs",
+  about: "checks contrast, target size, reflow and text spacing (WCAG 2.2 AA) on every screen state.",
+  flags: {
+    sizes: "WxH,WxH:only these sizes",
+    schemes: "light,dark:only these schemes",
+    states: "a,b:only these states",
+    url: "url:the app (default http://127.0.0.1:3000)",
+    lang: "code:in that language (needs NEXT_PUBLIC_I18N_DEV=1)",
+  },
+  switches: { "skip-glass": "don't run glass-contrast.mjs first", verbose: "list the notes too" },
+  example: "node scripts/a11y-audit.mjs --states home,alert",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -90,7 +105,10 @@ process.on("unhandledRejection", (error) => {
 let glassFailed = false;
 if (!process.argv.includes("--skip-glass")) {
   const run = spawnSync(process.execPath, [join(here, "glass-contrast.mjs")], { encoding: "utf8" });
-  const summary = run.stdout.trim().split("\n").at(-1);
+  // Its last line before its closing summary{…} block.
+  const lines = run.stdout.trim().split("\n");
+  const end = lines.findIndex((line) => line.startsWith("summary{"));
+  const summary = (end > -1 ? lines.slice(0, end) : lines).at(-1);
   glassFailed = run.status !== 0;
   console.log(`Glass and lamp contrast (scripts/glass-contrast.mjs): ${summary}`);
   if (glassFailed) console.log("  FAIL: run scripts/glass-contrast.mjs for the details.");
@@ -660,6 +678,13 @@ if (notes.size && verbose) {
 if (problems.length || glassFailed) {
   console.log(`\n${problems.length + (glassFailed ? 1 : 0)} failure(s):`);
   for (const line of problems) console.log(`  ${line}`);
+  summary(
+    ["states", "failures", "notes"],
+    [totals.states, problems.length + (glassFailed ? 1 : 0), notes.size],
+    [...(glassFailed ? ["glass-contrast.mjs"] : []), ...problems],
+    10,
+  );
   process.exit(1);
 }
 console.log("\nNo failures.");
+summary(["states", "failures", "notes"], [totals.states, 0, notes.size]);

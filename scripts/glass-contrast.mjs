@@ -34,6 +34,17 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/glass-contrast.mjs",
+  about: "proves that text and icons on the glass surfaces and the lava lamp stay readable (WCAG contrast).",
+  switches: {
+    "find-tint": "also find the lowest --glass-tint that passes with 0.1 to spare",
+    "find-lamp": "also find the lowest --glass-tint-lamp and the highest phone lamp strength",
+  },
+  example: "node scripts/glass-contrast.mjs",
+});
 
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, "..", "app", "globals.css"), "utf8");
@@ -558,7 +569,7 @@ function check(overrides = {}, print = true) {
   return { rows, failures, margin: Math.min(...rows.map((r) => r.value - r.rule)) };
 }
 
-const { failures } = check();
+const { failures, rows } = check();
 
 if (process.argv.includes("--find-tint")) {
   const mix = tokens["--glass-tint"].match(/^color-mix\(in srgb, (var\(--[\w-]+\)) ([\d.]+)%, transparent\)$/);
@@ -595,4 +606,9 @@ if (process.argv.includes("--find-lamp")) {
   console.log(`Highest --lava-strength-phone that passes with 0.1 to spare: ${strongest ?? "none"}`);
 }
 
+summary(
+  ["checks", "passed", "failed"],
+  [rows.length, rows.length - failures.length, failures.length],
+  failures.map((r) => `${r.surface}: ${r.label}, ${r.state} on ${r.bg}`),
+);
 process.exit(failures.length ? 1 : 0);
