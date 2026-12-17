@@ -2,10 +2,9 @@
 
 Optional photos on sighting reports, from saved accounts more than an hour old, that never carry the
 file's metadata, can be seen only while their pin is on the map and are deleted by the hourly cleanup.
-**Built against the stand-ins on this branch so the owner can try it (17 Dec 2026), and merged
-switched off** (`photos: false` in `lib/features.ts`) so it switches on with the Spanish and Indonesian
-launch on 23 December. Still waiting for the owner's approval of the database changes, the layout and
-the policy text; `POLICY_VERSION` and the policy are as on `main`. Where the questions at
+**Switched on 17 December 2026** (`photos: true` in `lib/features.ts`), with the owner's approval of
+the layout and the policy text (`POLICY_VERSION` "2026-12-17"). The owner ran the migration, deployed
+`purge-photos` and set its Vault secrets on the real project; the demo project isn't set up yet. Where the questions at
 the end have no answer yet, the recommended answer was built; each is easy to change. Nothing has
 touched the demo project, the real project or Vercel. The previous PLAN.md (account recovery screens,
 all done) is in git history at `b674278`.
@@ -41,8 +40,22 @@ Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `ma
         `photo-flows.mjs` on `scripts/lib/cli.mjs` and stops with `photos-off` on such a build
   - [x] 6. Checks: see "Results (catch-up)"; the photos-build runs were skipped at the owner's request
   - [x] 7. Pull request into `main`
+- [x] Switched on (17 Dec 2026, the owner's go-ahead): the photo parts restyled and approved, `photos:
+      true`, the policy's photos item with `POLICY_VERSION` "2026-12-17", the layout baseline
+      re-recorded (only `report-form` moved; `card-photos` added); see "Results (switched on)"
 - [ ] Phase 3. Demo project, every flow end to end (list under "Testing"), then the demo put back
 - [ ] Phase 4. Final checks, branch pushed, compare link and report handed over
+
+## Results (switched on, 17 Dec 2026)
+
+On a local production build with no check override, so photos are on through `lib/features.ts`:
+
+| Check | Result |
+| --- | --- |
+| `scripts/photo-flows.mjs` | 89 of 89 |
+| `scripts/capture-layout.mjs --compare`, before re-recording | 64 differences, all in `report-form` (the photo line), and 14 new `card-photos` states; nothing else moved |
+| Baseline re-recorded (owner's OK), then `--compare` | No differences in 286 screen states |
+| `npm run i18n:check` | 0 problems in 1921 checks |
 
 ## Results (catch-up, 17 Dec 2026)
 
@@ -287,11 +300,10 @@ another one."), `photoNeedsAccount`, `photoAccountTooNew`, `photoNotYours`, `pho
 `photoInvalid`, `photosUnavailable`, `photoGone`. `lib/errors.ts` maps the four new database messages;
 `scripts/i18n/check.mjs` already checks that table against the SQL.
 
-## Policy text (draft for the 23 December update)
+## Policy text (in the app since 17 December 2026)
 
-Not in the app: `app/_components/policy.tsx` and the `policy.*` texts are exactly as on `main`
-(`POLICY_VERSION` "2026-12-15"), so nobody is asked to agree again before the 23 December update.
-The planner folds this wording into that update for the owner's approval. It is the wording that was
+Approved by the owner on 17 December 2026 and in `policy.tsx` and `messages/en.json` with
+`POLICY_VERSION` "2026-12-17". It is the wording that was
 built and checked on `b15a147`, unchanged, as `messages/en.json` entries (the `<lead>` tag makes the
 first words bold, as in the other privacy items).
 
@@ -423,12 +435,12 @@ Not changed: `proxy.ts`, `package.json`, `policy.tsx` (as on `main`).
    (recommended: stores less)?
 8. **HEIC:** no package, with a message in browsers that can't open HEIC (recommended), or add
    `libheif-js` with `'wasm-unsafe-eval'` in the CSP?
-9. **Layout:** approve the photo row in the report form, the thumbnails on the card and the photo
+9. **Layout (approved 17 Dec 2026, with the restyle):** approve the photo row in the report form, the thumbnails on the card and the photo
    viewer as described, and re-recording the baseline for those new states only? On phones, is an
    "Add photos (optional)" row under "Add details (optional)" all right, even if the shortest phone
    (320 × 568) then scrolls by one row?
-10. **Policy:** approve the texts under "Policy text (draft for the 23 December update)", to go in
-    with a new `POLICY_VERSION` on 23 December, in the same change that sets `photos: true`?
+10. **Policy (approved 17 Dec 2026):** the texts under "Policy text", in with `POLICY_VERSION`
+    "2026-12-17" in the same change that set `photos: true`.
 11. **Reports list:** leave photos out of the list rows for now (recommended), as Figma shows them?
 12. **Size:** 1600 px on the long side, JPEG, at most 900 KB: all right?
 13. **Phase 3 setup:** please run the migration on the demo project, deploy `purge-photos` there with

@@ -3,9 +3,10 @@
 // (which then shows nothing of it). Switching one on is a change to this file,
 // made when the owner approves the feature.
 const SHIPPED = {
-  // Photos on reports (PLAN.md): waits for the owner's approval of the layout
-  // and the policy text, and switches on with the 23 December update.
-  photos: false,
+  // Photos on reports (PLAN.md): switched on 17 December 2026, with the
+  // owner's approval of the layout and the policy text (POLICY_VERSION
+  // 2026-12-17).
+  photos: true,
 } as const;
 
 export type Feature = keyof typeof SHIPPED;
