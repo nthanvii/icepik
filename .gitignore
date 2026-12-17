@@ -45,3 +45,7 @@ next-env.d.ts
 
 # generated fake language for layout tests (scripts/i18n/pseudo.mjs)
 /messages/en-XA.json
+
+# translation tools output (scripts/i18n/fit.mjs, flag.mjs, review-export.mjs)
+/i18n-out/
+/i18n-review/

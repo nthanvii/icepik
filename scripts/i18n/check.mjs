@@ -13,7 +13,12 @@
 //   - each accessible name contains its labelOf text, and each text the exact
 //     text of every key in its refersTo;
 //   - no translation identical to its English, unless it is made only of
-//     ICEPik, ICE, units, numbers, placeholders and punctuation.
+//     ICEPik, ICE, units, numbers, placeholders and punctuation;
+//   - no stale translation: when messages/<code>.source.json exists
+//     (npm run i18n:stamp), each key's English still matches the fingerprint
+//     recorded there (scripts/i18n/fingerprint.mjs).
+// And messages/glossary.json, when it exists: every term gives a form for
+// every language in the registry.
 // And English itself:
 //   - one note per key, whose placeholders and tags match the text;
 //   - public/sw.js's FALLBACK_TEXTS equal the English alerts texts;
@@ -26,6 +31,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { readSource, staleKeys } from "./fingerprint.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const arg = (name) => {
@@ -140,6 +146,9 @@ function checkLanguage(code, formatLocale, messages) {
     const base = key.replace(PLURAL_SUFFIX, "");
     if (!(key in en) && !(base !== key && `${base}.other` in en)) problem(`${label} ${key}`, "not in English");
   }
+  if (code !== "en") {
+    for (const { key, detail } of staleKeys(en, readSource(dir, code))) problem(`${label} ${key}`, `stale: ${detail}`);
+  }
   const categories = new Intl.PluralRules(formatLocale).resolvedOptions().pluralCategories;
   for (const base of pluralBases(en)) {
     checks++;
@@ -160,8 +169,29 @@ for (const l of languages) {
 }
 for (const file of fs.readdirSync(dir)) {
   const code = file.replace(/\.json$/, "");
-  if (!file.endsWith(".json") || file.endsWith(".notes.json") || code === "en-XA") continue;
+  if (!file.endsWith(".json") || file.endsWith(".notes.json") || file.endsWith(".source.json") || code === "en-XA") continue;
+  if (code === "glossary") continue;
   if (!languages.some((l) => l.code === code)) problem(`messages/${file}`, "not in the registry (lib/i18n/languages.ts)");
+}
+for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".source.json"))) {
+  const code = file.slice(0, -".source.json".length);
+  if (!fs.existsSync(path.join(dir, `${code}.json`))) problem(`messages/${file}`, `fingerprints for ${code}, which has no message file`);
+}
+
+// --- The glossary -------------------------------------------------------------------
+
+const glossaryFile = path.join(dir, "glossary.json");
+let glossaryTerms = 0;
+if (fs.existsSync(glossaryFile)) {
+  const glossary = JSON.parse(read(glossaryFile));
+  for (const [term, entry] of Object.entries(glossary)) {
+    checks++;
+    glossaryTerms++;
+    for (const l of languages) {
+      if (l.code === "en") continue;
+      if (typeof entry?.[l.code] !== "string" || !entry[l.code].trim()) problem(`glossary ${term}`, `no form for ${l.code}`);
+    }
+  }
 }
 
 // --- The service worker's English copy ------------------------------------------------
@@ -237,5 +267,6 @@ if (problems.length) {
 }
 console.log(
   `i18n check passed: ${checks} checks; ${Object.keys(en).length} English texts and notes; languages checked: ${checked.join(", ")}; ` +
-    `service worker fallback; ${sqlMessages.size} database messages.`,
+    `service worker fallback; ${sqlMessages.size} database messages` +
+    (glossaryTerms ? `; ${glossaryTerms} glossary terms.` : "."),
 );

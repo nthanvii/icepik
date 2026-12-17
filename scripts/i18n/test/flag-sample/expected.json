@@ -1,0 +1,77 @@
+[
+  {
+    "lang": "es",
+    "key": "bad.missing",
+    "rule": "missing"
+  },
+  {
+    "lang": "es",
+    "key": "bad.same",
+    "rule": "same"
+  },
+  {
+    "lang": "es",
+    "key": "bad.placeholders",
+    "rule": "placeholders"
+  },
+  {
+    "lang": "es",
+    "key": "bad.tags",
+    "rule": "tags"
+  },
+  {
+    "lang": "es",
+    "key": "bad.digits",
+    "rule": "digits"
+  },
+  {
+    "lang": "es",
+    "key": "bad.urls",
+    "rule": "urls"
+  },
+  {
+    "lang": "es",
+    "key": "bad.nbsp",
+    "rule": "nbsp"
+  },
+  {
+    "lang": "es",
+    "key": "bad.max",
+    "rule": "max"
+  },
+  {
+    "lang": "es",
+    "key": "bad.glossary",
+    "rule": "glossary"
+  },
+  {
+    "lang": "es",
+    "key": "bad.address",
+    "rule": "address"
+  },
+  {
+    "lang": "es",
+    "key": "bad.spaces",
+    "rule": "spaces"
+  },
+  {
+    "lang": "es",
+    "key": "bad.punctuation",
+    "rule": "punctuation"
+  },
+  {
+    "lang": "es",
+    "key": "bad.length",
+    "rule": "length"
+  },
+  {
+    "lang": "es",
+    "key": "bad.stale",
+    "rule": "stale"
+  },
+  {
+    "lang": "id",
+    "key": "bad.address",
+    "rule": "address"
+  }
+]
