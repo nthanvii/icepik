@@ -7,6 +7,9 @@
 // Map tiles are blocked and the place search and reverse lookup are stubbed
 // (see guard), so nothing here reaches CARTO or Nominatim.
 import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { blockCarto } from "../stand-in-tile.mjs";
 import { pseudo } from "../i18n/pseudo.mjs";
 
@@ -17,13 +20,82 @@ function option(name, fallback) {
 
 export const url = option("url", "http://127.0.0.1:3000");
 
+// --- Running the app in a language (--lang) -----------------------------------
+
+// --lang <code>: the scripts that take it (capture-layout.mjs, a11y-audit.mjs,
+// scripts/i18n/fit.mjs, scripts/i18n/review-export.mjs) run the app in that
+// language. Without it, nothing here changes what they do.
+export const lang = option("lang", null);
+const messagesDir = join(dirname(fileURLToPath(import.meta.url)), "../../messages");
+
+// The language's texts (messages/<code>.json), or null.
+export function languageMessages(code = lang) {
+  const file = join(messagesDir, `${code}.json`);
+  return code && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+}
+const LANG_MESSAGES = lang && lang !== "en" ? languageMessages(lang) : null;
+if (lang && lang !== "en" && !LANG_MESSAGES) {
+  console.error(
+    `No messages/${lang}.json. ${lang === "en-XA" ? "Run npm run i18n:pseudo first." : "Translate it first, or pick another language."}`,
+  );
+  process.exit(2);
+}
+
+// Shows the app in a language through the development override
+// (lib/i18n/dev.ts): it needs a build with NEXT_PUBLIC_I18N_DEV=1, which also
+// shows a language that is switched off, as long as it has a load() line.
+// The texts of messages/<code>.json as it is now go through the override
+// too, so an edited file needs no rebuild. texts: wording to try (key: text),
+// shown instead of the file's. Without a language or texts, it does nothing.
+export async function showLanguage(context, code = lang, texts = {}) {
+  const all = { ...(code && code !== "en" ? (languageMessages(code) ?? {}) : {}), ...texts };
+  if ((!code || code === "en") && !Object.keys(all).length) return;
+  await context.addInitScript(
+    (value) => localStorage.setItem("icepik.dev.i18n-override", value),
+    JSON.stringify({ lang: code ?? "en", texts: all }),
+  );
+}
+
+// The screen is final once the splash is gone (the shell keeps it until
+// useLanguageSetup() has applied the language). Then <html lang> must be the
+// language asked for: a language that couldn't load falls back to English,
+// which must never pass as “no problems”.
+export async function waitForLanguage(page, code = lang) {
+  await page.waitForFunction(() => document.body && !document.querySelector(".splash"), null, { timeout: 30000 });
+  if (!code) return;
+  const shown = await page.evaluate(() => document.documentElement.lang);
+  if (shown !== code) {
+    throw new LanguageError(
+      `The page is in “${shown}”, not “${code}”. Build the app with NEXT_PUBLIC_I18N_DEV=1, and check that ` +
+        `lib/i18n/languages.ts has a load() line for ${code} and messages/${code}.json exists.`,
+    );
+  }
+}
+export class LanguageError extends Error {}
+
 // Some steps find a control by its words. Once a text is a message (and in
 // the fake language en-XA, scripts/i18n/leftovers.mjs), the words are not the
-// English ones, so a control is found by either: the English text or its en-XA
-// form. Under English alone this finds exactly what the plain text did.
+// English ones, so a control is found by either: the English text, its en-XA
+// form or, with --lang, its text in messages/<code>.json. Under English alone
+// this finds exactly what the plain text did.
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ENGLISH = JSON.parse(readFileSync(join(messagesDir, "en.json"), "utf8"));
+// The translations of the English text: of the messages that are that text,
+// else of those that contain it. Placeholders match any words.
+function translationsOf(english) {
+  if (!LANG_MESSAGES) return [];
+  let keys = Object.keys(ENGLISH).filter((key) => ENGLISH[key] === english);
+  if (!keys.length) keys = Object.keys(ENGLISH).filter((key) => ENGLISH[key].includes(english));
+  return [...new Set(keys.map((key) => LANG_MESSAGES[key]).filter(Boolean))].map((text) =>
+    text
+      .replace(/<\/?\w+>/g, "")
+      .split(/\{\w+\}/)
+      .map(escapeRegExp)
+      .join(".+?"),
+  );
+}
 const eitherSource = (english, whole) => {
-  const body = `${escapeRegExp(english)}|${escapeRegExp(pseudo(english))}`;
+  const body = [escapeRegExp(english), escapeRegExp(pseudo(english)), ...translationsOf(english)].join("|");
   return whole ? `^\\s*(?:${body})\\s*$` : `(?:${body})`;
 };
 // For getByRole's name and filter({ hasText }): a substring, or the whole text.

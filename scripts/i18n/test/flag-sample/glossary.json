@@ -1,0 +1,7 @@
+{
+  "alerts": {
+    "es": "alertas",
+    "id": "peringatan",
+    "note": "The push notifications, never “avisos”."
+  }
+}

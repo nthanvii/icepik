@@ -1,0 +1,242 @@
+{
+  "ok.brand": {
+    "note": "The name of the app; keep it as it is.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.company": {
+    "note": "Cloudflare is a company name and stays as it is.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.count.one": {
+    "note": "One sighting.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "count": "1"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.count.other": {
+    "note": "Several.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "count": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.glossary": {
+    "note": "Button.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.question": {
+    "note": "Title.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.time": {
+    "note": "Keep the no-break space.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.link": {
+    "note": "Rich text.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "link"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.stamped": {
+    "note": "Status.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.missing": {
+    "note": "Button.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.same": {
+    "note": "Button.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.placeholders": {
+    "note": "Label.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "place": "a place name"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.tags": {
+    "note": "Rich text.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "b"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.digits": {
+    "note": "Label.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.urls": {
+    "note": "Help text.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.nbsp": {
+    "note": "Keep the no-break space.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.max": {
+    "note": "Tab label. One line.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.glossary": {
+    "note": "Status.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.address": {
+    "note": "Hint.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.spaces": {
+    "note": "Button.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.punctuation": {
+    "note": "Title.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.length": {
+    "note": "Hint.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "bad.stale": {
+    "note": "Status.",
+    "screen": "settings",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  }
+}
