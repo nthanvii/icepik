@@ -6309,3 +6309,150 @@ textarea::placeholder {
     display: none;
   }
 }
+
+/* Photos on reports (photo-picker.tsx, sighting-photos.tsx). Existing tokens
+   only; no glass. */
+.photo-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.photo-previews,
+.detail-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-previews li {
+  position: relative;
+}
+
+.photo-previews img {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 0.75rem;
+  background: var(--card);
+  object-fit: cover;
+}
+
+/* The X on a preview: a 28px circle over its corner. */
+.photo-remove {
+  position: absolute;
+  top: -0.4375rem;
+  right: -0.4375rem;
+  display: grid;
+  place-items: center;
+  /* At least 28 CSS px wherever rem is scaled down (desktop). */
+  width: max(1.75rem, 28px);
+  height: max(1.75rem, 28px);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.0625rem var(--control-line);
+  color: var(--text);
+}
+
+.photo-remove svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.photo-remove:focus-visible,
+.detail-photo:focus-visible {
+  outline: 0.125rem solid var(--blue);
+  outline-offset: 0.125rem;
+}
+
+.detail-photos {
+  margin-top: 0.75rem;
+}
+
+.detail-photo {
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+
+.detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-photo-empty {
+  padding: 0.375rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* The large view: the browser's own modal dialog over a dark backdrop. */
+.photo-viewer {
+  max-width: min(60rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.photo-viewer::backdrop {
+  background: var(--overlay-tint);
+}
+
+.photo-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.photo-viewer-head h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.photo-viewer img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 8rem);
+  margin: 0 auto;
+  border-radius: 0.75rem;
+}
+
+@media (width >= 768px) {
+  .photo-previews img {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  /* Nothing a person reads on a phone is smaller than 16px. */
+  .detail-photo-empty {
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .photo-remove,
+  .detail-photo {
+    outline: 0.0625rem solid ButtonText;
+    outline-offset: -0.0625rem;
+  }
+}

@@ -2,6 +2,7 @@
 
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { photosAvailable } from "@/app/actions/photos";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
   CUSTOM_PLACES_MAX,
@@ -65,6 +66,7 @@ import {
   StatusIcon,
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
+import { photoAccessFor } from "./photo-picker";
 import { ReportForm } from "./report-form";
 import { RightsResources } from "./rights-resources";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
@@ -284,6 +286,21 @@ export function MapApp() {
     (sighting) => newSightingRef.current?.(sighting),
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
+  // Whether this server can store and show photos (not on Vercel's preview
+  // deployments, which have no secret key). null until asked.
+  const [photosOn, setPhotosOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    photosAvailable(demo)
+      .then((on) => {
+        if (!cancelled) setPhotosOn(on);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, demo]);
   const places = useSavedPlaces();
   const customPlaces = useCustomPlaces();
   // A new place being named before it's saved.
@@ -1686,12 +1703,12 @@ export function MapApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- placeName only reads t
   }, [places, customPlaces, naming, picking, placeDraft, t]);
 
-  function posted(sighting: Sighting) {
+  function posted(sighting: Sighting, photosFailed: boolean) {
     upsert(sighting);
     activity.addPost(sighting.id);
     endReport();
     selectSighting(sighting.id);
-    showNotice(msg("notice.posted"));
+    showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
   }
 
   function voted(sighting: Sighting, vote: VoteType) {
@@ -2583,6 +2600,7 @@ export function MapApp() {
               onCancel={cancelReport}
               onTyped={setReportTyped}
               onPosted={posted}
+              photoAccess={photoAccessFor(user, photosOn, now)}
               onShowSighting={(id) => {
                 endReport();
                 showSighting(id);

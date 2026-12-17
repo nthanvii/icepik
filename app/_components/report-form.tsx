@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import type { PreparedPhoto } from "@/lib/photos";
 import { runAction } from "@/lib/run-action";
 import {
   CATEGORIES,
@@ -33,6 +35,7 @@ import {
   StatusIcon,
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
+import { PhotoPicker, type PhotoAccess } from "./photo-picker";
 import type { Point } from "./sightings-map";
 
 type Props = {
@@ -47,8 +50,11 @@ type Props = {
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
   onTyped?: (typed: boolean) => void;
-  onPosted: (sighting: Sighting) => void;
+  // photosFailed: the report is posted, but not every photo could be added.
+  onPosted: (sighting: Sighting, photosFailed: boolean) => void;
   onShowSighting: (id: string) => void;
+  // Whether this account can add photos (photo-picker.tsx).
+  photoAccess: PhotoAccess;
 };
 
 // "What did you see?": each kind's icon, in its chip, as Settings' sections.
@@ -78,6 +84,7 @@ export function ReportForm({
   onTyped,
   onPosted,
   onShowSighting,
+  photoAccess,
 }: Props) {
   const { t, tr } = useT();
   const [category, setCategory] = useState<Category | null>(null);
@@ -97,6 +104,16 @@ export function ReportForm({
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
   const [busy, setBusy] = useState(false);
+  // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
+  const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
+  // While the photos are sent, after the report: which one.
+  const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
+  // The previews' blob: addresses are released when the form closes.
+  useEffect(() => () => photosRef.current.forEach((photo) => URL.revokeObjectURL(photo.url)), []);
   const [message, setMessage] = useState<ErrorCode | null>(null);
   // Which field the message is about, so the field says it's invalid and
   // points at the message (null: the message is about the whole form).
@@ -119,7 +136,8 @@ export function ReportForm({
     agents !== "" ||
     vehicles !== "" ||
     typedLabel !== null ||
-    description.trim() !== "";
+    description.trim() !== "" ||
+    photos.length > 0;
   useEffect(() => {
     onTyped?.(typed);
   }, [typed, onTyped]);
@@ -184,7 +202,7 @@ export function ReportForm({
     if (field.type === "radio") return;
     const fields = [
       ...event.currentTarget.querySelectorAll<HTMLElement>(
-        'input:not([type="radio"]), textarea, .add-details',
+        'input:not([type="radio"]):not([type="file"]), textarea, .add-details',
       ),
     ];
     fields[fields.indexOf(field) + 1]?.focus();
@@ -265,11 +283,29 @@ export function ReportForm({
         description: description.trim() || null,
       }, demo),
     );
-    setBusy(false);
+    // On failure everything the person typed, and the photos, stay in the form.
+    if (!result.ok) {
+      setBusy(false);
+      return setMessage(result.code);
+    }
 
-    // On failure everything the person typed stays in the form.
-    if (result.ok) onPosted(result.data);
-    else setMessage(result.code);
+    // The report is posted. Then each photo, one request each; one that
+    // fails leaves the report as it is.
+    let sighting = result.data;
+    let failed = false;
+    for (const [index, photo] of photos.entries()) {
+      setSending({ number: index + 1, count: photos.length });
+      const form = new FormData();
+      form.set("sightingId", sighting.id);
+      form.set("photo", photo.blob, "photo.jpg");
+      if (demo) form.set("demo", "1");
+      const added = await runAction(() => addSightingPhoto(form));
+      if (added.ok) sighting = added.data;
+      else failed = true;
+    }
+    setSending(null);
+    setBusy(false);
+    onPosted(sighting, failed);
   }
 
   return (
@@ -480,6 +516,8 @@ export function ReportForm({
         </button>
       )}
 
+      <PhotoPicker access={photoAccess} photos={photos} onChange={setPhotos} busy={busy} />
+
       <p className="form-tip">{t("report.safetyTip")}</p>
 
       {message ? (
@@ -493,7 +531,11 @@ export function ReportForm({
           {t("report.cancel")}
         </button>
         <button type="submit" className="primary-button report-submit" disabled={busy}>
-          {busy ? t("report.posting") : t("report.post")}
+          {sending
+            ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
+            : busy
+              ? t("report.posting")
+              : t("report.post")}
         </button>
       </div>
     </form>

@@ -58,6 +58,42 @@ export type Database = {
           },
         ];
       };
+      sighting_photos: {
+        Row: {
+          height: number;
+          id: string;
+          position: number;
+          ready: boolean;
+          sighting_id: string;
+          width: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          height: number;
+          id?: string;
+          position: number;
+          ready?: boolean;
+          sighting_id: string;
+          width: number;
+        };
+        Update: {
+          height?: number;
+          id?: string;
+          position?: number;
+          ready?: boolean;
+          sighting_id?: string;
+          width?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sighting_photos_sighting_id_fkey";
+            columns: ["sighting_id"];
+            isOneToOne: false;
+            referencedRelation: "sightings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sighting_reporters: {
         Row: {
           reporter_id: string;
@@ -139,6 +175,7 @@ export type Database = {
           lat: number;
           lng: number;
           location_label: string | null;
+          photo_count: number;
           vehicle_count: number | null;
           verification_score: number | null;
           verification_status: string | null;
@@ -156,6 +193,7 @@ export type Database = {
           lat: number;
           lng: number;
           location_label?: string | null;
+          photo_count?: number;
           vehicle_count?: number | null;
           verification_score?: never;
           verification_status?: never;
@@ -172,6 +210,7 @@ export type Database = {
           lat?: number;
           lng?: number;
           location_label?: string | null;
+          photo_count?: number;
           vehicle_count?: number | null;
           verification_score?: never;
           verification_status?: never;
@@ -193,6 +232,34 @@ export type Database = {
         Returns: number;
       };
       has_recovery_key: { Args: Record<PropertyKey, never>; Returns: boolean };
+      photo_upload_failed: { Args: { p_photo_id: string }; Returns: undefined };
+      photo_uploaded: {
+        Args: { p_photo_id: string };
+        Returns: {
+          agent_count: number | null;
+          category: Database["public"]["Enums"]["sighting_category"];
+          confirm_count: number;
+          created_at: string;
+          description: string | null;
+          dispute_count: number;
+          expires_at: string;
+          id: string;
+          lat: number;
+          lng: number;
+          location_label: string | null;
+          photo_count: number;
+          vehicle_count: number | null;
+          verification_score: number | null;
+          verification_status: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "sightings";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      photos_to_delete: { Args: Record<PropertyKey, never>; Returns: string[] };
       purge_expired_links: { Args: Record<PropertyKey, never>; Returns: undefined };
       push_cell: { Args: { p_lat: number; p_lng: number }; Returns: number };
       push_clean_cells: { Args: { p_cells: number[] }; Returns: number[] };
@@ -226,6 +293,15 @@ export type Database = {
       replace_recovery_key: { Args: { p_user_id: string }; Returns: string };
       set_my_language: { Args: { new_language: string }; Returns: undefined };
       signed_in_with_password_recently: { Args: Record<PropertyKey, never>; Returns: boolean };
+      request_photo_purge: { Args: Record<PropertyKey, never>; Returns: undefined };
+      reserve_sighting_photo: {
+        Args: { photo_height: number; photo_width: number; target_sighting_id: string };
+        Returns: string;
+      };
+      sighting_photo: {
+        Args: { photo_position: number; target_sighting_id: string };
+        Returns: { height: number; id: string; width: number }[];
+      };
       sightings_near: {
         Args: { pin_lat: number; pin_lng: number; radius_m?: number };
         Returns: {
@@ -265,6 +341,7 @@ export type Database = {
           lat: number;
           lng: number;
           location_label: string | null;
+          photo_count: number;
           vehicle_count: number | null;
           verification_score: number | null;
           verification_status: string | null;

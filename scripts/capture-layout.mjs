@@ -44,6 +44,8 @@ const STATES = [
   "home",
   "map-only",
   "alert",
+  // The stand-in's sighting with two photos (Spring Garden Street).
+  "card-photos",
   "reports-nearby",
   "reports-search",
   "pick",
@@ -343,6 +345,14 @@ const STEPS = {
     await openReports(page, compact);
     await page.click(".report-list .report-row");
     await page.waitForSelector(".detail-card");
+  },
+  async "card-photos"(page, { compact }) {
+    await openReports(page, compact);
+    await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+    await page.waitForSelector(".detail-card");
+    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 2, null, {
+      timeout: 30000,
+    });
   },
   async "reports-nearby"(page, { compact }) {
     await openReports(page, compact);

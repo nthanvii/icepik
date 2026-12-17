@@ -4,7 +4,8 @@
 -- How to run: Supabase Dashboard -> SQL Editor -> New query -> paste -> Run.
 -- Run it once on a fresh project. A project that already runs an earlier
 -- version keeps its data with the files in database/migrations instead
--- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql); never
+-- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql, then
+-- 20261217_sighting_photos.sql); never
 -- use the "Starting over" lines at the bottom on real data.
 --
 -- Dashboard settings this schema expects (Authentication section):
@@ -65,6 +66,7 @@
 --   recovery_keys       a hash of each saved account's recovery key
 --   push_subscriptions  push endpoints for alerts, by coarse square only
 --   push_vapid_tokens   the alert sender's signed token for each push service
+--   sighting_photos     up to 3 photos per sighting, no user id (files in Storage)
 --
 -- Privacy model (PRD Part 5):
 --   * Nothing anyone else can read links a person to a place. Active
@@ -137,6 +139,10 @@ create table public.sightings (
   dispute_count       integer not null default 0,
 
   -- Verification factor: 0.00 to 1.00, starts at 0.50 with no votes.
+  -- How many photos it has (see "Photos on reports"). Kept up to date by a
+  -- trigger on sighting_photos; clients can't write it.
+  photo_count         smallint not null default 0 check (photo_count between 0 and 3),
+
   verification_score  numeric(3, 2) generated always as (
                         round((confirm_count + 1)::numeric / (confirm_count + dispute_count + 2), 2)
                       ) stored,
@@ -345,6 +351,7 @@ begin
   new.expires_at    := now() + interval '4 hours';
   new.confirm_count := 0;
   new.dispute_count := 0;
+  new.photo_count   := 0;
   return new;
 end;
 $$;
@@ -560,6 +567,12 @@ begin
     raise exception 'Enter your password again to delete your account.';
   end if;
 
+  -- The photos of its active reports go too; the reports stay.
+  delete from public.sighting_photos p
+  using public.sighting_reporters r
+  where r.sighting_id = p.sighting_id
+    and r.reporter_id = auth.uid();
+
   delete from auth.users where id = auth.uid();
 end;
 $$;
@@ -762,12 +775,14 @@ grant execute on function public.check_recovery_key(text, text) to service_role;
 
 -- Expired sightings keep their location, details and final counts (that's
 -- what the accuracy metric uses); only the person-to-sighting links go,
--- along with posting-limit hours that have already ended.
+-- along with posting-limit hours that have already ended, and the photos
+-- (their rows here, then their files: see "Photos on reports" below).
 create function public.purge_expired_links()
 returns void
-language sql
+language plpgsql
 security definer set search_path = ''
 as $$
+begin
   delete from public.sighting_votes v
   using public.sightings s
   where s.id = v.sighting_id and s.expires_at <= now();
@@ -779,6 +794,18 @@ as $$
   update public.profiles
   set post_limit_hour = null, post_limit_count = 0
   where post_limit_hour < date_trunc('hour', now());
+
+  -- Photos of expired pins, and places reserved for uploads that never
+  -- finished. They could no longer be seen; now their rows go, and then
+  -- their files.
+  delete from public.sighting_photos p
+  using public.sightings s
+  where s.id = p.sighting_id
+    and (s.expires_at <= now()
+         or (not p.ready and s.created_at <= now() - interval '20 minutes'));
+
+  perform public.request_photo_purge();
+end;
 $$;
 
 revoke execute on function public.purge_expired_links() from public, anon, authenticated;
@@ -1079,6 +1106,283 @@ select cron.schedule('purge-push-subscriptions', '17 4 * * *', 'select public.pu
 
 
 -- ---------------------------------------------------------------------
+-- Photos on reports
+-- ---------------------------------------------------------------------
+
+-- A saved account, saved at least an hour ago, can add up to 3 photos to a
+-- report it has just posted. The browser sends only its own JPEG copy of
+-- each photo, so no EXIF, GPS or camera data is sent, and the server
+-- removes any metadata block again (lib/jpeg.ts). Files live in the private
+-- Storage bucket "sighting-photos", which has no policies: only the
+-- server's secret key reads or writes it, so nobody can download, list or
+-- make a link to a photo. The server shows a photo only after
+-- sighting_photo() (row level security, the viewer's own session) says its
+-- pin is on the map and not Disputed. When the pin expires or is deleted,
+-- its photos can't be seen at once; the hourly cleanup deletes the rows and
+-- asks the purge-photos Edge Function (supabase/functions/purge-photos) to
+-- delete the files. See "Photos on reports" in docs/database-handoff.md.
+
+create extension if not exists pg_net;
+
+-- One row per photo. Its id is also the stored file's name (<id>.jpg). No
+-- user id and no time: who added it is in sighting_reporters, which the
+-- hourly cleanup empties, and when is the sighting's own created_at.
+create table public.sighting_photos (
+  id          uuid primary key default gen_random_uuid(),
+  sighting_id uuid not null references public.sightings (id) on delete cascade,
+  position    smallint not null check (position between 1 and 3),
+  width       smallint not null check (width between 1 and 1600),
+  height      smallint not null check (height between 1 and 1600),
+  ready       boolean not null default false,
+  unique (sighting_id, position)
+);
+
+alter table public.sighting_photos enable row level security;
+revoke insert, update, delete, truncate on public.sighting_photos from anon, authenticated;
+
+create policy "Anyone can read the photos of active sightings"
+  on public.sighting_photos for select to anon, authenticated
+  using (
+    ready and exists (
+      select 1 from public.sightings s
+      where s.id = sighting_id
+        and s.expires_at > now()
+        and s.verification_status <> 'disputed'));
+
+-- The private bucket: JPEG only, at most 1 MB a file (the server sends at
+-- most 900 KB). No policies on storage.objects for it.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('sighting-photos', 'sighting-photos', false, 1048576, array['image/jpeg'])
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+
+-- ---------------------------------------------------------------------
+-- Triggers
+-- ---------------------------------------------------------------------
+
+-- Keep sightings.photo_count equal to the number of ready photos, while the
+-- sighting is on the map (like the vote counts, it freezes after that).
+create function public.refresh_photo_count()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_id uuid;
+begin
+  for target_id in
+    select distinct x
+    from unnest(array[old.sighting_id, new.sighting_id]) as x
+    where x is not null
+  loop
+    update public.sightings s
+    set photo_count = (select count(*) from public.sighting_photos p
+                       where p.sighting_id = target_id and p.ready)
+    where s.id = target_id
+      and s.expires_at > now();
+  end loop;
+  return null;
+end;
+$$;
+
+create trigger after_photo_change
+  after insert or update or delete on public.sighting_photos
+  for each row execute function public.refresh_photo_count();
+
+
+-- ---------------------------------------------------------------------
+-- Functions
+-- ---------------------------------------------------------------------
+
+-- Called by the addSightingPhoto server action with the reporter's own
+-- session, before any byte is stored. Returns the new photo's id, which is
+-- also its file name. The hour counts from when the account was saved with
+-- a username and password (Supabase sets email_confirmed_at then, as
+-- "Confirm email" is off), or from its creation if that's later.
+create function public.reserve_sighting_photo(
+  target_sighting_id uuid,
+  photo_width        integer,
+  photo_height       integer
+)
+returns uuid
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  saved     boolean;
+  saved_at  timestamptz;
+  next_spot integer;
+  new_id    uuid;
+begin
+  select nullif(u.email, '') is not null, greatest(u.created_at, u.email_confirmed_at)
+  into saved, saved_at
+  from auth.users u
+  where u.id = auth.uid();
+
+  if not coalesce(saved, false) then
+    raise exception 'Save your account to add photos.';
+  end if;
+
+  if saved_at is null or saved_at > now() - interval '1 hour' then
+    raise exception 'You can add photos an hour after saving your account.';
+  end if;
+
+  -- Locks the sighting, so two photos sent at once get different places.
+  perform 1
+  from public.sightings s
+  join public.sighting_reporters r on r.sighting_id = s.id
+  where s.id = target_sighting_id
+    and r.reporter_id = auth.uid()
+    and s.expires_at > now()
+    and s.created_at > now() - interval '10 minutes'
+  for update of s;
+
+  if not found then
+    raise exception 'You can only add photos to a report you just posted.';
+  end if;
+
+  select count(*) + 1 into next_spot
+  from public.sighting_photos p
+  where p.sighting_id = target_sighting_id;
+
+  if next_spot > 3 then
+    raise exception 'A report can have up to 3 photos.';
+  end if;
+
+  insert into public.sighting_photos (sighting_id, position, width, height)
+  values (target_sighting_id, next_spot, photo_width, photo_height)
+  returning id into new_id;
+
+  return new_id;
+end;
+$$;
+
+-- Server only (secret key), after the file is stored: the photo can be
+-- seen. Returns the sighting with its new photo count.
+create function public.photo_uploaded(p_photo_id uuid)
+returns public.sightings
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  target public.sightings;
+begin
+  update public.sighting_photos set ready = true where id = p_photo_id;
+  select s.* into target
+  from public.sightings s
+  join public.sighting_photos p on p.sighting_id = s.id
+  where p.id = p_photo_id;
+  return target;
+end;
+$$;
+
+-- Server only (secret key): the file couldn't be stored, so its place goes.
+create function public.photo_upload_failed(p_photo_id uuid)
+returns void
+language sql
+volatile
+security definer set search_path = ''
+as $$
+  delete from public.sighting_photos where id = p_photo_id and not ready;
+$$;
+
+-- One photo of a pin, for the loadSightingPhoto server action: runs with
+-- the viewer's own session, so row level security decides (on the map, not
+-- Disputed). The pin's id travels in the request body, not a logged URL.
+create function public.sighting_photo(target_sighting_id uuid, photo_position integer)
+returns table (id uuid, width smallint, height smallint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select p.id, p.width, p.height
+  from public.sighting_photos p
+  where p.sighting_id = target_sighting_id
+    and p.position = photo_position;
+$$;
+
+-- For the purge-photos Edge Function (secret key): the stored files that no
+-- photo of a pin on the map points to (the pin expired or was deleted, or
+-- an upload never finished), at most 1000 at a time.
+create function public.photos_to_delete()
+returns setof text
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select o.name
+  from storage.objects o
+  where o.bucket_id = 'sighting-photos'
+    and not exists (
+      select 1
+      from public.sighting_photos p
+      join public.sightings s on s.id = p.sighting_id
+      where o.name = p.id::text || '.jpg'
+        and s.expires_at > now()
+        and (p.ready or s.created_at > now() - interval '20 minutes'))
+  limit 1000;
+$$;
+
+-- Asks the purge-photos Edge Function to delete those files, when there are
+-- any. Its address and header secret come from Supabase Vault
+-- (icepik_purge_photos_url, icepik_purge_photos_secret); until both are set,
+-- or if pg_net isn't there, nothing is sent. A failure here never stops the
+-- rest of the cleanup.
+create function public.request_photo_purge()
+returns void
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  purge_url    text;
+  purge_secret text;
+begin
+  if not exists (select 1 from public.photos_to_delete()) then
+    return;
+  end if;
+  if to_regclass('vault.decrypted_secrets') is null or to_regnamespace('net') is null then
+    return;
+  end if;
+  execute 'select (select decrypted_secret from vault.decrypted_secrets where name = $1),
+                  (select decrypted_secret from vault.decrypted_secrets where name = $2)'
+    into purge_url, purge_secret
+    using 'icepik_purge_photos_url', 'icepik_purge_photos_secret';
+  if purge_url is null or purge_secret is null then
+    return;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 5000)'
+    using purge_url, '{}'::jsonb,
+          jsonb_build_object('Content-Type', 'application/json', 'x-icepik-purge', purge_secret);
+exception
+  when others then
+    raise warning 'ICEPik: the photo cleanup request could not be sent.';
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- Who may call what. Postgres grants EXECUTE to PUBLIC by default.
+-- ---------------------------------------------------------------------
+
+revoke execute on function public.refresh_photo_count() from public, anon, authenticated;
+revoke execute on function public.reserve_sighting_photo(uuid, integer, integer) from public, anon;
+grant execute on function public.reserve_sighting_photo(uuid, integer, integer) to authenticated;
+revoke execute on function public.photo_uploaded(uuid) from public, anon, authenticated;
+revoke execute on function public.photo_upload_failed(uuid) from public, anon, authenticated;
+revoke execute on function public.photos_to_delete() from public, anon, authenticated;
+revoke execute on function public.request_photo_purge() from public, anon, authenticated;
+grant execute on function public.photo_uploaded(uuid) to service_role;
+grant execute on function public.photo_upload_failed(uuid) to service_role;
+grant execute on function public.photos_to_delete() to service_role;
+grant execute on function public.sighting_photo(uuid, integer) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------
 
@@ -1157,6 +1461,6 @@ alter publication supabase_realtime add table public.sightings;
 -- database/migrations/20261116_recovery_keys.sql instead.
 -- =====================================================================
 
--- drop table if exists public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
--- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge cascade;
+-- drop table if exists public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
+-- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;
