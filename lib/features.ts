@@ -7,6 +7,10 @@ const SHIPPED = {
   // owner's approval of the layout and the policy text (POLICY_VERSION
   // 2026-12-17).
   photos: true,
+  // Photos on the demo (/demo), which also needs "photos": off until the
+  // demo project has the photo migration, the purge-photos function and its
+  // Vault secrets (docs/database-handoff.md, "Owner steps for photos").
+  demoPhotos: false,
 } as const;
 
 export type Feature = keyof typeof SHIPPED;
@@ -25,4 +29,9 @@ export function featureOn(name: Feature): boolean {
   if (SHIPPED[name]) return true;
   if (typeof window === "undefined" && process.env.VERCEL_ENV === "production") return false;
   return FOR_CHECKS.includes(name);
+}
+
+// Photos on the real map, or on the demo when demo is true.
+export function photosOn(demo: boolean): boolean {
+  return featureOn("photos") && (!demo || featureOn("demoPhotos"));
 }

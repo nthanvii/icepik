@@ -16,17 +16,20 @@
 //     photos weren't added;
 //   - once the pin expires a photo can't be loaded, and the hourly cleanup
 //     deletes its file;
-//   - everything works on /demo, which stores its photos in the demo
-//     project only.
+//   - on /demo, while "demoPhotos" is off (lib/features.ts): no photo line
+//     or button in the form, no photos and no photo requests on the card, and
+//     the server refuses a photo request made for the demo; with it on (a
+//     build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos), everything above
+//     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
-// Photos ship switched off (lib/features.ts), so this needs a build made with
-// NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos; on any other build it stops at once
-// (exit 2) and says so.
+// On a build with photos switched off (lib/features.ts) it stops at once
+// (exit 2) and says so; NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos turns them on
+// for a check.
 //
 // Stand-ins: build the app as in scripts/mock-supabase.mjs, with the demo on
 // a second stand-in (MOCK_DEMO=1 MOCK_PORT=54322), and start it with
@@ -414,7 +417,24 @@ for (const target of [url, `${MOCKS["/"]}/__mock/photos`, `${MOCKS["/demo"]}/__m
   }
 }
 
-for (const path of ["/", "/demo"]) {
+// Whether the demo has photos ("demoPhotos" in lib/features.ts): its stand-in
+// has the same Spring Garden Street pin with two photos.
+const demoOn = await (async () => {
+  const page = await newPage("/demo");
+  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await page.waitForSelector(".detail-card");
+  const shown = await page
+    .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
+    .then(() => true, () => false);
+  await page.context().close();
+  return shown;
+})();
+console.log(demoOn ? "Photos are on for /demo too." : "Photos are off for /demo (demoPhotos): checking that it shows and accepts none.");
+
+// The card's photo request on /, kept to ask again for the demo.
+let mapPhotoRequest = null;
+
+for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
   const demo = path === "/demo";
   const label = (text) => (demo ? `Demo: ${text}` : text);
 
@@ -550,6 +570,7 @@ for (const path of ["/", "/demo"]) {
     );
     check(label("Storage gives the files to nobody but the server"), anonymous.every((status) => status === 404 || status === 400), anonymous.join(","));
     check(label("The card's photo request was seen"), photoRequest !== null);
+    if (!demo) mapPhotoRequest = photoRequest;
     const live = photoRequest ? await replay() : "";
     check(label("Sent again while the pin is on the map, it returns the photo"), live.length > 1000 && !live.includes("photoGone"));
 
@@ -609,6 +630,48 @@ for (const path of ["/", "/demo"]) {
     check(label("The cleanup keeps the photos of pins still on the map"), fixtures.length === 2);
     await page.context().close();
   }
+}
+
+if (!demoOn) {
+  const label = (text) => `Demo: ${text}`;
+  // An account saved over an hour ago, which on / may add photos.
+  const page = await newPage("/demo");
+  const account = await saveAccount(page);
+  await mock("/demo", "age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  const photoAsks = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
+  });
+  await openReportForm(page);
+  await page.waitForTimeout(1500);
+  check(label("Photos off: an account saved over an hour ago sees no photo line or button"),
+    (await page.locator('.modal .photo-section, .modal .add-photos, .modal input[type="file"]').count()) === 0);
+  await shot(page, "demo-report-photos-off");
+  await page.context().close();
+
+  const card = await newPage("/demo");
+  card.on("request", (request) => {
+    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
+  });
+  await card.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await card.waitForSelector(".detail-card");
+  await card.waitForTimeout(2000);
+  check(label("Photos off: the card of a pin with 2 photos shows none"), (await card.locator(".detail-photos, .detail-photo").count()) === 0);
+  check(label("Photos off: nothing asks the server for a photo"), photoAsks.length === 0, `${photoAsks.length}`);
+  // The app's own photo request from /, sent again for the demo: refused
+  // before anything is looked up.
+  if (mapPhotoRequest && /,false\]$/.test(mapPhotoRequest.body)) {
+    const response = await card.request.post(mapPhotoRequest.url, {
+      headers: mapPhotoRequest.headers,
+      data: mapPhotoRequest.body.replace(/,false\]$/, ",true]"),
+    });
+    const text = await response.text();
+    check(label("Photos off: the server refuses a photo request for the demo"), text.includes("photosUnavailable"), text.slice(0, 120));
+  } else {
+    console.log("Skipped: the server's refusal on the demo (needs the allowed flow on / to run first).");
+  }
+  await card.context().close();
 }
 
 await browser.close();

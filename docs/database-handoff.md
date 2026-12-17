@@ -1008,7 +1008,7 @@ What to know:
 
 ## Photos on reports
 
-**Switched on 17 December 2026**, with the owner's approval of the layout and the policy text: `photos` in `lib/features.ts` is `true`, and the policy gained the photos item with `POLICY_VERSION` `2026-12-17`. Setting it back to `false` hides every photo part and makes every call to `app/actions/photos.ts` answer the code `photosUnavailable`; the policy would then go back in the same change. A build can turn a feature on for checks with `NEXT_PUBLIC_FEATURES_FOR_CHECKS` (ignored when `VERCEL_ENV` is `production`). On the real project, the migration, the `purge-photos` function and its Vault secrets are in place (17 December 2026). **The demo project isn't set up yet**: until the steps below run there, `/demo` offers photos and every upload there fails after the report posts.
+**Switched on 17 December 2026**, with the owner's approval of the layout and the policy text: `photos` in `lib/features.ts` is `true`, and the policy gained the photos item with `POLICY_VERSION` `2026-12-17`. Setting it back to `false` hides every photo part and makes every call to `app/actions/photos.ts` answer the code `photosUnavailable`; the policy would then go back in the same change. A build can turn a feature on for checks with `NEXT_PUBLIC_FEATURES_FOR_CHECKS` (ignored when `VERCEL_ENV` is `production`). On the real project, the migration, the `purge-photos` function and its Vault secrets are in place (17 December 2026). **The demo project isn't set up yet**, so `demoPhotos` in `lib/features.ts` is `false`: `/demo` shows nothing about photos and the server refuses demo photo calls with `photosUnavailable`. Once the steps below have run on the demo project, set `demoPhotos` to `true`.
 
 When photos are on: a saved account can add up to 3 photos to a report it has just posted, starting an hour after the account was saved. Anyone who can see the pin can see its photos. When the pin expires, is Disputed or is deleted, or its poster deletes their account, its photos can't be seen any more, at once, and the hourly cleanup deletes the files.
 
@@ -1033,7 +1033,7 @@ The hourly `purge_expired_links()` also deletes the photo rows of expired pins a
 
 ### Owner steps for photos
 
-Done on the real project on 17 December 2026. Still to do on the demo project, for `/demo`.
+Done on the real project on 17 December 2026. Still to do on the demo project; then set `demoPhotos` to `true` in `lib/features.ts` for `/demo`.
 
 1. **Run the migration.** In the SQL Editor, run `database/migrations/20261217_sighting_photos.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). On the demo project, run `database/icepik_demo_changes.sql` again afterwards, as after any schema change. It is one transaction and safe to run twice.
 2. **Make a purge secret.** A long random value, for example from `openssl rand -base64 32`. Keep it out of the repository and chats.
@@ -1083,7 +1083,7 @@ Run these on two real phones (A and B) against the Supabase project before calli
 These are outside the MVP schema. Ask before building screens that need them.
 
 - **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (since 17 December 2026 it is `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
-- **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up. What a photo shows is sent as it is: nothing blurs faces or licence plates, so the form and the policy ask people not to photograph them. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
+- **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up, so photos are off on `/demo` (`demoPhotos`). What a photo shows is sent as it is: nothing blurs faces or licence plates, so the form and the policy ask people not to photograph them. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
 - **Stretch features with no tables yet:** local news, live streaming and translated text. Only `preferred_language` is stored. Light mode needs nothing from the database.
 - **Out of scope in the PRD:** comments and followers.
 - **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.

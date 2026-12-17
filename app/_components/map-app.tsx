@@ -3,7 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { photosAvailable } from "@/app/actions/photos";
-import { featureOn } from "@/lib/features";
+import { photosOn } from "@/lib/features";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
   CUSTOM_PLACES_MAX,
@@ -288,16 +288,16 @@ export function MapApp() {
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
   // Whether this server can store and show photos (not on Vercel's preview
-  // deployments, which have no secret key). null until asked. Photos ship
-  // switched off (lib/features.ts): then nothing is asked, and the report
-  // form shows no photo line or button.
-  const [photosOn, setPhotosOn] = useState<boolean | null>(null);
+  // deployments, which have no secret key). null until asked. Where photos
+  // are switched off (lib/features.ts; on /demo, "demoPhotos"), nothing is
+  // asked, and the report form shows no photo line or button.
+  const [photoServer, setPhotoServer] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!supabase || !featureOn("photos")) return;
+    if (!supabase || !photosOn(demo)) return;
     let cancelled = false;
     photosAvailable(demo)
       .then((on) => {
-        if (!cancelled) setPhotosOn(on);
+        if (!cancelled) setPhotoServer(on);
       })
       .catch(() => {});
     return () => {
@@ -2603,7 +2603,7 @@ export function MapApp() {
               onCancel={cancelReport}
               onTyped={setReportTyped}
               onPosted={posted}
-              photoAccess={photoAccessFor(user, photosOn, now)}
+              photoAccess={photoAccessFor(user, photoServer, now)}
               onShowSighting={(id) => {
                 endReport();
                 showSighting(id);

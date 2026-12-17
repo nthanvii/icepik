@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { loadSightingPhoto } from "@/app/actions/photos";
-import { featureOn } from "@/lib/features";
+import { photosOn } from "@/lib/features";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
@@ -25,10 +25,10 @@ type Slot =
 export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   const { t } = useT();
   const demo = useDemo();
-  // None while photos are switched off (lib/features.ts): no thumbnails and
-  // no photo requests.
+  // None while photos are switched off here (lib/features.ts; on /demo,
+  // "demoPhotos"): no thumbnails and no photo requests.
   const count =
-    !featureOn("photos") || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
+    !photosOn(demo) || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
   const [slots, setSlots] = useState<Slot[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);

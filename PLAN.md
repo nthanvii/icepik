@@ -4,7 +4,8 @@ Optional photos on sighting reports, from saved accounts more than an hour old, 
 file's metadata, can be seen only while their pin is on the map and are deleted by the hourly cleanup.
 **Switched on 17 December 2026** (`photos: true` in `lib/features.ts`), with the owner's approval of
 the layout and the policy text (`POLICY_VERSION` "2026-12-17"). The owner ran the migration, deployed
-`purge-photos` and set its Vault secrets on the real project; the demo project isn't set up yet. Where the questions at
+`purge-photos` and set its Vault secrets on the real project. The demo project isn't set up yet, so
+photos are off on `/demo` (`demoPhotos: false`) at the owner's request. Where the questions at
 the end have no answer yet, the recommended answer was built; each is easy to change. Nothing has
 touched the demo project, the real project or Vercel. The previous PLAN.md (account recovery screens,
 all done) is in git history at `b674278`.
@@ -43,6 +44,9 @@ Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `ma
 - [x] Switched on (17 Dec 2026, the owner's go-ahead): the photo parts restyled and approved, `photos:
       true`, the policy's photos item with `POLICY_VERSION` "2026-12-17", the layout baseline
       re-recorded (only `report-form` moved; `card-photos` added); see "Results (switched on)"
+- [x] Off on `/demo` (owner's request): `demoPhotos: false` in `lib/features.ts`, read by the form,
+      the card and `app/actions/photos.ts`; `photo-flows.mjs` checks `/demo` shows and accepts no
+      photos, and runs the full flows there on a build with `NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos`
 - [ ] Phase 3. Demo project, every flow end to end (list under "Testing"), then the demo put back
 - [ ] Phase 4. Final checks, branch pushed, compare link and report handed over
 
@@ -56,6 +60,9 @@ On a local production build with no check override, so photos are on through `li
 | `scripts/capture-layout.mjs --compare`, before re-recording | 64 differences, all in `report-form` (the photo line), and 14 new `card-photos` states; nothing else moved |
 | Baseline re-recorded (owner's OK), then `--compare` | No differences in 286 screen states |
 | `npm run i18n:check` | 0 problems in 1921 checks |
+| With `demoPhotos: false`: `photo-flows.mjs` | 49 of 49 (`/` in full; on `/demo`, no photo line or button, no photos and no photo request on the card, the server refuses a demo photo request) |
+| With `demoPhotos: false`: `capture-layout.mjs --compare` | No differences in 286 screen states |
+| A build with `NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos`: `photo-flows.mjs` | 89 of 89 (the full flows on `/demo` too) |
 
 ## Results (catch-up, 17 Dec 2026)
 
