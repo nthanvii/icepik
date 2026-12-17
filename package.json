@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "i18n:check": "node scripts/i18n/check.mjs",
+    "i18n:decisions": "node scripts/i18n/decisions.mjs",
     "i18n:pseudo": "node scripts/i18n/pseudo.mjs",
     "i18n:stamp": "node scripts/i18n/stamp.mjs",
     "i18n:status": "node scripts/i18n/status.mjs"

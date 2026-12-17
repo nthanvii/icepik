@@ -20,6 +20,11 @@
 //     recorded there (scripts/i18n/fingerprint.mjs).
 // And messages/glossary.json, when it exists: every term gives a form for
 // every language in the registry.
+// And messages/decisions.json, when it exists (scripts/i18n/decisions.mjs):
+// its shape, every key in English and every language in the registry, unique
+// cause ids, attempts numbered up from 1, no `observed` while open, and no
+// decided wording overwritten without a record (a key whose latest attempt is
+// kept must read as that attempt's `to`).
 // And English itself:
 //   - one note per key, whose placeholders and tags match the text;
 //   - public/sw.js's FALLBACK_TEXTS equal the English alerts texts;
@@ -34,6 +39,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readSource, staleKeys } from "./fingerprint.mjs";
 import { cli, fail, list, next, top } from "../lib/cli.mjs";
+import { logProblems, readLog } from "./decisions.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const args = cli({
@@ -177,7 +183,7 @@ for (const l of languages) {
 for (const file of fs.readdirSync(dir)) {
   const code = file.replace(/\.json$/, "");
   if (!file.endsWith(".json") || file.endsWith(".notes.json") || file.endsWith(".source.json") || code === "en-XA") continue;
-  if (code === "glossary") continue;
+  if (code === "glossary" || code === "decisions") continue;
   if (!languages.some((l) => l.code === code)) problem(`messages/${file}`, "not in the registry (lib/i18n/languages.ts)");
 }
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".source.json"))) {
@@ -198,6 +204,31 @@ if (fs.existsSync(glossaryFile)) {
       if (l.code === "en") continue;
       if (typeof entry?.[l.code] !== "string" || !entry[l.code].trim()) problem(`glossary ${term}`, `no form for ${l.code}`);
     }
+  }
+}
+
+// --- The decision log ---------------------------------------------------------------
+
+const logPath = path.join(dir, "decisions.json");
+let loggedAttempts = 0;
+if (fs.existsSync(logPath)) {
+  let log = null;
+  try {
+    log = readLog(dir);
+  } catch (error) {
+    problem("decisions.json", `isn't valid JSON (${error.message})`);
+  }
+  if (log !== null) {
+    const messageCache = {};
+    const messagesOf = (code) => {
+      if (code === "en") return en;
+      const file = path.join(dir, `${code}.json`);
+      return (messageCache[code] ??= fs.existsSync(file) ? JSON.parse(read(file)) : null);
+    };
+    const result = logProblems(log, { enKeys: new Set(Object.keys(en)), langs: new Set(languages.map((l) => l.code)), messagesOf });
+    loggedAttempts = result.attempts;
+    checks += 1 + result.attempts;
+    for (const [where, text] of result.found) problem(where, text);
   }
 }
 
@@ -286,7 +317,8 @@ if (problems.length) {
 console.log(
   `i18n check passed: ${checks} checks; ${Object.keys(en).length} English texts and notes; languages checked: ${checked.join(", ")}; ` +
     `service worker fallback; ${sqlMessages.size} database messages` +
-    (glossaryTerms ? `; ${glossaryTerms} glossary terms.` : "."),
+    (glossaryTerms ? `; ${glossaryTerms} glossary terms` : "") +
+    (loggedAttempts ? `; ${loggedAttempts} logged decision attempt(s).` : "."),
 );
 console.log(`0 problems in ${checks} checks.`);
 next(others.length ? others.slice(0, 3).map((code) => `node scripts/i18n/flag.mjs --lang ${code}`) : ["npm run i18n:status"]);
