@@ -9,7 +9,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { clockTime } from "@/lib/sightings";
 import { useT } from "@/lib/i18n/react";
 import { PHOTO_ACCEPT, PHOTO_LIMITS, preparePhoto, type PreparedPhoto } from "@/lib/photos";
-import { CloseIcon, PlusIcon } from "./icons";
+import { CameraIcon, CloseIcon, PlusIcon } from "./icons";
 
 // Who can add photos to a report, as far as this device can tell. The
 // database decides (reserve_sighting_photo); this only picks what the form
@@ -73,6 +73,7 @@ export function PhotoPicker({ access, photos, onChange, busy }: Props) {
           {t("report.photos")}
         </h3>
         <small className="photo-locked">
+          <CameraIcon />
           {access.kind === "anonymous"
             ? t("report.photosLockedAnonymous")
             : access.kind === "wait"
@@ -112,50 +113,70 @@ export function PhotoPicker({ access, photos, onChange, busy }: Props) {
   }
 
   const full = photos.length >= PHOTO_LIMITS.count;
+  const label = preparing ? t("report.photoPreparing") : photos.length ? t("report.addAnotherPhoto") : t("report.addPhotos");
+  const add = () => {
+    if (!busy && !preparing) input.current?.click();
+  };
 
+  // No photos yet: one full-width row, like "Add details (optional)". With
+  // photos: a visible heading over a row of square tiles, the last one
+  // adding another photo while there's room.
   return (
     <section className="photo-section" aria-labelledby={headingId} aria-busy={preparing || undefined}>
-      <h3 id={headingId} className="visually-hidden">
+      <h3 id={headingId} className={photos.length ? "photo-label" : "visually-hidden"}>
         {t("report.photos")}
       </h3>
       {photos.length ? (
-        <ul className="photo-previews">
-          {photos.map((photo, index) => (
-            <li key={photo.url}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
-              <img
-                src={photo.url}
-                width={photo.width}
-                height={photo.height}
-                alt={t("report.photoPreviewAlt", { number: formatNumber(index + 1) })}
-              />
-              <button
-                type="button"
-                className="photo-remove"
-                aria-label={t("report.removePhoto", { number: formatNumber(index + 1) })}
-                title={t("report.removePhoto", { number: formatNumber(index + 1) })}
-                disabled={busy}
-                onClick={() => remove(index)}
-              >
-                <CloseIcon />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {full ? null : (
+        <div className="photo-tiles">
+          <ul className="photo-previews">
+            {photos.map((photo, index) => (
+              <li key={photo.url}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
+                <img
+                  src={photo.url}
+                  width={photo.width}
+                  height={photo.height}
+                  alt={t("report.photoPreviewAlt", { number: formatNumber(index + 1) })}
+                />
+                <button
+                  type="button"
+                  className="photo-remove"
+                  aria-label={t("report.removePhoto", { number: formatNumber(index + 1) })}
+                  title={t("report.removePhoto", { number: formatNumber(index + 1) })}
+                  disabled={busy}
+                  onClick={() => remove(index)}
+                >
+                  <CloseIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {full ? null : (
+            <button
+              ref={addButton}
+              type="button"
+              className="photo-add add-photos"
+              aria-label={label}
+              title={label}
+              aria-describedby={warningId}
+              aria-disabled={busy || preparing || undefined}
+              onClick={add}
+            >
+              <PlusIcon />
+            </button>
+          )}
+        </div>
+      ) : (
         <button
           ref={addButton}
           type="button"
           className="add-details add-photos"
           aria-describedby={warningId}
           aria-disabled={busy || preparing || undefined}
-          onClick={() => {
-            if (!busy && !preparing) input.current?.click();
-          }}
+          onClick={add}
         >
           <PlusIcon />
-          {preparing ? t("report.photoPreparing") : photos.length ? t("report.addAnotherPhoto") : t("report.addPhotos")}
+          {label}
         </button>
       )}
       {/* Opened by the button above; never focused itself. */}
@@ -176,7 +197,8 @@ export function PhotoPicker({ access, photos, onChange, busy }: Props) {
       <small id={warningId} className="photo-warning">
         {t("report.photosWarning")}
       </small>
-      <p className="visually-hidden" role="status">
+      {/* Seen too while a tile is the only button (it has no words). */}
+      <p className={preparing && photos.length ? "photo-status" : "visually-hidden"} role="status">
         {preparing ? t("report.photoPreparing") : ""}
       </p>
       {message ? (
