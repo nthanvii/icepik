@@ -20,6 +20,9 @@
 // policies, so nobody else can read it or make a link to it.
 //
 // Pin ids travel in request bodies (rpc), never in a URL that Supabase logs.
+//
+// Photos ship switched off (lib/features.ts): then every action here answers
+// photosUnavailable and touches neither the database nor the bucket.
 
 import type { PostgrestError } from '@supabase/supabase-js'
 import { pickDemo } from '@/lib/supabase/config'
@@ -28,6 +31,7 @@ import { createAdminClient, createDemoAdminClient } from '@/lib/supabase/admin'
 import { databaseErrorCode } from '@/lib/errors'
 import { cleanJpeg } from '@/lib/jpeg'
 import { PHOTO_LIMITS } from '@/lib/photos'
+import { featureOn } from '@/lib/features'
 import type { ActionResult } from './sightings'
 import type { Database } from '@/database.types'
 
@@ -43,6 +47,7 @@ function adminFor(useDemo: boolean) {
 // Whether photos can be stored and shown here: false where the server has no
 // secret key (Vercel's preview deployments).
 export async function photosAvailable(demo?: boolean): Promise<boolean> {
+  if (!featureOn('photos')) return false
   const useDemo = pickDemo(demo)
   return useDemo !== null && adminFor(useDemo) !== null
 }
@@ -50,6 +55,7 @@ export async function photosAvailable(demo?: boolean): Promise<boolean> {
 // form: sightingId, photo (the browser's JPEG copy), and demo = "1" on /demo.
 // Returns the sighting with its new photo count.
 export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sighting>> {
+  if (!featureOn('photos')) return { ok: false, code: 'photosUnavailable' }
   if (!(form instanceof FormData)) return { ok: false, code: 'generic' }
   const useDemo = pickDemo(form.get('demo') === '1' ? true : undefined)
   if (useDemo === null) return { ok: false, code: 'noDemo' }
@@ -99,6 +105,7 @@ export async function loadSightingPhoto(
   input: { sightingId: string; position: number },
   demo?: boolean,
 ): Promise<ActionResult<SightingPhoto>> {
+  if (!featureOn('photos')) return { ok: false, code: 'photosUnavailable' }
   const useDemo = pickDemo(demo)
   if (useDemo === null) return { ok: false, code: 'noDemo' }
   const admin = adminFor(useDemo)

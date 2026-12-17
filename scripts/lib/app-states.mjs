@@ -278,13 +278,32 @@ async function openReports(page, compact) {
   await page.waitForSelector(".report-list .report-row");
 }
 
+// Photos ship switched off (lib/features.ts). Their states are checked only
+// on a build made with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos; on any other
+// build their steps return false (skipped), and the checks say so in one line.
+// The sign is the app's own: the photo row of the card or the form, which a
+// build with photos off never shows.
+export const PHOTO_STATES = ["card-photos", "photo-viewer", "report-photos-wait", "report-photos"];
+export const PHOTOS_SKIPPED =
+  "Photo states skipped: this build has photos switched off (build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos to check them).";
+async function shows(page, selector) {
+  return page
+    .waitForSelector(selector, { state: "attached", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+}
+
+// The card of the stand-in's pin with two photos, with both loaded; false
+// when this build shows no photos.
 async function openCardWithPhotos(page, compact) {
   await openReports(page, compact);
   await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
   await page.waitForSelector(".detail-card");
+  if (!(await shows(page, ".detail-card .detail-photos"))) return false;
   await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 2, null, {
     timeout: 30000,
   });
+  return true;
 }
 
 // The report form, started at a searched place ("Submit a report" with a
@@ -455,6 +474,7 @@ const RECOVERY_STEPS = {
   },
   async "report-photos-wait"(page, { layout }) {
     await startReportAt(page, false, layout);
+    if (!(await shows(page, ".modal .photo-section"))) return false;
     await page.waitForSelector(".modal .photo-locked");
   },
   async "report-photos"(page, { layout }) {
@@ -462,6 +482,7 @@ const RECOVERY_STEPS = {
     await logInAgain(page);
     await openApp(page);
     await startReportAt(page, false, layout);
+    if (!(await shows(page, ".modal .photo-section"))) return false;
     await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
     await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
       timeout: 30000,
@@ -625,10 +646,10 @@ export const STEPS = {
   // The card of the stand-in's sighting with two photos (Spring Garden
   // Street), and its first photo opened large.
   async "card-photos"(page, { compact }) {
-    await openCardWithPhotos(page, compact);
+    return openCardWithPhotos(page, compact);
   },
   async "photo-viewer"(page, { compact }) {
-    await openCardWithPhotos(page, compact);
+    if (!(await openCardWithPhotos(page, compact))) return false;
     await page.locator(".detail-photos .detail-photo").first().click();
     await page.waitForSelector("dialog.photo-viewer[open] img");
   },

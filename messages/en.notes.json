@@ -7771,18 +7771,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "policy.privacy.photos": {
-    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
-    "screen": "consent",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [
-      "lead"
-    ],
-    "labelOf": null,
-    "refersTo": []
-  },
   "policy.privacy.nobodySeesWho": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
     "screen": "consent",

@@ -3,6 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useId, useRef, useState } from "react";
 import { usernameOf } from "@/lib/accounts";
+import { featureOn } from "@/lib/features";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { formatNumber } from "@/lib/i18n/format";
 import { clockTime } from "@/lib/sightings";
@@ -25,8 +26,9 @@ const HOUR = 60 * 60 * 1000;
 // available: whether this server can store photos (photosAvailable), null
 // until known. The hour counts from when the account was saved, as in the
 // database: the later of its creation and its email_confirmed_at.
+// Photos switched off (lib/features.ts): "unknown", so the form shows nothing.
 export function photoAccessFor(user: User | null | undefined, available: boolean | null, now: number): PhotoAccess {
-  if (available === null || !user) return { kind: "unknown" };
+  if (!featureOn("photos") || available === null || !user) return { kind: "unknown" };
   if (!available) return { kind: "unavailable" };
   if (usernameOf(user) === null) return { kind: "anonymous" };
   const savedAt = Math.max(

@@ -3,6 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { photosAvailable } from "@/app/actions/photos";
+import { featureOn } from "@/lib/features";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
   CUSTOM_PLACES_MAX,
@@ -287,10 +288,12 @@ export function MapApp() {
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
   // Whether this server can store and show photos (not on Vercel's preview
-  // deployments, which have no secret key). null until asked.
+  // deployments, which have no secret key). null until asked. Photos ship
+  // switched off (lib/features.ts): then nothing is asked, and the report
+  // form shows no photo line or button.
   const [photosOn, setPhotosOn] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || !featureOn("photos")) return;
     let cancelled = false;
     photosAvailable(demo)
       .then((on) => {

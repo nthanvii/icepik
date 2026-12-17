@@ -20,8 +20,13 @@
 //     project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,allowed,...
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
+//   --help lists them; it ends with summary{checks,passed,failed}.
+//
+// Photos ship switched off (lib/features.ts), so this needs a build made with
+// NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos; on any other build it stops at once
+// (exit 2) and says so.
 //
 // Stand-ins: build the app as in scripts/mock-supabase.mjs, with the demo on
 // a second stand-in (MOCK_DEMO=1 MOCK_PORT=54322), and start it with
@@ -35,23 +40,33 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
+import { cli, fail, summary } from "./lib/cli.mjs";
+
+const args = cli({
+  name: "scripts/photo-flows.mjs",
+  about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
+  flags: {
+    url: "url:the app (default http://127.0.0.1:3000)",
+    only: "a,b:only these flows (anonymous, new, refused, allowed)",
+    shots: "dir:screenshots for a person, at device scale 2",
+  },
+  example: "node scripts/photo-flows.mjs --only allowed",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
-function option(name, fallback) {
-  const at = process.argv.indexOf(`--${name}`);
-  return at > -1 ? process.argv[at + 1] : fallback;
-}
-const url = option("url", "http://127.0.0.1:3000");
-const shots = option("shots");
-const only = option("only")?.split(",");
+const url = args.url ?? "http://127.0.0.1:3000";
+const shots = args.shots;
+const only = args.only?.split(",");
 const wants = (name) => !only || only.includes(name);
 const MOCKS = { "/": "http://127.0.0.1:54321", "/demo": "http://127.0.0.1:54322" };
 const MINUTE = 60 * 1000;
 
 const results = [];
+const failed = [];
 function check(name, ok, detail = "") {
   results.push(ok);
+  if (!ok) failed.push(name);
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
   return ok;
 }
@@ -375,6 +390,30 @@ async function testPhotos() {
   return photos;
 }
 
+// Before anything: the app and both stand-ins answer, and this build shows
+// photos (the stand-in's Spring Garden Street pin has two; a build with
+// photos switched off shows none on its card).
+for (const target of [url, `${MOCKS["/"]}/__mock/photos`, `${MOCKS["/demo"]}/__mock/photos`]) {
+  const up = await fetch(target).then((r) => r.ok, () => false);
+  if (!up) {
+    await browser.close();
+    fail("not-running", `Nothing answers at ${target}`, "Start the app and both stand-ins (see the top of this file)");
+  }
+}
+{
+  const page = await newPage("/");
+  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await page.waitForSelector(".detail-card");
+  const shown = await page
+    .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
+    .then(() => true, () => false);
+  await page.context().close();
+  if (!shown) {
+    await browser.close();
+    fail("photos-off", "This build has photos switched off (lib/features.ts)", "Build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos, then run again");
+  }
+}
+
 for (const path of ["/", "/demo"]) {
   const demo = path === "/demo";
   const label = (text) => (demo ? `Demo: ${text}` : text);
@@ -577,4 +616,5 @@ check("No page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
 const failures = results.filter((ok) => !ok).length;
 console.log(`\n${failures ? `${failures} check(s) FAILED` : "All checks passed"} (${results.length} checks).`);
+summary(["checks", "passed", "failed"], [results.length, results.length - failures, failures], failed);
 process.exit(failures ? 1 : 0);
