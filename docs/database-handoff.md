@@ -1039,7 +1039,19 @@ Do these after approving the plan, on the demo project first (phase 3 in PLAN.md
 2. **Make a purge secret.** A long random value, for example from `openssl rand -base64 32`. Keep it out of the repository and chats.
 3. **Deploy the function**, from your own computer, linked as in "Owner steps for push": `npx supabase functions deploy purge-photos --no-verify-jwt --use-api` (pass `--no-verify-jwt` on every deploy: the database sends no Supabase login token, and the secret header is this function's check), then set its secret: `npx supabase secrets set PURGE_PHOTOS_SECRET=<the value>` (or in Dashboard → Edge Functions → Secrets). `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` are provided by Supabase.
 4. **Tell the database where it is.** In the SQL Editor: `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/purge-photos', 'icepik_purge_photos_url');` and `select vault.create_secret('<the value>', 'icepik_purge_photos_secret');`.
-5. **Check it.** `select public.request_photo_purge();` then, after a few seconds, `select status_code from net._http_response order by created desc limit 1;` should be 200, and the function's log should show `{"event":"purge-photos","deleted":0}`.
+5. **Check it.** `request_photo_purge()` sends nothing while there are no files to delete (always, while photos are off), so call the function directly with the Vault values, in the SQL Editor:
+
+   ```sql
+   select net.http_post(
+     url := (select decrypted_secret from vault.decrypted_secrets where name = 'icepik_purge_photos_url'),
+     body := '{}'::jsonb,
+     headers := jsonb_build_object(
+       'Content-Type', 'application/json',
+       'x-icepik-purge', (select decrypted_secret from vault.decrypted_secrets where name = 'icepik_purge_photos_secret')),
+     timeout_milliseconds := 5000);
+   ```
+
+   It returns a request number. After a few seconds, `select status_code, content from net._http_response where id = <that number>;` should be `200` and `ok`, and the function's log should show `{"event":"purge-photos","deleted":0,"failed":0}`. `401 unauthorized`: the Vault secret and `PURGE_PHOTOS_SECRET` differ (watch for a trailing space or newline). `404`: the URL is wrong or the function isn't deployed. `500 error`: see the function's log (`not_configured`: its secret isn't set; `list_failed`: the migration hasn't run). No row at all: `pg_net` isn't on, or the URL secret is missing.
 6. **The app.** `SUPABASE_SECRET_KEY` (and `DEMO_SUPABASE_SECRET_KEY` for `/demo`) are already set for the password reset; photos use the same keys, so nothing new goes into Vercel. Without the key, the form says photos can't be added here and cards show none.
 
 ## Done when
