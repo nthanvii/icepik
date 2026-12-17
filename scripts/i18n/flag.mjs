@@ -3,6 +3,7 @@
 //   node scripts/i18n/flag.mjs --lang es
 //   Options: --messages <dir>  another folder (a copy to try)
 //            --out <dir>       where the report goes (default i18n-out/)
+//            --full            print every flag (by default: counts and the first 10)
 //
 // For each key of messages/<code>.json, against messages/en.json and its notes
 // (messages/en.notes.json), it flags, by rule:
@@ -35,25 +36,30 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { englishOf, readSource, staleKeys } from "./fingerprint.mjs";
+import { cli, fail, list as table, next, top } from "../lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (name) => {
-  const i = process.argv.indexOf(`--${name}`);
-  return i > 0 ? process.argv[i + 1] : undefined;
-};
-const dir = path.resolve(arg("messages") ?? path.join(root, "messages"));
-const outDir = path.resolve(arg("out") ?? path.join(root, "i18n-out"));
-const lang = arg("lang");
+const args = cli({
+  name: "scripts/i18n/flag.mjs",
+  about: "finds mechanical errors in a translation, by rule. No network, no browser.",
+  flags: {
+    lang: "code:the language to check (not en)",
+    messages: "dir:another messages folder (a copy to try)",
+    out: "dir:where the report goes (default i18n-out/)",
+  },
+  switches: { full: "print every flag" },
+  example: "node scripts/i18n/flag.mjs --lang es",
+});
+const full = Boolean(args.full);
+const dir = path.resolve(args.messages ?? path.join(root, "messages"));
+const outDir = path.resolve(args.out ?? path.join(root, "i18n-out"));
+const lang = args.lang;
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-if (!lang || lang === "en") {
-  console.error("Give the language to check: --lang es (not en).");
-  process.exit(2);
-}
+if (!lang || lang === "en") fail("no-lang", "No language to check", "Add --lang es (not en)");
 const file = path.join(dir, `${lang}.json`);
 if (!fs.existsSync(file)) {
-  console.error(`No ${path.relative(root, file) || file}: nothing to check.`);
-  process.exit(2);
+  fail("no-file", `No ${path.relative(root, file) || file}: nothing to check`, "Translate it first (docs/translation.md, A translation pass)");
 }
 
 const en = readJson(path.join(dir, "en.json"));
@@ -177,9 +183,19 @@ const outFile = path.join(outDir, `flags.${lang}.json`);
 fs.writeFileSync(outFile, `${JSON.stringify(flags, null, 2)}\n`);
 const counts = {};
 for (const f of flags) counts[f.rule] = (counts[f.rule] ?? 0) + 1;
-for (const [rule, count] of Object.entries(counts).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(5)}  ${rule}`);
+const report = path.relative(root, outFile) || outFile;
 console.log(
   `${flags.length} flag(s) in ${keys.length} keys of ${lang}${glossary ? "" : " (no glossary.json: glossary not checked)"}; ` +
-    `written to ${path.relative(root, outFile) || outFile}.`,
+    `written to ${report}.`,
 );
+if (flags.length) {
+  table("rules", ["rule", "flags"], Object.entries(counts).sort((a, b) => b[1] - a[1]));
+  table("flags", ["key", "rule", "detail"], top(flags, full).map((f) => [f.key, f.rule, f.detail]), { full, total: flags.length });
+  next([
+    ...(full ? [] : [`node scripts/i18n/flag.mjs --lang ${lang} --full   # every flag`]),
+    `node scripts/i18n/flag.mjs --lang ${lang}   # again, once the keys in ${report} are reworked`,
+  ]);
+} else {
+  next([`node scripts/i18n/fit.mjs --lang ${lang}   # needs the development build (docs/translation.md)`]);
+}
 process.exit(flags.length ? 1 : 0);

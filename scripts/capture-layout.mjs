@@ -39,6 +39,23 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "./stand-in-tile.mjs";
 import { LanguageError, either, lang, showLanguage, waitForLanguage } from "./lib/app-states.mjs";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/capture-layout.mjs",
+  about: "records where the key elements sit (the baseline), or with --compare checks that nothing moved.",
+  flags: {
+    sizes: "WxH,WxH:only these sizes",
+    schemes: "light,dark:only these schemes",
+    states: "a,b:only these states",
+    url: "url:the app (default http://127.0.0.1:3000)",
+    shots: "dir:where screenshots go",
+    tolerance: "px:default 1",
+    lang: "code:in that language (needs NEXT_PUBLIC_I18N_DEV=1)",
+  },
+  switches: { compare: "compare with the baseline; exit 1 on a difference", record: "with --lang: write its baseline (owner's OK)", verbose: "list new states and elements" },
+  example: "node scripts/capture-layout.mjs --compare",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -621,13 +638,16 @@ if (compare) {
     );
     if (process.argv.includes("--verbose")) for (const line of added) console.log(`  ${line}`);
   }
+  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
+  const newStates = added.filter((line) => line.endsWith("new state")).length;
   if (lines.length) {
     console.log(`${lines.length} difference(s):`);
     for (const line of lines) console.log(`  ${line}`);
+    summary(["states", "differences", "new"], [count, lines.length, newStates], lines, 10);
     process.exit(1);
   }
-  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
   console.log(`No differences in ${count} screen states.`);
+  summary(["states", "differences", "new"], [count, 0, newStates]);
 } else {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: here }).toString().trim();
   const ordered = Object.fromEntries(
@@ -638,4 +658,6 @@ if (compare) {
     `${JSON.stringify({ commit, created: new Date().toISOString(), tolerance, positions: ordered }, null, 1)}\n`,
   );
   console.log(`Baseline written from commit ${commit}. Screenshots: ${shots}`);
+  const count = Object.values(positions).reduce((n, s) => n + Object.keys(s).length, 0);
+  summary(["states", "recorded"], [count, count]);
 }

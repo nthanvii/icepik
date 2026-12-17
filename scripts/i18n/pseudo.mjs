@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cli, next } from "../lib/cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -98,8 +99,14 @@ export function pseudo(text) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  cli({
+    name: "scripts/i18n/pseudo.mjs",
+    about: "builds the fake language en-XA (messages/en-XA.json) from messages/en.json, longer on purpose, for layout tests.",
+    example: "npm run i18n:pseudo",
+  });
   const en = JSON.parse(fs.readFileSync(path.join(root, "messages/en.json"), "utf8"));
   const xa = Object.fromEntries(Object.entries(en).map(([key, text]) => [key, pseudo(text)]));
   fs.writeFileSync(path.join(root, "messages/en-XA.json"), JSON.stringify(xa, null, 2) + "\n");
   console.log(`messages/en-XA.json: ${Object.keys(xa).length} texts`);
+  next(["node scripts/i18n/fit.mjs --lang en-XA   # after a build with NEXT_PUBLIC_I18N_DEV=1 (docs/translation.md, Setting up)"]);
 }

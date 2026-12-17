@@ -44,6 +44,14 @@ import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { either } from "./lib/app-states.mjs";
+import { cli, summary } from "./lib/cli.mjs";
+
+cli({
+  name: "scripts/alerts-flows.mjs",
+  about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
+  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  example: "node scripts/alerts-flows.mjs --only push,tap",
+});
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -80,8 +88,10 @@ for (const event of ["unhandledRejection", "uncaughtException"]) {
 // --- Results ---------------------------------------------------------------
 
 const results = [];
+const failed = [];
 function check(name, ok, detail = "") {
   results.push(Boolean(ok));
+  if (!ok) failed.push(name);
   say(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
   return ok;
 }
@@ -1306,4 +1316,5 @@ check("...nor in this script's output", !holds(printed.join("\n")));
 const failures = results.filter((ok) => !ok).length;
 console.log(`\n${failures ? `${failures} check(s) FAILED` : "All checks passed"} (${results.length} checks).`);
 console.log(`The app's output is in ${serverLogPath}`);
+summary(["checks", "passed", "failed"], [results.length, results.length - failures, failures], failed);
 process.exit(failures ? 1 : 0);

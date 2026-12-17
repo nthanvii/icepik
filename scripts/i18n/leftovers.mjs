@@ -10,6 +10,8 @@
 //   Options: --files app/_components/map-app.tsx,lib/sightings.ts
 //            --sizes 390x844,1280x800  --states home,alert  --url http://127.0.0.1:3000
 //            --all  (also print every text that was looked at, with its state)
+//            --full (every leftover, with its element and states; by default
+//                    the totals and the first 10)
 //
 // With --files, the script exits 1 when a leftover comes from one of those
 // files (found by searching the source for its text). Without it, it only
@@ -34,24 +36,32 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STATES, STEPS, guard, installInitScripts, openApp, passConsent, settle, url } from "../lib/app-states.mjs";
+import { cli, fail, list as table, next, record, top } from "../lib/cli.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-const option = (name, fallback) => {
-  const at = process.argv.indexOf(`--${name}`);
-  return at > -1 ? process.argv[at + 1] : fallback;
-};
+const args = cli({
+  name: "scripts/i18n/leftovers.mjs",
+  about: "finds English still in the code: runs the app in en-XA and lists visible texts without brackets.",
+  flags: {
+    files: "a.tsx,b.ts:exit 1 when a leftover comes from these files",
+    sizes: "WxH,WxH:default 390x844,1280x800",
+    states: "a,b:only these states",
+    url: "url:the app (default http://127.0.0.1:3000)",
+  },
+  switches: { all: "also print every text looked at", full: "print every leftover, its element and states" },
+  example: "node scripts/i18n/leftovers.mjs --files app/_components/map-app.tsx",
+});
+const full = Boolean(args.full);
+const option = (name, fallback) => args[name] ?? fallback;
 const list = (value, all) => (value ? value.split(",").filter((v) => all.includes(v)) : all);
 const sizes = (option("sizes") ?? "390x844,1280x800").split(",");
 const states = list(option("states"), [...STATES]);
 const showAll = process.argv.includes("--all");
 const files = (option("files") ?? "").split(",").filter(Boolean);
 const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
-process.on("unhandledRejection", (error) => {
-  console.error(firstLine(error));
-  process.exit(2);
-});
+process.on("unhandledRejection", (error) => fail("failed", firstLine(error), "Check the app is the development build made after npm run i18n:pseudo"));
 
 // --- What is expected to have no brackets ----------------------------------
 
@@ -289,8 +299,7 @@ for (const [name, target] of [
   try {
     await fetch(target, { headers: { apikey: "test-anon-key" } });
   } catch {
-    console.error(`The ${name} isn't running on ${target}. See the top of this file.`);
-    process.exit(2);
+    fail("not-running", `The ${name} isn't running on ${target}`, "Start it as in docs/translation.md, Setting up (after npm run i18n:pseudo)");
   }
 }
 
@@ -307,29 +316,42 @@ for (const item of leftovers) {
   entry.states.add(item.state);
   byText.set(item.text, entry);
 }
-console.log(`${checked.states} screen states at ${sizes.join(" and ")}, ${checked.texts} texts and names looked at.\n`);
-for (const entry of byText.values()) {
+record("ran", ["lang", "states", "sizes", "texts"], ["en-XA", checked.states, sizes.join(" "), checked.texts]);
+const whereOf = (entry) => {
   const states = [...entry.states];
-  const where = states.length > 3 ? `${states.slice(0, 3).join(", ")} and ${states.length - 3} more` : states.join(", ");
-  console.log(`LEFTOVER ${entry.kind}: ${JSON.stringify(entry.text)}`);
-  console.log(`    ${entry.selector}   [${where}]`);
-  console.log(`    source: ${entry.files.length ? entry.files.join(", ") : "not found by text (built from pieces?)"}`);
+  return states.length > 3 ? `${states.slice(0, 3).join(" ")} +${states.length - 3}` : states.join(" ");
+};
+const entries = [...byText.values()];
+if (!entries.length) console.log(`0 leftover texts in ${checked.states} screen states at ${sizes.length} size(s).`);
+else {
+  console.log(`${entries.length} different leftover texts.`);
+  if (full) {
+    table("leftovers", ["text", "kind", "selector", "states", "source"], entries.map((e) => [e.text, e.kind, e.selector, [...e.states].join(" "), e.files.join(" ") || "not found by text"]), { full });
+  } else {
+    table("leftovers", ["text", "kind", "where", "source"], top(entries).map((e) => [e.text, e.kind, whereOf(e), e.files[0] ?? "not found by text"]), { total: entries.length });
+  }
 }
 for (const type of ["data", "third-party"]) {
   const texts = [...new Set(found.filter((f) => f.type === type).map((f) => `${f.kind}: ${f.text}`))];
-  if (texts.length) console.log(`\n${type === "data" ? "Typed or stand-in data" : "Third-party (map credits)"}, not counted: ${texts.length}`);
+  if (texts.length) console.log(`${type === "data" ? "Typed or stand-in data" : "Third-party (map credits)"}, not counted: ${texts.length}`);
 }
 const fromFiles = leftovers.filter((f) => f.files.some((file) => files.includes(file)));
 const perFile = new Map();
 for (const text of byText.values()) for (const file of text.files) perFile.set(file, (perFile.get(file) ?? 0) + 1);
-console.log(`\n${byText.size} different leftover texts.`);
-for (const [file, count] of [...perFile].sort((a, b) => b[1] - a[1])) console.log(`  ${count}  ${file}`);
-const unknown = [...byText.values()].filter((t) => !t.files.length).length;
-if (unknown) console.log(`  ${unknown}  (source not found)`);
-for (const line of problems) console.log(`state not reached: ${line}`);
+const unknown = entries.filter((t) => !t.files.length).length;
+const fileRows = [...perFile].sort((a, b) => b[1] - a[1]).concat(unknown ? [["(source not found)", unknown]] : []);
+if (fileRows.length) table("files", ["file", "leftovers"], top(fileRows, full), { total: fileRows.length });
+if (problems.length) table("notReached", ["state", "why"], top(problems, full).map((line) => line.split(": state could not be reached ")), { full, total: problems.length });
+const steps = [];
+if (entries.length && !full) steps.push("node scripts/i18n/leftovers.mjs --full   # every leftover, with its element");
+if (fileRows.length) steps.push(`node scripts/i18n/leftovers.mjs --files ${fileRows[0][0] === "(source not found)" ? "<file>" : fileRows[0][0]}   # after moving its texts to messages/en.json`);
+if (!entries.length && !problems.length) steps.push("node scripts/i18n/fit.mjs --lang en-XA");
+if (problems.length) steps.push(`node scripts/i18n/leftovers.mjs --states ${[...new Set(problems.map((p) => p.split(": ")[0].split(" ")[1]))].slice(0, 5).join(",")}`);
+let exit = problems.length ? 1 : 0;
 if (files.length) {
   const own = new Set(fromFiles.map((f) => f.text));
-  console.log(`\nFrom the files given (${files.join(", ")}): ${own.size}.`);
-  if (own.size) process.exit(1);
+  console.log(`From the files given (${files.join(", ")}): ${own.size}.`);
+  if (own.size) exit = 1;
 }
-if (problems.length) process.exit(1);
+next(steps.slice(0, 3));
+process.exit(exit);
