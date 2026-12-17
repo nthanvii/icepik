@@ -145,6 +145,21 @@ export function PlusIcon() {
   );
 }
 
+export function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4.5 8.25A1.75 1.75 0 0 1 6.25 6.5h1.6l1.4-2h5.5l1.4 2h1.6a1.75 1.75 0 0 1 1.75 1.75v9.5a1.75 1.75 0 0 1-1.75 1.75H6.25A1.75 1.75 0 0 1 4.5 17.75z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12.75" r="3.25" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
 export function MinusIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">

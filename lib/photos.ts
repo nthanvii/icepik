@@ -1,0 +1,94 @@
+// Photos on reports: the limits, and the copy the browser makes of each
+// chosen file. The original file never leaves the device: the photo is
+// decoded, drawn on a canvas and encoded again as a JPEG. A canvas JPEG has
+// no EXIF, GPS, XMP, ICC profile, comment or file name, so the place and time
+// a photo was taken and the phone that took it are never sent. The server
+// checks the bytes again (lib/jpeg.ts) and the database decides who may add
+// photos (reserve_sighting_photo in database/icepik_schema.sql).
+//
+// The limits are imported by the server too, so nothing here touches the
+// page until a function is called.
+
+import type { ErrorCode } from "./errors";
+
+export const PHOTO_LIMITS = {
+  // Per report.
+  count: 3,
+  // A chosen file, before the copy is made (what the phone shows as 10 MB).
+  fileBytes: 10 * 1024 * 1024,
+  // The copy: its longer side, and its size, which keeps each upload inside
+  // a server action's 1 MB body limit.
+  longEdge: 1600,
+  uploadBytes: 900_000,
+} as const;
+
+// The picker's filter. HEIC is listed so iPhones hand over their photos as
+// they are; Safari decodes them.
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+
+export type PhotoKind = "jpeg" | "png" | "webp" | "heic";
+
+// The type from the file's first bytes, never from its name or MIME type.
+export function sniffPhoto(head: Uint8Array): PhotoKind | null {
+  const at = (offset: number, text: string) =>
+    [...text].every((char, i) => head[offset + i] === char.charCodeAt(0));
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "jpeg";
+  if (head[0] === 0x89 && at(1, "PNG")) return "png";
+  if (at(0, "RIFF") && at(8, "WEBP")) return "webp";
+  if (at(4, "ftyp") && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].some((brand) => at(8, brand))) {
+    return "heic";
+  }
+  return null;
+}
+
+export type PreparedPhoto = { blob: Blob; width: number; height: number; url: string };
+export type PrepareResult = { ok: true; photo: PreparedPhoto } | { ok: false; code: ErrorCode };
+
+// The JPEG copy of a chosen file, or why it can't be added. url is a blob:
+// address for the preview; release it with URL.revokeObjectURL when done.
+export async function preparePhoto(file: File): Promise<PrepareResult> {
+  if (file.size > PHOTO_LIMITS.fileBytes) return { ok: false, code: "photoTooBig" };
+  const kind = sniffPhoto(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+  if (!kind) return { ok: false, code: "photoType" };
+
+  const source = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = source;
+    try {
+      await image.decode();
+    } catch {
+      return { ok: false, code: kind === "heic" ? "photoHeic" : "photoUnreadable" };
+    }
+    if (!image.naturalWidth || !image.naturalHeight) return { ok: false, code: "photoUnreadable" };
+
+    let scale = Math.min(1, PHOTO_LIMITS.longEdge / Math.max(image.naturalWidth, image.naturalHeight));
+    for (let round = 0; round < 6; round++) {
+      const width = Math.max(1, Math.round(image.naturalWidth * scale));
+      const height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) return { ok: false, code: "photoUnreadable" };
+      // White under transparent PNGs; browsers turn the photo the right way
+      // up (its EXIF orientation) as they draw it.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, width, height);
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, 0, 0, width, height);
+      for (const quality of [0.82, 0.72, 0.62]) {
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (!blob) return { ok: false, code: "photoUnreadable" };
+        if (blob.size <= PHOTO_LIMITS.uploadBytes) {
+          return { ok: true, photo: { blob, width, height, url: URL.createObjectURL(blob) } };
+        }
+      }
+      canvas.width = canvas.height = 0;
+      scale *= 0.8;
+    }
+    return { ok: false, code: "photoUnreadable" };
+  } finally {
+    URL.revokeObjectURL(source);
+  }
+}

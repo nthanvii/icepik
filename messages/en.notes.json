@@ -2134,6 +2134,126 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.photoTooMany": {
+    "note": "A person chose more photos than a report can have. The extra ones were left out; everything else stays.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoTooBig": {
+    "note": "A chosen file is larger than 10 MB. Everything else in the form stays.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoType": {
+    "note": "A chosen file isn't one of the photo types the form takes. Keep the four format names as they are.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoHeic": {
+    "note": "A HEIC photo (the iPhone's format) was chosen in a browser that can't open it.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoUnreadable": {
+    "note": "A chosen file looked like a photo but couldn't be read.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoNeedsAccount": {
+    "note": "Database: an account without a username and password tried to add a photo.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoAccountTooNew": {
+    "note": "Database: an account saved less than an hour ago tried to add a photo.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoNotYours": {
+    "note": "Database: a photo for someone else's report, an expired one, or one posted more than 10 minutes ago.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoLimit": {
+    "note": "Database: a fourth photo for a report.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoInvalid": {
+    "note": "The server refused a photo's file (not the copy the app makes, or too large).",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photosUnavailable": {
+    "note": "A test copy of the site that can't store or show photos.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoGone": {
+    "note": "The report left the map, was deleted or is disputed, so its photos can't be seen.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "category.patrol": {
     "note": "Name of the sighting category “patrol”: a choice in the report form (a chip, two to a row on phones), and the first word of a sighting's summary line on the card and in lists. One line.",
     "screen": "report",
@@ -2703,6 +2823,95 @@
     "labelOf": null,
     "refersTo": []
   },
+  "card.photos": {
+    "note": "Accessible name of the row of photo thumbnails on a sighting card.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoOpen": {
+    "note": "Accessible name and tooltip of a photo thumbnail on a sighting card; it opens the photo large.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos the report has (1 to 3), already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoAlt": {
+    "note": "Text alternative of a photo from a report, in the card and in the large view.",
+    "screen": "card",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos the report has (1 to 3), already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoLoading": {
+    "note": "Shown in a photo thumbnail's place while it loads. Short.",
+    "screen": "card",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoFailed": {
+    "note": "Shown in a photo thumbnail's place when it can't be loaded.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoViewerTitle": {
+    "note": "Heading of the large photo view.",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos the report has (1 to 3), already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoClose": {
+    "note": "Accessible name of the large photo view's close (X) button. Icon button, no visible text.",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoCloseTitle": {
+    "note": "Tooltip of the large photo view's close (X) button, with its key.",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "card.yourVoteConfirm": {
     "note": "Line on a sighting card when the person has confirmed this sighting (“confirmed” means they said it is still there).",
     "screen": "card",
@@ -3115,6 +3324,125 @@
     "tier": 2,
     "max": 30,
     "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photos": {
+    "note": "Visually hidden heading of the report form's photo section, read by screen readers before its button and previews.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.addPhotos": {
+    "note": "Button in the report form that opens the phone's photo picker. Same style as report.addDetails. One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.addAnotherPhoto": {
+    "note": "The same button once one or two photos are chosen (a report has at most 3). One line.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photosWarning": {
+    "note": "Small help text under the photo button. Asks people not to show faces or license plates, because photos are public. Safety text: keep both facts. Up to three lines.",
+    "screen": "report",
+    "tier": 1,
+    "max": 100,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoPreviewAlt": {
+    "note": "Text alternative of a chosen photo's small preview in the report form. The preview is the copy that will be sent, without the file's hidden details.",
+    "screen": "report",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.removePhoto": {
+    "note": "Accessible name and tooltip of the small X button on a chosen photo's preview. Icon button, no visible text.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoPreparing": {
+    "note": "Said while the phone makes the copy of a chosen photo that will be sent. Short.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photosLockedAnonymous": {
+    "note": "One line in the report form, in place of the photo button, for an account without a username and password. Says how to become able to add photos.",
+    "screen": "report",
+    "tier": 2,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photosLockedUntil": {
+    "note": "One line in the report form, in place of the photo button, for an account saved less than an hour ago.",
+    "screen": "report",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {
+      "time": "a time of day, for example 10:05 AM"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photosUnavailable": {
+    "note": "One line in the report form, in place of the photo button, on a test copy of the site that can't store photos.",
+    "screen": "report",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.addingPhoto": {
+    "note": "The post button's words while each photo is sent, after the report itself is posted.",
+    "screen": "report",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos the report has (1 to 3), already formatted"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -4281,6 +4609,16 @@
     "screen": "map",
     "tier": 1,
     "max": 55,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.photosNotAdded": {
+    "note": "Message after posting a report when one or more of its photos couldn't be sent. The report itself is public.",
+    "screen": "map",
+    "tier": 1,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7422,6 +7760,18 @@
     "refersTo": []
   },
   "policy.privacy.sightingsPublic": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.photos": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
     "screen": "consent",
     "tier": 1,

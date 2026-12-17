@@ -1,0 +1,683 @@
+// Drives the photos on reports in Chromium, on the real map (/) and on the
+// demo (/demo), against the stand-ins, and checks:
+//
+//   - an anonymous account sees one line saying to save the account, and no
+//     button; a saved account newer than an hour sees when it can add them;
+//   - an account saved more than an hour ago can add up to 3 photos; a 4th,
+//     an 11 MB file and a file that isn't a picture are refused with a
+//     message, and what was already in the form stays;
+//   - the report posts with its photos; the stored files are JPEGs no larger
+//     than 1600 px, with no EXIF, GPS or other metadata segment (the test
+//     photo carries a camera model and GPS position);
+//   - the card shows the photos and opens them large; Escape closes the
+//     photo, not the card;
+//   - when the database refuses (an account the browser thinks is old
+//     enough but isn't), the report is still posted and the notice says the
+//     photos weren't added;
+//   - once the pin expires a photo can't be loaded, and the hourly cleanup
+//     deletes its file;
+//   - on /demo, while "demoPhotos" is off (lib/features.ts): no photo line
+//     or button in the form, no photos and no photo requests on the card, and
+//     the server refuses a photo request made for the demo; with it on (a
+//     build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos), everything above
+//     works on /demo, which stores its photos in the demo project only.
+//
+//   node scripts/photo-flows.mjs     against the stand-ins (see below)
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,allowed
+//            --shots <dir> (screenshots for a person, at device scale 2)
+//   --help lists them; it ends with summary{checks,passed,failed}.
+//
+// On a build with photos switched off (lib/features.ts) it stops at once
+// (exit 2) and says so; NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos turns them on
+// for a check.
+//
+// Stand-ins: build the app as in scripts/mock-supabase.mjs, with the demo on
+// a second stand-in (MOCK_DEMO=1 MOCK_PORT=54322), and start it with
+// SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key.
+// The test photos are made here, in memory, by the browser: no file is read.
+//
+// It prints only what passed and failed: never a password, an id or a
+// photo. Test usernames start with phtest_.
+import { createRequire } from "node:module";
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { either, guard, settle } from "./lib/app-states.mjs";
+import { cli, fail, summary } from "./lib/cli.mjs";
+
+const args = cli({
+  name: "scripts/photo-flows.mjs",
+  about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
+  flags: {
+    url: "url:the app (default http://127.0.0.1:3000)",
+    only: "a,b:only these flows (anonymous, new, refused, allowed)",
+    shots: "dir:screenshots for a person, at device scale 2",
+  },
+  example: "node scripts/photo-flows.mjs --only allowed",
+});
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const url = args.url ?? "http://127.0.0.1:3000";
+const shots = args.shots;
+const only = args.only?.split(",");
+const wants = (name) => !only || only.includes(name);
+const MOCKS = { "/": "http://127.0.0.1:54321", "/demo": "http://127.0.0.1:54322" };
+const MINUTE = 60 * 1000;
+
+const results = [];
+const failed = [];
+function check(name, ok, detail = "") {
+  results.push(ok);
+  if (!ok) failed.push(name);
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
+  return ok;
+}
+const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
+const newPassword = () => `${randomBytes(9).toString("base64url")} ph test words`;
+const newUsername = () => `phtest_${randomBytes(5).toString("hex")}`;
+
+const mock = async (path, name, { method = "GET", body } = {}) => {
+  const response = await fetch(`${MOCKS[path]}/__mock/${name}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : method === "POST" ? "{}" : undefined,
+  });
+  return response.json();
+};
+
+// --- Test photos, made in the page ---------------------------------------
+
+// A JPEG with an EXIF segment naming a camera and a GPS position, built from
+// a canvas picture by inserting an APP1 segment after SOI.
+function exifSegment() {
+  const ascii = (s) => [...s].map((c) => c.charCodeAt(0));
+  // Little-endian TIFF: IFD0 with Make, Model and a GPS IFD pointer; the GPS
+  // IFD with latitude ref only (enough to be a GPS block).
+  const tiff = [];
+  const u16 = (v) => [v & 255, v >> 8];
+  const u32 = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24];
+  const make = ascii("PhotoTestCam\0");
+  const model = ascii("Model GPS 39.95N\0");
+  const ifd0 = 8;
+  const ifd0Size = 2 + 3 * 12 + 4;
+  const makeAt = ifd0 + ifd0Size;
+  const modelAt = makeAt + make.length;
+  const gpsAt = modelAt + model.length;
+  tiff.push(...ascii("II"), ...u16(42), ...u32(ifd0));
+  tiff.push(...u16(3));
+  tiff.push(...u16(0x010f), ...u16(2), ...u32(make.length), ...u32(makeAt));
+  tiff.push(...u16(0x0110), ...u16(2), ...u32(model.length), ...u32(modelAt));
+  tiff.push(...u16(0x8825), ...u16(4), ...u32(1), ...u32(gpsAt));
+  tiff.push(...u32(0));
+  tiff.push(...make, ...model);
+  tiff.push(...u16(1), ...u16(1), ...u16(2), ...u32(2), ...ascii("N\0"), 0, 0, ...u32(0));
+  const payload = [...ascii("Exif\0\0"), ...tiff];
+  return [0xff, 0xe1, ...u16(payload.length + 2).reverse(), ...payload];
+}
+
+async function makePhotos(page) {
+  const exif = exifSegment();
+  const made = await page.evaluate(async (exif) => {
+    async function picture(width, height, type, colours) {
+      const canvas = new OffscreenCanvas(width, height);
+      const g = canvas.getContext("2d");
+      const grad = g.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, colours[0]);
+      grad.addColorStop(1, colours[1]);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, width, height);
+      g.fillStyle = "#1b1b1b";
+      g.fillRect(width * 0.15, height * 0.2, width * 0.3, height * 0.5);
+      return new Uint8Array(await (await canvas.convertToBlob({ type, quality: 0.92 })).arrayBuffer());
+    }
+    const street = await picture(3000, 2000, "image/jpeg", ["#3a6ea5", "#f2c14e"]);
+    const withExif = new Uint8Array(street.length + exif.length);
+    withExif.set(street.subarray(0, 2));
+    withExif.set(exif, 2);
+    withExif.set(street.subarray(2), 2 + exif.length);
+    const png = await picture(1200, 900, "image/png", ["#c8503c", "#f0e0d0"]);
+    const webp = await picture(800, 1200, "image/webp", ["#3c8c5a", "#d0f0e0"]);
+    const blue = await picture(640, 480, "image/jpeg", ["#5a5ac8", "#e0e0ff"]);
+    const smallStreet = await picture(1200, 800, "image/jpeg", ["#3a6ea5", "#f2c14e"]);
+    const smallExif = new Uint8Array(smallStreet.length + exif.length);
+    smallExif.set(smallStreet.subarray(0, 2));
+    smallExif.set(exif, 2);
+    smallExif.set(smallStreet.subarray(2), 2 + exif.length);
+    const wide = await picture(2000, 1000, "image/jpeg", ["#888888", "#999999"]);
+    const toText = (bytes) => {
+      let text = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    };
+    return {
+      exif: toText(withExif),
+      png: toText(png),
+      webp: toText(webp),
+      blue: toText(blue),
+      smallExif: toText(smallExif),
+      wide: toText(wide),
+    };
+  }, exif);
+  const out = Object.fromEntries(Object.entries(made).map(([name, text]) => [name, Buffer.from(text, "base64")]));
+  // A JPEG padded to 11 MB; one padded to 950 KB (over the 900 KB upload
+  // limit, under Next's 1 MB body limit); one padded to 2 MB (over both).
+  const padded = (bytes) => Buffer.concat([out.blue, Buffer.alloc(bytes - out.blue.length)]);
+  out.big = padded(11 * 1024 * 1024);
+  out.overLimit = padded(950 * 1000);
+  out.twoMb = padded(2 * 1024 * 1024);
+  // The start of a HEIC file (an ftyp box with the heic brand): Chromium can't open it.
+  out.heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic"), Buffer.alloc(4), Buffer.from("mif1heic"), Buffer.alloc(64)]);
+  return out;
+}
+
+const file = (name, mimeType, bytes) => ({ name, mimeType, buffer: Buffer.from(bytes) });
+
+// A request the app sent (a server action), kept to send again by hand with
+// other contents: the multipart body is read into its fields, and one field
+// can be swapped. Nothing of it is printed.
+function keepRequest(request) {
+  const type = request.headers()["content-type"] ?? "";
+  const boundary = type.match(/boundary=(.+)$/)?.[1];
+  const body = request.postDataBuffer();
+  if (!boundary || !body) return null;
+  const fields = [];
+  const marker = Buffer.from(`--${boundary}`);
+  let at = body.indexOf(marker);
+  while (at > -1) {
+    const next = body.indexOf(marker, at + marker.length);
+    if (next < 0) break;
+    const part = body.subarray(at + marker.length + 2, next - 2);
+    const split = part.indexOf("\r\n\r\n");
+    const head = part.subarray(0, split).toString();
+    const name = head.match(/name="([^"]*)"/)?.[1];
+    const filename = head.match(/filename="([^"]*)"/)?.[1];
+    const mimeType = head.match(/Content-Type: (\S+)/i)?.[1];
+    fields.push({ name, filename, mimeType, data: part.subarray(split + 4) });
+    at = next;
+  }
+  const headers = Object.fromEntries(
+    Object.entries(request.headers()).filter(([key]) => !["content-type", "content-length", "cookie"].includes(key)),
+  );
+  return { url: request.url(), headers, fields };
+}
+
+// Sends a kept upload again from a page, with that page's session and the
+// browser's own FormData, with another photo, and returns the answer's text.
+async function sendUpload(page, kept, photo) {
+  const fields = kept.fields.map((field) =>
+    field.filename !== undefined
+      ? {
+          name: field.name,
+          filename: photo?.name ?? field.filename,
+          type: photo?.mimeType ?? field.mimeType,
+          base64: Buffer.from(photo?.buffer ?? field.data).toString("base64"),
+        }
+      : { name: field.name, value: field.data.toString() },
+  );
+  const headers = Object.fromEntries(
+    Object.entries(kept.headers).filter(([key]) => ["accept", "next-action", "next-router-state-tree"].includes(key)),
+  );
+  return page.evaluate(
+    async ({ url, headers, fields }) => {
+      const form = new FormData();
+      for (const field of fields) {
+        if (field.value !== undefined) form.append(field.name, field.value);
+        else {
+          const bytes = Uint8Array.from(atob(field.base64), (c) => c.charCodeAt(0));
+          form.append(field.name, new File([bytes], field.filename, { type: field.type }));
+        }
+      }
+      const response = await fetch(url, { method: "POST", headers, body: form });
+      return `${response.status} ${await response.text()}`;
+    },
+    { url: kept.url, headers, fields },
+  );
+}
+const refusedWith = (text, code) => text.includes(`"${code}"`) && !text.includes('"ok":true');
+
+// --- Driving the app -------------------------------------------------------
+
+const browser = await chromium.launch();
+const pageErrors = [];
+
+async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) {
+  const [width, height] = size.split("x").map(Number);
+  const context = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: shots ? 2 : 1,
+    hasTouch: width < 1024,
+    isMobile: width < 1024,
+    timezoneId: "America/New_York",
+    locale: "en-US",
+  });
+  await context.addInitScript(() => {
+    localStorage.setItem("icepik.location", "denied");
+    localStorage.setItem("icepik.setup", "done");
+    localStorage.setItem("icepik.demo.setup", "done");
+  });
+  if (clockOffset) {
+    // This browser's clock runs ahead; the server's doesn't.
+    await context.addInitScript((offset) => {
+      const RealDate = Date;
+      const shifted = class extends RealDate {
+        constructor(...args) {
+          super(...(args.length ? args : [RealDate.now() + offset]));
+        }
+        static now() {
+          return RealDate.now() + offset;
+        }
+      };
+      globalThis.Date = shifted;
+    }, clockOffset);
+  }
+  const page = await context.newPage();
+  await guard(page);
+  page.on("pageerror", (error) => pageErrors.push(firstLine(error)));
+  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".consent-text");
+  await page.waitForFunction(
+    () => {
+      const box = document.querySelector(".consent-text");
+      box.scrollTop = 0;
+      box.scrollTop = box.scrollHeight;
+      return document.querySelector(".consent-agree")?.getAttribute("aria-disabled") === "false";
+    },
+    null,
+    { polling: 250 },
+  );
+  await page.click(".consent-agree");
+  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
+  return page;
+}
+
+async function shot(page, name) {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  await settle(page);
+  await page.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+async function openSettings(page) {
+  const rail = await page.locator(".rail-settings").isVisible();
+  await page.click(rail ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="account"]');
+  await page.waitForSelector(".modal .settings");
+}
+
+async function closeModal(page) {
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".modal", { state: "detached" });
+}
+
+async function saveAccount(page) {
+  await openSettings(page);
+  await page.click('[data-opens="save"]');
+  await page.waitForSelector(".account-form");
+  const password = newPassword();
+  const username = newUsername();
+  await page.getByLabel(either("Username")).fill(username);
+  await page.getByLabel(either("Password")).first().fill(password);
+  await page.getByLabel(either("Repeat password")).fill(password);
+  await page.click('.account-form button[type="submit"]');
+  await page.waitForSelector(".recovery-key");
+  await page.check(".check-row input");
+  await page.getByRole("button", { name: either("Done", true) }).click();
+  await page.waitForSelector(".recovery-key", { state: "detached" });
+  if (await page.locator(".modal").count()) await closeModal(page);
+  return { username, password };
+}
+
+async function login(page, { username, password }) {
+  await openSettings(page);
+  await page.click('[data-opens="login"]');
+  await page.waitForSelector(".account-form");
+  await page.getByLabel(either("Username")).fill(username);
+  await page.locator('.account-form input[type="password"]').fill(password);
+  await page.waitForSelector('.account-form button[type="submit"]:not([disabled])', { timeout: 60000 });
+  await page.press('.account-form input[type="password"]', "Enter");
+  await page.waitForSelector(".account-form", { state: "detached" });
+  if (await page.locator(".modal").count()) await closeModal(page);
+  // Logging in refreshes the page's data; let it finish before moving on.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await settle(page);
+}
+
+// The report form at Rittenhouse Square (no sightings near), as in
+// scripts/lib/app-states.mjs.
+async function openReportForm(page) {
+  await page.fill(".search input", "rittenhouse square");
+  await page.press(".search input", "Enter");
+  await page.waitForSelector(".search-results button");
+  await page.locator(".search-results button").nth(1).click();
+  await settle(page);
+  await page.click(".report-button");
+  await page.waitForSelector(".modal .report-form");
+}
+
+const notice = (page) =>
+  page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
+const waitNotice = (page, pattern) =>
+  page.waitForFunction(
+    (source) => new RegExp(source).test([...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? ""),
+    pattern.source,
+    { timeout: 30000 },
+  );
+const previews = (page) => page.locator(".modal .photo-previews li").count();
+const pickerError = (page) => page.locator(".modal .photo-section .form-error").textContent().catch(() => "");
+
+async function choose(page, files) {
+  await page.setInputFiles('.modal .photo-section input[type="file"]', files);
+  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+  await page.waitForTimeout(200);
+}
+
+async function fillAndPost(page, description) {
+  await page.locator(".modal .choice").first().click();
+  const details = page.locator(".modal .add-details:not(.add-photos)");
+  if (await details.count()) await details.click();
+  await page.locator(".modal textarea").fill(description);
+  await page.click(".modal .report-submit");
+}
+
+// --- The flows -------------------------------------------------------------
+
+let photos = null;
+async function testPhotos() {
+  if (!photos) {
+    const page = await browser.newPage();
+    photos = await makePhotos(page);
+    await page.close();
+  }
+  return photos;
+}
+
+// Before anything: the app and both stand-ins answer, and this build shows
+// photos (the stand-in's Spring Garden Street pin has two; a build with
+// photos switched off shows none on its card).
+for (const target of [url, `${MOCKS["/"]}/__mock/photos`, `${MOCKS["/demo"]}/__mock/photos`]) {
+  const up = await fetch(target).then((r) => r.ok, () => false);
+  if (!up) {
+    await browser.close();
+    fail("not-running", `Nothing answers at ${target}`, "Start the app and both stand-ins (see the top of this file)");
+  }
+}
+{
+  const page = await newPage("/");
+  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await page.waitForSelector(".detail-card");
+  const shown = await page
+    .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
+    .then(() => true, () => false);
+  await page.context().close();
+  if (!shown) {
+    await browser.close();
+    fail("photos-off", "This build has photos switched off (lib/features.ts)", "Build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos, then run again");
+  }
+}
+
+// Whether the demo has photos ("demoPhotos" in lib/features.ts): its stand-in
+// has the same Spring Garden Street pin with two photos.
+const demoOn = await (async () => {
+  const page = await newPage("/demo");
+  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await page.waitForSelector(".detail-card");
+  const shown = await page
+    .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
+    .then(() => true, () => false);
+  await page.context().close();
+  return shown;
+})();
+console.log(demoOn ? "Photos are on for /demo too." : "Photos are off for /demo (demoPhotos): checking that it shows and accepts none.");
+
+// The card's photo request on /, kept to ask again for the demo.
+let mapPhotoRequest = null;
+
+for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
+  const demo = path === "/demo";
+  const label = (text) => (demo ? `Demo: ${text}` : text);
+
+  if (wants("anonymous")) {
+    const page = await newPage(path);
+    await openReportForm(page);
+    const text = await page.locator(".modal .photo-locked").textContent();
+    check(label("An anonymous account sees the line about saving the account"), text.includes("To add photos, save your account."));
+    check(label("An anonymous account has no photo button or file input"), (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
+    await shot(page, `${demo ? "demo-" : ""}report-anonymous`);
+    await page.context().close();
+  }
+
+  if (wants("new")) {
+    const page = await newPage(path);
+    await saveAccount(page);
+    await openReportForm(page);
+    const text = await page.locator(".modal .photo-locked").textContent();
+    check(label("A just-saved account sees when it can add photos"), /^You can add photos from \d{1,2}:\d{2}/.test(text.trim()), text);
+    check(label("A just-saved account has no photo button"), (await page.locator(".modal .add-photos").count()) === 0);
+    await shot(page, `${demo ? "demo-" : ""}report-wait`);
+    await page.context().close();
+  }
+
+  if (wants("refused")) {
+    // The browser's clock is two hours ahead, so the form offers photos to
+    // a just-saved account; the database refuses them. The report posts.
+    const page = await newPage(path, { clockOffset: 2 * 60 * MINUTE });
+    await saveAccount(page);
+    await openReportForm(page);
+    const { blue } = await testPhotos();
+    await choose(page, [file("blue.jpg", "image/jpeg", blue)]);
+    check(label("A browser with a wrong clock offers photos"), (await previews(page)) === 1);
+    const before = (await mock(path, "photos")).length;
+    await fillAndPost(page, "Photo check: refused by the database");
+    await waitNotice(page, /posted/i);
+    check(label("The database refuses a just-saved account's photo; the report still posts"), (await notice(page)).includes("not all its photos could be added"), await notice(page));
+    check(label("Nothing was stored for the refused photo"), (await mock(path, "photos")).length === before);
+    await page.context().close();
+  }
+
+  if (wants("allowed")) {
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    // The browser learns the account's age from a new sign-in.
+    await login(page, account);
+    await openReportForm(page);
+    const add = page.locator(".modal .add-photos");
+    check(label("An account saved over an hour ago sees Add photos"), await add.isVisible());
+    const warning = await page.locator(".modal .photo-section small").first().textContent();
+    check(label("The form asks not to photograph faces or license plates"), /faces/.test(warning) && /license plates/.test(warning), warning);
+    check(label("Add photos is described by the warning"), (await add.getAttribute("aria-describedby"))?.length > 0);
+    await shot(page, `${demo ? "demo-" : ""}report-photos-empty`);
+
+    // The rest of the form is kept through every refused file.
+    await page.locator(".modal .choice").first().click();
+    const details = page.locator(".modal .add-details:not(.add-photos)");
+    if (await details.count()) await details.click();
+    await page.locator(".modal textarea").fill("Photo check: three photos");
+
+    const set = await testPhotos();
+    await choose(page, [file("street.jpg", "image/jpeg", set.exif)]);
+    check(label("A JPEG with camera and GPS data is taken"), (await previews(page)) === 1);
+    await choose(page, [file("notes.jpg", "image/jpeg", Buffer.from("not an image at all"))]);
+    check(label("A file that isn't a picture is refused with a message"), (await previews(page)) === 1 && /JPG, PNG, WebP and HEIC/.test(await pickerError(page)), await pickerError(page));
+    await choose(page, [file("IMG_0001.HEIC", "image/heic", set.heic)]);
+    check(label("A HEIC photo in a browser that can't open it gets its message"), (await previews(page)) === 1 && /HEIC/.test(await pickerError(page)) && /Safari/.test(await pickerError(page)), await pickerError(page));
+    await choose(page, [file("big.jpg", "image/jpeg", set.big)]);
+    check(label("An 11 MB file is refused with a message"), (await previews(page)) === 1 && /10 MB/.test(await pickerError(page)), await pickerError(page));
+    await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)]);
+    check(label("A 4th photo is refused with a message; 3 are kept"), (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
+    check(label("With 3 photos, the add button is gone"), (await page.locator(".modal .add-photos").count()) === 0);
+    check(label("The description and category stay through refused files"),
+      (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
+    await shot(page, `${demo ? "demo-" : ""}report-photos-three`);
+
+    // Remove one and add it back, by keyboard.
+    await page.locator(".modal .photo-remove").nth(1).focus();
+    await page.keyboard.press("Enter");
+    check(label("Remove takes a photo out"), (await previews(page)) === 2);
+    await page.waitForFunction(() => document.activeElement?.matches(".add-photos"), null, { timeout: 2000 }).catch(() => {});
+    const focused = await page.evaluate(() => document.activeElement?.matches(".add-photos"));
+    check(label("After Remove, focus moves to Add another photo"), focused);
+    await choose(page, [file("green.webp", "image/webp", set.webp)]);
+
+    const before = new Set((await mock(path, "photos")).map((p) => p.name));
+    // The card's request for a photo, kept to send again later as a saved
+    // link would be (only the server action can fetch a photo).
+    let photoRequest = null;
+    page.on("request", (request) => {
+      const action = request.headers()["next-action"];
+      if (!photoRequest && action && request.postData()?.includes('"position"')) {
+        photoRequest = { url: request.url(), headers: request.headers(), body: request.postData() };
+      }
+    });
+    const replay = async () => {
+      const response = await page.request.post(photoRequest.url, { headers: photoRequest.headers, data: photoRequest.body });
+      return response.text();
+    };
+    await page.click(".modal .report-submit");
+    await waitNotice(page, /posted/i);
+    check(label("The report posts with its photos"), /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
+    const stored = (await mock(path, "photos")).filter((p) => !before.has(p.name));
+    check(label("3 files were stored"), stored.length === 3, `${stored.length}`);
+    check(label("Every stored file is a JPEG no larger than 1600 px"), stored.every((p) => p.markers[0] === "SOI" && Math.max(p.width, p.height) <= 1600 && p.width > 0));
+    check(label("No stored file has EXIF, GPS or any other metadata segment"), stored.every((p) => !p.markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m))), stored.map((p) => p.markers.join(" ")).join(" | "));
+    check(label("No stored file is the original"), stored.every((p) => p.bytes !== set.exif.length));
+
+    // The card.
+    await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
+    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 3, null, { timeout: 30000 });
+    const sources = await page.locator(".detail-photos img").evaluateAll((imgs) => imgs.map((i) => i.src));
+    check(label("The card shows the 3 photos, from blob: addresses"), sources.length === 3 && sources.every((s) => s.startsWith("blob:")));
+    await shot(page, `${demo ? "demo-" : ""}card-photos`);
+    await page.locator(".detail-photos .detail-photo").first().click();
+    await page.waitForSelector("dialog.photo-viewer[open]");
+    await shot(page, `${demo ? "demo-" : ""}photo-viewer`);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.photo-viewer[open]", { state: "detached" }).catch(() => {});
+    const viewerClosed = await page.evaluate(() => !document.querySelector("dialog.photo-viewer[open]"));
+    const cardOpen = await page.locator(".detail-photos").isVisible();
+    check(label("Escape closes the photo and keeps the card"), viewerClosed && cardOpen);
+    const back = await page.evaluate(() => document.activeElement?.matches(".detail-photo"));
+    check(label("Focus returns to the photo that was opened"), back);
+
+    const posted = stored.map((p) => p.name);
+    check(label("Stored files are named by a random id"), posted.every((n) => /^[0-9a-f-]{36}\.jpg$/.test(n)));
+    const anonymous = await Promise.all(
+      posted.map((name) =>
+        fetch(`${MOCKS[path]}/storage/v1/object/sighting-photos/${name}`, { headers: { apikey: "test-anon-key", Authorization: "Bearer test-anon-key" } }).then((r) => r.status),
+      ),
+    );
+    check(label("Storage gives the files to nobody but the server"), anonymous.every((status) => status === 404 || status === 400), anonymous.join(","));
+    check(label("The card's photo request was seen"), photoRequest !== null);
+    if (!demo) mapPhotoRequest = photoRequest;
+    const live = photoRequest ? await replay() : "";
+    check(label("Sent again while the pin is on the map, it returns the photo"), live.length > 1000 && !live.includes("photoGone"));
+
+    // Hand-made uploads, sent as the app's own request with other contents.
+    // A second report with one photo, whose upload request is kept.
+    let upload = null;
+    page.on("request", (request) => {
+      if (!upload && request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) {
+        upload = keepRequest(request);
+      }
+    });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".detail-card", { state: "detached" }).catch(() => {});
+    await openReportForm(page);
+    await choose(page, [file("blue.jpg", "image/jpeg", set.blue)]);
+    await fillAndPost(page, "Photo check: hand-made uploads");
+    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 1, null, { timeout: 30000 });
+    check(label("The app's upload request was seen"), upload !== null);
+    if (upload) {
+      const known = new Set((await mock(path, "photos")).map((p) => p.name));
+      const gps = await sendUpload(page, upload, file("street.jpg", "image/jpeg", set.smallExif));
+      const added = (await mock(path, "photos")).filter((p) => !known.has(p.name));
+      check(label("A hand-made upload of a JPEG with GPS is stored without its EXIF segment"),
+        gps.includes('"ok":true') && added.length === 1 && !added[0].markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m)),
+        added.map((p) => p.markers.join(" ")).join(" | "));
+      check(label("A hand-made PNG is refused"), refusedWith(await sendUpload(page, upload, file("red.png", "image/png", set.png)), "photoInvalid"));
+      check(label("A hand-made 950 KB JPEG is refused by the server's check"), refusedWith(await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.overLimit)), "photoInvalid"));
+      const before2Mb = (await mock(path, "photos")).length;
+      const twoMb = await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.twoMb));
+      check(label("A hand-made 2 MB JPEG is stopped by the server action's body limit"), !twoMb.includes('"ok":true') && (await mock(path, "photos")).length === before2Mb);
+      check(label("A hand-made 2000 px JPEG is refused"), refusedWith(await sendUpload(page, upload, file("wide.jpg", "image/jpeg", set.wide)), "photoInvalid"));
+      check(label("A hand-made file that isn't a picture is refused"), refusedWith(await sendUpload(page, upload, file("x.jpg", "image/jpeg", Buffer.from("not an image at all"))), "photoInvalid"));
+      await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue));
+      check(label("A hand-made 4th photo is refused by the database"), refusedWith(await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoLimit"));
+      const anonymous = await newPage(path);
+      check(label("A hand-made upload from an anonymous account is refused by the database"),
+        refusedWith(await sendUpload(anonymous, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNeedsAccount"));
+      const stranger = await newPage(path);
+      const strangerAccount = await saveAccount(stranger);
+      await mock(path, "age", { method: "POST", body: { username: strangerAccount.username } });
+      await login(stranger, strangerAccount);
+      check(label("A hand-made upload to someone else's report is refused by the database"),
+        refusedWith(await sendUpload(stranger, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNotYours"));
+      await anonymous.context().close();
+      await stranger.context().close();
+    }
+
+    // The pin expires: the same request fails at once, and the cleanup
+    // deletes the files.
+    await mock(path, "expire", { method: "POST" });
+    const after = photoRequest ? await replay() : "";
+    check(label("Sent again after the pin expires, it fails"), after.includes("photoGone") && after.length < 1000);
+    const purged = await mock(path, "purge", { method: "POST" });
+    const left = (await mock(path, "photos")).filter((p) => posted.includes(p.name));
+    check(label("After the pin expires, the cleanup deletes its photos"), left.length === 0, JSON.stringify(purged));
+    const fixtures = (await mock(path, "photos")).filter((p) => p.name.startsWith("00000000-0000-4000-9000-"));
+    check(label("The cleanup keeps the photos of pins still on the map"), fixtures.length === 2);
+    await page.context().close();
+  }
+}
+
+if (!demoOn) {
+  const label = (text) => `Demo: ${text}`;
+  // An account saved over an hour ago, which on / may add photos.
+  const page = await newPage("/demo");
+  const account = await saveAccount(page);
+  await mock("/demo", "age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  const photoAsks = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
+  });
+  await openReportForm(page);
+  await page.waitForTimeout(1500);
+  check(label("Photos off: an account saved over an hour ago sees no photo line or button"),
+    (await page.locator('.modal .photo-section, .modal .add-photos, .modal input[type="file"]').count()) === 0);
+  await shot(page, "demo-report-photos-off");
+  await page.context().close();
+
+  const card = await newPage("/demo");
+  card.on("request", (request) => {
+    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
+  });
+  await card.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await card.waitForSelector(".detail-card");
+  await card.waitForTimeout(2000);
+  check(label("Photos off: the card of a pin with 2 photos shows none"), (await card.locator(".detail-photos, .detail-photo").count()) === 0);
+  check(label("Photos off: nothing asks the server for a photo"), photoAsks.length === 0, `${photoAsks.length}`);
+  // The app's own photo request from /, sent again for the demo: refused
+  // before anything is looked up.
+  if (mapPhotoRequest && /,false\]$/.test(mapPhotoRequest.body)) {
+    const response = await card.request.post(mapPhotoRequest.url, {
+      headers: mapPhotoRequest.headers,
+      data: mapPhotoRequest.body.replace(/,false\]$/, ",true]"),
+    });
+    const text = await response.text();
+    check(label("Photos off: the server refuses a photo request for the demo"), text.includes("photosUnavailable"), text.slice(0, 120));
+  } else {
+    console.log("Skipped: the server's refusal on the demo (needs the allowed flow on / to run first).");
+  }
+  await card.context().close();
+}
+
+await browser.close();
+check("No page errors", pageErrors.length === 0, pageErrors.join(" | "));
+
+const failures = results.filter((ok) => !ok).length;
+console.log(`\n${failures ? `${failures} check(s) FAILED` : "All checks passed"} (${results.length} checks).`);
+summary(["checks", "passed", "failed"], [results.length, results.length - failures, failures], failed);
+process.exit(failures ? 1 : 0);

@@ -38,7 +38,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "./stand-in-tile.mjs";
-import { LanguageError, either, lang, showLanguage, waitForLanguage } from "./lib/app-states.mjs";
+import { LanguageError, PHOTO_STATES, PHOTOS_SKIPPED, either, lang, showLanguage, waitForLanguage } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 
 cli({
@@ -58,6 +58,8 @@ cli({
 });
 
 const { chromium } = createRequire(import.meta.url)("playwright");
+// Set when a photo state was skipped: this build has photos switched off.
+let photosSkipped = false;
 
 const here = dirname(fileURLToPath(import.meta.url));
 // With --lang, the language's own baseline, recorded only with --record.
@@ -74,6 +76,8 @@ const STATES = [
   "home",
   "map-only",
   "alert",
+  // The stand-in's sighting with two photos (Spring Garden Street).
+  "card-photos",
   "reports-nearby",
   "reports-search",
   "pick",
@@ -374,6 +378,20 @@ const STEPS = {
     await page.click(".report-list .report-row");
     await page.waitForSelector(".detail-card");
   },
+  // Skipped (false) on a build with photos switched off (scripts/lib/app-states.mjs).
+  async "card-photos"(page, { compact }) {
+    await openReports(page, compact);
+    await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+    await page.waitForSelector(".detail-card");
+    const shown = await page
+      .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) return false;
+    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 2, null, {
+      timeout: 30000,
+    });
+  },
   async "reports-nearby"(page, { compact }) {
     await openReports(page, compact);
   },
@@ -504,7 +522,10 @@ async function captureSize(browser, size, scheme) {
     if (state === "consent" || state === "starter") continue;
     await openApp(page);
     try {
-      if ((await STEPS[state](page, { layout, compact })) === false) continue;
+      if ((await STEPS[state](page, { layout, compact })) === false) {
+        if (PHOTO_STATES.includes(state)) photosSkipped = true;
+        continue;
+      }
       await record(page, state);
     } catch (error) {
       if (error instanceof LanguageError) throw error;
@@ -615,6 +636,7 @@ await Promise.all(
   process.exit(2);
 });
 await browser.close();
+if (photosSkipped) console.log(PHOTOS_SKIPPED);
 
 if (compare) {
   if (!existsSync(BASELINE)) {

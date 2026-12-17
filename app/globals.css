@@ -6309,3 +6309,222 @@ textarea::placeholder {
     display: none;
   }
 }
+
+/* Photos on reports (photo-picker.tsx, sighting-photos.tsx). Existing tokens
+   only; no glass. Every photo is a square tile with a hairline edge, so a
+   dark photo still has a shape on the dark card. */
+.photo-section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.photo-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.photo-tiles,
+.photo-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photo-previews,
+.detail-photos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-previews li {
+  position: relative;
+}
+
+.photo-previews img,
+.photo-add {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 0.875rem;
+}
+
+.photo-previews img,
+.detail-photo img {
+  background: var(--card);
+  object-fit: cover;
+  outline: 0.0625rem solid color-mix(in srgb, var(--text) 14%, transparent);
+  outline-offset: -0.0625rem;
+}
+
+/* The tile that adds another photo: the form's field colour, a blue plus. */
+.photo-add {
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  color: var(--link);
+}
+
+.photo-add svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.photo-add[aria-disabled="true"] {
+  color: var(--muted);
+}
+
+/* The X on a preview: a 28px circle inside its corner. */
+.photo-remove {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  /* At least 28 CSS px wherever rem is scaled down (desktop). */
+  width: max(1.75rem, 28px);
+  height: max(1.75rem, 28px);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 0.0625rem var(--control-line),
+    0 0.0625rem 0.25rem rgb(0 0 0 / 0.35);
+  color: var(--text);
+}
+
+.photo-remove svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.photo-add:focus-visible,
+.photo-remove:focus-visible,
+.detail-photo:focus-visible {
+  outline: 0.125rem solid var(--blue);
+  outline-offset: 0.125rem;
+}
+
+/* Someone who can't add photos yet: the line sits in a quiet row of the
+   form's field colour, so it reads as part of the form. */
+.photo-section .photo-locked {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.photo-locked svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.photo-status {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* On the card: up to three equal squares across the card's width. */
+.detail-photos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.detail-photo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.detail-photo img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.detail-photo-empty {
+  padding: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* The large view: the browser's own modal dialog over a dark backdrop. The
+   photo's corners follow the dialog's (1.5rem less the 0.75rem padding). */
+.photo-viewer {
+  max-width: min(60rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.photo-viewer::backdrop {
+  background: var(--overlay-tint);
+}
+
+.photo-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.photo-viewer-head h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.photo-viewer img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 7rem);
+  margin: 0 auto;
+  border-radius: 0.75rem;
+}
+
+@media (width >= 768px) {
+  .photo-previews img,
+  .photo-add {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  /* Nothing a person reads on a phone is smaller than 16px. */
+  .photo-label,
+  .photo-status,
+  .detail-photo-empty,
+  .photo-viewer-head h2 {
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .photo-add,
+  .photo-remove,
+  .detail-photo,
+  .photo-section .photo-locked {
+    outline: 0.0625rem solid ButtonText;
+    outline-offset: -0.0625rem;
+  }
+}

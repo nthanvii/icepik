@@ -2,8 +2,13 @@
 
 Optional photos on sighting reports, from saved accounts more than an hour old, that never carry the
 file's metadata, can be seen only while their pin is on the map and are deleted by the hourly cleanup.
-**Waiting for the owner's approval; no feature code is written yet.** The previous PLAN.md (account
-recovery screens, all done) is in git history at `b674278`.
+**Switched on 17 December 2026** (`photos: true` in `lib/features.ts`), with the owner's approval of
+the layout and the policy text (`POLICY_VERSION` "2026-12-17"). The owner ran the migration, deployed
+`purge-photos` and set its Vault secrets on the real project. The demo project isn't set up yet, so
+photos are off on `/demo` (`demoPhotos: false`) at the owner's request. Where the questions at
+the end have no answer yet, the recommended answer was built; each is easy to change. Nothing has
+touched the demo project, the real project or Vercel. The previous PLAN.md (account recovery screens,
+all done) is in git history at `b674278`.
 
 Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `main` merged in at
 `bfd9fd7` (the policy, settings and setup texts moved into the message files).
@@ -12,16 +17,110 @@ Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `ma
 
 - [x] Phase 1. Plan written and pushed; waiting for the owner's approval and answers to the questions
       at the end
-- [ ] Phase 2. Build against the mock
-  - [ ] Layout baseline compared on `b674278` before anything changes
-  - [ ] Database: migration, schema, demo file, types, handoff
-  - [ ] Server: `app/actions/photos.ts`, `lib/jpeg.ts`, the `purge-photos` Edge Function
-  - [ ] Browser: re-encoding (`lib/photos.ts`), the report form, the sighting card, the photo viewer
-  - [ ] Texts in `messages/en.json` and notes; policy text and `POLICY_VERSION`
-  - [ ] `scripts/mock-supabase.mjs` extended; `scripts/photo-flows.mjs` new
-  - [ ] Contrast, accessibility, layout and i18n checks cover the new parts and pass
+- [x] Phase 2. Build against the mock (built before approval, at the owner's request to try it; the
+      recommended answers to the questions below are what was built)
+  - [x] Layout baseline compared (on this branch: see "Results" below for what moved and why)
+  - [x] Database: migration, schema, types, handoff (the demo file needs no change: the demo runs
+        the same schema and the same hour)
+  - [x] Server: `app/actions/photos.ts`, `lib/jpeg.ts`, the `purge-photos` Edge Function
+  - [x] Browser: re-encoding (`lib/photos.ts`), the report form, the sighting card, the photo viewer
+  - [x] Texts in `messages/en.json` and notes; the policy text drafted (now kept under "Policy text
+        (draft for the 23 December update)", out of `policy.tsx` until photos switch on)
+  - [x] `scripts/mock-supabase.mjs` extended (with a fixture pin that has two photos);
+        `scripts/photo-flows.mjs` new
+  - [x] Contrast, accessibility, layout and i18n checks cover the new parts and pass
+- [x] Catch-up (handoff "PHOTOS CATCH-UP", 17 Dec 2026): merge switched off
+  - [x] 1. `origin/main` merged (PRs #26–#30); the photo states use the shared helpers of
+        `scripts/lib/app-states.mjs` and `scripts/lib/cli.mjs`
+  - [x] 2. `lib/features.ts` with `photos: false`, read by the form, the card, `map-app.tsx` and
+        `app/actions/photos.ts` (every call answers `photosUnavailable`); `next.config.ts` passes
+        `NEXT_PUBLIC_FEATURES_FOR_CHECKS` through, empty in production
+  - [x] 3. `POLICY_VERSION`, `policy.tsx` and the `policy.*` texts and notes exactly as on `main`
+  - [x] 4. Photo texts (`report.*`, `card.photo*`, `error.photo*`) kept with their notes
+  - [x] 5. Checks follow the switch: photo states skip with a one-line notice on a photos-off build;
+        `photo-flows.mjs` on `scripts/lib/cli.mjs` and stops with `photos-off` on such a build
+  - [x] 6. Checks: see "Results (catch-up)"; the photos-build runs were skipped at the owner's request
+  - [x] 7. Pull request into `main`
+- [x] Switched on (17 Dec 2026, the owner's go-ahead): the photo parts restyled and approved, `photos:
+      true`, the policy's photos item with `POLICY_VERSION` "2026-12-17", the layout baseline
+      re-recorded (only `report-form` moved; `card-photos` added); see "Results (switched on)"
+- [x] Off on `/demo` (owner's request): `demoPhotos: false` in `lib/features.ts`, read by the form,
+      the card and `app/actions/photos.ts`; `photo-flows.mjs` checks `/demo` shows and accepts no
+      photos, and runs the full flows there on a build with `NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos`
 - [ ] Phase 3. Demo project, every flow end to end (list under "Testing"), then the demo put back
 - [ ] Phase 4. Final checks, branch pushed, compare link and report handed over
+
+## Results (switched on, 17 Dec 2026)
+
+On a local production build with no check override, so photos are on through `lib/features.ts`:
+
+| Check | Result |
+| --- | --- |
+| `scripts/photo-flows.mjs` | 89 of 89 |
+| `scripts/capture-layout.mjs --compare`, before re-recording | 64 differences, all in `report-form` (the photo line), and 14 new `card-photos` states; nothing else moved |
+| Baseline re-recorded (owner's OK), then `--compare` | No differences in 286 screen states |
+| `npm run i18n:check` | 0 problems in 1921 checks |
+| With `demoPhotos: false`: `photo-flows.mjs` | 49 of 49 (`/` in full; on `/demo`, no photo line or button, no photos and no photo request on the card, the server refuses a demo photo request) |
+| With `demoPhotos: false`: `capture-layout.mjs --compare` | No differences in 286 screen states |
+| A build with `NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos`: `photo-flows.mjs` | 89 of 89 (the full flows on `/demo` too) |
+
+## Results (catch-up, 17 Dec 2026)
+
+On a local production build with photos switched off, against the stand-ins:
+
+| Check | Result |
+| --- | --- |
+| Scratch probe (outside the repo): the form, the card of the fixture pin with two photos, and hand-made calls to the three photo actions | 6 of 6: no photo line or button, no photos and no photo request on the card, upload and load refused with `photosUnavailable`, `photosAvailable` answers `false` |
+| `scripts/capture-layout.mjs --compare` | No differences in 272 screen states; photo states skipped with the notice |
+| `scripts/recovery-flows.mjs` | 45 of 45 |
+| `scripts/setup-flows.mjs` | 76 of 76 |
+| `scripts/alerts-flows.mjs` | 124 of 124 |
+| `scripts/photo-flows.mjs` on this build | Stops with `photos-off`, exit 2, as designed; `--help` exits 0, an unknown flag exits 2 |
+| `npm run lint`, `npx tsc --noEmit` (after the build), `npm run build` | Clean |
+| `npm run i18n:check`, `npm run i18n:status` | 0 problems in 1919 checks; status runs (no Spanish or Indonesian files yet) |
+| `scripts/a11y-audit.mjs`, every state | Stopped part-way at the owner's request (no failures before it stopped) |
+| Photos build (`NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos`): `photo-flows.mjs` and the a11y photo states | Not run after the catch-up, at the owner's request; phase 2's runs below were before it |
+
+No baseline was re-recorded.
+
+## Results (phase 2, 17 Dec 2026)
+
+Every check ran against the stand-ins (`scripts/mock-supabase.mjs`, with the demo on a second one) and
+a local production build; nothing reached Supabase, Vercel, CARTO, Nominatim, Google or OpenAI.
+
+| Check | Result |
+| --- | --- |
+| `node scripts/photo-flows.mjs` (new; `/` and `/demo`) | 89 of 89 pass, twice in a row |
+| `scripts/a11y-audit.mjs`, photo states (`card-photos`, `photo-viewer`, `report-form`, `report-photos-wait`, `report-photos`) at every size, light and dark | 96 screen states, no failures |
+| `scripts/a11y-audit.mjs`, every state | 896 screen states; the only failures are the 3 alert states, which need a build with a throwaway VAPID key (not made here), and 2 from a test race since fixed (the photo states pass on their own run above) |
+| `scripts/glass-contrast.mjs` (run by the audit) | 186 of 186 (photos use no glass) |
+| `scripts/capture-layout.mjs --compare` | Only `report-form` moved, at every size: the new photos line adds one row, so the modal grows and its buttons move down (64 differences, all in that state). `card-photos` is new (14 states). The baseline is **not** re-recorded: that needs the owner's OK (question 9) |
+| `scripts/i18n/check.mjs` | Passes: 1920 checks, 20 database messages |
+| `scripts/i18n/leftovers.mjs` (en-XA dev build), files of this change | 0 leftover texts |
+| `eslint` on every changed file; `tsc` | Clean (tsc's only errors are the existing `public/brand/*.svg` imports) |
+| `next build` | Passes |
+| Database on a local Postgres 16 with stand-ins for Supabase's schemas: the old schema plus the migration (twice), and the fresh schema | Both load; every rule as designed: anonymous, saved 5 minutes ago and old-but-just-saved refused, saved 2 hours ago allowed, someone else's report and a report 11 minutes old refused, 4th photo refused, 5000 px refused, direct writes refused, rows hidden until ready and while Disputed, nothing readable after expiry, the cleanup lists the files and calls the function only with both Vault secrets; deleting an account needs a recent password and removes its reports' photos (the reports stay) |
+| `lib/jpeg.ts` on a Pillow JPEG carrying EXIF and GPS | APP1 removed; the file still decodes; truncated files and PNGs refused |
+
+`photo-flows.mjs` covers: the line for an anonymous account and for one saved under an hour ago (no
+button); a browser whose clock is wrong offers photos and the database refuses them, the report still
+posts; an account saved over an hour ago adds photos; a non-picture, a HEIC file in Chromium, an 11 MB
+file and a 4th photo are refused with their messages while the category and description stay; Remove
+works by keyboard and moves focus to Add; the 3 stored files are JPEGs ≤ 1600 px with no APP1–APP15
+or COM segment, none is the original; the card shows them from `blob:` addresses; the viewer opens and
+Escape closes only it; Storage refuses the files to anyone but the server; the app's own photo request,
+sent again after the pin expires, fails, and the cleanup deletes the files but keeps those of pins
+still on the map. Hand-made uploads (the app's request sent again with other contents): a JPEG with
+GPS is stored without it; a PNG, a 950 KB JPEG, a 2000 px JPEG and a non-picture are refused by the
+server; a 2 MB JPEG by Next's body limit; a 4th photo, an anonymous account and someone else's report
+by the database.
+
+Built with the recommended answers to questions 1–8, 11, 12 and 14. Not done yet: phase 3 (needs the
+owner's setup on the demo project, question 13) and the owner's approval of questions 9 and 10.
+
+Scratch tools used (outside the repo, never touching real services): a local PostgreSQL 16 with SQL
+stand-ins for Supabase's `auth`, `storage`, `vault`, `net` and `cron`; Pillow and ImageMagick for test
+images; small Playwright scripts for screenshots; a Node script for `lib/jpeg.ts`.
 
 ## Rules this follows
 
@@ -63,7 +162,7 @@ deleted, the row is gone or unreadable at once, and the hourly cleanup deletes t
 
 ## Database changes and migration
 
-New file `database/migrations/20261216_sighting_photos.sql` (one transaction, safe to run twice), the
+New file `database/migrations/20261217_sighting_photos.sql` (one transaction, safe to run twice), the
 same changes in `database/icepik_schema.sql` for new projects, `database.types.ts` by hand, and a
 "Photos" section in `docs/database-handoff.md` with the owner's steps.
 
@@ -208,27 +307,34 @@ another one."), `photoNeedsAccount`, `photoAccountTooNew`, `photoNotYours`, `pho
 `photoInvalid`, `photosUnavailable`, `photoGone`. `lib/errors.ts` maps the four new database messages;
 `scripts/i18n/check.mjs` already checks that table against the SQL.
 
-## Policy text (new `POLICY_VERSION` "2026-12-16"; needs the owner's approval)
+## Policy text (in the app since 17 December 2026)
 
-Since `bfd9fd7` the words live in `messages/en.json`, one message per list item, and `policy.tsx`
-lists the keys and holds `POLICY_VERSION`.
+Approved by the owner on 17 December 2026 and in `policy.tsx` and `messages/en.json` with
+`POLICY_VERSION` "2026-12-17". It is the wording that was
+built and checked on `b15a147`, unchanged, as `messages/en.json` entries (the `<lead>` tag makes the
+first words bold, as in the other privacy items).
 
-- Terms of use, **changed** (`policy.terms.noIdentifying`): "Don’t include names, home addresses, faces, license plates or anything
-  else that identifies a person, in words or in photos. Descriptions and photos are public and nobody
-  checks them before they appear."
-- Privacy, **new** (`policy.privacy.photos`, after `policy.privacy.sightingsPublic`): "**Photos.** A saved account can add up to 3 photos
-  to a report it posts, starting an hour after the account was saved. Before a photo leaves this
-  device, ICEPik makes a new, smaller copy of it. The original file, with the place and time it was
-  taken and the phone or camera that took it, is never sent. What the picture shows is sent as it is:
-  a face, a license plate, a house, a sign or the view from a window can identify you or someone else,
-  or show where you stood. A report with photos also shows that whoever posted it has a saved account.
-  Anyone who can see the report can see its photos, and can keep a copy that we can’t remove. When the
-  report leaves the map or is deleted, its photos can no longer be viewed in ICEPik, and they are
-  deleted from our storage within an hour. Photos pass through Vercel and are stored by Supabase until
-  then, and aren’t kept on this device."
-  (If questions 6 or 7 are yes, "is disputed" and "or you delete your account" join "leaves the map
-  or is deleted".)
-- "What this device keeps" doesn't change: photos aren't kept.
+- Privacy, **new** key `policy.privacy.photos`, in `PRIVACY` in `policy.tsx` right after
+  `policy.privacy.sightingsPublic`:
+
+  > <lead>Photos.</lead> A saved account can add up to 3 photos to a report it posts, starting an hour after the account was saved. Before a photo leaves this device, ICEPik makes a new, smaller copy of it. The original file, with the place and time it was taken and the phone or camera that took it, is never sent. What the picture shows is sent as it is: a face, a license plate, a house, a sign or the view from a window can identify you or someone else, or show where you stood. A report with photos also shows that whoever posted it has a saved account. Anyone who can see the report can see its photos, and can keep a copy that we can’t remove. When the report leaves the map, is disputed or is deleted, or you delete your account, its photos can no longer be viewed in ICEPik, and they are deleted from our storage within an hour. Photos pass through Vercel and are stored by Supabase until then, and aren’t kept on this device.
+
+  Its note (`messages/en.notes.json`): `{"note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.", "screen": "consent", "tier": 1, "max": null, "placeholders": {}, "tags": ["lead"], "labelOf": null, "refersTo": []}`
+- Terms of use, **changed** key `policy.terms.noIdentifying`. On `main`:
+
+  > Don’t include names, home addresses or anything else that identifies a person. Descriptions are public and nobody checks them before they appear.
+
+  New:
+
+  > Don’t include names, home addresses, faces, license plates or anything else that identifies a person, in words or in photos. Descriptions and photos are public and nobody checks them before they appear.
+- Privacy, **changed** key `policy.privacy.deleteAccount`. On `main`:
+
+  > You can delete your account in Settings; a saved account asks for its password first. Your sightings stay on the map until they expire, with no link to you. “Clear this device” turns alerts off, removes saved places, the background and message choices and your profile emoji, and signs this device out.
+
+  New:
+
+  > You can delete your account in Settings; a saved account asks for its password first. Your sightings stay on the map until they expire, with no link to you, and their photos are deleted. “Clear this device” turns alerts off, removes saved places, the background and message choices and your profile emoji, and signs this device out.
+- "What this device keeps" doesn't change: photos aren't kept on the device.
 
 ## How the one-hour rule and expiry are enforced
 
@@ -295,15 +401,17 @@ owner switches the CAPTCHA secret back.
 
 ## Files
 
-New: `database/migrations/20261216_sighting_photos.sql`, `app/actions/photos.ts`, `lib/photos.ts`,
+New: `database/migrations/20261217_sighting_photos.sql`, `app/actions/photos.ts`, `lib/photos.ts`,
 `lib/jpeg.ts`, `app/_components/photo-picker.tsx`, `app/_components/sighting-photos.tsx`,
 `supabase/functions/purge-photos/index.ts`, `scripts/photo-flows.mjs`. Changed:
 `database/icepik_schema.sql`, `database.types.ts`, `lib/supabase/admin.ts` (its comment: a third use),
 `lib/errors.ts`, `lib/sightings.ts`, `app/_components/report-form.tsx`, `sighting-card.tsx`,
-`map-app.tsx` (the notice after posting), `policy.tsx` (the new key and `POLICY_VERSION`), `app/globals.css`, `messages/en.json`,
+`map-app.tsx` (the notice after posting), `app/globals.css`, `messages/en.json`,
 `messages/en.notes.json`, `scripts/mock-supabase.mjs`, `scripts/lib/app-states.mjs`,
-`capture-layout.mjs`, `layout-baseline.json` (approved states only), `docs/database-handoff.md`,
-`docs/TO-DO.md`, README.md. Not changed: `proxy.ts`, `next.config.ts`, `package.json`.
+`capture-layout.mjs`, `docs/database-handoff.md`,
+`docs/TO-DO.md`, README.md. In the catch-up: `lib/features.ts` new, `next.config.ts` (passes
+`NEXT_PUBLIC_FEATURES_FOR_CHECKS`, empty in production), `scripts/a11y-audit.mjs` (skip notice).
+Not changed: `proxy.ts`, `package.json`, `policy.tsx` (as on `main`).
 
 ## Known gaps (to say plainly in the handoff)
 
@@ -334,11 +442,12 @@ New: `database/migrations/20261216_sighting_photos.sql`, `app/actions/photos.ts`
    (recommended: stores less)?
 8. **HEIC:** no package, with a message in browsers that can't open HEIC (recommended), or add
    `libheif-js` with `'wasm-unsafe-eval'` in the CSP?
-9. **Layout:** approve the photo row in the report form, the thumbnails on the card and the photo
+9. **Layout (approved 17 Dec 2026, with the restyle):** approve the photo row in the report form, the thumbnails on the card and the photo
    viewer as described, and re-recording the baseline for those new states only? On phones, is an
    "Add photos (optional)" row under "Add details (optional)" all right, even if the shortest phone
    (320 × 568) then scrolls by one row?
-10. **Policy:** approve the two texts above and `POLICY_VERSION` "2026-12-16"?
+10. **Policy (approved 17 Dec 2026):** the texts under "Policy text", in with `POLICY_VERSION`
+    "2026-12-17" in the same change that set `photos: true`.
 11. **Reports list:** leave photos out of the list rows for now (recommended), as Figma shows them?
 12. **Size:** 1600 px on the long side, JPEG, at most 900 KB: all right?
 13. **Phase 3 setup:** please run the migration on the demo project, deploy `purge-photos` there with

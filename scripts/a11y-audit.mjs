@@ -45,6 +45,8 @@ import {
   STATES,
   STEPS,
   LanguageError,
+  PHOTO_STATES,
+  PHOTOS_SKIPPED,
   guard,
   installInitScripts,
   lang,
@@ -74,6 +76,8 @@ cli({
 });
 
 const { chromium } = createRequire(import.meta.url)("playwright");
+// Set when a photo state was skipped: this build has photos switched off.
+let photosSkipped = false;
 const here = dirname(fileURLToPath(import.meta.url));
 
 const SIZES = ["1280x800", "1024x768", "820x1180", "768x1024", "390x844", "360x667", "844x390"];
@@ -589,7 +593,10 @@ async function auditSize(browser, size, scheme) {
     if (state === "consent" || state === "starter") continue;
     await openApp(page);
     try {
-      if ((await STEPS[state](page, { layout, compact })) === false) continue;
+      if ((await STEPS[state](page, { layout, compact })) === false) {
+        if (PHOTO_STATES.includes(state)) photosSkipped = true;
+        continue;
+      }
       if (lang) await waitForLanguage(page);
       await audit(page, `${size} ${scheme} ${state}`, sizeLayout);
     } catch (error) {
@@ -663,6 +670,7 @@ await Promise.all(
   process.exit(2);
 });
 await browser.close();
+if (photosSkipped) console.log(PHOTOS_SKIPPED);
 
 console.log(
   `\n${totals.states} screen states${lang ? ` in ${lang}` : ""}: ${totals.text} text elements, ${totals.icon} icons and ` +

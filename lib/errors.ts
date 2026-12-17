@@ -38,6 +38,10 @@ export const DATABASE_MESSAGES: Readonly<Record<string, ErrorCode>> = {
   "You can only delete active sightings you posted.": "deleteSightingNotYours",
   "Save your account with a username and password first.": "recoveryKeyNeedsAccount",
   "Enter your password again to make a recovery key.": "recoveryKeyReauth",
+  "Save your account to add photos.": "photoNeedsAccount",
+  "You can add photos an hour after saving your account.": "photoAccountTooNew",
+  "You can only add photos to a report you just posted.": "photoNotYours",
+  "A report can have up to 3 photos.": "photoLimit",
 };
 
 // The code for an error from the database (PostgREST or supabase-js): one of

@@ -107,6 +107,8 @@ export const STATES = [
   "home",
   "map-only",
   "alert",
+  "card-photos",
+  "photo-viewer",
   "reports-nearby",
   "reports-selected",
   "reports-search",
@@ -148,6 +150,10 @@ export const STATES = [
   "newkey",
   "newkey-error",
   "key-error",
+  // Photos on a report: the account saved in "key" is too new, then an hour
+  // older (on the stand-in, and logged in again).
+  "report-photos-wait",
+  "report-photos",
   "nokey",
   // Alerts: they need the app built with a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY
   // (see the top). The "on" states come last: they turn alerts on.
@@ -272,6 +278,34 @@ async function openReports(page, compact) {
   await page.waitForSelector(".report-list .report-row");
 }
 
+// Photos ship switched off (lib/features.ts). Their states are checked only
+// on a build made with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos; on any other
+// build their steps return false (skipped), and the checks say so in one line.
+// The sign is the app's own: the photo row of the card or the form, which a
+// build with photos off never shows.
+export const PHOTO_STATES = ["card-photos", "photo-viewer", "report-photos-wait", "report-photos"];
+export const PHOTOS_SKIPPED =
+  "Photo states skipped: this build has photos switched off (build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos to check them).";
+async function shows(page, selector) {
+  return page
+    .waitForSelector(selector, { state: "attached", timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+}
+
+// The card of the stand-in's pin with two photos, with both loaded; false
+// when this build shows no photos.
+async function openCardWithPhotos(page, compact) {
+  await openReports(page, compact);
+  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+  await page.waitForSelector(".detail-card");
+  if (!(await shows(page, ".detail-card .detail-photos"))) return false;
+  await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 2, null, {
+    timeout: 30000,
+  });
+  return true;
+}
+
 // The report form, started at a searched place ("Submit a report" with a
 // place in the search box), as the README describes. The map opens on the
 // whole country, where a tap can fall outside the places pins can go, and an
@@ -329,6 +363,54 @@ async function accountWithoutKey() {
   return username;
 }
 
+// The account saved in "key", logged in again after the stand-in made it an
+// hour older (/__mock/age), so this browser learns its new age.
+// Per page: the sizes run side by side, each with its own account.
+const savedUsernames = new WeakMap();
+async function logInAgain(page) {
+  await openSettings(page);
+  await page.click('[data-opens="login"]');
+  await page.waitForSelector(".account-form");
+  await page.fill(".account-form input[autocomplete='username']", savedUsernames.get(page));
+  await page.fill('.account-form input[type="password"]', PASSWORD);
+  await page.click('.account-form button[type="submit"]');
+  await page.waitForSelector(".account-form", { state: "detached" });
+  // Logging in refreshes the page's data; let it finish before moving on.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await settle(page);
+}
+
+// Three test photos drawn in the page (a JPEG, a PNG and a WebP), as files
+// for the report form's file input.
+async function testPhotos(page) {
+  const made = await page.evaluate(async () => {
+    const draw = async (width, height, type, sky) => {
+      const canvas = new OffscreenCanvas(width, height);
+      const g = canvas.getContext("2d");
+      g.fillStyle = sky;
+      g.fillRect(0, 0, width, height);
+      g.fillStyle = "#77786f";
+      g.fillRect(0, height * 0.62, width, height);
+      g.fillStyle = "#282c34";
+      g.fillRect(width * 0.2, height * 0.45, width * 0.5, height * 0.25);
+      const bytes = new Uint8Array(await (await canvas.convertToBlob({ type, quality: 0.9 })).arrayBuffer());
+      let text = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(text);
+    };
+    return [
+      await draw(1600, 1200, "image/jpeg", "#96b4cd"),
+      await draw(1200, 1600, "image/png", "#cdbea0"),
+      await draw(1600, 900, "image/webp", "#a0c8b4"),
+    ];
+  });
+  return [
+    { name: "street.jpg", mimeType: "image/jpeg", buffer: Buffer.from(made[0], "base64") },
+    { name: "corner.png", mimeType: "image/png", buffer: Buffer.from(made[1], "base64") },
+    { name: "van.webp", mimeType: "image/webp", buffer: Buffer.from(made[2], "base64") },
+  ];
+}
+
 const RECOVERY_STEPS = {
   async forgot(page) {
     await openForgot(page);
@@ -349,7 +431,8 @@ const RECOVERY_STEPS = {
     await openSettings(page);
     await page.click('[data-opens="save"]');
     await page.waitForSelector(".account-form");
-    await page.fill(".account-form input[autocomplete='username']", newUsername());
+    savedUsernames.set(page, newUsername());
+    await page.fill(".account-form input[autocomplete='username']", savedUsernames.get(page));
     for (const input of await page.locator('.account-form input[type="password"]').all()) await input.fill(PASSWORD);
     await page.click('.account-form button[type="submit"]');
     await page.waitForSelector(".recovery-key");
@@ -388,6 +471,22 @@ const RECOVERY_STEPS = {
     await page.waitForFunction(() => document.querySelector(".copy-block [role=status]")?.textContent);
     await page.getByRole("button", { name: either("Done") }).click();
     await page.waitForSelector(".account-form .form-error");
+  },
+  async "report-photos-wait"(page, { layout }) {
+    await startReportAt(page, false, layout);
+    if (!(await shows(page, ".modal .photo-section"))) return false;
+    await page.waitForSelector(".modal .photo-locked");
+  },
+  async "report-photos"(page, { layout }) {
+    await fetch(`${STAND_IN}/__mock/age`, { method: "POST", body: JSON.stringify({ username: savedUsernames.get(page) }) });
+    await logInAgain(page);
+    await openApp(page);
+    await startReportAt(page, false, layout);
+    if (!(await shows(page, ".modal .photo-section"))) return false;
+    await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
+    await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
+      timeout: 30000,
+    });
   },
   async nokey(page) {
     const username = await accountWithoutKey();
@@ -543,6 +642,16 @@ export const STEPS = {
     await openReports(page, compact);
     await page.click(".report-list .report-row");
     await page.waitForSelector(".detail-card");
+  },
+  // The card of the stand-in's sighting with two photos (Spring Garden
+  // Street), and its first photo opened large.
+  async "card-photos"(page, { compact }) {
+    return openCardWithPhotos(page, compact);
+  },
+  async "photo-viewer"(page, { compact }) {
+    if (!(await openCardWithPhotos(page, compact))) return false;
+    await page.locator(".detail-photos .detail-photo").first().click();
+    await page.waitForSelector("dialog.photo-viewer[open] img");
   },
   async "reports-nearby"(page, { compact }) {
     await openReports(page, compact);

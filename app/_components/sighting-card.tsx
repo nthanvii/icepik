@@ -19,6 +19,7 @@ import {
 } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
 import { ChevronIcon, CloseIcon, PinIcon } from "./icons";
+import { SightingPhotos } from "./sighting-photos";
 
 // Errors from the database that mean the pin should leave the map.
 const GONE: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["sightingExpired", "sightingMissing"]);
@@ -151,6 +152,7 @@ export function SightingCard({
       <div className="detail-body">
         <p className="detail-summary">{sightingSummary(sighting)}</p>
         {sighting.description ? <p className="detail-description">{sighting.description}</p> : null}
+        <SightingPhotos key={sighting.id} sighting={sighting} />
         <p className="detail-status">
           <span className={`badge badge-${status}`}>{statusLabel(status)}</span>
           <span>{voteCounts(sighting)}</span>

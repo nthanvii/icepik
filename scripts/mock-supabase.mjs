@@ -45,6 +45,25 @@
 // the secret key in apikey, with no Authorization header (as the Edge
 // Function sends it) or with "Bearer <secret key>" (as supabase-js does);
 // any other caller gets permission denied.
+// Photos on reports, as database/migrations/20261217_sighting_photos.sql:
+// - posting a sighting (POST /rest/v1/sightings) stores it with who posted
+//   it, and sighting_reporters lists the signed-in account's own posts;
+//   delete_my_sighting deletes one of them;
+// - a saved account's email_confirmed_at is when it was saved;
+// - reserve_sighting_photo refuses an anonymous account, one saved less than
+//   an hour ago, someone else's or an older report (10 minutes) and a 4th
+//   photo, with the SQL's messages; photo_uploaded, photo_upload_failed and
+//   photos_to_delete take the secret key only; sighting_photo returns a
+//   ready photo of a pin on the map that isn't Disputed;
+// - Storage: the private bucket sighting-photos, upload, download and bulk
+//   delete with the secret key only (anyone else: not found), as it has no
+//   policies.
+// POST /__mock/age makes every account an hour older ({ username }: only
+// that one); POST /__mock/expire
+// expires every posted sighting (or { id }); POST /__mock/purge runs the
+// hourly cleanup's photo part and deletes the files nothing points to.
+// GET /__mock/photos lists stored files as { name, bytes, markers, width,
+// height } (the JPEG markers up to the image data, never the bytes).
 // GET /__mock/requests lists the requests this project received (method,
 // path, and whether they used the secret key in both apikey and
 // Authorization: never a body or a header), so a check can prove the demo's
@@ -82,6 +101,7 @@ const base = (i, o) => ({
   location_label: `Fixture street ${i}`,
   verification_score: null,
   verification_status: "unverified",
+  photo_count: 0,
   ...o,
 });
 const N = Number(process.env.MOCK_COUNT || 8);
@@ -113,6 +133,7 @@ const rows = () =>
       lat,
       lng,
       location_label: label,
+      photo_count: i === FIXTURE_WITH_PHOTOS - 1 ? FIXTURE_PHOTOS.length : 0,
       confirm_count: v.confirm,
       dispute_count: v.dispute,
       verification_status: statusFor(v.confirm, v.dispute, s),
@@ -158,6 +179,7 @@ const userJson = (u) => ({
   user_metadata: {},
   identities: [],
   created_at: u.createdAt,
+  email_confirmed_at: u.savedAt ?? null,
 });
 
 function newSession(u, password) {
@@ -256,6 +278,7 @@ async function accounts(req, url) {
         }
         u.email = name;
         u.password = input.password;
+        u.savedAt = iso(Date.now());
       } else if (input.password !== undefined) {
         if (u.password !== null && input.current_password === undefined) {
           return authError(400, "current_password_required", "Current password required");
@@ -468,6 +491,288 @@ async function vapid(req, url) {
   return [204, null];
 }
 
+// ---------------------------------------------------------------- photos
+
+// Sightings posted against this stand-in: id -> { row, reporter }.
+const posted = new Map();
+// sighting_photos rows: id -> { id, sightingId, position, width, height, ready }.
+const photoRows = new Map();
+// The bucket: file name -> Buffer.
+const bucket = new Map();
+// Fixture sighting 2 (Spring Garden Street) has two photos from the start,
+// so a card with photos can be checked without posting one: two drawn
+// 640 x 480 street scenes (no people, no plates), with no metadata segment.
+const FIXTURE_WITH_PHOTOS = 2;
+const FIXTURE_PHOTOS = [
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxO" +
+    "UlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09P" +
+    "T09PT09PT0//wAARCAHgAoADASIAAhEBAxEB/8QAGwABAQEBAQEBAQAAAAAAAAAAAAUGBwQDAgH/xABEEAEAAAIDDAQMBAYCAwAA" +
+    "AAAAAQIDBBUFERZSY2SRoqPR4eISITFzBhM1QURRVIGCk7LCFCKxwTI0Q2FxoSQzQvDx/8QAGAEBAQEBAQAAAAAAAAAAAAAAAAEC" +
+    "AwT/xAAZEQEAAwEBAAAAAAAAAAAAAAAAAQISETH/2gAMAwEAAhEDEQA/ALgD1PKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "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" +
+    "YqNwKSaaWeuxhLLCP/XLG/GP+Y+b3f6aGWWEssJZYQhLCF6EIQ6oQB/QEAAAAAAAAAAAAAAAAAAAAAAAAAAHkupVPxlRno4Q/PD8" +
+    "0n+Yf+3vexs0sZZoyzQjCaEb0YRh1wi3qbdS5NHXo+No5oUdNCHbe6pvVf3qMoPZT3Kr1BNemq888L8b0ZIdKEdHZ735orm16lm6" +
+    "MtVpIRvX/wA0OjDTEHlau4dSjVKnGakljLS0sb80I9sIeaH7+98rmXElqtJCmrE0tJSQ/hlhD8ssfX/dXAAQAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//Z",
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxO" +
+    "UlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09P" +
+    "T09PT09PT0//wAARCAHgAoADASIAAhEBAxEB/8QAGwABAAIDAQEAAAAAAAAAAAAAAAUHAwQGAgH/xABAEAEAAAMDBwYLBgcBAAAA" +
+    "AAAAAQIDBBajBRETU2SS4QYSITE1shQyRFFhZXSDwtLiIkFzobHBIzRDcXKBkUL/xAAYAQEBAQEBAAAAAAAAAAAAAAAAAQMCBP/E" +
+    "AB0RAQACAgMBAQAAAAAAAAAAAAABEgITETFhAzL/2gAMAwEAAhEDEQA/AOnAeVsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+    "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",
+].map((text) => Buffer.from(text, "base64"));
+FIXTURE_PHOTOS.forEach((bytes, i) => {
+  const id = `00000000-0000-4000-9000-${String(i + 1).padStart(12, "0")}`;
+  const sightingId = `00000000-0000-4000-8000-${String(FIXTURE_WITH_PHOTOS).padStart(12, "0")}`;
+  photoRows.set(id, { id, sightingId, position: i + 1, width: 640, height: 480, ready: true });
+  bucket.set(`${id}.jpg`, bytes);
+});
+// Sightings on the map: the fixtures and the active posted ones.
+const activeRows = () => [...rows(), ...postedRows()];
+const HOUR = 3600000;
+const postedRows = () => [...posted.values()].map((p) => p.row).filter((r) => Date.parse(r.expires_at) > Date.now());
+const readRaw = (req) =>
+  new Promise((resolve) => {
+    const parts = [];
+    req.on("data", (chunk) => parts.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(parts)));
+  });
+const photoCount = (id) => [...photoRows.values()].filter((p) => p.sightingId === id && p.ready).length;
+const notFound = () => [400, { statusCode: "404", error: "not_found", message: "Object not found" }];
+// The JPEG markers up to the image data, and the frame's size.
+function jpegSummary(buf) {
+  const markers = [];
+  let width = 0;
+  let height = 0;
+  if (buf[0] !== 0xff || buf[1] !== 0xd8) return { markers, width, height };
+  markers.push("SOI");
+  let at = 2;
+  while (at + 4 <= buf.length && buf[at] === 0xff) {
+    const m = buf[at + 1];
+    const len = buf.readUInt16BE(at + 2);
+    const name =
+      m >= 0xe0 && m <= 0xef ? `APP${m - 0xe0}` : m === 0xfe ? "COM" : m === 0xdb ? "DQT" : m === 0xc4 ? "DHT" : m === 0xda ? "SOS" : m >= 0xc0 && m <= 0xcf ? `SOF${m - 0xc0}` : `0x${m.toString(16)}`;
+    markers.push(name);
+    if (name.startsWith("SOF")) {
+      height = buf.readUInt16BE(at + 5);
+      width = buf.readUInt16BE(at + 7);
+    }
+    if (m === 0xda) break;
+    at += 2 + len;
+  }
+  return { markers, width, height };
+}
+
+async function photos(req, url) {
+  const path = url.pathname;
+  const session = live(req);
+  if (path === "/rest/v1/sightings" && req.method === "POST") {
+    if (!session) return dbError("new row violates row-level security policy", "42501");
+    const input = await readBody(req);
+    const row = base(0, {
+      id: randomUUID(),
+      lat: Math.round(input.lat * 1000) / 1000,
+      lng: Math.round(input.lng * 1000) / 1000,
+      category: input.category,
+      agent_count: input.agent_count ?? null,
+      vehicle_count: input.vehicle_count ?? null,
+      location_label: input.location_label ?? null,
+      description: input.description ?? null,
+      created_at: iso(Date.now()),
+      expires_at: iso(Date.now() + 4 * HOUR),
+      verification_status: "unverified",
+      photo_count: 0,
+    });
+    posted.set(row.id, { row, reporter: session.userId });
+    return [201, row];
+  }
+  if (path === "/rest/v1/sighting_reporters" && req.method === "GET") {
+    if (!session) return [200, []];
+    return [200, [...posted.values()].filter((p) => p.reporter === session.userId && Date.parse(p.row.expires_at) > Date.now()).map((p) => ({ sighting_id: p.row.id }))];
+  }
+  const rpc = path.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
+  if (rpc === "delete_my_sighting" && req.method === "POST") {
+    const input = await readBody(req);
+    const p = posted.get(input.target_sighting_id);
+    if (!session || !p || p.reporter !== session.userId || Date.parse(p.row.expires_at) <= Date.now()) {
+      return dbError("You can only delete active sightings you posted.");
+    }
+    posted.delete(p.row.id);
+    for (const photo of photoRows.values()) if (photo.sightingId === p.row.id) photoRows.delete(photo.id);
+    return [204, null];
+  }
+  if (rpc === "reserve_sighting_photo" && req.method === "POST") {
+    const input = await readBody(req);
+    const u = session && users.get(session.userId);
+    if (!u || !u.email) return dbError("Save your account to add photos.");
+    const savedAt = Math.max(Date.parse(u.createdAt), u.savedAt ? Date.parse(u.savedAt) : 0);
+    if (savedAt > Date.now() - HOUR) return dbError("You can add photos an hour after saving your account.");
+    const p = posted.get(input.target_sighting_id);
+    if (
+      !p ||
+      p.reporter !== u.id ||
+      Date.parse(p.row.expires_at) <= Date.now() ||
+      Date.parse(p.row.created_at) <= Date.now() - 10 * MINUTE
+    ) {
+      return dbError("You can only add photos to a report you just posted.");
+    }
+    const position = [...photoRows.values()].filter((x) => x.sightingId === p.row.id).length + 1;
+    if (position > 3) return dbError("A report can have up to 3 photos.");
+    const ok = (n) => Number.isInteger(n) && n >= 1 && n <= 1600;
+    if (!ok(input.photo_width) || !ok(input.photo_height)) return checkViolation();
+    const id = randomUUID();
+    photoRows.set(id, { id, sightingId: p.row.id, position, width: input.photo_width, height: input.photo_height, ready: false });
+    return [200, id];
+  }
+  if ((rpc === "photo_uploaded" || rpc === "photo_upload_failed" || rpc === "photos_to_delete") && req.method === "POST") {
+    const input = await readBody(req);
+    if (!isSecretKey(req)) return dbError(`permission denied for function ${rpc}`, "42501");
+    if (rpc === "photos_to_delete") return [200, toDelete()];
+    const photo = photoRows.get(input.p_photo_id);
+    if (rpc === "photo_upload_failed") {
+      if (photo && !photo.ready) photoRows.delete(photo.id);
+      return [204, null];
+    }
+    if (!photo) return [200, null];
+    photo.ready = true;
+    const p = posted.get(photo.sightingId);
+    if (!p) return [200, null];
+    p.row.photo_count = photoCount(p.row.id);
+    return [200, p.row];
+  }
+  if (rpc === "sighting_photo" && req.method === "POST") {
+    const input = await readBody(req);
+    const photo = [...photoRows.values()].find((x) => x.sightingId === input.target_sighting_id && x.position === input.photo_position);
+    const row = activeRows().find((r) => r.id === input.target_sighting_id);
+    const visible = photo && photo.ready && row && row.verification_status !== "disputed";
+    return [200, visible ? [{ id: photo.id, width: photo.width, height: photo.height }] : []];
+  }
+  const object = path.match(/^\/storage\/v1\/object\/sighting-photos\/([0-9a-f-]{36}\.jpg)$/)?.[1];
+  if (object && req.method === "POST") {
+    const bytes = await readRaw(req);
+    if (!isSecretKey(req)) return [403, { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" }];
+    if (bucket.has(object)) return [409, { statusCode: "409", error: "Duplicate", message: "The resource already exists" }];
+    if (req.headers["content-type"] !== "image/jpeg" || bytes.length > 1048576) {
+      return [400, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" }];
+    }
+    bucket.set(object, bytes);
+    return [200, { Key: `sighting-photos/${object}`, Id: randomUUID() }];
+  }
+  if (object && req.method === "GET") {
+    if (!isSecretKey(req) || !bucket.has(object)) return notFound();
+    return [200, null, bucket.get(object)];
+  }
+  if (path === "/storage/v1/object/sighting-photos" && req.method === "DELETE") {
+    const input = await readBody(req);
+    if (!isSecretKey(req)) return [200, []];
+    const gone = (input.prefixes ?? []).filter((name) => bucket.delete(name));
+    return [200, gone.map((name) => ({ name }))];
+  }
+  if (path.startsWith("/storage/v1/object/")) return notFound();
+  return null;
+}
+
+// photos_to_delete(): files that no photo of a pin on the map points to.
+function toDelete() {
+  const live = new Set(
+    [...photoRows.values()]
+      .filter((x) => {
+        const row = activeRows().find((r) => r.id === x.sightingId);
+        return row && (x.ready || Date.parse(row.created_at) > Date.now() - 20 * MINUTE);
+      })
+      .map((x) => `${x.id}.jpg`),
+  );
+  return [...bucket.keys()].filter((name) => !live.has(name));
+}
+
 http
   .createServer(async (req, res) => {
     const h = {
@@ -490,6 +795,36 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
     }
+    if (url.pathname === "/__mock/age" && req.method === "POST") {
+      const input = await readBody(req);
+      const email = input.username ? `${input.username}${LOGIN_DOMAIN}` : null;
+      for (const u of users.values()) {
+        if (email && u.email !== email) continue;
+        u.createdAt = iso(Date.parse(u.createdAt) - HOUR - MINUTE);
+        if (u.savedAt) u.savedAt = iso(Date.parse(u.savedAt) - HOUR - MINUTE);
+      }
+      res.writeHead(200, h);
+      return res.end("{}");
+    }
+    if (url.pathname === "/__mock/expire" && req.method === "POST") {
+      const input = await readBody(req);
+      for (const p of posted.values()) if (!input.id || p.row.id === input.id) p.row.expires_at = iso(Date.now() - 1000);
+      res.writeHead(200, h);
+      return res.end("{}");
+    }
+    if (url.pathname === "/__mock/purge" && req.method === "POST") {
+      // The rows of pins no longer on the map (the fixtures always are).
+      const live = new Set(activeRows().map((r) => r.id));
+      for (const x of photoRows.values()) if (!live.has(x.sightingId)) photoRows.delete(x.id);
+      const names = toDelete();
+      names.forEach((name) => bucket.delete(name));
+      res.writeHead(200, h);
+      return res.end(JSON.stringify({ deleted: names.length }));
+    }
+    if (url.pathname === "/__mock/photos") {
+      res.writeHead(200, h);
+      return res.end(JSON.stringify([...bucket].map(([name, buf]) => ({ name, bytes: buf.length, ...jpegSummary(buf) }))));
+    }
     if (url.pathname === "/__mock/push") {
       if (req.method === "POST") pushRows.clear();
       res.writeHead(200, h);
@@ -497,15 +832,16 @@ http
     }
     requests.push({ method: req.method, path: url.pathname, secretKey: isAdmin(req) });
     if (requests.length > 5000) requests.shift();
-    const answer = (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url));
+    const answer =
+      (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
       const [code, json, raw] = answer;
-      res.writeHead(code, h);
+      res.writeHead(code, raw ? { ...h, "Content-Type": "image/jpeg" } : h);
       return res.end(raw ?? (json === null ? "" : JSON.stringify(json)));
     }
     if (url.pathname === "/rest/v1/sightings" && req.method === "GET") {
       clock = Date.now();
-      body = JSON.stringify(rows());
+      body = JSON.stringify([...rows(), ...postedRows()]);
     } else if (url.pathname === "/rest/v1/rpc/vote_on_sighting" && req.method === "POST") {
       // As the database's vote_on_sighting(): one vote per person (this
       // stand-in has one person), and the real map's 1 km check.
