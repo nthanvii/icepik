@@ -89,7 +89,7 @@ export function AccountStarter({
           <p className="form-error">{message}</p>
           <div className="form-actions">
             <button type="button" className="secondary-button" onClick={onDismiss}>
-              Just view the map
+              {t("starter.viewMap")}
             </button>
             <button
               type="button"
@@ -101,12 +101,12 @@ export function AccountStarter({
                 setAttempt((count) => count + 1);
               }}
             >
-              Try again
+              {t("starter.tryAgain")}
             </button>
           </div>
         </>
       ) : (
-        <p>Setting up your anonymous account…</p>
+        <p>{t("starter.settingUp")}</p>
       )}
       {noSession && captchaEnabled ? (
         <Captcha

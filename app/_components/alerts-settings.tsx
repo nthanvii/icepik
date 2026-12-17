@@ -14,6 +14,7 @@ import {
 } from "@/lib/alerts/client";
 import { alertText } from "@/lib/alerts/strings";
 import type { MessageKey } from "@/lib/i18n/core";
+import { formatList } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { ALERT_DISTANCES_MI } from "@/lib/push-cells";
 import {
@@ -76,7 +77,7 @@ export function AlertsSettings({
   // What the last action did, read from a polite live region: a message key,
   // shown in the current language.
   const [status, setStatus] = useState<MessageKey | null>(null);
-  const { t } = useT();
+  const { t, tp, tr } = useT();
   const statusId = useId();
   const needsId = useId();
   const stateHeading = useRef<HTMLHeadingElement>(null);
@@ -109,7 +110,7 @@ export function AlertsSettings({
   const rows: Row[] = [
     { id: "home", label: t("place.home"), set: Boolean(places.home) },
     { id: "work", label: t("place.work"), set: Boolean(places.work) },
-    ...customPlaces.map((place) => ({ id: place.id, label: place.name, set: true })),
+    ...customPlaces.map((place) => ({ id: place.id, label: place.name || t("place.custom"), set: true })),
   ];
   const existing = new Set(rows.filter((row) => row.set).map((row) => row.id));
   const watched = settings.placeIds.filter((id) => existing.has(id));
@@ -208,7 +209,11 @@ export function AlertsSettings({
             ALERT_DISTANCES_MI (1, 2, 5), so the steps are equal. */}
         <div className="choice-group">
           <label htmlFor="alert-distance">
-            {alertText("distanceLegend")}: <strong>{alertText("distanceOption", { n: settings.distanceMiles })}</strong>
+            {tr(
+              "alerts.distanceLegendValue",
+              { distance: alertText("distanceOption", { n: settings.distanceMiles }) },
+              { value: (c) => <strong>{c}</strong> },
+            )}
           </label>
           <input
             id="alert-distance"
@@ -217,9 +222,7 @@ export function AlertsSettings({
             max={ALERT_DISTANCES_MI.length - 1}
             step={1}
             value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
-            aria-valuetext={alertText(settings.distanceMiles === 1 ? "distanceValueTextOne" : "distanceValueText", {
-              n: settings.distanceMiles,
-            })}
+            aria-valuetext={tp("alerts.distanceValueText", settings.distanceMiles)}
             aria-describedby="alert-distance-note"
             onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
             style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
@@ -380,9 +383,7 @@ export function AlertsSettings({
               </button>
             </div>
             <p id={needsId} className="detail-hint">
-              {needs.length
-                ? `${alertText("needsLead")} ${needs.join(", ")}.`
-                : alertText("readyToTurnOn")}
+              {needs.length ? t("alerts.needsList", { items: formatList(needs, "unit") }) : alertText("readyToTurnOn")}
             </p>
           </section>
         </>
@@ -458,8 +459,7 @@ export function AlertsSettings({
                   {alertText("lastLabel")}
                 </span>
                 <span id="last-hint" className="detail-hint">
-                  {alertText("lastHint")}
-                  {location !== "granted" ? ` ${alertText("lastNoLocation")}` : ""}
+                  {alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
                 </span>
               </span>
               <span className="switch">

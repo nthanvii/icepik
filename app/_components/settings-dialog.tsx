@@ -3,8 +3,9 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  PASSWORD_RULES,
-  USERNAME_RULES,
+  MIN_PASSWORD_LENGTH,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
   authErrorCode,
   checkPassword,
   checkUsername,
@@ -13,9 +14,9 @@ import {
   usernameOf,
 } from "@/lib/accounts";
 import { disableAlerts, useAlertSettings } from "@/lib/alerts/client";
-import { alertText } from "@/lib/alerts/strings";
-import { databaseErrorCode, errorKey } from "@/lib/errors";
-import { t } from "@/lib/i18n/core";
+import { databaseErrorCode } from "@/lib/errors";
+import { type MessageKey } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
 import {
   CUSTOM_PLACES_MAX,
   clearDeviceStorage,
@@ -42,16 +43,18 @@ import { useBackStep } from "@/lib/use-back-layers";
 import {
   AskForRecoveryKey,
   ForgotPassword,
+  errorMsg,
   MakeRecoveryKey,
   RecoveryKeyShown,
   signInWithPasswordAgain,
   useCaptchaMessage,
   useCaptcha,
+  type Msg,
   type ShownKey,
 } from "./account-recovery";
 import { AlertsSettings, alertsJustTurnedOn, forgetAlertsJustTurnedOn } from "./alerts-settings";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_ABOUT, useDemo } from "./demo-context";
+import { useDemo } from "./demo-context";
 import { Captcha, captchaEnabled } from "./captcha";
 import { ChevronIcon, PlaceIcon } from "./icons";
 import { ProfileAvatar } from "./profile-avatar";
@@ -77,11 +80,6 @@ type View =
   | "newkey"
   | "nokey";
 
-// What the browser's confirm asks when Settings is closed while a recovery
-// key is on screen.
-const CLOSE_WITH_KEY =
-  "Close without storing your recovery key? ICEPik can't show it again.";
-
 export type SettingsProps = {
   supabase: Client;
   user: User | null;
@@ -93,7 +91,7 @@ export type SettingsProps = {
   customPlaces: CustomPlace[];
   onPickPlace: (name: PlaceName | "custom") => void;
   onShowPlace: (place: SavedPlace) => void;
-  onNotice: (message: string) => void;
+  onNotice: (message: Msg) => void;
   onClose: () => void;
   // Sets what closing Settings (Close, Escape, a click outside) must ask
   // first, or null to close at once.
@@ -111,9 +109,8 @@ export type SettingsProps = {
 };
 type Props = SettingsProps;
 
-export const PLACE_LABEL: Record<PlaceName, string> = { home: "Home", work: "Work" };
-
 export function SettingsDialog(outerProps: Props) {
+  const { t } = useT();
   const { start, onExit } = outerProps;
   // In the setup, "close Settings" means the account step is over.
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
@@ -126,7 +123,7 @@ export function SettingsDialog(outerProps: Props) {
   // Kept here, not in a view, so Back from Log in, Terms or Clear this
   // device returns to the same section.
   const [tab, setTab] = useState<SettingsTab | null>(
-    props.startTab && settingsTabs(demo).some((t) => t.id === props.startTab) ? props.startTab : null,
+    props.startTab && settingsTabs(demo).some((item) => item.id === props.startTab) ? props.startTab : null,
   );
   const shownTab = tab ?? (compact ? null : "account");
   // Phones: whether the list of sections has been on screen since Settings
@@ -172,8 +169,9 @@ export function SettingsDialog(outerProps: Props) {
 
   // Closing Settings while a key shows asks first.
   useEffect(() => {
-    onCloseGuard(view === "key" ? CLOSE_WITH_KEY : null);
-  }, [view, onCloseGuard]);
+    // The question is finished text, so it is set again if the language changes.
+    onCloseGuard(view === "key" ? t("settings.closeWithKey") : null);
+  }, [view, onCloseGuard, t]);
   useEffect(() => () => onCloseGuard(null), [onCloseGuard]);
 
   // Each view starts at the top. Its heading takes focus, so keyboard users
@@ -233,24 +231,20 @@ export function SettingsDialog(outerProps: Props) {
     onCloseGuard(null);
     if (shown.reason === "saved") {
       setHasKey(true);
-      onNotice(`Account saved. Your username is ${shown.username}.`);
+      onNotice({ key: "settings.noticeAccountSaved", values: { username: shown.username } });
       return go("main", '[data-opens="newkey"]');
     }
     if (shown.reason === "reset" && !shown.signedIn) {
-      onNotice("Your password is changed. Log in with your new password.");
+      onNotice({ key: "settings.noticePasswordChanged" });
       return go("login");
     }
     if (shown.reason === "reset" || opener.current !== "newkey") {
       // After a reset or a log-in, Settings closes as after any log-in.
-      onNotice(`Logged in as ${shown.username}.`);
+      onNotice({ key: "settings.noticeLoggedIn", values: { username: shown.username } });
       return onClose();
     }
     setHasKey(true);
-    onNotice(
-      shown.reason === "first"
-        ? "Your recovery key is ready."
-        : "Your new recovery key is ready. The old one no longer works.",
-    );
+    onNotice({ key: shown.reason === "first" ? "settings.noticeKeyReadyFirst" : "settings.noticeKeyReadyNew" });
     go("main", '[data-opens="newkey"]');
   }
 
@@ -284,7 +278,7 @@ export function SettingsDialog(outerProps: Props) {
             {/* Stays in view while the terms scroll, so you can go back from anywhere. */}
             <div className="form-actions sticky-actions">
               <button type="button" className="secondary-button" onClick={back}>
-                Back
+                {t("settings.policyBack")}
               </button>
             </div>
           </>
@@ -301,7 +295,7 @@ export function SettingsDialog(outerProps: Props) {
             // the account has no key and offers to make one.
             setHasKey(false);
             setTab("account");
-            onNotice("Your account is saved. Make your recovery key in Settings.");
+            onNotice({ key: "settings.noticeSavedNoKey" });
             go("main", '[data-opens="newkey"]');
           }}
         />
@@ -334,7 +328,7 @@ export function SettingsDialog(outerProps: Props) {
           supabase={supabase}
           username={username ?? ""}
           onLater={() => {
-            onNotice(`Logged in as ${username}.`);
+            onNotice({ key: "settings.noticeLoggedIn", values: { username: username ?? "" } });
             onClose();
           }}
           onKey={showKey}
@@ -364,6 +358,7 @@ function SettingsShell({
   onTab: (tab: SettingsTab | null) => void;
   children: ReactNode;
 }) {
+  const { t, tp } = useT();
   const demo = useDemo();
   const tabs = settingsTabs(demo);
   const motion = useBackgroundMotion();
@@ -372,18 +367,18 @@ function SettingsShell({
   const placeCount = (places.home ? 1 : 0) + (places.work ? 1 : 0) + customPlaces.length;
   // Phones: a line under each section's name, so the list says where things stand.
   const summary: Record<SettingsTab, string> = {
-    account: username ? `Saved as ${username}` : "Not saved",
-    places: placeCount ? `${placeCount} saved` : "None saved yet",
-    alerts: alertsOn ? "Alerts are on" : "Alerts are off",
-    general: `Moving background ${motion ? "on" : "off"}`,
-    privacy: "Terms, clear this device, delete",
+    account: username ? t("settings.summaryAccountSaved", { username }) : t("settings.summaryAccountNotSaved"),
+    places: placeCount ? tp("settings.summaryPlaces", placeCount) : t("settings.summaryPlacesNone"),
+    alerts: alertsOn ? t("settings.summaryAlertsOn") : t("settings.summaryAlertsOff"),
+    general: motion ? t("settings.summaryMotionOn") : t("settings.summaryMotionOff"),
+    privacy: t("settings.summaryPrivacy"),
   };
 
-  const items: SplitItem<SettingsTab>[] = tabs.map((t) => ({
-    id: t.id,
-    label: t.label,
-    icon: <SettingsTabIcon tab={t.id} />,
-    summary: summary[t.id],
+  const items: SplitItem<SettingsTab>[] = tabs.map((tab) => ({
+    id: tab.id,
+    label: t(tab.label),
+    icon: <SettingsTabIcon tab={tab.id} />,
+    summary: summary[tab.id],
   }));
 
   if (compact) {
@@ -392,7 +387,7 @@ function SettingsShell({
         {tab === null ? (
           <>
             <ProfileCard user={user} />
-            <SplitList items={items} label="Settings sections" rowAttr="data-tab-row" onChoose={onTab} />
+            <SplitList items={items} label={t("settings.sectionsLabel")} rowAttr="data-tab-row" onChoose={onTab} />
           </>
         ) : (
           <div className="split-pane" id="settings-pane">
@@ -411,7 +406,7 @@ function SettingsShell({
         <SplitTabs
           items={items}
           current={current}
-          label="Settings sections"
+          label={t("settings.sectionsLabel")}
           idFor={(id) => `settings-tab-${id}`}
           paneId="settings-pane"
           onChoose={onTab}
@@ -431,6 +426,7 @@ function SettingsShell({
 
 // Whose Settings these are: the picture, the name, and whether it's saved.
 function ProfileCard({ user }: { user: User | null }) {
+  const { t } = useT();
   const demo = useDemo();
   const { avatar } = useProfileAvatar(user);
   const username = usernameOf(user);
@@ -438,9 +434,15 @@ function ProfileCard({ user }: { user: User | null }) {
     <div className="settings-profile">
       <ProfileAvatar avatar={avatar} className="avatar-large" />
       <span className="settings-profile-text">
-        <span className="settings-profile-name">{username ?? (user ? "Anonymous account" : "Setting up…")}</span>
+        <span className="settings-profile-name">
+          {username ?? (user ? t("settings.profileAnonymous") : t("settings.profileSettingUp"))}
+        </span>
         <span className="settings-profile-status">
-          {demo ? "Demo account" : username ? "Saved account" : "Lives on this device only"}
+          {demo
+            ? t("settings.profileDemo")
+            : username
+              ? t("settings.profileSaved")
+              : t("settings.profileDeviceOnly")}
         </span>
       </span>
     </div>
@@ -470,28 +472,35 @@ function TabPane({
   onOpen: (view: View) => void;
   onList: () => void;
 }) {
+  const { t, tp, tr } = useT();
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
   const keepNotices = useKeepNotices();
   const demo = useDemo();
-  const [placeStatus, setPlaceStatus] = useState("");
-  const meta = SETTINGS_TABS.find((t) => t.id === tab)!;
-  const lead = tab === "alerts" ? alertText("entryIntro") : meta.lead;
+  // What Remove and Delete did: the message's key and the place it names (Home
+  // or Work by code, so its name follows the language, or a name the person
+  // typed), turned into text when shown.
+  const [placeStatus, setPlaceStatus] = useState<{ key: MessageKey; place: PlaceName | { text: string } } | null>(
+    null,
+  );
+  const placeName = (place: PlaceName | { text: string }) => (typeof place === "string" ? t(`place.${place}`) : place.text);
+  const meta = SETTINGS_TABS.find((item) => item.id === tab)!;
+  const lead = tab === "alerts" ? t("alerts.entryIntro") : meta.lead ? t(meta.lead) : "";
   const nearby = (place: SavedPlace) => {
     const near = sightings.filter(
       (s) => distanceMeters(place.lat, place.lng, s.lat, s.lng) <= ONE_MILE_M,
     ).length;
-    return `${near} ${near === 1 ? "sighting" : "sightings"} within 1 mile`;
+    return tp("settings.placeNearby", near);
   };
 
   return (
     <>
       {compact ? (
-        <BackLink onClick={onList}>All settings</BackLink>
+        <BackLink onClick={onList}>{t("settings.allSettings")}</BackLink>
       ) : null}
       <header className="page-head">
         <h3 id="settings-pane-title" tabIndex={-1}>
-          {meta.label}
+          {t(meta.label)}
         </h3>
         {lead ? <p>{lead}</p> : null}
       </header>
@@ -500,48 +509,42 @@ function TabPane({
         <>
           {demo ? (
             <div className="setup-note">
-              <p>{DEMO_ABOUT} Your account here is a demo account, separate from the real map.</p>
+              <p>{t("settings.demoAccountNote")}</p>
             </div>
           ) : null}
           <section className="pane-group" aria-labelledby="account-title">
-            <h4 id="account-title">{username ? "Saved account" : "This device's account"}</h4>
+            <h4 id="account-title">{username ? t("settings.accountHeadingSaved") : t("settings.accountHeadingDevice")}</h4>
             {username ? (
-              <p>
-                Saved as <strong translate="no">{username}</strong>. Log in with this username to use your account on
-                another phone.
-              </p>
+              <p>{tr("settings.accountSaved", { username }, { name: (c) => <strong translate="no">{c}</strong> })}</p>
             ) : (
-              <p>
-                You&apos;re using an anonymous account that lives on this device. Save it with a username
-                and password to keep it if you switch phones.
-              </p>
+              <p>{t("settings.accountAnonymous")}</p>
             )}
             <div className="button-row">
               {username ? null : (
                 <button type="button" className="primary-button" data-opens="save" onClick={() => onOpen("save")} disabled={!user}>
-                  Save account
+                  {t("settings.saveAccountButton")}
                 </button>
               )}
               <button type="button" className="secondary-button" data-opens="login" onClick={() => onOpen("login")}>
-                {username ? "Log in to another account" : "Log in"}
+                {username ? t("settings.loginAnotherButton") : t("settings.loginButton")}
               </button>
             </div>
             {user === null ? <p className="detail-hint">{t("error.accountSettingUp")}</p> : null}
           </section>
 
           <section className="pane-group" aria-labelledby="activity-title">
-            <h4 id="activity-title">Your activity</h4>
+            <h4 id="activity-title">{t("settings.activityHeading")}</h4>
             <dl className="totals">
               <div>
-                <dt>Sightings posted</dt>
+                <dt>{t("settings.activityPosted")}</dt>
                 <dd>{profile?.sightings_posted ?? "–"}</dd>
               </div>
               <div>
-                <dt>Votes cast</dt>
+                <dt>{t("settings.activityVotes")}</dt>
                 <dd>{profile?.votes_cast ?? "–"}</dd>
               </div>
               <div>
-                <dt>On the map now</dt>
+                <dt>{t("settings.activityOnMap")}</dt>
                 <dd>{activePosts}</dd>
               </div>
             </dl>
@@ -549,18 +552,8 @@ function TabPane({
 
           {username ? (
             <section className="pane-group" aria-labelledby="recovery-title">
-              <h4 id="recovery-title">Recovery key</h4>
-              {hasKey === false ? (
-                <p>
-                  This account has no recovery key yet. Without one, a forgotten password means starting a
-                  new account.
-                </p>
-              ) : (
-                <p>
-                  Your recovery key lets you set a new password if you forget yours. If you think someone saw
-                  it, make a new one: the old one then stops working.
-                </p>
-              )}
+              <h4 id="recovery-title">{t("settings.recoveryHeading")}</h4>
+              {hasKey === false ? <p>{t("settings.recoveryNone")}</p> : <p>{t("settings.recoveryHave")}</p>}
               <div className="button-row">
                 <button
                   type="button"
@@ -568,7 +561,7 @@ function TabPane({
                   data-opens="newkey"
                   onClick={() => onOpen("newkey")}
                 >
-                  {hasKey === false ? "Make a recovery key" : "Make a new recovery key"}
+                  {hasKey === false ? t("settings.recoveryMakeFirst") : t("settings.recoveryMakeNew")}
                 </button>
               </div>
             </section>
@@ -587,8 +580,8 @@ function TabPane({
                 <PlaceIcon name={name} />
               </span>
               <span className="row-text">
-                <span className="row-address">{PLACE_LABEL[name]}</span>
-                <span className="row-meta">{place ? nearby(place) : "Not set"}</span>
+                <span className="row-address">{t(`place.${name}`)}</span>
+                <span className="row-meta">{place ? nearby(place) : t("settings.placeNotSet")}</span>
               </span>
               <span className="place-actions">
                 {place ? (
@@ -596,35 +589,34 @@ function TabPane({
                     <button
                       type="button"
                       className="text-button"
-                      aria-label={`Show ${PLACE_LABEL[name]}`}
+                      aria-label={t("settings.placeShowAria", { place: t(`place.${name}`) })}
                       onClick={() => onShowPlace(place)}
                     >
-                      Show
+                      {t("settings.placeShow")}
                     </button>
                     <button
                       type="button"
                       className="text-button"
-                      aria-label={`Remove ${PLACE_LABEL[name]}`}
+                      aria-label={t("settings.placeRemoveAria", { place: t(`place.${name}`) })}
                       onClick={(event) => {
                         keepFocusInList(event.currentTarget);
-                        setPlaceStatus(
-                          savePlace(name, null)
-                            ? `${PLACE_LABEL[name]} removed from this device.`
-                            : t("error.placeRemoveBlocked", { place: PLACE_LABEL[name] }),
-                        );
+                        setPlaceStatus({
+                          key: savePlace(name, null) ? "settings.placeRemoved" : "error.placeRemoveBlocked",
+                          place: name,
+                        });
                       }}
                     >
-                      Remove
+                      {t("settings.placeRemove")}
                     </button>
                   </>
                 ) : (
                   <button
                     type="button"
                     className="text-button"
-                    aria-label={`Set on map: ${PLACE_LABEL[name]}`}
+                    aria-label={t("settings.placeSetOnMapAria", { place: t(`place.${name}`) })}
                     onClick={() => onPickPlace(name)}
                   >
-                    Set on map
+                    {t("settings.placeSetOnMap")}
                   </button>
                 )}
               </span>
@@ -646,25 +638,24 @@ function TabPane({
                 <button
                   type="button"
                   className="text-button"
-                  aria-label={`Show ${name}`}
+                  aria-label={t("settings.placeShowAria", { place: name })}
                   onClick={() => onShowPlace(place)}
                 >
-                  Show
+                  {t("settings.placeShow")}
                 </button>
                 <button
                   type="button"
                   className="text-button"
-                  aria-label={`Delete ${name}`}
+                  aria-label={t("settings.placeDeleteAria", { place: name })}
                   onClick={(event) => {
                     keepFocusInList(event.currentTarget);
-                    setPlaceStatus(
-                      removeCustomPlace(place.id)
-                        ? `${name} deleted from this device.`
-                        : t("error.placeDeleteBlocked", { place: name }),
-                    );
+                    setPlaceStatus({
+                      key: removeCustomPlace(place.id) ? "settings.placeDeleted" : "error.placeDeleteBlocked",
+                      place: { text: name },
+                    });
                   }}
                 >
-                  Delete
+                  {t("settings.placeDelete")}
                 </button>
               </span>
             </li>
@@ -674,7 +665,7 @@ function TabPane({
       {customPlaces.length < CUSTOM_PLACES_MAX ? (
         <div className="button-row">
           <button type="button" className="secondary-button" onClick={() => onPickPlace("custom")}>
-            Add a place
+            {t("settings.placeAdd")}
           </button>
         </div>
       ) : (
@@ -682,12 +673,10 @@ function TabPane({
           {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
         </p>
       )}
-      <p className="detail-hint">
-        You can also save a place you searched for: tap the star in the search box.
-      </p>
+      <p className="detail-hint">{t("settings.placesSearchHint")}</p>
       {/* Says what Remove and Delete did, also to screen readers. */}
       <p className="detail-hint" role="status">
-        {placeStatus}
+        {placeStatus ? t(placeStatus.key, { place: placeName(placeStatus.place) }) : ""}
       </p>
         </section>
       ) : null}
@@ -697,7 +686,7 @@ function TabPane({
           <AlertsInfo />
           <div className="button-row">
             <button type="button" className="secondary-button" data-opens="alerts" onClick={() => onOpen("alerts")}>
-              {alertText("entryButton")}
+              {t("alerts.entryButton")}
             </button>
           </div>
         </section>
@@ -706,15 +695,14 @@ function TabPane({
       {tab === "general" ? (
         <>
           <section className="pane-group" aria-labelledby="display-title">
-            <h4 id="display-title">Display</h4>
+            <h4 id="display-title">{t("settings.displayHeading")}</h4>
             <label className="switch-row info-card">
               <span className="switch-text">
                 <span id="motion-label" className="switch-label">
-                  Moving background
+                  {t("settings.motionLabel")}
                 </span>
                 <span id="motion-hint" className="detail-hint">
-                  The slow blue background of the terms, Log in and Save account. Your choice stays on this
-                  device.
+                  {t("settings.motionHint")}
                 </span>
               </span>
               <span className="switch">
@@ -736,11 +724,10 @@ function TabPane({
             <label className="switch-row info-card">
               <span className="switch-text">
                 <span id="keep-notices-label" className="switch-label">
-                  Keep messages until I close them
+                  {t("settings.keepLabel")}
                 </span>
                 <span id="keep-notices-hint" className="detail-hint">
-                  Messages like &ldquo;Sighting posted&rdquo; close by themselves after 20 seconds.
-                  Tapping or clicking one also keeps it. Your choice stays on this device.
+                  {t("settings.keepHint")}
                 </span>
               </span>
               <span className="switch">
@@ -760,14 +747,11 @@ function TabPane({
           </section>
           {onOpenSetup ? (
             <section className="pane-group" aria-labelledby="setup-entry-title">
-              <h4 id="setup-entry-title">Setup</h4>
-              <p>
-                Go through your account, location, saved places{demo ? "" : " and alerts"} again, one step at a
-                time.
-              </p>
+              <h4 id="setup-entry-title">{t("settings.setupHeading")}</h4>
+              <p>{demo ? t("settings.setupIntroDemo") : t("settings.setupIntro")}</p>
               <div className="button-row">
                 <button type="button" className="secondary-button" onClick={onOpenSetup}>
-                  Open setup
+                  {t("settings.setupButton")}
                 </button>
               </div>
             </section>
@@ -782,8 +766,8 @@ function TabPane({
               <li>
                 <button type="button" className="link-row" data-opens="policy" onClick={() => onOpen("policy")}>
                   <span className="list-row-text">
-                    <span className="list-row-label">Terms and privacy</span>
-                    <span className="list-row-summary">What ICEPik keeps, who sees what, and for how long.</span>
+                    <span className="list-row-label">{t("settings.termsRow")}</span>
+                    <span className="list-row-summary">{t("settings.termsRowSummary")}</span>
                   </span>
                   <ChevronIcon direction="right" />
                 </button>
@@ -791,10 +775,8 @@ function TabPane({
               <li>
                 <button type="button" className="link-row" data-opens="clear" onClick={() => onOpen("clear")}>
                   <span className="list-row-text">
-                    <span className="list-row-label">Clear this device</span>
-                    <span className="list-row-summary">
-                      Removes saved places from this browser and signs it out.
-                    </span>
+                    <span className="list-row-label">{t("settings.clearRow")}</span>
+                    <span className="list-row-summary">{t("settings.clearRowSummary")}</span>
                   </span>
                   <ChevronIcon direction="right" />
                 </button>
@@ -802,11 +784,8 @@ function TabPane({
             </ul>
           </div>
           <section className="pane-group settings-danger" aria-labelledby="delete-entry-title">
-            <h4 id="delete-entry-title">Delete my account</h4>
-            <p>
-              {username ? "It asks for your password first. " : ""}Your sightings stay on the map until they
-              expire, with no link to you.
-            </p>
+            <h4 id="delete-entry-title">{t("settings.deleteHeading")}</h4>
+            <p>{username ? t("settings.deleteIntroSaved") : t("settings.deleteIntro")}</p>
             <div className="button-row">
               <button
                 type="button"
@@ -815,7 +794,7 @@ function TabPane({
                 onClick={() => onOpen("delete")}
                 disabled={!user}
               >
-                Delete my account
+                {t("settings.deleteEntryButton")}
               </button>
             </div>
           </section>
@@ -826,6 +805,7 @@ function TabPane({
 }
 
 function AlertsInfo() {
+  const { t } = useT();
   const { on } = useAlertSettings();
   // Just back from turning alerts on: the bell rings once (globals.css).
   const [ring] = useState(alertsJustTurnedOn);
@@ -835,7 +815,7 @@ function AlertsInfo() {
       <span className="icon-chip" data-ring={(ring && on) || undefined}>
         <SettingsTabIcon tab="alerts" />
       </span>
-      <p className="detail-hint">{alertText(on ? "entryOn" : "entryOff")}</p>
+      <p className="detail-hint">{t(on ? "alerts.entryOn" : "alerts.entryOff")}</p>
     </div>
   );
 }
@@ -845,11 +825,12 @@ function SaveAccount({
   onBack,
   onSaved,
 }: Props & { onBack: () => void; onSaved: (username: string, recoveryKey: string | null) => void }) {
+  const { t } = useT();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
   // For the sign-in with the new password that comes after saving.
   const captcha = useCaptcha("save-account", setMessage);
   // The field the message is about: it says it's invalid and points at it.
@@ -863,12 +844,12 @@ function SaveAccount({
     const form = event.currentTarget;
     const usernameProblem = checkUsername(username);
     const passwordProblem = checkPassword(password);
-    const repeatProblem = password === repeat ? null : t("error.passwordsDontMatch");
+    const repeatProblem = password === repeat ? null : errorMsg("passwordsDontMatch");
     if (usernameProblem || passwordProblem || repeatProblem) {
       setField(usernameProblem ? "username" : passwordProblem ? "password" : "repeat");
       focusInvalid(form);
       const code = usernameProblem ?? passwordProblem;
-      return setMessage(code ? t(errorKey(code)) : repeatProblem);
+      return setMessage(code ? errorMsg(code) : repeatProblem);
     }
 
     setBusy(true);
@@ -887,7 +868,7 @@ function SaveAccount({
             : null,
       );
       focusInvalid(form);
-      return setMessage(t(errorKey(authErrorCode(error))));
+      return setMessage(errorMsg(authErrorCode(error)));
     }
     // Saved. The database makes a recovery key only within 10 minutes of a
     // password sign-in, so sign in with the new password (this form's CAPTCHA
@@ -908,30 +889,27 @@ function SaveAccount({
       <BrandLogo className="auth-logo" />
       {/* The card on phones; elsewhere this box doesn't exist (CSS). */}
       <div className="account-card">
-        <h3>Save your account</h3>
+        <h3>{t("settings.saveTitle")}</h3>
         <ul className="warning-list">
-          <li>Don&apos;t use your real name or a name people know you by.</li>
-          <li>
-            Next you get a recovery key. If you lose it and your password, this account can&apos;t
-            be recovered.
-          </li>
+          <li>{t("settings.saveWarnName")}</li>
+          <li>{t("settings.saveWarnKey")}</li>
         </ul>
         <label>
-          Username
+          {t("settings.saveUsernameLabel")}
           <input
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            maxLength={20}
+            maxLength={USERNAME_MAX_LENGTH}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             {...invalid("username")}
           />
-          <small>{USERNAME_RULES}</small>
+          <small>{t("account.usernameRules", { min: USERNAME_MIN_LENGTH, max: USERNAME_MAX_LENGTH })}</small>
         </label>
         <label>
-          Password
+          {t("settings.savePasswordLabel")}
           <input
             type="password"
             autoComplete="new-password"
@@ -939,10 +917,10 @@ function SaveAccount({
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
           />
-          <small>{PASSWORD_RULES}</small>
+          <small>{t("account.passwordRules", { min: MIN_PASSWORD_LENGTH })}</small>
         </label>
         <label>
-          Repeat password
+          {t("settings.saveRepeatLabel")}
           <input
             type="password"
             autoComplete="new-password"
@@ -954,15 +932,15 @@ function SaveAccount({
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {message}
+            {t(message.key, message.values)}
           </p>
         ) : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            Back
+            {t("settings.saveBack")}
           </button>
           <button type="submit" className="primary-button" disabled={busy || !captcha.ready}>
-            {busy ? "Saving…" : "Save account"}
+            {busy ? t("settings.saving") : t("settings.saveSubmit")}
           </button>
         </div>
       </div>
@@ -980,12 +958,13 @@ function LogIn({
   onForgot,
   onNoKey,
 }: Props & { onBack: () => void; onForgot: () => void; onNoKey: () => void }) {
+  const { t, tp } = useT();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   // "Username or password is wrong" is about both fields.
   const [wrong, setWrong] = useState(false);
@@ -999,7 +978,7 @@ function LogIn({
     if (checkUsername(username) || !password) {
       setWrong(true);
       focusInvalid(form, checkUsername(username) ? undefined : CURRENT_PASSWORD);
-      return setMessage(t("error.loginWrong"));
+      return setMessage(errorMsg("loginWrong"));
     }
 
     setBusy(true);
@@ -1016,14 +995,14 @@ function LogIn({
       setBusy(false);
       setWrong(error.code === "invalid_credentials");
       focusInvalid(form, CURRENT_PASSWORD);
-      return setMessage(t(errorKey(authErrorCode(error))));
+      return setMessage(errorMsg(authErrorCode(error)));
     }
     // A saved account without a recovery key (an interrupted save, or one
     // from before recovery keys) is asked once to make one.
     const { data: hasKey } = await supabase.rpc("has_recovery_key");
     setBusy(false);
     if (hasKey === false) return onNoKey();
-    onNotice(`Logged in as ${username.trim().toLowerCase()}.`);
+    onNotice({ key: "settings.noticeLoggedIn", values: { username: username.trim().toLowerCase() } });
     onClose();
   }
 
@@ -1034,24 +1013,22 @@ function LogIn({
       <BrandLogo className="auth-logo" />
       {/* The card on phones; elsewhere this box doesn't exist (CSS). */}
       <div className="account-card">
-        <h3>Log in to a saved account</h3>
+        <h3>{t("settings.loginTitle")}</h3>
         {unsaved ? (
           <ul className="warning-list">
             <li>
-              This device&apos;s account isn&apos;t saved
-              {activePosts ? `, and it has ${activePosts} sighting${activePosts === 1 ? "" : "s"} on the map` : ""}.
-              If you log in to another account, you can&apos;t get back to this one.
+              {activePosts ? tp("settings.loginUnsavedWarningPosts", activePosts) : t("settings.loginUnsavedWarning")}
             </li>
           </ul>
         ) : null}
         <label>
-          Username
+          {t("settings.loginUsernameLabel")}
           <input
             autoComplete="username"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            maxLength={20}
+            maxLength={USERNAME_MAX_LENGTH}
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             {...invalid}
@@ -1060,7 +1037,7 @@ function LogIn({
         {/* "Forgot password?" sits on the label's line, so nothing moves. */}
         <div className="field-with-link">
           <label>
-            Password
+            {t("settings.loginPasswordLabel")}
             <input
               type="password"
               autoComplete="current-password"
@@ -1076,7 +1053,7 @@ function LogIn({
             onClick={onForgot}
             disabled={busy}
           >
-            Forgot password?
+            {t("settings.loginForgot")}
           </button>
         </div>
         {captchaEnabled ? (
@@ -1093,19 +1070,19 @@ function LogIn({
         ) : null}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {message}
+            {t(message.key, message.values)}
           </p>
         ) : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            Back
+            {t("settings.loginBack")}
           </button>
           <button
             type="submit"
             className="primary-button"
             disabled={busy || (captchaEnabled && !token)}
           >
-            {busy ? "Logging in…" : "Log in"}
+            {busy ? t("settings.loggingIn") : t("settings.loginSubmit")}
           </button>
         </div>
       </div>
@@ -1121,12 +1098,13 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   // login ID, which is also what the sign-in uses.
   const loginId = user?.email ? user.email : null;
   const username = usernameOf(user) ?? loginId;
+  const { t, tr } = useT();
   const demo = useDemo();
   const [password, setPassword] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   const [wrongPassword, setWrongPassword] = useState(false);
   const errorId = `${useId()}-error`;
@@ -1138,7 +1116,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     if (loginId !== null && !password) {
       setWrongPassword(true);
       focusInvalid(form);
-      return setMessage(t("error.deleteAccountPasswordMissing"));
+      return setMessage(errorMsg("deleteAccountPasswordMissing"));
     }
 
     setBusy(true);
@@ -1159,9 +1137,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
         setBusy(false);
         setWrongPassword(error.code === "invalid_credentials");
         focusInvalid(form);
-        return setMessage(
-          t(errorKey(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error))),
-        );
+        return setMessage(errorMsg(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error)));
       }
       // Signing in started a new session. End the one it replaced, so its
       // IP address and browser don't stay on the server if deleting fails.
@@ -1173,32 +1149,28 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     if (error) {
       setBusy(false);
       // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
-      return setMessage(t(errorKey(databaseErrorCode(error))));
+      return setMessage(errorMsg(databaseErrorCode(error)));
     }
     // Push alerts have no account, so they outlive it: turn them off too.
     // Not on /demo, where the account is the demo's.
     if (!demo) await disableAlerts();
     // The account is gone, so just clear this device's session.
     await supabase.auth.signOut({ scope: "local" });
-    onNotice("Your account was deleted. Its sightings stay on the map until they expire.");
+    onNotice({ key: "settings.noticeAccountDeleted" });
     onClose();
   }
 
   return (
     <form className="form" onSubmit={deleteAccount} noValidate>
-      <h3>Delete my account</h3>
-      <p>
-        This permanently deletes your account, your username if you saved one, and the private
-        record of what you posted and voted on. Your sightings stay on the map until they expire,
-        with no link to you. This can&apos;t be undone.
-      </p>
+      <h3>{t("settings.deleteTitle")}</h3>
+      <p>{t("settings.deleteWarning")}</p>
       {loginId !== null ? (
         <>
           {/* Tells password managers which saved login to fill. */}
           <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly hidden />
           <label>
             <span>
-              Password for <span translate="no">{username}</span>
+              {tr("settings.deletePasswordLabel", { username: username ?? "" }, { user: (c) => <span translate="no">{c}</span> })}
             </span>
             <input
               type="password"
@@ -1207,7 +1179,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
               onChange={(event) => setPassword(event.target.value)}
               {...invalid}
             />
-            <small>Needed to delete a saved account.</small>
+            <small>{t("settings.deletePasswordHint")}</small>
           </label>
           {captchaEnabled ? (
             <Captcha
@@ -1225,19 +1197,19 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
       ) : null}
       {message ? (
         <p id={errorId} className="form-error" role="alert">
-          {message}
+          {t(message.key, message.values)}
         </p>
       ) : null}
       <div className="form-actions">
         <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-          Cancel
+          {t("settings.deleteCancel")}
         </button>
         <button
           type="submit"
           className="danger-button"
           disabled={busy || (loginId !== null && captchaEnabled && !token)}
         >
-          {busy ? "Deleting…" : "Delete my account"}
+          {busy ? t("settings.deleting") : t("settings.deleteSubmit")}
         </button>
       </div>
     </form>
@@ -1245,6 +1217,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
 }
 
 function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const demo = useDemo();
 
@@ -1274,20 +1247,14 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
 
   return (
     <div className="form">
-      <h3>Clear this device</h3>
-      <p>
-        This deletes your saved places from this browser and signs this device out of ICEPik and its demo. You&apos;ll see
-        the terms again next time.
-        {user?.is_anonymous
-          ? " Your account isn't saved, so you won't be able to get back to it or its posts."
-          : " You can log back in with your username and password."}
-      </p>
+      <h3>{t("settings.clearTitle")}</h3>
+      <p>{user?.is_anonymous ? t("settings.clearIntroAnonymous") : t("settings.clearIntroSaved")}</p>
       <div className="form-actions">
         <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-          Cancel
+          {t("settings.clearCancel")}
         </button>
         <button type="button" className="danger-button" onClick={clearDevice} disabled={busy}>
-          {busy ? "Clearing…" : "Clear this device"}
+          {busy ? t("settings.clearing") : t("settings.clearSubmit")}
         </button>
       </div>
     </div>

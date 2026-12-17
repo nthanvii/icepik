@@ -43,6 +43,7 @@ import { webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { either } from "./lib/app-states.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -1230,13 +1231,13 @@ if (wants("screen")) {
   check("...the server now has one row", (await mockRows()).length === 1);
   await waitFor(async () => (await focusedText()) === "Alerts are on", 3000, "focus").catch(() => {});
   check("Alerts are on: focus moves to its heading", (await focusedText()) === "Alerts are on", await focusedText());
-  check("...with the 30-day line and Turn off alerts", (await page.locator(".settings").textContent()).includes("30 days") && (await page.getByRole("button", { name: "Turn off alerts" }).count()) === 1);
+  check("...with the 30-day line and Turn off alerts", (await page.locator(".settings").textContent()).includes("30 days") && (await page.getByRole("button", { name: either("Turn off alerts") }).count()) === 1);
 
   const lastBox = page.locator("#last-label").locator("xpath=ancestor::label//input");
   await lastBox.click();
   check("Turning on the last-opened option shows its warning first", (await page.locator("#last-title").count()) === 1 && (await settings(page)).lastLocation === false);
   check("...with focus on its heading", (await focusedText()) === "Alerts near where you last opened ICEPik", await focusedText());
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: either("Cancel", true) }).click();
   const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-labelledby"));
   await waitFor(async () => (await focusedLabel()) === "last-label", 3000, "focus").catch(() => {});
   check(
@@ -1248,19 +1249,19 @@ if (wants("screen")) {
     }),
   );
   await lastBox.click();
-  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await page.getByRole("button", { name: either("Turn on", true) }).click();
   await waitFor(async () => (await settings(page)).lastLocation === true, 5000, "the last-opened option");
   check("Turn on in that warning switches it on", true);
   await lastBox.click();
   await waitFor(async () => (await settings(page)).lastLocation === false, 5000, "the option to switch off");
   check("Turning it off needs no confirmation", (await page.locator("#last-title").count()) === 0);
 
-  await page.getByRole("button", { name: "Turn off alerts" }).click();
+  await page.getByRole("button", { name: either("Turn off alerts") }).click();
   await waitFor(async () => (await mockRows()).length === 0, 15000, "the server row to go");
   check("Turn off alerts deletes the server row and shows the warning again", (await page.locator("#alerts-warning-title").count()) === 1);
   check("...with the box unticked again", !(await page.locator('.settings input[type="checkbox"]:not([role])').isChecked()));
 
-  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: either("Back", true) }).click();
   await sleep(500);
   check("Back returns focus to the Alerts entry", (await page.evaluate(() => document.activeElement?.getAttribute("data-opens"))) === "alerts");
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");

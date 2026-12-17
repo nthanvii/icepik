@@ -1,3 +1,4 @@
+import type { MessageKey } from "@/lib/i18n/core";
 import { BellIcon, GearIcon, PersonIcon, PinOutlineIcon, ShieldIcon } from "./icons";
 
 // Settings' sections, shown as tabs beside the content on tablets and
@@ -5,16 +6,14 @@ import { BellIcon, GearIcon, PersonIcon, PinOutlineIcon, ShieldIcon } from "./ic
 // lists them too, with the same icons and words. Alerts isn't on /demo.
 export type SettingsTab = "account" | "places" | "alerts" | "general" | "privacy";
 
-export const SETTINGS_TABS: { id: SettingsTab; label: string; lead: string }[] = [
-  { id: "account", label: "Account", lead: "Who you are on ICEPik, and how to get back in on another phone." },
-  {
-    id: "places",
-    label: "Places",
-    lead: "Kept on this device only and never sent anywhere. ICEPik checks them against the sightings already on your map.",
-  },
-  { id: "alerts", label: "Alerts", lead: "" },
-  { id: "general", label: "General", lead: "How ICEPik looks and starts on this device." },
-  { id: "privacy", label: "Privacy", lead: "What ICEPik keeps, and how to remove it." },
+// label and lead are message keys (messages/en.json), turned into text where
+// they are shown. The Alerts section's lead comes from alerts.entryIntro.
+export const SETTINGS_TABS: { id: SettingsTab; label: MessageKey; lead: MessageKey | null }[] = [
+  { id: "account", label: "settings.tabAccount", lead: "settings.leadAccount" },
+  { id: "places", label: "settings.tabPlaces", lead: "settings.leadPlaces" },
+  { id: "alerts", label: "settings.tabAlerts", lead: null },
+  { id: "general", label: "settings.tabGeneral", lead: "settings.leadGeneral" },
+  { id: "privacy", label: "settings.tabPrivacy", lead: "settings.leadPrivacy" },
 ];
 
 export const settingsTabs = (demo: boolean) => SETTINGS_TABS.filter((t) => !(demo && t.id === "alerts"));

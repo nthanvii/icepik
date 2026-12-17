@@ -36,6 +36,7 @@ import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { either } from "./lib/app-states.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -199,16 +200,16 @@ async function readKey(page) {
 
 async function finishKey(page) {
   await page.check(".check-row input");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: either("Done", true) }).click();
 }
 
 async function save(page, username, password) {
   await openSettings(page);
   await page.click('[data-opens="save"]');
   await page.waitForSelector(".account-form");
-  await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password", { exact: false }).first().fill(password);
-  await page.getByLabel("Repeat password").fill(password);
+  await page.getByLabel(either("Username")).fill(username);
+  await page.getByLabel(either("Password")).first().fill(password);
+  await page.getByLabel(either("Repeat password")).fill(password);
   await page.click('.account-form button[type="submit"]');
 }
 
@@ -221,10 +222,10 @@ async function openForgot(page) {
 }
 
 async function forgot(page, username, key, password) {
-  await page.getByLabel("Username").fill(username);
-  await page.getByRole("textbox", { name: /Recovery key/ }).fill(key);
-  await page.getByLabel("New password", { exact: false }).first().fill(password);
-  await page.getByLabel("Repeat new password").fill(password);
+  await page.getByLabel(either("Username")).fill(username);
+  await page.getByRole("textbox", { name: either("Recovery key") }).fill(key);
+  await page.getByLabel(either("New password")).first().fill(password);
+  await page.getByLabel(either("Repeat new password")).fill(password);
   await page.click('.account-form button[type="submit"]');
 }
 
@@ -232,7 +233,7 @@ async function login(page, username, password) {
   await openSettings(page);
   await page.click('[data-opens="login"]');
   await page.waitForSelector(".account-form");
-  await page.getByLabel("Username").fill(username);
+  await page.getByLabel(either("Username")).fill(username);
   await page.locator('.account-form input[type="password"]').fill(password);
   // Enter once the security check (if any) has given its token: a click can
   // land while the check's widget still moves the form.
@@ -276,11 +277,11 @@ if (wants("save")) {
   check("The key is shown in full, with no scrolling", visible);
   check("The key screen says the account is saved", (await page.locator(".account-card p").first().textContent()).includes(`saved as ${real.username}`));
   await shot(page, "key-after-save");
-  await page.getByRole("button", { name: "Copy" }).click();
+  await page.getByRole("button", { name: either("Copy", true) }).click();
   await page.waitForFunction(() => document.querySelector(".account-card [role=status]")?.textContent);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   check("Copy puts the key on the clipboard", copied === key);
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: either("Done", true) }).click();
   const nudged = await page.locator(".modal .form-error").isVisible();
   const focused = await page.evaluate(() => document.activeElement?.matches(".check-row input"));
   check("Done before ticking the box says so and moves focus to the box", nudged && focused);
@@ -385,7 +386,7 @@ if (wants("nokey")) {
   await other.waitForSelector(".account-form .primary-button:text('Make my recovery key')");
   check("Logging in to an account without a key asks to make one", (await heading(other)) === "Make a recovery key");
   await shot(other, "make-a-key-after-login");
-  await other.getByRole("button", { name: "Make my recovery key" }).click();
+  await other.getByRole("button", { name: either("Make my recovery key") }).click();
   const made = await readKey(other);
   check("It makes the key at once, without the password again", KEY_FORMAT.test(made.key));
   await finishKey(other);

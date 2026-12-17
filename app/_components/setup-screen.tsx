@@ -17,8 +17,9 @@ import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon 
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
-import { t } from "@/lib/i18n/core";
-import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dialog";
+import type { MessageKey, Values } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/react";
+import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 
 // The setup: account, location, saved places and alerts, one step at a time.
 // It opens by itself once, after the terms are agreed, and again from
@@ -29,13 +30,16 @@ import { PLACE_LABEL, SettingsDialog, type SettingsProps } from "./settings-dial
 
 type Step = "account" | "location" | "places" | "alerts" | "done";
 
-const STEP_NAME: Record<Step, string> = {
-  account: "Account",
-  location: "Location",
-  places: "Places",
-  alerts: "Alerts",
-  done: "Done",
+const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
+  account: "setup.stepAccount",
+  location: "setup.stepLocation",
+  places: "setup.stepPlaces",
+  alerts: "setup.stepAlerts",
 };
+
+// A line of text a step shows later: its key and values, never the finished
+// words, so it changes with the language.
+type Line = { key: MessageKey; values?: Values } | null;
 
 // The steps' icons in the sidebar (tablets and desktop), as in Settings.
 const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
@@ -71,6 +75,7 @@ type Props = {
 };
 
 export function SetupScreen({ settings, location, onShowLocation, onDeclineLocation, onPickPlace, onFinish }: Props) {
+  const { t } = useT();
   const demo = useDemo();
   const compact = useLayout() === "phone";
   // The demo has no alerts.
@@ -125,7 +130,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     step === "done" ? null : (
       <div className="setup-progress">
         <p>
-          Step {at + 1} of {total}: {STEP_NAME[step]}
+          {t("setup.progress", { n: at + 1, total, name: t(STEP_NAME[step]) })}
         </p>
         <ol className="setup-bar" aria-hidden="true">
           {steps.slice(0, total).map((name, i) => (
@@ -156,10 +161,10 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
         <PlacesStep settings={settings} onPickPlace={onPickPlace} onBack={back} onNext={next} />
       ) : null}
       {step === "places" && !settings ? (
-        <NotConnected title="Your places" onBack={back} onNext={next} />
+        <NotConnected title={t("setup.notConnectedPlaces")} onBack={back} onNext={next} />
       ) : null}
       {step === "alerts" && settings ? <AlertsStep settings={settings} onBack={back} onNext={next} /> : null}
-      {step === "alerts" && !settings ? <NotConnected title="Alerts" onBack={back} onNext={next} /> : null}
+      {step === "alerts" && !settings ? <NotConnected title={t("setup.notConnectedAlerts")} onBack={back} onNext={next} /> : null}
       {step === "done" ? (
         <DoneStep settings={settings} location={location} onBack={back} onFinish={onFinish} />
       ) : null}
@@ -181,7 +186,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   return (
     <div className="settings setup split" data-layout="wide">
       <div className="split-aside">
-        <ol className="setup-steps" aria-label="Setup steps">
+        <ol className="setup-steps" aria-label={t("setup.stepsAria")}>
           {steps.slice(0, total).map((name, i) => {
             const state = step === "done" || i < at ? "done" : i === at ? "now" : "next";
             return (
@@ -190,8 +195,8 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
                   {state === "done" ? <CheckIcon /> : STEP_ICON[name as Exclude<Step, "done">]}
                 </span>
                 <span>
-                  {STEP_NAME[name]}
-                  {state === "done" ? <span className="visually-hidden"> (done)</span> : null}
+                  {t(STEP_NAME[name as Exclude<Step, "done">])}
+                  {state === "done" ? <span className="visually-hidden"> {t("setup.stepDone")}</span> : null}
                 </span>
               </li>
             );
@@ -219,29 +224,31 @@ function StepHeading({ children }: { children: React.ReactNode }) {
 function StepButtons({
   onBack,
   onNext,
-  nextLabel = "Next",
+  nextLabel,
   nextDescribedBy,
 }: {
   onBack?: () => void;
   onNext: () => void;
-  nextLabel?: string;
+  nextLabel?: MessageKey;
   nextDescribedBy?: string;
 }) {
+  const { t } = useT();
   return (
     <div className="form-actions sticky-actions setup-actions">
       {onBack ? (
         <button type="button" className="secondary-button" onClick={onBack}>
-          Back
+          {t("setup.back")}
         </button>
       ) : null}
       <button type="button" className="primary-button" onClick={onNext} aria-describedby={nextDescribedBy}>
-        {nextLabel}
+        {t(nextLabel ?? "setup.next")}
       </button>
     </div>
   );
 }
 
 function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => void; onNext: () => void }) {
+  const { t } = useT();
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
@@ -255,40 +262,40 @@ function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => 
 
 // --- Account -------------------------------------------------------------
 
-const ACCOUNT_OPTIONS: Record<AccountChoice, { label: string; hint: string; risks: string[] }> = {
+const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageKey; risks: MessageKey[] }> = {
   anonymous: {
-    label: "Stay anonymous",
-    hint: "No username, password, email or phone number. Your account lives on this device.",
+    label: "setup.anonymousLabel",
+    hint: "setup.anonymousHint",
     risks: [
-      "If you clear this browser, use “Clear this device” or lose this phone, the account and its posts can't be recovered.",
-      "Anyone who uses this phone or browser uses this account, and can see which sightings it posted.",
+      "setup.anonymousRisk1",
+      "setup.anonymousRisk2",
     ],
   },
   login: {
-    label: "Log in to an existing account",
-    hint: "Use the username and password you saved before, on this or another phone.",
+    label: "setup.loginLabel",
+    hint: "setup.loginHint",
     risks: [
-      "Only log in on a phone you trust. Anyone who uses it after you can use your account, until “Clear this device” in Settings signs it out.",
-      "Logging in on more than one phone links those phones to one account. ICEPik's database keeps the IP address and browser each signed-in phone last used.",
-      "Cloudflare's security check sees your IP address and browser when you open Log in.",
+      "setup.loginRisk1",
+      "setup.loginRisk2",
+      "setup.loginRisk3",
     ],
   },
   create: {
-    label: "Create an account",
-    hint: "Save this account with a username and password, so you can use it on another phone.",
+    label: "setup.createLabel",
+    hint: "setup.createHint",
     risks: [
-      "Don't use your real name, or a name people know you by, as your username.",
-      "Anyone who has your username and password, or your username and recovery key, can use your account and see which sightings it posted and voted on.",
-      "If you lose both your password and your recovery key, the account can't be recovered.",
-      "Cloudflare's security check sees your IP address and browser when you save the account.",
+      "setup.createRisk1",
+      "setup.createRisk2",
+      "setup.createRisk3",
+      "setup.createRisk4",
     ],
   },
   keep: {
-    label: "Keep using this account",
-    hint: "Carry on with the saved account this device is logged in to.",
+    label: "setup.keepLabel",
+    hint: "setup.keepHint",
     risks: [
-      "Anyone who has your username and password, or your username and recovery key, can use this account.",
-      "Anyone who uses this phone can use the account, until “Clear this device” in Settings signs it out.",
+      "setup.keepRisk1",
+      "setup.keepRisk2",
     ],
   },
 };
@@ -302,11 +309,12 @@ function AccountStep({
   onChoose: (view: "save" | "login") => void;
   onNext: () => void;
 }) {
+  const { t, tr } = useT();
   const user = settings?.user ?? null;
   const username = usernameOf(user);
   const options: AccountChoice[] = username ? ["keep", "login"] : ["anonymous", "login", "create"];
   const [choice, setChoice] = useState<AccountChoice>(options[0]);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<Line>(null);
   const name = useId();
   const risksId = useId();
   const messageId = useId();
@@ -318,11 +326,11 @@ function AccountStep({
   const chosen = options.includes(choice) ? choice : options[0];
 
   function carryOn() {
-    setMessage("");
+    setMessage(null);
     if (!settings && chosen !== "anonymous" && chosen !== "keep") {
-      return setMessage(t("error.setupNotConnected"));
+      return setMessage({ key: "error.setupNotConnected" });
     }
-    if (waiting) return setMessage(t("error.setupAccountNotReady"));
+    if (waiting) return setMessage({ key: "error.setupAccountNotReady" });
     if (chosen === "create") return onChoose("save");
     if (chosen === "login") return onChoose("login");
     onNext();
@@ -331,19 +339,20 @@ function AccountStep({
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>How do you want to use ICEPik?</StepHeading>
+        <StepHeading>{t("setup.accountHeading")}</StepHeading>
         {username ? (
           <p>
-            This device is logged in as <strong translate="no">{username}</strong>.
+            {tr(
+              "setup.accountLoggedIn",
+              { username },
+              { user: (chunks) => <strong translate="no">{chunks}</strong> },
+            )}
           </p>
         ) : (
-          <p>
-            You don&apos;t need an account to view the map or report a sighting. You can skip any step
-            and open this setup again in Settings.
-          </p>
+          <p>{t("setup.accountNoNeed")}</p>
         )}
         <fieldset className="setup-choices">
-          <legend className="visually-hidden">Account</legend>
+          <legend className="visually-hidden">{t("setup.accountLegend")}</legend>
           {options.map((option) => (
             <label key={option} className="choice setup-choice">
               <input
@@ -353,36 +362,33 @@ function AccountStep({
                 checked={chosen === option}
                 onChange={() => {
                   setChoice(option);
-                  setMessage("");
+                  setMessage(null);
                 }}
                 aria-describedby={chosen === option ? risksId : undefined}
               />
-              <span className="choice-label">{ACCOUNT_OPTIONS[option].label}</span>
-              <span className="choice-hint">{ACCOUNT_OPTIONS[option].hint}</span>
+              <span className="choice-label">{t(ACCOUNT_OPTIONS[option].label)}</span>
+              <span className="choice-hint">{t(ACCOUNT_OPTIONS[option].hint)}</span>
             </label>
           ))}
         </fieldset>
         <div id={risksId}>
-          <h4 className="setup-risk-title">Before you choose “{ACCOUNT_OPTIONS[chosen].label}”</h4>
+          <h4 className="setup-risk-title">{t("setup.riskTitle", { choice: t(ACCOUNT_OPTIONS[chosen].label) })}</h4>
           <ul className="warning-list">
             {ACCOUNT_OPTIONS[chosen].risks.map((risk) => (
-              <li key={risk}>{risk}</li>
+              <li key={risk}>{t(risk)}</li>
             ))}
             {chosen === "login" && user?.is_anonymous ? (
-              <li>
-                This device&apos;s account isn&apos;t saved. If you log in to another account, you
-                can&apos;t get back to this one.
-              </li>
+              <li>{t("setup.loginUnsavedRisk")}</li>
             ) : null}
           </ul>
         </div>
         <p id={messageId} className="detail-hint" role="status">
-          {message}
+          {message ? t(message.key, message.values) : ""}
         </p>
       </section>
       <StepButtons
         onNext={carryOn}
-        nextLabel={chosen === "login" ? "Continue to Log in" : chosen === "create" ? "Continue to Save account" : "Next"}
+        nextLabel={chosen === "login" ? "setup.continueLogin" : chosen === "create" ? "setup.continueSave" : "setup.next"}
         nextDescribedBy={message ? messageId : undefined}
       />
     </>
@@ -404,6 +410,7 @@ function LocationStep({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const { t } = useT();
   const demo = useDemo();
   const { status, answer, problem } = location;
   const busy = status === "asking" || status === "finding";
@@ -412,45 +419,33 @@ function LocationStep({
   const unanswered = !on && !busy && status !== "denied" && status !== "unavailable" && answer === null;
 
   let state: string;
-  if (status === "asking") state = "Waiting for your answer in the browser's question…";
-  else if (status === "finding") state = "Finding where you are…";
+  if (status === "asking") state = t("setup.locationAsking");
+  else if (status === "finding") state = t("setup.locationFinding");
   else if (on && problem === "outside") state = t("error.setupOutside");
-  else if (on && problem === "demo")
-    state = "Location is on. The demo stays on its sample sightings, so the map doesn't move to where you are.";
-  else if (on) state = "Location is on. The blue dot shows where you are.";
+  else if (on && problem === "demo") state = t("setup.locationOnDemo");
+  else if (on) state = t("setup.locationOn");
   else if (status === "denied")
     state = t("error.setupLocationBlocked");
   else if (status === "unavailable") state = t("error.locationUnavailable");
-  else if (answer === "declined") state = "Location is off. You chose “Not now”.";
+  else if (answer === "declined") state = t("setup.locationDeclined");
   else state = "";
 
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>Show where you are on the map?</StepHeading>
-        <p>
-          ICEPik can put a blue dot where you are and center the map there, so you see the sightings
-          around you. It&apos;s optional: the map works without it.
-        </p>
+        <StepHeading>{t("setup.locationHeading")}</StepHeading>
+        <p>{t("setup.locationIntro")}</p>
         <div>
-          <h4 className="setup-risk-title">Before you turn it on</h4>
+          <h4 className="setup-risk-title">{t("setup.locationRiskTitle")}</h4>
           <ul className="warning-list">
-            <li>Anyone who can see your screen, or a screenshot of the map, can see where you are.</li>
-            <li>
-              Your location stays on this device. ICEPik sends it only when you confirm or dispute a
-              sighting, once, to check you&apos;re within 1 km, and doesn&apos;t store it.
-            </li>
-            <li>
-              Centering the map loads the map images for your area, so CARTO, which provides them,
-              sees roughly where you are.
-            </li>
-            <li>Your phone or browser may use its own location service, such as Apple&apos;s or Google&apos;s, to find you.</li>
+            <li>{t("setup.locationRisk1")}</li>
+            <li>{t("setup.locationRisk2")}</li>
+            <li>{t("setup.locationRisk3")}</li>
+            <li>{t("setup.locationRisk4")}</li>
           </ul>
         </div>
         <p className="detail-hint">
-          {demo
-            ? "When your location is found, the setup steps aside for a moment."
-            : "When your location is found, the setup steps aside for a moment to show you on the map."}
+          {demo ? t("setup.locationHintDemo") : t("setup.locationHint")}
         </p>
         <div className="button-row">
           <button
@@ -462,14 +457,14 @@ function LocationStep({
               if (!busy) onShowLocation();
             }}
           >
-            {on ? "Show me on the map again" : "Show where I am"}
+            {on ? t("setup.showMeAgain") : t("setup.showWhereIAm")}
           </button>
         </div>
         <p className="detail-hint setup-status" role="status">
           {state}
         </p>
       </section>
-      <StepButtons onBack={onBack} onNext={unanswered ? onDecline : onNext} nextLabel={unanswered ? "Not now" : "Next"} />
+      <StepButtons onBack={onBack} onNext={unanswered ? onDecline : onNext} nextLabel={unanswered ? "setup.notNow" : "setup.next"} />
     </>
   );
 }
@@ -487,66 +482,58 @@ function PlacesStep({
   onBack: () => void;
   onNext: () => void;
 }) {
+  const { t } = useT();
   const { places, customPlaces } = settings;
   const demo = useDemo();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<Line>(null);
 
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>Save your important places</StepHeading>
-        <p>
-          Home, work, a school or a clinic: ICEPik shows how many sightings are within 1 mile of each
-          one{demo ? "" : ", and can alert you about them in the next step"}.
-        </p>
+        <StepHeading>{t("setup.placesHeading")}</StepHeading>
+        <p>{demo ? t("setup.placesIntroDemo") : t("setup.placesIntro")}</p>
         <div className="setup-note">
-          <h4>Everything stays on this device</h4>
-          <p>
-            Your places are saved in this browser only. ICEPik never sends them to its server or to
-            anyone else, and nobody but people who use this phone can see them. Give them names only
-            you understand.
-            {demo
-              ? ""
-              : " If you turn on alerts, the server gets the map squares around the places you choose for alerts, about 2.2 km across, never the places themselves."}
-          </p>
+          <h4>{t("setup.placesNoteTitle")}</h4>
+          <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote")}</p>
         </div>
         <ul className="place-list">
           {(["home", "work"] as const).map((name) => {
             const place = places[name];
+            const label = t(name === "home" ? "place.home" : "place.work");
             return (
               <li key={name} className="place-row">
                 <span className="place-icon">
                   <PlaceIcon name={name} />
                 </span>
                 <span className="row-text">
-                  <span className="row-address">{PLACE_LABEL[name]}</span>
-                  <span className="row-meta">{place ? "Saved on this device" : "Not set"}</span>
+                  <span className="row-address">{label}</span>
+                  <span className="row-meta">{place ? t("setup.placeSaved") : t("setup.placeNotSet")}</span>
                 </span>
                 <span className="place-actions">
                   <button
                     type="button"
                     className="text-button"
                     data-setup-pick={name}
-                    aria-label={`${place ? "Move" : "Set on map"}: ${PLACE_LABEL[name]}`}
+                    aria-label={place ? t("setup.placeMoveAria", { place: label }) : t("setup.placeSetOnMapAria", { place: label })}
                     onClick={() => onPickPlace(name)}
                   >
-                    {place ? "Move" : "Set on map"}
+                    {place ? t("setup.placeMove") : t("setup.placeSetOnMap")}
                   </button>
                   {place ? (
                     <button
                       type="button"
                       className="text-button"
-                      aria-label={`Remove ${PLACE_LABEL[name]}`}
+                      aria-label={t("setup.placeRemoveAria", { place: label })}
                       onClick={(event) => {
                         keepFocusInList(event.currentTarget);
                         setStatus(
                           savePlace(name, null)
-                            ? `${PLACE_LABEL[name]} removed from this device.`
-                            : t("error.placeRemoveBlocked", { place: PLACE_LABEL[name] }),
+                            ? { key: "setup.placeRemoved", values: { place: label } }
+                            : { key: "error.placeRemoveBlocked", values: { place: label } },
                         );
                       }}
                     >
-                      Remove
+                      {t("setup.placeRemove")}
                     </button>
                   ) : null}
                 </span>
@@ -562,23 +549,23 @@ function PlacesStep({
                 </span>
                 <span className="row-text">
                   <span className="row-address">{name}</span>
-                  <span className="row-meta">Saved on this device</span>
+                  <span className="row-meta">{t("setup.customSaved")}</span>
                 </span>
                 <span className="place-actions">
                   <button
                     type="button"
                     className="text-button"
-                    aria-label={`Delete ${name}`}
+                    aria-label={t("setup.customDeleteAria", { place: name })}
                     onClick={(event) => {
                       keepFocusInList(event.currentTarget);
                       setStatus(
                         removeCustomPlace(place.id)
-                          ? `${name} deleted from this device.`
-                          : t("error.placeDeleteBlocked", { place: name }),
+                          ? { key: "setup.customDeleted", values: { place: name } }
+                          : { key: "error.placeDeleteBlocked", values: { place: name } },
                       );
                     }}
                   >
-                    Delete
+                    {t("setup.customDelete")}
                   </button>
                 </span>
               </li>
@@ -593,7 +580,7 @@ function PlacesStep({
               data-setup-pick="custom"
               onClick={() => onPickPlace("custom")}
             >
-              Add another place
+              {t("setup.addPlace")}
             </button>
           </div>
         ) : (
@@ -601,12 +588,10 @@ function PlacesStep({
             {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
           </p>
         )}
-        <p className="detail-hint">
-          The setup steps aside while you tap the place on the map, and comes back once it&apos;s saved.
-        </p>
+        <p className="detail-hint">{t("setup.placesHint")}</p>
         {/* Says what Remove and Delete did, also to screen readers. */}
         <p className="detail-hint" role="status">
-          {status}
+          {status ? t(status.key, status.values) : ""}
         </p>
       </section>
       <StepButtons onBack={onBack} onNext={onNext} />
@@ -617,14 +602,12 @@ function PlacesStep({
 // --- Alerts --------------------------------------------------------------
 
 function AlertsStep({ settings, onBack, onNext }: { settings: SettingsProps; onBack: () => void; onNext: () => void }) {
+  const { t } = useT();
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>Get alerts near your places?</StepHeading>
-        <p>
-          ICEPik can send a notification when a sighting is reported near the places you saved. It&apos;s
-          optional, and stays off until you turn it on.
-        </p>
+        <StepHeading>{t("setup.alertsHeading")}</StepHeading>
+        <p>{t("setup.alertsIntro")}</p>
       </section>
       <AlertsSettings places={settings.places} customPlaces={settings.customPlaces} />
       <StepButtons onBack={onBack} onNext={onNext} />
@@ -645,6 +628,7 @@ function DoneStep({
   onBack: () => void;
   onFinish: () => void;
 }) {
+  const { t, tp } = useT();
   const demo = useDemo();
   const alerts = useAlertSettings();
   const username = usernameOf(settings?.user ?? null);
@@ -654,32 +638,30 @@ function DoneStep({
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>You&apos;re all set</StepHeading>
+        <StepHeading>{t("setup.doneHeading")}</StepHeading>
         <dl className="setup-summary">
           <div>
-            <dt>Account</dt>
-            <dd>{username ? `Saved as ${username}` : "Anonymous, on this device"}</dd>
+            <dt>{t("setup.doneAccount")}</dt>
+            <dd>{username ? t("setup.doneAccountSaved", { username }) : t("setup.doneAccountAnonymous")}</dd>
           </div>
           <div>
-            <dt>Location</dt>
-            <dd>{location.status === "on" ? "On" : "Off"}</dd>
+            <dt>{t("setup.doneLocation")}</dt>
+            <dd>{location.status === "on" ? t("setup.doneLocationOn") : t("setup.doneLocationOff")}</dd>
           </div>
           <div>
-            <dt>Saved places</dt>
-            <dd>
-              {placeCount === 0 ? "None" : `${placeCount} on this device only`}
-            </dd>
+            <dt>{t("setup.donePlaces")}</dt>
+            <dd>{placeCount === 0 ? t("setup.donePlacesNone") : tp("setup.donePlacesCount", placeCount)}</dd>
           </div>
           {demo ? null : (
             <div>
-              <dt>Alerts</dt>
-              <dd>{alerts.on ? "On" : "Off"}</dd>
+              <dt>{t("setup.doneAlerts")}</dt>
+              <dd>{alerts.on ? t("setup.doneAlertsOn") : t("setup.doneAlertsOff")}</dd>
             </div>
           )}
         </dl>
-        <p>You can change any of these in Settings, and open this setup again there.</p>
+        <p>{t("setup.doneFooter")}</p>
       </section>
-      <StepButtons onBack={onBack} onNext={onFinish} nextLabel="Go to the map" />
+      <StepButtons onBack={onBack} onNext={onFinish} nextLabel="setup.doneButton" />
     </>
   );
 }
