@@ -427,8 +427,9 @@ How it was checked, against a production build and the stand-ins:
 - **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
 - **`node scripts/recovery-flows.mjs`:** 47 of 47 pass, with new checks for Enter and the required boxes.
 - **`node scripts/photo-flows.mjs`:** 90 of 90 pass.
-- **`node scripts/a11y-audit.mjs --skip-glass`:** no failures in 122 screen states at 1280x800. The other sizes were still running when this was written.
-- **`node scripts/alerts-flows.mjs`:** not run yet. It has new checks for the page's headers and for requests from other websites; the same requests were tried by hand and refused.
+- **`node scripts/a11y-audit.mjs --skip-glass`:** no failures in 978 screen states, at all nine sizes.
+- **`node scripts/alerts-flows.mjs`:** 128 of 128 pass, with new checks for the page's headers and for requests from other websites.
+- **Not checked here:** the Next and Go keys on a real phone's keyboard, and VoiceOver and TalkBack on the account boxes.
 
 ## Changes in this pass
 
