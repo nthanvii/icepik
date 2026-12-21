@@ -1,7 +1,8 @@
-# Keeps the modern-web-guidance skill in .claude/skills up to date. A copy of
-# a skill in the repository doesn't update itself, so once a week this
-# fetches the newest package from npm and, if the skill changed, opens a pull
-# request. It never merges: the skill is instructions that coding agents
+# Keeps the modern-web-guidance skill up to date for Claude Code
+# (.claude/skills) and Codex (.agents/skills). A copy of a skill in the
+# repository doesn't update itself, so once a week this fetches the newest
+# package from npm and, if the skill changed, opens one pull request for both
+# copies. It never merges: the skill is instructions that coding agents
 # follow, so a person reads the change first.
 #
 # Needs "Allow GitHub Actions to create and approve pull requests" switched on
@@ -28,6 +29,7 @@ jobs:
     timeout-minutes: 10
     env:
       BRANCH: automation/modern-web-guidance
+      SKILLS: .claude/skills/modern-web-guidance .agents/skills/modern-web-guidance
     steps:
       - uses: actions/checkout@v4
 
@@ -46,14 +48,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.fetch.outputs.version }}
         run: |
-          if [ -z "$(git status --porcelain -- .claude/skills/modern-web-guidance)" ]; then
+          if [ -z "$(git status --porcelain -- $SKILLS)" ]; then
             echo "The skill is up to date ($VERSION)."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add .claude/skills/modern-web-guidance
+          git add -- $SKILLS
           git commit -m "Update the modern-web-guidance skill to $VERSION" \
             -m "From the newest modern-web-guidance package on npm, by .github/workflows/update-modern-web-guidance.yml."
           # The branch belongs to this workflow: a newer run replaces an older one.
@@ -63,7 +65,7 @@ jobs:
               --title "Update the modern-web-guidance skill to $VERSION" \
               --body "The newest modern-web-guidance package on npm has a newer skill ($VERSION). Opened by \`.github/workflows/update-modern-web-guidance.yml\`.
 
-          The skill is instructions that coding agents follow, so read the change to \`.claude/skills/modern-web-guidance/SKILL.md\` before merging."
+          The skill is instructions that coding agents follow, so read the change to \`SKILL.md\` before merging. The copies for Claude Code (\`.claude/skills\`) and Codex (\`.agents/skills\`) are the same."
           else
             echo "The open pull request now holds $VERSION."
           fi
