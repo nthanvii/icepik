@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import { statusOf, type Sighting } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
-import { PhotoViewer } from "./photo-viewer";
+import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
 // A pin's photos on its card (keyed by the pin, so another pin starts
 // afresh): up to 3 thumbnails, each opening the photo
@@ -72,6 +72,10 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   const shown = slots.slice(0, count);
   const values = (index: number) => ({ number: formatNumber(index + 1), count: formatNumber(count) });
   const opened = open !== null ? shown[open] : null;
+  // Previous and Next go to the nearest photo that has loaded.
+  const ready = (index: number) => shown[index]?.state === "ready";
+  const before = open !== null ? [...Array(open).keys()].reverse().find(ready) : undefined;
+  const after = open !== null ? [...Array(Math.max(0, count - open - 1)).keys()].map((i) => open + 1 + i).find(ready) : undefined;
 
   return (
     <>
@@ -103,7 +107,6 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
       </ul>
       {open !== null && opened?.state === "ready" ? (
         <PhotoViewer
-          key={open}
           title={t("card.photoViewerTitle", values(open))}
           closeLabel={t("card.photoClose")}
           closeTitle={t("card.photoCloseTitle")}
@@ -111,6 +114,16 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
           <img src={opened.url} width={opened.width} height={opened.height} alt={t("card.photoAlt", values(open))} />
+          {before !== undefined || after !== undefined ? (
+            <PhotoNav
+              previousLabel={t("card.photoPrevious")}
+              nextLabel={t("card.photoNext")}
+              hasPrevious={before !== undefined}
+              hasNext={after !== undefined}
+              onPrevious={() => before !== undefined && setOpen(before)}
+              onNext={() => after !== undefined && setOpen(after)}
+            />
+          ) : null}
         </PhotoViewer>
       ) : null}
     </>

@@ -568,6 +568,33 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("Closing a new photo shows the next new one, with Done"), following && (await viewerButton(page, "Done").count()) === 1);
     await closeViewer(page);
     check(label("Escape closes the photo and keeps the form"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
+
+    // Previous and Next go through the report's photos, keeping the covers.
+    const heading = (page) => viewer(page).locator("h2").textContent();
+    const atPhoto = (page, text) =>
+      page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
+    const disabled = (page, english) => viewerButton(page, english).getAttribute("aria-disabled");
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    check(label("The first photo has Previous greyed out and Next ready"), (await disabled(page, "Previous")) === "true" && (await disabled(page, "Next")) === null);
+    await viewerButton(page, "Next").click();
+    check(label("Next shows the next photo of the report"), await atPhoto(page, "Photo 2 of 3"));
+    await viewerButton(page, "Next").click();
+    check(label("Next again shows the last photo, with Next greyed out"), (await atPhoto(page, "Photo 3 of 3")) && (await disabled(page, "Next")) === "true");
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await tapPhoto(page, 0.4, 0.4);
+    await viewerButton(page, "Previous").click();
+    check(label("Previous shows the photo before"), await atPhoto(page, "Photo 2 of 3"));
+    await viewerButton(page, "Next").click();
+    await atPhoto(page, "Photo 3 of 3");
+    await viewer(page).locator(".cover-stage img").waitFor();
+    check(label("A cover is kept when moving to another photo and back"), (await coverBoxes(page)).length === 1);
+    // Undo starts afresh with each opening; the cover is picked and removed.
+    await viewer(page).locator(".photo-cover").first().click();
+    await viewerButton(page, "Remove cover").click();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    check(label("Escape after moving between photos closes only the photo"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
     check(label("The description and category stay through refused files"),
       (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
     await shot(page, `${demo ? "demo-" : ""}report-photos-three`);
@@ -719,6 +746,13 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.locator(".detail-photos .detail-photo").first().click();
     await page.waitForSelector("dialog.photo-viewer[open]");
     await shot(page, `${demo ? "demo-" : ""}photo-viewer`);
+    const cardHeading = () => page.locator("dialog.photo-viewer[open] h2").textContent();
+    check(label("The card's photo has Previous greyed out on the first photo"),
+      (await viewerButton(page, "Previous").getAttribute("aria-disabled")) === "true" && (await cardHeading()) === "Photo 1 of 3");
+    await viewerButton(page, "Next").click();
+    check(label("Next shows the card's next photo, in the same view"), (await cardHeading()) === "Photo 2 of 3" && (await viewer(page).count()) === 1);
+    await viewerButton(page, "Previous").click();
+    check(label("Previous goes back to the first"), (await cardHeading()) === "Photo 1 of 3");
     await page.keyboard.press("Escape");
     await page.waitForSelector("dialog.photo-viewer", { state: "detached" }).catch(() => {});
     const viewerClosed = await page.evaluate(() => !document.querySelector("dialog.photo-viewer[open]"));

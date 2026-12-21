@@ -221,11 +221,15 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   // The photo shown large closed, however it was (Done or Next photo,
   // Close, Escape, a tap outside, Back): keep its covers, then show the
   // next of the photos chosen with it, so none is sent without being seen.
-  function closed(covers: Cover[]) {
+  // Previous and Next (step -1 or 1) go to that photo of the report; the
+  // newly chosen ones not yet shown still follow when it closes.
+  function closed(covers: Cover[], step: -1 | 0 | 1) {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
     const index = photos.findIndex((other) => other.original === viewer.original);
     if (index >= 0) void cover(photos[index], covers);
+    const target = step && index >= 0 ? photos[index + step] : null;
+    if (target) return show([target.original, ...viewer.queue.filter((original) => original !== target.original)]);
     if (viewer.queue.length) return show(viewer.queue);
     focusAfter.current = index >= 0 ? index : "add";
     setViewer(null);
@@ -360,6 +364,8 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
           number={openIndex + 1}
           count={photos.length}
           hasNext={viewer.queue.length > 0}
+          hasPrevious={openIndex > 0}
+          hasAfter={openIndex < photos.length - 1}
           onDone={closed}
           onRemove={remove}
         />

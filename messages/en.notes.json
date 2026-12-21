@@ -2922,6 +2922,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "card.photoPrevious": {
+    "note": "Button under the large photo view: shows the previous of this sighting's photos. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoNext": {
+    "note": "Button under the large photo view: shows the next of this sighting's photos. Short; it sits beside a right arrow. Greyed out on the last photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "card.yourVoteConfirm": {
     "note": "Line on a sighting card when the person has confirmed this sighting (“confirmed” means they said it is still there).",
     "screen": "card",
@@ -3440,6 +3460,26 @@
     "screen": "report",
     "tier": 2,
     "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoPrevious": {
+    "note": "Button under a chosen photo shown large: keeps its black squares and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoNext": {
+    "note": "Button under a chosen photo shown large: keeps its black squares and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
     "placeholders": {},
     "tags": [],
     "labelOf": null,

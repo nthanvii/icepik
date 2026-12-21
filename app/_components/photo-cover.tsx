@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
 import { useBackStep } from "@/lib/use-back-layers";
 import { PlusIcon, TrashIcon, UndoIcon } from "./icons";
-import { PhotoViewer } from "./photo-viewer";
+import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
 // A chosen photo shown large in the report form, where faces, license
 // plates and anything else can be covered before it's sent, as in a photo
@@ -45,8 +45,13 @@ type Props = {
   // Newly chosen photos are shown one after another, however each one is
   // closed: "Next photo" in place of "Done" says another is coming.
   hasNext: boolean;
-  // The photo closed (not removed): its covers.
-  onDone: (covers: Cover[]) => void;
+  // Whether there is a photo before or after this one in the report
+  // (Previous and Next).
+  hasPrevious: boolean;
+  hasAfter: boolean;
+  // The photo closed (not removed): its covers, and where to go from here:
+  // -1 the previous photo, 1 the next one, 0 on as it would have.
+  onDone: (covers: Cover[], step: -1 | 0 | 1) => void;
   onRemove: () => void;
 };
 
@@ -87,7 +92,7 @@ const cornerAt = (cover: Cover, corner: Corner) => ({
   y: corner[0] === "n" ? cover.y : cover.y + cover.h,
 });
 
-export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone, onRemove }: Props) {
+export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPrevious, hasAfter, onDone, onRemove }: Props) {
   const { t, tp } = useT();
   const [covers, setCovers] = useState<Cover[]>(start);
   const [history, setHistory] = useState<Cover[][]>([]);
@@ -102,7 +107,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
   // Arrow presses on one cover, or one drag, are one change for Undo.
   const moving = useRef<number | null>(null);
   const drag = useRef<Drag | null>(null);
-  const ending = useRef<"done" | "remove">("done");
+  const ending = useRef<"done" | "remove" | "previous" | "after">("done");
   const viewer = useRef<HTMLDialogElement>(null);
   const close = () => viewer.current?.close();
   const coversRef = useRef(covers);
@@ -313,7 +318,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       title={t("report.photoViewerTitle", { number: formatNumber(number), count: formatNumber(count) })}
       closeLabel={t("report.photoClose")}
       closeTitle={t("report.photoCloseTitle")}
-      onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current))}
+      onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "previous" ? -1 : ending.current === "after" ? 1 : 0))}
     >
       {/* Brighter while a tapped corner waits for the next tap. */}
       <p className={armed ? "cover-help cover-help-now" : "cover-help"}>{t(help)}</p>
@@ -381,6 +386,22 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       <p id={keysId} className="visually-hidden">
         {t("report.coverKeys")}
       </p>
+      {hasPrevious || hasAfter ? (
+        <PhotoNav
+          previousLabel={t("report.photoPrevious")}
+          nextLabel={t("report.photoNext")}
+          hasPrevious={hasPrevious}
+          hasNext={hasAfter}
+          onPrevious={() => {
+            ending.current = "previous";
+            close();
+          }}
+          onNext={() => {
+            ending.current = "after";
+            close();
+          }}
+        />
+      ) : null}
       {/* Always the same three tools, so nothing moves: Remove cover is
           disabled until a cover is picked. */}
       <div className="cover-tools" role="group" aria-label={t("report.coverTools")}>

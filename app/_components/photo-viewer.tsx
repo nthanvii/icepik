@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useRef } from "react";
-import { CloseIcon } from "./icons";
+import { ChevronIcon, CloseIcon } from "./icons";
 
 // A photo shown large: the browser's own modal dialog over a dark backdrop,
 // "Photo 1 of 2" and Close at the top. The card (sighting-photos.tsx) shows
@@ -52,7 +52,10 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
       }}
     >
       <div className="photo-viewer-head">
-        <h2 id={titleId}>{title}</h2>
+        {/* Polite: the card changes photos in place, and this says which. */}
+        <h2 id={titleId} aria-live="polite">
+          {title}
+        </h2>
         <button
           type="button"
           className="icon-button"
@@ -66,5 +69,48 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
       </div>
       {children}
     </dialog>
+  );
+}
+
+// Previous and Next, under the photo, when there is more than one. At the
+// first or last photo the button stays, greyed out and still focusable
+// (aria-disabled), so focus isn't lost when the one just pressed has nowhere
+// further to go.
+export function PhotoNav({
+  previousLabel,
+  nextLabel,
+  hasPrevious,
+  hasNext,
+  onPrevious,
+  onNext,
+}: {
+  previousLabel: string;
+  nextLabel: string;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <div className="photo-viewer-nav">
+      <button
+        type="button"
+        className="photo-nav-button"
+        aria-disabled={!hasPrevious || undefined}
+        onClick={() => hasPrevious && onPrevious()}
+      >
+        <ChevronIcon direction="left" />
+        <span>{previousLabel}</span>
+      </button>
+      <button
+        type="button"
+        className="photo-nav-button"
+        aria-disabled={!hasNext || undefined}
+        onClick={() => hasNext && onNext()}
+      >
+        <span>{nextLabel}</span>
+        <ChevronIcon direction="right" />
+      </button>
+    </div>
   );
 }
