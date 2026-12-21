@@ -407,6 +407,7 @@ How it was checked, against a production build and the stand-ins, offline:
 - **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (851 pointer targets), on the final build, with Previous and Next. It caught the landscape tools' text at 15 px (the phone minimum is 16 px), which is fixed. An earlier version of the side-by-side layout also applied at 320×200, where the photo had no room; the audit caught it, and that layout now starts at 600 px wide.
 - **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
 - **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.
+- **Ready for translation (21 December 2026).** `node scripts/i18n/leftovers.mjs` finds no English left in the code on any screen at 390x844 and 1280x800, and neither do the cover's spoken messages, checked one by one. The photo viewer's texts fit at eight sizes with likely Spanish and Indonesian wordings and at each note's `max`. On a phone on its side, a tool whose name takes two lines now makes its row taller instead of running into the next one; English looks the same. The notes call a cover "cover" throughout.
 
 ## Modern web guidance pass (21 December 2026)
 

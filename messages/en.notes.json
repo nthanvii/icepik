@@ -2185,7 +2185,7 @@
     "refersTo": []
   },
   "error.photoCoverFailed": {
-    "note": "A chosen photo couldn't be redrawn with its black squares. So it isn't sent uncovered, it is taken out of the report.",
+    "note": "A chosen photo couldn't be redrawn with its covers. So it isn't sent uncovered, it is taken out of the report.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -3399,7 +3399,7 @@
     "refersTo": []
   },
   "report.photoPreviewAlt": {
-    "note": "Text alternative of a chosen photo, small in the report form or shown large. It is the copy that will be sent, with its black squares, without the file's hidden details.",
+    "note": "Text alternative of a chosen photo, small in the report form or shown large. It is the copy that will be sent, with its covers, without the file's hidden details.",
     "screen": "report",
     "tier": 2,
     "max": 45,
@@ -3411,7 +3411,7 @@
     "refersTo": []
   },
   "report.photoPreparing": {
-    "note": "Said while the phone makes the copy of a chosen photo that will be sent, or paints its black squares into it. Also on the Post button while the report waits for that. Short.",
+    "note": "Said while the phone makes the copy of a chosen photo that will be sent, or paints its covers into it. Also on the Post button while the report waits for that. Short.",
     "screen": "report",
     "tier": 2,
     "max": 30,
@@ -3466,7 +3466,7 @@
     "refersTo": []
   },
   "report.photoPrevious": {
-    "note": "Button under a chosen photo shown large: keeps its black squares and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
     "screen": "report",
     "tier": 2,
     "max": 12,
@@ -3476,7 +3476,7 @@
     "refersTo": []
   },
   "report.photoNext": {
-    "note": "Button under a chosen photo shown large: keeps its black squares and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
     "screen": "report",
     "tier": 2,
     "max": 12,
@@ -3486,7 +3486,7 @@
     "refersTo": []
   },
   "report.coverHelp": {
-    "note": "Help line over a chosen photo shown large. A tap on the photo puts a black cover there, which hides that part in the photo that is sent. Plain words: people new to phones read this.",
+    "note": "Help line over a chosen photo shown large. A tap on the photo puts a cover there: a black rectangle that hides that part in the photo that is sent. “Cover” is a verb here and a noun in the other report.cover… texts (“Add cover”), so pick two words that clearly belong together. Plain words: people new to phones read this.",
     "screen": "report",
     "tier": 1,
     "max": 70,
@@ -3558,7 +3558,7 @@
     "refersTo": []
   },
   "report.coverAdd": {
-    "note": "Button under a chosen photo shown large: puts a black square in the middle of the photo, to move over a face or license plate. Short: it shares a row with other buttons.",
+    "note": "Button under a chosen photo shown large: puts a cover in the middle of the photo, to move over a face or license plate. Short: it shares a row with other buttons.",
     "screen": "report",
     "tier": 2,
     "max": 18,
@@ -3568,7 +3568,7 @@
     "refersTo": []
   },
   "report.coverRemove": {
-    "note": "Button under a chosen photo shown large: takes the picked black square away. Short: it shares a row with other buttons.",
+    "note": "Button under a chosen photo shown large: takes the picked cover away. Short: it shares a row with other buttons.",
     "screen": "report",
     "tier": 2,
     "max": 18,
@@ -3578,7 +3578,7 @@
     "refersTo": []
   },
   "report.coverUndo": {
-    "note": "Button under a chosen photo shown large: takes back the last change to its black squares. Short: it shares a row with other buttons.",
+    "note": "Button under a chosen photo shown large: takes back the last change to its covers. Short: it shares a row with other buttons.",
     "screen": "report",
     "tier": 2,
     "max": 12,
@@ -3588,7 +3588,7 @@
     "refersTo": []
   },
   "report.coverAdded": {
-    "note": "Said by screen readers when a black square is put on a chosen photo.",
+    "note": "Said by screen readers when a cover is put on a chosen photo.",
     "screen": "report",
     "tier": 2,
     "max": 30,
@@ -3600,7 +3600,7 @@
     "refersTo": []
   },
   "report.coverBiggerDone": {
-    "note": "Said by screen readers when a black square on a chosen photo is made bigger.",
+    "note": "Said by screen readers when a cover on a chosen photo is made bigger.",
     "screen": "report",
     "tier": 2,
     "max": 35,
@@ -3612,7 +3612,7 @@
     "refersTo": []
   },
   "report.coverSmallerDone": {
-    "note": "Said by screen readers when a black square on a chosen photo is made smaller.",
+    "note": "Said by screen readers when a cover on a chosen photo is made smaller.",
     "screen": "report",
     "tier": 2,
     "max": 35,
@@ -3624,7 +3624,7 @@
     "refersTo": []
   },
   "report.coverCount.one": {
-    "note": "Said by screen readers after a black square is removed or a change is undone: how many squares the photo has now (one).",
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (one).",
     "screen": "report",
     "tier": 2,
     "max": 35,
@@ -3636,7 +3636,7 @@
     "refersTo": []
   },
   "report.coverCount.other": {
-    "note": "Said by screen readers after a black square is removed or a change is undone: how many squares the photo has now (zero, or more than one).",
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (zero, or more than one).",
     "screen": "report",
     "tier": 2,
     "max": 35,
@@ -3648,7 +3648,7 @@
     "refersTo": []
   },
   "report.coverDone": {
-    "note": "Main button under a chosen photo shown large: closes it, keeping its black squares. The photo is then sent with them.",
+    "note": "Main button under a chosen photo shown large: closes it, keeping its covers. The photo is then sent with them.",
     "screen": "report",
     "tier": 2,
     "max": 14,
@@ -3658,7 +3658,7 @@
     "refersTo": []
   },
   "report.coverNext": {
-    "note": "The same main button when more photos were just chosen: keeps this photo's black squares and shows the next new photo.",
+    "note": "The same main button when more photos were just chosen: keeps this photo's covers and shows the next new photo.",
     "screen": "report",
     "tier": 2,
     "max": 16,

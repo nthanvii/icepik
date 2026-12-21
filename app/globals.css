@@ -6947,7 +6947,7 @@ textarea::placeholder {
   .photo-viewer-report[open] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto minmax(min-content, 1fr) auto;
     grid-template-areas:
       "head head"
       "frame help"
@@ -6973,7 +6973,9 @@ textarea::placeholder {
   }
 
   /* The tools fill the room between the words and the buttons, two by
-     two: Add cover and Undo side by side, Remove cover across under them. */
+     two: Add cover and Undo side by side, Remove cover across under them.
+     A longer translation on two lines makes its row taller, and the dialog
+     scrolls if that's too tall. */
   .photo-viewer-report .photo-viewer-nav {
     grid-area: nav;
     margin-top: 0.5rem;
@@ -6983,7 +6985,7 @@ textarea::placeholder {
     grid-area: tools;
     margin-top: 0.5rem;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(min-content, 1fr));
   }
 
   .photo-viewer-report .cover-tool:nth-child(3) {
