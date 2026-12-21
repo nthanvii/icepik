@@ -408,6 +408,28 @@ How it was checked, against a production build and the stand-ins, offline:
 - **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
 - **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.
 
+## Modern web guidance pass (21 December 2026)
+
+Asked for by the owner: bring the app in line with the `modern-web-guidance` skill where that helps. Its scan for outdated patterns (about a fifth of its guides) found none in `app/`. The guides on forms, sign-in, dialogs, scrolling, text, privacy and security were compared by hand.
+
+- **Account boxes.** Every box in Save account, Log in, Reset password, Make a new recovery key and Delete account is marked `required`, so a screen reader says so (3.3.2, 4.1.2). A phone's Enter key reads Next, and Go in the last box. Enter in a filled box goes on to the next while that one is empty, instead of sending a form that can only answer with an error; with it filled, Enter sends the form as before (`enterToNextEmpty`, `lib/focus.ts`).
+- **Scrolling.** A scroll in the photo viewer or over its backdrop doesn't move what's behind it.
+- **The report list's scrollbar** uses `--muted`, like the other lists (it was 2.5:1 on `--surface`; 1.4.11 asks for 3:1).
+- **Text.** Paragraphs and list items in dialogs, the terms and the sighting card avoid a single word alone on the last line (`text-wrap: pretty`, where the browser has it).
+- **Security.** `/api/search` and `/api/reverse` refuse requests from other websites, as `/api/push/renew` did (`lib/same-origin.ts`). Pages send `X-Frame-Options: DENY` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (`proxy.ts`). The Content-Security-Policy is unchanged.
+
+Left as they are, on purpose:
+- **`<meta name="text-scale">`** (follow the phone's own text size): not for pages that set the root font size, which the whole layout here does.
+- **`name` on the account boxes:** a browser could then offer a username to the next person on a shared phone.
+- **`Clear-Site-Data` on logout:** it would also erase the agreement, language and saved places kept on the device.
+
+How it was checked, against a production build and the stand-ins:
+- **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
+- **`node scripts/recovery-flows.mjs`:** 47 of 47 pass, with new checks for Enter and the required boxes.
+- **`node scripts/photo-flows.mjs`:** 90 of 90 pass.
+- **`node scripts/a11y-audit.mjs --skip-glass`:** no failures in 122 screen states at 1280x800. The other sizes were still running when this was written.
+- **`node scripts/alerts-flows.mjs`:** not run yet. It has new checks for the page's headers and for requests from other websites; the same requests were tried by hand and refused.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.

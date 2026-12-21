@@ -159,8 +159,15 @@ html {
 .split-aside,
 .split-pane,
 .search-results,
-.profile-menu {
+.profile-menu,
+.photo-viewer {
   overscroll-behavior: contain;
+}
+
+/* No single word left alone on a paragraph's last line, where the browser
+   can avoid it. */
+:where(.modal, .consent-text, .detail-card) :where(p, li) {
+  text-wrap: pretty;
 }
 
 button {
@@ -523,7 +530,7 @@ textarea::placeholder {
   overflow-y: auto;
   border-radius: 0 0 1rem 1rem;
   scrollbar-width: thin;
-  scrollbar-color: #5a5c63 transparent;
+  scrollbar-color: var(--muted) transparent;
 }
 
 .list-empty {
@@ -6470,6 +6477,10 @@ textarea::placeholder {
 
 .photo-viewer::backdrop {
   background: var(--overlay-tint);
+  /* A scroll over the backdrop doesn't move what's behind it. Only something
+     that can scroll can contain a scroll, hence overflow. */
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 @media (prefers-reduced-motion: no-preference) {

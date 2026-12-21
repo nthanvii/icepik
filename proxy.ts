@@ -55,6 +55,12 @@ export async function proxy(request: NextRequest) {
   // to our website is checked against the Referer.
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Content-Type-Options", "nosniff");
+  // frame-ancestors 'none' again, for browsers and scanners that know only
+  // this older header.
+  response.headers.set("X-Frame-Options", "DENY");
+  // A site that opens ICEPik in a new window gets no handle on it, so it
+  // can't watch or steer it. Windows ICEPik opens itself still work.
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   // <html lang> and the description follow Accept-Language (app/layout.tsx),
   // so a cache must keep one copy per language.
