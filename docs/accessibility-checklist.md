@@ -403,7 +403,7 @@ Asked for by the owner: the card's photo viewer on the report screen, a way to c
   - **Text.** Text on phones stays at least 16 px.
 
 How it was checked, against a production build and the stand-ins, offline:
-- **`node scripts/photo-flows.mjs`:** 88 of 88 pass. That includes the tap-then-tap way outward and inward, keyboard covering, focus after repainting, and Escape after a click on the photo. It also checks that the stored photo is black where it was covered.
+- **`node scripts/photo-flows.mjs`:** 90 of 90 pass. That includes a press on the photo that ends outside it leaving it open, the tap-then-tap way outward and inward, keyboard covering, focus after repainting, and Escape after a click on the photo. It also checks that the stored photo is black where it was covered.
 - **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (851 pointer targets), on the final build, with Previous and Next. It caught the landscape tools' text at 15 px (the phone minimum is 16 px), which is fixed. An earlier version of the side-by-side layout also applied at 320×200, where the photo had no room; the audit caught it, and that layout now starts at 600 px wide.
 - **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
 - **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.

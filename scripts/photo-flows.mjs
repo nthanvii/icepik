@@ -7,7 +7,8 @@
 //     an 11 MB file and a file that isn't a picture are refused with a
 //     message, and what was already in the form stays;
 //   - a chosen photo opens large by itself, and closing it ("Next photo",
-//     Close, Escape or Back) shows the next new one; it opens again from
+//     Close, Escape or Back) shows the next new one; a press on it that ends
+//     outside doesn't close it, a tap outside does; it opens again from
 //     its tile; a tap puts a cover on it; dragging a
 //     corner (or tapping it, then the photo or a spot inside the cover)
 //     changes its width and height; focus stays on a tile when its covered
@@ -321,6 +322,14 @@ async function closeModal(page) {
   await page.waitForSelector(".modal", { state: "detached" });
 }
 
+// Focus goes back to the control that opened a dialog a moment after it
+// closes. Typing a search before that would lose it: focus would leave the
+// search box, which closes the results.
+async function focusBack(page) {
+  await page.waitForSelector(".modal", { state: "detached" });
+  await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 });
+}
+
 async function saveAccount(page) {
   await openSettings(page);
   await page.click('[data-opens="save"]');
@@ -336,6 +345,7 @@ async function saveAccount(page) {
   await page.getByRole("button", { name: either("Done", true) }).click();
   await page.waitForSelector(".recovery-key", { state: "detached" });
   if (await page.locator(".modal").count()) await closeModal(page);
+  await focusBack(page);
   return { username, password };
 }
 
@@ -598,6 +608,21 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("The description and category stay through refused files"),
       (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
     await shot(page, `${demo ? "demo-" : ""}report-photos-three`);
+
+    // Only a press that starts on the backdrop closes the photo: one that
+    // starts on the photo and slips past the edge doesn't.
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    const card = await viewer(page).boundingBox();
+    const beside = { x: card.x / 2, y: card.y + card.height / 2 };
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(beside.x, beside.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    check(label("A press on the photo that ends outside it leaves it open"), card.x > 20 && (await viewer(page).count()) === 1 && (await heading(page)) === "Photo 1 of 3");
+    if (await viewer(page).count()) await page.mouse.click(beside.x, beside.y);
+    check(label("A tap outside the photo closes it"), await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).then(() => true, () => false));
 
     // Cover the first photo with a tap; Bigger, then Undo.
     await page.locator(".modal .photo-tile").first().click();

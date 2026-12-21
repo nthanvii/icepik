@@ -20,11 +20,19 @@ type Props = {
   ref?: React.Ref<HTMLDialogElement>;
 };
 
+// On the backdrop, which belongs to the dialog but lies outside its box.
+function isOutside(event: React.MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+}
+
 export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className, children, ref }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useImperativeHandle(ref, () => dialog.current as HTMLDialogElement, []);
   const titleId = useId();
   const close = () => dialog.current?.close();
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     const element = dialog.current;
@@ -41,14 +49,16 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
+      // A tap on the dark backdrop closes the photo. Not a tap on the dialog's
+      // own edge, which is the dialog too, and not a press that began inside
+      // and slid out (drawing a cover past the edge, or selecting text): the
+      // browser reports that as a click on the dialog as well.
+      onPointerDown={(event) => {
+        pressedOutside.current = isOutside(event);
+      }}
       onClick={(event) => {
-        // A tap on the dark backdrop closes the photo. Not a tap on the
-        // dialog's own edge, which is the dialog too.
-        if (event.target !== event.currentTarget) return;
-        const box = event.currentTarget.getBoundingClientRect();
-        const inside =
-          event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-        if (!inside) close();
+        if (pressedOutside.current && isOutside(event)) close();
+        pressedOutside.current = false;
       }}
     >
       <div className="photo-viewer-head">
