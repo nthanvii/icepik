@@ -736,6 +736,8 @@ export function MapApp() {
   const setReportTyped = useCallback((typed: boolean) => {
     reportTyped.current = typed;
   }, []);
+  // While the report is being posted, Close, Escape and Back don't close it.
+  const [reportBusy, setReportBusy] = useState(false);
 
   // What closing Settings must ask first: set while a recovery key is on
   // screen (it's shown only once), otherwise null.
@@ -901,6 +903,8 @@ export function MapApp() {
     else if (reportShown) {
       // Something entered isn't thrown away by one key press. The form's
       // Cancel and Close buttons are clear choices, so they don't ask.
+      // Not while it's being posted: it closes by itself when it's done.
+      if (reportBusy) return;
       if (!reportTyped.current || window.confirm(translateNow("report.discard"))) cancelReport();
     }
     // A report starting at a searched place, still checking its spot.
@@ -2580,7 +2584,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="report-title">{t("report.modalTitle")}</h2>
-              <button type="button" className="icon-button" onClick={cancelReport} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
+              <button type="button" className="icon-button" onClick={cancelReport} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2602,6 +2606,7 @@ export function MapApp() {
               onMoveSpot={() => setPicking("report")}
               onCancel={cancelReport}
               onTyped={setReportTyped}
+              onBusy={setReportBusy}
               onPosted={posted}
               photoAccess={photoAccessFor(user, photoServer, now)}
               onShowSighting={(id) => {

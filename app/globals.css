@@ -6374,31 +6374,23 @@ textarea::placeholder {
   color: var(--muted);
 }
 
-/* The X on a preview: a 28px circle inside its corner. */
-.photo-remove {
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  display: grid;
-  place-items: center;
-  /* At least 28 CSS px wherever rem is scaled down (desktop). */
-  width: max(1.75rem, 28px);
-  height: max(1.75rem, 28px);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow:
-    0 0 0 0.0625rem var(--control-line),
-    0 0.0625rem 0.25rem rgb(0 0 0 / 0.35);
-  color: var(--text);
+/* A chosen photo's tile: the photo is the button that opens it large. */
+.photo-tile {
+  display: block;
+  padding: 0;
+  border-radius: 0.875rem;
 }
 
-.photo-remove svg {
-  width: 0.875rem;
-  height: 0.875rem;
+.photo-tile img {
+  border-radius: inherit;
+}
+
+.photo-tile[aria-disabled="true"] {
+  cursor: not-allowed;
 }
 
 .photo-add:focus-visible,
-.photo-remove:focus-visible,
+.photo-tile:focus-visible,
 .detail-photo:focus-visible {
   outline: 0.125rem solid var(--blue);
   outline-offset: 0.125rem;
@@ -6501,6 +6493,74 @@ textarea::placeholder {
   border-radius: 0.75rem;
 }
 
+/* The report form's large photo, with its covers: black squares that hide
+   a face or a license plate. The squares are drawn over the uncovered photo
+   where they'll be painted into the copy that is sent (lib/photos.ts), so
+   what shows is what's sent; their black is that paint, not a UI colour. */
+.photo-viewer-report {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.cover-help {
+  margin: 0 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.cover-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.photo-viewer .cover-stage img {
+  max-height: max(12rem, calc(100dvh - 21rem));
+  border-radius: 0.5rem;
+}
+
+.photo-cover {
+  position: absolute;
+  padding: 0;
+  border-radius: 0;
+  background: #000;
+  /* A ring in the dialog's colour, so a square still shows on a dark part
+     of the photo. */
+  box-shadow: 0 0 0 0.125rem var(--surface);
+  cursor: move;
+  touch-action: none;
+}
+
+/* The square picked for Bigger, Smaller and Remove cover. */
+.photo-cover[aria-pressed="true"],
+.photo-cover:focus-visible {
+  outline: 0.1875rem solid var(--blue);
+  outline-offset: 0.125rem;
+}
+
+.cover-tools,
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.cover-tools {
+  justify-content: center;
+}
+
+.cover-tools svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cover-actions {
+  justify-content: space-between;
+}
+
 @media (width >= 768px) {
   .photo-previews img,
   .photo-add {
@@ -6514,17 +6574,40 @@ textarea::placeholder {
   .photo-label,
   .photo-status,
   .detail-photo-empty,
-  .photo-viewer-head h2 {
+  .photo-viewer-head h2,
+  .cover-help {
     font-size: 1rem;
+  }
+
+  /* The cover buttons two to a row, the same width; one left over takes
+     the whole row. */
+  .cover-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cover-tools > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
 @media (forced-colors: active) {
   .photo-add,
-  .photo-remove,
+  .photo-tile,
   .detail-photo,
   .photo-section .photo-locked {
     outline: 0.0625rem solid ButtonText;
     outline-offset: -0.0625rem;
+  }
+
+  /* The squares stay black, as they are in the photo sent. */
+  .photo-cover {
+    forced-color-adjust: none;
+    outline: 0.125rem solid CanvasText;
+  }
+
+  .photo-cover[aria-pressed="true"],
+  .photo-cover:focus-visible {
+    outline: 0.25rem solid Highlight;
   }
 }
