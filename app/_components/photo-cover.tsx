@@ -5,28 +5,34 @@ import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
 import { useBackStep } from "@/lib/use-back-layers";
-import { MinusIcon, PlusIcon } from "./icons";
+import { PlusIcon } from "./icons";
 import { PhotoViewer } from "./photo-viewer";
 
 // A chosen photo shown large in the report form, where faces, license
-// plates and anything else can be covered before it's sent. A tap on the
-// photo puts a black square there; a tap on a square picks it, for Bigger,
-// Smaller and Remove cover; Undo takes back the last change. Squares can be
-// dragged, but nothing needs dragging. With a keyboard: "Add cover" puts one
-// in the middle, the arrow keys move the picked one (Shift: further), + and
-// − change its size and Delete removes it.
+// plates and anything else can be covered before it's sent, as in a photo
+// editor. A tap on the photo puts a black cover there. A tap on a cover
+// picks it: drag it to move it, and drag one of its corners to change its
+// width and height. Nothing needs dragging (WCAG 2.5.7): a corner can be
+// tapped, then the spot where it should go. Undo takes back the last
+// change. With a keyboard: "Add cover" puts one in the middle; on a cover,
+// the arrow keys move it (Shift: further), Alt and the arrow keys change its
+// width and height, + and − its size, and Delete removes it.
 //
-// The squares are kept as fractions of the photo. Whatever closes the photo
+// The covers are kept as fractions of the photo. Whatever closes the photo
 // (Done, Close, Escape, a tap outside, Back) keeps them: photo-picker.tsx
-// then makes the copy that is sent, with the squares painted into it
+// then makes the copy that is sent, with the covers painted into it
 // (coverPhoto in lib/photos.ts). The uncovered copy is shown here, from a
 // blob: address (shown) that photo-picker.tsx releases when the photo closes.
 
-// A new square's side, and the smallest and largest, as parts of the
-// photo's shorter side. The smallest is still about 24 px on a phone.
+// A new cover is a square, this part of the photo's shorter side.
 const START = 0.18;
-const SMALLEST = 0.08;
+// Smallest a cover is drawn on screen, in CSS px: its corner handles (44 px
+// to touch, on phones) then don't overlap.
+const SMALLEST_PX = 44;
 const STEP = 1.25;
+
+type Corner = "nw" | "ne" | "sw" | "se";
+const CORNERS: Corner[] = ["nw", "ne", "sw", "se"];
 
 type Props = {
   photo: PreparedPhoto;
@@ -43,23 +49,56 @@ type Props = {
   onRemove: () => void;
 };
 
+type Drag = {
+  // What is dragged: the cover itself, or one of its corners.
+  part: "cover" | Corner;
+  index: number;
+  pointer: number;
+  x: number;
+  y: number;
+  start: Cover;
+  moved: boolean;
+};
+
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+// One side of a cover whose other edge stays at `fixed`, reaching to `to`
+// (both fractions), at least `min` long and inside the photo.
+function span(fixed: number, to: number, min: number, low: boolean): [number, number] {
+  const towardLow = to < fixed || (to === fixed && low);
+  const size = Math.max(min, Math.abs(to - fixed));
+  return towardLow ? [Math.max(0, fixed - size), Math.min(size, fixed)] : [fixed, Math.min(size, 1 - fixed)];
+}
+
+// The cover with one corner moved to (x, y); the opposite corner stays.
+function withCorner(cover: Cover, corner: Corner, x: number, y: number, min: { w: number; h: number }): Cover {
+  const west = corner[1] === "w";
+  const north = corner[0] === "n";
+  const [left, w] = span(west ? cover.x + cover.w : cover.x, clamp(x, 0, 1), min.w, west);
+  const [top, h] = span(north ? cover.y + cover.h : cover.y, clamp(y, 0, 1), min.h, north);
+  return { x: left, y: top, w, h };
+}
+
+const cornerAt = (cover: Cover, corner: Corner) => ({
+  x: corner[1] === "w" ? cover.x : cover.x + cover.w,
+  y: corner[0] === "n" ? cover.y : cover.y + cover.h,
+});
 
 export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone, onRemove }: Props) {
   const { t, tp } = useT();
   const [covers, setCovers] = useState<Cover[]>(start);
   const [history, setHistory] = useState<Cover[][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  // A corner tapped (not dragged): the next tap on the photo puts it there.
+  const [armed, setArmed] = useState<Corner | null>(null);
   const [said, setSaid] = useState("");
   const stage = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const coverButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const focusAfter = useRef<number | "add" | null>(null);
-  // Arrow presses on one square, or one drag, are one change for Undo.
+  // Arrow presses on one cover, or one drag, are one change for Undo.
   const moving = useRef<number | null>(null);
-  const drag = useRef<{ index: number; pointer: number; x: number; y: number; start: Cover; moved: boolean } | null>(
-    null,
-  );
+  const drag = useRef<Drag | null>(null);
   const ending = useRef<"done" | "next" | "remove">("done");
   const viewer = useRef<HTMLDialogElement>(null);
   const close = () => viewer.current?.close();
@@ -69,7 +108,6 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
   }, [covers]);
   const id = useId();
   const keysId = `${id}-keys`;
-  const helpId = `${id}-help`;
 
   // Back closes the photo, keeping its covers, before it closes the form.
   useBackStep("report", true, close);
@@ -81,40 +119,60 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
     else if (typeof target === "number") coverButtons.current[target]?.focus();
   }, [covers]);
 
-  // A square of the photo's pixels: its width and height as fractions.
-  const shorter = Math.min(photo.width, photo.height);
-  const sized = (side: number) => ({ w: (side * shorter) / photo.width, h: (side * shorter) / photo.height });
-  const sideOf = (cover: Cover) => (cover.w * photo.width) / shorter;
-  const placed = (cover: Cover): Cover => ({
-    ...cover,
-    x: clamp(cover.x, 0, 1 - cover.w),
-    y: clamp(cover.y, 0, 1 - cover.h),
-  });
+  // The smallest width and height, as fractions of the photo as it is on
+  // screen now.
+  function smallest() {
+    const box = stage.current?.getBoundingClientRect();
+    if (!box?.width || !box.height) return { w: 0.05, h: 0.05 };
+    return { w: Math.min(1, SMALLEST_PX / box.width), h: Math.min(1, SMALLEST_PX / box.height) };
+  }
+  // A cover at least the smallest size, inside the photo.
+  function fit(cover: Cover): Cover {
+    const min = smallest();
+    const w = clamp(cover.w, min.w, 1);
+    const h = clamp(cover.h, min.h, 1);
+    return { x: clamp(cover.x, 0, 1 - w), y: clamp(cover.y, 0, 1 - h), w, h };
+  }
+  // The point of the photo under a pointer, as fractions.
+  function pointOf(event: { clientX: number; clientY: number }) {
+    const box = stage.current?.getBoundingClientRect();
+    if (!box?.width || !box.height) return null;
+    return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+  }
 
   function change(next: Cover[], pick: number | null, say: string, keepHistory = false) {
     if (!keepHistory) setHistory((past) => [...past, covers]);
     setCovers(next);
     setSelected(pick);
+    setArmed(null);
     setSaid(say);
   }
+  const replace = (index: number, cover: Cover) => covers.map((other, i) => (i === index ? cover : other));
 
   // A new square centred at (x, y), fractions of the photo.
   function add(x: number, y: number, focus: boolean) {
-    const { w, h } = sized(START);
-    const cover = placed({ x: x - w / 2, y: y - h / 2, w, h });
+    const shorter = Math.min(photo.width, photo.height);
+    const w = (START * shorter) / photo.width;
+    const h = (START * shorter) / photo.height;
     moving.current = null;
     if (focus) focusAfter.current = covers.length;
-    change([...covers, cover], covers.length, t("report.coverAdded", { number: formatNumber(covers.length + 1) }));
+    change(
+      [...covers, fit({ x: x - w / 2, y: y - h / 2, w, h })],
+      covers.length,
+      t("report.coverAdded", { number: formatNumber(covers.length + 1) }),
+    );
   }
 
+  // + and −: the same shape, bigger or smaller, round its middle.
   function resize(index: number, factor: number) {
     const cover = covers[index];
-    const side = clamp(sideOf(cover) * factor, SMALLEST, 1);
-    const { w, h } = sized(side);
-    const next = placed({ x: cover.x + cover.w / 2 - w / 2, y: cover.y + cover.h / 2 - h / 2, w, h });
+    const min = smallest();
+    const scale = clamp(factor, Math.max(min.w / cover.w, min.h / cover.h), Math.min(1 / cover.w, 1 / cover.h));
+    const w = cover.w * scale;
+    const h = cover.h * scale;
     moving.current = null;
     change(
-      covers.map((other, i) => (i === index ? next : other)),
+      replace(index, fit({ x: cover.x + cover.w / 2 - w / 2, y: cover.y + cover.h / 2 - h / 2, w, h })),
       index,
       t(factor > 1 ? "report.coverBiggerDone" : "report.coverSmallerDone", { number: formatNumber(index + 1) }),
     );
@@ -127,17 +185,14 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
     change(next, null, tp("report.coverCount", next.length, { count: formatNumber(next.length) }));
   }
 
-  function move(index: number, dx: number, dy: number) {
+  // The arrow keys: moved, or (with Alt) wider, narrower, taller or shorter
+  // from its top left corner.
+  function nudge(index: number, dx: number, dy: number, stretch: boolean) {
     const cover = covers[index];
-    const next = placed({ ...cover, x: cover.x + dx, y: cover.y + dy });
+    const next = stretch ? fit({ ...cover, w: cover.w + dx, h: cover.h + dy }) : fit({ ...cover, x: cover.x + dx, y: cover.y + dy });
     const same = moving.current === index;
     moving.current = index;
-    change(
-      covers.map((other, i) => (i === index ? next : other)),
-      index,
-      "",
-      same,
-    );
+    change(replace(index, next), index, "", same);
   }
 
   function undo() {
@@ -146,25 +201,41 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
     setHistory(history.slice(0, -1));
     setCovers(previous);
     setSelected(null);
+    setArmed(null);
     moving.current = null;
     setSaid(tp("report.coverCount", previous.length, { count: formatNumber(previous.length) }));
   }
 
-  // A tap on the photo itself (not on a square): a square there.
+  function pick(index: number) {
+    if (index !== selected) setArmed(null);
+    setSelected(index);
+  }
+
+  // A tap on the photo itself (not on a cover): the tapped corner goes
+  // there, or else a new cover.
   function onStageClick(event: React.MouseEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLImageElement)) return;
-    const box = event.target.getBoundingClientRect();
-    if (!box.width || !box.height) return;
-    add((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height, false);
+    const point = pointOf(event);
+    if (!point) return;
+    if (armed && selected !== null) {
+      moving.current = null;
+      change(replace(selected, withCorner(covers[selected], armed, point.x, point.y, smallest())), selected, "");
+      return;
+    }
+    add(point.x, point.y, false);
   }
 
   function onCoverKey(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.ctrlKey || event.metaKey) return;
     const step = event.shiftKey ? 0.1 : 0.02;
+    const arrows: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const arrow = arrows[event.key];
     const keys: Record<string, () => void> = {
-      ArrowLeft: () => move(index, -step, 0),
-      ArrowRight: () => move(index, step, 0),
-      ArrowUp: () => move(index, 0, -step),
-      ArrowDown: () => move(index, 0, step),
       "+": () => resize(index, STEP),
       "=": () => resize(index, STEP),
       "-": () => resize(index, 1 / STEP),
@@ -172,36 +243,51 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       Delete: () => remove(index),
       Backspace: () => remove(index),
     };
-    const run = keys[event.key];
-    if (!run || event.altKey || event.ctrlKey || event.metaKey) return;
+    const run = arrow ? () => nudge(index, arrow[0], arrow[1], event.altKey) : event.altKey ? undefined : keys[event.key];
+    if (!run) return;
     event.preventDefault();
     run();
   }
 
-  // Dragging a square moves it; a press that doesn't move only picks it.
-  function onPointerDown(event: React.PointerEvent<HTMLButtonElement>, index: number) {
+  // Dragging a cover moves it, and dragging a corner moves that corner. A
+  // press that doesn't move picks the cover, or readies the corner for a tap.
+  function onPointerDown(event: React.PointerEvent<HTMLElement>, index: number, part: Drag["part"]) {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { index, pointer: event.pointerId, x: event.clientX, y: event.clientY, start: covers[index], moved: false };
+    drag.current = { part, index, pointer: event.pointerId, x: event.clientX, y: event.clientY, start: covers[index], moved: false };
   }
-  function onPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+  function onPointerMove(event: React.PointerEvent<HTMLElement>) {
     const now = drag.current;
     const box = stage.current?.getBoundingClientRect();
     if (!now || now.pointer !== event.pointerId || !box?.width || !box.height) return;
     const dx = event.clientX - now.x;
     const dy = event.clientY - now.y;
     if (!now.moved && Math.hypot(dx, dy) < 6) return;
-    const first = !now.moved;
+    if (!now.moved) setHistory((past) => [...past, coversRef.current]);
     now.moved = true;
-    const next = placed({ ...now.start, x: now.start.x + dx / box.width, y: now.start.y + dy / box.height });
-    if (first) setHistory((past) => [...past, coversRef.current]);
+    let next: Cover;
+    if (now.part === "cover") {
+      next = fit({ ...now.start, x: now.start.x + dx / box.width, y: now.start.y + dy / box.height });
+    } else {
+      const from = cornerAt(now.start, now.part);
+      next = withCorner(now.start, now.part, from.x + dx / box.width, from.y + dy / box.height, smallest());
+    }
     setCovers((current) => current.map((other, i) => (i === now.index ? next : other)));
     setSelected(now.index);
+    setArmed(null);
     moving.current = null;
   }
-  function onPointerEnd(event: React.PointerEvent<HTMLButtonElement>) {
-    if (drag.current?.pointer === event.pointerId) drag.current = null;
+  function onPointerEnd(event: React.PointerEvent<HTMLElement>) {
+    const now = drag.current;
+    if (now?.pointer !== event.pointerId) return;
+    drag.current = null;
+    if (!now.moved && now.part !== "cover" && event.type === "pointerup") {
+      setArmed(armed === now.part ? null : now.part);
+    }
   }
+
+  const picked = selected !== null ? covers[selected] : null;
+  const help = armed ? "report.coverCornerTap" : picked ? "report.coverHelpPicked" : "report.coverHelp";
 
   return (
     <PhotoViewer
@@ -212,117 +298,107 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       closeTitle={t("report.photoCloseTitle")}
       onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "next"))}
     >
-          <>
-            <p id={helpId} className="cover-help">
-              {t("report.coverHelp")}
-            </p>
-            <p className="visually-hidden">{t("report.coverScreenReader")}</p>
-            <div ref={stage} className="cover-stage" onClick={onStageClick}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
-              <img
-                src={shown}
-                width={photo.width}
-                height={photo.height}
-                alt={t("report.photoPreviewAlt", { number: formatNumber(number) })}
-                draggable={false}
-              />
-              {covers.map((cover, index) => (
-                <button
-                  key={index}
-                  ref={(element) => {
-                    coverButtons.current[index] = element;
-                  }}
-                  type="button"
-                  className="photo-cover"
-                  style={{
-                    left: `${cover.x * 100}%`,
-                    top: `${cover.y * 100}%`,
-                    width: `${cover.w * 100}%`,
-                    height: `${cover.h * 100}%`,
-                  }}
-                  aria-label={t("report.coverName", { number: formatNumber(index + 1) })}
-                  aria-pressed={selected === index}
-                  aria-describedby={keysId}
-                  onFocus={() => setSelected(index)}
-                  onClick={() => setSelected(index)}
-                  onKeyDown={(event) => onCoverKey(event, index)}
-                  onPointerDown={(event) => onPointerDown(event, index)}
+      <p className="cover-help">{t(help)}</p>
+      <p className="visually-hidden">{t("report.coverScreenReader")}</p>
+      <div ref={stage} className="cover-stage" onClick={onStageClick}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
+        <img
+          src={shown}
+          width={photo.width}
+          height={photo.height}
+          alt={t("report.photoPreviewAlt", { number: formatNumber(number) })}
+          draggable={false}
+        />
+        {covers.map((cover, index) => (
+          <button
+            key={index}
+            ref={(element) => {
+              coverButtons.current[index] = element;
+            }}
+            type="button"
+            className="photo-cover"
+            style={{
+              left: `${cover.x * 100}%`,
+              top: `${cover.y * 100}%`,
+              width: `${cover.w * 100}%`,
+              height: `${cover.h * 100}%`,
+            }}
+            aria-label={t("report.coverName", { number: formatNumber(index + 1) })}
+            aria-pressed={selected === index}
+            aria-describedby={keysId}
+            onFocus={() => pick(index)}
+            onClick={() => pick(index)}
+            onKeyDown={(event) => onCoverKey(event, index)}
+            onPointerDown={(event) => onPointerDown(event, index, "cover")}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+          />
+        ))}
+        {/* The picked cover's corners: for a pointer only; the keyboard has
+            Alt and the arrow keys. */}
+        {picked && selected !== null
+          ? CORNERS.map((corner) => {
+              const at = cornerAt(picked, corner);
+              return (
+                <span
+                  key={corner}
+                  className="cover-handle"
+                  data-corner={corner}
+                  data-armed={armed === corner || undefined}
+                  style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                  aria-hidden="true"
+                  onPointerDown={(event) => onPointerDown(event, selected, corner)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerEnd}
                   onPointerCancel={onPointerEnd}
                 />
-              ))}
-            </div>
-            <p id={keysId} className="visually-hidden">
-              {t("report.coverKeys")}
-            </p>
-            <div className="cover-tools" role="group" aria-label={t("report.coverTools")}>
-              <button
-                ref={addButton}
-                type="button"
-                className="secondary-button"
-                onClick={() => add(0.5, 0.5, true)}
-              >
-                <PlusIcon />
-                {t("report.coverAdd")}
-              </button>
-              <button type="button" className="secondary-button" disabled={!history.length} onClick={undo}>
-                {t("report.coverUndo")}
-              </button>
-              {selected !== null ? (
-                <>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => resize(selected, STEP)}
-                  >
-                    <PlusIcon />
-                    {t("report.coverBigger")}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => resize(selected, 1 / STEP)}
-                  >
-                    <MinusIcon />
-                    {t("report.coverSmaller")}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => remove(selected)}
-                  >
-                    {t("report.coverRemove")}
-                  </button>
-                </>
-              ) : null}
-            </div>
-            <p className="visually-hidden" role="status">
-              {said}
-            </p>
-            <div className="cover-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => {
-                  ending.current = "remove";
-                  close();
-                }}
-              >
-                {t("report.removeThisPhoto")}
-              </button>
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => {
-                  ending.current = hasNext ? "next" : "done";
-                  close();
-                }}
-              >
-                {hasNext ? t("report.coverNext") : t("report.coverDone")}
-              </button>
-            </div>
-          </>
+              );
+            })
+          : null}
+      </div>
+      <p id={keysId} className="visually-hidden">
+        {t("report.coverKeys")}
+      </p>
+      <div className="cover-tools" role="group" aria-label={t("report.coverTools")}>
+        <button ref={addButton} type="button" className="secondary-button" onClick={() => add(0.5, 0.5, true)}>
+          <PlusIcon />
+          {t("report.coverAdd")}
+        </button>
+        <button type="button" className="secondary-button" disabled={!history.length} onClick={undo}>
+          {t("report.coverUndo")}
+        </button>
+        {selected !== null ? (
+          <button type="button" className="secondary-button" onClick={() => remove(selected)}>
+            {t("report.coverRemove")}
+          </button>
+        ) : null}
+      </div>
+      <p className="visually-hidden" role="status">
+        {said}
+      </p>
+      <div className="cover-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => {
+            ending.current = "remove";
+            close();
+          }}
+        >
+          {t("report.removeThisPhoto")}
+        </button>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => {
+            ending.current = hasNext ? "next" : "done";
+            close();
+          }}
+        >
+          {hasNext ? t("report.coverNext") : t("report.coverDone")}
+        </button>
+      </div>
     </PhotoViewer>
   );
 }

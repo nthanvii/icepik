@@ -77,10 +77,16 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
   useEffect(() => {
     latest.current = photos;
   }, [photos]);
+  // The uncovered copy shown large is let go if the form closes under it.
+  const shownUrl = useRef<string | null>(null);
+  useEffect(() => {
+    shownUrl.current = viewer?.shown ?? null;
+  }, [viewer]);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (shownUrl.current) URL.revokeObjectURL(shownUrl.current);
     };
   }, []);
   const id = useId();

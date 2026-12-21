@@ -6499,6 +6499,9 @@ textarea::placeholder {
    what shows is what's sent; their black is that paint, not a UI colour. */
 .photo-viewer-report {
   width: min(40rem, calc(100vw - 2rem));
+  /* A corner's handle at the photo's edge reaches past it: kept from
+     making the dialog scroll sideways. */
+  overflow-x: hidden;
 }
 
 .cover-help {
@@ -6540,6 +6543,46 @@ textarea::placeholder {
   outline-offset: 0.125rem;
 }
 
+/* The picked cover's corners, dragged (or tapped, then the photo tapped)
+   to change its width and height: a round handle, with room round it to
+   touch (44px on phones and tablets, below). */
+.cover-handle {
+  position: absolute;
+  z-index: 1;
+  width: max(1.75rem, 24px);
+  height: max(1.75rem, 24px);
+  translate: -50% -50%;
+  touch-action: none;
+}
+
+.cover-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1rem;
+  height: 1rem;
+  translate: -50% -50%;
+  border: 0.1875rem solid var(--blue);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.cover-handle:is([data-corner="nw"], [data-corner="se"]) {
+  cursor: nwse-resize;
+}
+
+.cover-handle:is([data-corner="ne"], [data-corner="sw"]) {
+  cursor: nesw-resize;
+}
+
+/* Tapped: the next tap on the photo puts this corner there. */
+.cover-handle[data-armed]::after {
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--blue);
+}
+
 .cover-tools,
 .cover-actions {
   display: flex;
@@ -6550,6 +6593,8 @@ textarea::placeholder {
 
 .cover-tools {
   justify-content: center;
+  /* Clear of a handle on the photo's bottom edge. */
+  margin-top: 1.5rem;
 }
 
 .cover-tools svg {
@@ -6559,6 +6604,13 @@ textarea::placeholder {
 
 .cover-actions {
   justify-content: space-between;
+}
+
+@media (width < 1280px) {
+  .cover-handle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 @media (width >= 768px) {
@@ -6609,5 +6661,14 @@ textarea::placeholder {
   .photo-cover[aria-pressed="true"],
   .photo-cover:focus-visible {
     outline: 0.25rem solid Highlight;
+  }
+
+  .cover-handle::after {
+    border-color: Highlight;
+    background: Canvas;
+  }
+
+  .cover-handle[data-armed]::after {
+    background: Highlight;
   }
 }

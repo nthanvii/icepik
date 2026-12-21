@@ -3446,10 +3446,30 @@
     "refersTo": []
   },
   "report.coverHelp": {
-    "note": "Help line over a chosen photo shown large. A tap on the photo puts a black square there, which hides that part in the photo that is sent. Plain words: people new to phones read this.",
+    "note": "Help line over a chosen photo shown large. A tap on the photo puts a black cover there, which hides that part in the photo that is sent. Plain words: people new to phones read this.",
     "screen": "report",
     "tier": 1,
     "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverHelpPicked": {
+    "note": "Help line over a chosen photo shown large, in place of report.coverHelp while a black cover is picked: it can be dragged, and its corners (small round handles) dragged or tapped to change its width and height. Plain words: people new to phones read this.",
+    "screen": "report",
+    "tier": 1,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCornerTap": {
+    "note": "Help line over a chosen photo shown large, after a corner handle of a black cover was tapped (not dragged): the next tap on the photo moves that corner there. Plain words.",
+    "screen": "report",
+    "tier": 1,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3466,7 +3486,7 @@
     "refersTo": []
   },
   "report.coverName": {
-    "note": "Accessible name of a black square over a chosen photo (it hides that part). A button: it picks the square, so it can be moved, resized or removed.",
+    "note": "Accessible name of a black cover over a chosen photo (it hides that part). A button: it picks the cover, so it can be moved, resized or removed.",
     "screen": "report",
     "tier": 2,
     "max": 20,
@@ -3478,17 +3498,17 @@
     "refersTo": []
   },
   "report.coverKeys": {
-    "note": "Read by screen readers with each black square over a chosen photo: the keys that move it, make it bigger or smaller, and remove it.",
+    "note": "Read by screen readers with each black cover over a chosen photo: the keys that move it, change its width and height (Alt with the arrow keys), make it bigger or smaller, and remove it.",
     "screen": "report",
     "tier": 2,
-    "max": 100,
+    "max": 150,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
   },
   "report.coverTools": {
-    "note": "Accessible name of the row of buttons under a chosen photo shown large (Add cover, Bigger, Smaller, Remove cover, Undo). A cover is a black square that hides part of the photo.",
+    "note": "Accessible name of the row of buttons under a chosen photo shown large (Add cover, Undo, Remove cover). A cover is a black rectangle that hides part of the photo.",
     "screen": "report",
     "tier": 2,
     "max": 20,
@@ -3502,26 +3522,6 @@
     "screen": "report",
     "tier": 2,
     "max": 18,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "report.coverBigger": {
-    "note": "Button under a chosen photo shown large: makes the picked black square bigger. Short: it shares a row with other buttons.",
-    "screen": "report",
-    "tier": 2,
-    "max": 12,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "report.coverSmaller": {
-    "note": "Button under a chosen photo shown large: makes the picked black square smaller. Short: it shares a row with other buttons.",
-    "screen": "report",
-    "tier": 2,
-    "max": 12,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3638,16 +3638,14 @@
     "refersTo": []
   },
   "report.photosLockedAnonymous": {
-    "note": "One line in the report form, in place of the photo button, for an account without a username and password. Says how to become able to add photos, and where (the Settings button).",
+    "note": "One line in the report form, in place of the photo button, for an account without a username and password. Says how to become able to add photos.",
     "screen": "report",
     "tier": 2,
     "max": 90,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
-    "refersTo": [
-      "nav.settings"
-    ]
+    "refersTo": []
   },
   "report.photosLockedUntil": {
     "note": "One line in the report form, in place of the photo button, for an account saved less than an hour ago.",

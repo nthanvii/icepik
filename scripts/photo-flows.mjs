@@ -7,9 +7,10 @@
 //     an 11 MB file and a file that isn't a picture are refused with a
 //     message, and what was already in the form stays;
 //   - a chosen photo opens large by itself ("Next photo" through the new
-//     ones), and again from its tile; a tap puts a cover on it, which
-//     Bigger, Undo, the keyboard (Add cover, arrows, +, Delete) and Remove
-//     this photo change; Escape and Back close only the photo, and focus
+//     ones), and again from its tile; a tap puts a cover on it; dragging a
+//     corner (or tapping it, then the photo) changes its width and height;
+//     Undo, the keyboard (Add cover, arrows, Alt+arrows, +, Delete) and
+//     Remove this photo work; Escape and Back close only the photo, and focus
 //     goes back to its tile; the stored photo has its covered parts black,
 //     even when Post is pressed straight after Done;
 //   - the report posts with its photos; the stored files are JPEGs no larger
@@ -393,7 +394,10 @@ async function tapPhoto(page, x, y) {
   await photo.click({ position: { x: box.width * x, y: box.height * y } });
 }
 const coverBoxes = (page) =>
-  viewer(page).locator(".photo-cover").evaluateAll((covers) => covers.map((c) => ({ left: c.style.left, width: c.style.width })));
+  viewer(page)
+    .locator(".photo-cover")
+    .evaluateAll((covers) => covers.map((c) => ({ left: c.style.left, top: c.style.top, width: c.style.width, height: c.style.height })));
+const percent = (text) => parseFloat(text);
 const viewerButton = (page, english) => viewer(page).getByRole("button", { name: either(english, true) });
 // The colour at (x, y), fractions of its size, of the card's photo n (from 0).
 const cardPixel = (page, n, x, y) =>
@@ -477,7 +481,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const page = await newPage(path);
     await openReportForm(page);
     const text = await page.locator(".modal .photo-locked").textContent();
-    check(label("An anonymous account sees the line about saving the account"), text.includes("Photos need a saved account"));
+    check(label("An anonymous account sees the line about saving the account"), text.includes("To add photos, save your account."));
     check(label("An anonymous account has no photo button or file input"), (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
     await shot(page, `${demo ? "demo-" : ""}report-anonymous`);
     await page.context().close();
@@ -570,11 +574,29 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("The new cover is picked"), (await viewer(page).locator('.photo-cover[aria-pressed="true"]').count()) === 1);
     check(label("Screen readers hear that the cover was added"), (await viewer(page).locator('[role="status"]').textContent()) === "Cover 1 added.");
     await shot(page, `${demo ? "demo-" : ""}report-photo-cover`);
-    await viewerButton(page, "Bigger").click();
-    const bigger = await coverBoxes(page);
-    check(label("Bigger makes the cover bigger"), parseFloat(bigger[0].width) > parseFloat(tapped[0].width), `${tapped[0].width} → ${bigger[0].width}`);
+    check(label("The picked cover shows its four corners"), (await viewer(page).locator(".cover-handle").count()) === 4);
+    // Drag its bottom right corner: wider and taller, by different amounts.
+    const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2 + 15, { steps: 5 });
+    await page.mouse.up();
+    const dragged = await coverBoxes(page);
+    const wider = percent(dragged[0].width) - percent(tapped[0].width);
+    const taller = percent(dragged[0].height) - percent(tapped[0].height);
+    check(label("Dragging a corner changes the width and the height by hand"), wider > 0 && taller > 0 && Math.abs(wider - taller) > 2, `${wider.toFixed(1)}% ${taller.toFixed(1)}%`);
+    check(label("The opposite corner stays where it was"), dragged[0].left === tapped[0].left && dragged[0].top === tapped[0].top);
     await viewerButton(page, "Undo").click();
     check(label("Undo takes the change back"), (await coverBoxes(page))[0]?.width === tapped[0].width);
+    // Without dragging: tap a corner, then the photo where it should go.
+    await viewer(page).locator(".photo-cover").first().click();
+    await viewer(page).locator('.cover-handle[data-corner="nw"]').click();
+    check(label("A tapped corner says to tap where it should go"), /tap where this corner should go/.test(await viewer(page).locator(".cover-help").textContent()));
+    await tapPhoto(page, 0.3, 0.3);
+    const placed = await coverBoxes(page);
+    check(label("The next tap puts that corner there, without dragging"),
+      placed.length === 1 && Math.abs(percent(placed[0].left) - 30) < 1 && Math.abs(percent(placed[0].top) - 30) < 1, `${placed[0]?.left} ${placed[0]?.top}`);
+    await viewerButton(page, "Undo").click();
     const coveredFrom = await page.locator(".modal .photo-tile img").first().getAttribute("src");
     await viewerButton(page, "Done").click();
     await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
@@ -594,8 +616,11 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.keyboard.press("ArrowRight");
     const moved = await coverBoxes(page);
     check(label("An arrow key moves the cover"), parseFloat(moved[0].left) > parseFloat(added[0].left), `${added[0].left} → ${moved[0].left}`);
+    await page.keyboard.press("Alt+ArrowRight");
+    const stretched = await coverBoxes(page);
+    check(label("Alt and an arrow key change only the width"), percent(stretched[0].width) > percent(moved[0].width) && stretched[0].height === moved[0].height);
     await page.keyboard.press("+");
-    check(label("+ makes the cover bigger"), parseFloat((await coverBoxes(page))[0].width) > parseFloat(moved[0].width));
+    check(label("+ makes the cover bigger"), percent((await coverBoxes(page))[0].width) > percent(stretched[0].width));
     await page.keyboard.press("Delete");
     check(label("Delete removes the cover; focus goes to Add cover"),
       (await coverBoxes(page)).length === 0 && (await page.evaluate(() => document.activeElement?.textContent)) === "Add cover");
