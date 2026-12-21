@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { roundCoord } from "@/lib/geo";
+import { fromThisSite } from "@/lib/same-origin";
 
 const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
 // Nominatim's usage policy asks for a User-Agent that identifies the app.
@@ -29,6 +30,9 @@ type NominatimAddress = Partial<
 // about 100 m before it leaves this server, so Nominatim sees this server's
 // IP address and only the rounded point. Never log the request.
 export async function POST(request: Request) {
+  // Only the app's own pages: every call goes on to Nominatim in our name.
+  if (!fromThisSite(request)) return new NextResponse(null, { status: 403 });
+
   const body: unknown = await request.json().catch(() => null);
   const { lat, lng } = (body ?? {}) as { lat?: unknown; lng?: unknown };
 

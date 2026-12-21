@@ -73,10 +73,11 @@ export function useBackLayers(depth: number, onBack: () => void) {
 }
 
 // Inside Settings, Know Your Rights and the setup, Back first goes one view
-// back (as their on-screen Back does), then closes the dialog. Each view
+// back (as their on-screen Back does), then closes the dialog; in the report
+// form it first closes a photo shown large (photo-cover.tsx). Each view
 // that has somewhere to go back to registers a step; the newest step of the
 // dialog on screen runs first.
-export type BackLayer = "settings" | "rights" | "setup";
+export type BackLayer = "settings" | "rights" | "setup" | "report";
 export type BackStep = { seq: number; layer: BackLayer; run: () => void };
 export const BackSteps = createContext<(step: BackStep) => () => void>(() => () => {});
 

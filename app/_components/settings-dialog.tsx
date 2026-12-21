@@ -37,7 +37,7 @@ import { projectFor } from "@/lib/supabase/config";
 import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
-import { focusInvalid, keepFocusInList } from "@/lib/focus";
+import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import {
@@ -883,7 +883,7 @@ function SaveAccount({
   }
 
   return (
-    <form className="form account-form" onSubmit={save} noValidate>
+    <form className="form account-form" onSubmit={save} onKeyDown={enterToNextEmpty} noValidate>
       {/* Phones only (with :has(), tablets and desktop show the logo above the
           dialog instead): these read as sign-in pages there. */}
       <BrandLogo className="auth-logo" />
@@ -897,7 +897,9 @@ function SaveAccount({
         <label>
           {t("settings.saveUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -912,7 +914,9 @@ function SaveAccount({
           {t("settings.savePasswordLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="next"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
@@ -923,7 +927,9 @@ function SaveAccount({
           {t("settings.saveRepeatLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="go"
             value={repeat}
             onChange={(event) => setRepeat(event.target.value)}
             {...invalid("repeat")}
@@ -1007,7 +1013,7 @@ function LogIn({
   }
 
   return (
-    <form className="form account-form" onSubmit={logIn} noValidate>
+    <form className="form account-form" onSubmit={logIn} onKeyDown={enterToNextEmpty} noValidate>
       {/* Phones only (with :has(), tablets and desktop show the logo above the
           dialog instead): these read as sign-in pages there. */}
       <BrandLogo className="auth-logo" />
@@ -1024,7 +1030,9 @@ function LogIn({
         <label>
           {t("settings.loginUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -1040,7 +1048,9 @@ function LogIn({
             {t("settings.loginPasswordLabel")}
             <input
               type="password"
+              required
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               {...invalid}
@@ -1174,7 +1184,9 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
             </span>
             <input
               type="password"
+              required
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               {...invalid}

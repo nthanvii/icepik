@@ -19,7 +19,7 @@ import {
   usernameOf,
 } from "@/lib/accounts";
 import { databaseErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
-import { focusInvalid } from "@/lib/focus";
+import { enterToNextEmpty, focusInvalid } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
@@ -327,7 +327,7 @@ export function ForgotPassword({
   }
 
   return (
-    <form className="form account-form" onSubmit={reset} noValidate>
+    <form className="form account-form" onSubmit={reset} onKeyDown={enterToNextEmpty} noValidate>
       <BrandLogo className="auth-logo" />
       <div className="account-card">
         <h3>{t("recovery.resetTitle")}</h3>
@@ -340,7 +340,9 @@ export function ForgotPassword({
         <label>
           {t("recovery.resetUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -353,7 +355,9 @@ export function ForgotPassword({
         <label>
           {t("recovery.resetKeyLabel")}
           <input
+            required
             autoComplete="off"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -371,7 +375,9 @@ export function ForgotPassword({
           {t("recovery.resetNewPasswordLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="next"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
@@ -382,7 +388,9 @@ export function ForgotPassword({
           {t("recovery.resetRepeatLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="go"
             value={repeat}
             onChange={(event) => setRepeat(event.target.value)}
             {...invalid("repeat")}
@@ -476,7 +484,9 @@ export function MakeRecoveryKey({
           <span>{tr("recovery.makePasswordLabel", { username }, { user: (c) => <span translate="no">{c}</span> })}</span>
           <input
             type="password"
+            required
             autoComplete="current-password"
+            enterKeyHint="go"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid}

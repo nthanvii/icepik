@@ -154,6 +154,9 @@ export const STATES = [
   // older (on the stand-in, and logged in again).
   "report-photos-wait",
   "report-photos",
+  // A chosen photo opened large, by itself after choosing; then with a cover.
+  "report-photo-viewer",
+  "report-photo-cover",
   "nokey",
   // Alerts: they need the app built with a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY
   // (see the top). The "on" states come last: they turn alerts on.
@@ -283,9 +286,33 @@ async function openReports(page, compact) {
 // build their steps return false (skipped), and the checks say so in one line.
 // The sign is the app's own: the photo row of the card or the form, which a
 // build with photos off never shows.
-export const PHOTO_STATES = ["card-photos", "photo-viewer", "report-photos-wait", "report-photos"];
+export const PHOTO_STATES = [
+  "card-photos",
+  "photo-viewer",
+  "report-photos-wait",
+  "report-photos",
+  "report-photo-viewer",
+  "report-photo-cover",
+];
 export const PHOTOS_SKIPPED =
   "Photo states skipped: this build has photos switched off (build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos to check them).";
+// The report form of an account saved over an hour ago (made in "key"),
+// with 3 photos chosen: the first is then open large.
+async function reportWithPhotos(page, layout) {
+  await fetch(`${STAND_IN}/__mock/age`, { method: "POST", body: JSON.stringify({ username: savedUsernames.get(page) }) });
+  await logInAgain(page);
+  await openApp(page);
+  await startReportAt(page, false, layout);
+  if (!(await shows(page, ".modal .photo-section"))) return false;
+  await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
+  await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
+    timeout: 30000,
+  });
+  await page.waitForSelector("dialog.photo-viewer[open] .cover-stage img");
+  await page.waitForFunction(() => document.querySelector("dialog.photo-viewer[open] .cover-stage img")?.complete);
+  return true;
+}
+
 async function shows(page, selector) {
   return page
     .waitForSelector(selector, { state: "attached", timeout: 5000 })
@@ -477,16 +504,32 @@ const RECOVERY_STEPS = {
     if (!(await shows(page, ".modal .photo-section"))) return false;
     await page.waitForSelector(".modal .photo-locked");
   },
+  // Three photos chosen: the first opens large by itself, to cover what
+  // shouldn't be seen, and closing each shows the next. Escape on each, then
+  // the form with 3 tiles.
   async "report-photos"(page, { layout }) {
-    await fetch(`${STAND_IN}/__mock/age`, { method: "POST", body: JSON.stringify({ username: savedUsernames.get(page) }) });
-    await logInAgain(page);
-    await openApp(page);
-    await startReportAt(page, false, layout);
-    if (!(await shows(page, ".modal .photo-section"))) return false;
-    await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
-    await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
-      timeout: 30000,
-    });
+    if (!(await reportWithPhotos(page, layout))) return false;
+    for (let left = 3; left > 0; left--) {
+      const heading = await page.locator("dialog.photo-viewer[open] h2").textContent();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        (before) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent !== before,
+        heading,
+      );
+    }
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  },
+  async "report-photo-viewer"(page, { layout }) {
+    return reportWithPhotos(page, layout);
+  },
+  // A tap on the photo: a cover there, picked, with its four corners and
+  // Remove cover.
+  async "report-photo-cover"(page, { layout }) {
+    if (!(await reportWithPhotos(page, layout))) return false;
+    const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
+    const box = await photo.boundingBox();
+    await photo.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
+    await page.waitForSelector('dialog.photo-viewer[open] .photo-cover[aria-pressed="true"]');
   },
   async nokey(page) {
     const username = await accountWithoutKey();

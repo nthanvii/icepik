@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
@@ -52,6 +52,8 @@ type Props = {
   onTyped?: (typed: boolean) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
+  // Whether the report is being posted: the form stays open until it's done.
+  onBusy?: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
   // Whether this account can add photos (photo-picker.tsx).
   photoAccess: PhotoAccess;
@@ -83,6 +85,7 @@ export function ReportForm({
   onCancel,
   onTyped,
   onPosted,
+  onBusy,
   onShowSighting,
   photoAccess,
 }: Props) {
@@ -108,6 +111,24 @@ export function ReportForm({
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
   const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
+  // A photo is being made ready (photo-picker.tsx). "Post sighting" pressed
+  // meanwhile waits for it, so no photo is left out or sent uncovered. A
+  // newly chosen photo that opens large, or a message about a photo, stops
+  // the wait: the person sees it first.
+  const [photoWork, setPhotoWork] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const stopWaiting = useCallback(() => setWaiting(false), []);
+  useEffect(() => {
+    if (photoWork || !waiting) return;
+    setWaiting(false);
+    form.current?.requestSubmit();
+  }, [photoWork, waiting]);
+  // Only while posting: waiting for a photo, Cancel still closes the form.
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
   const photosRef = useRef(photos);
   useEffect(() => {
     photosRef.current = photos;
@@ -268,6 +289,11 @@ export function ReportForm({
       setProblem("counts");
       return setMessage("countsRange");
     }
+    if (photoWork) {
+      setMessage(null);
+      setProblem(null);
+      return setWaiting(true);
+    }
 
     setBusy(true);
     setMessage(null);
@@ -295,11 +321,11 @@ export function ReportForm({
     let failed = false;
     for (const [index, photo] of photos.entries()) {
       setSending({ number: index + 1, count: photos.length });
-      const form = new FormData();
-      form.set("sightingId", sighting.id);
-      form.set("photo", photo.blob, "photo.jpg");
-      if (demo) form.set("demo", "1");
-      const added = await runAction(() => addSightingPhoto(form));
+      const data = new FormData();
+      data.set("sightingId", sighting.id);
+      data.set("photo", photo.blob, "photo.jpg");
+      if (demo) data.set("demo", "1");
+      const added = await runAction(() => addSightingPhoto(data));
       if (added.ok) sighting = added.data;
       else failed = true;
     }
@@ -309,7 +335,7 @@ export function ReportForm({
   }
 
   return (
-    <form className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+    <form ref={form} className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
       <div className="spot-row">
         <div className="spot-text">
           {searched && !searched.moved ? (
@@ -516,7 +542,14 @@ export function ReportForm({
         </button>
       )}
 
-      <PhotoPicker access={photoAccess} photos={photos} onChange={setPhotos} busy={busy} />
+      <PhotoPicker
+        access={photoAccess}
+        photos={photos}
+        onChange={setPhotos}
+        busy={busy || waiting}
+        onWorking={setPhotoWork}
+        onAttention={stopWaiting}
+      />
 
       <p className="form-tip">{t("report.safetyTip")}</p>
 
@@ -530,12 +563,14 @@ export function ReportForm({
         <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
           {t("report.cancel")}
         </button>
-        <button type="submit" className="primary-button report-submit" disabled={busy}>
+        <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
           {sending
             ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
             : busy
               ? t("report.posting")
-              : t("report.post")}
+              : waiting
+                ? t("report.photoPreparing")
+                : t("report.post")}
         </button>
       </div>
     </form>

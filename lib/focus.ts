@@ -1,4 +1,22 @@
 /**
+ * Enter in a form with several boxes goes to the next one while that is still
+ * empty, as a phone keyboard's "Next" key promises, instead of sending a form
+ * that can only answer with an error. With the next box filled (a password
+ * manager fills them together), Enter sends the form as usual. Not while an
+ * input method is composing (Enter then picks the word).
+ */
+export function enterToNextEmpty(event: React.KeyboardEvent<HTMLFormElement>) {
+  const field = event.target;
+  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (!(field instanceof HTMLInputElement) || !field.value) return;
+  const fields = [...event.currentTarget.querySelectorAll<HTMLInputElement>("input:not([hidden]):not(:disabled)")];
+  const next = fields[fields.indexOf(field) + 1];
+  if (!next?.required || next.value) return;
+  event.preventDefault();
+  next.focus();
+}
+
+/**
  * After a form shows an error, put the cursor back in the field that needs
  * fixing and select what's in it, so typing replaces it. `prefer` picks one
  * field when a message marks several (a wrong login marks the username and

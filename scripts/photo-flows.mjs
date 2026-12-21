@@ -6,6 +6,17 @@
 //   - an account saved more than an hour ago can add up to 3 photos; a 4th,
 //     an 11 MB file and a file that isn't a picture are refused with a
 //     message, and what was already in the form stays;
+//   - a chosen photo opens large by itself, and closing it ("Next photo",
+//     Close, Escape or Back) shows the next new one; a press on it that ends
+//     outside doesn't close it, a tap outside does; it opens again from
+//     its tile; a tap puts a cover on it; dragging a
+//     corner (or tapping it, then the photo or a spot inside the cover)
+//     changes its width and height; focus stays on a tile when its covered
+//     copy replaces it; Escape after a click on the photo asks nothing;
+//     Undo, the keyboard (Add cover, arrows, Alt+arrows, +, Delete) and
+//     Remove this photo work; Escape and Back close only the photo, and focus
+//     goes back to its tile; the stored photo has its covered parts black,
+//     even when Post is pressed straight after Done;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -311,6 +322,14 @@ async function closeModal(page) {
   await page.waitForSelector(".modal", { state: "detached" });
 }
 
+// Focus goes back to the control that opened a dialog a moment after it
+// closes. Typing a search before that would lose it: focus would leave the
+// search box, which closes the results.
+async function focusBack(page) {
+  await page.waitForSelector(".modal", { state: "detached" });
+  await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body, null, { timeout: 5000 });
+}
+
 async function saveAccount(page) {
   await openSettings(page);
   await page.click('[data-opens="save"]');
@@ -326,6 +345,7 @@ async function saveAccount(page) {
   await page.getByRole("button", { name: either("Done", true) }).click();
   await page.waitForSelector(".recovery-key", { state: "detached" });
   if (await page.locator(".modal").count()) await closeModal(page);
+  await focusBack(page);
   return { username, password };
 }
 
@@ -367,11 +387,43 @@ const waitNotice = (page, pattern) =>
 const previews = (page) => page.locator(".modal .photo-previews li").count();
 const pickerError = (page) => page.locator(".modal .photo-section .form-error").textContent().catch(() => "");
 
-async function choose(page, files) {
+// A chosen photo opens large by itself; unless keep, Escape closes it.
+const viewer = (page) => page.locator("dialog.photo-viewer[open]");
+async function choose(page, files, { keep = false } = {}) {
   await page.setInputFiles('.modal .photo-section input[type="file"]', files);
   await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
   await page.waitForTimeout(200);
+  if (!keep && (await viewer(page).count())) await closeViewer(page);
 }
+async function closeViewer(page) {
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+}
+// Tap the open photo at (x, y), fractions of its size.
+async function tapPhoto(page, x, y) {
+  const photo = viewer(page).locator(".cover-stage img");
+  const box = await photo.boundingBox();
+  await photo.click({ position: { x: box.width * x, y: box.height * y } });
+}
+const coverBoxes = (page) =>
+  viewer(page)
+    .locator(".photo-cover")
+    .evaluateAll((covers) => covers.map((c) => ({ left: c.style.left, top: c.style.top, width: c.style.width, height: c.style.height })));
+const percent = (text) => parseFloat(text);
+const viewerButton = (page, english) => viewer(page).getByRole("button", { name: either(english, true) });
+// The colour at (x, y), fractions of its size, of the card's photo n (from 0).
+const cardPixel = (page, n, x, y) =>
+  page.locator(".detail-photos img").nth(n).evaluate(async (img, [x, y]) => {
+    const picture = new Image();
+    picture.src = img.src;
+    await picture.decode();
+    const canvas = new OffscreenCanvas(picture.naturalWidth, picture.naturalHeight);
+    const g = canvas.getContext("2d");
+    g.drawImage(picture, 0, 0);
+    return [...g.getImageData(Math.floor(x * picture.naturalWidth), Math.floor(y * picture.naturalHeight), 1, 1).data].slice(0, 3);
+  }, [x, y]);
+const black = (rgb) => rgb.every((c) => c < 24);
 
 async function fillAndPost(page, description) {
   await page.locator(".modal .choice").first().click();
@@ -486,7 +538,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const add = page.locator(".modal .add-photos");
     check(label("An account saved over an hour ago sees Add photos"), await add.isVisible());
     const warning = await page.locator(".modal .photo-section small").first().textContent();
-    check(label("The form asks not to photograph faces or license plates"), /faces/.test(warning) && /license plates/.test(warning), warning);
+    check(label("The form asks to cover faces and license plates"), /faces/.test(warning) && /license plates/.test(warning), warning);
     check(label("Add photos is described by the warning"), (await add.getAttribute("aria-describedby"))?.length > 0);
     await shot(page, `${demo ? "demo-" : ""}report-photos-empty`);
 
@@ -497,30 +549,191 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.locator(".modal textarea").fill("Photo check: three photos");
 
     const set = await testPhotos();
-    await choose(page, [file("street.jpg", "image/jpeg", set.exif)]);
+    await choose(page, [file("street.jpg", "image/jpeg", set.exif)], { keep: true });
     check(label("A JPEG with camera and GPS data is taken"), (await previews(page)) === 1);
+    check(label("A chosen photo opens large by itself"), (await viewer(page).count()) === 1);
+    check(label("The photo's heading says which it is"), (await viewer(page).locator("h2").textContent()) === "Photo 1 of 1");
+    check(label("The photo says to tap faces and license plates"), /faces and license plates/.test(await viewer(page).locator(".cover-help").textContent()));
+    await shot(page, `${demo ? "demo-" : ""}report-photo-viewer`);
+    await viewerButton(page, "Done").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    const onTile = await page.waitForFunction(() => document.activeElement?.matches(".photo-tile"), null, { timeout: 2000 }).then(() => true, () => false);
+    check(label("Done closes the photo; focus goes to its tile"), onTile);
     await choose(page, [file("notes.jpg", "image/jpeg", Buffer.from("not an image at all"))]);
-    check(label("A file that isn't a picture is refused with a message"), (await previews(page)) === 1 && /JPG, PNG, WebP and HEIC/.test(await pickerError(page)), await pickerError(page));
+    check(label("A file that isn't a picture is refused with a message"), (await previews(page)) === 1 && /Choose a photo/.test(await pickerError(page)), await pickerError(page));
     await choose(page, [file("IMG_0001.HEIC", "image/heic", set.heic)]);
-    check(label("A HEIC photo in a browser that can't open it gets its message"), (await previews(page)) === 1 && /HEIC/.test(await pickerError(page)) && /Safari/.test(await pickerError(page)), await pickerError(page));
+    check(label("A HEIC photo in a browser that can't open it gets its message"), (await previews(page)) === 1 && /can’t be opened here/.test(await pickerError(page)) && /screenshot/.test(await pickerError(page)), await pickerError(page));
     await choose(page, [file("big.jpg", "image/jpeg", set.big)]);
-    check(label("An 11 MB file is refused with a message"), (await previews(page)) === 1 && /10 MB/.test(await pickerError(page)), await pickerError(page));
-    await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)]);
+    check(label("An 11 MB file is refused with a message"), (await previews(page)) === 1 && /too big/.test(await pickerError(page)), await pickerError(page));
+    await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)], { keep: true });
     check(label("A 4th photo is refused with a message; 3 are kept"), (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
     check(label("With 3 photos, the add button is gone"), (await page.locator(".modal .add-photos").count()) === 0);
+    check(label("The first new photo opens, with Next photo"), (await viewer(page).locator("h2").textContent()) === "Photo 2 of 3" && (await viewerButton(page, "Next photo").count()) === 1);
+    // Closing it (here with Escape) goes on to the next new one, as Next
+    // photo does: none is sent without being shown.
+    await page.keyboard.press("Escape");
+    const following = await page
+      .waitForFunction(() => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === "Photo 3 of 3", null, { timeout: 5000 })
+      .then(() => true, () => false);
+    check(label("Closing a new photo shows the next new one, with Done"), following && (await viewerButton(page, "Done").count()) === 1);
+    await closeViewer(page);
+    check(label("Escape closes the photo and keeps the form"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
+
+    // Previous and Next go through the report's photos, keeping the covers.
+    const heading = (page) => viewer(page).locator("h2").textContent();
+    const atPhoto = (page, text) =>
+      page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
+    const disabled = (page, english) => viewerButton(page, english).getAttribute("aria-disabled");
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    check(label("The first photo has Previous greyed out and Next ready"), (await disabled(page, "Previous")) === "true" && (await disabled(page, "Next")) === null);
+    await viewerButton(page, "Next").click();
+    check(label("Next shows the next photo of the report"), await atPhoto(page, "Photo 2 of 3"));
+    await viewerButton(page, "Next").click();
+    check(label("Next again shows the last photo, with Next greyed out"), (await atPhoto(page, "Photo 3 of 3")) && (await disabled(page, "Next")) === "true");
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await tapPhoto(page, 0.4, 0.4);
+    await viewerButton(page, "Previous").click();
+    check(label("Previous shows the photo before"), await atPhoto(page, "Photo 2 of 3"));
+    await viewerButton(page, "Next").click();
+    await atPhoto(page, "Photo 3 of 3");
+    await viewer(page).locator(".cover-stage img").waitFor();
+    check(label("A cover is kept when moving to another photo and back"), (await coverBoxes(page)).length === 1);
+    // Undo starts afresh with each opening; the cover is picked and removed.
+    await viewer(page).locator(".photo-cover").first().click();
+    await viewerButton(page, "Remove cover").click();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    check(label("Escape after moving between photos closes only the photo"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
     check(label("The description and category stay through refused files"),
       (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
     await shot(page, `${demo ? "demo-" : ""}report-photos-three`);
 
-    // Remove one and add it back, by keyboard.
-    await page.locator(".modal .photo-remove").nth(1).focus();
+    // Only a press that starts on the backdrop closes the photo: one that
+    // starts on the photo and slips past the edge doesn't.
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    const card = await viewer(page).boundingBox();
+    const beside = { x: card.x / 2, y: card.y + card.height / 2 };
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(beside.x, beside.y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    check(label("A press on the photo that ends outside it leaves it open"), card.x > 20 && (await viewer(page).count()) === 1 && (await heading(page)) === "Photo 1 of 3");
+    if (await viewer(page).count()) await page.mouse.click(beside.x, beside.y);
+    check(label("A tap outside the photo closes it"), await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).then(() => true, () => false));
+
+    // Cover the first photo with a tap; Bigger, then Undo.
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await tapPhoto(page, 0.5, 0.5);
+    const tapped = await coverBoxes(page);
+    check(label("A tap on the photo puts a cover there"), tapped.length === 1);
+    check(label("The new cover is picked"), (await viewer(page).locator('.photo-cover[aria-pressed="true"]').count()) === 1);
+    check(label("Screen readers hear that the cover was added"), (await viewer(page).locator('[role="status"]').textContent()) === "Cover 1 added.");
+    await shot(page, `${demo ? "demo-" : ""}report-photo-cover`);
+    check(label("The picked cover shows its four corners"), (await viewer(page).locator(".cover-handle").count()) === 4);
+    // Drag its bottom right corner: wider and taller, by different amounts.
+    const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2 + 15, { steps: 5 });
+    await page.mouse.up();
+    const dragged = await coverBoxes(page);
+    const wider = percent(dragged[0].width) - percent(tapped[0].width);
+    const taller = percent(dragged[0].height) - percent(tapped[0].height);
+    check(label("Dragging a corner changes the width and the height by hand"), wider > 0 && taller > 0 && Math.abs(wider - taller) > 2, `${wider.toFixed(1)}% ${taller.toFixed(1)}%`);
+    check(label("The opposite corner stays where it was"), dragged[0].left === tapped[0].left && dragged[0].top === tapped[0].top);
+    await viewerButton(page, "Undo").click();
+    check(label("Undo takes the change back"), (await coverBoxes(page))[0]?.width === tapped[0].width);
+    // Without dragging: tap a corner, then the photo where it should go.
+    await viewer(page).locator(".photo-cover").first().click();
+    await viewer(page).locator('.cover-handle[data-corner="nw"]').click();
+    check(label("A tapped corner says to tap where it should go"), /tap where this corner should go/.test(await viewer(page).locator(".cover-help").textContent()));
+    await tapPhoto(page, 0.3, 0.3);
+    const placed = await coverBoxes(page);
+    check(label("The next tap puts that corner there, without dragging"),
+      placed.length === 1 && Math.abs(percent(placed[0].left) - 30) < 1 && Math.abs(percent(placed[0].top) - 30) < 1, `${placed[0]?.left} ${placed[0]?.top}`);
+    // A corner tapped, then a spot inside the cover: smaller, still without
+    // dragging.
+    await viewer(page).locator('.cover-handle[data-corner="se"]').click();
+    const stage = await viewer(page).locator(".cover-stage img").boundingBox();
+    await page.mouse.click(stage.x + stage.width * 0.5, stage.y + stage.height * 0.5);
+    const shrunk = await coverBoxes(page);
+    const edge = (c, a, b) => percent(c[a]) + percent(c[b]);
+    check(label("Tapping inside the cover puts that corner there, so it gets smaller"),
+      shrunk.length === 1 && Math.abs(edge(shrunk[0], "left", "width") - 50) < 1 && Math.abs(edge(shrunk[0], "top", "height") - 50) < 1,
+      `${shrunk[0]?.width} ${shrunk[0]?.height}`);
+    await viewerButton(page, "Undo").click();
+    await viewerButton(page, "Undo").click();
+    const coveredFrom = await page.locator(".modal .photo-tile img").first().getAttribute("src");
+    await viewerButton(page, "Done").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    const repainted = await page
+      .waitForFunction((from) => document.querySelector(".modal .photo-tile img")?.getAttribute("src") !== from, coveredFrom, { timeout: 10000 })
+      .then(() => true, () => false);
+    check(label("Done paints the cover into a new copy of the photo"), repainted);
+    // The new copy replaces the tile's picture, not the tile: focus stays.
+    check(label("Focus stays on its tile once the cover is painted in"), await page.evaluate(() => document.activeElement === document.querySelector(".modal .photo-tile")));
+    // Escape after a click on the photo's words, which takes focus off its
+    // buttons: only the photo closes, and nothing asks to throw the report away.
+    let asked = 0;
+    const onDialog = (dialog) => {
+      asked++;
+      void dialog.dismiss();
+    };
+    page.on("dialog", onDialog);
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-help").click();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
+    page.off("dialog", onDialog);
+    check(label("Escape after a click on the photo closes only the photo, without asking"),
+      asked === 0 && (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()), `asked ${asked}`);
+
+    // By keyboard, on the second photo: Add cover, an arrow, +, Delete.
+    await page.locator(".modal .photo-tile").nth(1).focus();
     await page.keyboard.press("Enter");
-    check(label("Remove takes a photo out"), (await previews(page)) === 2);
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await viewerButton(page, "Add cover").focus();
+    await page.keyboard.press("Enter");
+    check(label("Add cover puts a cover on and focuses it"), await page.evaluate(() => document.activeElement?.matches(".photo-cover")));
+    const added = await coverBoxes(page);
+    await page.keyboard.press("ArrowRight");
+    const moved = await coverBoxes(page);
+    check(label("An arrow key moves the cover"), parseFloat(moved[0].left) > parseFloat(added[0].left), `${added[0].left} → ${moved[0].left}`);
+    await page.keyboard.press("Alt+ArrowRight");
+    const stretched = await coverBoxes(page);
+    check(label("Alt and an arrow key change only the width"), percent(stretched[0].width) > percent(moved[0].width) && stretched[0].height === moved[0].height);
+    await page.keyboard.press("+");
+    check(label("+ makes the cover bigger"), percent((await coverBoxes(page))[0].width) > percent(stretched[0].width));
+    await page.keyboard.press("Delete");
+    check(label("Delete removes the cover; focus goes to Add cover"),
+      (await coverBoxes(page)).length === 0 && (await page.evaluate(() => document.activeElement?.textContent)) === "Add cover");
+    check(label("Screen readers hear how many covers are left"), (await viewer(page).locator('[role="status"]').textContent()) === "0 covers on this photo.");
+    // Back closes only the photo.
+    await page.goBack();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
+    check(label("Back closes the photo and keeps the form"), (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()));
+
+    // Remove this photo, then add it back.
+    await page.locator(".modal .photo-tile").nth(1).click();
+    await viewerButton(page, "Remove this photo").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    check(label("Remove this photo takes it out"), (await previews(page)) === 2);
     await page.waitForFunction(() => document.activeElement?.matches(".add-photos"), null, { timeout: 2000 }).catch(() => {});
     const focused = await page.evaluate(() => document.activeElement?.matches(".add-photos"));
     check(label("After Remove, focus moves to Add another photo"), focused);
     await choose(page, [file("green.webp", "image/webp", set.webp)]);
 
+    // A second cover on the first photo, and Post pressed straight after
+    // Done: the report waits for the photo to be covered.
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    check(label("A photo opened again keeps its covers"), (await coverBoxes(page)).length === 1);
+    await tapPhoto(page, 0.85, 0.15);
+    await viewerButton(page, "Done").click();
     const before = new Set((await mock(path, "photos")).map((p) => p.name));
     // The card's request for a photo, kept to send again later as a saved
     // link would be (only the server action can fetch a photo).
@@ -549,12 +762,24 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 3, null, { timeout: 30000 });
     const sources = await page.locator(".detail-photos img").evaluateAll((imgs) => imgs.map((i) => i.src));
     check(label("The card shows the 3 photos, from blob: addresses"), sources.length === 3 && sources.every((s) => s.startsWith("blob:")));
+    const centre = await cardPixel(page, 0, 0.5, 0.5);
+    const corner = await cardPixel(page, 0, 0.85, 0.15);
+    const open = await cardPixel(page, 0, 0.8, 0.5);
+    check(label("The stored photo is black where it was covered"), black(centre) && black(corner), `${centre} ${corner}`);
+    check(label("The stored photo isn't black where it wasn't covered"), !black(open), `${open}`);
     await shot(page, `${demo ? "demo-" : ""}card-photos`);
     await page.locator(".detail-photos .detail-photo").first().click();
     await page.waitForSelector("dialog.photo-viewer[open]");
     await shot(page, `${demo ? "demo-" : ""}photo-viewer`);
+    const cardHeading = () => page.locator("dialog.photo-viewer[open] h2").textContent();
+    check(label("The card's photo has Previous greyed out on the first photo"),
+      (await viewerButton(page, "Previous").getAttribute("aria-disabled")) === "true" && (await cardHeading()) === "Photo 1 of 3");
+    await viewerButton(page, "Next").click();
+    check(label("Next shows the card's next photo, in the same view"), (await cardHeading()) === "Photo 2 of 3" && (await viewer(page).count()) === 1);
+    await viewerButton(page, "Previous").click();
+    check(label("Previous goes back to the first"), (await cardHeading()) === "Photo 1 of 3");
     await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog.photo-viewer[open]", { state: "detached" }).catch(() => {});
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" }).catch(() => {});
     const viewerClosed = await page.evaluate(() => !document.querySelector("dialog.photo-viewer[open]"));
     const cardOpen = await page.locator(".detail-photos").isVisible();
     check(label("Escape closes the photo and keeps the card"), viewerClosed && cardOpen);

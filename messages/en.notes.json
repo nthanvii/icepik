@@ -2145,7 +2145,7 @@
     "refersTo": []
   },
   "error.photoTooBig": {
-    "note": "A chosen file is larger than 10 MB. Everything else in the form stays.",
+    "note": "A chosen file is larger than 10 MB. Everything else in the form stays. Plain words: no sizes.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2155,7 +2155,7 @@
     "refersTo": []
   },
   "error.photoType": {
-    "note": "A chosen file isn't one of the photo types the form takes. Keep the four format names as they are.",
+    "note": "A chosen file isn't a photo the form can take. Plain words: no format names.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2165,7 +2165,7 @@
     "refersTo": []
   },
   "error.photoHeic": {
-    "note": "A HEIC photo (the iPhone's format) was chosen in a browser that can't open it.",
+    "note": "A photo in a format this browser can't open (an iPhone photo, in some browsers) was chosen. Plain words: no format names.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2176,6 +2176,16 @@
   },
   "error.photoUnreadable": {
     "note": "A chosen file looked like a photo but couldn't be read.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoCoverFailed": {
+    "note": "A chosen photo couldn't be redrawn with its covers. So it isn't sent uncovered, it is taken out of the report.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2912,6 +2922,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "card.photoPrevious": {
+    "note": "Button under the large photo view: shows the previous of this sighting's photos. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoNext": {
+    "note": "Button under the large photo view: shows the next of this sighting's photos. Short; it sits beside a right arrow. Greyed out on the last photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "card.yourVoteConfirm": {
     "note": "Line on a sighting card when the person has confirmed this sighting (“confirmed” means they said it is still there).",
     "screen": "card",
@@ -3359,7 +3389,7 @@
     "refersTo": []
   },
   "report.photosWarning": {
-    "note": "Small help text under the photo button. Asks people not to show faces or license plates, because photos are public. Safety text: keep both facts. Up to three lines.",
+    "note": "Small help text under the photo button. Asks people to cover faces and license plates (a tap on a photo opens it, to cover them), because photos are public. Safety text: keep both facts. Up to three lines.",
     "screen": "report",
     "tier": 1,
     "max": 100,
@@ -3369,7 +3399,7 @@
     "refersTo": []
   },
   "report.photoPreviewAlt": {
-    "note": "Text alternative of a chosen photo's small preview in the report form. The preview is the copy that will be sent, without the file's hidden details.",
+    "note": "Text alternative of a chosen photo, small in the report form or shown large. It is the copy that will be sent, with its covers, without the file's hidden details.",
     "screen": "report",
     "tier": 2,
     "max": 45,
@@ -3380,8 +3410,18 @@
     "labelOf": null,
     "refersTo": []
   },
-  "report.removePhoto": {
-    "note": "Accessible name and tooltip of the small X button on a chosen photo's preview. Icon button, no visible text.",
+  "report.photoPreparing": {
+    "note": "Said while the phone makes the copy of a chosen photo that will be sent, or paints its covers into it. Also on the Post button while the report waits for that. Short.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoOpen": {
+    "note": "Accessible name and tooltip of a chosen photo's small square in the report form. Opens the photo large, to check it and cover faces or license plates. No visible text.",
     "screen": "report",
     "tier": 2,
     "max": 30,
@@ -3392,11 +3432,246 @@
     "labelOf": null,
     "refersTo": []
   },
-  "report.photoPreparing": {
-    "note": "Said while the phone makes the copy of a chosen photo that will be sent. Short.",
+  "report.photoViewerTitle": {
+    "note": "Heading of a chosen photo shown large in the report form, where it can be covered before it's sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos are chosen (1 to 3), already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoClose": {
+    "note": "Accessible name of the close (X) button of a chosen photo shown large. Closing keeps the covers, and shows the next of the photos just chosen, if any. Icon button, no visible text.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoCloseTitle": {
+    "note": "Tooltip of the close (X) button of a chosen photo shown large, with its key.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoPrevious": {
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoNext": {
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverHelp": {
+    "note": "Help line over a chosen photo shown large. A tap on the photo puts a cover there: a black rectangle that hides that part in the photo that is sent. “Cover” is a verb here and a noun in the other report.cover… texts (“Add cover”), so pick two words that clearly belong together. Plain words: people new to phones read this.",
+    "screen": "report",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverHelpPicked": {
+    "note": "Help line over a chosen photo shown large, in place of report.coverHelp while a black cover is picked: it can be dragged, and its corners (small round handles) dragged or tapped to change its width and height. Plain words: people new to phones read this.",
+    "screen": "report",
+    "tier": 1,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCornerTap": {
+    "note": "Help line over a chosen photo shown large, after a corner handle of a black cover was tapped (not dragged): the next tap on the photo moves that corner there. Plain words.",
+    "screen": "report",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverScreenReader": {
+    "note": "Read only by screen readers, over a chosen photo shown large: they can't see what to cover, so they're told they can remove the photo instead.",
+    "screen": "report",
+    "tier": 2,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverName": {
+    "note": "Accessible name of a black cover over a chosen photo (it hides that part). A button: it picks the cover, so it can be moved, resized or removed.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverKeys": {
+    "note": "Read by screen readers with each black cover over a chosen photo: the keys that move it, change its width and height (Alt with the arrow keys), make it bigger or smaller, and remove it.",
+    "screen": "report",
+    "tier": 2,
+    "max": 150,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverTools": {
+    "note": "Accessible name of the row of buttons under a chosen photo shown large (Add cover, Undo, Remove cover). A cover is a black rectangle that hides part of the photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverAdd": {
+    "note": "Button under a chosen photo shown large: puts a cover in the middle of the photo, to move over a face or license plate. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverRemove": {
+    "note": "Button under a chosen photo shown large: takes the picked cover away. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverUndo": {
+    "note": "Button under a chosen photo shown large: takes back the last change to its covers. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverAdded": {
+    "note": "Said by screen readers when a cover is put on a chosen photo.",
     "screen": "report",
     "tier": 2,
     "max": 30,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverBiggerDone": {
+    "note": "Said by screen readers when a cover on a chosen photo is made bigger.",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverSmallerDone": {
+    "note": "Said by screen readers when a cover on a chosen photo is made smaller.",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCount.one": {
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (one).",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCount.other": {
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (zero, or more than one).",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverDone": {
+    "note": "Main button under a chosen photo shown large: closes it, keeping its covers. The photo is then sent with them.",
+    "screen": "report",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverNext": {
+    "note": "The same main button when more photos were just chosen: keeps this photo's covers and shows the next new photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.removeThisPhoto": {
+    "note": "Button under a chosen photo shown large: takes the photo out of the report, so it isn't sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 24,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
