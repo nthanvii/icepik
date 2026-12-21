@@ -64,10 +64,12 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 // One side of a cover whose other edge stays at `fixed`, reaching to `to`
 // (both fractions), at least `min` long and inside the photo.
+// Near the photo's edge, a side kept at `min` moves inward instead of
+// shrinking.
 function span(fixed: number, to: number, min: number, low: boolean): [number, number] {
   const towardLow = to < fixed || (to === fixed && low);
-  const size = Math.max(min, Math.abs(to - fixed));
-  return towardLow ? [Math.max(0, fixed - size), Math.min(size, fixed)] : [fixed, Math.min(size, 1 - fixed)];
+  const size = Math.min(1, Math.max(min, Math.abs(to - fixed)));
+  return [clamp(towardLow ? fixed - size : fixed, 0, 1 - size), size];
 }
 
 // The cover with one corner moved to (x, y); the opposite corner stays.
@@ -198,6 +200,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
   function undo() {
     const previous = history.at(-1);
     if (!previous) return;
+    // Undo is disabled once nothing is left to take back: focus goes on.
+    if (history.length === 1) focusAfter.current = "add";
     setHistory(history.slice(0, -1));
     setCovers(previous);
     setSelected(null);
@@ -211,18 +215,30 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
     setSelected(index);
   }
 
+  // The tapped corner of the picked cover goes to (x, y).
+  function placeCorner(x: number, y: number) {
+    if (!armed || selected === null) return;
+    moving.current = null;
+    change(replace(selected, withCorner(covers[selected], armed, x, y, smallest())), selected, "");
+  }
+
   // A tap on the photo itself (not on a cover): the tapped corner goes
   // there, or else a new cover.
   function onStageClick(event: React.MouseEvent<HTMLDivElement>) {
     if (!(event.target instanceof HTMLImageElement)) return;
     const point = pointOf(event);
     if (!point) return;
-    if (armed && selected !== null) {
-      moving.current = null;
-      change(replace(selected, withCorner(covers[selected], armed, point.x, point.y, smallest())), selected, "");
-      return;
-    }
+    if (armed && selected !== null) return placeCorner(point.x, point.y);
     add(point.x, point.y, false);
+  }
+
+  // A tap on a cover picks it; on the picked cover, after a corner was
+  // tapped, it puts that corner there (so a cover can be made smaller
+  // without dragging). Enter and Space (no pointer: detail 0) only pick.
+  function onCoverClick(event: React.MouseEvent<HTMLButtonElement>, index: number) {
+    const point = event.detail ? pointOf(event) : null;
+    if (point && armed && index === selected) return placeCorner(point.x, point.y);
+    pick(index);
   }
 
   function onCoverKey(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -327,7 +343,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
             aria-pressed={selected === index}
             aria-describedby={keysId}
             onFocus={() => pick(index)}
-            onClick={() => pick(index)}
+            onClick={(event) => onCoverClick(event, index)}
             onKeyDown={(event) => onCoverKey(event, index)}
             onPointerDown={(event) => onPointerDown(event, index, "cover")}
             onPointerMove={onPointerMove}

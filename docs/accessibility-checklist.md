@@ -383,6 +383,23 @@ How it was checked, against a production build and the stand-ins, offline:
   - the badge needs a real Android phone;
   - Back on Chrome for Android should be tried once on a real phone ([T2](#t2-voiceover-on-ios-and-talkback-on-android)).
 
+## Photo viewer and covers in the report form (21 December 2026)
+
+Asked for by the owner: the card's photo viewer on the report screen, a way to cover faces and license plates before a photo is sent, and covers resized by hand like in a photo editor (`photo-viewer.tsx`, `photo-cover.tsx`, `photo-picker.tsx`, `lib/photos.ts`).
+
+- **One viewer.** The card and the report form share `photo-viewer.tsx`: the browser's modal `<dialog>` with "Photo 1 of 3" as its name and Close (Escape) at the top. Escape and Back close only the photo, and focus goes back to its tile (2.2). A newly chosen photo opens by itself; "Next photo" goes through the rest.
+- **Covers without dragging (2.5.7, 3.5).** A tap on the photo puts a cover there. Dragging a cover or a corner is an extra. A tap on a corner of the picked cover, then a tap on the photo or inside the cover, puts that corner there. "Add cover", Undo, "Remove cover" and "Remove this photo" are buttons with words.
+- **Keyboard (2.1.1).** Each cover is a button named "Cover 1" and so on, described by its keys: the arrow keys move it (Shift: further), Alt and the arrow keys change its width and height, + and − its size, Delete removes it. A status line says what changed, with plural texts.
+- **Target size (2.5.8).** Corner handles are 44 px to touch below 1280 px, and a cover is never drawn smaller than 44 px on screen, so its handles don't overlap.
+- **Screen readers.** A hidden line says plainly that covers are placed by sight, and that the photo can be removed instead.
+- **Focus.** Focus stays on a photo's tile when its covered copy replaces it. It moves to "Add cover" when a cover is deleted, or when Undo has nothing left to take back.
+
+How it was checked, against a production build and the stand-ins, offline:
+- **`node scripts/photo-flows.mjs`:** 79 of 79 pass. That includes the tap-then-tap way outward and inward, keyboard covering, focus after repainting, and Escape after a click on the photo. It also checks that the stored photo is black where it was covered.
+- **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (797 pointer targets).
+- **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
+- **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
@@ -518,7 +535,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 3.5 A single-tap alternative to pinch or path gestures, and a non-drag alternative to dragging.
 - **Status:** Pass for pinch and the report pin; Not in this pass for moving the map freely (problem 12).
-- **Evidence:** Pinch: + and − buttons. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N sightings"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
+- **Evidence:** Pinch: + and − buttons. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Photo covers (report form, 21 December 2026) can be dragged, and so can their corners, but nothing needs a drag: a tap on the photo puts a cover there; a tap on a corner of the picked cover, then a tap on the photo or inside the cover, puts that corner there (bigger or smaller); "Add cover", Undo and "Remove cover" are buttons; and the keyboard has the arrow keys to move, Alt and the arrow keys for width and height, + and − for size and Delete. `scripts/photo-flows.mjs` checks the tap-then-tap way both outward and inward. Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N sightings"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
 - **Where:** map.
 
 ### 3.6 Nothing works only by shake or tilt.

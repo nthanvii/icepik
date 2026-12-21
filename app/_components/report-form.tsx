@@ -113,7 +113,8 @@ export function ReportForm({
   const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
   // A photo is being made ready (photo-picker.tsx). "Post sighting" pressed
   // meanwhile waits for it, so no photo is left out or sent uncovered. A
-  // newly chosen photo that opens large stops the wait: it's checked first.
+  // newly chosen photo that opens large, or a message about a photo, stops
+  // the wait: the person sees it first.
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -123,9 +124,10 @@ export function ReportForm({
     setWaiting(false);
     form.current?.requestSubmit();
   }, [photoWork, waiting]);
+  // Only while posting: waiting for a photo, Cancel still closes the form.
   useEffect(() => {
-    onBusy?.(busy || waiting);
-  }, [busy, waiting, onBusy]);
+    onBusy?.(busy);
+  }, [busy, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
   const photosRef = useRef(photos);
   useEffect(() => {
@@ -546,7 +548,7 @@ export function ReportForm({
         onChange={setPhotos}
         busy={busy || waiting}
         onWorking={setPhotoWork}
-        onViewerOpen={stopWaiting}
+        onAttention={stopWaiting}
       />
 
       <p className="form-tip">{t("report.safetyTip")}</p>
@@ -558,7 +560,7 @@ export function ReportForm({
       ) : null}
 
       <div className="form-actions">
-        <button type="button" className="secondary-button" onClick={onCancel} disabled={busy || waiting}>
+        <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
           {t("report.cancel")}
         </button>
         <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>

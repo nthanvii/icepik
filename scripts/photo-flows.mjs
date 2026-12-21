@@ -8,7 +8,9 @@
 //     message, and what was already in the form stays;
 //   - a chosen photo opens large by itself ("Next photo" through the new
 //     ones), and again from its tile; a tap puts a cover on it; dragging a
-//     corner (or tapping it, then the photo) changes its width and height;
+//     corner (or tapping it, then the photo or a spot inside the cover)
+//     changes its width and height; focus stays on a tile when its covered
+//     copy replaces it; Escape after a click on the photo asks nothing;
 //     Undo, the keyboard (Add cover, arrows, Alt+arrows, +, Delete) and
 //     Remove this photo work; Escape and Back close only the photo, and focus
 //     goes back to its tile; the stored photo has its covered parts black,
@@ -596,6 +598,17 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const placed = await coverBoxes(page);
     check(label("The next tap puts that corner there, without dragging"),
       placed.length === 1 && Math.abs(percent(placed[0].left) - 30) < 1 && Math.abs(percent(placed[0].top) - 30) < 1, `${placed[0]?.left} ${placed[0]?.top}`);
+    // A corner tapped, then a spot inside the cover: smaller, still without
+    // dragging.
+    await viewer(page).locator('.cover-handle[data-corner="se"]').click();
+    const stage = await viewer(page).locator(".cover-stage img").boundingBox();
+    await page.mouse.click(stage.x + stage.width * 0.5, stage.y + stage.height * 0.5);
+    const shrunk = await coverBoxes(page);
+    const edge = (c, a, b) => percent(c[a]) + percent(c[b]);
+    check(label("Tapping inside the cover puts that corner there, so it gets smaller"),
+      shrunk.length === 1 && Math.abs(edge(shrunk[0], "left", "width") - 50) < 1 && Math.abs(edge(shrunk[0], "top", "height") - 50) < 1,
+      `${shrunk[0]?.width} ${shrunk[0]?.height}`);
+    await viewerButton(page, "Undo").click();
     await viewerButton(page, "Undo").click();
     const coveredFrom = await page.locator(".modal .photo-tile img").first().getAttribute("src");
     await viewerButton(page, "Done").click();
@@ -604,6 +617,23 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       .waitForFunction((from) => document.querySelector(".modal .photo-tile img")?.getAttribute("src") !== from, coveredFrom, { timeout: 10000 })
       .then(() => true, () => false);
     check(label("Done paints the cover into a new copy of the photo"), repainted);
+    // The new copy replaces the tile's picture, not the tile: focus stays.
+    check(label("Focus stays on its tile once the cover is painted in"), await page.evaluate(() => document.activeElement === document.querySelector(".modal .photo-tile")));
+    // Escape after a click on the photo's words, which takes focus off its
+    // buttons: only the photo closes, and nothing asks to throw the report away.
+    let asked = 0;
+    const onDialog = (dialog) => {
+      asked++;
+      void dialog.dismiss();
+    };
+    page.on("dialog", onDialog);
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-help").click();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
+    page.off("dialog", onDialog);
+    check(label("Escape after a click on the photo closes only the photo, without asking"),
+      asked === 0 && (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()), `asked ${asked}`);
 
     // By keyboard, on the second photo: Add cover, an arrow, +, Delete.
     await page.locator(".modal .photo-tile").nth(1).focus();

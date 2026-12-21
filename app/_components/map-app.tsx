@@ -972,6 +972,9 @@ export function MapApp() {
       const k = event.key.toLowerCase() === "k";
       if (k && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return onSearchShortcut(event);
       if (event.key !== "Escape" || event.repeat) return;
+      // A photo shown large is closed by the browser itself (its modal
+      // dialog), wherever focus is: only the photo, not the report or card.
+      if (document.querySelector("dialog.photo-viewer[open]")) return;
       onEscape();
     }
 

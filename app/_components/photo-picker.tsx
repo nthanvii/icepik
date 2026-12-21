@@ -8,7 +8,7 @@ import { errorKey, type ErrorCode } from "@/lib/errors";
 import { formatNumber } from "@/lib/i18n/format";
 import { clockTime } from "@/lib/sightings";
 import { useT } from "@/lib/i18n/react";
-import { PHOTO_ACCEPT, PHOTO_LIMITS, coverPhoto, preparePhoto, type Cover, type PreparedPhoto } from "@/lib/photos";
+import { PHOTO_ACCEPT, PHOTO_LIMITS, coverPhoto, preparePhoto, type Cover, type PreparedPhoto, type PrepareResult } from "@/lib/photos";
 import { CameraIcon, PlusIcon } from "./icons";
 import { PhotoCover } from "./photo-cover";
 
@@ -48,19 +48,20 @@ type Props = {
   // Whether a photo is being made ready (chosen, or covered): the report
   // waits for it before it's posted.
   onWorking?: (working: boolean) => void;
-  // A photo opened large: a report waiting to be posted isn't, so the
-  // photo can be checked first.
-  onViewerOpen?: () => void;
+  // Something here needs the person's eyes first (a photo opened large, or
+  // a message about a photo): a report waiting to be posted isn't posted.
+  onAttention?: () => void;
 };
 
 // The photo shown large (photo-cover.tsx): which one, the newly chosen ones
-// still to show after it, the uncovered copy's blob: address and the covers
-// to start from. seq makes each opening a new viewer.
-type Viewer = { index: number; queue: number[]; shown: string; start: Cover[]; seq: number };
+// still to show after it (both by their uncovered copy, which stays the same
+// while places in the list change), that copy's blob: address and the
+// covers to start from. seq makes each opening a new viewer.
+type Viewer = { original: Blob; queue: Blob[]; shown: string; start: Cover[]; seq: number };
 
 const sameCovers = (a: Cover[], b: Cover[]) => JSON.stringify(a) === JSON.stringify(b);
 
-export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewerOpen }: Props) {
+export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAttention }: Props) {
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -129,13 +130,16 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
     );
   }
 
-  function show(index: number, queue: number[], list = photos) {
-    const photo = list[index];
-    if (!photo) return setViewer(null);
-    onViewerOpen?.();
+  // Shows the first of these photos still in the list, or none.
+  function show(queue: Blob[], list = photos) {
+    const [original, ...rest] = queue;
+    if (!original) return setViewer(null);
+    const photo = list.find((other) => other.original === original);
+    if (!photo) return show(rest, list);
+    onAttention?.();
     setViewer({
-      index,
-      queue,
+      original,
+      queue: rest,
       shown: URL.createObjectURL(photo.original),
       start: pending.current.get(photo.original) ?? photo.covers,
       seq: ++seq.current,
@@ -153,7 +157,9 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
     const added: PreparedPhoto[] = [];
     setPreparing(true);
     for (const file of files.slice(0, Math.max(0, room))) {
-      const result = await preparePhoto(file);
+      // A file that can't even be read (one still in the cloud, say)
+      // rejects: it's left out like one that isn't a picture.
+      const result = await preparePhoto(file).catch((): PrepareResult => ({ ok: false, code: "photoUnreadable" }));
       if (result.ok) added.push(result.photo);
       else problem ??= result.code;
     }
@@ -163,13 +169,12 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
     }
     setPreparing(false);
     setMessage(problem);
+    if (problem) onAttention?.();
     if (!added.length) return;
     const list = [...latest.current, ...added];
     onChange(list);
-    const first = list.length - added.length;
     show(
-      first,
-      added.slice(1).map((_, i) => first + 1 + i),
+      added.map((photo) => photo.original),
       list,
     );
   }
@@ -182,7 +187,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
     if (sameCovers(pending.current.get(original) ?? photo.covers, covers)) return;
     pending.current.set(original, covers);
     setCovering((count) => count + 1);
-    const result = await coverPhoto(photo, covers);
+    const result = await coverPhoto(photo, covers).catch((): PrepareResult => ({ ok: false, code: "photoUnreadable" }));
     if (!mounted.current) {
       if (result.ok) URL.revokeObjectURL(result.photo.url);
       return;
@@ -196,7 +201,14 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
         pending.current.delete(original);
         URL.revokeObjectURL(now.url);
         onChange((list) => list.filter((other) => other.original !== original));
+        // Shown large again meanwhile: it closes, as it isn't there any more.
+        setViewer((open) => {
+          if (open?.original !== original) return open;
+          URL.revokeObjectURL(open.shown);
+          return null;
+        });
         setMessage("photoCoverFailed");
+        onAttention?.();
         focusAfter.current = "add";
       }
       return;
@@ -211,28 +223,25 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
   function closed(covers: Cover[], next: boolean) {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
-    const photo = photos[viewer.index];
-    if (photo) void cover(photo, covers);
-    const [following, ...rest] = viewer.queue;
-    if (next && following !== undefined) return show(following, rest);
-    focusAfter.current = viewer.index;
+    const index = photos.findIndex((other) => other.original === viewer.original);
+    if (index >= 0) void cover(photos[index], covers);
+    if (next && viewer.queue.length) return show(viewer.queue);
+    focusAfter.current = index >= 0 ? index : "add";
     setViewer(null);
   }
 
   function remove() {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
-    const index = viewer.index;
-    const photo = photos[index];
-    const list = photos.filter((_, i) => i !== index);
+    const photo = photos.find((other) => other.original === viewer.original);
+    const list = photos.filter((other) => other !== photo);
     if (photo) {
       URL.revokeObjectURL(photo.url);
       pending.current.delete(photo.original);
     }
     onChange(list);
     setMessage(null);
-    const [following, ...rest] = viewer.queue.map((i) => (i > index ? i - 1 : i));
-    if (following !== undefined) return show(following, rest, list);
+    if (viewer.queue.length) return show(viewer.queue, list);
     // Its tile is gone: focus goes to "Add".
     focusAfter.current = "add";
     setViewer(null);
@@ -243,7 +252,8 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
   const add = () => {
     if (!busy && !preparing) input.current?.click();
   };
-  const open = viewer ? photos[viewer.index] : null;
+  const openIndex = viewer ? photos.findIndex((other) => other.original === viewer.original) : -1;
+  const open = openIndex >= 0 ? photos[openIndex] : null;
 
   // No photos yet: one full-width row, like "Add details (optional)". With
   // photos: a visible heading over a row of square tiles, each opening its
@@ -256,8 +266,10 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
       {photos.length ? (
         <div className="photo-tiles">
           <ul className="photo-previews">
+            {/* By place, not by photo.url: painting covers in gives a photo a
+                new url, and its tile (maybe focused) must stay. */}
             {photos.map((photo, index) => (
-              <li key={photo.url}>
+              <li key={index}>
                 <button
                   ref={(element) => {
                     tiles.current[index] = element;
@@ -269,7 +281,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
                   aria-haspopup="dialog"
                   aria-disabled={busy || undefined}
                   onClick={() => {
-                    if (!busy) show(index, []);
+                    if (!busy) show([photo.original]);
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
@@ -344,7 +356,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onViewe
           photo={open}
           shown={viewer.shown}
           start={viewer.start}
-          number={viewer.index + 1}
+          number={openIndex + 1}
           count={photos.length}
           hasNext={viewer.queue.length > 0}
           onDone={closed}

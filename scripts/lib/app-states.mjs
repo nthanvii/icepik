@@ -514,7 +514,8 @@ const RECOVERY_STEPS = {
   async "report-photo-viewer"(page, { layout }) {
     return reportWithPhotos(page, layout);
   },
-  // A tap on the photo: a cover there, picked for Bigger, Smaller and Remove.
+  // A tap on the photo: a cover there, picked, with its four corners and
+  // Remove cover.
   async "report-photo-cover"(page, { layout }) {
     if (!(await reportWithPhotos(page, layout))) return false;
     const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
