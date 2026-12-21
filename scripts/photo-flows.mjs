@@ -6,8 +6,9 @@
 //   - an account saved more than an hour ago can add up to 3 photos; a 4th,
 //     an 11 MB file and a file that isn't a picture are refused with a
 //     message, and what was already in the form stays;
-//   - a chosen photo opens large by itself ("Next photo" through the new
-//     ones), and again from its tile; a tap puts a cover on it; dragging a
+//   - a chosen photo opens large by itself, and closing it ("Next photo",
+//     Close, Escape or Back) shows the next new one; it opens again from
+//     its tile; a tap puts a cover on it; dragging a
 //     corner (or tapping it, then the photo or a spot inside the cover)
 //     changes its width and height; focus stays on a tile when its covered
 //     copy replaces it; Escape after a click on the photo asks nothing;
@@ -558,9 +559,13 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("A 4th photo is refused with a message; 3 are kept"), (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
     check(label("With 3 photos, the add button is gone"), (await page.locator(".modal .add-photos").count()) === 0);
     check(label("The first new photo opens, with Next photo"), (await viewer(page).locator("h2").textContent()) === "Photo 2 of 3" && (await viewerButton(page, "Next photo").count()) === 1);
-    await viewerButton(page, "Next photo").click();
-    await page.waitForFunction(() => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === "Photo 3 of 3");
-    check(label("Next photo shows the next new one, with Done"), (await viewerButton(page, "Done").count()) === 1);
+    // Closing it (here with Escape) goes on to the next new one, as Next
+    // photo does: none is sent without being shown.
+    await page.keyboard.press("Escape");
+    const following = await page
+      .waitForFunction(() => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === "Photo 3 of 3", null, { timeout: 5000 })
+      .then(() => true, () => false);
+    check(label("Closing a new photo shows the next new one, with Done"), following && (await viewerButton(page, "Done").count()) === 1);
     await closeViewer(page);
     check(label("Escape closes the photo and keeps the form"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
     check(label("The description and category stay through refused files"),

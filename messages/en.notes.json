@@ -3426,7 +3426,7 @@
     "refersTo": []
   },
   "report.photoClose": {
-    "note": "Accessible name of the close (X) button of a chosen photo shown large. Closing keeps the covers. Icon button, no visible text.",
+    "note": "Accessible name of the close (X) button of a chosen photo shown large. Closing keeps the covers, and shows the next of the photos just chosen, if any. Icon button, no visible text.",
     "screen": "report",
     "tier": 2,
     "max": 25,

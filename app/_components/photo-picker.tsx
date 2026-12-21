@@ -218,14 +218,15 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     onChange((list) => list.map((other) => (other.original === original ? result.photo : other)));
   }
 
-  // The photo shown large closed: keep its covers, then show the next new
-  // one, if "Next photo" was pressed.
-  function closed(covers: Cover[], next: boolean) {
+  // The photo shown large closed, however it was (Done or Next photo,
+  // Close, Escape, a tap outside, Back): keep its covers, then show the
+  // next of the photos chosen with it, so none is sent without being seen.
+  function closed(covers: Cover[]) {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
     const index = photos.findIndex((other) => other.original === viewer.original);
     if (index >= 0) void cover(photos[index], covers);
-    if (next && viewer.queue.length) return show(viewer.queue);
+    if (viewer.queue.length) return show(viewer.queue);
     focusAfter.current = index >= 0 ? index : "add";
     setViewer(null);
   }

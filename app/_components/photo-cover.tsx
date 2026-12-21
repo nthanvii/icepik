@@ -19,7 +19,8 @@ import { PhotoViewer } from "./photo-viewer";
 // width and height, + and − its size, and Delete removes it.
 //
 // The covers are kept as fractions of the photo. Whatever closes the photo
-// (Done, Close, Escape, a tap outside, Back) keeps them: photo-picker.tsx
+// (Done or Next photo, Close, Escape, a tap outside, Back) keeps them, and
+// goes on to the next newly chosen photo, if any: photo-picker.tsx
 // then makes the copy that is sent, with the covers painted into it
 // (coverPhoto in lib/photos.ts). The uncovered copy is shown here, from a
 // blob: address (shown) that photo-picker.tsx releases when the photo closes.
@@ -41,11 +42,11 @@ type Props = {
   start: Cover[];
   number: number;
   count: number;
-  // Newly chosen photos are shown one after another: "Next photo" in
-  // place of "Done".
+  // Newly chosen photos are shown one after another, however each one is
+  // closed: "Next photo" in place of "Done" says another is coming.
   hasNext: boolean;
-  // The photo closed: its covers, and whether "Next photo" was pressed.
-  onDone: (covers: Cover[], next: boolean) => void;
+  // The photo closed (not removed): its covers.
+  onDone: (covers: Cover[]) => void;
   onRemove: () => void;
 };
 
@@ -101,7 +102,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
   // Arrow presses on one cover, or one drag, are one change for Undo.
   const moving = useRef<number | null>(null);
   const drag = useRef<Drag | null>(null);
-  const ending = useRef<"done" | "next" | "remove">("done");
+  const ending = useRef<"done" | "remove">("done");
   const viewer = useRef<HTMLDialogElement>(null);
   const close = () => viewer.current?.close();
   const coversRef = useRef(covers);
@@ -312,7 +313,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       title={t("report.photoViewerTitle", { number: formatNumber(number), count: formatNumber(count) })}
       closeLabel={t("report.photoClose")}
       closeTitle={t("report.photoCloseTitle")}
-      onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "next"))}
+      onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current))}
     >
       {/* Brighter while a tapped corner waits for the next tap. */}
       <p className={armed ? "cover-help cover-help-now" : "cover-help"}>{t(help)}</p>
@@ -421,7 +422,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
           type="button"
           className="primary-button"
           onClick={() => {
-            ending.current = hasNext ? "next" : "done";
+            ending.current = "done";
             close();
           }}
         >

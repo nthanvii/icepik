@@ -505,10 +505,18 @@ const RECOVERY_STEPS = {
     await page.waitForSelector(".modal .photo-locked");
   },
   // Three photos chosen: the first opens large by itself, to cover what
-  // shouldn't be seen; Escape closes it, showing the form with 3 tiles.
+  // shouldn't be seen, and closing each shows the next. Escape on each, then
+  // the form with 3 tiles.
   async "report-photos"(page, { layout }) {
     if (!(await reportWithPhotos(page, layout))) return false;
-    await page.keyboard.press("Escape");
+    for (let left = 3; left > 0; left--) {
+      const heading = await page.locator("dialog.photo-viewer[open] h2").textContent();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        (before) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent !== before,
+        heading,
+      );
+    }
     await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
   },
   async "report-photo-viewer"(page, { layout }) {
