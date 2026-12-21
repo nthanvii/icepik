@@ -393,10 +393,17 @@ Asked for by the owner: the card's photo viewer on the report screen, a way to c
 - **Target size (2.5.8).** Corner handles are 44 px to touch below 1280 px, and a cover is never drawn smaller than 44 px on screen, so its handles don't overlap.
 - **Screen readers.** A hidden line says plainly that covers are placed by sight, and that the photo can be removed instead.
 - **Focus.** Focus stays on a photo's tile when its covered copy replaces it. It moves to "Add cover" when a cover is deleted, or when Undo has nothing left to take back.
+- **The look (asked for by the owner, the same day).**
+  - **Layout.** On phones the viewer fills the screen, darker, with its buttons at the bottom. On a phone on its side (600 to 1279 px wide, under 500 px tall), the photo sits on the left. On the right are the words, the tools in a 2×2 grid (the owner's choice) and the buttons. Below 600 px wide, as at 400% zoom, the upright layout is used, so the photo keeps its room (1.4.10).
+  - **Tools.** Add cover, Undo and Remove cover are separate buttons, each an icon with its name, 8 px apart. Remove cover stays in place, disabled until a cover is picked.
+  - **Edges (1.4.11).** Each tool and "Remove this photo" has an edge in `--control-line`. Against the screen behind it, that's 4.56:1 on desktop and about 5.0:1 on the darker phone screen; against the button's own fill it's at least 3.9:1. The edges are borders, not shadows, so they show in forced colours too.
+  - **Covers.** The picked cover has a white line with a dark halo, and its corners are white dots. A tapped corner turns blue and grows, a ring spreads from it, and the hint above the photo turns white and bold until the next tap.
+  - **Motion.** The viewer fades in as it opens, and a new cover pops in. With reduced motion there's only a short fade: no movement, and no ring.
+  - **Text.** Text on phones stays at least 16 px.
 
 How it was checked, against a production build and the stand-ins, offline:
 - **`node scripts/photo-flows.mjs`:** 79 of 79 pass. That includes the tap-then-tap way outward and inward, keyboard covering, focus after repainting, and Escape after a click on the photo. It also checks that the stored photo is black where it was covered.
-- **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (797 pointer targets).
+- **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (804 pointer targets), on the restyled build. An earlier version of the side-by-side layout also applied at 320×200, where the photo had no room; the audit caught it, and that layout now starts at 600 px wide.
 - **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
 - **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.
 

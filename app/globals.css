@@ -6452,21 +6452,62 @@ textarea::placeholder {
   text-align: center;
 }
 
-/* The large view: the browser's own modal dialog over a dark backdrop. The
-   photo's corners follow the dialog's (1.5rem less the 0.75rem padding). */
+/* The large view: the browser's own modal dialog over a dark backdrop, on
+   a card with a hairline edge. It fades in as it opens (React removes it
+   when it closes, so there is nothing to animate then). On phones it fills
+   the screen, with its buttons at the bottom, in reach of a thumb. */
 .photo-viewer {
   max-width: min(60rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   margin: auto;
-  padding: 0.75rem;
-  border: 0;
+  padding: 1rem;
+  border: 0.0625rem solid var(--glass-line);
   border-radius: 1.5rem;
   background: var(--surface);
   color: var(--text);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55);
 }
 
 .photo-viewer::backdrop {
   background: var(--overlay-tint);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .photo-viewer[open] {
+    transition:
+      opacity var(--motion-medium) var(--ease-out),
+      translate var(--motion-medium) var(--ease-out),
+      scale var(--motion-medium) var(--ease-out);
+  }
+
+  .photo-viewer[open]::backdrop {
+    transition: opacity var(--motion-medium) var(--ease-out);
+  }
+
+  @starting-style {
+    .photo-viewer[open] {
+      opacity: 0;
+      translate: 0 0.75rem;
+      scale: 0.98;
+    }
+
+    .photo-viewer[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Reduced motion: only a short fade. */
+@media (prefers-reduced-motion: reduce) {
+  .photo-viewer[open] {
+    transition: opacity 0.1s linear;
+  }
+
+  @starting-style {
+    .photo-viewer[open] {
+      opacity: 0;
+    }
+  }
 }
 
 .photo-viewer-head {
@@ -6474,13 +6515,30 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 0.5rem;
-  padding-left: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-left: 0.25rem;
 }
 
 .photo-viewer-head h2 {
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
+}
+
+/* Close: a soft round button, so it reads as one on any photo. */
+.photo-viewer-head .icon-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  transition: background var(--motion-fast);
+}
+
+.photo-viewer-head .icon-button:hover {
+  background: color-mix(in srgb, var(--text) 15%, transparent);
+}
+
+.photo-viewer-head .icon-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .photo-viewer img {
@@ -6488,9 +6546,9 @@ textarea::placeholder {
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: calc(100dvh - 7rem);
+  max-height: calc(100dvh - 8rem);
   margin: 0 auto;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
 }
 
 /* The report form's large photo, with its covers: black squares that hide
@@ -6498,30 +6556,50 @@ textarea::placeholder {
    where they'll be painted into the copy that is sent (lib/photos.ts), so
    what shows is what's sent; their black is that paint, not a UI colour. */
 .photo-viewer-report {
-  width: min(40rem, calc(100vw - 2rem));
+  width: min(42rem, calc(100vw - 2rem));
   /* A corner's handle at the photo's edge reaches past it: kept from
      making the dialog scroll sideways. */
   overflow-x: hidden;
 }
 
-.cover-help {
+/* Under .photo-viewer: more specific than the form's ".modal p". */
+.photo-viewer .cover-help {
   margin: 0 0.5rem 0.75rem;
+  color: var(--subtle);
   font-size: 0.9375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.photo-viewer .cover-help-now {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A dark mat round the photo: wide and tall photos both sit framed, and a
+   corner at the photo's edge has room round it. */
+.cover-frame {
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  border-radius: 1.125rem;
+  background: color-mix(in srgb, black 35%, var(--surface));
 }
 
 .cover-stage {
   position: relative;
   width: fit-content;
   max-width: 100%;
-  margin: 0 auto;
   cursor: crosshair;
   -webkit-touch-callout: none;
   user-select: none;
 }
 
+/* Nearly square corners: a cover at the photo's corner reaches it, as it
+   does in the copy sent. */
 .photo-viewer .cover-stage img {
-  max-height: max(12rem, calc(100dvh - 21rem));
-  border-radius: 0.5rem;
+  max-height: max(12rem, calc(100dvh - 22rem));
+  border-radius: 0.25rem;
 }
 
 .photo-cover {
@@ -6529,23 +6607,45 @@ textarea::placeholder {
   padding: 0;
   border-radius: 0;
   background: #000;
-  /* A ring in the dialog's colour, so a square still shows on a dark part
-     of the photo. */
-  box-shadow: 0 0 0 0.125rem var(--surface);
+  /* A faint light edge, so a square still shows on a dark part of the
+     photo. */
+  box-shadow: 0 0 0 0.0625rem color-mix(in srgb, var(--text) 55%, transparent);
   cursor: move;
   touch-action: none;
 }
 
-/* The square picked for Bigger, Smaller and Remove cover. */
-.photo-cover[aria-pressed="true"],
+/* The picked cover: a white line round it, with a dark halo that keeps the
+   line seen on a light photo. */
+.photo-cover[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 0.125rem var(--text),
+    0 0 0 0.3125rem rgb(0 0 0 / 0.4);
+}
+
 .photo-cover:focus-visible {
-  outline: 0.1875rem solid var(--blue);
-  outline-offset: 0.125rem;
+  outline: 0.1875rem solid var(--link);
+  outline-offset: 0.375rem;
+}
+
+/* A new cover pops in, so the eye finds it. */
+@media (prefers-reduced-motion: no-preference) {
+  .photo-cover {
+    transition:
+      scale var(--motion-fast) var(--ease-pop),
+      opacity var(--motion-fast) var(--ease-out);
+  }
+
+  @starting-style {
+    .photo-cover {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
 }
 
 /* The picked cover's corners, dragged (or tapped, then the photo tapped)
-   to change its width and height: a round handle, with room round it to
-   touch (44px on phones and tablets, below). */
+   to change its width and height: a white dot, as in photo editors, with
+   room round it to touch (44px on phones and tablets, below). */
 .cover-handle {
   position: absolute;
   z-index: 1;
@@ -6555,6 +6655,7 @@ textarea::placeholder {
   touch-action: none;
 }
 
+.cover-handle::before,
 .cover-handle::after {
   content: "";
   position: absolute;
@@ -6563,9 +6664,20 @@ textarea::placeholder {
   width: 1rem;
   height: 1rem;
   translate: -50% -50%;
-  border: 0.1875rem solid var(--blue);
   border-radius: 50%;
-  background: var(--surface);
+}
+
+.cover-handle::after {
+  border: 0.125rem solid var(--blue-strong);
+  background: var(--text);
+  box-shadow: 0 0.0625rem 0.25rem rgb(0 0 0 / 0.5);
+  transition:
+    scale var(--motion-fast) var(--ease-pop),
+    background var(--motion-fast);
+}
+
+.cover-handle:hover::after {
+  scale: 1.15;
 }
 
 .cover-handle:is([data-corner="nw"], [data-corner="se"]) {
@@ -6576,34 +6688,107 @@ textarea::placeholder {
   cursor: nesw-resize;
 }
 
-/* Tapped: the next tap on the photo puts this corner there. */
+/* Tapped: the next tap on the photo puts this corner there. It turns blue
+   and grows, and a ring keeps spreading from it until then. */
 .cover-handle[data-armed]::after {
-  width: 1.25rem;
-  height: 1.25rem;
+  border-color: var(--text);
   background: var(--blue);
+  scale: 1.35;
 }
 
-.cover-tools,
-.cover-actions {
-  display: flex;
-  flex-wrap: wrap;
+@media (prefers-reduced-motion: no-preference) {
+  .cover-handle[data-armed]::before {
+    border: 0.125rem solid var(--blue);
+    animation: cover-handle-ring 1.4s var(--ease-out) infinite;
+  }
+}
+
+@keyframes cover-handle-ring {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+
+/* Add cover, Undo and Remove cover: three equal buttons, each an icon with
+   its name, apart from each other. Each has its own edge in --control-line
+   (4.56:1 on --surface, more on the darker phone screen: over the 3:1 of
+   1.4.11), so where one button ends and the next begins is plain. */
+.cover-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 0.75rem;
 }
 
-.cover-tools {
+.cover-tool {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  /* Clear of a handle on the photo's bottom edge. */
-  margin-top: 1.5rem;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid var(--control-line);
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: background var(--motion-fast);
 }
 
-.cover-tools svg {
-  width: 1rem;
-  height: 1rem;
+.cover-tool svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
 }
 
+.cover-tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.cover-tool:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+.cover-tool:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Remove this photo and Done, under a hairline. */
 .cover-actions {
+  display: flex;
   justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 0.0625rem solid var(--line);
+}
+
+.cover-actions .primary-button {
+  min-width: 8rem;
+}
+
+/* Remove this photo: an outlined button beside the blue Done, with the
+   tools' edge. A border, not a shadow, so it shows in forced colours too. */
+.cover-actions .cover-quiet {
+  border: 0.0625rem solid var(--control-line);
+  background: transparent;
+  color: var(--text);
+}
+
+.cover-actions .cover-quiet:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
 }
 
 @media (width < 1280px) {
@@ -6627,19 +6812,137 @@ textarea::placeholder {
   .photo-status,
   .detail-photo-empty,
   .photo-viewer-head h2,
-  .cover-help {
+  .photo-viewer .cover-help {
     font-size: 1rem;
   }
 
-  /* The cover buttons two to a row, the same width; one left over takes
-     the whole row. */
-  .cover-tools {
+  /* The photo fills the screen: the head at the top, the photo in the
+     middle as large as the room left, the tools and buttons at the bottom. */
+  .photo-viewer,
+  .photo-viewer-report {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    /* The whole screen is the dark mat a photo sits on. */
+    background: color-mix(in srgb, black 35%, var(--surface));
+    box-shadow: none;
+  }
+
+  .photo-viewer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The card's photo, in the middle of the room under the head. */
+  .photo-viewer > img {
+    margin: auto;
+    max-height: calc(100dvh - 6rem);
+  }
+
+  /* The mat takes the room left, at least 12rem (the dialog scrolls if
+     a short screen has less), and the photo fits inside it. */
+  .cover-frame {
+    flex: 1 1 0;
+    min-height: 12rem;
+    padding: 1rem;
+    background: none;
+    container-type: size;
+  }
+
+  .photo-viewer .cover-stage img {
+    max-width: 100cqw;
+    max-height: 100cqh;
+  }
+
+  .cover-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .cover-tools > :last-child:nth-child(odd) {
+  .cover-actions > button {
+    min-height: 3rem;
+    /* Room for "Remove this photo" on one line on a phone. */
+    padding-inline: 0.75rem;
+  }
+  .photo-viewer-head .icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* Phones on their side: the photo on the left, as tall as the screen
+   allows, and the words, tools and buttons in a column on the right. Not
+   below 600px wide (a desktop zoomed to 400% is 320px), where the column
+   would leave the photo no room: there the photo is over its tools. */
+@media (600px <= width < 1280px) and (height < 500px) {
+  .photo-viewer-report[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head head"
+      "frame help"
+      "frame tools"
+      "frame actions";
+    column-gap: 0.75rem;
+  }
+
+  .photo-viewer-report .photo-viewer-head {
+    grid-area: head;
+  }
+
+  .photo-viewer-report .cover-help {
+    grid-area: help;
+    margin: 0;
+    text-align: start;
+  }
+
+  .photo-viewer-report .cover-frame {
+    grid-area: frame;
+    min-height: 0;
+  }
+
+  /* The tools fill the room between the words and the buttons, two by
+     two: Add cover and Undo side by side, Remove cover across under them. */
+  .photo-viewer-report .cover-tools {
+    grid-area: tools;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .photo-viewer-report .cover-tool:nth-child(3) {
     grid-column: 1 / -1;
+  }
+
+  .photo-viewer-report .cover-actions {
+    grid-area: actions;
+  }
+
+  .photo-viewer-report .photo-viewer-head {
+    margin-bottom: 0.25rem;
+  }
+}
+
+/* Phones held upright, and on their side (narrow column): each tool's icon
+   over its name, in three columns. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .cover-tool {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 4rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 1rem;
+  }
+
+  .cover-tool svg {
+    width: 1.375rem;
+    height: 1.375rem;
   }
 }
 
@@ -6655,11 +6958,13 @@ textarea::placeholder {
   /* The squares stay black, as they are in the photo sent. */
   .photo-cover {
     forced-color-adjust: none;
+    box-shadow: none;
     outline: 0.125rem solid CanvasText;
   }
 
   .photo-cover[aria-pressed="true"],
   .photo-cover:focus-visible {
+    box-shadow: none;
     outline: 0.25rem solid Highlight;
   }
 
@@ -6670,5 +6975,15 @@ textarea::placeholder {
 
   .cover-handle[data-armed]::after {
     background: Highlight;
+  }
+
+  .cover-handle[data-armed]::before {
+    border-color: Highlight;
+  }
+
+  /* The tools' and Remove this photo's borders take the system's button
+     colours; a disabled tool's, its grey. */
+  .cover-tool:disabled {
+    border-color: GrayText;
   }
 }

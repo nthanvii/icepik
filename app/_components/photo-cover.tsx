@@ -5,7 +5,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
 import { useBackStep } from "@/lib/use-back-layers";
-import { PlusIcon } from "./icons";
+import { PlusIcon, TrashIcon, UndoIcon } from "./icons";
 import { PhotoViewer } from "./photo-viewer";
 
 // A chosen photo shown large in the report form, where faces, license
@@ -314,81 +314,94 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       closeTitle={t("report.photoCloseTitle")}
       onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "next"))}
     >
-      <p className="cover-help">{t(help)}</p>
+      {/* Brighter while a tapped corner waits for the next tap. */}
+      <p className={armed ? "cover-help cover-help-now" : "cover-help"}>{t(help)}</p>
       <p className="visually-hidden">{t("report.coverScreenReader")}</p>
-      <div ref={stage} className="cover-stage" onClick={onStageClick}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
-        <img
-          src={shown}
-          width={photo.width}
-          height={photo.height}
-          alt={t("report.photoPreviewAlt", { number: formatNumber(number) })}
-          draggable={false}
-        />
-        {covers.map((cover, index) => (
-          <button
-            key={index}
-            ref={(element) => {
-              coverButtons.current[index] = element;
-            }}
-            type="button"
-            className="photo-cover"
-            style={{
-              left: `${cover.x * 100}%`,
-              top: `${cover.y * 100}%`,
-              width: `${cover.w * 100}%`,
-              height: `${cover.h * 100}%`,
-            }}
-            aria-label={t("report.coverName", { number: formatNumber(index + 1) })}
-            aria-pressed={selected === index}
-            aria-describedby={keysId}
-            onFocus={() => pick(index)}
-            onClick={(event) => onCoverClick(event, index)}
-            onKeyDown={(event) => onCoverKey(event, index)}
-            onPointerDown={(event) => onPointerDown(event, index, "cover")}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerEnd}
-            onPointerCancel={onPointerEnd}
+      {/* A dark mat round the photo, with room for the corners at its edge. */}
+      <div className="cover-frame">
+        <div ref={stage} className="cover-stage" onClick={onStageClick}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
+          <img
+            src={shown}
+            width={photo.width}
+            height={photo.height}
+            alt={t("report.photoPreviewAlt", { number: formatNumber(number) })}
+            draggable={false}
           />
-        ))}
-        {/* The picked cover's corners: for a pointer only; the keyboard has
-            Alt and the arrow keys. */}
-        {picked && selected !== null
-          ? CORNERS.map((corner) => {
-              const at = cornerAt(picked, corner);
-              return (
-                <span
-                  key={corner}
-                  className="cover-handle"
-                  data-corner={corner}
-                  data-armed={armed === corner || undefined}
-                  style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
-                  aria-hidden="true"
-                  onPointerDown={(event) => onPointerDown(event, selected, corner)}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerEnd}
-                  onPointerCancel={onPointerEnd}
-                />
-              );
-            })
-          : null}
+          {covers.map((cover, index) => (
+            <button
+              key={index}
+              ref={(element) => {
+                coverButtons.current[index] = element;
+              }}
+              type="button"
+              className="photo-cover"
+              style={{
+                left: `${cover.x * 100}%`,
+                top: `${cover.y * 100}%`,
+                width: `${cover.w * 100}%`,
+                height: `${cover.h * 100}%`,
+              }}
+              aria-label={t("report.coverName", { number: formatNumber(index + 1) })}
+              aria-pressed={selected === index}
+              aria-describedby={keysId}
+              onFocus={() => pick(index)}
+              onClick={(event) => onCoverClick(event, index)}
+              onKeyDown={(event) => onCoverKey(event, index)}
+              onPointerDown={(event) => onPointerDown(event, index, "cover")}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerEnd}
+              onPointerCancel={onPointerEnd}
+            />
+          ))}
+          {/* The picked cover's corners: for a pointer only; the keyboard has
+              Alt and the arrow keys. */}
+          {picked && selected !== null
+            ? CORNERS.map((corner) => {
+                const at = cornerAt(picked, corner);
+                return (
+                  <span
+                    key={corner}
+                    className="cover-handle"
+                    data-corner={corner}
+                    data-armed={armed === corner || undefined}
+                    style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                    aria-hidden="true"
+                    onPointerDown={(event) => onPointerDown(event, selected, corner)}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerEnd}
+                    onPointerCancel={onPointerEnd}
+                  />
+                );
+              })
+            : null}
+        </div>
       </div>
       <p id={keysId} className="visually-hidden">
         {t("report.coverKeys")}
       </p>
+      {/* Always the same three tools, so nothing moves: Remove cover is
+          disabled until a cover is picked. */}
       <div className="cover-tools" role="group" aria-label={t("report.coverTools")}>
-        <button ref={addButton} type="button" className="secondary-button" onClick={() => add(0.5, 0.5, true)}>
+        <button ref={addButton} type="button" className="cover-tool" onClick={() => add(0.5, 0.5, true)}>
           <PlusIcon />
-          {t("report.coverAdd")}
+          <span>{t("report.coverAdd")}</span>
         </button>
-        <button type="button" className="secondary-button" disabled={!history.length} onClick={undo}>
-          {t("report.coverUndo")}
+        <button type="button" className="cover-tool" disabled={!history.length} onClick={undo}>
+          <UndoIcon />
+          <span>{t("report.coverUndo")}</span>
         </button>
-        {selected !== null ? (
-          <button type="button" className="secondary-button" onClick={() => remove(selected)}>
-            {t("report.coverRemove")}
-          </button>
-        ) : null}
+        <button
+          type="button"
+          className="cover-tool"
+          disabled={selected === null}
+          onClick={() => {
+            if (selected !== null) remove(selected);
+          }}
+        >
+          <TrashIcon />
+          <span>{t("report.coverRemove")}</span>
+        </button>
       </div>
       <p className="visually-hidden" role="status">
         {said}
@@ -396,7 +409,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, onDone
       <div className="cover-actions">
         <button
           type="button"
-          className="secondary-button"
+          className="secondary-button cover-quiet"
           onClick={() => {
             ending.current = "remove";
             close();

@@ -160,6 +160,38 @@ export function CameraIcon() {
   );
 }
 
+// The cover tool's Undo: an arrow curving back.
+export function UndoIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M9 14.5 4.5 10 9 5.5M4.5 10h9.25a5.25 5.25 0 0 1 0 10.5H10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+// Remove: a bin.
+export function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4.5 6.75h15M9.5 6.75V5.25c0-.83.67-1.5 1.5-1.5h2c.83 0 1.5.67 1.5 1.5v1.5M6.5 6.75l.8 11.6c.07 1.05.95 1.9 2 1.9h5.4c1.05 0 1.93-.85 2-1.9l.8-11.6M10.25 10.5v6M13.75 10.5v6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function MinusIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
