@@ -390,9 +390,10 @@ textarea::placeholder {
   color: var(--subtle);
 }
 
-/* Only some browsers draw a clear button in search inputs; we draw our own. */
+/* Only some browsers draw a clear button in search inputs; we draw our own.
+   Not shown at all, or Safari keeps its room free and cuts the hint short. */
 .search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
+  display: none;
 }
 
 .search-clear {
@@ -3495,7 +3496,8 @@ textarea::placeholder {
   }
 
   /* Alert card: docked at the bottom of the map, above the tab bar, with its
-     status on its border. It takes less than half the map and scrolls inside. */
+     status on its border. It takes half the map at most: then only the text in
+     the middle scrolls, and the heading and the buttons stay in view. */
   .detail-card {
     --map-edge: bottom;
     top: auto;
@@ -3503,9 +3505,31 @@ textarea::placeholder {
     bottom: calc(0.375rem + var(--tabbar));
     left: calc(var(--gutter) + var(--safe-left));
     width: auto;
-    max-height: min(22rem, 46%);
+    max-height: min(22rem, 50%);
     border: 0.125rem solid #5a5f69;
     border-radius: 1.5rem;
+  }
+
+  .detail-card > * {
+    flex: none;
+  }
+
+  /* With very large text there isn't room for all three: the text keeps a few
+     lines, and the whole card scrolls. */
+  .detail-body,
+  .detail-card > .group-list {
+    flex: 0 1 auto;
+    min-height: 5.5rem;
+    overflow-y: auto;
+  }
+
+  .detail-body[data-scrolls] {
+    /* More to read below: the last line fades out. */
+    mask-image: linear-gradient(to top, transparent, #000 1.25rem);
+  }
+
+  .detail-body:focus-visible {
+    outline-offset: -0.1875rem;
   }
 
   .detail-card:has(.badge-verified) {
@@ -3858,6 +3882,31 @@ textarea::placeholder {
   .leaflet-bottom.leaflet-right .leaflet-control-attribution {
     bottom: calc(var(--credits-up) + 0.125rem);
     border-radius: 0.5rem;
+  }
+
+  /* The search box runs the whole width, so its hint is never cut short, and
+     the locate button joins the other map buttons under it. */
+  .app:not([data-panel="open"]) .panel {
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  .search-results {
+    right: 0;
+  }
+
+  .map-controls {
+    top: calc(var(--gutter) + var(--safe-top) + 3.5rem);
+  }
+
+  @media (width < 350px) {
+    .search-field {
+      gap: 0;
+      padding: 0 0.25rem 0 0;
+    }
+
+    .search-submit {
+      width: 2.5rem;
+    }
   }
 
   /* What scrolls under the bar (which is down then) can scroll clear of it, and
