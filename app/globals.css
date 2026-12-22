@@ -127,6 +127,8 @@
   --chip-ink: #7fb6ee;
   --tab-on: #39587b;
   --tab-on-ink: #7caee6;
+  /* Under the list of places found, which hangs over the reports. */
+  --results-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.45);
   --bar-line: var(--glass-line);
   --bar-shadow: var(--glass-shadow);
   /* The small maps beside the light and dark choices: the same in both modes. */
@@ -264,6 +266,7 @@
   /* The floating tab bar, white like the pages it floats over: a clearer edge
      and shadow than other glass. */
   --bar-line: rgb(21 25 30 / 0.2);
+  --results-shadow: 0 0.75rem 2rem rgb(21 25 30 / 0.22);
   --bar-shadow: 0 0.5rem 1.5rem rgb(21 25 30 / 0.24), 0 0.0625rem 0.1875rem rgb(21 25 30 / 0.16);
   --tab-on: #c6dcee;
   --tab-on-ink: #1b5c93;
@@ -464,6 +467,8 @@ summary {
   font-size: 0.9375rem;
   line-height: 1.25;
   text-align: center;
+  /* One long word breaks instead of leaving the rail (other languages). */
+  overflow-wrap: anywhere;
 }
 
 .rail-reports {
@@ -580,6 +585,11 @@ textarea::placeholder {
   color: var(--subtle);
 }
 
+/* A hint too long for its box, in another language, ends in "…". */
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
 /* Only some browsers draw a clear button in search inputs; we draw our own.
    Not shown at all, or Safari keeps its room free and cuts the hint short. */
 .search input::-webkit-search-cancel-button {
@@ -618,7 +628,7 @@ textarea::placeholder {
   padding: 0.375rem;
   border-radius: 0.875rem;
   background: var(--field);
-  box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--shadow) 45%, transparent);
+  box-shadow: var(--results-shadow);
 }
 
 .search-results button,
@@ -1758,20 +1768,32 @@ textarea::placeholder {
 
 /* "Forgot password?" on the line of the Password label, at its end, so it
    adds no height. At least 24px tall, centred on that line. */
+/* The label and the link share the line above the text box. Longer words, as in
+   other languages, wrap beside each other instead of overlapping. */
 .field-with-link {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(65%);
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+}
+
+.form .field-with-link > label {
+  display: contents;
+}
+
+.field-with-link input {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .field-with-link .field-link {
-  position: absolute;
-  top: 0;
-  top: calc(0.5lh - 12px);
-  right: 0;
-  display: inline-flex;
-  align-items: center;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
   /* Not the 2.75rem of other text buttons on phones and tablets: that would
      reach over the text box below. */
   min-height: 24px;
+  text-align: end;
 }
 
 .spot-row {
@@ -6630,7 +6652,7 @@ textarea::placeholder {
 }
 
 .avatar-tone-1 {
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 65%, var(--link));
 }
 
 .avatar-tone-2 {

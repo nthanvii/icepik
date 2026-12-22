@@ -616,6 +616,8 @@ const ALERT_STEPS = {
   },
   async "alerts-on"(page) {
     await alertsOn(page);
+    // The switches fade back from being busy.
+    await page.waitForTimeout(400);
   },
   async "alerts-last"(page) {
     await alertsOn(page);
