@@ -55,6 +55,8 @@ async function film(name, theme, act) {
   };
   const tools = {
     page,
+    slow,
+    run,
     rest: (ms) => take(ms),
     // Presses, films what it sets off, then lets the rest settle.
     async tap(target, ms = 600) {
@@ -99,13 +101,25 @@ const PARTS = {
     await rest(700);
   }),
   card: () => film("card", "dark", async ({ page, tap, rest }) => {
+    await page.evaluate(() => {
+      const pins = [...document.querySelectorAll('.leaflet-marker-icon[role="button"]:not(.cluster-icon)')].map((e) => [e, e.getBoundingClientRect()]);
+      pins.sort((a, b) => Math.hypot(a[1].x - 170, a[1].y - 350) - Math.hypot(b[1].x - 170, b[1].y - 350))[0][0].setAttribute("data-film", "");
+    });
     await rest(700);
-    await tap(".leaflet-marker-icon:has(.pin-verified)", 700);
+    await tap("[data-film]", 560);
+    await rest(1100);
+    await tap('.map-shell > .detail-card [aria-keyshortcuts="Escape"]', 420);
     await rest(900);
-    await tap(".vote-up", 600).catch(() => {});
-    await rest(900);
-    await tap(CLOSE, 600);
+  }),
+  roam: () => film("roam", "light", async ({ page, slow, run, rest, tap }) => {
+    const dot = (x, y, on) => page.evaluate(([x, y, on]) => Object.assign(document.getElementById("tap").style, { left: `${x}px`, top: `${y}px`, opacity: on }), [x, y, on]);
+    await page.waitForTimeout(4000);
     await rest(700);
+    await dot(250, 330, 1); await page.mouse.move(250, 330); await page.mouse.down(); await rest(200);
+    await slow(true);
+    for (let i = 1; i <= 26; i++) { const e = 1 - (1 - i / 26) ** 2; const [x, y] = [250 - 110 * e, 330 + 60 * e]; await page.mouse.move(x, y); await dot(x, y, 1); await run(20); }
+    await rest(500); await page.mouse.up(); await dot(140, 390, 0); await run(1100); await slow(false);
+    await rest(1200);
   }),
   report: () => film("report", "light", async ({ page, tap, rest }) => {
     await rest(600);
@@ -121,7 +135,7 @@ const PARTS = {
     await rest(700);
   }),
   theme: () => film("theme", "dark", async ({ page, tap, rest }) => {
-    await page.click(".rail-settings");
+    await page.click(".panel-settings");
     await page.click('#profile-menu [data-tab="general"]');
     await page.waitForSelector(".theme-choice");
     await page.waitForTimeout(600);

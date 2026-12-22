@@ -53,6 +53,10 @@ export async function openContext(browser, { size = "phone", theme = "dark", sca
     colorScheme: theme,
     hasTouch: width < 1280,
     isMobile: width < 768 && browser.browserType().name() === "chromium",
+    // Nothing but this machine can be reached, whatever a page asks for. The
+    // stand-ins below answer first, but once the app's service worker runs,
+    // WebKit goes round them: without this it loads real map tiles.
+    proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1,localhost" },
     timezoneId: "America/New_York",
     locale: "en-US",
     reducedMotion,
