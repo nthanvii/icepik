@@ -98,13 +98,14 @@ async function readPixels({ png, items }) {
   };
   return items.map(({ rects, colors, around }) => {
     const counts = new Map();
-    for (const { x, y, width, height } of rects)
+    for (const { x, y, width, height, cut } of rects)
       if (around) {
-        // Two pixels wide, two pixels away, along the middle of each side.
-        read(x + width * 0.25, y - 4, width * 0.5, 2, counts);
-        read(x + width * 0.25, y + height + 2, width * 0.5, 2, counts);
-        read(x - 4, y + height * 0.3, 2, height * 0.4, counts);
-        read(x + width + 2, y + height * 0.3, 2, height * 0.4, counts);
+        // Two pixels wide, two pixels away, along the middle of each side that
+        // isn't cut off.
+        if (!cut?.top) read(x + width * 0.25, y - 4, width * 0.5, 2, counts);
+        if (!cut?.bottom) read(x + width * 0.25, y + height + 2, width * 0.5, 2, counts);
+        if (!cut?.left) read(x - 4, y + height * 0.3, 2, height * 0.4, counts);
+        if (!cut?.right) read(x + width + 2, y + height * 0.3, 2, height * 0.4, counts);
       } else read(x, y, width, height, counts);
     const all = [...counts].map(([key, count]) => {
       const [r, g, b] = [(key >> 16) / 255, ((key >> 8) & 255) / 255, (key & 255) / 255];

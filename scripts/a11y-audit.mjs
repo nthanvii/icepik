@@ -210,7 +210,10 @@ function inPageChecks() {
         return hit && (hit.contains(el) || el.contains(hit) || hit.closest("label")?.contains(el));
       }),
     );
-    return clear ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+    // The sides that are cut off (scrolled out of a dialog, say): what lies
+    // beyond them isn't next to it.
+    const cut = { left: left > rect.left + 1, top: top > rect.top + 1, right: right < rect.right - 1, bottom: bottom < rect.bottom - 1 };
+    return clear ? { x: left, y: top, width: right - left, height: bottom - top, cut } : null;
   };
   const add = (kind, el, colors, need, rects, around) => {
     const seen = rects.map((rect) => showing(el, rect)).filter(Boolean);

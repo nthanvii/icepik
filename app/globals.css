@@ -467,8 +467,6 @@ summary {
   font-size: 0.9375rem;
   line-height: 1.25;
   text-align: center;
-  /* One long word breaks instead of leaving the rail (other languages). */
-  overflow-wrap: anywhere;
 }
 
 .rail-reports {
@@ -1775,6 +1773,8 @@ input:placeholder-shown {
   grid-template-columns: minmax(0, 1fr) fit-content(65%);
   gap: 0.375rem 0.75rem;
   align-items: center;
+  /* The label's own size: the line is as tall as its words. */
+  font-size: 0.875rem;
 }
 
 .form .field-with-link > label {
@@ -1793,6 +1793,8 @@ input:placeholder-shown {
   /* Not the 2.75rem of other text buttons on phones and tablets: that would
      reach over the text box below. */
   min-height: 24px;
+  /* Taller than the line it sits on, without making that line taller. */
+  margin-block: calc((1lh - 24px) / 2);
   text-align: end;
 }
 
@@ -3734,6 +3736,7 @@ input:placeholder-shown {
   .detail-hint,
   .confirm-row,
   .form label,
+  .form .field-with-link,
   .report-form label,
   .form small,
   .report-form small,
