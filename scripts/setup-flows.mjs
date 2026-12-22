@@ -21,6 +21,7 @@
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
+//   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
 //
@@ -575,6 +576,32 @@ if (wants("settings")) {
     if (where) outside.add(where);
   }
   check("Tab never leaves the setup for the page behind it", outside.size === 0, [...outside].join(", "));
+
+  // A phone on its side: Settings stays in reach beside the Know Your Rights
+  // page, and its menu opens on top of that page.
+  await page.goto(url);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(() => document.querySelector(".rail-item.rail-home")?.getClientRects().length);
+  await page.click(".rail-rights");
+  await page.waitForSelector('.modal-layer[data-kind="rights"]');
+  await page.click(".rail-settings");
+  await page.waitForSelector("#profile-menu");
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+  const covered = await page.evaluate(() =>
+    [...document.querySelectorAll("#profile-menu button")].filter((button) => {
+      button.scrollIntoView({ block: "nearest" });
+      const box = button.getBoundingClientRect();
+      return !button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }).length,
+  );
+  check("Beside Know Your Rights, Settings' menu opens on top of the page", covered === 0, `${covered} buttons covered`);
+  await shot(page, "rights-menu");
+  await page.keyboard.press("Escape");
+  check("Escape closes the menu and leaves the page", !(await page.locator("#profile-menu").count()) && (await page.locator('.modal-layer[data-kind="rights"]').count()) === 1);
+  await page.click(".rail-settings");
+  await page.click('#profile-menu [data-tab="general"]');
+  await page.waitForSelector(".modal .settings");
+  check("From there, Settings opens in the page's place", !(await page.locator('.modal-layer[data-kind="rights"]').count()));
   await context.close();
 }
 
