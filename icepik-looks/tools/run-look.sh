@@ -4,6 +4,7 @@
 #
 #   run-look.sh build <worktree>                     build only (skipped when nothing changed)
 #   run-look.sh with <worktree> -- <command…>        build, start, run one command in the worktree, stop
+#   run-look.sh alone <worktree> -- <command…>       run one command that starts its own app (alerts-flows.mjs)
 #   run-look.sh checks <worktree> [quick|full]       build, start, run the repo's checks, stop
 #
 # The app and the databases use fixed ports (3000, 54321, 54322), so one look
@@ -32,9 +33,12 @@ build() {
 
 port_used() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 PIDS=()
-start() {
+take_ports() {
   exec 9>"$LOCK"; flock -w "${LOCK_WAIT:-3000}" 9 || { echo "another look is still running (lock $LOCK)"; exit 3; }
   for p in 3000 54321 54322; do port_used $p && { echo "port $p is in use: stop what runs there first"; exit 3; }; done
+}
+start() {
+  take_ports
   setsid node scripts/mock-supabase.mjs > "$OUT/mock.log" 2>&1 9>&- & PIDS+=($!)
   MOCK_PORT=54322 MOCK_DEMO=1 setsid node scripts/mock-supabase.mjs > "$OUT/mock-demo.log" 2>&1 9>&- & PIDS+=($!)
   SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key setsid npx next start -p 3000 -H 127.0.0.1 > "$OUT/app.log" 2>&1 9>&- & PIDS+=($!)
@@ -50,6 +54,7 @@ check() { local name=$1; shift; local t=$SECONDS; if "$@" > "$OUT/$name.log" 2>&
 case "$MODE" in
   build) build ;;
   with) [ "${1:-}" = "--" ] && shift; build || exit 1; start; "$@" ;;
+  alone) [ "${1:-}" = "--" ] && shift; take_ports; "$@" 9>&- ;;
   checks) build || exit 1; FAILED=0; . "$HERE/checks.sh"; exit $FAILED ;;
-  *) sed -n 2,14p "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n 2,15p "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
