@@ -2475,7 +2475,7 @@ export function MapApp() {
               <input
                 value={naming.name}
                 maxLength={PLACE_NAME_MAX}
-                placeholder={t("map.naming.placeholder")}
+                aria-describedby="place-form-example place-form-tip"
                 autoComplete="off"
                 enterKeyHint="done"
                 // Never sent to a browser's online spellcheck: the hint
@@ -2488,7 +2488,11 @@ export function MapApp() {
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />
             </label>
-            <p className="place-form-tip">{t("map.naming.tip")}</p>
+            {/* Under the box, not in it: there it can take two lines. */}
+            <div className="place-form-tips">
+              <p id="place-form-example">{t("map.naming.placeholder")}</p>
+              <p id="place-form-tip">{t("map.naming.tip")}</p>
+            </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={closeNaming}>
                 {t("map.naming.cancel")}

@@ -2316,6 +2316,10 @@ input:placeholder-shown {
 }
 
 /* Naming a place before it's saved, in the same spot as the pick banner. */
+.place-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .place-form-field {
   display: grid;
   gap: 0.5rem;
@@ -2336,7 +2340,14 @@ input:placeholder-shown {
   box-shadow: 0 0 0 0.125rem var(--blue);
 }
 
-.pick-banner .place-form-tip {
+/* The example sits close to its box, as a hint in a form does. */
+.place-form-tips {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: -0.375rem;
+}
+
+.pick-banner .place-form-tips p {
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 400;
@@ -2378,7 +2389,7 @@ input:placeholder-shown {
 }
 
 .place-form ~ .notice {
-  bottom: 16rem;
+  bottom: 17rem;
 }
 
 /* Creating the anonymous account. */
@@ -3751,7 +3762,7 @@ input:placeholder-shown {
   .nearby h3,
   .modal .nearby p,
   .searched-label,
-  .pick-banner .place-form-tip,
+  .pick-banner .place-form-tips p,
   .consent-why,
   .policy ul,
   .totals dt {
@@ -4194,6 +4205,11 @@ input:placeholder-shown {
   .pick-banner ~ .notice,
   .pick-banner.place-form {
     right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  /* Below the form, also when its hints take two lines each. */
+  .place-form ~ .notice {
+    top: calc(var(--gutter) + var(--safe-top) + 22rem);
   }
 
   /* Words too long for the room beside the locate button (in other languages)

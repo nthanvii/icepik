@@ -96,6 +96,10 @@ export function ReportForm({
   // The suggested label fills the field until the person edits it.
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  // An example of a location, under the box: too long for the box itself on
+  // phones. It comes once the box is found empty, so the form stays short for
+  // everyone else, and then stays, so nothing moves while the person types.
+  const [showExample, setShowExample] = useState(false);
   const [description, setDescription] = useState("");
   // Phones: the details box opens when asked for, so the form fits the
   // screen without scrolling. Larger screens always show it.
@@ -182,7 +186,9 @@ export function ReportForm({
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { street?: string; block?: number | null } | null) => {
-        if (!cancelled && data?.street) {
+        if (cancelled) return;
+        if (!data?.street) setShowExample(true);
+        else {
           // The label is built here, from a message, so each language orders it its own way.
           const label =
             typeof data.block === "number"
@@ -194,7 +200,9 @@ export function ReportForm({
           setSuggested({ key: `${point.lat},${point.lng}`, label: label.slice(0, LIMITS.label) });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setShowExample(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -491,10 +499,13 @@ export function ReportForm({
           spellCheck={false}
           enterKeyHint="next"
           maxLength={LIMITS.label}
-          placeholder={t("report.locationPlaceholder")}
-          onChange={(event) => setTypedLabel(event.target.value)}
+          onChange={(event) => {
+            setTypedLabel(event.target.value);
+            if (!event.target.value) setShowExample(true);
+          }}
         />
         <small>{t("report.locationHelp")}</small>
+        {showExample ? <small>{t("report.locationPlaceholder")}</small> : null}
       </label>
 
       {showDetails ? (

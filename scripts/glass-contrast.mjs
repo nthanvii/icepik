@@ -347,7 +347,7 @@ const SURFACES = [
     states: ["rest"],
     items: [
       ["--text: .pick-banner p, label", "var(--text)", TEXT],
-      ["--muted: .place-form-tip", "var(--muted)", TEXT],
+      ["--muted: .place-form-tips p", "var(--muted)", TEXT],
       ["--control-line: .place-form-field input edge", "var(--control-line)", GRAPHIC],
       ["--blue: field focus edge", "var(--blue)", GRAPHIC],
       ["--blue: focus ring", "var(--blue)", GRAPHIC],

@@ -3279,10 +3279,10 @@
     "refersTo": []
   },
   "report.locationPlaceholder": {
-    "note": "Grey example inside the empty location box. Use two real street names that cross in a city your readers know, or keep these ones.",
+    "note": "Example under the location box, shown once the box is empty. It may take two lines on phones. Use two real street names that cross in a city your readers know, or keep these ones.",
     "screen": "report",
     "tier": 2,
-    "max": 45,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -4420,10 +4420,10 @@
     "refersTo": []
   },
   "map.naming.placeholder": {
-    "note": "Grey example inside the empty place-name box.",
+    "note": "Example under the place-name box. It may take two lines on phones.",
     "screen": "map",
     "tier": 2,
-    "max": 30,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
