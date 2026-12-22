@@ -232,7 +232,7 @@
   --glass-pressed: rgb(21 25 30 / 0.09);
   --overlay-tint: rgb(21 25 30 / 0.4);
   --overlay-solid: rgb(200 206 213 / 0.96);
-  --control-line: color-mix(in srgb, var(--text) 55%, var(--surface));
+  --control-line: color-mix(in srgb, var(--text) 59%, var(--surface));
   --lamp-button-edge: var(--quiet);
   --lava-base: #d5e3ee;
   --lava-1: #b9d3e6;
@@ -3710,19 +3710,27 @@ textarea::placeholder {
 
   .detail-body[data-scrolls] {
     /* More to read below: the last line fades out. */
-    mask-image: linear-gradient(to top, transparent, #000 1.25rem);
+    mask-image: linear-gradient(to top, transparent, #000 1rem);
   }
 
-  /* With photos there's more than fits: the status comes before them, so it
-     always shows. */
-  .detail-body:has(> .detail-photos) {
+  /* The status comes right after the first line, so it always shows, however
+     long the description is and with photos. */
+  .detail-body {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
   }
 
-  .detail-body > .detail-photos {
-    order: 1;
+  .detail-body > * {
+    flex: none;
+  }
+
+  .detail-body > .detail-summary {
+    order: -2;
+  }
+
+  .detail-body > .detail-status {
+    order: -1;
+    margin: 0.5rem 0 0;
   }
 
   .detail-body:focus-visible {
