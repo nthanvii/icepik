@@ -479,7 +479,7 @@ function lampRows(color, mode) {
   const surface = color("var(--surface)");
   for (const [label, fg, rule, bg] of [
     ["--text: pause and play icon", "var(--text)", GRAPHIC, [surface]],
-    ["--surface, --control-line: pause button and its edge", ["var(--surface)", "var(--control-line)"], GRAPHIC, full],
+    ["--surface, --lamp-button-edge: pause button and its edge", ["var(--surface)", "var(--lamp-button-edge)"], GRAPHIC, full],
     ["--text: pause button focus ring", "var(--text)", GRAPHIC, full],
   ]) {
     rows.push({ surface: "Pause button", state: "lamp", label, rule, ...worstOf(color, fg, bg) });
