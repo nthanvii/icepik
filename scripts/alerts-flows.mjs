@@ -1049,7 +1049,10 @@ if (wants("teardown")) {
   );
   await demo.close();
 
-  // Deleting the account (an anonymous one, as the stand-in makes).
+  // Deleting the account (an anonymous one, as the stand-in makes). Clearing
+  // the device in the demo's tab brings the terms back in this one too: a reload
+  // before that would catch the tab halfway, with its history not in order.
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await agree(page);
   await savePlaces(page);
