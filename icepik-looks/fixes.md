@@ -34,6 +34,8 @@ Where: the same place, on the demo.
 
 ## 5. floating-bar (today's style, the one that was chosen)
 
+**All 29 numbers were approved on 22 December 2026.**
+
 The four looks were turned down on 22 December 2026, so lists 1 to 4 stay empty. This list has every text on any screen that doesn't fit, in English or in en-XA.
 
 **In English, nothing fails any more** at 390x844, 360x667 and 1280x800 (`fit.mjs --lang en`: 0 problems in 188 states). Everything below is en-XA. No words were changed to make them fit. 5.1 to 5.6 change the layout, 5.7 stays as it is, and the rest are listed after them.
@@ -56,7 +58,7 @@ Where: phone, 19 screens, such as home, map-only, alert.
 Where: phone, 5 screens, such as home, map-only, profile.
 
 - Fix: The button stops beside the locate button, and long words go onto a second line.
-- Status: **waiting**
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -66,8 +68,8 @@ Where: phone, 5 screens, such as home, map-only, profile.
 
 Where: phone, 15 screens, such as home, map-only, alert.
 
-- Fix: The box runs the whole width of the phone. English shows in full from 360 px. en-XA is twice as long and ends in "…"; only a short translation can solve that, so the note for translators should ask for one.
-- Status: **the wider box is approved, the "…" is waiting**
+- Fix: The box runs the whole width of the phone. English shows in full from 360 px. en-XA is twice as long and ends in "…"; only a short translation can solve that, so the note for translators asks for at most 30 letters.
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -78,7 +80,7 @@ Where: phone, 15 screens, such as home, map-only, alert.
 Where: phone, 1 screens, such as name.
 
 - Fix: The form runs the whole width, so English shows in full, also at 360 px, where it is cut off today. A longer hint is still cut off, because this box always has the cursor in it, and browsers don't show "…" then. Only a short translation can solve that.
-- Status: **waiting**
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -89,7 +91,7 @@ Where: phone, 1 screens, such as name.
 Where: phone, 7 screens, such as report-form, report-nearby, report-error.
 
 - Fix: A longer hint ends in "…" instead of being cut through a letter.
-- Status: **waiting**
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -100,7 +102,7 @@ Where: phone, 7 screens, such as report-form, report-nearby, report-error.
 Where: phone, 2 screens, such as login, login-error.
 
 - Fix: They share the line and wrap beside each other. In today's app they overlap.
-- Status: **waiting**
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -111,7 +113,7 @@ Where: phone, 2 screens, such as login, login-error.
 Where: desktop, 15 screens, such as home, map-only, alert.
 
 - Fix: No change: as in today's app, the word touches both edges of the bar when it is this long. Breaking it in the middle looked worse. If a real language needs it, the bar can be made a little wider.
-- Status: **waiting**
+- Status: **approved**
 
 | Today | Now |
 | --- | --- |
@@ -119,7 +121,7 @@ Where: desktop, 15 screens, such as home, map-only, alert.
 
 ### Texts that only take one more line
 
-These grow onto an extra line in en-XA, as the page is meant to. Nothing is cut off and nothing overlaps, so the extra line is the fix. Status of all of them: **waiting**. They do the same in today's app, except on the ten screens it can't open in en-XA.
+These grow onto an extra line in en-XA, as the page is meant to. Nothing is cut off and nothing overlaps, so the extra line is the fix. Status of all of them: **approved**. They do the same in today's app, except on the ten screens it can't open in en-XA.
 
 | Number | Text | Where | Now |
 | --- | --- | --- | --- |

@@ -205,7 +205,7 @@ The four looks were turned down on 22 December 2026. The branch `floating-bar` t
 - [x] fit.mjs --lang en-XA finds no problem on any screen that origin/main doesn't have, on phone and desktop. The only exceptions are texts on the list that wait for my approval.
   - Proof: desktop 47 problems, the same 47 as origin/main. Phone 96 against 138. origin/main scrolls sideways on 51 screens and can't open 10; this branch does neither, and nothing overlaps or spills out on phones. New on phones, all of them a second line or on screens origin/main can't open: 5.1, 5.2, 5.6 and the last list in fixes.md. Spanish and Indonesian aren't in the repo yet.
 - [x] The only existing texts you changed are the terms and those I approved, word for word. Every text that doesn't fit in English or en-XA, on any screen, is on the winner's list in fixes.md.
-  - Proof: changed: `policy.privacy.deviceKeeps`, `policy.privacy.deleteAccount`, `settings.setupIntro`, `settings.setupIntroDemo`, all approved on 22 December. New: 9 keys. fixes.md, list 5: 29 numbers with pictures, marked approved or waiting.
+  - Proof: changed: `policy.privacy.deviceKeeps`, `policy.privacy.deleteAccount`, `settings.setupIntro`, `settings.setupIntroDemo`, all approved on 22 December. New: 9 keys. fixes.md, list 5: 29 numbers with pictures, all approved on 22 December.
 - [x] With the processor slowed down 4 times, animations are as smooth as in today's app.
   - Proof: `tools/perf.mjs`, 3 runs of each, 6 actions: both draw a frame every 16.7 ms (60 a second). Frames later than 34 ms: 28 of 3035 (0.9%) here and 9 of 3141 (0.3%) on origin/main, so about one more late frame in every five actions.
 - [x] You've told me how much the download grew.
