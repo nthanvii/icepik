@@ -111,6 +111,9 @@
   --wash-soft: rgb(255 255 255 / 0.055);
   --card-hover: #3a3b40;
   --card-selected: #44464c;
+  /* Pressed: darker in both modes, so the words on it only get clearer (dark)
+     or stay above 4.5:1 (light). */
+  --card-press: #25262a;
   --card-edge: #5a5f69;
   --hairline: #4a4f57;
   --scroll-thumb: #5a5c63;
@@ -247,6 +250,7 @@
   --wash-soft: rgb(21 25 30 / 0.05);
   --card-hover: #e6eaef;
   --card-selected: #dbe1e8;
+  --card-press: #d3dae2;
   --card-edge: #7f8894;
   --hairline: #c5ccd4;
   --scroll-thumb: #9aa3ae;
@@ -4076,7 +4080,7 @@ textarea::placeholder {
   .rail-item {
     position: relative;
     gap: 0.1875rem;
-    padding: 0 0.25rem;
+    padding: 0 0.125rem;
     border-radius: calc(var(--bar) / 2 - var(--bar-pad));
     font-size: 0.8125rem;
     line-height: 1.1;
@@ -4143,7 +4147,6 @@ textarea::placeholder {
 
   @media (width < 385px) {
     .rail-item {
-      padding-inline: 0.125rem;
       font-size: 0.75rem;
     }
   }
@@ -7613,5 +7616,50 @@ textarea::placeholder {
   .cover-tool:disabled,
   .photo-nav-button[aria-disabled="true"] {
     border-color: GrayText;
+  }
+}
+
+/* Pressed. A colour as well as the small shrink in "Motion", which people who
+   ask for less motion don't get: everything answers a finger. */
+.secondary-button:active:not(:disabled, [aria-disabled="true"]),
+.panel-tabs button:active,
+.panel-tabs button[aria-pressed="false"]:active,
+.panel-settings:active,
+.map-control:active:not(:disabled) {
+  background: var(--card-press);
+}
+
+.panel-tabs button[aria-pressed="true"]:active {
+  background: var(--blue-press);
+}
+
+@media (width < 1280px) {
+  .report-list .report-row:active {
+    background: var(--card-press);
+  }
+}
+
+@media (width >= 1280px) {
+  .card .report-row:active,
+  .card .place-link:active {
+    background: var(--glass-pressed);
+  }
+
+  .card .report-row[aria-pressed="true"]:active {
+    background: var(--glass-hover);
+  }
+}
+
+.rail-item:active .rail-icon {
+  box-shadow: inset 0 0 0 4rem var(--wash);
+}
+
+@media (width < 768px) and (height >= 500px), (width < 480px) {
+  .rail-item:active {
+    background: var(--wash);
+  }
+
+  .rail-item:active .rail-icon {
+    box-shadow: none;
   }
 }
