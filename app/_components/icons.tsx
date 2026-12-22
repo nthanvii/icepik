@@ -43,7 +43,7 @@ export function SearchIcon() {
     <MorphIcon
       className="search-icon"
       weight={LINE}
-      reach={8.5}
+      reach={8.25}
       body="M10.5 2.25a8.25 8.25 0 1 1 0 16.5 8.25 8.25 0 0 1 0-16.5Z"
       details={<path d="M6.9 10.5a3.6 3.6 0 0 1 3.6-3.6" {...ink} />}
       extra={<path d="m16.7 16.7 4.3 4.3" {...ink} />}
@@ -105,7 +105,7 @@ export function LocateIcon() {
   return (
     <MorphIcon
       weight={LINE}
-      reach={8}
+      reach={7.75}
       body="M12 4.25a7.75 7.75 0 1 1 0 15.5 7.75 7.75 0 0 1 0-15.5Z"
       details={<circle cx="12" cy="12" r="2.6" fill="currentColor" />}
       extra={<path d="M12 1.75V5M12 19v3.25M1.75 12H5M19 12h3.25" {...ink} />}
@@ -250,7 +250,7 @@ export function PersonIcon() {
   return (
     <MorphIcon
       weight={LINE}
-      reach={5.5}
+      reach={5}
       body="M12 1.75a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM12 13.5c5 0 8.75 2.7 8.75 5.7 0 1.9-1.3 2.8-3.25 2.8h-11c-1.95 0-3.25-.9-3.25-2.8 0-3 3.75-5.7 8.75-5.7Z"
     />
   );
@@ -261,7 +261,7 @@ export function ThemeIcon() {
   return (
     <MorphIcon
       weight={LINE}
-      reach={10}
+      reach={9.75}
       body="M12 2.25a9.75 9.75 0 1 1 0 19.5 9.75 9.75 0 0 1 0-19.5Z"
       details={<path d="M12 5.75a6.25 6.25 0 0 1 0 12.5Z" fill="currentColor" />}
     />
@@ -345,7 +345,7 @@ export function InfoIcon() {
   return (
     <MorphIcon
       weight={LINE}
-      reach={10}
+      reach={9.75}
       body="M12 2.25a9.75 9.75 0 1 1 0 19.5 9.75 9.75 0 0 1 0-19.5Z"
       details={<path d="M12 11.5v5M12 7.5v.01" {...ink} strokeWidth={2.2} />}
     />

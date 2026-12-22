@@ -33,8 +33,9 @@ export function MorphIcon({
 }: Common & {
   /** The body's outer edge: one closed path, or several. */
   body: string;
-  /** How far the colour has to come from the edge: a little more than half the
-      body's width at its widest. */
+  /** How far the colour has to come from the edge: half the body's width at its
+      widest. A circle's radius and no more: a stroke that goes past the middle
+      of a circle leaves a small hole there. */
   reach?: number;
   /** Shapes inside the body, drawn with currentColor: lines at rest, gaps when
       filled. Keep them clear of the edge. */
