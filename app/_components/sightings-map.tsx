@@ -101,6 +101,8 @@ type Props = {
   placing: boolean;
   draft: Point | null;
   onPlace: (point: Point) => void;
+  // A tap on the map itself, not on a pin, while no spot is being chosen.
+  onTap?: () => void;
   searchResult: (Point & { label: string }) | null;
   myPosition: MyPosition | null;
   // A label over the blue dot, which pops when it's set: "This is your
@@ -127,6 +129,7 @@ export function SightingsMap({
   placing,
   draft,
   onPlace,
+  onTap,
   searchResult,
   myPosition,
   myPositionLabel = null,
@@ -158,9 +161,9 @@ export function SightingsMap({
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
   const { language } = useT();
   const centred = useRef<unknown>(null);
-  const latest = useRef({ onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn });
+  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, placing, onViewChange, visibleArea, openOn });
   useEffect(() => {
-    latest.current = { onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn };
+    latest.current = { onSelect, onSelectGroup, onPlace, onTap, placing, onViewChange, visibleArea, openOn };
   });
 
   useImperativeHandle(
@@ -591,7 +594,7 @@ export function SightingsMap({
       instance.on("click", (event) => {
         if (latest.current.placing) {
           latest.current.onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });
-        }
+        } else latest.current.onTap?.();
       });
 
       leaflet.current = L;

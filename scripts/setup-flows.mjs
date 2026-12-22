@@ -25,6 +25,7 @@
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
+//   - on phones, + and − come with a tap on the map and go again;
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
@@ -821,6 +822,28 @@ if (wants("phone")) {
       fits &&= await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     }
     check(`${size}: no sideways scrolling`, fits);
+
+    // + and − come with a tap on the map and go again, but never for the
+    // keyboard or a screen reader.
+    await page.goto(url);
+    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.evaluate(() => localStorage.setItem("icepik.setup", "done"));
+    await page.reload();
+    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForTimeout(1500);
+    const zoomShown = () => page.evaluate(() => getComputedStyle(document.querySelector(".map-control-group")).opacity === "1");
+    const buttons = page.getByRole("button", { name: /^Zoom (in|out)$/ });
+    check(`${size}: + and - are out of sight, but not for screen readers`, !(await zoomShown()) && (await buttons.count()) === 2);
+    const box = await page.locator(".map-control-group").boundingBox();
+    await page.touchscreen.tap(box.x + 20, box.y + 20);
+    await page.waitForTimeout(500);
+    check(`${size}: a tap on the map shows them, also where they are`, await zoomShown());
+    await page.waitForTimeout(5300);
+    check(`${size}: they go after five seconds`, !(await zoomShown()));
+    await page.locator(".map-control").first().focus();
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(400);
+    check(`${size}: the keyboard shows them too`, await zoomShown());
     await page.context().close();
   }
 }

@@ -208,6 +208,9 @@ const CITY_ZOOM = 13;
 // the blue dot, and how long the map shows it before the setup comes back.
 const LOCATION_PREVIEW_MS = 6000;
 
+// Phones: how long + and − stay after a tap on the map, or after their last use.
+const ZOOM_SHOWN_MS = 5000;
+
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
   return readLayout() === "phone";
@@ -848,6 +851,16 @@ export function MapApp() {
     focusInDialog.current = `[data-setup-pick="${name}"]`;
     pickPlace(name);
   }
+
+  // Phones: + and − after a tap on the map, and while they're in use.
+  const [zoomShown, setZoomShown] = useState(false);
+  const zoomTimer = useRef<number | undefined>(undefined);
+  function showZoom() {
+    setZoomShown(true);
+    window.clearTimeout(zoomTimer.current);
+    zoomTimer.current = window.setTimeout(() => setZoomShown(false), ZOOM_SHOWN_MS);
+  }
+  useEffect(() => () => window.clearTimeout(zoomTimer.current), []);
 
   // Close the alert card. If focus was in it, go back to the row or pin that
   // opened it, or else to the map.
@@ -2096,6 +2109,7 @@ export function MapApp() {
           placing={picking !== null || naming !== null}
           draft={draft}
           onPlace={place}
+          onTap={showZoom}
           searchResult={searchResult}
           myPosition={me.position}
           myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
@@ -2565,7 +2579,13 @@ export function MapApp() {
           >
             <LocateIcon />
           </button>
-          <div className="map-control-group">
+          {/* On phones + and − stay out of the way until they're needed: a tap on
+              the map shows them for a while (showZoom, globals.css). A pinch
+              does the same, but not everyone can make one (WCAG 2.5.1). */}
+          <div
+            className="map-control-group"
+            data-shown={zoomShown || picking !== null || undefined}
+            onPointerDown={showZoom}>
             <button
               type="button"
               className="map-control"
