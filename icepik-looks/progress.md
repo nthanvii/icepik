@@ -4,15 +4,13 @@ New session, or after a break or a summary: read [brief.md](brief.md) and this f
 
 ## What comes next
 
-Setup is done. Part 1 hasn't started: the owner starts it with /goal. Its first steps are:
+Part 1 runs. look/base is done. Next: home in the four looks, the comparison sheet, then the other six screens of each look.
 
-1. Fetch main, make look/base from the latest origin/main, and write that commit under "Commits".
-2. Read the few files the brief names in `<context>`.
-3. Write the four ideas, compare them, and send them to the owner in one short message.
+To make the worktrees again in a new session: `git worktree add .claude/worktrees/<name> look/<name>` for each branch (and `main-ref` detached at the commit below), `npm ci` in each that holds the app, then use `icepik-looks/tools/run-look.sh` (its first lines say how).
 
 ## Commits
 
-- "origin/main" in the part 1 checks: not set yet (the commit look/base starts from)
+- "origin/main" in the part 1 checks: b2420fdfce0a0aba8d2b011165f9de51a0617584 (the commit look/base starts from)
 - "origin/main" in the part 2 checks: not set yet (the commit merged into the winner)
 
 ## Branches and worktrees
@@ -21,15 +19,73 @@ Worktrees sit in `.claude/worktrees/`, which `.git/info/exclude` lists. A new cl
 
 | Branch | Worktree | State |
 | --- | --- | --- |
-| look/notes | .claude/worktrees/look-notes | pushed, orphan branch |
-| look/base | | not made yet |
-| look 1 to 4 | | not named or made yet |
+| look/notes | .claude/worktrees/look-notes | orphan branch: notes, tools, pictures |
+| look/base | .claude/worktrees/look-base | done and pushed: the theme choice, both modes as tokens, the checks |
+| look/meltwater | .claude/worktrees/meltwater | from look/base |
+| look/crosswalk | .claude/worktrees/crosswalk | from look/base |
+| look/foldout | .claude/worktrees/foldout | from look/base |
+| look/huddle | .claude/worktrees/huddle | from look/base |
+| (none) | .claude/worktrees/main-ref | the origin/main commit above, to compare with |
 
 AGENTS.md rule for commits: name no AI model, and add no Co-Authored-By or session lines.
 
 ## The four ideas
 
-Not written yet.
+Compared at the end of this section. The hexes are the starting point; the final ones are under "Each look".
+
+### 1. Meltwater (branch look/meltwater)
+
+- **Idea:** clear ice over the map: everything you touch floats as smooth wet glass, and moves like water.
+- **Typefaces:** Wix Madefor Display for headings and buttons, Wix Madefor Text for the rest. Both cover Vietnamese and Cyrillic.
+- **Dark:** page #12202a, card #1b2d39, text #f2f8fb, quiet text #a9bdc8, accent #7cc7ea (with dark ink on it), filled buttons #1f6d92. **Light:** page #ffffff, card #edf4f7, text #10222d, quiet text #4b616e, accent #0b6a94.
+- **Shapes:** long smooth capsules for what floats; big concentric corners (28, 20, 12 px) for cards. Hairline edges, lit from the top left.
+- **Navigation:** on a phone, one floating glass bar near the bottom edge with the three tabs, clear of the sides. Search is a glass capsule at the top with the profile button inside its left end, as in Google Maps. Map buttons are one glass column. On a desktop, a floating glass rail and a floating reports panel.
+- **Glass:** the most of the four: search, tab bar and map buttons. Everything with long text is solid.
+- **Signature detail:** the alert card pours out of the pin you tapped and runs back into it when it closes. The bright spot behind the chosen tab stretches like a drop as it moves.
+
+### 2. Crosswalk (branch look/crosswalk)
+
+- **Idea:** street signs, which everyone already reads in a hurry: flat plates, big plain words, nothing to work out.
+- **Typeface:** Overpass, drawn from the lettering on American road signs, in very heavy and regular weights. Covers Vietnamese and Cyrillic.
+- **Dark:** asphalt #17191a, plate #25292a, text #ffffff, quiet text #b6bdbb, sign green #1f7a5c for filled buttons, #86d3b3 for links. **Light:** concrete #e6e9e8, plate #ffffff, text #121615, quiet text #4a5452, sign green #0d5b43.
+- **Shapes:** rectangles with 6 px corners and a thin line set just inside the edge, like a metal sign. No capsules, no soft shadows: plates sit flat, with a hard edge.
+- **Navigation:** on a phone, everything is at the bottom, in reach of a thumb: a full-width solid sign with the search box on top and the three tabs under it as wide plates; the chosen tab is an inverted plate. The top of the map is free. On a desktop, a wide full-height column on the left with the logo, search, tabs as rows with words, and the list, as in Google Maps.
+- **Glass:** only the map buttons and the profile button: small frosted plates.
+- **Signature detail:** each report has a tiny crosswalk whose stripes wear away as it gets older, so you see at a glance how long it stays on the map. (Drawing only; the words with the time stay.)
+
+### 3. Foldout (branch look/foldout)
+
+- **Idea:** the paper trail map in your pocket: sheets that unfold, creases instead of borders, and index tabs cut into the edge.
+- **Typeface:** Alegreya Sans, a pen-drawn sans serif, in medium and extra bold, set a little larger. Covers Vietnamese and Cyrillic.
+- **Dark:** night paper #1d1a22, sheet #29252f, text #f6f2f8, quiet text #bdb3c4, overprint #e2a9d0 with dark ink. **Light:** cool grey paper #e9ebef, sheet #fbfcfd, text #231b2a, quiet text #5a5064, overprint #7a2f63: the purple that survey maps use for what changed since the last edition.
+- **Shapes:** square sheets with one cut corner; tabs like dividers in a folder; double crease lines (a light one beside a dark one) between parts instead of cards in cards.
+- **Navigation:** on a phone, a paper sheet always peeks up from the bottom with the newest nearby report on it, and the three tabs stick out of its top edge. Pull or tap it and it becomes the reports list. On a desktop, the sheet stands on the right side, full height, with the tabs down its left edge.
+- **Glass:** the search bar and the map buttons, like the clear plastic of a map case.
+- **Signature detail:** the alert card unfolds along its creases like a map, and folds up again when it closes. Contour lines are printed faintly on the sheets.
+
+### 4. Huddle (branch look/huddle)
+
+- **Idea:** big friendly keys you can press without looking, for cold hands and a quick glance.
+- **Typeface:** Nunito, round and sturdy, in 600 to 900. Covers Vietnamese and Cyrillic.
+- **Dark:** page #1b1c22, card #282a33, text #ffffff, quiet text #b7bac8, cobalt #3e5bf0 for filled keys, #a9b8ff for links. **Light:** page #ffffff, card #eff0f4, text #181a24, quiet text #555a6b, cobalt #2743d6.
+- **Shapes:** chunky rounded squares with a visible thickness along the bottom edge, which sink when pressed. Lists are plain rows without boxes, so the keys stand out.
+- **Navigation:** on a phone, a row of separate keys along the bottom, with a large Submit a report key in the middle, raised above its neighbours. On a desktop, the keys run along the top, with the search in the middle and the list in a panel on the right.
+- **Glass:** thick glass keys for the search and the map buttons.
+- **Signature detail:** your profile picture looks towards whatever you touch. The dark and light choice is a real wall switch.
+
+### Compared, without the colours
+
+| | Meltwater | Crosswalk | Foldout | Huddle |
+| --- | --- | --- | --- | --- |
+| Phone, bottom | floating bar, clear of the edges | full-width sign: search over tabs | peeking sheet with a report, tabs on its edge | separate keys, a big one in the middle |
+| Phone, top | capsule search | map only, small plates | square search in a clear case | thick search key |
+| Desktop | floating rail and panel | wide column on the left | sheet on the right | keys along the top, panel on the right |
+| Corners | big and concentric | 6 px, line inside the edge | square, one cut off | squarish with a thick bottom |
+| Depth | light and blur | none | creases | thickness |
+| Movement | flows | flips like a sign | folds | presses down |
+
+No two share a navigation, a corner or a way of moving, so none needed replacing.
+
 
 ## Each look: colours, typefaces and main decisions
 
@@ -37,7 +93,24 @@ Nothing yet.
 
 ## Code map
 
-One line for each file read: what it does and where the important parts are. Nothing yet.
+| File | What it does, and where |
+| --- | --- |
+| lib/theme-script.ts | the inline script (data-theme on `<html>` and the theme-color tag, before the page shows), THEME_COLOR per mode: each look sets it to its page colour |
+| lib/theme.ts | currentTheme(), onThemeChange(), useTheme(), useThemeSetup() |
+| lib/device-storage.ts | readThemeChoice, useThemeChoice, rememberThemeChoice; clearDeviceStorage forgets it |
+| app/_components/theme-choice.tsx | the three radios, used by the setup and Settings; `[data-theme-option]` |
+| app/_components/setup-screen.tsx | the setup: STEPS, sidebar, each step a component; ThemeStep comes first |
+| app/_components/settings-dialog.tsx | Settings' tabs; General > Display starts with `.theme-card` |
+| app/_components/map-app.tsx | the whole map screen (never open whole): rail and tabs, panel, report rows, alert card, search, notices |
+| app/_components/map-pins.ts | pins, my-location, saved places and their glyphs, as markup |
+| app/_components/sightings-map.tsx | Leaflet: raster or vector tiles by currentTheme(), swapped without flashing empty |
+| app/_components/icons.tsx | every icon component |
+| app/globals.css | never open whole. First `:root` = tokens and the dark values, `:root[data-theme="light"]` right after = the light ones; then base, rail, panel, rows, buttons, modal, map, tablet and phone blocks (`width < 1280px`, `width < 768px`), "Motion", lava lamp, setup, photo viewer |
+| app/layout.tsx | typefaces, the nonce for the theme script, viewport |
+| scripts/lib/app-states.mjs | how every check reaches each screen: STATES, STEPS, openSetup(page, steps) |
+| scripts/glass-contrast.mjs | contrast by calculation from the tokens, in both modes; add each look's glass surfaces to SURFACES |
+| scripts/lib/seen-behind.mjs | reads the pixels behind texts and icons (glass, gradients and pseudo-elements count), used by a11y-audit.mjs |
+| scripts/setup-flows.mjs | the setup from start to finish; `--only theme` is the theme choice, map included |
 
 ## Part 1 checklist
 

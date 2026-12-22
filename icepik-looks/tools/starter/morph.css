@@ -1,0 +1,100 @@
+/* How the icons move (morph.tsx). One switch, --icon-on, turns an icon from
+   outline to filled: a control sets it, and every icon in it follows. */
+
+@property --icon-on {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --icon-time: 0.32s;
+  --icon-ease: cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+
+.morph-black {
+  color: #000;
+}
+
+.morph-grow {
+  stroke-width: calc(var(--rest) + (var(--reach) - var(--rest)) * var(--icon-on));
+}
+
+.morph-solid {
+  opacity: var(--icon-on);
+}
+
+.line-draw {
+  stroke-dasharray: 1.05 1.15;
+  stroke-dashoffset: calc(2.2 * var(--icon-on));
+}
+
+.line-strong {
+  opacity: 0;
+}
+
+/* On: chosen or selected … */
+:is(
+  [aria-current]:not([aria-current="false"]),
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  [aria-checked="true"],
+  [data-icon-on]
+),
+label:has(input:is([type="radio"], [type="checkbox"]):checked) {
+  --icon-on: 1;
+}
+
+/* … pressed, and until a quick tap has filled the icon (lib/icon-tap.ts) … */
+:is(button, a, label, summary, [role="button"]):is(:active, [data-tapped]):not(:disabled, [aria-disabled="true"]) {
+  --icon-on: 1;
+}
+
+/* … or pointed at with a mouse. */
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a, label, summary, [role="button"]):hover:not(:disabled, [aria-disabled="true"]) {
+    --icon-on: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .morph-grow {
+    transition: stroke-width var(--icon-time) var(--icon-ease);
+  }
+
+  .line-draw {
+    transition: stroke-dashoffset var(--icon-time) var(--icon-ease);
+  }
+
+  /* The solid fill comes once the colour has arrived, and goes at once. */
+  .morph-solid {
+    transition: opacity 0s calc(var(--icon-time) * var(--icon-on));
+  }
+}
+
+/* Reduced motion: the filled icon fades in over the outline, in place.
+   Nothing grows, moves or turns. */
+@media (prefers-reduced-motion: reduce) {
+  .morph-grow {
+    stroke-width: var(--rest);
+  }
+
+  .morph-solid {
+    transition: opacity 0.4s linear;
+  }
+
+  .morph-lines {
+    opacity: calc(1 - var(--icon-on));
+    transition: opacity 0.4s linear;
+  }
+
+  .line-draw {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+
+  .line-strong {
+    opacity: var(--icon-on);
+    transition: opacity 0.4s linear;
+  }
+}
