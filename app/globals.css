@@ -7673,6 +7673,10 @@ input:placeholder-shown {
   .card .report-row[aria-pressed="true"]:active {
     background: var(--wash);
   }
+
+  :root[data-theme="light"] .card .report-row[aria-pressed="true"]:active {
+    background: var(--card-press);
+  }
 }
 
 .rail-item:active .rail-icon {
