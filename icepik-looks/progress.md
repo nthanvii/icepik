@@ -111,13 +111,17 @@ Nothing yet.
 | scripts/glass-contrast.mjs | contrast by calculation from the tokens, in both modes; add each look's glass surfaces to SURFACES |
 | scripts/lib/seen-behind.mjs | reads the pixels behind texts and icons (glass, gradients and pseudo-elements count), used by a11y-audit.mjs |
 | scripts/setup-flows.mjs | the setup from start to finish; `--only theme` is the theme choice, map included |
+| tools/status-strip.mjs, try-wording.mjs, compare-texts.mjs (look/notes) | the dark strip behind the iPhone clock; a suggested wording measured without putting it in the app; all texts of a look against main's |
 
 ## Part 1 checklist
 
 Tick a box only when the work is done, and write the proof beside it: the command and what it printed, or the file and what you saw in it. Items marked "each look" get one box per look.
-- [ ] The four ideas are written, compared and sent to me.
-- [ ] look/base: the theme choice works in the setup and in Settings, the map follows it both as vectors and as plain pictures, a saved choice loads without a flash, and "Clear this device" removes it. setup-flows.mjs passes with the new step. The four things that are easy to miss are done, and list 0 suggests new wordings for settings.setupIntro and settings.setupIntroDemo.
-- [ ] look/base: messages/en.json has only new keys compared with origin/main, plus the changed terms. Every new key has a note, and npm run i18n:check passes. If it fails only because a translation is missing or out of date, list those keys for the translators.
+- [x] The four ideas are written, compared and sent to me.
+  - Proof: "The four ideas" above, with the comparison table; sent in the chat on 22 December.
+- [x] look/base: the theme choice works in the setup and in Settings, the map follows it both as vectors and as plain pictures, a saved choice loads without a flash, and "Clear this device" removes it. setup-flows.mjs passes with the new step. The four things that are easy to miss are done, and list 0 suggests new wordings for settings.setupIntro and settings.setupIntroDemo.
+  - Proof: `setup-flows.mjs`: 93 of 93 passed, with the new first step (its `theme` part covers the setup, Settings, the map as vectors and as plain pictures, a saved choice before the first paint, a change of the device's setting while the app is open, and "Clear this device"); after the change that lets a calm fade pass, `--only motion,settings`: 7 of 7. `recovery-flows.mjs` 46 of 46, `photo-flows.mjs` 90 of 90, `alerts-flows.mjs` 128 of 128. Easy to miss: 1. both kinds of map follow the app; 2. `tools/status-strip.mjs`: behind the iPhone's clock white has at least 16.8:1 on all seven screens in light mode (iPhone safe area emulated, not tested on a real iPhone); 3. the browser bar gets both its tag and the page's background; 4. the CAPTCHA gets the app's mode, not tested, because the test build never shows it. List 0 is in fixes.md.
+- [x] look/base: messages/en.json has only new keys compared with origin/main, plus the changed terms. Every new key has a note, and npm run i18n:check passes. If it fails only because a translation is missing or out of date, list those keys for the translators.
+  - Proof: compared with b2420fd: 0 keys gone, 9 new (`theme.label`, `theme.hint`, `theme.device`, `theme.deviceHint`, `theme.light`, `theme.dark`, `setup.stepTheme`, `setup.themeHeading`, `setup.doneTheme`), each with a note, and 2 changed, both in the terms (`policy.privacy.deviceKeeps`, `policy.privacy.deleteAccount`). `npm run i18n:check`: "0 problems in 1993 checks".
 - [ ] The sheet of the four home screens is pushed and I have its link.
 - Each look: the seven screens work in dark and light mode. Proof: one line per screen.
   - [ ] Look 1

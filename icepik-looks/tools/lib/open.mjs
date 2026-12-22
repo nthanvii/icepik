@@ -81,7 +81,7 @@ export async function openContext(browser, { size = "phone", theme = "dark", sca
   return context;
 }
 
-export async function openMap(context) {
+export async function openMap(context, path = "/") {
   const page = await context.newPage();
   await page.route("**/api/search**", (route) =>
     route.fulfill({
@@ -94,7 +94,7 @@ export async function openMap(context) {
   );
   await page.route("**/api/reverse**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }));
   page.on("pageerror", (error) => console.error(`  page error: ${String(error.message).split("\n")[0]}`));
-  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  await page.goto(new URL(path, app.url).href, { waitUntil: "domcontentloaded" });
   await ready(page);
   return page;
 }
