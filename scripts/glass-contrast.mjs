@@ -32,7 +32,7 @@
 //     --lava-base and the four blob colours (on phones each blob is first
 //     mixed with --lava-base by --lava-strength-phone);
 //   - the top of the account views' fade: white and black (the map) through
-//     the brightness() at the end of --lava-backdrop, under the most
+//     the brightness() at the end of the filter behind the lamp, under the most
 //     see-through stop of --lava-fade.
 // --glass-tint-lamp goes over that; the blur is not counted.
 //
@@ -69,15 +69,12 @@ const NEEDED = [
   "--glass-ink",
   "--glass-tint",
   "--glass-glow",
-  "--glass-blur",
-  "--glass-filter",
   "--glass-line",
   "--glass-shine",
   "--glass-shadow",
   "--glass-hover",
   "--glass-pressed",
   "--overlay-tint",
-  "--overlay-filter",
   "--control-line",
   "--card",
   "--blue-strong",
@@ -112,10 +109,19 @@ function rootTokens(source, selector) {
   return tokens;
 }
 
-const DARK = rootTokens(css, /(^|\n):root\s*\{/);
+// The filter behind the account views' lamp. It isn't a token: some Safari
+// versions draw no blur that comes from one (globals.css).
+function lavaBackdrop(selector) {
+  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
+  const filter = rule?.match(/[^-]backdrop-filter:\s*([^;]+);/)?.[1];
+  if (!filter) throw new Error(`No blur behind the lamp for "${selector}" in app/globals.css`);
+  return { "--lava-backdrop": filter };
+}
+
+const DARK = { ...rootTokens(css, /(^|\n):root\s*\{/), ...lavaBackdrop("") };
 const MODES = {
   dark: DARK,
-  light: { ...DARK, ...rootTokens(css, /(^|\n):root\[data-theme="light"\]\s*\{/) },
+  light: { ...DARK, ...rootTokens(css, /(^|\n):root\[data-theme="light"\]\s*\{/), ...lavaBackdrop(':where(:root[data-theme="light"]) ') },
 };
 // The mode being checked: check() sets it.
 let tokens = DARK;
@@ -432,7 +438,7 @@ function lampBackdrops(color) {
   // lighten the map again.
   const filters = split(color.raw("--lava-backdrop"), " ");
   const last = inner(filters.at(-1), "brightness");
-  if (last === null) throw new Error("--lava-backdrop must end with brightness()");
+  if (last === null) throw new Error("The filter behind the lamp must end with brightness()");
   const k = Math.min(1, last.endsWith("%") ? parseFloat(last) / 100 : parseFloat(last));
   const maps = [{ r: k, g: k, b: k, a: 1 }, NAMED.black];
   const fade = inner(color.raw("--lava-fade"), "linear-gradient");
