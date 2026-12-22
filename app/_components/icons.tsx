@@ -300,6 +300,8 @@ export function StatusIcon({ status }: { status: Status }) {
   }
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
+      {/* A dark edge in light mode, where the yellow is too faint (globals.css). */}
+      <path className="status-edge" d="M12 4 21 19.5H3Z" fill="none" strokeWidth="4.5" strokeLinejoin="round" />
       <path d="M12 4 21 19.5H3Z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <path d="M12 9.5v4.5" stroke="#1d1f26" strokeWidth="2.2" strokeLinecap="round" />
       <circle cx="12" cy="16.8" r="1.2" fill="#1d1f26" />
@@ -319,6 +321,16 @@ export function PersonIcon() {
         strokeWidth="1.8"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+// The setup's first step: half light, half dark.
+export function ThemeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.75" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M12 3.25a8.75 8.75 0 0 1 0 17.5Z" fill="currentColor" />
     </svg>
   );
 }

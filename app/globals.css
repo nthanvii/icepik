@@ -54,10 +54,11 @@
   --glass-hover: color-mix(in srgb, black 18%, transparent);
   --glass-pressed: color-mix(in srgb, black 32%, transparent);
   /* Overlay glass: the layer behind dialogs. No text sits on it, and the
-     dialog on it is opaque, so it has no contrast role. Over the light map
-     it is nearly opaque, so it looks as dark as it does over the dark map
-     (0.6, set in the Glass section): a hint of what is behind, no more. */
-  --overlay-tint: rgb(5 7 10 / 0.92);
+     dialog on it is opaque, so it has no contrast role: a hint of what is
+     behind, no more. */
+  --overlay-tint: rgb(5 7 10 / 0.6);
+  /* Where the device asks for less transparency. */
+  --overlay-solid: rgb(5 7 10 / 0.92);
   --overlay-filter: blur(0.75rem) saturate(1.3);
   /* Edge of text boxes and choice cards: 4.56:1 on --surface, 3.6:1 on
      card glass, 3.68:1 where the search field sits on a white map. */
@@ -99,6 +100,87 @@
      (--control-line); account dialog text 4.93:1, edges 3.26:1, focus ring
      3.62:1; phone card text 5.11:1, edges 3.38:1 (over the fade's top). */
   --glass-tint-lamp: color-mix(in srgb, var(--surface) 70%, transparent);
+  /* More text tones: --soft is nearly --text, --note is for longer notes,
+     --quiet for the quietest lines. */
+  --soft: #d6dbe7;
+  --note: #c6c8ce;
+  --quiet: #b5b8bf;
+  /* On coloured buttons: white on red and blue, dark on green and yellow. */
+  --on-fill: #ffffff;
+  --on-bright: #1d1f26;
+  --red-press: #c90e18;
+  --danger-press: #b82626;
+  --blue-press: #255a82;
+  /* Hovered and pressed rows and buttons. */
+  --wash: rgb(255 255 255 / 0.08);
+  --wash-soft: rgb(255 255 255 / 0.055);
+  --card-hover: #3a3b40;
+  --card-selected: #44464c;
+  --card-edge: #5a5f69;
+  --hairline: #4a4f57;
+  --scroll-thumb: #5a5c63;
+  --knob-off: #c6c8ce;
+  --knob-on: #ffffff;
+  /* Blue chips, links and the open tab. */
+  --blue-ink: #8ec3ee;
+  --blue-wash: rgb(79 147 200 / 0.2);
+  --blue-wash-soft: rgb(79 147 200 / 0.12);
+  --chip: #243548;
+  --chip-ink: #7fb6ee;
+  --tab-on: #39587b;
+  --tab-on-ink: #7caee6;
+  /* The three statuses: the word, the icon and the chip behind the icon. In
+     light mode the words are dark and only the icon and chip carry colour. */
+  --verified-word: #ff6b70;
+  --verified-word-row: #ff8085;
+  --verified-word-selected: #ff9a9e;
+  --verified-icon: var(--red);
+  --verified-icon-strong: #ff5f65;
+  --verified-dot: #ff6b70;
+  --verified-wash: rgb(255 29 37 / 0.16);
+  --unverified-word: var(--yellow);
+  --unverified-icon: var(--yellow);
+  /* Round the yellow icon and dot, where the yellow is too faint. */
+  --unverified-edge: transparent;
+  --unverified-wash: rgb(255 200 0 / 0.16);
+  --disputed-word: #b5b8bf;
+  --disputed-icon: #b5b8bf;
+  --disputed-edge: #8d9099;
+  --disputed-wash: rgb(141 144 153 / 0.18);
+  /* Warnings and errors. */
+  --warn-ink: #ffe08a;
+  --warn-icon: var(--yellow);
+  --warn-wash: rgb(255 200 0 / 0.1);
+  --error-ink: #ffb4b4;
+  --error-wash: rgb(244 59 59 / 0.15);
+  /* Messages, the consent card without the lamp, and the photo viewer, which
+     is dark in both modes, so photos are judged on the same ground. */
+  --notice: #f2f3f5;
+  --notice-ink: #1d1f26;
+  --notice-wash: rgb(0 0 0 / 0.08);
+  --consent-solid: #262830;
+  --photo-mat: #111416;
+  --shadow: #000000;
+  /* Behind the iPhone's white clock in the installed app, light mode only. */
+  --status-bar: #1a1e22;
+  /* On the map. Pins keep their colours in both modes; what changes is what
+     has to stand out from the map behind it. */
+  --map-ground: #1a1a1a;
+  --pin-edge: #ffffff;
+  --pin-dark: #1a1e22;
+  --pin-disputed: #646872;
+  --pin-yellow-edge: #8a6a00;
+  --my-dot: #1a73e8;
+  --ring-outer: #ffffff;
+  --ring-gap: #1d1f26;
+  --searched: #f2f3f5;
+  --searched-ink: #1d1f26;
+  --searched-edge: #1d1f26;
+  --control-hover: #262b31;
+  --map-control-shadow: 0 0 0 0.0625rem rgb(255 255 255 / 0.25), 0 0.25rem 0.75rem rgb(0 0 0 / 0.5);
+  --credit: rgb(29 31 38 / 0.85);
+  --credit-ink: #c6c8ce;
+  --credit-link: #8ec3ee;
   --rail-width: 7.375rem;
   --panel-width: min(26.75rem, calc(100vw - var(--rail-width) - 26rem));
   --font-sans: var(--font-outfit), "Glacial Indifference", Arial, sans-serif;
@@ -109,9 +191,106 @@
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   --motion-fast: 0.15s;
   --motion-medium: 0.25s;
-  /* The app is dark: native scrollbars, checkboxes, number arrows and the
-     first paint follow (layout.tsx sets the same for the page). */
+  /* Native scrollbars, checkboxes and the first paint follow the mode. */
   color-scheme: dark;
+}
+
+/* Light mode. lib/theme.ts puts data-theme on <html> before the page first
+   shows: the choice from the setup or Settings, or else the device's. Every
+   colour the two modes don't share is set here and above, nowhere else. */
+:root[data-theme="light"] {
+  --surface: #ffffff;
+  --rail: #f1f4f7;
+  --card: #f0f3f6;
+  --line: #d9dee4;
+  --field: #f5f7f9;
+  --field-line: #c5ccd4;
+  --text: #15191e;
+  --muted: #545c67;
+  --subtle: #545c67;
+  --link: #1763ad;
+  --red: #cc0c17;
+  --blue: #2f6f9f;
+  --glass-ink: #ffffff;
+  --glass-tint: color-mix(in srgb, var(--glass-ink) 90%, transparent);
+  --glass-glow: linear-gradient(to bottom, transparent, transparent 5rem);
+  --glass-filter: blur(var(--glass-blur)) saturate(1.6);
+  --glass-line: rgb(21 25 30 / 0.12);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 0.625rem 1.875rem rgb(21 25 30 / 0.18);
+  --glass-hover: rgb(21 25 30 / 0.05);
+  --glass-pressed: rgb(21 25 30 / 0.09);
+  --overlay-tint: rgb(21 25 30 / 0.4);
+  --overlay-solid: rgb(200 206 213 / 0.96);
+  --control-line: color-mix(in srgb, var(--text) 64%, var(--surface));
+  --lava-base: #d5e3ee;
+  --lava-1: #b9d3e6;
+  --lava-2: #b4d0e4;
+  --lava-3: #c3daea;
+  --lava-4: #e4eef6;
+  --lava-fade: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--lava-base) 62%, transparent) 0,
+    color-mix(in srgb, var(--lava-base) 80%, transparent) 14%,
+    color-mix(in srgb, var(--lava-base) 92%, transparent) 22%,
+    var(--lava-base) 30%
+  );
+  --lava-backdrop: blur(0.75rem) saturate(1.2) brightness(1.1);
+  --glass-tint-lamp: color-mix(in srgb, var(--surface) 82%, transparent);
+  --soft: #2b323b;
+  --note: #424a55;
+  --quiet: #545c67;
+  --wash: rgb(21 25 30 / 0.07);
+  --wash-soft: rgb(21 25 30 / 0.05);
+  --card-hover: #e6eaef;
+  --card-selected: #dbe1e8;
+  --card-edge: #7f8894;
+  --hairline: #c5ccd4;
+  --scroll-thumb: #9aa3ae;
+  --knob-off: #545c67;
+  --knob-on: #ffffff;
+  --blue-ink: #1b5c93;
+  --blue-wash: rgb(47 111 159 / 0.14);
+  --blue-wash-soft: rgb(47 111 159 / 0.09);
+  --chip: #dbe8f3;
+  --chip-ink: #1b5c93;
+  --tab-on: #d3e3f1;
+  --tab-on-ink: #1b5c93;
+  --verified-word: #15191e;
+  --verified-word-row: #15191e;
+  --verified-word-selected: #15191e;
+  --verified-icon-strong: #cc0c17;
+  --verified-dot: #cc0c17;
+  --verified-wash: rgb(217 15 26 / 0.1);
+  --unverified-word: #15191e;
+  --unverified-edge: #6b5200;
+  --unverified-wash: rgb(255 200 0 / 0.28);
+  --disputed-word: #15191e;
+  --disputed-icon: #5b626d;
+  --disputed-edge: #6f7884;
+  --disputed-wash: rgb(91 98 109 / 0.14);
+  --warn-ink: #15191e;
+  --warn-icon: #6b5200;
+  --warn-wash: rgb(255 200 0 / 0.22);
+  --error-ink: #9c0d14;
+  --error-wash: rgb(217 15 26 / 0.09);
+  --notice: #15191e;
+  --notice-ink: #ffffff;
+  --notice-wash: rgb(255 255 255 / 0.16);
+  --consent-solid: #ffffff;
+  --shadow: #15191e;
+  --map-ground: #fafaf8;
+  --ring-outer: #1d1f26;
+  --ring-gap: #ffffff;
+  --searched: #1a1e22;
+  --searched-ink: #ffffff;
+  --searched-edge: #ffffff;
+  --control-hover: #f0f3f6;
+  --map-control-shadow: 0 0 0 0.0625rem rgb(21 25 30 / 0.12), 0 0.25rem 0.75rem rgb(21 25 30 / 0.25);
+  --credit: rgb(255 255 255 / 0.88);
+  --credit-ink: #333333;
+  --credit-link: #00567a;
+  color-scheme: light;
 }
 
 html,
@@ -270,7 +449,7 @@ summary {
   align-items: center;
   gap: 0.375rem;
   width: 100%;
-  color: #d6dbe7;
+  color: var(--soft);
   font-size: 0.9375rem;
   line-height: 1.25;
   text-align: center;
@@ -295,17 +474,17 @@ summary {
 }
 
 .rail-item:hover .rail-icon {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--wash);
 }
 
 .rail-item[aria-expanded="true"] {
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 
 .rail-item[aria-expanded="true"] .rail-icon {
-  background: #39587b;
-  color: #7caee6;
+  background: var(--tab-on);
+  color: var(--tab-on-ink);
 }
 
 .rail-item[aria-expanded="true"] .rail-icon svg {
@@ -338,7 +517,7 @@ summary {
 .card,
 .search {
   background: var(--surface);
-  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.25);
+  box-shadow: 0 0.25rem 1rem color-mix(in srgb, var(--shadow) 25%, transparent);
 }
 
 /* The top of the first card. It stays on screen when the cards are hidden. */
@@ -411,7 +590,7 @@ textarea::placeholder {
 
 .search-submit,
 .search-save {
-  color: #c4cad6;
+  color: var(--note);
 }
 
 .search-save svg {
@@ -432,7 +611,7 @@ textarea::placeholder {
   padding: 0.375rem;
   border-radius: 0.875rem;
   background: var(--field);
-  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.45);
+  box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--shadow) 45%, transparent);
 }
 
 .search-results button,
@@ -469,7 +648,7 @@ textarea::placeholder {
   /* Keyboard focus scrolled into view keeps its ring clear of the edges. */
   scroll-padding-block: 0.75rem;
   scrollbar-width: thin;
-  scrollbar-color: #5a5c63 transparent;
+  scrollbar-color: var(--scroll-thumb) transparent;
   transition:
     transform 0.25s ease,
     opacity 0.2s ease,
@@ -551,9 +730,9 @@ textarea::placeholder {
   width: 4.5rem;
   height: 4.5rem;
   margin-bottom: 0.625rem;
-  border: 0.0625rem dashed #4a515c;
+  border: 0.0625rem dashed var(--hairline);
   border-radius: 1.25rem;
-  color: #c4d1e5;
+  color: var(--soft);
 }
 
 .list-empty-icon svg {
@@ -614,12 +793,12 @@ textarea::placeholder {
 
 .report-row:hover,
 .place-link:hover {
-  background: rgb(255 255 255 / 0.05);
+  background: var(--wash-soft);
 }
 
 .report-row[aria-pressed="true"] {
-  background: rgb(255 255 255 / 0.08);
-  box-shadow: inset 0.1875rem 0 0 #fff;
+  background: var(--wash);
+  box-shadow: inset 0.1875rem 0 0 var(--text);
 }
 
 /* Rounded squares, like every icon chip in the app (Settings' sections,
@@ -656,7 +835,7 @@ textarea::placeholder {
 }
 
 .row-title {
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.875rem;
 }
 
@@ -689,8 +868,8 @@ textarea::placeholder {
   width: 5.875rem;
   height: 5.875rem;
   border-radius: 0.75rem;
-  background: #243548;
-  color: #7fb6ee;
+  background: var(--chip);
+  color: var(--chip-ink);
 }
 
 .rights-card-icon svg {
@@ -707,7 +886,7 @@ textarea::placeholder {
 .rights-card p {
   max-width: 13rem;
   margin: 0.25rem 0 0.5rem;
-  color: #b4bac7;
+  color: var(--note);
   font-size: 1.0625rem;
   line-height: 1.4;
 }
@@ -724,12 +903,12 @@ textarea::placeholder {
   flex-direction: column;
   align-items: center;
   gap: 0.125rem;
-  color: #d3d7e6;
+  color: var(--soft);
   font-size: 1.0625rem;
 }
 
 .area-stats li + li {
-  border-left: 0.0625rem solid #4a4f57;
+  border-left: 0.0625rem solid var(--hairline);
 }
 
 .area-stats strong {
@@ -747,6 +926,26 @@ textarea::placeholder {
   background: currentColor;
 }
 
+/* The dots show the status colour, also in light mode, where the status words
+   are dark. The yellow one then gets a dark edge. */
+.stat-dot.status-text-verified {
+  color: var(--verified-dot);
+}
+
+.stat-dot.status-text-unverified {
+  box-shadow: 0 0 0 0.09375rem var(--unverified-edge);
+  color: var(--unverified-icon);
+}
+
+.stat-dot.status-text-disputed {
+  color: var(--disputed-icon);
+}
+
+/* The same edge round the yellow triangle (StatusIcon). */
+.status-edge {
+  stroke: var(--unverified-edge);
+}
+
 /* Panel hidden: the user closed it, or (on phones) hasn't opened it yet. */
 .app[data-panel="closed"] .panel-cards {
   transform: translateX(calc(-100% - 2rem));
@@ -761,7 +960,7 @@ textarea::placeholder {
 .map-shell {
   position: relative;
   min-width: 0;
-  background: #fafaf8;
+  background: var(--map-ground);
 }
 
 .map {
@@ -771,7 +970,7 @@ textarea::placeholder {
 
 .leaflet-container {
   font-family: var(--font-sans);
-  background: #fafaf8;
+  background: var(--map-ground);
 }
 
 /* Find me and zoom, above the report button. */
@@ -789,7 +988,7 @@ textarea::placeholder {
   display: grid;
   overflow: hidden;
   border-radius: 0.625rem;
-  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.25);
+  box-shadow: 0 0.25rem 0.75rem color-mix(in srgb, var(--shadow) 25%, transparent);
 }
 
 .map-control {
@@ -798,14 +997,14 @@ textarea::placeholder {
   width: 2.875rem;
   height: 2.75rem;
   background: var(--surface);
-  color: #fff;
+  color: var(--text);
   transition: background 0.15s;
 }
 
 .map-controls > .map-control {
   height: 2.875rem;
   border-radius: 0.625rem;
-  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.25);
+  box-shadow: 0 0.25rem 0.75rem color-mix(in srgb, var(--shadow) 25%, transparent);
 }
 
 .map-control + .map-control {
@@ -813,7 +1012,7 @@ textarea::placeholder {
 }
 
 .map-control:hover {
-  background: #262b31;
+  background: var(--control-hover);
 }
 
 .map-control:disabled {
@@ -853,11 +1052,11 @@ textarea::placeholder {
   place-items: center;
   width: 1.75rem;
   height: 1.75rem;
-  border: 0.1875rem solid #fff;
+  border: 0.1875rem solid var(--pin-edge);
   border-radius: 0.375rem;
-  background: var(--surface);
-  color: #fff;
-  box-shadow: 0 0.1875rem 0.5rem rgb(0 0 0 / 0.3);
+  background: var(--pin-dark);
+  color: var(--pin-edge);
+  box-shadow: 0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
   /* A diamond, unlike the square map buttons. */
   transform: rotate(45deg);
 }
@@ -885,12 +1084,12 @@ textarea::placeholder {
   left: -0.6875rem;
   width: 1.375rem;
   height: 1.375rem;
-  border: 0.25rem solid #fff;
+  border: 0.25rem solid var(--pin-edge);
   border-radius: 50%;
-  background: #1a73e8;
+  background: var(--my-dot);
   box-shadow:
-    0 0 0 0.3125rem rgb(26 115 232 / 0.25),
-    0 0.125rem 0.375rem rgb(0 0 0 / 0.4);
+    0 0 0 0.3125rem color-mix(in srgb, var(--my-dot) 25%, transparent),
+    0 0.125rem 0.375rem color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 
 .pin-icon {
@@ -906,7 +1105,7 @@ textarea::placeholder {
   width: 2.75rem;
   height: 4.3125rem;
   transform-origin: 50% 100%;
-  filter: drop-shadow(0 0.1875rem 0.1875rem rgb(0 0 0 / 0.25));
+  filter: drop-shadow(0 0.1875rem 0.1875rem color-mix(in srgb, var(--shadow) 25%, transparent));
   transition: transform 0.15s;
 }
 
@@ -942,7 +1141,7 @@ textarea::placeholder {
   overflow-y: auto;
   border-radius: 2.25rem;
   background: var(--surface);
-  box-shadow: 0 1.125rem 2.75rem rgb(0 0 0 / 0.3);
+  box-shadow: 0 1.125rem 2.75rem color-mix(in srgb, var(--shadow) 30%, transparent);
 }
 
 .detail-head {
@@ -979,7 +1178,7 @@ textarea::placeholder {
 }
 
 .icon-button:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--wash);
 }
 
 .icon-button svg {
@@ -1011,10 +1210,10 @@ textarea::placeholder {
   border-radius: 62.4375rem;
   /* White text needs 4.5:1: #f0313d gave 4.0:1, --red-strong gives 4.8:1. */
   background: var(--red-strong);
-  color: #fff;
+  color: var(--on-fill);
   font-size: 1.3125rem;
   font-weight: 600;
-  box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.25);
+  box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--shadow) 25%, transparent);
   transition:
     transform 0.1s,
     background 0.15s;
@@ -1026,7 +1225,7 @@ textarea::placeholder {
 }
 
 .report-button:hover {
-  background: #c90e18;
+  background: var(--red-press);
   transform: translateY(-0.0625rem);
 }
 
@@ -1041,7 +1240,7 @@ textarea::placeholder {
   display: grid;
   place-items: center;
   padding: 1.25rem;
-  background: rgb(5 7 10 / 0.7);
+  background: var(--overlay-tint);
   backdrop-filter: blur(0.375rem);
 }
 
@@ -1056,7 +1255,7 @@ textarea::placeholder {
   padding: 1.5rem 1.75rem 1.75rem;
   border-radius: 2rem;
   background: var(--surface);
-  box-shadow: 0 1.875rem 5rem rgb(0 0 0 / 0.4);
+  box-shadow: 0 1.875rem 5rem color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 
 .modal-head {
@@ -1073,7 +1272,7 @@ textarea::placeholder {
 }
 
 .modal p {
-  color: #b5b8bf;
+  color: var(--quiet);
   line-height: 1.55;
 }
 
@@ -1106,13 +1305,13 @@ textarea::placeholder {
   gap: 0.875rem;
   padding: 1rem;
   border-radius: 1rem;
-  background: rgb(255 200 0 / 0.1);
-  color: #ffe08a;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
 }
 
 .rights-warning .icon-chip {
-  background: rgb(255 200 0 / 0.16);
-  color: var(--yellow);
+  background: var(--unverified-wash);
+  color: var(--warn-icon);
 }
 
 .rights-warning h4 {
@@ -1123,7 +1322,7 @@ textarea::placeholder {
 
 .modal .rights-warning p {
   margin-top: 0.25rem;
-  color: #ffe08a;
+  color: var(--warn-ink);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -1183,7 +1382,7 @@ textarea::placeholder {
 
 .modal .resource-summary {
   margin-top: 0.625rem;
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -1213,8 +1412,8 @@ textarea::placeholder {
 .modal .resource-caution {
   padding: 0.625rem 0.75rem;
   border-radius: 0.75rem;
-  background: rgb(255 200 0 / 0.1);
-  color: #ffe08a;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
 }
 
 .resource-caution strong {
@@ -1258,7 +1457,7 @@ textarea::placeholder {
   display: grid;
   gap: 0.375rem;
   padding-left: 1.25rem;
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.9375rem;
   line-height: 1.5;
   list-style: disc;
@@ -1266,7 +1465,7 @@ textarea::placeholder {
 
 .modal .resource-more p {
   margin: 0.75rem 0;
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -1281,35 +1480,35 @@ textarea::placeholder {
 }
 
 .status-verified {
-  background: rgb(255 29 37 / 0.16);
-  color: var(--red);
+  background: var(--verified-wash);
+  color: var(--verified-icon);
 }
 
 .status-unverified {
-  background: rgb(255 200 0 / 0.16);
-  color: var(--yellow);
+  background: var(--unverified-wash);
+  color: var(--unverified-icon);
 }
 
 .status-disputed {
-  background: rgb(141 144 153 / 0.18);
-  color: #b5b8bf;
+  background: var(--disputed-wash);
+  color: var(--disputed-icon);
 }
 
 .status-text-verified {
-  color: #ff6b70;
+  color: var(--verified-word);
 }
 
 .status-text-unverified {
-  color: var(--yellow);
+  color: var(--unverified-word);
 }
 
 .status-text-disputed {
-  color: #b5b8bf;
+  color: var(--disputed-word);
 }
 
 .row-icon.place-icon {
-  background: rgb(79 147 200 / 0.2);
-  color: #8ec3ee;
+  background: var(--blue-wash);
+  color: var(--blue-ink);
 }
 
 /* Buttons */
@@ -1322,7 +1521,7 @@ textarea::placeholder {
   gap: 0.375rem;
   padding: 0.625rem 1.25rem;
   border-radius: 62.4375rem;
-  color: #fff;
+  color: var(--on-fill);
   font-size: 0.9375rem;
   font-weight: 700;
   transition: background 0.15s;
@@ -1333,15 +1532,16 @@ textarea::placeholder {
 }
 
 .primary-button:hover {
-  background: #255a82;
+  background: var(--blue-press);
 }
 
 .secondary-button {
   background: var(--card);
+  color: var(--text);
 }
 
 .secondary-button:hover {
-  background: #3a3b40;
+  background: var(--card-hover);
 }
 
 .danger-button {
@@ -1349,7 +1549,7 @@ textarea::placeholder {
 }
 
 .danger-button:hover {
-  background: #b82626;
+  background: var(--danger-press);
 }
 
 .primary-button:disabled,
@@ -1360,7 +1560,7 @@ textarea::placeholder {
 }
 
 .text-button {
-  color: #8ec3ee;
+  color: var(--blue-ink);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -1436,14 +1636,14 @@ textarea::placeholder {
 .form-error {
   padding: 0.625rem 0.875rem;
   border-radius: 0.875rem;
-  background: rgb(244 59 59 / 0.15);
-  color: #ffb4b4;
+  background: var(--error-wash);
+  color: var(--error-ink);
   font-size: 0.875rem;
   line-height: 1.4;
 }
 
 .modal .form-error {
-  color: #ffb4b4;
+  color: var(--error-ink);
 }
 
 .form-tip {
@@ -1475,8 +1675,8 @@ textarea::placeholder {
   gap: 0.375rem;
   padding: 0.75rem 1rem 0.75rem 2rem;
   border-radius: 0.875rem;
-  background: rgb(255 200 0 / 0.1);
-  color: #ffe08a;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
   font-size: 0.875rem;
   line-height: 1.45;
   list-style: disc;
@@ -1572,7 +1772,7 @@ textarea::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  color: #b5b8bf;
+  color: var(--quiet);
   font-size: 0.875rem;
 }
 
@@ -1647,7 +1847,7 @@ textarea::placeholder {
 }
 
 .spot-searched-return:hover {
-  background: #3a3b40;
+  background: var(--card-hover);
 }
 
 .spot-searched-return svg {
@@ -1716,7 +1916,7 @@ textarea::placeholder {
 }
 
 .report-form .choice:has(input:checked) {
-  background: rgb(79 147 200 / 0.2);
+  background: var(--blue-wash);
   box-shadow: inset 0 0 0 0.125rem var(--blue);
 }
 
@@ -1726,8 +1926,8 @@ textarea::placeholder {
   height: 2rem;
   margin-bottom: 0.375rem;
   border-radius: 0.5625rem;
-  background: rgb(79 147 200 / 0.2);
-  color: #8ec3ee;
+  background: var(--blue-wash);
+  color: var(--blue-ink);
 }
 
 .report-form .choice .icon-chip svg {
@@ -1737,7 +1937,7 @@ textarea::placeholder {
 
 .report-form .choice:has(input:checked) .icon-chip {
   background: var(--blue-strong);
-  color: #fff;
+  color: var(--on-fill);
 }
 
 .choice:has(input:focus-visible) {
@@ -1762,7 +1962,7 @@ textarea::placeholder {
   padding: 0 0.875rem;
   border-radius: 0.875rem;
   background: var(--card);
-  color: #8ec3ee;
+  color: var(--blue-ink);
   font-weight: 600;
   text-align: left;
 }
@@ -1783,7 +1983,7 @@ textarea::placeholder {
   gap: 0.375rem;
   padding: 0.875rem 1rem;
   border-radius: 1rem;
-  background: rgb(79 147 200 / 0.12);
+  background: var(--blue-wash-soft);
 }
 
 .nearby h3 {
@@ -1807,7 +2007,7 @@ textarea::placeholder {
 }
 
 .nearby-row:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--wash-soft);
 }
 
 .nearby .row-icon {
@@ -1823,7 +2023,7 @@ textarea::placeholder {
 
 .detail-description {
   margin-top: 0.5rem;
-  color: #d3d5da;
+  color: var(--soft);
   font-size: 0.9375rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -1838,7 +2038,7 @@ textarea::placeholder {
   align-items: center;
   gap: 0.5rem;
   margin: 0.75rem 0 0.25rem;
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.875rem;
 }
 
@@ -1851,17 +2051,17 @@ textarea::placeholder {
 
 .badge-verified {
   background: var(--red-strong);
-  color: #fff;
+  color: var(--on-fill);
 }
 
 .badge-unverified {
   background: var(--yellow);
-  color: #1d1f26;
+  color: var(--on-bright);
 }
 
 .badge-disputed {
-  border: 0.125rem dashed #8d9099;
-  color: #d3d5da;
+  border: 0.125rem dashed var(--disputed-edge);
+  color: var(--soft);
 }
 
 .detail-footer {
@@ -1875,7 +2075,7 @@ textarea::placeholder {
 }
 
 .detail-note {
-  color: #d3d5da;
+  color: var(--soft);
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -1903,7 +2103,7 @@ textarea::placeholder {
   gap: 0.375rem;
   padding: 0.625rem 0.75rem;
   border-radius: 0.875rem;
-  color: #fff;
+  color: var(--on-fill);
   font-size: 0.9375rem;
   font-weight: 700;
 }
@@ -1915,7 +2115,7 @@ textarea::placeholder {
 
 .vote-up {
   background: var(--green);
-  color: #1d1f26;
+  color: var(--on-bright);
 }
 
 .vote-down {
@@ -1923,7 +2123,7 @@ textarea::placeholder {
 }
 
 .vote[aria-pressed="true"] {
-  box-shadow: 0 0 0 0.125rem var(--surface), 0 0 0 0.25rem #fff;
+  box-shadow: 0 0 0 0.125rem var(--surface), 0 0 0 0.25rem var(--text);
 }
 
 
@@ -1960,32 +2160,32 @@ textarea::placeholder {
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 0.25rem solid #fff;
+  border: 0.25rem solid var(--pin-edge);
   border-radius: 50%;
   background: var(--yellow);
-  color: #1d1f26;
+  color: var(--on-bright);
   font-size: 1rem;
   font-weight: 800;
-  box-shadow: 0 0.1875rem 0.5rem rgb(0 0 0 / 0.3);
+  box-shadow: 0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
 }
 
 .cluster-verified {
   background: var(--red-strong);
-  color: #fff;
+  color: var(--pin-edge);
 }
 
 /* The same dark amber rim as unverified pins: yellow is nearly as light as
    the map. */
 .cluster-unverified {
   box-shadow:
-    0 0 0 0.125rem #8a6a00,
-    0 0.1875rem 0.5rem rgb(0 0 0 / 0.3);
+    0 0 0 0.125rem var(--pin-yellow-edge),
+    0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
 }
 
 .cluster-disputed {
   border-style: dashed;
-  background: #646872;
-  color: #fff;
+  background: var(--pin-disputed);
+  color: var(--pin-edge);
 }
 
 .cluster-icon:focus-visible {
@@ -2013,15 +2213,15 @@ textarea::placeholder {
   max-width: 15rem;
   padding: 0.25rem 0.625rem 0.25rem 0.5rem;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--searched);
+  color: var(--searched-ink);
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.25;
   white-space: nowrap;
   box-shadow:
-    0 0 0 0.125rem #fff,
-    0 0.1875rem 0.5rem rgb(0 0 0 / 0.3);
+    0 0 0 0.125rem var(--searched-edge),
+    0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
   transform: translateX(-50%);
 }
 
@@ -2033,7 +2233,7 @@ textarea::placeholder {
   left: 50%;
   width: 0.875rem;
   height: 1.4375rem;
-  background: var(--surface);
+  background: var(--searched);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
   transform: translateX(-50%);
 }
@@ -2075,7 +2275,7 @@ textarea::placeholder {
   padding: 1rem 1.25rem;
   border-radius: 1.5rem;
   background: var(--surface);
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.35);
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--shadow) 35%, transparent);
   transform: translateX(-50%);
 }
 
@@ -2120,11 +2320,11 @@ textarea::placeholder {
   max-width: min(28rem, calc(100% - 2rem));
   padding: 0.75rem 1.25rem;
   border-radius: 1rem;
-  background: #f2f3f5;
-  color: #1d1f26;
+  background: var(--notice);
+  color: var(--notice-ink);
   font-weight: 600;
   line-height: 1.4;
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.3);
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--shadow) 30%, transparent);
   transform: translateX(-50%);
 }
 
@@ -2162,7 +2362,7 @@ textarea::placeholder {
   padding: 1rem 1.25rem;
   border-radius: 1.25rem;
   background: var(--surface);
-  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.4);
+  box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--shadow) 40%, transparent);
   transform: translateX(-50%);
 }
 
@@ -2189,8 +2389,8 @@ textarea::placeholder {
   width: min(40rem, 100%);
   padding: 2rem;
   border-radius: 2rem;
-  background: #262830;
-  box-shadow: 0 1.875rem 5rem rgb(0 0 0 / 0.35);
+  background: var(--consent-solid);
+  box-shadow: 0 1.875rem 5rem color-mix(in srgb, var(--shadow) 35%, transparent);
 }
 
 .consent-logo {
@@ -2205,7 +2405,7 @@ textarea::placeholder {
 }
 
 .consent-intro {
-  color: #c6c8ce;
+  color: var(--note);
   line-height: 1.5;
 }
 
@@ -2242,7 +2442,7 @@ textarea::placeholder {
 }
 
 .consent-why {
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.875rem;
   line-height: 1.4;
   text-align: center;
@@ -2262,14 +2462,14 @@ textarea::placeholder {
   display: grid;
   gap: 0.5rem;
   padding-left: 1.25rem;
-  color: #c6c8ce;
+  color: var(--note);
   font-size: 0.9375rem;
   line-height: 1.5;
   list-style: disc;
 }
 
 .policy strong {
-  color: #fff;
+  color: var(--text);
 }
 
 /* Settings */
@@ -2429,7 +2629,7 @@ textarea::placeholder {
   min-height: 3rem;
   padding: 0.375rem 0.5rem;
   border-radius: 0.875rem;
-  color: #d6dbe7;
+  color: var(--soft);
   font-size: 1rem;
   text-align: left;
   transition: background 0.15s;
@@ -2439,19 +2639,19 @@ textarea::placeholder {
    tapped row would stay lit. */
 @media (hover: hover) {
   .split-tab:hover {
-    background: rgb(255 255 255 / 0.08);
+    background: var(--wash);
   }
 
   .list-row:hover,
   .link-row:hover {
-    background: #3a3b40;
+    background: var(--card-hover);
   }
 
   /* Kinds and setup choices light up like the rows (--muted on it 4.6:1,
      edges 3:1). The chosen one keeps its own look. */
   .report-form .choice:not(:has(input:checked)):hover,
   .setup-choice:not(:has(input:checked)):hover {
-    background: #3a3b40;
+    background: var(--card-hover);
   }
 }
 
@@ -2459,11 +2659,11 @@ textarea::placeholder {
    tap shows it landed. Background only: nothing moves. */
 .list-row:active,
 .link-row:active {
-  background: #3a3b40;
+  background: var(--card-hover);
 }
 
 .split-tab:active {
-  background: rgb(255 255 255 / 0.08);
+  background: var(--wash);
 }
 
 .profile-menu-list button:active,
@@ -2472,13 +2672,13 @@ textarea::placeholder {
 }
 
 .split-tab[aria-selected="true"] {
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 
 .split-tab[aria-selected="true"] .icon-chip {
-  background: #39587b;
-  color: #7caee6;
+  background: var(--tab-on);
+  color: var(--tab-on-ink);
 }
 
 /* The section: its name and what it's for, then its groups. */
@@ -2521,7 +2721,7 @@ textarea::placeholder {
   min-height: 2.75rem;
   margin: -0.75rem 0 -1rem -0.5rem;
   padding: 0 0.5rem;
-  color: #8ec3ee;
+  color: var(--blue-ink);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -2590,8 +2790,8 @@ textarea::placeholder {
 .list-row .icon-chip,
 .info-card .icon-chip,
 .profile-menu-list .icon-chip {
-  background: rgb(79 147 200 / 0.2);
-  color: #8ec3ee;
+  background: var(--blue-wash);
+  color: var(--blue-ink);
 }
 
 .list-row-text {
@@ -2705,8 +2905,8 @@ textarea::placeholder {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.625rem;
-  background: rgb(79 147 200 / 0.2);
-  color: #8ec3ee;
+  background: var(--blue-wash);
+  color: var(--blue-ink);
 }
 
 .place-icon svg {
@@ -2763,58 +2963,31 @@ textarea::placeholder {
   }
 }
 
-/* Dark map: CARTO's Dark Matter style when the device is set to dark (the
-   map switches with the setting). The rest of ICEPik is dark already; this
-   keeps what's drawn on the map and its controls readable on it. */
-@media (prefers-color-scheme: dark) {
-  .leaflet-container {
-    background: #1a1a1a;
-  }
+/* The map is CARTO's Dark Matter style in dark mode and its Positron style in
+   light mode (sightings-map.tsx). What's drawn on it takes its colours from
+   the map's part of the two token blocks at the top of this file: the
+   searched place, the selected pin's rings, the buttons' edge and the
+   credits. The searched place keeps its colours in high contrast mode too. */
+.pin-ring-outer {
+  stroke: var(--ring-outer);
+}
 
-  /* The searched place turns light, or its dark pill and pointer would
-     vanish into the map. It keeps these colours in high contrast mode too. */
-  .searched-label,
-  .searched-label::before {
-    background: #f2f3f5;
-  }
+.pin-ring-gap {
+  stroke: var(--ring-gap);
+}
 
-  .searched-label {
-    color: #1d1f26;
-    box-shadow:
-      0 0 0 0.125rem #1d1f26,
-      0 0.1875rem 0.5rem rgb(0 0 0 / 0.5);
-  }
+.map-control-group,
+.map-controls > .map-control {
+  box-shadow: var(--map-control-shadow);
+}
 
-  /* The selected pin's rings swap, so the outer one shows on the dark map. */
-  .pin-ring-outer {
-    stroke: #fff;
-  }
+.leaflet-container .leaflet-control-attribution {
+  background: var(--credit);
+  color: var(--credit-ink);
+}
 
-  .pin-ring-gap {
-    stroke: #1d1f26;
-  }
-
-  /* Before Leaflet has loaded too. */
-  .map-shell {
-    background: #1a1a1a;
-  }
-
-  /* A faint edge, so the dark buttons don't melt into the dark map. */
-  .map-control-group,
-  .map-controls > .map-control {
-    box-shadow:
-      0 0 0 0.0625rem rgb(255 255 255 / 0.25),
-      0 0.25rem 0.75rem rgb(0 0 0 / 0.5);
-  }
-
-  .leaflet-container .leaflet-control-attribution {
-    background: rgb(29 31 38 / 0.85);
-    color: #c6c8ce;
-  }
-
-  .leaflet-container .leaflet-control-attribution a {
-    color: #8ec3ee;
-  }
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--credit-link);
 }
 
 /* A sighting card covers the map buttons (phones): hide them, so keyboard
@@ -2921,18 +3094,18 @@ textarea::placeholder {
 
   /* The current tab looks like the open Reports button. */
   .rail-item[aria-current="page"] {
-    color: #fff;
+    color: var(--text);
     font-weight: 600;
   }
 
   .rail-item[aria-current="page"] .rail-icon {
-    background: #39587b;
-    color: #7caee6;
+    background: var(--tab-on);
+    color: var(--tab-on-ink);
   }
 
   /* With a dialog or page open over the list, Reports isn't the current tab. */
   .app[data-modal] .rail-reports {
-    color: #d6dbe7;
+    color: var(--soft);
     font-weight: 400;
   }
 
@@ -3020,8 +3193,8 @@ textarea::placeholder {
     height: 3rem;
     border-radius: 0.625rem;
     background: var(--surface);
-    color: #fff;
-    box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.25);
+    color: var(--text);
+    box-shadow: 0 0.25rem 0.75rem color-mix(in srgb, var(--shadow) 25%, transparent);
   }
 
   .panel-settings svg {
@@ -3029,13 +3202,9 @@ textarea::placeholder {
     height: 1.5rem;
   }
 
-  @media (prefers-color-scheme: dark) {
-    /* A faint edge on the dark map, like the map buttons'. */
-    .panel-settings {
-      box-shadow:
-        0 0 0 0.0625rem rgb(255 255 255 / 0.25),
-        0 0.25rem 0.75rem rgb(0 0 0 / 0.5);
-    }
+  /* The same edge as the map buttons'. */
+  .panel-settings {
+    box-shadow: var(--map-control-shadow);
   }
 
   /* Reports: every sighting in the list is a card of its own, with its status
@@ -3073,7 +3242,7 @@ textarea::placeholder {
   .report-list .report-row {
     gap: 0.75rem;
     padding: 0.75rem 0.875rem;
-    border: 0.125rem solid #5a5f69;
+    border: 0.125rem solid var(--card-edge);
     border-radius: 1rem;
     background: var(--card);
   }
@@ -3088,15 +3257,15 @@ textarea::placeholder {
 
   .report-list .report-row:has(.status-disputed) {
     border-style: dashed;
-    border-color: #8d9099;
+    border-color: var(--disputed-edge);
   }
 
   .report-list .report-row:hover {
-    background: #3a3b40;
+    background: var(--card-hover);
   }
 
   .report-list .report-row[aria-pressed="true"] {
-    background: #44464c;
+    background: var(--card-selected);
     box-shadow: none;
   }
 
@@ -3126,7 +3295,7 @@ textarea::placeholder {
   }
 
   .panel-cards .place-link:hover {
-    background: #3a3b40;
+    background: var(--card-hover);
   }
 
   .panel-cards .places-more {
@@ -3390,13 +3559,14 @@ textarea::placeholder {
     padding: 0 1.125rem;
     border-radius: 62.4375rem;
     background: var(--card);
-    color: #fff;
+    color: var(--text);
     font-size: 1rem;
     font-weight: 700;
   }
 
   .panel-tabs button[aria-pressed="true"] {
     background: var(--blue-strong);
+    color: var(--on-fill);
   }
 
   .panel-cards {
@@ -3443,7 +3613,7 @@ textarea::placeholder {
   }
 
   .app[data-panel="open"] .search-results button:active {
-    background: #3a3b40;
+    background: var(--card-hover);
   }
 
   /* Text: nothing a person reads on a phone is smaller than 16px. The tab
@@ -3514,7 +3684,7 @@ textarea::placeholder {
     left: calc(var(--gutter) + var(--safe-left));
     width: auto;
     max-height: min(22rem, 46%);
-    border: 0.125rem solid #5a5f69;
+    border: 0.125rem solid var(--card-edge);
     border-radius: 1.5rem;
   }
 
@@ -3528,7 +3698,7 @@ textarea::placeholder {
 
   .detail-card:has(.badge-disputed) {
     border-style: dashed;
-    border-color: #8d9099;
+    border-color: var(--disputed-edge);
   }
 
   /* The card takes the report button's place until it is closed. */
@@ -4147,14 +4317,6 @@ textarea::placeholder {
   }
 }
 
-/* Over the dark map the layer behind dialogs can be clearer and still look
-   as dark as over the light map. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --overlay-tint: rgb(5 7 10 / 0.6);
-  }
-}
-
 /* The highlight and the shadow of card glass. */
 .pick-banner,
 .starter {
@@ -4703,7 +4865,7 @@ textarea::placeholder {
 
   @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
     .modal-layer {
-      background: rgb(5 7 10 / 0.92);
+      background: var(--overlay-solid);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
@@ -4933,7 +5095,7 @@ textarea::placeholder {
   box-shadow:
     inset 0 0.0625rem 0 var(--glass-shine),
     inset 0 0 0 0.0625rem var(--glass-line),
-    0 1.875rem 5rem rgb(0 0 0 / 0.35);
+    0 1.875rem 5rem color-mix(in srgb, var(--shadow) 35%, transparent);
 }
 
 /* ---------------------------------------------------------------------------
@@ -5140,8 +5302,9 @@ textarea::placeholder {
   z-index: 2;
   background: var(--surface);
   color: var(--text);
+  /* An edge that shows on every colour of the lamp, in both modes. */
   box-shadow:
-    inset 0 0 0 0.0625rem var(--glass-line),
+    inset 0 0 0 0.0625rem var(--control-line),
     var(--glass-shadow);
 }
 
@@ -5250,7 +5413,7 @@ textarea::placeholder {
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
-  background: #c6c8ce;
+  background: var(--knob-off);
 }
 
 /* --blue, not --blue-strong: the track is 3:1 against --card (3.8:1) as
@@ -5261,7 +5424,7 @@ textarea::placeholder {
 }
 
 .switch input:checked + .switch-track::before {
-  background: #fff;
+  background: var(--knob-on);
   translate: 1.25rem 0;
 }
 
@@ -5291,7 +5454,7 @@ textarea::placeholder {
 /* Solid cards and a solid backdrop: the map doesn't show. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .consent-card {
-    background: #262830;
+    background: var(--consent-solid);
   }
 
   .modal-layer:has(.account-form) > .lava {
@@ -5473,7 +5636,7 @@ textarea::placeholder {
   padding: 0.75rem 1.25rem;
   border-radius: 62.4375rem;
   background: var(--blue-strong);
-  color: #fff;
+  color: var(--on-fill);
   font-weight: 700;
   text-decoration: underline;
 }
@@ -5518,15 +5681,15 @@ textarea::placeholder {
    and 4.66:1. */
 @media (width < 1280px) {
   .report-list .report-row .status-text-verified {
-    color: #ff8085;
+    color: var(--verified-word-row);
   }
 
   .report-list .report-row[aria-pressed="true"] .row-meta {
-    color: #b5b8bf;
+    color: var(--quiet);
   }
 
   .report-list .report-row[aria-pressed="true"] .status-text-verified {
-    color: #ff9a9e;
+    color: var(--verified-word-selected);
   }
 }
 
@@ -5541,16 +5704,7 @@ textarea::placeholder {
    and 2.34:1). */
 @media (width < 1280px) {
   .report-list .report-row .row-icon.status-verified {
-    color: #ff5f65;
-  }
-}
-
-/* Light map: the credits' links. Leaflet's #0078a8 on its 80% white box is
-   3.1:1 where the map under the box is dark; #00567a is 5.0:1 even over
-   black, 8.0:1 over white. The dark map has its own (above). */
-@media (prefers-color-scheme: light) {
-  .leaflet-container .leaflet-control-attribution a {
-    color: #00567a;
+    color: var(--verified-icon-strong);
   }
 }
 
@@ -5586,11 +5740,11 @@ textarea::placeholder {
   flex: none;
   width: 2.25rem;
   height: 2.25rem;
-  color: #1d1f26;
+  color: var(--notice-ink);
 }
 
 .notice-close:hover {
-  background: rgb(0 0 0 / 0.08);
+  background: var(--notice-wash);
 }
 
 .notice-close:focus-visible {
@@ -5762,24 +5916,24 @@ textarea::placeholder {
 }
 
 .setup-step[data-state="done"] {
-  color: #d6dbe7;
+  color: var(--soft);
 }
 
 .setup-step[data-state="done"] .icon-chip {
-  background: rgb(79 147 200 / 0.2);
+  background: var(--blue-wash);
   box-shadow: none;
-  color: #8ec3ee;
+  color: var(--blue-ink);
 }
 
 .setup-step[data-state="now"] {
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 
 .setup-step[data-state="now"] .icon-chip {
-  background: #39587b;
+  background: var(--tab-on);
   box-shadow: none;
-  color: #7caee6;
+  color: var(--tab-on-ink);
 }
 
 /* Each step's heading and its lead, as a Settings section's. */
@@ -5859,13 +6013,38 @@ textarea::placeholder {
 }
 
 .setup-choice:has(input:checked) {
-  background: rgb(79 147 200 / 0.2);
+  background: var(--blue-wash);
   box-shadow: inset 0 0 0 0.125rem var(--blue);
 }
 
 .setup-choice:has(input:checked)::after {
-  background: #fff;
+  background: var(--on-fill);
   box-shadow: inset 0 0 0 0.375rem var(--blue);
+}
+
+/* Same as this device, light or dark (theme-choice.tsx): the same rows, in the
+   setup's first step and in Settings, General. */
+.theme-choice {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.info-card.theme-card {
+  display: grid;
+  align-items: stretch;
+  gap: 0.375rem;
+}
+
+.theme-card .theme-choice {
+  margin-top: 0.5rem;
+}
+
+.theme-card .theme-option {
+  background: var(--surface);
+}
+
+.theme-card .theme-option:has(input:checked) {
+  background: color-mix(in srgb, var(--blue) 12%, var(--surface));
 }
 
 /* "Before you choose …", over the yellow list of what can go wrong. */
@@ -5881,7 +6060,7 @@ textarea::placeholder {
   gap: 0.375rem;
   padding: 0.875rem 1rem;
   border-radius: 1rem;
-  background: rgb(79 147 200 / 0.12);
+  background: var(--blue-wash-soft);
 }
 
 .setup-note h4 {
@@ -5970,8 +6149,8 @@ textarea::placeholder {
   line-height: 1.25;
   white-space: nowrap;
   box-shadow:
-    0 0 0 0.125rem #fff,
-    0 0.1875rem 0.5rem rgb(0 0 0 / 0.3);
+    0 0 0 0.125rem var(--pin-edge),
+    0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -6143,7 +6322,7 @@ textarea::placeholder {
   border: 0.0625rem solid var(--line);
   border-radius: 1.25rem;
   background: var(--surface);
-  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 0.4);
+  box-shadow: 0 1.25rem 3rem color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 
 .profile-menu-head {
@@ -6296,24 +6475,19 @@ textarea::placeholder {
   }
 }
 
-/* The iPhone home-screen app, light map: its white clock and battery sit
-   on the map. A faint dark fade behind just that strip keeps them
-   readable. Zero high wherever nothing is drawn under the status bar. */
-@media (display-mode: standalone) and (prefers-color-scheme: light) {
-  .map-shell::after {
+/* Installed on an iPhone, the page reaches under the clock and battery, which
+   are always white there (layout.tsx, "black-translucent"). In light mode a
+   dark strip sits behind them on every screen, above every dialog and page.
+   It is as high as the status bar, so it's zero high everywhere else. */
+@media (display-mode: standalone) {
+  :root[data-theme="light"] body::before {
     content: "";
-    position: absolute;
+    position: fixed;
     inset: 0 0 auto;
-    z-index: 650;
+    z-index: 3000;
     height: env(safe-area-inset-top, 0px);
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--glass-ink) 55%, transparent), transparent);
+    background: var(--status-bar);
     pointer-events: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .map-shell::after {
-    display: none;
   }
 }
 
@@ -6472,7 +6646,7 @@ textarea::placeholder {
   border-radius: 1.5rem;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.55);
+  box-shadow: 0 1.5rem 4rem color-mix(in srgb, var(--shadow) 55%, transparent);
 }
 
 .photo-viewer::backdrop {
@@ -6641,7 +6815,7 @@ textarea::placeholder {
   place-items: center;
   padding: 1.25rem;
   border-radius: 1.125rem;
-  background: color-mix(in srgb, black 35%, var(--surface));
+  background: var(--photo-mat);
 }
 
 .cover-stage {
@@ -6677,7 +6851,7 @@ textarea::placeholder {
 .photo-cover[aria-pressed="true"] {
   box-shadow:
     0 0 0 0.125rem var(--text),
-    0 0 0 0.3125rem rgb(0 0 0 / 0.4);
+    0 0 0 0.3125rem color-mix(in srgb, var(--shadow) 40%, transparent);
 }
 
 .photo-cover:focus-visible {
@@ -6728,7 +6902,7 @@ textarea::placeholder {
 .cover-handle::after {
   border: 0.125rem solid var(--blue-strong);
   background: var(--text);
-  box-shadow: 0 0.0625rem 0.25rem rgb(0 0 0 / 0.5);
+  box-shadow: 0 0.0625rem 0.25rem color-mix(in srgb, var(--shadow) 50%, transparent);
   transition:
     scale var(--motion-fast) var(--ease-pop),
     background var(--motion-fast);
@@ -6888,9 +7062,19 @@ textarea::placeholder {
       max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
     border: 0;
     border-radius: 0;
-    /* The whole screen is the dark mat a photo sits on. */
-    background: color-mix(in srgb, black 35%, var(--surface));
+    /* The whole screen is the dark mat a photo sits on, in light mode too,
+       so the words and buttons on it are light in both. */
+    --text: #ffffff;
+    --muted: #a3a6ae;
+    --subtle: #a9aebb;
+    --card: #333438;
+    --card-hover: #3a3b40;
+    --blue: #4f93c8;
+    --control-line: #818488;
+    background: var(--photo-mat);
+    color: var(--text);
     box-shadow: none;
+    color-scheme: dark;
   }
 
   .photo-viewer[open] {
