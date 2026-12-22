@@ -147,3 +147,12 @@ These grow onto an extra line in en-XA, as the page is meant to. Nothing is cut 
 | 5.27 | `report.photosLockedAnonymous` | desktop: report-form, report-nearby, report-error | ![5.27](fixes/5.27-after.webp) |
 | 5.28 | `report.coverAdd` | desktop: report-photo-viewer, report-photo-cover | a second line in the button or label |
 | 5.29 | `report.coverRemove` | desktop: report-photo-viewer, report-photo-cover | a second line in the button or label |
+
+### Hints moved under their box
+
+Approved on 22 December 2026, after the 29 numbers above, and in the app. "…" can't help in a box that has the cursor in it, so these two hints now sit under their box, where they can take two lines. This replaces the fix for `map.naming.placeholder` above. The words are the same.
+
+- `map.naming.placeholder`: always under the box.
+- `report.locationPlaceholder`: cut off in English at 360 px. It shows once the box is empty, so the report form stays as short as it was for everyone else.
+
+![Naming a place and the report form, with the hints under their boxes](fixes/hints-below.webp)
