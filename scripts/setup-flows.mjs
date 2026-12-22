@@ -25,7 +25,8 @@
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
-//   - on phones, + and − come with a tap on the map and go again;
+//   - on phones, + and − come with a tap on the map and go again, and
+//     "Submit a report" shrinks to its + while the map moves;
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
@@ -844,6 +845,21 @@ if (wants("phone")) {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(400);
     check(`${size}: the keyboard shows them too`, await zoomShown());
+
+    // "Submit a report" is only its + while the map is dragged; its name stays.
+    await page.evaluate(() => document.activeElement.blur());
+    const wide = await page.locator(".report-button").boundingBox();
+    const start = await mapPoint(page);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x - 60, start.y - 20, { steps: 8 });
+    await page.waitForTimeout(500);
+    const round = await page.locator(".report-button").boundingBox();
+    const named = await page.getByRole("button", { name: "Submit a report" }).count();
+    await page.mouse.up();
+    await page.waitForTimeout(1800);
+    const after = await page.locator(".report-button").boundingBox();
+    check(`${size}: Submit a report shrinks to its + while the map moves, and opens again`, Math.abs(round.width - round.height) < 1 && named === 1 && Math.abs(after.width - wide.width) < 1);
     await page.context().close();
   }
 }

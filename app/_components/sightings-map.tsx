@@ -103,6 +103,8 @@ type Props = {
   onPlace: (point: Point) => void;
   // A tap on the map itself, not on a pin, while no spot is being chosen.
   onTap?: () => void;
+  // The person starts moving the map (a drag or a pinch), and it has stopped.
+  onRoam?: (moving: boolean) => void;
   searchResult: (Point & { label: string }) | null;
   myPosition: MyPosition | null;
   // A label over the blue dot, which pops when it's set: "This is your
@@ -130,6 +132,7 @@ export function SightingsMap({
   draft,
   onPlace,
   onTap,
+  onRoam,
   searchResult,
   myPosition,
   myPositionLabel = null,
@@ -161,9 +164,9 @@ export function SightingsMap({
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
   const { language } = useT();
   const centred = useRef<unknown>(null);
-  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, placing, onViewChange, visibleArea, openOn });
+  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn });
   useEffect(() => {
-    latest.current = { onSelect, onSelectGroup, onPlace, onTap, placing, onViewChange, visibleArea, openOn };
+    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn };
   });
 
   useImperativeHandle(
@@ -591,6 +594,16 @@ export function SightingsMap({
         glidingBack = true;
         instance.setView(lastGood.center, lastGood.zoom, { animate: true });
       });
+      // Only the person's own moves, not the app's (a pin shown, the buttons).
+      let fingers = 0;
+      const countFingers = (event: TouchEvent) => (fingers = event.touches.length);
+      for (const name of ["touchstart", "touchend", "touchcancel"] as const)
+        node.current.addEventListener(name, countFingers, { capture: true, passive: true });
+      instance.on("dragstart", () => latest.current.onRoam?.(true));
+      instance.on("zoomstart", () => {
+        if (fingers > 1) latest.current.onRoam?.(true);
+      });
+      instance.on("moveend", () => latest.current.onRoam?.(false));
       instance.on("click", (event) => {
         if (latest.current.placing) {
           latest.current.onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });

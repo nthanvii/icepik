@@ -210,6 +210,8 @@ const LOCATION_PREVIEW_MS = 6000;
 
 // Phones: how long + and − stay after a tap on the map, or after their last use.
 const ZOOM_SHOWN_MS = 5000;
+// Phones: how long the map stands still before "Submit a report" opens up again.
+const ROAM_REST_MS = 500;
 
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
@@ -861,6 +863,31 @@ export function MapApp() {
     zoomTimer.current = window.setTimeout(() => setZoomShown(false), ZOOM_SHOWN_MS);
   }
   useEffect(() => () => window.clearTimeout(zoomTimer.current), []);
+
+  // Phones: "Submit a report" is only its + while the person moves the map.
+  const [roaming, setRoaming] = useState(false);
+  const roamTimer = useRef<number | undefined>(undefined);
+  function roam(moving: boolean) {
+    window.clearTimeout(roamTimer.current);
+    if (moving) setRoaming(true);
+    else roamTimer.current = window.setTimeout(() => setRoaming(false), ROAM_REST_MS);
+  }
+  useEffect(() => () => window.clearTimeout(roamTimer.current), []);
+
+  // Upright phones: a message docked at the bottom of the map (choosing a spot,
+  // the setup's "Show where I am") lifts the map buttons above it.
+  const docked = picking !== null || preview !== null;
+  useEffect(() => {
+    const shell = mainRef.current;
+    const banner = docked ? document.querySelector<HTMLElement>(".pick-banner:not(.place-form)") : null;
+    if (!shell || !banner) return;
+    const observer = new ResizeObserver(() => shell.style.setProperty("--dock", `${banner.offsetHeight + 8}px`));
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      shell.style.removeProperty("--dock");
+    };
+  }, [docked]);
 
   // Close the alert card. If focus was in it, go back to the row or pin that
   // opened it, or else to the map.
@@ -2110,6 +2137,7 @@ export function MapApp() {
           draft={draft}
           onPlace={place}
           onTap={showZoom}
+          onRoam={roam}
           searchResult={searchResult}
           myPosition={me.position}
           myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
@@ -2549,6 +2577,7 @@ export function MapApp() {
           <button
             type="button"
             className="report-button"
+            data-small={(roaming && !checkingSpot) || undefined}
             onClick={startReport}
             aria-busy={checkingSpot || undefined}
             inert={sheetCovers || starterCovers}
@@ -2556,9 +2585,13 @@ export function MapApp() {
             <PlusIcon />
             {/* Starting at a searched place: the spot near it is being checked
                 (Escape stops it). */}
-            {checkingSpot
-              ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
-              : t("map.report.start")}
+            <span className="report-label">
+              <span>
+                {checkingSpot
+                  ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
+                  : t("map.report.start")}
+              </span>
+            </span>
           </button>
         )}
 
@@ -2567,7 +2600,7 @@ export function MapApp() {
         <div
           className="map-controls"
           data-covered={controlsCovered || undefined}
-          inert={controlsCovered || sheetCovers}
+          inert={controlsCovered || sheetCovers || (starterCovers && layout === "phone")}
         >
           <button
             type="button"

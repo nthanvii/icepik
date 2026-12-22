@@ -3511,6 +3511,51 @@ textarea::placeholder {
     height: 1.375rem;
   }
 
+  /* The words keep their own width while the button around them shrinks, so
+     they never break into lines on the way. */
+  .report-label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    /* Room for the tails of letters such as p. */
+    padding-block: 0.1875rem;
+    overflow: hidden;
+  }
+
+  .report-label > span {
+    width: max-content;
+    line-height: 1.15;
+    text-align: start;
+  }
+
+  /* While the map is being moved, only the + is left, in a circle, so more of
+     the map shows. Its words stay its name. Not with the keyboard on it, and
+     not with reduced motion: it would only jump. */
+  @media (prefers-reduced-motion: no-preference) {
+    .report-button {
+      transition:
+        transform 0.1s,
+        background 0.15s,
+        gap 0.32s var(--ease-out),
+        padding 0.32s var(--ease-out);
+    }
+
+    .report-label {
+      transition:
+        grid-template-columns 0.32s var(--ease-out),
+        opacity 0.2s;
+    }
+
+    .report-button[data-small]:not(:focus-visible) {
+      gap: 0;
+      padding: 0 1.0625rem;
+    }
+
+    .report-button[data-small]:not(:focus-visible) .report-label {
+      grid-template-columns: minmax(0, 0fr);
+      opacity: 0;
+    }
+  }
+
   /* + and − come with a tap on the map and fade out after a while (map-app.tsx).
      Hidden they let taps through to the map, but keyboards, screen readers and
      switches still find them, and they show while they have the focus ring.
@@ -4108,8 +4153,7 @@ textarea::placeholder {
     border-radius: 0.5rem;
   }
 
-  /* The search box runs the whole width, so its hint is never cut short, and
-     the locate button joins the other map buttons under it. */
+  /* The search box runs the whole width, so its hint is never cut short. */
   .app:not([data-panel="open"]) .panel {
     right: calc(var(--gutter) + var(--safe-right));
   }
@@ -4118,8 +4162,50 @@ textarea::placeholder {
     right: 0;
   }
 
+  .notice,
+  .pick-banner ~ .notice,
+  .pick-banner.place-form {
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  /* Words too long for the room beside the locate button (in other languages)
+     go onto a second line. */
+  .report-label > span {
+    max-width: calc(100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right) - 8.125rem);
+    text-wrap: balance;
+  }
+
+  /* The locate button: at the bottom left, level with "Submit a report" and as
+     tall. + and − come above that button. Over a message docked down there
+     (--dock, map-app.tsx) both sit just above it. */
   .map-controls {
-    top: calc(var(--gutter) + var(--safe-top) + 3.5rem);
+    --map-edge: bottom;
+    top: auto;
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: calc(var(--gutter) + var(--tabbar) + var(--dock, 0px));
+    left: calc(var(--gutter) + var(--safe-left));
+    display: flex;
+    pointer-events: none;
+  }
+
+  .map-control {
+    pointer-events: auto;
+  }
+
+  .map-controls > .map-control {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+  }
+
+  .map-control-group {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+  }
+
+  .map-shell:has(> .pick-banner) .map-control-group {
+    bottom: 0;
   }
 
   @media (width < 350px) {
@@ -6015,14 +6101,6 @@ textarea::placeholder {
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .app:has(.modal-layer:not([hidden])) > .notice {
     inset-block-start: calc(4.25rem + var(--safe-top));
-  }
-}
-
-/* Upright phones: over the map, the notice stays clear of the map buttons
-   down the right (and, centered, of the same width on the left). */
-@media (width < 768px) {
-  .app:not(:has(.modal-layer:not([hidden]))) > .notice {
-    max-width: min(28rem, calc(100vw - 2 * (var(--gutter) + 3.5rem)));
   }
 }
 
