@@ -17,7 +17,7 @@
 //     person, the blue dot pops out with "This is your location", and the
 //     setup comes back by itself (sooner with "Back to setup" or Escape,
 //     later while the pointer is on the banner), with focus where it was;
-//     with reduced motion nothing moves; outside the covered places, and on
+//     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
 //     the demo away from its area, the setup stays and says why;
 //   - places chosen on the map from the setup are saved on this device only,
 //     and the setup comes back with focus on the button that chose them;
@@ -595,10 +595,18 @@ if (wants("motion")) {
   await toStep(page, "Location");
   await page.click("[data-setup-location]");
   await page.waitForSelector(".my-location-label", { timeout: 15000 });
+  // A calm fade is fine (only the opacity changes); anything that moves,
+  // grows or turns isn't.
   const moving = await page.evaluate(() =>
-    [document.querySelector(".my-location"), document.querySelector(".my-location-label")].some((el) => el.getAnimations().length),
+    [document.querySelector(".my-location"), document.querySelector(".my-location-label")].some((el) =>
+      el.getAnimations().some((animation) =>
+        animation.effect.getKeyframes().some((frame) =>
+          Object.keys(frame).some((key) => !["offset", "computedOffset", "easing", "composite", "opacity"].includes(key)),
+        ),
+      ),
+    ),
   );
-  check("With reduced motion, the dot and label just appear", !moving);
+  check("With reduced motion, the dot and label just appear or fade in", !moving);
   await page.context().close();
 }
 
