@@ -2,6 +2,7 @@
 
 import { useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { useLanguageSetup } from "@/lib/i18n/react";
+import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
 import { MapApp } from "./map-app";
@@ -13,6 +14,8 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
   // The language: chosen on the phone, its texts loaded while the splash
   // shows (at once for English).
   const languageReady = useLanguageSetup();
+  // Light or dark: set before the page showed; kept right from here on.
+  useThemeSetup();
 
   // Unknown until the browser's storage can be read.
   let screen;

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Outfit } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { translate } from "@/lib/i18n/core";
 import { serverLang, serverLanguage } from "@/lib/i18n/server";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
@@ -46,12 +48,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // The app's --surface colour: tints the browser bar and the installed app's
-  // title bar.
-  themeColor: "#1a1e22",
-  // The app is dark: the browser draws its own scrollbars, form controls and
-  // first paint dark too. The map still follows the device's setting.
-  colorScheme: "dark",
+  // Both modes: the browser draws its own scrollbars, form controls and first
+  // paint in the page's (color-scheme in globals.css). There is no themeColor
+  // here: lib/theme-script.ts adds that tag, because it has to follow the choice
+  // made in ICEPik, and Next.js would add this one again after the page has
+  // loaded.
+  colorScheme: "light dark",
 };
 
 export default async function RootLayout({
@@ -65,9 +67,16 @@ export default async function RootLayout({
   // From Accept-Language, among the enabled languages; the phone corrects it
   // when its own choice differs (lib/i18n/react.tsx).
   const lang = await serverLang();
+  // proxy.ts's nonce, for the one inline script.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang={lang} className={outfit.variable}>
+    // The script adds data-theme before React starts, and browsers hide a
+    // script's nonce from the page: neither is a mistake to warn about.
+    <html lang={lang} className={outfit.variable} suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
