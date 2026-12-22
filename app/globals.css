@@ -3220,12 +3220,14 @@ textarea::placeholder {
     /* The map credits get their own row at the bottom of the map, and
        everything else at the bottom sits above it. */
     --map-credits: 1.125rem;
-    --tabbar: calc(3.75rem + var(--safe-bottom));
+    /* How much of the bottom of the map the credits and the floating tab bar
+       take up: everything else there sits above it. */
+    --tabbar: var(--map-credits);
     --nav-left: 0px;
   }
 
-  /* The rail becomes a tab bar under the map: Home, Reports, Know Your
-     Rights. Settings moves up beside the search box. */
+  /* The rail becomes a tab bar: Home, Reports, Know Your Rights. Settings
+     moves up beside the search box. */
   .app {
     display: flex;
     flex-direction: column;
@@ -3237,15 +3239,7 @@ textarea::placeholder {
   }
 
   .rail {
-    order: 1;
-    flex-direction: row;
     align-items: stretch;
-    gap: 0;
-    height: var(--tabbar);
-    padding: 0.375rem calc(0.5rem + var(--safe-right)) calc(0.375rem + var(--safe-bottom))
-      calc(0.5rem + var(--safe-left));
-    border-top: 0.0625rem solid var(--line);
-    border-right: 0;
   }
 
   .rail .brand-logo,
@@ -3281,8 +3275,10 @@ textarea::placeholder {
     --map-edge: bottom;
     position: absolute;
     bottom: 0;
-    left: 0;
+    left: 50%;
+    width: max-content;
     max-width: 100%;
+    transform: translateX(-50%);
   }
 
   /* Home: Settings and the search box across the top of the map, with the
@@ -3332,7 +3328,7 @@ textarea::placeholder {
 
   .report-button {
     right: calc(var(--gutter) + var(--safe-right));
-    bottom: calc(var(--gutter) + var(--map-credits));
+    bottom: calc(var(--gutter) + var(--tabbar));
     gap: 0.5rem;
     height: 3.5rem;
     padding: 0 1.25rem 0 1rem;
@@ -3359,7 +3355,7 @@ textarea::placeholder {
 
   /* Above the tab bar, and wide enough for the captcha (300px) on a 360px phone. */
   .starter {
-    bottom: calc(var(--tabbar) + var(--map-credits) + var(--gutter));
+    bottom: calc(var(--tabbar) + var(--gutter));
     width: calc(100% - 1.5rem);
     padding: 1rem;
   }
@@ -3504,13 +3500,13 @@ textarea::placeholder {
     font-size: 1rem;
   }
 
-  /* Alert card: docked at the bottom of the map, above the credits, with its
+  /* Alert card: docked at the bottom of the map, above the tab bar, with its
      status on its border. It takes less than half the map and scrolls inside. */
   .detail-card {
     --map-edge: bottom;
     top: auto;
     right: calc(var(--gutter) + var(--safe-right));
-    bottom: calc(0.375rem + var(--map-credits));
+    bottom: calc(0.375rem + var(--tabbar));
     left: calc(var(--gutter) + var(--safe-left));
     width: auto;
     max-height: min(22rem, 46%);
@@ -3599,7 +3595,7 @@ textarea::placeholder {
      the map, its two buttons side by side. */
   .pick-banner {
     right: calc(var(--gutter) + var(--safe-right));
-    bottom: calc(var(--gutter) + var(--map-credits));
+    bottom: calc(var(--gutter) + var(--tabbar));
     left: calc(var(--gutter) + var(--safe-left));
     width: auto;
     transform: none;
@@ -3685,10 +3681,9 @@ textarea::placeholder {
     min-height: 3.25rem;
   }
 
-  /* Know Your Rights is one of the three tabs: its page leaves the tab bar
-     (or, on its side, the tabs down the left) in reach. */
+  /* Know Your Rights is one of the three tabs: its page leaves the tabs in
+     reach, down the left on a phone on its side, or floating over the page. */
   .modal-layer[data-kind="rights"] {
-    bottom: var(--tabbar);
     left: var(--nav-left);
   }
 
@@ -3731,12 +3726,156 @@ textarea::placeholder {
   }
 }
 
+/* Upright phones: the tab bar floats over the map (and over the Reports and
+   Know Your Rights pages), one rounded piece of glass clear of the edges, with
+   the map's credits centered under it. */
+@media (width < 768px) and (height >= 500px), (width < 480px) {
+  :root {
+    /* From the bottom of the screen: the credits, clear of the home indicator,
+       then the bar. --tabbar is where the bar's top edge is. */
+    --credits-up: max(0px, var(--safe-bottom) - 0.75rem);
+    --bar: 4.125rem;
+    --bar-bottom: calc(var(--credits-up) + var(--map-credits) + 0.375rem);
+    --tabbar: calc(var(--bar-bottom) + var(--bar));
+  }
+
+  .app {
+    position: relative;
+  }
+
+  .rail {
+    --map-edge: bottom;
+    --at: 0;
+    --bar-pad: 0.25rem;
+    /* Each tab's part of the bar, the last a little wider for its three words.
+       A name too long for its part wraps instead of widening the page. */
+    --bar-room: calc(100% - 2 * var(--bar-pad));
+    --part-1: calc(var(--bar-room) * 0.295);
+    --part-2: calc(var(--bar-room) * 0.315);
+    --part-3: calc(var(--bar-room) * 0.39);
+
+    position: absolute;
+    inset: auto calc(var(--gutter) + var(--safe-right)) var(--bar-bottom)
+      calc(var(--gutter) + var(--safe-left));
+    flex-direction: row;
+    gap: 0;
+    max-width: 30rem;
+    height: var(--bar);
+    margin-inline: auto;
+    padding: var(--bar-pad);
+    border: 0;
+    border-radius: calc(var(--bar) / 2);
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0 0 0 0.0625rem var(--glass-line),
+      var(--glass-shadow);
+  }
+
+  /* On top of the Know Your Rights page. */
+  .app[data-modal="rights"] .rail {
+    z-index: 2050;
+  }
+
+  .rail-item {
+    position: relative;
+    gap: 0.1875rem;
+    padding: 0 0.25rem;
+    border-radius: calc(var(--bar) / 2 - var(--bar-pad));
+    font-size: 0.8125rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .rail-home {
+    flex-grow: 0.295;
+  }
+
+  .rail-reports {
+    flex-grow: 0.315;
+  }
+
+  .rail-rights {
+    flex-grow: 0.39;
+  }
+
+  .rail-icon {
+    width: auto;
+    height: 1.5rem;
+  }
+
+  /* The highlight behind the current tab, its icon and its name. It slides
+     along the bar to the next tab, its back end a little behind its front
+     (see "Motion"). --at is the current tab: 0, 1 or 2. */
+  .app[data-panel="open"]:not([data-modal]) .rail {
+    --at: 1;
+  }
+
+  .app[data-modal="rights"] .rail {
+    --at: 2;
+  }
+
+  .rail::before {
+    --front: var(--at);
+    --end: var(--at);
+    --from: min(var(--front), var(--end));
+    --to: max(var(--front), var(--end));
+
+    content: "";
+    position: absolute;
+    inset-block: var(--bar-pad);
+    inset-inline-start: calc(
+      var(--bar-pad) + min(var(--from), 1) * var(--part-1) + max(var(--from) - 1, 0) * var(--part-2)
+    );
+    inset-inline-end: calc(
+      var(--bar-pad) + min(2 - var(--to), 1) * var(--part-3) + max(1 - var(--to), 0) * var(--part-2)
+    );
+    border-radius: calc(var(--bar) / 2 - var(--bar-pad));
+    background: #39587b;
+  }
+
+  .rail-item:is([aria-expanded="true"], [aria-current="page"], :hover) .rail-icon {
+    background: none;
+  }
+
+  /* Inside the bar, whose ends are round, and light on the highlight too. */
+  .rail-item:focus-visible {
+    outline-color: var(--text);
+    outline-offset: -0.25rem;
+  }
+
+  @media (width < 385px) {
+    .rail-item {
+      padding-inline: 0.125rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  .leaflet-bottom.leaflet-right .leaflet-control-attribution {
+    bottom: calc(var(--credits-up) + 0.125rem);
+    border-radius: 0.5rem;
+  }
+
+  /* What scrolls under the bar can scroll clear of it, and fades out behind it
+     instead of showing in pieces around it. */
+  .panel-cards,
+  .app[data-panel="open"] .search-results,
+  .modal-layer[data-kind="rights"] .modal {
+    padding-bottom: calc(var(--tabbar) + 1rem);
+    scroll-padding-block-end: calc(var(--tabbar) + 1rem);
+    mask-image: linear-gradient(
+      to top,
+      transparent calc(var(--tabbar) - 1.5rem),
+      #000 calc(var(--tabbar) + 1.5rem)
+    );
+  }
+}
+
 /* Phones on their side: too short for a tab bar under the map, so the tabs
    go down the left, with Settings back among them. From 480px wide, so an
    upright phone whose keyboard has shortened the page doesn't switch. */
 @media (480px <= width < 1280px) and (height < 500px) {
   :root {
-    --tabbar: 0px;
     --nav-left: calc(4.75rem + var(--safe-left));
   }
 
@@ -3745,15 +3884,10 @@ textarea::placeholder {
   }
 
   .rail {
-    order: 0;
-    flex-direction: column;
     gap: 0.25rem;
     width: var(--nav-left);
-    height: auto;
     padding: 0.5rem 0.25rem 0.5rem calc(0.25rem + var(--safe-left));
     overflow-y: auto;
-    border-top: 0;
-    border-right: 0.0625rem solid var(--line);
   }
 
   .rail-item {
@@ -4341,6 +4475,14 @@ textarea::placeholder {
     }
   }
 
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      background: var(--glass-glow), var(--glass-tint);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+    }
+  }
+
   /* Behind dialogs on desktop and tablets. On phones a dialog is a page. */
   @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
     .modal-layer {
@@ -4476,6 +4618,27 @@ textarea::placeholder {
   .pick-banner,
   .starter {
     animation: surface-enter 0.18s ease-out;
+  }
+}
+
+/* Upright phones: the tab bar's highlight, from tab to tab. */
+@property --front {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail::before {
+    transition:
+      --front 0.22s var(--ease-out),
+      --end 0.4s var(--ease-out);
   }
 }
 
@@ -4701,6 +4864,14 @@ textarea::placeholder {
     }
   }
 
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      background: var(--rail);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
   @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
     .modal-layer {
       background: rgb(5 7 10 / 0.92);
@@ -4739,6 +4910,27 @@ textarea::placeholder {
       background: Canvas;
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
+    }
+  }
+
+  /* The bar gets an edge, and the current tab its system highlight on the
+     icon, as in the rail. */
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      outline: 0.0625rem solid CanvasText;
+      outline-offset: -0.0625rem;
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .rail::before {
+      content: none;
+    }
+
+    .rail-icon {
+      width: 3rem;
+      border-radius: 0.5rem;
     }
   }
 

@@ -217,7 +217,7 @@ type Edge = "top" | "right" | "bottom" | "left";
 // Everything that can float over the map on phones and tablets. globals.css
 // gives each one a --map-edge: the side of the map it takes up there.
 const MAP_COVERS =
-  ".search, .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
+  ".rail, .search, .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
 
 // Phones and tablets: a point is shown in the part of the map that nothing
 // floats over. Pins are drawn above their point, so this leaves room for

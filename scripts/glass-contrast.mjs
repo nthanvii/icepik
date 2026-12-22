@@ -305,6 +305,17 @@ const SURFACES = [
     items: ROW_TEXT,
   },
   {
+    name: "Tab bar (upright phones)",
+    states: ["rest"],
+    items: [
+      ["#d6dbe7: .rail-item, its icon and name", "#d6dbe7", TEXT],
+      ["#fff on #39587b: the current tab's name", "#fff", TEXT, "#39587b"],
+      ["#7caee6 on #39587b: the current tab's icon", "#7caee6", GRAPHIC, "#39587b"],
+      ["--text: focus ring", "var(--text)", GRAPHIC],
+      ["--text on #39587b: focus ring", "var(--text)", GRAPHIC, "#39587b"],
+    ],
+  },
+  {
     name: "Pick banner and place form",
     states: ["rest"],
     items: [
