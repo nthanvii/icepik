@@ -10,11 +10,12 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-let react;
+// Each worktree brings its own React, so an icon is drawn by the one it came with.
+const reactOf = new WeakMap();
 export async function loadIcons(worktree) {
   const need = createRequire(join(resolve(worktree), "package.json"));
   const ts = need("typescript");
-  react = { h: need("react").createElement, render: need("react-dom/server").renderToStaticMarkup };
+  const react = { h: need("react").createElement, render: need("react-dom/server").renderToStaticMarkup };
   const out = mkdtempSync(join(tmpdir(), "icons-"));
   symlinkSync(join(resolve(worktree), "node_modules"), join(out, "node_modules"));
   writeFileSync(join(out, "package.json"), '{"type":"commonjs"}');
@@ -33,10 +34,13 @@ export async function loadIcons(worktree) {
     writeFileSync(join(out, basename(file).replace(/\.tsx?$/, ".js")), js);
   };
   translate(join(resolve(worktree), "app/_components/icons.tsx"));
-  return (await import(pathToFileURL(join(out, "icons.js")).href)).default;
+  const icons = (await import(pathToFileURL(join(out, "icons.js")).href)).default;
+  for (const icon of Object.values(icons)) if (typeof icon === "function") reactOf.set(icon, react);
+  return icons;
 }
 
 export function markup(Icon, props, unique) {
+  const react = reactOf.get(Icon);
   const html = react.render(react.h(Icon, props));
   return html.replace(/_R_[\w]*_|_r_[\w]*_/g, (id) => `${unique}${id}`);
 }
