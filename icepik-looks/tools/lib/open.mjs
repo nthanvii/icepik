@@ -38,6 +38,13 @@ const TEXTS = [
   "A van and a car next to the bus stop.",
 ];
 
+// Reports of all ages, from a few minutes to over five hours (they expire after six).
+const AGES = [7, 24, 52, 96, 143, 208, 271, 334];
+const aged = (row) => {
+  const born = Date.now() - AGES[(Number(String(row.id).slice(-4)) - 1) % AGES.length] * 60000;
+  return row.created_at && Number.isFinite(born) ? { created_at: new Date(born).toISOString(), expires_at: new Date(born + 6 * 3600000).toISOString() } : {};
+};
+
 export async function openContext(browser, { size = "phone", theme = "dark", scale = 2, reducedMotion = "no-preference", choice = null, setup = "done", locate = true, extra = {} } = {}) {
   const [width, height] = SIZES[size] ?? size;
   const context = await browser.newContext({
@@ -74,7 +81,7 @@ export async function openContext(browser, { size = "phone", theme = "dark", sca
     let body = await response.text();
     if (body.includes("Fixture sighting"))
       body = JSON.stringify(
-        JSON.parse(body, (key, value) => value).map?.((row) => ({ ...row, description: TEXTS[(Number(String(row.id).slice(-4)) - 1) % TEXTS.length] })) ?? JSON.parse(body.replaceAll("Fixture sighting", TEXTS[0])),
+        JSON.parse(body, (key, value) => value).map?.((row) => ({ ...row, ...aged(row), description: TEXTS[(Number(String(row.id).slice(-4)) - 1) % TEXTS.length] })) ?? JSON.parse(body.replaceAll("Fixture sighting", TEXTS[0])),
       );
     return route.fulfill({ response, body }).catch(() => {});
   });
