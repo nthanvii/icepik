@@ -191,7 +191,7 @@ Tick a box only when the work is done, and write the proof beside it: the comman
 
 ## Part 2 checklist
 
-The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `1879827`. Pictures and GIFs: [final/README.md](final/README.md).
+The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `ef78a67`. Pictures and GIFs: [final/README.md](final/README.md).
 
 - [x] The branch is up to date with origin/main, every text from the translators is kept, and any mix I asked for is in.
   - Proof: `git log HEAD..origin/main` is empty; origin/main is still b2420fd, where look/base started. No translations are in the repo yet. The mix: Meltwater's bar, centered credits and icons, and look/base's theme choice.
@@ -215,11 +215,12 @@ The four looks were turned down on 22 December 2026. The branch `floating-bar` t
 - [x] The winner's branch has no working files.
   - Proof: `git diff --name-status origin/main` adds 8 files, all part of the app or its checks: morph.tsx and morph.css (how icons fill), icon-tap.ts (a quick tap still fills them), theme-choice.tsx, theme.ts and theme-script.ts (light or dark), card-motion.ts (the card and its pin), seen-behind.mjs (reads painted colours for the accessibility check). No icepik-looks/, no vercel.json.
 - [x] The branch is pushed, and its preview link and every new or changed text are ready for the report.
-  - Proof: `git ls-remote` shows 1879827; preview: https://icepik-da4gho0ze-jawir3.vercel.app
+  - Proof: `git ls-remote` shows ef78a67; preview: https://icepik-66t7jngey-jawir3.vercel.app
 
 ### Not tested
 - A real iPhone: the blur, VoiceOver, the keyboard, and the setup's Alerts step. In the WebKit test browser the page reloads as soon as the service worker for alerts starts, which closes the setup. origin/main does the same there, and the app has no code that reloads, so it is most likely the test browser.
 - The CAPTCHA in light mode: the test build never shows it.
 
 ### To know
+- After the checklist, the owner saw a dot in the middle of the filled round icons. The growing stroke went past the middle of the circle. Fixed for Person, Locate, Information, Search and Light or dark. `tools/icon-holes.mjs` measures all 27 filling icons: 0 with a hole, in Chromium and WebKit.
 - On 22 December a WebKit check loaded real CARTO map tiles for a moment: once the service worker runs, WebKit goes round the stand-in map. `tools/lib/open.mjs` now cuts the test browsers off from everything but this machine.

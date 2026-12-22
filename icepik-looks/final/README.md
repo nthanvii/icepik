@@ -2,7 +2,7 @@
 
 The four looks were turned down on 22 December 2026. Today's style stays, with a floating bar, animated icons, a light mode and calmer map buttons. It is on the branch `floating-bar`, in [nthanvii/icepik#34](https://github.com/nthanvii/icepik/pull/34).
 
-- [Preview](https://icepik-da4gho0ze-jawir3.vercel.app)
+- [Preview](https://icepik-66t7jngey-jawir3.vercel.app)
 - [Text fixes and their approval](../fixes.md)
 - [The checklist with its proof](../progress.md)
 
@@ -53,6 +53,12 @@ The map in the pictures is made up.
 ## Icons
 
 From outline to filled and back: first at real speed, then slowly.
+
+Only icons the app shows are here. Information and Warning are drawn but not used anywhere yet. Unverified, the yellow triangle, has the colors of the app.
+
+The dot in the middle of round icons, before and now (Person, Locate, Search, Information, Light or dark):
+
+<img src="icon-circles.webp" alt="Five round icons while they fill: before, a dot stays in the middle; now it closes">
 
 <img src="icons-1.gif" width="480" alt="Icons, part 1">
 

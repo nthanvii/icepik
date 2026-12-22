@@ -17,7 +17,9 @@ const [wt, main, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const icons = await loadIcons(wt);
 const old = await loadIcons(main);
-const list = Object.keys(TITLES).filter((k) => icons[k]).flatMap((k) => (VARIANTS[k] ?? [{}]).map((props) => ({ k, props, name: TITLES[k](props) })));
+// Only what the app shows: an icon nobody uses isn't in the pictures.
+const used = readdirSync(join(wt, "app/_components")).filter((f) => f.endsWith(".tsx") && f !== "icons.tsx").map((f) => readFileSync(join(wt, "app/_components", f), "utf8")).join("\n");
+const list = Object.keys(TITLES).filter((k) => icons[k] && new RegExp(`<${k}\\b`).test(used)).flatMap((k) => (VARIANTS[k] ?? [{}]).map((props) => ({ k, props, name: TITLES[k](props) })));
 const PER = 12;
 const pages = Array.from({ length: Math.ceil(list.length / PER) }, (_, i) => list.slice(i * PER, i * PER + PER));
 const browser = await chromium.launch();
@@ -39,8 +41,10 @@ async function make({ kind, items, i }) {
     .pair svg{display:block;width:76px;height:76px;margin:0 auto 6px}
     .old svg{opacity:.62}.new{all:unset;color:var(--text)}.new i,.old i{font-style:normal;color:var(--muted);font-size:15px;font-weight:500}
     .cell:nth-child(n) .new svg{width:76px;height:76px}
+    /* The three statuses in the colours they have in the app. */
+    .s-verified svg{color:var(--verified-icon)}.s-unverified svg{color:var(--unverified-icon)}.s-disputed svg{color:var(--disputed-icon)}
   </style></head><body><div class="top"><span>${calm ? "Reduced motion" : "Icons"}, ${i + 1} of ${pages.length}</span><span class="speed">real speed</span></div><div class="grid">${items
-    .map(({ k, props, name }, n) => `<div class="cell"><div class="pair"><div class="old">${old[k] ? markup(old[k], props, `o${n}`) : '<svg viewBox="0 0 24 24"></svg>'}<i>today</i></div><button type="button" class="new" tabindex="-1">${markup(icons[k], props, `n${n}`)}<i>new</i></button></div>${name}</div>`)
+    .map(({ k, props, name }, n) => `<div class="cell${k === "StatusIcon" ? ` s-${props.status}` : ""}"><div class="pair"><div class="old">${old[k] ? markup(old[k], props, `o${n}`) : '<svg viewBox="0 0 24 24"></svg>'}<i>today</i></div><button type="button" class="new" tabindex="-1">${markup(icons[k], props, `n${n}`)}<i>new</i></button></div>${name}</div>`)
     .join("")}</div></body></html>`));
   await page.goto("http://look.test/");
   await page.evaluate(() => document.fonts.ready);
