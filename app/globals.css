@@ -3737,6 +3737,10 @@ textarea::placeholder {
     --bar: 4.125rem;
     --bar-bottom: calc(var(--credits-up) + var(--map-credits) + 0.375rem);
     --tabbar: calc(var(--bar-bottom) + var(--bar));
+    /* How far the bar goes down while a page covers the credits: to as far
+       from the bottom edge as from the sides, or just above the home
+       indicator. */
+    --bar-drop: calc(var(--bar-bottom) - max(var(--gutter), var(--credits-up)));
   }
 
   .app {
@@ -3769,6 +3773,12 @@ textarea::placeholder {
       inset 0 0.0625rem 0 var(--glass-shine),
       inset 0 0 0 0.0625rem var(--glass-line),
       var(--glass-shadow);
+  }
+
+  /* Reports and Know Your Rights cover the map and its credits: the bar takes
+     their place, and goes back up with the map. */
+  .app:is([data-panel="open"], [data-modal="rights"]) .rail {
+    translate: 0 var(--bar-drop);
   }
 
   /* On top of the Know Your Rights page. */
@@ -3856,17 +3866,18 @@ textarea::placeholder {
     border-radius: 0.5rem;
   }
 
-  /* What scrolls under the bar can scroll clear of it, and fades out behind it
-     instead of showing in pieces around it. */
+  /* What scrolls under the bar (which is down then) can scroll clear of it, and
+     fades out behind it instead of showing in pieces around it. */
   .panel-cards,
   .app[data-panel="open"] .search-results,
   .modal-layer[data-kind="rights"] .modal {
-    padding-bottom: calc(var(--tabbar) + 1rem);
-    scroll-padding-block-end: calc(var(--tabbar) + 1rem);
+    --bar-top: calc(var(--tabbar) - var(--bar-drop));
+    padding-bottom: calc(var(--bar-top) + 1rem);
+    scroll-padding-block-end: calc(var(--bar-top) + 1rem);
     mask-image: linear-gradient(
       to top,
-      transparent calc(var(--tabbar) - 1.5rem),
-      #000 calc(var(--tabbar) + 1.5rem)
+      transparent calc(var(--bar-top) - 1.5rem),
+      #000 calc(var(--bar-top) + 1.5rem)
     );
   }
 }
@@ -4621,7 +4632,8 @@ textarea::placeholder {
   }
 }
 
-/* Upright phones: the tab bar's highlight, from tab to tab. */
+/* Upright phones: the tab bar goes down and up, and its highlight from tab
+   to tab. */
 @property --front {
   syntax: "<number>";
   inherits: false;
@@ -4635,6 +4647,10 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .rail {
+    transition: translate 0.4s var(--ease-out);
+  }
+
   .rail::before {
     transition:
       --front 0.22s var(--ease-out),
