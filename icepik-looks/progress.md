@@ -191,13 +191,13 @@ Tick a box only when the work is done, and write the proof beside it: the comman
 
 ## Part 2 checklist
 
-The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `c0e1f19`. Pictures and GIFs: [final/README.md](final/README.md).
+The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `1879827`. Pictures and GIFs: [final/README.md](final/README.md).
 
 - [x] The branch is up to date with origin/main, every text from the translators is kept, and any mix I asked for is in.
   - Proof: `git log HEAD..origin/main` is empty; origin/main is still b2420fd, where look/base started. No translations are in the repo yet. The mix: Meltwater's bar, centered credits and icons, and look/base's theme choice.
 - [x] Every screen is finished in dark and light mode, with its pressed, focused, loading, empty and error states.
   - Proof: `tools/all-states.mjs`, phone and desktop, looked at in both modes (final/every-screen-*.webp): home (also map only, choosing a spot, naming a place), Reports (also search, results, one chosen, empty, failed, loading, nothing found), alert card (also with photos), photo viewer, report form (also nearby, errors, photos and covers), Settings: account, places, alerts, general, privacy, the terms, profile menu, clear this device, delete account, Log in (also wrong password), save account (also errors), forgot password (also errors), recovery key and new key, alerts (off, on, refused, blocked, unsupported, iPhone), setup: all five steps, the end, "Show where I am", Know Your Rights (also an open topic and report abuse), the terms before the first use, the splash. The states that need a photo, a password or notifications (photo covers, new key, alerts on) were opened by the repo's flow scripts and measured by `a11y-audit.mjs`, not looked at one by one.
-  - Pressed and focused: `tools/focus-press.mjs` tried 124 controls on phones and 102 on desktop, in both modes. All have a visible focus ring. 27 didn't answer a press with reduced motion; they do now. On desktop one was left (a row that is already chosen), fixed after that run.
+  - Pressed and focused: `tools/focus-press.mjs` tried 124 controls on phones and 102 on desktop, in both modes. All have a visible focus ring. 27 findings on phones and 2 on desktop didn't answer a press with reduced motion; all do now (last runs: 0 left).
 - [x] The part 1 checks on texts, build, lint, contrast, unchanged files and WebKit pass on every screen.
   - Proof: build and lint clean; `i18n:check` 0 problems in 1993 checks; `leftovers.mjs` 0 leftover texts in 125 screens; `fit.mjs --lang en` 0 problems in 188 states at 390x844, 360x667 and 1280x800; `glass-contrast.mjs` 566 of 566. No change to package.json, package-lock.json, proxy.ts, public/sw.js or scripts/layout-baseline.json. POLICY_VERSION is new on purpose (approved 22 December). `tools/webkit-all.mjs`: 90 of 90 screens fine in WebKit 26.6, with the service worker for alerts switched off (see "Not tested").
 - [x] setup-flows, recovery-flows, alerts-flows, photo-flows and a11y-audit pass, as they do on origin/main today.
@@ -207,7 +207,7 @@ The four looks were turned down on 22 December 2026. The branch `floating-bar` t
 - [x] The only existing texts you changed are the terms and those I approved, word for word. Every text that doesn't fit in English or en-XA, on any screen, is on the winner's list in fixes.md.
   - Proof: changed: `policy.privacy.deviceKeeps`, `policy.privacy.deleteAccount`, `settings.setupIntro`, `settings.setupIntroDemo`, all approved on 22 December. New: 9 keys. fixes.md, list 5: 29 numbers with pictures, marked approved or waiting.
 - [x] With the processor slowed down 4 times, animations are as smooth as in today's app.
-  - Proof: `tools/perf.mjs`, 3 runs of each, 6 actions: both draw a frame every 16.7 ms (60 a second). Frames later than 34 ms: about 1% here, about 0.3% on origin/main, roughly one more late frame for every two or three actions.
+  - Proof: `tools/perf.mjs`, 3 runs of each, 6 actions: both draw a frame every 16.7 ms (60 a second). Frames later than 34 ms: 28 of 3035 (0.9%) here and 9 of 3141 (0.3%) on origin/main, so about one more late frame in every five actions.
 - [x] You've told me how much the download grew.
   - Proof: `tools/perf.mjs`: the first page loads 513.6 kB compressed against 505.8 kB, so 7.8 kB (1.5%) more: 4.4 kB of scripts, 3.3 kB of styles. No new typeface or package.
 - [x] There are new GIFs of the final icons and before-and-after screenshots, on look/notes.
@@ -215,7 +215,7 @@ The four looks were turned down on 22 December 2026. The branch `floating-bar` t
 - [x] The winner's branch has no working files.
   - Proof: `git diff --name-status origin/main` adds 8 files, all part of the app or its checks: morph.tsx and morph.css (how icons fill), icon-tap.ts (a quick tap still fills them), theme-choice.tsx, theme.ts and theme-script.ts (light or dark), card-motion.ts (the card and its pin), seen-behind.mjs (reads painted colours for the accessibility check). No icepik-looks/, no vercel.json.
 - [x] The branch is pushed, and its preview link and every new or changed text are ready for the report.
-  - Proof: `git ls-remote` shows c0e1f19; preview: https://icepik-7vvyrs6qd-jawir3.vercel.app
+  - Proof: `git ls-remote` shows 1879827; preview: https://icepik-da4gho0ze-jawir3.vercel.app
 
 ### Not tested
 - A real iPhone: the blur, VoiceOver, the keyboard, and the setup's Alerts step. In the WebKit test browser the page reloads as soon as the service worker for alerts starts, which closes the setup. origin/main does the same there, and the app has no code that reloads, so it is most likely the test browser.

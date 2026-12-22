@@ -36,7 +36,7 @@ Where: the same place, on the demo.
 
 The four looks were turned down on 22 December 2026, so lists 1 to 4 stay empty. This list has every text on any screen that doesn't fit, in English or in en-XA.
 
-**In English, nothing fails any more** at 390x844, 360x667 and 1280x800 (`fit.mjs --lang en`: 0 problems in 188 states). Everything below is en-XA. No words were changed to make them fit. 5.1 to 5.8 change the layout; the rest are listed after them.
+**In English, nothing fails any more** at 390x844, 360x667 and 1280x800 (`fit.mjs --lang en`: 0 problems in 188 states). Everything below is en-XA. No words were changed to make them fit. 5.1 to 5.6 change the layout, 5.7 stays as it is, and the rest are listed after them.
 
 List 0: both wordings were approved on 22 December 2026, and are in the app word for word.
 
