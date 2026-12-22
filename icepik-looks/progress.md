@@ -122,7 +122,8 @@ Tick a box only when the work is done, and write the proof beside it: the comman
   - Proof: `setup-flows.mjs`: 93 of 93 passed, with the new first step (its `theme` part covers the setup, Settings, the map as vectors and as plain pictures, a saved choice before the first paint, a change of the device's setting while the app is open, and "Clear this device"); after the change that lets a calm fade pass, `--only motion,settings`: 7 of 7. `recovery-flows.mjs` 46 of 46, `photo-flows.mjs` 90 of 90, `alerts-flows.mjs` 128 of 128. Easy to miss: 1. both kinds of map follow the app; 2. `tools/status-strip.mjs`: behind the iPhone's clock white has at least 16.8:1 on all seven screens in light mode (iPhone safe area emulated, not tested on a real iPhone); 3. the browser bar gets both its tag and the page's background; 4. the CAPTCHA gets the app's mode, not tested, because the test build never shows it. List 0 is in fixes.md.
 - [x] look/base: messages/en.json has only new keys compared with origin/main, plus the changed terms. Every new key has a note, and npm run i18n:check passes. If it fails only because a translation is missing or out of date, list those keys for the translators.
   - Proof: compared with b2420fd: 0 keys gone, 9 new (`theme.label`, `theme.hint`, `theme.device`, `theme.deviceHint`, `theme.light`, `theme.dark`, `setup.stepTheme`, `setup.themeHeading`, `setup.doneTheme`), each with a note, and 2 changed, both in the terms (`policy.privacy.deviceKeeps`, `policy.privacy.deleteAccount`). `npm run i18n:check`: "0 problems in 1993 checks".
-- [ ] The sheet of the four home screens is pushed and I have its link.
+- [x] The sheet of the four home screens is pushed and I have its link.
+  - Proof: icepik-looks/sheets/first-home.webp, pushed and linked in the chat on 22 December.
 - Each look: the seven screens work in dark and light mode. Proof: one line per screen.
   - [ ] Look 1
   - [ ] Look 2
