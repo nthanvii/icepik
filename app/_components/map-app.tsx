@@ -27,6 +27,7 @@ import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
+import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { readLayout, useLayout } from "@/lib/layout";
 import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
@@ -217,7 +218,7 @@ type Edge = "top" | "right" | "bottom" | "left";
 // Everything that can float over the map on phones and tablets. globals.css
 // gives each one a --map-edge: the side of the map it takes up there.
 const MAP_COVERS =
-  ".rail, .search, .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
+  ".rail, .search, .map-shell > .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
 
 // Phones and tablets: a point is shown in the part of the map that nothing
 // floats over. Pins are drawn above their point, so this leaves room for
@@ -231,7 +232,8 @@ function compactPadding(): Padding {
     const style = getComputedStyle(element);
     const edge = style.getPropertyValue("--map-edge").trim() as Edge;
     if (!(edge in taken) || style.visibility === "hidden") continue;
-    const box = element.getBoundingClientRect();
+    // The card may still be growing out of its pin: what counts is its place.
+    const box = element.matches(CARD) ? cardBox(element) : element.getBoundingClientRect();
     const overMap =
       box.width > 0 &&
       box.height > 0 &&
@@ -850,7 +852,8 @@ export function MapApp() {
   // Close the alert card. If focus was in it, go back to the row or pin that
   // opened it, or else to the map.
   function closeCard(close: () => void) {
-    const card = document.querySelector(".detail-card");
+    const card = document.querySelector<HTMLElement>(CARD);
+    if (card && cardPoint) shrinkToPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
     const wasInCard = Boolean(card?.contains(document.activeElement));
     const opener = cardOpener.current;
     cardOpener.current = null;
@@ -1118,6 +1121,23 @@ export function MapApp() {
     if (selectedId && !selected && loadState === "ready") onSelectedGone();
   }, [selectedId, selected, loadState]);
   const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
+
+  // The alert card grows out of its pin, or out of the first of a group's, and
+  // goes back into it (lib/card-motion.ts, closeCard). Not when a report is
+  // picked from a group's card: that one just gives way.
+  const cardPoint: Point | null = selected ?? (group.length > 1 ? group[0] : null);
+  const cardKey = selected ? selected.id : group.length > 1 ? "group" : null;
+  const lastCard = useRef<string | null>(null);
+  const onCardShown = useEffectEvent(() => {
+    const before = lastCard.current;
+    lastCard.current = cardKey;
+    const card = document.querySelector<HTMLElement>(CARD);
+    if (!card || !cardPoint || before === "group") return;
+    growFromPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
+  });
+  useLayoutEffect(() => {
+    onCardShown();
+  }, [cardKey]);
   // Phones start with the list closed, everything else with it open. Desktop
   // leaves an untouched panel to CSS ("auto"); phones and tablets always say
   // which it is, so the tabs know what's showing.
@@ -1251,7 +1271,7 @@ export function MapApp() {
   // is known). Keep its pin in view when it does.
   useEffect(() => {
     if (!selectedId || !compact) return;
-    const card = document.querySelector(".detail-card");
+    const card = document.querySelector(CARD);
     if (!card) return;
     const observer = new ResizeObserver(() => revealSelected());
     observer.observe(card);
@@ -1262,7 +1282,8 @@ export function MapApp() {
   // card has rendered, and again when the window changes size.
   useEffect(() => {
     const measure = () => {
-      const card = document.querySelector(".detail-card")?.getBoundingClientRect();
+      const open = document.querySelector<HTMLElement>(CARD);
+      const card = open ? cardBox(open) : null;
       const controls = document.querySelector(".map-controls")?.getBoundingClientRect();
       setControlsCovered(
         Boolean(
@@ -1360,7 +1381,8 @@ export function MapApp() {
 
     const shell = document.querySelector(".map-shell")?.getBoundingClientRect();
     const panel = document.querySelector(".panel-cards");
-    const detail = document.querySelector(".detail-card")?.getBoundingClientRect();
+    const card = document.querySelector<HTMLElement>(CARD);
+    const detail = card ? cardBox(card) : null;
     if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
 
     // The list's right edge: its cards plus 0.75rem, as before its scroll

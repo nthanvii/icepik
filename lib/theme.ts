@@ -47,7 +47,13 @@ export function useTheme(): Theme {
 }
 
 function showTheme(theme: Theme) {
-  document.documentElement.setAttribute("data-theme", theme);
+  const root = document.documentElement;
+  // Everything changes at once: without this, what fades its colours (buttons,
+  // the choices themselves) would lag behind the page in a muddy half-way tone.
+  root.setAttribute("data-theme-switch", "");
+  root.setAttribute("data-theme", theme);
+  void document.body.offsetHeight;
+  root.removeAttribute("data-theme-switch");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
 }
 

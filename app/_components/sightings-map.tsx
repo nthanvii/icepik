@@ -82,6 +82,9 @@ export type MapApi = {
   // Back to a saved view at once, without counting as a move.
   restoreView(view: MapView): void;
   center(): Point | null;
+  // Where the head of a point's pin is in the window now, also while the map
+  // moves. null when it's outside the map.
+  pinInWindow(point: Point): { x: number; y: number } | null;
   // Whether the map has moved since it loaded, other than by centerOn: the
   // person dragged or zoomed it, or the app showed them something.
   moved(): boolean;
@@ -165,6 +168,14 @@ export function SightingsMap({
     () => ({
       showPoint(point, padding) {
         map.current?.panInside([point.lat, point.lng], padding);
+      },
+      pinInWindow(point) {
+        const box = map.current?.getContainer().getBoundingClientRect();
+        if (!map.current || !box?.width) return null;
+        const { x, y } = map.current.latLngToContainerPoint([point.lat, point.lng]);
+        // The head is drawn above the point (map-pins.ts).
+        const head = y - 28;
+        return x >= 0 && head >= 0 && x <= box.width && head <= box.height ? { x: box.left + x, y: box.top + head } : null;
       },
       showPoints(points, padding) {
         const L = leaflet.current;
