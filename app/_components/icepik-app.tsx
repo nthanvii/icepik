@@ -1,6 +1,7 @@
 "use client";
 
 import { useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { useIconTaps } from "@/lib/icon-tap";
 import { useLanguageSetup } from "@/lib/i18n/react";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
@@ -13,6 +14,8 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
   // The language: chosen on the phone, its texts loaded while the splash
   // shows (at once for English).
   const languageReady = useLanguageSetup();
+  // A quick tap still fills a button's icon completely (morph.css).
+  useIconTaps();
 
   // Unknown until the browser's storage can be read.
   let screen;

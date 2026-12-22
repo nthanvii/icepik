@@ -308,11 +308,6 @@ summary {
   color: #7caee6;
 }
 
-.rail-item[aria-expanded="true"] .rail-icon svg {
-  width: 2rem;
-  height: 2rem;
-}
-
 .rail-settings {
   margin-top: auto;
 }
@@ -2913,8 +2908,7 @@ textarea::placeholder {
     display: flex;
   }
 
-  .rail-icon svg,
-  .rail-item[aria-expanded="true"] .rail-icon svg {
+  .rail-icon svg {
     width: 1.5rem;
     height: 1.5rem;
   }
@@ -4677,46 +4671,13 @@ textarea::placeholder {
   }
 }
 
-/* Icons that answer what was done (15 December 2026). Each plays once, for
-   0.3 s or less, apart from the locate pulse (4.5 s at most). All of it is
-   only here, where motion is welcome: with reduced motion the end states
-   come at once. Hover nudges only with a mouse, so a tap never leaves an
-   arrow pushed. */
-@keyframes icon-pop {
-  from {
-    scale: 0.85;
-  }
-}
-
+/* What answers an action besides the icons filling (morph.css). Each plays
+   once, for 0.3 s or less, apart from the locate pulse (4.5 s at most). All of
+   it is only here, where motion is welcome: with reduced motion the end states
+   come at once. */
 @keyframes check-draw {
   from {
     stroke-dashoffset: 1;
-  }
-}
-
-@keyframes vote-up {
-  40% {
-    translate: 0 -0.25rem;
-  }
-}
-
-@keyframes vote-down {
-  40% {
-    translate: 0 0.25rem;
-  }
-}
-
-@keyframes bell-ring {
-  20% {
-    rotate: 14deg;
-  }
-
-  45% {
-    rotate: -10deg;
-  }
-
-  70% {
-    rotate: 5deg;
   }
 }
 
@@ -4735,14 +4696,6 @@ textarea::placeholder {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* A chosen tab, section or kind: its icon pops. Direct children, so the
-     whole profile picture pops on the Settings rail item, not its pattern. */
-  .rail-item:is([aria-expanded="true"], [aria-current="page"]) .rail-icon > :is(svg, .avatar),
-  .split-tab[aria-selected="true"] .icon-chip > svg,
-  .report-form .choice:has(input:checked) .icon-chip > svg {
-    animation: icon-pop 0.28s var(--ease-pop);
-  }
-
   /* The card's full-address chevron turns over (it was swapped). */
   .detail-title-toggle .chevron {
     transition: rotate 0.2s var(--ease-out);
@@ -4759,25 +4712,10 @@ textarea::placeholder {
     animation: locate-seek 0.9s ease-in-out 5;
   }
 
-  /* A vote that went through: its arrow nods its way (sighting-card.tsx). */
-  .vote-up[data-landed] svg {
-    animation: vote-up 0.3s var(--ease-out);
-  }
-
-  .vote-down[data-landed] svg {
-    animation: vote-down 0.3s var(--ease-out);
-  }
-
   /* Setup: a finished step's tick draws itself in. */
-  .setup-step[data-state="done"] .icon-chip path {
+  .setup-step[data-state="done"] .icon-chip .line-draw {
     stroke-dasharray: 1;
     animation: check-draw 0.3s var(--ease-out) 0.05s backwards;
-  }
-
-  /* Alerts just turned on: the bell rings once (settings-dialog.tsx). */
-  .info-card .icon-chip[data-ring] svg {
-    transform-origin: 50% 15%;
-    animation: bell-ring 0.5s var(--ease-out) 0.15s backwards;
   }
 
   /* Messages ease in. A swipe let go early glides back (map-app.tsx marks
@@ -4795,41 +4733,6 @@ textarea::placeholder {
   .report-form .choice,
   .setup-choice {
     transition: background var(--motion-fast);
-  }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .link-button .arrow,
-  .resource-link .arrow,
-  .list-row .chevron,
-  .link-row .chevron,
-  .place-link .chevron,
-  .back-link svg {
-    transition: translate var(--motion-fast) var(--ease-out);
-  }
-
-  .link-button:hover .arrow,
-  .resource-link:hover .arrow {
-    translate: 0.1875rem 0;
-  }
-
-  .list-row:hover .chevron,
-  .link-row:hover .chevron,
-  .place-link:hover .chevron {
-    translate: 0.125rem 0;
-  }
-
-  .back-link:hover svg {
-    translate: -0.125rem 0;
-  }
-
-  /* Close buttons: the × makes a quarter turn (it looks the same after). */
-  .close-icon {
-    transition: rotate 0.2s var(--ease-out);
-  }
-
-  button:hover > .close-icon {
-    rotate: 90deg;
   }
 }
 

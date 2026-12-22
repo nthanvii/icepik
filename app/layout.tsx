@@ -5,6 +5,7 @@ import { translate } from "@/lib/i18n/core";
 import { serverLang, serverLanguage } from "@/lib/i18n/server";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+import "./morph.css";
 
 const outfit = Outfit({
   variable: "--font-outfit",

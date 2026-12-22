@@ -259,7 +259,8 @@ function inPageChecks() {
     if (!chip && (!control || words)) continue;
     if (!shown(svg) || inactive(svg) || !onTop(svg)) continue;
     if (svg.closest(".leaflet-marker-icon, .leaflet-container .leaflet-pane")) continue;
-    const shape = svg.querySelector("path, circle, rect");
+    // Not a mask or a clip path (app/_components/morph.tsx): those never show.
+    const shape = [...svg.querySelectorAll("path, circle, rect")].find((part) => !part.closest("defs"));
     const ss = shape ? getComputedStyle(shape) : null;
     const paint =
       ss && ss.stroke !== "none" && parse(ss.stroke)?.a ? ss.stroke : ss && ss.fill !== "none" ? ss.fill : getComputedStyle(svg).color;

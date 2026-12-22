@@ -52,7 +52,7 @@ import {
   type Msg,
   type ShownKey,
 } from "./account-recovery";
-import { AlertsSettings, alertsJustTurnedOn, forgetAlertsJustTurnedOn } from "./alerts-settings";
+import { AlertsSettings } from "./alerts-settings";
 import { BrandLogo } from "./brand-logo";
 import { useDemo } from "./demo-context";
 import { Captcha, captchaEnabled } from "./captcha";
@@ -807,12 +807,10 @@ function TabPane({
 function AlertsInfo() {
   const { t } = useT();
   const { on } = useAlertSettings();
-  // Just back from turning alerts on: the bell rings once (globals.css).
-  const [ring] = useState(alertsJustTurnedOn);
-  useEffect(() => forgetAlertsJustTurnedOn(), []);
   return (
     <div className="info-card">
-      <span className="icon-chip" data-ring={(ring && on) || undefined}>
+      {/* A filled bell while alerts are on (morph.css). */}
+      <span className="icon-chip" data-icon-on={on || undefined}>
         <SettingsTabIcon tab="alerts" />
       </span>
       <p className="detail-hint">{t(on ? "alerts.entryOn" : "alerts.entryOff")}</p>
