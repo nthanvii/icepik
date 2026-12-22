@@ -7,30 +7,34 @@ import {
   CUSTOM_PLACES_MAX,
   removeCustomPlace,
   savePlace,
+  useThemeChoice,
   type LocationAnswer,
   type PlaceName,
 } from "@/lib/device-storage";
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings } from "./alerts-settings";
 import { useDemo } from "./demo-context";
-import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon } from "./icons";
+import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
+import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 
-// The setup: account, location, saved places and alerts, one step at a time.
+// The setup: light or dark, account, location, saved places and alerts, one
+// step at a time. Light or dark comes first, so the rest already shows in it.
 // It opens by itself once, after the terms are agreed, and again from
 // Settings ("Open setup"). It sits over the live map, which it steps away
 // from to show the person where they are and to let them place their home,
 // work and other places. Nothing here is sent anywhere that the same choice
 // in Settings or on the map wouldn't send: each step uses the same code.
 
-type Step = "account" | "location" | "places" | "alerts" | "done";
+type Step = "theme" | "account" | "location" | "places" | "alerts" | "done";
 
 const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
+  theme: "setup.stepTheme",
   account: "setup.stepAccount",
   location: "setup.stepLocation",
   places: "setup.stepPlaces",
@@ -43,6 +47,7 @@ type Line = { key: MessageKey; values?: Values } | null;
 
 // The steps' icons in the sidebar (tablets and desktop), as in Settings.
 const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
+  theme: <ThemeIcon />,
   account: <PersonIcon />,
   location: <LocateIcon />,
   places: <PinOutlineIcon />,
@@ -80,9 +85,9 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const compact = useLayout() === "phone";
   // The demo has no alerts.
   const steps: Step[] = demo
-    ? ["account", "location", "places", "done"]
-    : ["account", "location", "places", "alerts", "done"];
-  const [step, setStep] = useState<Step>("account");
+    ? ["theme", "account", "location", "places", "done"]
+    : ["theme", "account", "location", "places", "alerts", "done"];
+  const [step, setStep] = useState<Step>("theme");
   // The account step's choices, or Log in or Save account in its place.
   const [accountView, setAccountView] = useState<"choose" | "save" | "login">("choose");
   const at = steps.indexOf(step);
@@ -142,8 +147,9 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
 
   const content = (
     <>
+      {step === "theme" ? <ThemeStep onNext={next} /> : null}
       {step === "account" ? (
-        <AccountStep settings={settings} onChoose={(view) => setAccountView(view)} onNext={next} />
+        <AccountStep settings={settings} onChoose={(view) => setAccountView(view)} onBack={back} onNext={next} />
       ) : null}
       {step === "location" ? (
         <LocationStep
@@ -260,6 +266,23 @@ function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => 
   );
 }
 
+// --- Light or dark -------------------------------------------------------
+
+function ThemeStep({ onNext }: { onNext: () => void }) {
+  const { t } = useT();
+  const hint = useId();
+  return (
+    <>
+      <section className="settings-section" aria-labelledby="setup-step-title">
+        <StepHeading>{t("setup.themeHeading")}</StepHeading>
+        <p id={hint}>{t("theme.hint")}</p>
+        <ThemeChoice labelledBy="setup-step-title" describedBy={hint} />
+      </section>
+      <StepButtons onNext={onNext} />
+    </>
+  );
+}
+
 // --- Account -------------------------------------------------------------
 
 const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageKey; risks: MessageKey[] }> = {
@@ -303,10 +326,12 @@ const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageK
 function AccountStep({
   settings,
   onChoose,
+  onBack,
   onNext,
 }: {
   settings: SettingsProps | null;
   onChoose: (view: "save" | "login") => void;
+  onBack: () => void;
   onNext: () => void;
 }) {
   const { t, tr } = useT();
@@ -387,6 +412,7 @@ function AccountStep({
         </p>
       </section>
       <StepButtons
+        onBack={onBack}
         onNext={carryOn}
         nextLabel={chosen === "login" ? "setup.continueLogin" : chosen === "create" ? "setup.continueSave" : "setup.next"}
         nextDescribedBy={message ? messageId : undefined}
@@ -631,6 +657,7 @@ function DoneStep({
   const { t, tp } = useT();
   const demo = useDemo();
   const alerts = useAlertSettings();
+  const themeChoice = useThemeChoice();
   const username = usernameOf(settings?.user ?? null);
   const placeCount =
     (settings?.places.home ? 1 : 0) + (settings?.places.work ? 1 : 0) + (settings?.customPlaces.length ?? 0);
@@ -640,6 +667,10 @@ function DoneStep({
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{t("setup.doneHeading")}</StepHeading>
         <dl className="setup-summary">
+          <div>
+            <dt>{t("setup.doneTheme")}</dt>
+            <dd>{t(THEME_LABEL[themeChoice])}</dd>
+          </div>
           <div>
             <dt>{t("setup.doneAccount")}</dt>
             <dd>{username ? t("setup.doneAccountSaved", { username }) : t("setup.doneAccountAnonymous")}</dd>

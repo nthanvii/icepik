@@ -6071,6 +6071,66 @@
     "labelOf": null,
     "refersTo": []
   },
+  "theme.label": {
+    "note": "Name of the choice between a light and a dark ICEPik, in Settings, General. Above three choices: Same as this device, Light, Dark.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.hint": {
+    "note": "Under the name of the choice between light and dark, in Settings, General and on the first setup step. Two sentences: the map turns light or dark with ICEPik, and the choice is kept on this device only.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.device": {
+    "note": "One of the three choices between light and dark: ICEPik is light or dark as the phone or computer is set. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.deviceHint": {
+    "note": "Hint under the choice “Same as this device”. “Setting” is the phone's or computer's own setting for light or dark. ICEPik is a name and stays as it is.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.light": {
+    "note": "One of the three choices between light and dark: ICEPik and the map are always light. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.dark": {
+    "note": "One of the three choices between light and dark: ICEPik and the map are always dark. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "settings.motionLabel": {
     "note": "Label of a switch in General. Turns the slow blue moving background on or off.",
     "screen": "settings",
@@ -6948,8 +7008,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "setup.stepTheme": {
+    "note": "Name of the first setup step, in the “Step 1 of 5” line and the sidebar of tablets and desktop. As short as the English.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "setup.stepAccount": {
-    "note": "Name of the first setup step, in the “Step 1 of 4” line and the sidebar of tablets and desktop. One word.",
+    "note": "Name of the second setup step, in the “Step 2 of 5” line and the sidebar of tablets and desktop. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6959,7 +7029,7 @@
     "refersTo": []
   },
   "setup.stepLocation": {
-    "note": "Name of the second setup step, in the “Step 2 of 4” line and the sidebar. One word.",
+    "note": "Name of the third setup step, in the “Step 3 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6969,7 +7039,7 @@
     "refersTo": []
   },
   "setup.stepPlaces": {
-    "note": "Name of the third setup step, in the “Step 3 of 4” line and the sidebar. One word.",
+    "note": "Name of the fourth setup step, in the “Step 4 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6979,7 +7049,7 @@
     "refersTo": []
   },
   "setup.stepAlerts": {
-    "note": "Name of the fourth setup step, in the “Step 4 of 4” line and the sidebar. One word.",
+    "note": "Name of the fifth setup step, in the “Step 5 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6989,7 +7059,7 @@
     "refersTo": []
   },
   "setup.progress": {
-    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
+    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepTheme, stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
     "screen": "setup",
     "tier": 2,
     "max": 40,
@@ -7053,7 +7123,7 @@
     "refersTo": []
   },
   "setup.next": {
-    "note": "Button at the bottom of each setup step. Goes to the next step. Same button as setup.continueLogin and setup.continueSave, which replace it on the first step.",
+    "note": "Button at the bottom of each setup step. Goes to the next step. Same button as setup.continueLogin and setup.continueSave, which replace it on the second step.",
     "screen": "setup",
     "tier": 2,
     "max": 12,
@@ -7062,7 +7132,7 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.accountHeading": {
+  "setup.themeHeading": {
     "note": "Heading of the first setup step. A question.",
     "screen": "setup",
     "tier": 2,
@@ -7072,8 +7142,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "setup.accountHeading": {
+    "note": "Heading of the second setup step. A question.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "setup.accountLoggedIn": {
-    "note": "First setup step, when this device already has a saved account. <user> wraps the username in bold; the username is never translated.",
+    "note": "Second setup step, when this device already has a saved account. <user> wraps the username in bold; the username is never translated.",
     "screen": "setup",
     "tier": 2,
     "max": 60,
@@ -7087,7 +7167,7 @@
     "refersTo": []
   },
   "setup.accountNoNeed": {
-    "note": "First setup step, when this device has no saved account. Two sentences. “Settings” is the Settings menu.",
+    "note": "Second setup step, when this device has no saved account. Two sentences. “Settings” is the Settings menu.",
     "screen": "setup",
     "tier": 1,
     "max": 160,
@@ -7097,7 +7177,7 @@
     "refersTo": []
   },
   "setup.accountLegend": {
-    "note": "Accessible name of the group of account choices on the first setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
+    "note": "Accessible name of the group of account choices on the second setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
     "screen": "setup",
     "tier": 2,
     "max": 20,
@@ -7107,7 +7187,7 @@
     "refersTo": []
   },
   "setup.anonymousLabel": {
-    "note": "Radio choice on the first setup step: keep the anonymous account of this device. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: keep the anonymous account of this device. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7149,7 +7229,7 @@
     "refersTo": []
   },
   "setup.loginLabel": {
-    "note": "Radio choice on the first setup step: log in to an account saved before. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: log in to an account saved before. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7203,7 +7283,7 @@
     ]
   },
   "setup.createLabel": {
-    "note": "Radio choice on the first setup step: save this device's account with a username and password. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: save this device's account with a username and password. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7263,7 +7343,7 @@
     "refersTo": []
   },
   "setup.keepLabel": {
-    "note": "Radio choice on the first setup step when the device is logged in to a saved account. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step when the device is logged in to a saved account. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7305,7 +7385,7 @@
     ]
   },
   "setup.loginUnsavedRisk": {
-    "note": "Extra warning on the first setup step while “Log in to an existing account” is chosen and this device's account is anonymous.",
+    "note": "Extra warning on the second setup step while “Log in to an existing account” is chosen and this device's account is anonymous.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7315,7 +7395,7 @@
     "refersTo": []
   },
   "setup.riskTitle": {
-    "note": "Heading of the warnings on the first setup step. {choice} is the label of the choice that is selected.",
+    "note": "Heading of the warnings on the second setup step. {choice} is the label of the choice that is selected.",
     "screen": "setup",
     "tier": 1,
     "max": 70,
@@ -7327,7 +7407,7 @@
     "refersTo": []
   },
   "setup.continueLogin": {
-    "note": "Button of the first setup step while “Log in to an existing account” is chosen. It replaces Next and opens the log-in form. “Log in” is the button of that form.",
+    "note": "Button of the second setup step while “Log in to an existing account” is chosen. It replaces Next and opens the log-in form. “Log in” is the button of that form.",
     "screen": "setup",
     "tier": 2,
     "max": 28,
@@ -7339,7 +7419,7 @@
     ]
   },
   "setup.continueSave": {
-    "note": "Button of the first setup step while “Create an account” is chosen. It replaces Next and opens the save-account form. “Save account” is the button of that form.",
+    "note": "Button of the second setup step while “Create an account” is chosen. It replaces Next and opens the save-account form. “Save account” is the button of that form.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7351,7 +7431,7 @@
     ]
   },
   "setup.locationHeading": {
-    "note": "Heading of the second setup step. A question.",
+    "note": "Heading of the third setup step. A question.",
     "screen": "setup",
     "tier": 2,
     "max": 45,
@@ -7361,7 +7441,7 @@
     "refersTo": []
   },
   "setup.locationIntro": {
-    "note": "Second setup step, first paragraph.",
+    "note": "Third setup step, first paragraph.",
     "screen": "setup",
     "tier": 2,
     "max": 170,
@@ -7371,7 +7451,7 @@
     "refersTo": []
   },
   "setup.locationRiskTitle": {
-    "note": "Heading of the list of warnings about location on the second setup step.",
+    "note": "Heading of the list of warnings about location on the third setup step.",
     "screen": "setup",
     "tier": 1,
     "max": 35,
@@ -7381,7 +7461,7 @@
     "refersTo": []
   },
   "setup.locationRisk1": {
-    "note": "Warning about location, second setup step.",
+    "note": "Warning about location, third setup step.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7391,7 +7471,7 @@
     "refersTo": []
   },
   "setup.locationRisk2": {
-    "note": "Warning about location, second setup step. Privacy text: keep every fact, including “1 km” and “once”.",
+    "note": "Warning about location, third setup step. Privacy text: keep every fact, including “1 km” and “once”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7401,7 +7481,7 @@
     "refersTo": []
   },
   "setup.locationRisk3": {
-    "note": "Warning about location, second setup step. CARTO is a company name and stays as it is.",
+    "note": "Warning about location, third setup step. CARTO is a company name and stays as it is.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7411,7 +7491,7 @@
     "refersTo": []
   },
   "setup.locationRisk4": {
-    "note": "Warning about location, second setup step. Apple and Google are company names and stay as they are.",
+    "note": "Warning about location, third setup step. Apple and Google are company names and stay as they are.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7441,7 +7521,7 @@
     "refersTo": []
   },
   "setup.showWhereIAm": {
-    "note": "Button on the second setup step that asks the browser for the person's location.",
+    "note": "Button on the third setup step that asks the browser for the person's location.",
     "screen": "setup",
     "tier": 2,
     "max": 25,
@@ -7513,7 +7593,7 @@
     ]
   },
   "setup.notNow": {
-    "note": "Button of the second setup step in place of Next while location hasn't been answered. Declines location and goes on.",
+    "note": "Button of the third setup step in place of Next while location hasn't been answered. Declines location and goes on.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -7523,7 +7603,7 @@
     "refersTo": []
   },
   "setup.placesHeading": {
-    "note": "Heading of the third setup step.",
+    "note": "Heading of the fourth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7533,7 +7613,7 @@
     "refersTo": []
   },
   "setup.placesIntro": {
-    "note": "Third setup step, first paragraph, in the real app.",
+    "note": "Fourth setup step, first paragraph, in the real app.",
     "screen": "setup",
     "tier": 2,
     "max": 160,
@@ -7543,7 +7623,7 @@
     "refersTo": []
   },
   "setup.placesIntroDemo": {
-    "note": "Third setup step, first paragraph, in the demo (which has no alerts).",
+    "note": "Fourth setup step, first paragraph, in the demo (which has no alerts).",
     "screen": "setup",
     "tier": 2,
     "max": 110,
@@ -7553,7 +7633,7 @@
     "refersTo": []
   },
   "setup.placesNoteTitle": {
-    "note": "Heading of the note box on the third setup step.",
+    "note": "Heading of the note box on the fourth setup step.",
     "screen": "setup",
     "tier": 1,
     "max": 40,
@@ -7563,7 +7643,7 @@
     "refersTo": []
   },
   "setup.placesNote": {
-    "note": "Note box on the third setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
+    "note": "Note box on the fourth setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7573,7 +7653,7 @@
     "refersTo": []
   },
   "setup.placesNoteDemo": {
-    "note": "Note box on the third setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
+    "note": "Note box on the fourth setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7583,7 +7663,7 @@
     "refersTo": []
   },
   "setup.placeSaved": {
-    "note": "Second line of the Home and Work rows on the third setup step, once the place is saved.",
+    "note": "Second line of the Home and Work rows on the fourth setup step, once the place is saved.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7593,7 +7673,7 @@
     "refersTo": []
   },
   "setup.placeNotSet": {
-    "note": "Second line of the Home and Work rows on the third setup step, when no place is saved.",
+    "note": "Second line of the Home and Work rows on the fourth setup step, when no place is saved.",
     "screen": "setup",
     "tier": 2,
     "max": 20,
@@ -7681,7 +7761,7 @@
     "refersTo": []
   },
   "setup.customSaved": {
-    "note": "Second line of each other saved place (a school, a clinic…) on the third setup step.",
+    "note": "Second line of each other saved place (a school, a clinic…) on the fourth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7691,7 +7771,7 @@
     "refersTo": []
   },
   "setup.customDelete": {
-    "note": "Button on each other saved place on the third setup step. Deletes the place from this device.",
+    "note": "Button on each other saved place on the fourth setup step. Deletes the place from this device.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -7725,7 +7805,7 @@
     "refersTo": []
   },
   "setup.addPlace": {
-    "note": "Button on the third setup step that lets the person choose one more place on the map.",
+    "note": "Button on the fourth setup step that lets the person choose one more place on the map.",
     "screen": "setup",
     "tier": 2,
     "max": 24,
@@ -7745,7 +7825,7 @@
     "refersTo": []
   },
   "setup.alertsHeading": {
-    "note": "Heading of the fourth setup step. A question.",
+    "note": "Heading of the fifth setup step. A question.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7755,7 +7835,7 @@
     "refersTo": []
   },
   "setup.alertsIntro": {
-    "note": "Fourth setup step, first paragraph.",
+    "note": "Fifth setup step, first paragraph.",
     "screen": "setup",
     "tier": 2,
     "max": 150,
@@ -7769,6 +7849,16 @@
     "screen": "setup",
     "tier": 2,
     "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneTheme": {
+    "note": "Label in the summary list on the last setup step, above what was chosen (theme.device, theme.light or theme.dark).",
+    "screen": "setup",
+    "tier": 2,
+    "max": 22,
     "placeholders": {},
     "tags": [],
     "labelOf": null,

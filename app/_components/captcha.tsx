@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTheme } from "@/lib/theme";
 
 // Cloudflare Turnstile, one of the two CAPTCHA providers Supabase Auth
 // supports. Supabase checks each token on its own server with the widget's
@@ -79,6 +80,7 @@ export function Captcha({
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<{ turnstile: Turnstile; id: string } | null>(null);
   const latest = useRef({ action, onToken, onError });
+  const theme = useTheme();
 
   useEffect(() => {
     latest.current = { action, onToken, onError };
@@ -92,7 +94,7 @@ export function Captcha({
         const id = turnstile.render(box.current, {
           sitekey: SITE_KEY,
           action: latest.current.action,
-          theme: "dark",
+          theme,
           callback: (token) => latest.current.onToken(token),
           "expired-callback": () => latest.current.onToken(null),
           "error-callback": () => {
@@ -109,10 +111,15 @@ export function Captcha({
 
     return () => {
       cancelled = true;
-      if (widget.current) widget.current.turnstile.remove(widget.current.id);
+      if (widget.current) {
+        widget.current.turnstile.remove(widget.current.id);
+        // Its token went with it: the mode changed, so a new check follows.
+        latest.current.onToken(null);
+      }
       widget.current = null;
     };
-  }, []);
+    // The check can't change its own colours, so a new mode draws it again.
+  }, [theme]);
 
   useEffect(() => {
     if (resetKey && widget.current) {

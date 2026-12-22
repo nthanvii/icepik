@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { readLayout } from "@/lib/layout";
 import { type Sighting } from "@/lib/sightings";
+import { currentTheme, onThemeChange } from "@/lib/theme";
 import type { MyPosition } from "@/lib/use-my-position";
 import {
   DRAFT_PIN_MARKUP,
@@ -294,8 +295,7 @@ export function SightingsMap({
 
   useEffect(() => {
     let cancelled = false;
-    const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
-    let stopFollowingScheme = () => {};
+    let stopFollowingTheme = () => {};
     let stopWatchingSize = () => {};
 
     import("./leaflet").then(({ L, hasWebGL2, loadVectorMap, readableLabels }) => {
@@ -316,7 +316,7 @@ export function SightingsMap({
       instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...(latest.current.visibleArea?.() ?? NO_PADDING), animate: false });
 
       // The raster map: CARTO's Positron style, or its Dark Matter style when
-      // the device is set to dark, with their attribution visible. Both come
+      // the app is dark (lib/theme.ts), with their attribution visible. Both come
       // from the same tile servers with the same key. Tiles load only after
       // the policy is accepted. A pinch can briefly go past the deepest zoom
       // before it springs back: enlarge the deepest tiles then, instead of
@@ -349,7 +349,7 @@ export function SightingsMap({
         let shownDark: boolean | null = null;
         let pending: Leaflet.TileLayer[] = [];
         const showTiles = () => {
-          const dark = darkScheme.matches;
+          const dark = currentTheme() === "dark";
           pending.forEach((layer) => layer.remove());
           pending = [];
           if (dark === shownDark) return;
@@ -370,8 +370,7 @@ export function SightingsMap({
           });
         };
         showTiles();
-        darkScheme.addEventListener("change", showTiles);
-        stopFollowingScheme = () => darkScheme.removeEventListener("change", showTiles);
+        stopFollowingTheme = onThemeChange(showTiles);
       };
 
       // The vector map: MapLibre draws CARTO's Positron or Dark Matter style
@@ -388,14 +387,14 @@ export function SightingsMap({
           if (failed || cancelled) return;
           failed = true;
           vectorMap.current = null;
-          stopFollowingScheme();
+          stopFollowingTheme();
           layer?.remove();
           showRasterMap();
         };
         try {
           const { MaplibreGL } = await loadVectorMap();
           if (cancelled) return;
-          const style = () => (darkScheme.matches ? VECTOR_STYLES.dark : VECTOR_STYLES.light);
+          const style = () => VECTOR_STYLES[currentTheme()];
           const created = new MaplibreGL({
             style: style(),
             // Dark Matter draws names too faint to read: make them readable.
@@ -464,11 +463,9 @@ export function SightingsMap({
             latestOnVectorTiles.current?.(template);
           });
 
-          const followScheme = () => {
+          stopFollowingTheme = onThemeChange(() => {
             glMap.setStyle(style(), { transformStyle: readableLabels });
-          };
-          darkScheme.addEventListener("change", followScheme);
-          stopFollowingScheme = () => darkScheme.removeEventListener("change", followScheme);
+          });
         } catch {
           fallBack();
         }
@@ -605,7 +602,7 @@ export function SightingsMap({
 
     return () => {
       cancelled = true;
-      stopFollowingScheme();
+      stopFollowingTheme();
       stopWatchingSize();
       vectorMap.current = null;
       map.current?.remove();

@@ -3,6 +3,7 @@
 import { useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { useIconTaps } from "@/lib/icon-tap";
 import { useLanguageSetup } from "@/lib/i18n/react";
+import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
 import { MapApp } from "./map-app";
@@ -16,6 +17,8 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
   const languageReady = useLanguageSetup();
   // A quick tap still fills a button's icon completely (morph.css).
   useIconTaps();
+  // Light or dark: set before the page showed; kept right from here on.
+  useThemeSetup();
 
   // Unknown until the browser's storage can be read.
   let screen;

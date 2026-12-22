@@ -7,13 +7,17 @@
 //   - it never asks for location by itself: the Location step asks, "Not
 //     now" is remembered and nothing asks after it, and closing the setup
 //     early leaves the map's own first-visit ask as it was;
+//   - light or dark comes first: the app, the map (pictures and vectors) and
+//     the browser bar change at once and follow the device until one is
+//     picked, the choice is there from the first frame of the next visit,
+//     and Settings and "Clear this device" change and forget it;
 //   - each account choice shows its own warnings; Log in and Save account
 //     open Settings' own forms inside the setup, and Back returns;
 //   - "Show where I am": the setup steps aside, the map centers on the
 //     person, the blue dot pops out with "This is your location", and the
 //     setup comes back by itself (sooner with "Back to setup" or Escape,
 //     later while the pointer is on the banner), with focus where it was;
-//     with reduced motion nothing moves; outside the covered places, and on
+//     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
 //     the demo away from its area, the setup stays and says why;
 //   - places chosen on the map from the setup are saved on this device only,
 //     and the setup comes back with focus on the button that chose them;
@@ -27,7 +31,7 @@
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
-//            output>  --only first,account,location,preview,motion,outside,
+//            output>  --only first,theme,account,location,preview,motion,outside,
 //            places,alerts,finish,settings,demo,phone  --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -250,7 +254,7 @@ async function next(page) {
 const choice = (page, label) => page.locator(".setup-choice").filter({ hasText: either(label) }).click();
 
 async function toStep(page, name) {
-  for (let i = 0; i < 5 && !either(name).test(await progress(page)); i++) await next(page);
+  for (let i = 0; i < 6 && !either(name).test(await progress(page)); i++) await next(page);
 }
 
 async function shot(page, name) {
@@ -283,7 +287,7 @@ if (wants("first")) {
   const page = await firstVisit();
   await waitSetupShown(page);
   check("The setup opens by itself after the terms", await setupOpen(page));
-  check("It starts at Step 1 of 4: Account", (await progress(page)) === "Step 1 of 4: Account");
+  check("It starts at Step 1 of 5: Light or dark", (await progress(page)) === "Step 1 of 5: Light or dark");
   const focus = await page.evaluate(() => {
     const dialog = document.activeElement?.closest('[role="dialog"]');
     return dialog ? document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent : null;
@@ -293,7 +297,7 @@ if (wants("first")) {
   await page.waitForTimeout(2500);
   check("Nothing asks for location while the setup is open", (await geoCalls(page)) === 0);
   check("The map's location line isn't shown over the setup", !(await notice(page)).includes("asks for your location"));
-  await shot(page, "setup-account");
+  await shot(page, "setup-theme");
 
   // Close (X): remembered, and the map asks for location as a first visit does.
   await page.click(`${SETUP} .modal-head .icon-button`);
@@ -309,9 +313,162 @@ if (wants("first")) {
   await page.context().close();
 }
 
+// Light or dark: the setup's first step, Settings, the device's own setting,
+// the browser bar's colour and the map, drawn both ways.
+if (wants("theme")) {
+  const shown = (page) => page.evaluate(() => document.documentElement.dataset.theme);
+  const bar = (page) => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content));
+  const surface = (page) =>
+    page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--surface)";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      const hex = (c) => `#${c.match(/[\d.]+/g).slice(0, 3).map((v) => Math.round(+v).toString(16).padStart(2, "0")).join("")}`;
+      return { surface: hex(color), page: hex(getComputedStyle(document.body).backgroundColor) };
+    });
+  const pick = (page, value) => page.click(`[data-theme-option="${value}"]`);
+  const picked = (page) => page.evaluate(() => document.querySelector(".theme-option input:checked")?.value);
+  const watchFirstPaint = (context) =>
+    context.addInitScript(() => {
+      window.__modes = [];
+      const note = () => window.__modes.push(document.documentElement?.dataset.theme ?? "none");
+      requestAnimationFrame(function frame() {
+        note();
+        if (window.__modes.length < 30) requestAnimationFrame(frame);
+      });
+    });
+
+  const context = await newContext();
+  await watchFirstPaint(context);
+  let page = await openPage(context);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await waitSetupShown(page);
+  check("Same as this device is picked at the start", (await picked(page)) === "device" && (await shown(page)) === "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 3000 }).catch(() => {});
+  check("Unpicked, the app follows the device while it is open", (await shown(page)) === "dark");
+  await pick(page, "light");
+  check("Light changes the app at once, behind the setup", (await shown(page)) === "light" && (await setupOpen(page)));
+  check("The choice is kept on this device", (await stored(page, "icepik.theme")) === "light");
+  let colors = await surface(page);
+  let bars = await bar(page);
+  check("One browser bar colour, the page's own", bars.length === 1 && bars[0] === colors.surface && colors.page === colors.surface, JSON.stringify({ bars, colors }));
+  await shot(page, "setup-theme-light");
+  await toStep(page, "Alerts");
+  await next(page);
+  check("The last step lists the choice", (await page.locator(".setup-summary div").first().textContent()) === "Light or darkLight");
+  await page.click(".setup-actions .primary-button");
+  await page.waitForSelector(SETUP, { state: "detached" });
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForMap(page);
+  const modes = await page.evaluate(() => window.__modes);
+  check("A saved choice is there from the first frame (the device is dark)", modes.length > 3 && modes.every((mode) => mode === "light"), JSON.stringify([...new Set(modes)]));
+  colors = await surface(page);
+  bars = await bar(page);
+  check("Still one browser bar colour once the page has loaded", bars.length === 1 && bars[0] === colors.surface, JSON.stringify({ bars, colors }));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(200);
+  check("A picked mode stays when the device changes", (await shown(page)) === "light");
+
+  await page.click(".rail-settings");
+  await page.click('#profile-menu [data-tab="general"]');
+  await page.waitForSelector(".modal .theme-choice");
+  check("Settings shows the same choice", (await picked(page)) === "light");
+  await pick(page, "dark");
+  bars = await bar(page);
+  colors = await surface(page);
+  check("Settings changes it, and the browser bar with it", (await shown(page)) === "dark" && bars.length === 1 && bars[0] === colors.surface, JSON.stringify({ bars, colors }));
+  await page.locator(".theme-option input").last().focus();
+  await page.keyboard.press("ArrowUp");
+  check("The arrow keys move the choice", (await shown(page)) === "light" && (await picked(page)) === "light");
+  await pick(page, "device");
+  check("Same as this device forgets the choice", (await stored(page, "icepik.theme")) === null && (await shown(page)) === "dark");
+  await pick(page, "light");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".modal .settings", { state: "detached" });
+  await page.click(".rail-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await page.click('[data-opens="clear"]');
+  await page.click(".modal .form .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 60000 });
+  check("Clear this device removes the choice", (await stored(page, "icepik.theme")) === null && (await shown(page)) === "dark");
+  await context.close();
+
+  // The map, drawn as pictures (no WebGL2) and from vectors. Every request is
+  // answered here: nothing reaches CARTO.
+  const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const raster = await newContext();
+  await raster.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      return type === "webgl2" ? null : real.call(this, type, ...rest);
+    };
+  });
+  const asked = [];
+  let hold = null;
+  await raster.route("**/*cartocdn.com/**", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    asked.push(pathname);
+    if (hold && pathname.includes("light_all")) await hold;
+    return route.fulfill({ contentType: "image/png", body: PIXEL }).catch(() => {});
+  });
+  page = await openPage(raster);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await agree(page);
+  await waitSetupShown(page);
+  await page.waitForFunction(() => document.querySelectorAll(".leaflet-tile-loaded").length > 3, null, { timeout: 15000 });
+  check("The map's pictures are the dark ones in dark mode", asked.some((p) => p.includes("dark_nolabels")) && !asked.some((p) => p.includes("light_all")));
+  let release;
+  hold = new Promise((done) => (release = done));
+  await pick(page, "light");
+  await page.waitForTimeout(600);
+  const during = await page.evaluate(() => [...document.querySelectorAll(".leaflet-tile-pane img")].filter((i) => i.src.includes("dark_nolabels") && i.classList.contains("leaflet-tile-loaded")).length);
+  check("They stay until the light ones have loaded, so the map never shows empty", during > 3 && asked.some((p) => p.includes("light_all")), String(during));
+  release();
+  await page.waitForFunction(() => ![...document.querySelectorAll(".leaflet-container img")].some((i) => i.src.includes("dark_")), null, { timeout: 10000 }).catch(() => {});
+  check("Then only the light pictures are left", await page.evaluate(() => {
+    const tiles = [...document.querySelectorAll(".leaflet-container .leaflet-tile")].map((i) => i.src);
+    return tiles.length > 3 && tiles.every((src) => src.includes("light_all"));
+  }));
+  await raster.close();
+
+  const vector = await newContext();
+  const styles = [];
+  await vector.route("**/*cartocdn.com/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (!pathname.endsWith("style.json")) return route.abort();
+    const dark = pathname.includes("dark-matter");
+    styles.push(dark ? "dark" : "light");
+    return route.fulfill({
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": dark ? "#0e0e0e" : "#fafaf8" } }] }),
+    });
+  });
+  page = await openPage(vector);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await agree(page);
+  await waitSetupShown(page);
+  await page.waitForSelector(".leaflet-gl-layer canvas", { timeout: 15000 }).catch(() => {});
+  if (await page.locator(".leaflet-gl-layer canvas").count()) {
+    await page.waitForTimeout(500);
+    await pick(page, "light");
+    await page.waitForTimeout(800);
+    check("The vector map follows the choice, on the same canvas", styles.join(" ") === "dark light" && (await page.locator(".leaflet-gl-layer canvas").count()) === 1, styles.join(" "));
+  } else check("The vector map follows the choice, on the same canvas", false, "no WebGL2 in this browser");
+  await vector.close();
+}
+
 if (wants("account")) {
   const page = await firstVisit();
   await waitSetupShown(page);
+  await toStep(page, "Account");
   const labels = await page.locator(".setup-choice .choice-label").allTextContents();
   check("Three account choices: anonymous, log in, create", labels.join(" | ") === "Stay anonymous | Log in to an existing account | Create an account", labels.join(" | "));
   const risks = {};
@@ -348,7 +505,7 @@ if (wants("account")) {
   await page.waitForSelector(`${SETUP} .setup-choices`);
   await choice(page, "Stay anonymous");
   await next(page);
-  check("Stay anonymous goes on to Location", (await progress(page)) === "Step 2 of 4: Location");
+  check("Stay anonymous goes on to Location", (await progress(page)) === "Step 3 of 5: Location");
   check("Each new step's heading takes focus", await activeIs(page, "[data-setup-heading]"));
   await page.context().close();
 }
@@ -420,7 +577,7 @@ if (wants("preview")) {
   check("While the keyboard is in the banner, the setup waits", !(await setupOpen(page)));
   await page.keyboard.press("Escape");
   await waitSetupShown(page, 3000);
-  check("Escape returns to the setup, not out of it", (await progress(page)) === "Step 2 of 4: Location");
+  check("Escape returns to the setup, not out of it", (await progress(page)) === "Step 3 of 5: Location");
 
   // The pointer on the banner holds it too.
   await page.click("[data-setup-location]");
@@ -439,10 +596,18 @@ if (wants("motion")) {
   await toStep(page, "Location");
   await page.click("[data-setup-location]");
   await page.waitForSelector(".my-location-label", { timeout: 15000 });
+  // A calm fade is fine (only the opacity changes); anything that moves,
+  // grows or turns isn't.
   const moving = await page.evaluate(() =>
-    [document.querySelector(".my-location"), document.querySelector(".my-location-label")].some((el) => el.getAnimations().length),
+    [document.querySelector(".my-location"), document.querySelector(".my-location-label")].some((el) =>
+      el.getAnimations().some((animation) =>
+        animation.effect.getKeyframes().some((frame) =>
+          Object.keys(frame).some((key) => !["offset", "computedOffset", "easing", "composite", "opacity"].includes(key)),
+        ),
+      ),
+    ),
   );
-  check("With reduced motion, the dot and label just appear", !moving);
+  check("With reduced motion, the dot and label just appear or fade in", !moving);
   await page.context().close();
 }
 
@@ -554,7 +719,7 @@ if (wants("settings")) {
   await page.waitForSelector(".modal .settings");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
-  check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 4: Account" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
+  check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 5: Light or dark" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
   await page.keyboard.press("Escape");
   await page.waitForSelector(SETUP, { state: "detached" });
   check("Escape closes it, and focus goes back to Settings", await activeIs(page, ".rail-settings"));
@@ -612,7 +777,7 @@ if (wants("demo")) {
   await agree(page);
   await waitSetupShown(page);
   check("The demo has its own setup, even after the real map's", await setupOpen(page));
-  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 3: Account");
+  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 4: Light or dark");
   await toStep(page, "Location");
   await page.click("[data-setup-location]");
   await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("demo"), null, { timeout: 15000 });

@@ -61,6 +61,7 @@ import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
+import { ThemeChoice } from "./theme-choice";
 
 const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
@@ -696,6 +697,15 @@ function TabPane({
         <>
           <section className="pane-group" aria-labelledby="display-title">
             <h4 id="display-title">{t("settings.displayHeading")}</h4>
+            <div className="info-card theme-card">
+              <p id="theme-label" className="switch-label">
+                {t("theme.label")}
+              </p>
+              <p id="theme-hint" className="detail-hint">
+                {t("theme.hint")}
+              </p>
+              <ThemeChoice labelledBy="theme-label" describedBy="theme-hint" />
+            </div>
             <label className="switch-row info-card">
               <span className="switch-text">
                 <span id="motion-label" className="switch-label">
