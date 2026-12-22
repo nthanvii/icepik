@@ -7671,7 +7671,7 @@ input:placeholder-shown {
   }
 
   .card .report-row[aria-pressed="true"]:active {
-    background: var(--glass-hover);
+    background: var(--wash);
   }
 }
 
