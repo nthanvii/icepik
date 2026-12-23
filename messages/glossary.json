@@ -212,7 +212,37 @@
   "mile (distance)": {
     "es": "millas",
     "id": "mil",
-    "note": "Never “mi”: it means “my” in Spanish and noodles in Indonesian. Only where the number can be 1 and there is no plural key (alerts.distanceOption), Spanish keeps “mi”."
+    "note": "Never “mi”: it means “my” in Spanish and noodles in Indonesian. Only where the number can be 1 and there is no plural key (alerts.distanceOption), Spanish keeps “mi”. Indonesian readers see kilometers unless they choose miles."
+  },
+  "Distances": {
+    "es": "Distancias",
+    "id": "Jarak",
+    "note": "Name of the setting for miles or kilometers."
+  },
+  "Same as my language": {
+    "es": "Según mi idioma",
+    "id": "Ikut bahasa saya",
+    "note": "Choice in that setting. The unit stands under it."
+  },
+  "Miles": {
+    "es": "Millas",
+    "id": "Mil",
+    "note": "Choice in that setting."
+  },
+  "Kilometers": {
+    "es": "Kilómetros",
+    "id": "Kilometer",
+    "note": "Choice in that setting. Indonesian starts with it."
+  },
+  "within (a distance)": {
+    "es": "a menos de",
+    "id": "dalam",
+    "note": "“3 reportes a menos de 1 milla”, “3 laporan dalam 1,6 km”. For the person: “a menos de 1 km”, “dalam jarak 1 km”."
+  },
+  "feet (distance)": {
+    "es": "pies",
+    "id": "kaki",
+    "note": "Short distances, for people who use miles: “400 pies”, “400 kaki”."
   },
   "on the map until (time)": {
     "es": "Se borra: {time}",
