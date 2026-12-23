@@ -90,14 +90,14 @@
     "note": "The other answer. Waze in Indonesian has the same button."
   },
   "confirmation (vote count)": {
-    "es": "dicen que sí",
+    "es": "dicen sí",
     "id": "bilang ada",
-    "note": "“3 dicen que sí”, “3 bilang ada”, with “1 dice que no”, “1 bilang tidak” beside it. Keep the word for saying: “3 masih ada” looks like a count of agents."
+    "note": "Say the verb once, in the first count: “3 dicen sí” and “1 no”, “3 bilang ada” and “1 tidak”. For one person: “1 dice sí”. The two counts stand beside the status. With longer words the second one drops to the next line, where a small card hides it. Keep the word for saying: “3 masih ada” looks like a count of agents."
   },
   "dispute (vote count)": {
-    "es": "dicen que no",
-    "id": "bilang tidak",
-    "note": "See confirmation. Only the short pair fits on the line."
+    "es": "no",
+    "id": "tidak",
+    "note": "Only the number and the word: “1 no”, “1 tidak”. It always follows the confirmations, which have the verb. Don't add it here: see confirmation."
   },
   "vote (on a sighting)": {
     "es": "respuesta",
