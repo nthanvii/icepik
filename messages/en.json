@@ -312,7 +312,7 @@
   "report.vehicles": "Vehicles",
   "report.countPlaceholder": "Not sure",
   "report.location": "Location",
-  "report.locationPlaceholder": "Street names, like Broad St & Girard Ave",
+  "report.locationPlaceholder": "For example: Broad St & Girard Ave",
   "report.locationHelp": "Street names or a block, never a house number.",
   "report.details": "Details (optional)",
   "report.detailsPlaceholder": "What did you see?",

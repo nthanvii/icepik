@@ -344,16 +344,18 @@ export function ReportForm({
 
   return (
     <form ref={form} className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
-      <div className="spot-row">
-        <div className="spot-text">
-          {searched && !searched.moved ? (
-            <div className="spot-searched" title={searched.label}>
-              <SearchIcon />
-              {/* The short name shows; screen readers get the full one. */}
-              <span aria-hidden="true">{t("place.searched", { name: searchedName })}</span>
-              <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
-            </div>
-          ) : null}
+      <div className="spot">
+        {searched && !searched.moved ? (
+          <div className="spot-searched" title={searched.label}>
+            <SearchIcon />
+            {/* The short name shows; screen readers get the full one. */}
+            <span className="spot-searched-name" aria-hidden="true">
+              {t("place.searched", { name: searchedName })}
+            </span>
+            <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
+          </div>
+        ) : null}
+        <div className="spot-row">
           <p className="spot-line">
             {searched?.moved ? (
               <button
@@ -369,10 +371,10 @@ export function ReportForm({
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
             <span>{t("report.pinPlaced")}</span>
           </p>
+          <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
+            {t("report.movePin")}
+          </button>
         </div>
-        <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
-          {t("report.movePin")}
-        </button>
       </div>
       <p className="visually-hidden" role="status">
         {searched && !searched.moved && pinReturned ? t("report.pinReturned") : ""}
@@ -564,25 +566,28 @@ export function ReportForm({
 
       <p className="form-tip">{t("report.safetyTip")}</p>
 
-      {message ? (
-        <p id={errorId} className="form-error" role="alert">
-          {t(errorKey(message))}
-        </p>
-      ) : null}
-
-      <div className="form-actions">
-        <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
-          {t("report.cancel")}
-        </button>
-        <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
-          {sending
-            ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
-            : busy
-              ? t("report.posting")
-              : waiting
-                ? t("report.photoPreparing")
-                : t("report.post")}
-        </button>
+      {/* Always in view. A message about the report shows here too, so it's
+          seen wherever the form is scrolled to. */}
+      <div className="sticky-actions report-actions">
+        {message ? (
+          <p id={errorId} className="form-error" role="alert">
+            {t(errorKey(message))}
+          </p>
+        ) : null}
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
+            {t("report.cancel")}
+          </button>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
+            {sending
+              ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
+              : busy
+                ? t("report.posting")
+                : waiting
+                  ? t("report.photoPreparing")
+                  : t("report.post")}
+          </button>
+        </div>
       </div>
     </form>
   );
