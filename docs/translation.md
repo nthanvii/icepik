@@ -10,7 +10,7 @@ The owner's rules for the words themselves. They come before what a dictionary s
 
 - **People who live in the US.** Readers were born elsewhere, but many have been here for years, or know the language from their family and neighborhood. Use the words they hear here, also when they're English: “checkpoint”, “password”. A word that is correct but that nobody here says is wrong: not “penggerebekan”, but “razia”.
 - **A whole spectrum.** Some just came. Some have been here for 20 years and have forgotten rare words. Some grew up here and know only the words of the kitchen table. Some are old and don't read much. Choose casual, short words that all of them know, or that the text beside them explains.
-- **The same feeling.** A word has to feel like the English one, not only mean the same: wary, friendly, sure, official. “Sighting” is something to watch out for, so Indonesian says “jejak ICE”, not “laporan”.
+- **The same feeling.** A word has to feel like the English one, not only mean the same: wary, friendly, sure, official. The app only knows what people say, so an alert is “Ada laporan razia ICE”, never “Ada ICE”: that sounds certain.
 - **The layout stays.** Text and layout work as one. A label takes no more lines than the English, also on a phone 360 px wide. If a word doesn't fit, find a shorter one, instead of raising `max` or changing the layout.
 - **Short button, explanation below it.** The kinds of sighting are one or two words. The line under them (`category.*.hint`, `report.kindNow.*`) explains the rest.
 

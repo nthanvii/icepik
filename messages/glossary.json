@@ -11,8 +11,8 @@
   },
   "sighting (on the map)": {
     "es": "reporte",
-    "id": "jejak ICE",
-    "note": "Something to be wary of. Indonesian: the owner's word, always with ICE. For “your sightings”: “jejak ICE yang Anda kirim”, because “jejak Anda” are your own tracks. Bare “hapus jejak” means hiding evidence: the delete button says “Hapus laporan ini”. Spanish: “avistamiento” makes people think of UFOs. “Reporte” is calm, so urgent texts say “vieron a ICE”."
+    "id": "laporan",
+    "note": "Where the English also says report, Indonesian says “jejak ICE”, so nothing is said twice: “laporkan jejak ICE”, “laporan jejak ICE”. Everywhere else “laporan”: “8 laporan”, “Laporan sudah di peta”. Spanish: “avistamiento” makes people think of UFOs. “Reporte” is calm, so urgent texts say “vieron a ICE”."
   },
   "report (noun)": {
     "es": "reporte",
@@ -22,22 +22,22 @@
   "report (verb)": {
     "es": "reportar",
     "id": "lapor",
-    "note": "Say what: “lapor ada ICE”, “reportar lo que vio”. Alone on a button it can sound like turning a person in."
+    "note": "Say what: “lapor jejak ICE”, “reportar lo que vio”. Alone on a button it can sound like turning a person in."
   },
   "report a sighting (phrase)": {
     "es": "publicar un reporte",
     "id": "laporkan jejak ICE",
-    "note": "Spanish: never “reportar un reporte”. The title of the form: “Vi a ICE”, “Laporkan jejak ICE”."
+    "note": "Never “reportar un reporte” or “melaporkan laporan”. The title of the form: “Vi a ICE”, “Laporkan jejak ICE”."
   },
   "a sighting is reported (phrase)": {
     "es": "alguien vio a ICE",
-    "id": "ada jejak ICE baru",
-    "note": "“Cuando alguien vea a ICE cerca de sus lugares”, “kalau ada jejak ICE baru di dekat tempat Anda”. No sighting was reported: “No hay reportes”, “Tidak ada laporan”. Never “Nadie vio a ICE”: that sounds like an all-clear, and nobody can know that."
+    "id": "ada laporan jejak ICE",
+    "note": "“Cuando alguien vea a ICE cerca de sus lugares”, “kalau ada laporan jejak ICE di dekat tempat Anda”. No sighting was reported: “No hay reportes”, “Tidak ada laporan”. Never “Nadie vio a ICE”: that sounds like an all-clear, and nobody can know that."
   },
   "{category} reported (titles)": {
     "es": "Reportan: {category}",
-    "id": "Ada {category}",
-    "note": "{category} is filled in while the app runs, from the alerts.category texts and alerts.fallbackCategory. Put ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “jejak ICE”; “ICE patrullando”, “carro de ICE”, “checkpoint de ICE”, “redada de ICE”, “vieron a ICE”. Read the title with all five."
+    "id": "Ada laporan {category}",
+    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. The title with the distance too: “Laporan {category}, {distance} dari {place}”, “Reportan: {category} a {distance} de {place}”. {category} is filled in while the app runs, from the alerts.category texts and alerts.fallbackCategory. Put ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “ICE patrullando”, “carro de ICE”, “checkpoint de ICE”, “redada de ICE”, “vieron a ICE”. Read the title with all five."
   },
   "post (verb)": {
     "es": "publicar",
@@ -56,8 +56,8 @@
   },
   "Submit a report": {
     "es": "Vi a ICE",
-    "id": "Lapor ada ICE",
-    "note": "The big button on the map. What a neighbor would shout. Never drop “ada”."
+    "id": "Lapor jejak ICE",
+    "note": "The big button on the map. Never drop “jejak”: “Lapor ICE” reads as reporting to ICE."
   },
   "pin (map marker)": {
     "es": "pin",
@@ -301,7 +301,7 @@
   },
   "Show sightings near me while ICEPik is open": {
     "es": "Ver reportes cerca de mí con ICEPik abierto",
-    "id": "Lihat jejak ICE dekat saya saat ICEPik terbuka",
+    "id": "Lihat laporan dekat saya saat ICEPik terbuka",
     "note": "Switch. It works only while the app is open, and the location isn't sent anywhere."
   },
   "Show place and distance in alerts": {
