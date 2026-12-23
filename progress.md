@@ -4,7 +4,7 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 
 ## What comes next
 
-Part 2 is finished except for three open numbers. Preview: https://icepik-8nkfae9j8-jawir3.vercel.app (deslop/prototype at 3b5412f, without vercel.json: **put vercel.json back before the next push there**). **Wait for the owner's answer on 6.3, 7.5 and 7.6.** Silence and general praise approve nothing. Then: change what they ask for, merge the latest main into deslop/prototype, run the checks again, delete vercel.json for a preview, and ask separately before anything goes to main.
+Part 2 is finished and every number is approved or taken out. Preview: https://icepik-8nkfae9j8-jawir3.vercel.app (deslop/prototype at 3b5412f, which contains main 475ecf2). **Wait for the owner's yes to merging into main**; approving numbers is not that yes. If anything has to be pushed to deslop/prototype again, put vercel.json back first and delete it in the last push, and merge the latest main.
 
 - 6.2 and 8.1 are taken out. Their screens match the "before" pictures.
 - 7.5 and 7.6 are four commits together (7061cf9, 67d0d76, a181276, cec8c90): the owner wanted fewer pages, grouped by context, and good on desktop too. To take out only one, undo its pages by hand in setup-screen.tsx.
@@ -38,13 +38,13 @@ The words of the first plan; REVIEW.md has what each number is now.
 | 5.6 | Safety text: "never sent anywhere" isn't right once alerts are on | approved, built |
 | 6.1 | Delete "Needed to delete a saved account." and "Needed to make a recovery key." | approved, built |
 | 6.2 | Username and recovery key rules show as an error, not all the time | rejected, taken out |
-| 6.3 | Recovery key: the tick box is not stretched on touch screens | open, built |
+| 6.3 | Recovery key: the tick box is not stretched on touch screens | approved, built |
 | 7.1 | Setup: "Step 1 of 5" only for screen readers | approved, built |
 | 7.2 | Setup, account: delete two hints that repeat their label | approved, built |
 | 7.3 | Setup: delete "the setup steps aside" | approved, built |
 | 7.4 | Safety text: "Everything stays on this device" isn't right with alerts | approved, built |
-| 7.5 | Setup, Alerts: choices, then every warning, then the button (phone three pages, desktop two) | open, built |
-| 7.6 | Setup, the other steps fit the screen on every device; account warnings in boxes | open, built |
+| 7.5 | Setup, Alerts: choices, then every warning, then the button (phone three pages, desktop two) | approved, built |
+| 7.6 | Setup, the other steps fit the screen on every device; account warnings in boxes | approved, built |
 | 8.1 | Know Your Rights: cards without an outline | taken back, taken out |
 | 8.2 | Safety text: drop "Trusted resources to keep close at hand." | approved, built |
 | 9.1 | No more " · " between words | approved, built |

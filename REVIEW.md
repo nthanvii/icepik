@@ -1,12 +1,8 @@
 # Clean-up of ICEPik: what I suggest
 
-27 changes are approved, 2 are taken out, and 3 are new and open. Nothing on the live site has changed.
-
-**How to answer:** by number, for example “7.5: yes”. A number or group you don't mention stays open.
+30 changes are approved and 2 are taken out. Nothing is open. Nothing on the live site has changed.
 
 **The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up. The pictures of 7.3, 7.4 and 9.2 are from before 7.6.
-
-**Please answer these 3:** [6.3](#63-recovery-key-the-tick-box-isnt-stretched), [7.5](#75-alerts-what-to-choose-first-then-every-warning-then-the-button), [7.6](#76-the-other-steps-fit-on-the-screen-on-a-phone-and-on-desktop).
 
 | Group | Changes |
 |---|---|
@@ -332,7 +328,7 @@
 
 ![6.3: before and after](pairs/6.3.webp)
 
-- **Your decision:** open, new
+- **Your decision:** approved
 - **What changes (style):** On phones and tablets a rule meant for text boxes also stretched the tick box, so it looked like three boxes. It's one square box now. The live site has this fault too.
 - **Rule:** “Align items exactly, and give sibling controls the same size.”
 - **Where:** Your recovery key, after saving an account or making a new key (`.check-row`).
@@ -403,7 +399,7 @@
 
 ![7.5: before and after](pairs/7.5.webp)
 
-- **Your decision:** open, you asked for it
+- **Your decision:** approved
 - **What changes (layout, reword):** Phone, three pages: the places to watch, how close a sighting should be, then the warnings with “Turn on alerts” at the end. That last page scrolls. Tablet and desktop, two pages: the places and the distance side by side, then the warnings. All six warnings come word for word and in the same order, in three boxes with short headings. Once alerts are on: a test and what alerts show, on two pages on a phone and one on desktop.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
 - **Where:** Setup, Alerts. Settings, Alerts stays one page.
@@ -425,7 +421,7 @@
 
 ![7.6: before and after](pairs/7.6.webp)
 
-- **Your decision:** open, you asked for it
+- **Your decision:** approved
 - **What changes (layout):** Account: on tablets and desktop you see the choices and, right under them, what can go wrong with the one you picked. On a phone that is the next page. The choices are full-width rows like the ones for light or dark and for places, with a small picture, one line of text and the dot. Each warning has a box of its own instead of one yellow block. Places: what is kept where and your places are one page on desktop, two on a phone. Location is one page, with its buttons side by side.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
 - **Where:** Setup. All warnings stay word for word.

@@ -44,7 +44,7 @@ N = [
 # The owner's decisions (part 2), and the numbers they changed: new title, what, where, loss, texts, more.
 D = {k: "approved" for k in "1.2 2.1 2.2 3.1 3.2 3.3 4.2 4.3 5.1 5.2 5.3 5.5 5.6 6.1 7.3 7.4 8.2 9.1 9.2".split()}
 D |= {k: "approved, as changed" for k in "1.1 2.3 4.1 4.4 5.4 7.1 7.2".split()}
-D |= {"6.2": "rejected and taken out", "8.1": "taken back by you, and taken out", "2.4": "approved", "6.3": "open, new", "7.5": "open, you asked for it", "7.6": "open, you asked for it"}
+D |= {"6.2": "rejected and taken out", "8.1": "taken back by you, and taken out", "2.4": "approved", "6.3": "approved", "7.5": "approved", "7.6": "approved"}
 C = {
 "1.1": ("Name this place: the example is in the box", "The example moves from under the box into it, in grey. It goes when you type.", None, "The example, once you start typing. The box's name, “Name this place”, stays above it.", [("For example: Mom's house (under the box)", "For example: Mom's house (in the box)")], ""),
 "2.3": ("Desktop: close the Know Your Rights card for good", "The card stays, with an X. After a click on the X it's gone for good on this device. Know Your Rights stays in the bar on the left. “Clear this device” brings the card back.", "Home on a desktop (`.rights-card`). Phones and tablets already hide this card.", "Nothing, unless you close it.", [("(none)", "Close this card for good (the X's name, for screen readers)")], "The device now remembers that you closed the card, so the terms have to name it: see 2.4."),
@@ -67,10 +67,8 @@ for n in N:
     for q in n[4]: assert ("- "+q) in flat, q
 slug = lambda t: re.sub(r"[^\w\- ]","",t.lower()).replace(" ","-")
 o = ["# Clean-up of ICEPik: what I suggest","",
-"27 changes are approved, 2 are taken out, and 3 are new and open. Nothing on the live site has changed.","",
-"**How to answer:** by number, for example “7.5: yes”. A number or group you don't mention stays open.","",
+"30 changes are approved and 2 are taken out. Nothing is open. Nothing on the live site has changed.","",
 "**The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up. The pictures of 7.3, 7.4 and 9.2 are from before 7.6.","",
-"**Please answer these 3:** "+", ".join(f"[{n[0]}](#{slug(n[0]+' '+n[1])})" for n in N if D[n[0]] not in ("approved","approved, as changed","rejected and taken out","taken back by you, and taken out"))+".","",
 "| Group | Changes |","|---|---|"]
 for g,t in G.items():
     k=[n for n in N if n[0].startswith(f"{g}.")]; nb=sum(NB in n[3] for n in k)
