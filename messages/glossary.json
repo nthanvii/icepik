@@ -471,13 +471,13 @@
   },
   "Same as this device": {
     "es": "Como mi teléfono/PC",
-    "id": "Ikut HP/komputer",
-    "note": "To Be Reviewed: there is no line under it any more, so the words have to work on a phone and on a computer. “Automático” and “Otomatis” sound as if it changes by itself at night. Longer words wrap on a 360 px phone."
+    "id": "Ikut perangkat ini",
+    "note": "To Be Reviewed (Spanish): there is no line under it any more, so the words have to work on a phone and on a computer. “Automático” and “Otomatis” sound as if it changes by itself at night. Longer words wrap on a 360 px phone."
   },
   "device (phone, tablet or computer)": {
     "es": "teléfono o computadora",
-    "id": "HP atau komputer",
-    "note": "“Dispositivo” and “perangkat” are stiff. Short of room: “este teléfono”, “HP ini”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo” and “perangkat”."
+    "id": "perangkat",
+    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Only the button “Hapus data ICEPik di HP ini” keeps “HP”, for lack of room. Spanish: “dispositivo” is stiff. Short of room: “este teléfono”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
   },
   "setup (first steps)": {
     "es": "primeros pasos",
