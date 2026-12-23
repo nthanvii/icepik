@@ -37,7 +37,7 @@
   "{category} reported (titles)": {
     "es": "Reportan: {category}",
     "id": "Ada laporan {category}",
-    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. The title with the distance too: “Laporan {category}, {distance} dari {place}”, “Reportan: {category} a {distance} de {place}”. {category} is filled in while the app runs, from the alerts.category texts and alerts.fallbackCategory. Put ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “ICE patrullando”, “carro de ICE”, “checkpoint de ICE”, “redada de ICE”, “vieron a ICE”. Read the title with all five."
+    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. {category} is filled in while the app runs, from alerts.category.* and alerts.fallbackCategory (15 characters each). Name ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “ICE patrullando”, “Carro de ICE”, “Checkpoint”, “Redada de ICE”, “Vieron a ICE”. With the distance there's less room: “Laporan {category}, {distance} ({place})”, “{category} a {distance} de {place}”. Read every title with all five."
   },
   "post (verb)": {
     "es": "publicar",
