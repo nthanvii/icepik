@@ -166,3 +166,13 @@ Asked for by the owner on 22 December 2026, and in the app.
 - Cancel and Post sighting stay at the bottom of the screen, as in Alerts. An error shows right above them, or beside them on a phone on its side.
 
 ![The report form with its buttons in view: light, dark with an error, a small phone and a tablet](fixes/report-bar.webp)
+
+### The safety tip
+
+Asked for by the owner on 23 December 2026, and in the app. The words of the tip (`report.safetyTip`) are the same.
+
+- Phones: it comes up in a small dialog after Post sighting is pressed, once per report. New texts: `report.checkTitle` "Before you post" and `report.checkBack` "Go back". The button bar is slimmer, 69 px instead of 91.
+- Tablets and desktop: it is at the top of the form.
+- A searched name wider than the form can be scrolled sideways, so its end isn't lost.
+
+![The report form and the question before posting, on a phone, and the form on a tablet](fixes/post-dialog.webp)
