@@ -191,7 +191,7 @@ Tick a box only when the work is done, and write the proof beside it: the comman
 
 ## Part 2 checklist
 
-The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `5080ad8`. Pictures and GIFs: [final/README.md](final/README.md).
+The four looks were turned down on 22 December 2026. The branch `floating-bar` took their place, so every "winner" below means that branch at `6417a44`. Pictures and GIFs: [final/README.md](final/README.md).
 
 - [x] The branch is up to date with origin/main, every text from the translators is kept, and any mix I asked for is in.
   - Proof: `git log HEAD..origin/main` is empty; origin/main is still b2420fd, where look/base started. No translations are in the repo yet. The mix: Meltwater's bar, centered credits and icons, and look/base's theme choice.
@@ -215,13 +215,16 @@ The four looks were turned down on 22 December 2026. The branch `floating-bar` t
 - [x] The winner's branch has no working files.
   - Proof: `git diff --name-status origin/main` adds 9 files, all part of the app or its checks: morph.tsx and morph.css (how icons fill), icon-tap.ts (a quick tap still fills them), theme-choice.tsx, theme.ts and theme-script.ts (light or dark), card-motion.ts (the card and its pin), post-check.tsx (the safety tip before posting, on phones), seen-behind.mjs (reads painted colours for the accessibility check). No icepik-looks/, no vercel.json.
 - [x] The branch is pushed, and its preview link and every new or changed text are ready for the report.
-  - Proof: `git ls-remote` shows 5080ad8; preview: https://icepik-2a0drksbd-jawir3.vercel.app
+  - Proof: `git ls-remote` shows 6417a44; preview: https://icepik-1dxh891be-jawir3.vercel.app
 
 ### Not tested
 - A real iPhone: the blur, VoiceOver, the keyboard, and the setup's Alerts step. In the WebKit test browser the page reloads as soon as the service worker for alerts starts, which closes the setup. origin/main does the same there, and the app has no code that reloads, so it is most likely the test browser.
 - The CAPTCHA in light mode: the test build never shows it.
 
 ### To know
+- The desktop card keeps growing out of its pin (the owner compared it with a slide from the right, 23 December).
+- Found in the last round of checks: "Post sighting" pressed at the very moment a photo was ready did nothing. It was so on main too. Fixed, with a check in photo-flows (91 of 91).
+- The glossary for Spanish and Indonesian has plainer words and the new texts of this branch: [nthanvii/icepik#33](https://github.com/nthanvii/icepik/pull/33).
 - Two hints moved from inside their box to a line under it, on the owner's word (22 December): `map.naming.placeholder` and `report.locationPlaceholder`. The words are the same. See the end of fixes.md.
 - After the checklist, the owner saw a dot in the middle of the filled round icons. The growing stroke went past the middle of the circle. Fixed for Person, Locate, Information, Search and Light or dark. `tools/icon-holes.mjs` measures all 27 filling icons: 0 with a hole, in Chromium and WebKit.
 - On 22 December a WebKit check loaded real CARTO map tiles for a moment: once the service worker runs, WebKit goes round the stand-in map. `tools/lib/open.mjs` now cuts the test browsers off from everything but this machine.
