@@ -17,6 +17,8 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+// About how much a pin's location is rounded (3 decimals).
+export const PIN_ROUNDING_M = 100;
 // The database rounds pins to 3 decimals (about 100 m). Rounding here too
 // means the map preview and the reverse geocoder only see the rounded point.
 export function roundCoord(value: number) {

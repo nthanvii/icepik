@@ -33,7 +33,7 @@ import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { readLayout, useLayout } from "@/lib/layout";
-import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
+import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
   clockTime,
   sightingSummary,
@@ -1550,7 +1550,7 @@ export function MapApp() {
     setCheckingSpot(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    showNotice(msg(errorKey(SNAP_FAILED[result.reason])));
+    showNotice(msg(errorKey(SNAP_FAILED[result.reason]), { distance: units.distance(ROAD_RANGE_M) }));
     return "refused";
   }
 

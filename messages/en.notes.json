@@ -1930,11 +1930,13 @@
     "refersTo": []
   },
   "error.spotNone": {
-    "note": "Map: no place for a pin near the tapped spot (200 m is the rule).",
+    "note": "Map: no place for a pin near the tapped spot ({distance} is the rule).",
     "screen": "map",
     "tier": 2,
     "max": null,
-    "placeholders": {},
+    "placeholders": {
+      "distance": "a distance in the units the person uses: 200 m or 650 ft"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -3165,7 +3167,9 @@
     "screen": "report",
     "tier": 1,
     "max": 80,
-    "placeholders": {},
+    "placeholders": {
+      "distance": "a distance in the units the person uses: 100 m or 350 ft"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
-import { NEARBY_RADIUS_M, distanceMeters } from "@/lib/geo";
+import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
@@ -395,7 +395,7 @@ export function ReportForm({
               </button>
             ) : null}
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
-            <span>{t("report.pinPlaced")}</span>
+            <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
           <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
             {t("report.movePin")}

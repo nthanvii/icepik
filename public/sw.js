@@ -41,14 +41,17 @@ function formatAmount(value, digits, locale) {
 
 // "0.4 mi", or "300 m" and "1.4 km" when the page stored units: "km". The
 // same sums as formatAlertDistance() in lib/i18n/format.ts. Keep in step.
-function formatDistance(meters, texts) {
+// up: beyond the alert distance, so rounded up. Else a sighting just past it
+// would read "1.0 mi from Home", "Farther than your 1 mi alert distance."
+function formatDistance(meters, texts, up) {
+  const round = up ? Math.ceil : Math.round;
   if (texts.units === "km" && texts.distanceMeters && texts.distanceKilometers) {
-    const hundreds = Math.max(100, Math.round(meters / 100) * 100);
+    const hundreds = Math.max(100, round(meters / 100) * 100);
     return hundreds < 1000
       ? fill(texts.distanceMeters, { n: formatAmount(hundreds, 0, texts.locale) })
       : fill(texts.distanceKilometers, { n: formatAmount(hundreds / 1000, 1, texts.locale) });
   }
-  const miles = Math.max(0.1, Math.round(meters / METERS_PER_MILE / 0.1) * 0.1);
+  const miles = Math.max(0.1, round(meters / METERS_PER_MILE / 0.1) * 0.1);
   return fill(texts.distanceMiles, { n: formatAmount(miles, 1, texts.locale) });
 }
 
@@ -255,8 +258,8 @@ function compose(message, copy) {
     if (!nearest || meters < nearest.meters) nearest = { label: spot.label, meters };
   }
   const limit = typeof settings.distanceMiles === "number" ? settings.distanceMiles : 1;
-  const distance = formatDistance(nearest.meters, texts);
   const far = nearest.meters > limit * METERS_PER_MILE;
+  const distance = formatDistance(nearest.meters, texts, far);
   return {
     title: fill(texts.detailTitle, { category, distance, place: nearest.label }),
     options: { ...options, body: far ? farBody(texts, limit) : texts.detailBodyNear },
