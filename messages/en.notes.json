@@ -2500,7 +2500,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “verified” (1). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2512,7 +2512,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “verified” (2 or more). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2546,7 +2546,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “unverified” (1). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2558,7 +2558,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “unverified” (2 or more). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2570,7 +2570,7 @@
     "note": "Status of a sighting (at least two people disputed it, and more than confirmed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
-    "max": 20,
+    "max": 15,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -2592,7 +2592,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “disputed” (1). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2604,7 +2604,7 @@
     "note": "Part of a map cluster's accessible name: how many sightings of status “disputed” (2 or more). Not shown; read aloud.",
     "screen": "map",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2690,7 +2690,7 @@
     "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (1).",
     "screen": "card",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2702,7 +2702,7 @@
     "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (0 or more than 1).",
     "screen": "card",
     "tier": 2,
-    "max": 40,
+    "max": 25,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2714,7 +2714,7 @@
     "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (1).",
     "screen": "card",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2726,7 +2726,7 @@
     "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (0 or more than 1).",
     "screen": "card",
     "tier": 2,
-    "max": 40,
+    "max": 20,
     "placeholders": {
       "count": "a number, already formatted"
     },
