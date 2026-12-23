@@ -4,7 +4,14 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 
 ## What comes next
 
-Part 1 runs. "Before" pictures are done (retake desktop settings-general: the dialog is missing in the dark one). Next: build the list below on deslop/prototype, one commit per number ("1.1 ..."), then the "after" pictures, one clean-up pass, build, lint, i18n:check, REVIEW.md, the preview.
+Part 1 is finished: REVIEW.md, the prototype on deslop/prototype and one preview. **Wait for the owner's answer**, by group. Silence and general praise approve nothing. Write each answer in the table below.
+
+Then part 2 (see brief.md): take out what was rejected (`git revert`, newest first), polish what was approved. Also:
+
+- The repo's scripts that look for controls that moved: scripts/capture-layout.mjs (124, 401, 422) and scripts/a11y-audit.mjs (500) for 2.1; scripts/alerts-flows.mjs (1185-1191, 1290) for 5.1. scripts/lib/app-states.mjs is already updated in 2.1 and 5.1. The flow and audit scripts haven't been run on the prototype.
+- Unused texts to delete from messages/ once approved: the "(deleted)" ones in REVIEW.md, and sighting.row, rowMine, meta, metaMine, votes, time.postedUntil (9.1), account.usernameRules, account.recoveryKeyRules (6.2).
+- 5.1 loads Cloudflare's check only after the box is ticked. Not tried with the real check: the stand-in build has no key for it.
+- Reverting 2.2 alone conflicts in the import list of map-app.tsx. 9.1 is two commits. All others revert alone.
 
 ## The list
 
@@ -48,3 +55,5 @@ Every decision is open. "Not built" means safety text: only suggested in REVIEW.
 - Take pictures again: `tools/run-look.sh with <worktree> -- env ICEPIK_REPO=<worktree> node <notes>/tools/shoot-all.mjs <folder> phone`
 - Commits name no AI model and have no Co-Authored-By or session lines (AGENTS.md).
 - vercel.json on deslop/prototype stops Vercel builds; it is deleted in the last push of each part.
+- `after/`: the same screens of the prototype. `pairs/`: the pictures in REVIEW.md, made with `tools/pairs.py before after pairs`. REVIEW.md is written by `tools/review.py`. e- pictures come from `tools/shoot-extra.mjs`. `tools/try-changes.mjs` uses every changed control.
+- Lint, i18n:check and the build pass on the prototype.

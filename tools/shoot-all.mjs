@@ -62,7 +62,7 @@ async function fresh(n, theme) {
       if ((await layoutOf(page)).compact) await page.click(".rail-reports"); await page.waitForTimeout(700); return await shot(page, n, theme);
     }
     const page = await openMap(context); const l = await layoutOf(page);
-    if (n === "x-noresults") { if (l.compact) { await page.click(".rail-reports"); await page.click(".panel-tabs button:nth-child(2)").catch(() => {}); } await page.route("**/api/search**", (r) => r.fulfill({ contentType: "application/json", body: "[]" })); await page.fill(".search input", "zzzz"); await page.press(".search input", "Enter"); await page.waitForTimeout(700); return await shot(page, n, theme); }
+    if (n === "x-noresults") { if (l.compact) { await page.click(".rail-reports"); await page.click(".panel-tabs button:nth-child(2)", { timeout: 500 }).catch(() => {}); } await page.route("**/api/search**", (r) => r.fulfill({ contentType: "application/json", body: "[]" })); await page.fill(".search input", "zzzz"); await page.press(".search input", "Enter"); await page.waitForTimeout(700); return await shot(page, n, theme); }
     if (more?.geo === "at") {
       // Stand next to the first report, so the vote buttons show.
       const near = await page.evaluate(() => 0); void near;
