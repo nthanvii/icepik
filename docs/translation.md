@@ -4,6 +4,16 @@ Start here: `npm run i18n:status` shows where each language stands (keys transla
 
 ICEPik's interface texts are in `messages/en.json`. Each one has a note in `messages/en.notes.json`: where it shows (`screen`), how much care it needs (`tier`, 1 the most), its length limit (`max`), its placeholders and tags, `labelOf` and `refersTo`. A translation is `messages/<code>.json`, with the same keys. Spanish is `es` and Indonesian is `id`. Read the note before you translate a text.
 
+## Who reads it
+
+The owner's rules for the words themselves. They come before what a dictionary says.
+
+- **People who live in the US.** Readers were born elsewhere, but many have been here for years, or know the language from their family and neighborhood. Use the words they hear here, also when they're English: “checkpoint”, “password”. A word that is correct but that nobody here says is wrong: not “penggerebekan”, but “razia”.
+- **A whole spectrum.** Some just came. Some have been here for 20 years and have forgotten rare words. Some grew up here and know only the words of the kitchen table. Some are old and don't read much. Choose casual, short words that all of them know, or that the text beside them explains.
+- **The same feeling.** A word has to feel like the English one, not only mean the same: wary, friendly, sure, official. “Sighting” is something to watch out for, so Indonesian says “jejak ICE”, not “laporan”.
+- **The layout stays.** Text and layout work as one. A label takes no more lines than the English, also on a phone 360 px wide. If a word doesn't fit, find a shorter one, instead of raising `max` or changing the layout.
+- **Short button, explanation below it.** The kinds of sighting are one or two words. The line under them (`category.*.hint`, `report.kindNow.*`) explains the rest.
+
 ## Rules
 
 - **Address and style.** Spanish addresses the reader as *usted*, and Indonesian as *Anda*. Buttons use the infinitive in Spanish (“Guardar”) and the base verb in Indonesian (“Simpan”). Titles use sentence case.
@@ -43,7 +53,7 @@ SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key npx
 |---|---|---|
 | `npm run i18n:status` | Where each language stands, and its next step. Files only. | The terminal |
 | `npm run i18n:check` | Keys, placeholders, tags, plurals, `max`, `labelOf`, `refersTo`, stale translations, glossary forms, the decision log. | Pass, or the problems (`--full` for every one) |
-| `node scripts/i18n/flag.mjs --lang es` | Mechanical errors, by rule: `missing`, `same` (identical to English), `placeholders`, `tags`, `digits`, `urls`, `nbsp`, `max`, `glossary`, `address` (*tú* forms, or *kamu*/*-mu*), `spaces`, `punctuation` (a different ending), `length` (under 0.4 or over 2.5 times the English, when the English has 10 characters or more), `stale`. No network. Exits 1 when anything is flagged. | `i18n-out/flags.es.json`: `[{ key, rule, english, translation, detail }]` |
+| `node scripts/i18n/flag.mjs --lang es` | Mechanical errors, by rule: `missing`, `same` (identical to English, unless the glossary chose the English word), `placeholders`, `tags`, `digits`, `urls`, `nbsp`, `max`, `glossary`, `address` (*tú* forms, or *kamu*/*-mu*), `spaces`, `punctuation` (a different ending), `length` (under 0.4 or over 2.5 times the English, when the English has 10 characters or more), `stale`. No network. Exits 1 when anything is flagged. | `i18n-out/flags.es.json`: `[{ key, rule, english, translation, detail }]` |
 | `node scripts/i18n/fit.mjs --lang es` | Opens every screen state at 8 sizes and measures each text: **cut off**, **spills out**, **overlaps**, **sideways scroll**, **wraps more** (buttons, tabs, labels and one-line texts, compared with English). Each problem names its key and has a screenshot crop. What English already cuts, ellipses included, is listed, not failed. `--states a,b --sizes 390x844` reruns part of it, and the report keeps the rest. A full run takes 5 to 10 minutes. | `i18n-out/fit.es.json`: `problems`, `listed`, `shown` (key → states), `unmeasured` (keys no screen shows: keep to their `max`), `notReached`. Crops in `i18n-out/fit-crops/es/` |
 | `node scripts/i18n/fit.mjs --lang es --try try.json` | Tests candidate wordings (`{ "key": ["first", "second"] }`) without a rebuild, only on the states that show those keys, as listed in the last full report. | `i18n-out/fit-try.es.json`: `[{ key, candidate, fits, problems }]` |
 | `npm run i18n:decisions` | The decision log (`messages/decisions.json`): home view, `--key <key> [--lang es]`, `--cause <id>`, `add`, `observe`. See “The decision log”. | The terminal, and `messages/decisions.json` |
