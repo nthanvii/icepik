@@ -6,7 +6,7 @@
 
 **The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up. The pictures of 7.3, 7.4 and 9.2 are from before 7.6.
 
-**Please answer these 3:** [6.3](#63-recovery-key-the-tick-box-isnt-stretched), [7.5](#75-alerts-five-short-pages-each-about-one-thing), [7.6](#76-the-other-steps-fit-on-the-screen-too).
+**Please answer these 3:** [6.3](#63-recovery-key-the-tick-box-isnt-stretched), [7.5](#75-alerts-what-to-choose-first-then-every-warning-then-the-button), [7.6](#76-the-other-steps-fit-on-the-screen-on-a-phone-and-on-desktop).
 
 | Group | Changes |
 |---|---|
@@ -399,35 +399,38 @@
 |---|---|
 | Everything stays on this device | Your places stay on this device |
 
-### 7.5 Alerts: five short pages, each about one thing
+### 7.5 Alerts: what to choose first, then every warning, then the button
 
 ![7.5: before and after](pairs/7.5.webp)
 
 - **Your decision:** open, you asked for it
-- **What changes (layout, reword):** 1: what alerts do, and the places to watch. 2: how close a sighting should be. 3: what the server keeps, and who could get it. 4: what the push company and people near your phone can see. 5: turning alerts off, the last warning, the tick box and “Turn on alerts”. Once alerts are on there are two pages: a test, and what alerts show. All six warnings come word for word and in the same order, and nobody reaches “Turn on alerts” without them.
+- **What changes (layout, reword):** Phone, three pages: the places to watch, how close a sighting should be, then the warnings with “Turn on alerts” at the end. That last page scrolls. Tablet and desktop, two pages: the places and the distance side by side, then the warnings. All six warnings come word for word and in the same order, in three boxes with short headings. Once alerts are on: a test and what alerts show, on two pages on a phone and one on desktop.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
 - **Where:** Setup, Alerts. Settings, Alerts stays one page.
-- **What someone could lose:** Turning alerts on takes four more taps. Whoever taps “Not now” on the first page doesn't see “Show sightings near me while ICEPik is open”, which stays on and is also in Settings. The six warnings now stand on three pages, so nobody sees them all at once.
-- **Also:** The bar at the top fills up page by page. Back, and your phone's Back, go one page back.
+- **What someone could lose:** Turning alerts on takes two more taps on a phone, one more on desktop. Whoever taps “Not now” on the first page of a phone doesn't see “Show sightings near me while ICEPik is open”, which stays on and is also in Settings. The dialog on tablets and desktop is a little larger than Settings.
+- **Also:** The three small headings are new words next to safety text; the warnings themselves are unchanged.
 
 | Old text | New text |
 |---|---|
 | ICEPik can send a notification when a sighting is reported near the places you saved. It's optional, and stays off until you turn it on. | It's optional, and stays off until you turn it on. (The next paragraph already says the rest.) |
-| Before you turn on alerts | Before you turn on alerts (1 of 3) |
+| (none) | Read this first. “Turn on alerts” is at the end. |
+| (none) | What the server keeps |
+| (none) | What others can see |
+| (none) | Turning or leaving alerts off |
 | (none) | How close should a sighting be? |
 | (none) | What alerts show |
-| Step 5 of 5: Alerts (screen readers) | Step 5 of 5: Alerts, part 3 of 5 (screen readers) |
+| Step 5 of 5: Alerts (screen readers) | Step 5 of 5: Alerts, part 2 of 3 (screen readers) |
 
-### 7.6 The other steps fit on the screen too
+### 7.6 The other steps fit on the screen, on a phone and on desktop
 
 ![7.6: before and after](pairs/7.6.webp)
 
 - **Your decision:** open, you asked for it
-- **What changes (layout):** Location stays one page, and its three buttons stand side by side at the bottom. Account has two pages: first you choose, then you read what can go wrong with that choice. Places has two: what is kept where, then your places. On phones the buttons stay in the same spot on every page.
+- **What changes (layout):** Account: on tablets and desktop you see the choices and, right under them, what can go wrong with the one you picked. On a phone that is the next page. Each warning has a box of its own instead of one yellow block. Places: what is kept where and your places are one page on desktop, two on a phone. Location is one page, with its buttons side by side.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
 - **Where:** Setup. All warnings stay word for word.
-- **What someone could lose:** One more tap each for Account and Places. The warnings about an account stand on the page after the choices, no longer under them.
-- **Also:** Nothing scrolls on a 360 × 640 phone with three saved places. With more places, larger text, zoom, or a phone on its side, a page can still scroll.
+- **What someone could lose:** One more tap each for Account and Places on a phone.
+- **Also:** Nothing here scrolls with three saved places, from a 360 × 640 phone to desktop. With more places, larger text, zoom, or a phone on its side, a page can still scroll.
 
 | Old text | New text |
 |---|---|

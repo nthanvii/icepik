@@ -12,25 +12,28 @@ async function walk(size, withPlaces) {
   const look = async (name) => {
     await page.waitForTimeout(250);
     const r = await page.evaluate((q) => { const l = document.querySelector(q); let most = 0; for (const e of [l, ...l.querySelectorAll("*")]) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) most = Math.max(most, e.scrollHeight - e.clientHeight); return { most, title: l.querySelector("[data-setup-heading]")?.textContent }; }, layer);
-    if (r.most > 1) bad++; console.log(`${r.most > 1 ? "SCROLLS" : "fits   "} ${size} ${withPlaces ? "3 places" : "        "} ${name.padEnd(16)} ${String(r.most).padStart(5)} px  ${r.title}`);
+    if (r.most > 1) bad++; console.log(`${r.most > 1 ? "SCROLLS" : "fits   "} ${size} ${withPlaces ? "3 places" : "        "} ${name.padEnd(18)} ${String(r.most).padStart(5)} px  ${r.title}`);
     if (out) await page.screenshot({ path: `${out}/${size}-${withPlaces ? "p-" : ""}${name}-${theme}.png` });
   };
-  const primary = page.locator(`${layer} [data-setup-next]`), back = page.locator(`${layer} [data-setup-back]`);
-  const title = () => page.locator("#setup-step-title").textContent(), changed = (was) => page.waitForFunction((w) => document.querySelector("#setup-step-title")?.textContent !== w, was, { timeout: 8000 });
-  const press = async (b) => { const was = await title(); await b.click(); await changed(was); };
-  await look("theme"); await press(primary); await look("account");
-  for (const n of [0, 1, 2]) { await page.locator(`${layer} .setup-choice`).nth(n).click(); await press(primary); await look(`account-risks${n + 1}`); await press(back); }
-  await page.locator(`${layer} .setup-choice`).first().click(); await press(primary); await press(primary); await look("location"); await press(primary); await look("places"); await press(primary); await look("places-list"); await press(primary); await look("alerts-first");
-  if (withPlaces) {
-    await primary.click(); await look("alerts-none"); await page.locator(`${layer} .switch-row`).first().click(); await look("alerts");
-    await press(primary); await look("alerts-distance"); await press(primary); await look("alerts-warn1"); await press(primary); await look("alerts-warn2"); await press(primary); await look("alerts-turnon");
-    await page.locator(`${layer} .switch-row`).click();
-    // Cloudflare's box, which this build doesn't have: 65 px high.
-    await page.evaluate((q) => { const d = document.createElement("div"); d.id = "fake"; d.style.cssText = "height:65px;border:1px dashed gray"; document.querySelector(`${q} .switch-row`).after(d); }, layer); await look("alerts-turnon-check"); await page.evaluate(() => document.querySelector("#fake").remove());
-    await press(page.locator(`${layer} .button-row .primary-button`)); await look("alerts-on"); await press(primary); await look("alerts-options");
-    await page.locator(`${layer} .switch-row`).nth(1).click(); await look("alerts-last"); await press(primary);
-  } else { await press(primary); await look("alerts-distance"); await press(primary); }
-  await look("done"); await press(back);
+  // Next, page by page (data-page); on the way, what each page can turn into.
+  const at = () => page.evaluate(() => document.querySelector(".setup").dataset.page);
+  const next = page.locator(`${layer} [data-setup-next]`), rows = page.locator(`${layer} .switch-row`);
+  for (let now = await at(); ; now = await at()) {
+    if (now === "account-choose") for (const n of [1, 2, 0]) {
+      await page.locator(`${layer} .setup-choice`).nth(n).click(); await look(`${now}-${n}`);
+      if (w < 768) { await next.click(); await look(`account-risks-${n}`); await page.click(`${layer} [data-setup-back]`); await page.waitForTimeout(100); }
+    } else if (now === "alerts-ask" && withPlaces) { await next.click(); await look(`${now}-none`); await rows.first().click(); await look(now); }
+    else if (now === "alerts-warn") {
+      await look(now); await rows.click();
+      // Cloudflare's box, which this build doesn't have: 65 px high.
+      await page.evaluate((q) => { const d = document.createElement("div"); d.id = "fake"; d.style.cssText = "height:65px;border:1px dashed gray"; document.querySelector(`${q} .switch-row`).after(d); document.querySelector(`${q} .button-row`).scrollIntoView({ block: "end" }); }, layer);
+      await look(`${now}-end`); await page.evaluate(() => document.querySelector("#fake").remove());
+      await page.click(`${layer} .button-row .primary-button`); await page.waitForFunction(() => document.querySelector(".setup").dataset.page === "alerts-on"); continue;
+    } else await look(now);
+    if (now === "alerts-options" || (now === "alerts-on" && w >= 768)) { await rows.nth(1).click(); await look(`${now}-last`); }
+    if (now === "done") break;
+    await next.click(); await page.waitForFunction((was) => document.querySelector(".setup").dataset.page !== was, now, { timeout: 8000 });
+  }
   await c.close();
 }
 const all = sizes.split(","); await Promise.all(all.flatMap((s) => [walk(s, false), walk(s, true)]).map((p) => p.catch((e) => { bad++; console.log("FAILED", String(e.message).split("\n")[0]); })));

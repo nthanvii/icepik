@@ -17,27 +17,36 @@ P = {
  "6.3": (.74, .95, [("Before", f"{NEW}/main/key-light.png"), ("After", f"{NEW}/proto/key-light.png"), ("After, dark", f"{NEW}/proto/key-dark.png")]),
 }
 new = lambda n, t="light", p="p-": f"{NEW}/setup/390x844-{p}{n}-{t}.png"
-# Each row: the setup's pages in order. "Before" is the whole old page, as tall as it was.
+desk = lambda n, t="light", p="p-": f"{NEW}/setup/1280x800-{p}{n}-{t}.png"
+main = lambda n: f"{NEW}/maindesk/{n}-light.png"
+tall = f"{NEW}/setup/390x1420-p-alerts-warn-light.png"
+# Rows of pictures, phone first, then desktop: the dialog alone. The old one-page Alerts is as tall as it was.
 ROWS = {
- "7.5": [("Before: one page", f"{NEW}/main/alerts-light.png")] + [(f"{i}", new(n)) for i, n in enumerate(["alerts", "alerts-distance", "alerts-warn1", "alerts-warn2", "alerts-turnon"], 1)] + [("On: 1", new("alerts-on")), ("On: 2, dark", new("alerts-options", "dark"))],
- "7.6": [("Before", f"{NEW}/main/account-light.png"), ("Account 1", new("account")), ("Account 2", new("account-risks1")), ("Before", f"{NEW}/main/location-light.png"), ("Location", new("location")), ("Places 1", new("places")), ("Places 2, dark", new("places-list", "dark"))],
+ "7.5": [
+  [("Phone before: one page", f"{NEW}/main/alerts-light.png"), ("Phone 1", new("alerts-ask")), ("Phone 2", new("alerts-distance")), ("Phone 3: scrolls", tall), ("On: 1", new("alerts-on")), ("On: 2, dark", new("alerts-options", "dark"))],
+  [("Desktop before: one page", main("alerts")), ("Desktop 1", desk("alerts-ask")), ("Desktop 2: scrolls", desk("alerts-warn"))],
+  [("Desktop 2, at the end", desk("alerts-warn-end")), ("Desktop, on", desk("alerts-on")), ("Desktop 1, dark", desk("alerts-ask", "dark"))]],
+ "7.6": [
+  [("Phone before", f"{NEW}/main/account-light.png"), ("Account 1", new("account-choose-0")), ("Account 2", new("account-risks-0")), ("Account 2, Log in", new("account-risks-1"))],
+  [("Phone before", f"{NEW}/main/location-light.png"), ("Location", new("location")), ("Places 1", new("places-note")), ("Places 2, dark", new("places-list", "dark"))],
+  [("Desktop before", main("account")), ("Account", desk("account-choose-0")), ("Account, Log in", desk("account-choose-1"))],
+  [("Location", desk("location")), ("Places", desk("places-note")), ("Account, dark", desk("account-choose-1", "dark"))]],
 }
-for num, pics in ROWS.items():
-    per = 4; w, g, h = 390, 24, 54; ims = []
-    for label, p in pics:
-        i = Image.open(p).convert("RGB")
-        if "main/alerts" in p: i = i.crop((0, 0, i.width, 4620))
-        if "main/" in p and "alerts" not in p: i = i.crop((0, 0, i.width, 1900))
-        ims.append((label, i.resize((w, round(i.height*w/i.width)), Image.LANCZOS)))
-    # 7.5: the old page down the left, the new ones beside it.
-    if num == "7.5":
-        first, rest = ims[0], ims[1:]; cells = [(g, 0, *first)]; H = ims[1][1].height + h + g
-        cells += [(g + (w+g)*(1 + k % 4), (k//4)*H, *x) for k, x in enumerate(rest)]
-        size = (g + (w+g)*5, max(first[1].height + h + g, H*2))
-    else:
-        H = max(i.height for _, i in ims) + h + g; cells = [(g + (w+g)*(k % per), (k//per)*H, *x) for k, x in enumerate(ims)]; size = (g + (w+g)*per, H*((len(ims)+per-1)//per))
-    s = Image.new("RGB", size, (110, 114, 122)); d = ImageDraw.Draw(s)
-    for x, y, label, i in cells: d.text((x, y+12), label, fill="white", font=font); s.paste(i, (x, y+h))
+for num, rows in ROWS.items():
+    g, h, done = 24, 54, []
+    for row in rows:
+        ims = []
+        for label, p in row:
+            i = Image.open(p).convert("RGB"); wide = i.width > i.height
+            if wide: i = i.crop([round(v*i.width/1280) for v in (240, 60, 1040, 740)])
+            elif "main/alerts" in p: i = i.crop((0, 0, i.width, 4620))
+            elif "main/" in p: i = i.crop((0, 0, i.width, 1900))
+            w = 640 if wide else 390; ims.append((label, i.resize((w, round(i.height*w/i.width)), Image.LANCZOS)))
+        r = Image.new("RGB", (sum(i.width+g for _, i in ims)+g, max(i.height for _, i in ims)+h+g), (110, 114, 122)); d = ImageDraw.Draw(r); x = g
+        for label, i in ims: d.text((x, 12), label, fill="white", font=font); r.paste(i, (x, h)); x += i.width+g
+        done.append(r)
+    s = Image.new("RGB", (max(r.width for r in done), sum(r.height for r in done)), (110, 114, 122)); y = 0
+    for r in done: s.paste(r, (0, y)); y += r.height
     s.save(f"{O}/{num}.webp", quality=76, method=6); print(num, s.size)
 for num, (t, e, pics) in P.items():
     ims = []
