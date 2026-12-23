@@ -41,23 +41,40 @@ N = [
 ("9.1","No more dots between words","reword, layout","What people saw becomes a list with commas. Status, time and distance are set apart by space.",["Never join words with separator characters (`word · word`, `a | b`). Use a layout that fits the content."],"Report rows, the alert card, “Already reported nearby?” and Know Your Rights (`sighting.row`, `sighting.rowMine`, `sighting.meta`, `sighting.metaMine`, `sighting.votes`, `time.postedUntil`, `time.notLiveUpdated`).","Nothing.",[("Patrol · 2 agents · 1 vehicle","Patrol, 2 agents, 1 vehicle"),("Verified · 7 min ago · your post","Verified   7 min ago   Your post"),("Verified · 7 min ago · 120 m away","Verified   7 min ago   120 m away"),("0 confirmations · 0 disputes","0 confirmations   0 disputes"),("Posted 7 min ago · on the map until 1:35 PM","Posted 7 min ago   On the map until 1:35 PM"),("Not live · updated 1:35 PM","Not live. Updated 1:35 PM"),("National Immigrant Justice Center · Nonprofit, Chicago","National Immigrant Justice Center (new line) Nonprofit, Chicago")],"Four short texts have to be translated again. This number is two commits: the second one only evens out the spaces. The titles of browser tabs keep their dot."),
 ("9.2","Light or dark: no hints","delete","The two lines go in Settings and in the setup.",[ACT],"Settings, General, and the setup's first step (`theme.hint`, `theme.deviceHint`).","The setup no longer says that the choice stays on this device. In Settings, 5.2 says it.",[("The map changes too. Your choice stays on this device.",None),("ICEPik follows your device's setting.",None)],""),
 ]
+# The owner's decisions (part 2), and the numbers they changed: new title, what, where, loss, texts, more.
+D = {k: "approved" for k in "1.2 2.1 2.2 3.1 3.2 3.3 4.2 4.3 5.1 5.2 5.3 5.5 5.6 6.1 7.3 7.4 8.2 9.1 9.2".split()}
+D |= {k: "changed as you asked; please look at it again" for k in "1.1 2.3 4.1 4.4 5.4 7.1 7.2".split()}
+D |= {"6.2": "rejected and taken out", "8.1": "open: please look at the dark picture", "2.4": "open, new, needed for 2.3"}
+C = {
+"1.1": ("Name this place: the example is in the box", "The example moves from under the box into it, in grey. It goes when you type.", None, "The example, once you start typing. The box's name, “Name this place”, stays above it.", [("For example: Mom's house (under the box)", "For example: Mom's house (in the box)")], ""),
+"2.3": ("Desktop: close the Know Your Rights card for good", "The card stays, with an X. After a click on the X it's gone for good on this device. Know Your Rights stays in the bar on the left. “Clear this device” brings the card back.", "Home on a desktop (`.rights-card`). Phones and tablets already hide this card.", "Nothing, unless you close it.", [("(none)", "Close this card for good (the X's name, for screen readers)")], "The device now remembers that you closed the card, so the terms have to name it: see 2.4."),
+"4.1": ("Covering photos: only the buttons that lead somewhere", "“Previous” goes when there's no photo before, and “Next” when there's none after. They stay small, at the two ends of the row. On a phone, a soft dark fade rises from the controls over the foot of a photo that comes close to them.", "Every photo shown large, in the report form and on the alert card. While new photos are still to come, only the blue “Next photo” leads on.", "Nothing. The fade is light, so a license plate at the bottom stays readable. A sideways phone and a desktop have no fade.", [], ""),
+"4.4": ("Details: the counter is in the box", "The counter sits inside the box, bottom right, and is larger on a phone. It shows from 40 characters left on.", "The report form (`.counter`).", "People see the limit later. Screen readers still hear when it's near.", [], ""),
+"5.4": ("Delete my account and Clear this device: hold the button", "Delete my account is a row, like “Clear this device”. On the next page you hold the button for 10 seconds, and only then does it ask for your password. An account without a password gets a last question instead. Clear this device: hold for 5 seconds, then confirm. The warnings stay word for word.", "Settings, Privacy.", "Deleting takes longer, on purpose. Some people can't hold a button, for example with a keyboard or a screen reader. For them, a press starts the same countdown and a second press stops it. “I can't hold the button” does the same, and shows after letting go too soon.", [("(none)", t) for t in ("Hold the button for 10 seconds.", "Keep holding: 7", "You let go too soon. Hold the button for 10 seconds.", "I can't hold the button", "Stop: 7", "Counting down. Press again to stop.", "Do you want to delete this account for good?", "Do you want to delete your data from this device?", "Delete my data")], ""),
+"7.1": ("No “Step 3 of 5” line, but screen readers read it", "The bar shows the step. Screen readers read “Step 3 of 5: Location” before the heading of every step, and when the setup opens.", None, "The step as a number, for the eye only.", [("Step 3 of 5: Location", "(only for screen readers)")], ""),
+"7.2": ("Account: no text under the choices", "All lines under the choices go. What they said is now in the text above.", "Setup, Account (`setup.accountKinds`).", "Nothing. The warnings stay word for word.", [("The lines under the four choices", "An anonymous account has no username, password, email or phone number, and lives on this device. An account you create has a username and password, so you can use it on another phone.")], ""),
+}
+N = [(n[0], C[n[0]][0], n[2], C[n[0]][1], n[4], C[n[0]][2] or n[5], C[n[0]][3], C[n[0]][4], C[n[0]][5]) if n[0] in C else (*n[:3], n[3].replace(NB, "") if n[0] in D else n[3], *n[4:]) for n in N]
+import json, subprocess
+T24 = json.load(open("tools/2.4.json"))
+N.insert([n[0] for n in N].index("2.3") + 1, ("2.4", "Terms: name the closed card", "reword", NB + "The terms list what the device keeps. If 2.3 stays, they have to name the closed card too. **This needs a new POLICY_VERSION, so everyone agrees to the terms again.**", ["Write plain, literal copy. No slogans, cute headings, or \"X, not Y\" phrasing."], "The terms (`policy.privacy.deviceKeeps` and `policy.privacy.deleteAccount`).", "Nothing. Words are only added.", [tuple(t) for t in T24], "2.3 can't go to the live site without this."))
 flat = brief
 for n in N:
     for q in n[4]: assert ("- "+q) in flat, q
+slug = lambda t: re.sub(r"[^\w\- ]","",t.lower()).replace(" ","-")
 o = ["# Clean-up of ICEPik: what I suggest","",
-"25 changes are built into the prototype. 3 more are safety texts, so they are only suggested here. Nothing is approved yet, and nothing on the live site has changed.","",
+"19 changes are approved, 7 are changed as you asked, 1 is taken out, and 2 are open. Nothing on the live site has changed.","",
 "**How to answer:** by group, for example “Reports: all yes, except 2.3”. A number or group you don't mention stays open.","",
 "**The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up.","",
-"**Least sure:** [6.2](#62-username-and-recovery-key-the-rule-shows-as-an-error), [2.3](#23-desktop-no-second-know-your-rights-card) and [3.3](#33-your-own-card-no-line-about-voting).","",
+"**Please answer these 9:** "+", ".join(f"[{n[0]}](#{slug(n[0]+' '+n[1])})" for n in N if D[n[0]] not in ("approved","rejected and taken out"))+".","",
 "| Group | Changes |","|---|---|"]
-slug = lambda t: re.sub(r"[^\w\- ]","",t.lower()).replace(" ","-")
 for g,t in G.items():
     k=[n for n in N if n[0].startswith(f"{g}.")]; nb=sum(NB in n[3] for n in k)
     o.append(f"| [{g}. {t}](#{slug(f'{g}. {t}')}) | {len(k)}"+(f" ({nb} not built)" if nb else "")+" |")
 for g,t in G.items():
     o += ["",f"## {g}. {t}"]
     for num,title,kind,what,rules,where,loss,texts,more in [n for n in N if n[0].startswith(f"{g}.")]:
-        o += ["",f"### {num} {title}","",f"![{num}: "+("today" if NB in what else "before and after")+f"](pairs/{num}.webp)","",f"- **What changes ({kind}):** {what}",
+        o += ["",f"### {num} {title}","",f"![{num}: "+("today" if num in () else "before and after")+f"](pairs/{num}.webp)" if num != "2.4" else "","",f"- **Your decision:** {D[num]}",f"- **What changes ({kind}):** {what}",
               "- **Rule:** "+" ".join(f"“{q}”" for q in rules),f"- **Where:** {where}",f"- **What someone could lose:** {loss}"]
         if more: o.append(f"- **Also:** {more}")
         if texts:
@@ -69,7 +86,5 @@ o += ["","## Looked at and left alone","",
 "- The white or dark bar beside the chosen report on a desktop: it helps people who can't tell the shades apart.",
 "- “Before you post”, the photo and location notes, and everything in the terms: safety text.",
 "- The terms screen says the app is for Philadelphia (`consent.intro`), but the map now covers all 50 states. You may want to look at that text.",
-"","## What still has to be done if you say yes","",
-"- Some of the repo's test scripts look for controls that moved or went (2.1, 5.1). They need an update in part 2.",
-"- Texts that are no longer used stay in the text files until you approve their number.",""]
+""]
 open("REVIEW.md","w").write("\n".join(o)); print(len(N))

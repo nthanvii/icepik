@@ -1,44 +1,46 @@
 # Clean-up of ICEPik: what I suggest
 
-25 changes are built into the prototype. 3 more are safety texts, so they are only suggested here. Nothing is approved yet, and nothing on the live site has changed.
+19 changes are approved, 7 are changed as you asked, 1 is taken out, and 2 are open. Nothing on the live site has changed.
 
 **How to answer:** by group, for example “Reports: all yes, except 2.3”. A number or group you don't mention stays open.
 
 **The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up.
 
-**Least sure:** [6.2](#62-username-and-recovery-key-the-rule-shows-as-an-error), [2.3](#23-desktop-no-second-know-your-rights-card) and [3.3](#33-your-own-card-no-line-about-voting).
+**Please answer these 9:** [1.1](#11-name-this-place-the-example-is-in-the-box), [2.3](#23-desktop-close-the-know-your-rights-card-for-good), [2.4](#24-terms-name-the-closed-card), [4.1](#41-covering-photos-only-the-buttons-that-lead-somewhere), [4.4](#44-details-the-counter-is-in-the-box), [5.4](#54-delete-my-account-and-clear-this-device-hold-the-button), [7.1](#71-no-step-3-of-5-line-but-screen-readers-read-it), [7.2](#72-account-no-text-under-the-choices), [8.1](#81-cards-without-an-outline).
 
 | Group | Changes |
 |---|---|
 | [1. Home and map](#1-home-and-map) | 2 |
-| [2. Reports and search](#2-reports-and-search) | 3 |
+| [2. Reports and search](#2-reports-and-search) | 4 (1 not built) |
 | [3. Alert card and photos](#3-alert-card-and-photos) | 3 |
 | [4. Report form](#4-report-form) | 4 |
-| [5. Settings, all tabs](#5-settings-all-tabs) | 6 (1 not built) |
+| [5. Settings, all tabs](#5-settings-all-tabs) | 6 |
 | [6. Account screens](#6-account-screens) | 2 |
-| [7. Terms screen and setup](#7-terms-screen-and-setup) | 4 (1 not built) |
-| [8. Know Your Rights](#8-know-your-rights) | 2 (1 not built) |
+| [7. Terms screen and setup](#7-terms-screen-and-setup) | 4 |
+| [8. Know Your Rights](#8-know-your-rights) | 2 |
 | [9. The same change on several screens](#9-the-same-change-on-several-screens) | 2 |
 
 ## 1. Home and map
 
-### 1.1 Name this place: no example
+### 1.1 Name this place: the example is in the box
 
 ![1.1: before and after](pairs/1.1.webp)
 
-- **What changes (delete):** The example under the box goes. The line about where the name is kept stays.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (delete):** The example moves from under the box into it, in grey. It goes when you type.
 - **Rule:** “HTML inputs only need 1 label. Don't add a sublabel except when displaying an error.”
 - **Where:** Home, when you save a place on the map (`map.naming.placeholder`).
-- **What someone could lose:** The idea of what to type. The example also went against the setup, which says “Give them names only you understand.”
+- **What someone could lose:** The example, once you start typing. The box's name, “Name this place”, stays above it.
 
 | Old text | New text |
 |---|---|
-| For example: Mom's house | (deleted) |
+| For example: Mom's house (under the box) | For example: Mom's house (in the box) |
 
 ### 1.2 Profile menu: no line about a picture
 
 ![1.2: before and after](pairs/1.2.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The line above the menu goes for accounts that aren't saved.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Home, the profile menu (`profile.saveForPicture`).
@@ -54,6 +56,7 @@
 
 ![2.1: before and after](pairs/2.1.webp)
 
+- **Your decision:** approved
 - **What changes (layout, delete):** On phones the two tabs and the empty Search page go. The search box above does the same job: results take the list's place, and the list comes back when you clear the box, choose a place, go back or tap Reports.
 - **Rule:** “Show each fact once per page.” “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.”
 - **Where:** Reports on a phone (`.panel-tabs`, `map.tabs.nearby`, `map.tabs.search`, `map.search.paneTitle`). “Search an address or place” is there twice, once in the box and once under it.
@@ -69,27 +72,43 @@
 
 ![2.2: before and after](pairs/2.2.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The dashed box with a pin goes when the list is loading, is empty or can't load.
 - **Rule:** “No glows, gradients, pulsing dots, or decorative icons.” “Use the fewest borders possible, and never nest them.”
 - **Where:** Reports, on every size (`.list-empty-icon`).
 - **What someone could lose:** Nothing. The words and “Try again” stay.
 - **Also:** To take this one out alone, one line of code has to be settled by hand. Every other number comes out cleanly.
 
-### 2.3 Desktop: no second Know Your Rights card
+### 2.3 Desktop: close the Know Your Rights card for good
 
 ![2.3: before and after](pairs/2.3.webp)
 
-- **What changes (delete):** The card in the panel goes. Know Your Rights stays in the bar on the left.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (delete):** The card stays, with an X. After a click on the X it's gone for good on this device. Know Your Rights stays in the bar on the left. “Clear this device” brings the card back.
 - **Rule:** “Show each fact once per page.”
-- **Where:** Home on a desktop (`map.rights.title`, `map.rights.text`, `map.rights.view`). Phones and tablets already hide this card.
-- **What someone could lose:** Someone new may miss the smaller link in the bar, and the card says what they'll find there.
-- **Also:** This changes only the desktop, so the picture is from there.
+- **Where:** Home on a desktop (`.rights-card`). Phones and tablets already hide this card.
+- **What someone could lose:** Nothing, unless you close it.
+- **Also:** The device now remembers that you closed the card, so the terms have to name it: see 2.4.
 
 | Old text | New text |
 |---|---|
-| Know Your Rights (the card's title) | (deleted) |
-| Find trusted information and legal support. | (deleted) |
-| View resources | (deleted) |
+| (none) | Close this card for good (the X's name, for screen readers) |
+
+### 2.4 Terms: name the closed card
+
+
+
+- **Your decision:** open, new, needed for 2.3
+- **What changes (reword):** **Safety text, not built.** The terms list what the device keeps. If 2.3 stays, they have to name the closed card too. **This needs a new POLICY_VERSION, so everyone agrees to the terms again.**
+- **Rule:** “Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.”
+- **Where:** The terms (`policy.privacy.deviceKeeps` and `policy.privacy.deleteAccount`).
+- **What someone could lose:** Nothing. Words are only added.
+- **Also:** 2.3 can't go to the live site without this.
+
+| Old text | New text |
+|---|---|
+| What this device keeps. Your sign-in, your home, work and other saved places, your answer about location, your choice of light or dark, your choices for the moving background and for keeping messages until you close them, your alert settings, whether you finished the setup, the emoji you picked as your profile picture (if you picked one), and which version of these terms you agreed to. Saved places and these choices are never sent to us. | What this device keeps. Your sign-in, your home, work and other saved places, your answer about location, your choice of light or dark, your choices for the moving background and for keeping messages until you close them, your alert settings, whether you finished the setup, whether you closed the Know Your Rights card, the emoji you picked as your profile picture (if you picked one), and which version of these terms you agreed to. Saved places and these choices are never sent to us. |
+| You can delete your account in Settings; a saved account asks for its password first. Your sightings stay on the map until they expire, with no link to you, and their photos are deleted. “Clear this device” turns alerts off, removes saved places, your choice of light or dark, the background and message choices and your profile emoji, and signs this device out. | You can delete your account in Settings; a saved account asks for its password first. Your sightings stay on the map until they expire, with no link to you, and their photos are deleted. “Clear this device” turns alerts off, removes saved places, your choice of light or dark, the background and message choices, whether you closed the Know Your Rights card and your profile emoji, and signs this device out. |
 
 ## 3. Alert card and photos
 
@@ -97,6 +116,7 @@
 
 ![3.1: before and after](pairs/3.1.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The grey pin in the card's title goes, and long addresses get more room.
 - **Rule:** “No glows, gradients, pulsing dots, or decorative icons.”
 - **Where:** The alert card and the card for several sightings in one spot (`PinIcon`).
@@ -106,6 +126,7 @@
 
 ![3.2: before and after](pairs/3.2.webp)
 
+- **Your decision:** approved
 - **What changes (layout):** The question gets its own line, with Delete and Cancel side by side under it in the same size.
 - **Rule:** “Align items exactly, and give sibling controls the same size.”
 - **Where:** The card of your own sighting (`.confirm-row`). Today Cancel falls onto a second line and is smaller.
@@ -115,6 +136,7 @@
 
 ![3.3: before and after](pairs/3.3.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The sentence above “Delete this sighting” goes. The vote buttons aren't on your own card anyway.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** The card of your own sighting (`error.voteOwnPost`).
@@ -126,19 +148,21 @@
 
 ## 4. Report form
 
-### 4.1 Covering photos: one way to the next photo
+### 4.1 Covering photos: only the buttons that lead somewhere
 
 ![4.1: before and after](pairs/4.1.webp)
 
-- **What changes (delete):** While new photos are still to come, only “Next photo” leads on, and “Previous” leads back. “Next” comes back once you've seen them all.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (delete):** “Previous” goes when there's no photo before, and “Next” when there's none after. They stay small, at the two ends of the row. On a phone, a soft dark fade rises from the controls over the foot of a photo that comes close to them.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.”
-- **Where:** The report form, a photo shown large (`report.photoNext` beside `report.coverNext`). Two buttons do the same thing.
-- **What someone could lose:** Nothing. I tried it with 3 photos: none is skipped, and all 3 are kept.
+- **Where:** Every photo shown large, in the report form and on the alert card. While new photos are still to come, only the blue “Next photo” leads on.
+- **What someone could lose:** Nothing. The fade is light, so a license plate at the bottom stays readable. A sideways phone and a desktop have no fade.
 
 ### 4.2 Already reported nearby?: an arrow on each row
 
 ![4.2: before and after](pairs/4.2.webp)
 
+- **Your decision:** approved
 - **What changes (layout):** Each row gets the arrow that other rows already have, so people see they can tap it.
 - **Rule:** “Make the full row clickable, with a cue that is visible before hover.”
 - **Where:** The report form (`.nearby-row`).
@@ -148,6 +172,7 @@
 
 ![4.3: before and after](pairs/4.3.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The question inside the empty box goes. It repeats the form's first question.
 - **Rule:** “HTML inputs only need 1 label. Don't add a sublabel except when displaying an error.” “Show each fact once per page.”
 - **Where:** The report form (`report.detailsPlaceholder`).
@@ -157,15 +182,15 @@
 |---|---|
 | What did you see? | (deleted) |
 
-### 4.4 Details: the counter shows near the limit
+### 4.4 Details: the counter is in the box
 
 ![4.4: before and after](pairs/4.4.webp)
 
-- **What changes (layout):** “0/280” shows only when 40 characters or fewer are left.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (layout):** The counter sits inside the box, bottom right, and is larger on a phone. It shows from 40 characters left on.
 - **Rule:** “Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.”
 - **Where:** The report form (`.counter`).
 - **What someone could lose:** People see the limit later. Screen readers still hear when it's near.
-- **Also:** The picture is the same as for 4.3: look at the bottom right.
 
 ## 5. Settings, all tabs
 
@@ -173,6 +198,7 @@
 
 ![5.1: before and after](pairs/5.1.webp)
 
+- **Your decision:** approved
 - **What changes (move, delete):** The Alerts tab shows the alert settings at once, instead of a card and a button that opens them. What alerts do moves from the middle of the page to the top, word for word. All warnings stay where you turn alerts on.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.”
 - **Where:** Settings, Alerts (`alerts.entryIntro`, `alerts.entryOff`, `alerts.entryButton`).
@@ -189,6 +215,7 @@
 
 ![5.2: before and after](pairs/5.2.webp)
 
+- **Your decision:** approved
 - **What changes (reword):** The line under the title says once that your choices stay on this device. The two switches no longer repeat it.
 - **Rule:** “Show each fact once per page.”
 - **Where:** Settings, General (`settings.leadGeneral`, `settings.motionHint`, `settings.keepHint`).
@@ -205,6 +232,7 @@
 
 ![5.3: before and after](pairs/5.3.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** Three lines that only describe the page or the row go.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Settings, Account and Privacy (`settings.leadAccount`, `settings.leadPrivacy`, `settings.termsRowSummary`).
@@ -217,19 +245,33 @@
 | What ICEPik keeps, and how to remove it. | (deleted) |
 | What ICEPik keeps, who sees what, and for how long. | (deleted) |
 
-### 5.4 Privacy: Delete my account is a row
+### 5.4 Delete my account and Clear this device: hold the button
 
 ![5.4: before and after](pairs/5.4.webp)
 
-- **What changes (layout):** It becomes a row like “Clear this device”, with its text word for word. The red button is on the next page, with the full warning.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (layout):** Delete my account is a row, like “Clear this device”. On the next page you hold the button for 10 seconds, and only then does it ask for your password. An account without a password gets a last question instead. Clear this device: hold for 5 seconds, then confirm. The warnings stay word for word.
 - **Rule:** “Reuse the existing component, and apply each change to all sibling pages.”
-- **Where:** Settings, Privacy (`settings.deleteEntryButton`).
-- **What someone could lose:** Deleting stands out less. It takes as many taps as before.
+- **Where:** Settings, Privacy.
+- **What someone could lose:** Deleting takes longer, on purpose. Some people can't hold a button, for example with a keyboard or a screen reader. For them, a press starts the same countdown and a second press stops it. “I can't hold the button” does the same, and shows after letting go too soon.
+
+| Old text | New text |
+|---|---|
+| (none) | Hold the button for 10 seconds. |
+| (none) | Keep holding: 7 |
+| (none) | You let go too soon. Hold the button for 10 seconds. |
+| (none) | I can't hold the button |
+| (none) | Stop: 7 |
+| (none) | Counting down. Press again to stop. |
+| (none) | Do you want to delete this account for good? |
+| (none) | Do you want to delete your data from this device? |
+| (none) | Delete my data |
 
 ### 5.5 Alerts: no line about 5 places
 
 ![5.5: before and after](pairs/5.5.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The line goes. The page still says it when you've chosen 5.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Settings, Alerts, and the setup (`alerts.placesHint`).
@@ -241,9 +283,10 @@
 
 ### 5.6 Places: “never sent anywhere” isn't the whole story
 
-![5.6: today](pairs/5.6.webp)
+![5.6: before and after](pairs/5.6.webp)
 
-- **What changes (reword):** **Safety text, not built.** The text promises that nothing is sent. But when alerts are on, the server gets the map squares around the places you choose.
+- **Your decision:** approved
+- **What changes (reword):** The text promises that nothing is sent. But when alerts are on, the server gets the map squares around the places you choose.
 - **Rule:** “Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.”
 - **Where:** Settings, Places (`settings.leadPlaces`), and “Name this place” (`map.naming.tip`).
 - **What someone could lose:** No fact is lost, and the one about alerts is added.
@@ -259,6 +302,7 @@
 
 ![6.1: before and after](pairs/6.1.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The page's title and button already say what the password is for.
 - **Rule:** “HTML inputs only need 1 label. Don't add a sublabel except when displaying an error.”
 - **Where:** Delete my account and Make a new recovery key (`settings.deletePasswordHint`, `recovery.makePasswordHint`).
@@ -273,6 +317,7 @@
 
 ![6.2: before and after](pairs/6.2.webp)
 
+- **Your decision:** rejected and taken out
 - **What changes (layout, delete):** The rule shows under the box as soon as you go on to the next one with something that can't be right. The password rule stays visible, because 15 characters is unusual.
 - **Rule:** “HTML inputs only need 1 label. Don't add a sublabel except when displaying an error.”
 - **Where:** Save your account (`account.usernameRules`) and Reset your password (`account.recoveryKeyRules`).
@@ -285,37 +330,39 @@
 
 ## 7. Terms screen and setup
 
-### 7.1 No “Step 3 of 5” line
+### 7.1 No “Step 3 of 5” line, but screen readers read it
 
 ![7.1: before and after](pairs/7.1.webp)
 
-- **What changes (delete):** The bar shows the step and the heading names it. Screen readers still read the line.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (delete):** The bar shows the step. Screen readers read “Step 3 of 5: Location” before the heading of every step, and when the setup opens.
 - **Rule:** “No eyebrow labels, zero-padded numbering ("01", "02"), or all caps.” “Show each fact once per page.”
 - **Where:** Every step of the setup (`setup.progress`). On a desktop the list on the left shows the steps.
-- **What someone could lose:** The step as a number.
+- **What someone could lose:** The step as a number, for the eye only.
 
 | Old text | New text |
 |---|---|
 | Step 3 of 5: Location | (only for screen readers) |
 
-### 7.2 Account: two hints that repeat their label
+### 7.2 Account: no text under the choices
 
 ![7.2: before and after](pairs/7.2.webp)
 
-- **What changes (delete):** The lines under “Log in to an existing account” and “Keep using this account” go, so the warnings move up.
+- **Your decision:** changed as you asked; please look at it again
+- **What changes (delete):** All lines under the choices go. What they said is now in the text above.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
-- **Where:** Setup, Account (`setup.loginHint`, `setup.keepHint`).
+- **Where:** Setup, Account (`setup.accountKinds`).
 - **What someone could lose:** Nothing. The warnings stay word for word.
 
 | Old text | New text |
 |---|---|
-| Use the username and password you saved before, on this or another phone. | (deleted) |
-| Carry on with the saved account this device is logged in to. | (deleted) |
+| The lines under the four choices | An anonymous account has no username, password, email or phone number, and lives on this device. An account you create has a username and password, so you can use it on another phone. |
 
 ### 7.3 No notes that the setup steps aside
 
 ![7.3: before and after](pairs/7.3.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The notes under Location and Places go. People see it happen.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Setup, Location and Places (`setup.locationHint`, `setup.locationHintDemo`, `setup.placesHint`).
@@ -330,9 +377,10 @@
 
 ### 7.4 “Everything stays on this device” isn't always true
 
-![7.4: today](pairs/7.4.webp)
+![7.4: before and after](pairs/7.4.webp)
 
-- **What changes (reword):** **Safety text, not built.** The text under this heading says that alerts send map squares to the server, so “everything” is too much.
+- **Your decision:** approved
+- **What changes (reword):** The text under this heading says that alerts send map squares to the server, so “everything” is too much.
 - **Rule:** “Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.”
 - **Where:** Setup, Places (`setup.placesNoteTitle`).
 - **What someone could lose:** No fact or warning is lost: the text under the heading stays word for word.
@@ -347,6 +395,7 @@
 
 ![8.1: before and after](pairs/8.1.webp)
 
+- **Your decision:** open: please look at the dark picture
 - **What changes (style):** The thin outline of each resource card goes. Its grey fill still sets it apart.
 - **Rule:** “Use the fewest borders possible, and never nest them.”
 - **Where:** Know Your Rights, every topic (`.resource`). Some cards have a yellow box inside, so there was a box in a box.
@@ -354,9 +403,10 @@
 
 ### 8.2 No slogan above the legal information
 
-![8.2: today](pairs/8.2.webp)
+![8.2: before and after](pairs/8.2.webp)
 
-- **What changes (reword):** **Safety text, not built.** The first sentence is a slogan. The two sentences after it are the ones that matter, and they would stay word for word.
+- **Your decision:** approved
+- **What changes (reword):** The first sentence is a slogan. The two sentences after it are the ones that matter, and they would stay word for word.
 - **Rule:** “Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.”
 - **Where:** Know Your Rights (`rights.lead`).
 - **What someone could lose:** No fact or warning is lost.
@@ -371,6 +421,7 @@
 
 ![9.1: before and after](pairs/9.1.webp)
 
+- **Your decision:** approved
 - **What changes (reword, layout):** What people saw becomes a list with commas. Status, time and distance are set apart by space.
 - **Rule:** “Never join words with separator characters (`word · word`, `a | b`). Use a layout that fits the content.”
 - **Where:** Report rows, the alert card, “Already reported nearby?” and Know Your Rights (`sighting.row`, `sighting.rowMine`, `sighting.meta`, `sighting.metaMine`, `sighting.votes`, `time.postedUntil`, `time.notLiveUpdated`).
@@ -391,6 +442,7 @@
 
 ![9.2: before and after](pairs/9.2.webp)
 
+- **Your decision:** approved
 - **What changes (delete):** The two lines go in Settings and in the setup.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Settings, General, and the setup's first step (`theme.hint`, `theme.deviceHint`).
@@ -409,8 +461,3 @@
 - The white or dark bar beside the chosen report on a desktop: it helps people who can't tell the shades apart.
 - “Before you post”, the photo and location notes, and everything in the terms: safety text.
 - The terms screen says the app is for Philadelphia (`consent.intro`), but the map now covers all 50 states. You may want to look at that text.
-
-## What still has to be done if you say yes
-
-- Some of the repo's test scripts look for controls that moved or went (2.1, 5.1). They need an update in part 2.
-- Texts that are no longer used stay in the text files until you approve their number.
