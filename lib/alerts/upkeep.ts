@@ -10,11 +10,13 @@
 //     for location: it uses a position the map already has;
 //   - a tapped notification: hands its sighting to the map once;
 //   - alerts that went off by themselves: a notice says why;
-//   - the language changed: the worker's texts follow it.
+//   - the language, or miles or kilometers, changed: the worker's texts
+//     follow it.
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { CustomPlace, SavedPlaces } from "@/lib/device-storage";
 import { useActiveLanguage } from "@/lib/i18n/react";
+import { useUnits } from "@/lib/units";
 import {
   msSinceRefresh,
   recordLastSpot,
@@ -79,14 +81,17 @@ export function useAlertsUpkeep({
     };
   }, [enabled, on]);
 
-  // The language changed (not on the first render: the refresh covers it).
+  // The language or the units changed (not on the first render: the refresh
+  // covers it).
   const { lang } = useActiveLanguage();
-  const seenLang = useRef(lang);
+  const { units } = useUnits();
+  const wording = `${lang} ${units}`;
+  const seenWording = useRef(wording);
   useEffect(() => {
-    if (!enabled || lang === seenLang.current) return;
-    seenLang.current = lang;
+    if (!enabled || wording === seenWording.current) return;
+    seenWording.current = wording;
     if (on) void writeAlertTexts();
-  }, [enabled, on, lang]);
+  }, [enabled, on, wording]);
 
   // Saved places changed (not on the first render: the refresh covers it).
   const signature = JSON.stringify([places, customPlaces]);

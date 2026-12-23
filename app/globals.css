@@ -6517,6 +6517,23 @@ input:placeholder-shown {
   margin-top: 0.5rem;
 }
 
+/* Miles or kilometers (units-choice.tsx): the same rows, without a picture. */
+.units-choice {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.units-option {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 2.75rem;
+  padding-inline-start: 1rem;
+}
+
+.units-option .choice-hint {
+  display: block;
+}
+
 /* Each with a small map of how it looks. */
 .theme-option > .theme-mini {
   width: 3.75rem;
@@ -6537,11 +6554,11 @@ input:placeholder-shown {
   --bar-fill: var(--mini-dark-bar);
 }
 
-.theme-card .theme-option {
+.theme-card .setup-choice {
   background: var(--surface);
 }
 
-.theme-card .theme-option:has(input:checked) {
+.theme-card .setup-choice:has(input:checked) {
   background: color-mix(in srgb, var(--blue) 12%, var(--surface));
 }
 

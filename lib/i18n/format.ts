@@ -4,7 +4,7 @@
 // Distances leave out thousands separators, as toFixed() did, so English
 // reads exactly as before ("1234.5 km").
 
-import { activeLanguage, translate, type ActiveLanguage } from "./core";
+import { activeLanguage, translate, translatePlural, type ActiveLanguage } from "./core";
 
 export const METERS_PER_MILE = 1609.344;
 
@@ -34,11 +34,53 @@ export function formatMiles(meters: number, language: ActiveLanguage = activeLan
 
 // "120 m" under 1 km, rounded to 10 m; "1.4 km" from there.
 export function formatMeters(meters: number, language: ActiveLanguage = activeLanguage()) {
-  if (meters < 1000) {
-    const n = formatNumber(Math.round(meters / 10) * 10, { useGrouping: false }, language);
-    return translate(language, "distance.meters", { n });
+  const tens = Math.round(meters / 10) * 10;
+  if (tens < 1000) {
+    return translate(language, "distance.meters", { n: formatNumber(tens, { useGrouping: false }, language) });
   }
   return translate(language, "distance.kilometers", { n: oneDecimal(meters / 1000, language) });
+}
+
+// Miles or kilometers: lib/units.ts knows which.
+export type Units = "mi" | "km";
+
+const METERS_PER_FOOT = 0.3048;
+
+// How far a sighting is. Miles: "400 ft" under 1,000 ft, rounded to 50 ft,
+// since every distance there would read "0.1 mi" or "0.2 mi".
+export function formatDistance(meters: number, units: Units, language: ActiveLanguage = activeLanguage()) {
+  if (units === "km") return formatMeters(meters, language);
+  const feet = Math.max(50, Math.round(meters / METERS_PER_FOOT / 50) * 50);
+  if (feet >= 1000) return formatMiles(meters, language);
+  return translate(language, "distance.feet", { n: formatNumber(feet, { useGrouping: false }, language) });
+}
+
+// How far an alert's sighting is: "0.4 mi", at least 0.1; "300 m", at least
+// 100, or "1.4 km". public/sw.js does the same sums: keep in step.
+export function formatAlertDistance(meters: number, units: Units, language: ActiveLanguage = activeLanguage()) {
+  if (units === "mi") return formatMiles(meters, language);
+  const hundreds = Math.max(100, Math.round(meters / 100) * 100);
+  if (hundreds < 1000) {
+    return translate(language, "alerts.distanceMeters", { n: formatNumber(hundreds, undefined, language) });
+  }
+  return translate(language, "alerts.distanceKilometers", { n: oneDecimal(hundreds / 1000, language) });
+}
+
+// A distance ICEPik sets itself (the alert distance, the vote limit), with at
+// most one decimal. "words" is for sentences and speech ("1 mile"), "short"
+// for little room ("1 mi").
+export function formatSetDistance(
+  meters: number,
+  units: Units,
+  style: "words" | "short",
+  language: ActiveLanguage = activeLanguage(),
+) {
+  const value = Math.round((meters / (units === "mi" ? METERS_PER_MILE : 1000)) * 10) / 10;
+  const n = formatNumber(value, undefined, language);
+  if (units === "km") return translate(language, style === "words" ? "distance.kilometers" : "alerts.distanceKilometers", { n });
+  return style === "words"
+    ? translatePlural(language, "alerts.distanceValueText", value)
+    : translate(language, "alerts.distanceOption", { n });
 }
 
 // "Home, Work and Gym" in the language's own words.

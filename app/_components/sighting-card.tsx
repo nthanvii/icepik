@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
-import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
+import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { useUnits } from "@/lib/units";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
@@ -238,6 +239,7 @@ function VoteControls({
   onGone,
 }: Pick<Props, "sighting" | "myVote" | "onVoted" | "onGone">) {
   const { t } = useT();
+  const units = useUnits();
   const [fix, setFix] = useState<Fix | null>(null);
   const [problem, setProblem] = useState<LocationProblem | null>(null);
   const [locating, setLocating] = useState(false);
@@ -371,13 +373,13 @@ function VoteControls({
         >
           {locating ? t("card.locating") : t("card.useLocation")}
         </button>
-        <p className="detail-hint">{t("card.within1km")}</p>
+        <p className="detail-hint">{t("card.within1km", { limit: units.voteLimit })}</p>
       </>
     );
   } else if (distance > VOTE_RADIUS_M) {
     body = (
       <p className="detail-note">
-        {t("error.voteTooFarDistance", { distance: formatDistance(distance) })}
+        {t("error.voteTooFarDistance", { limit: units.voteLimit, distance: units.tooFar(distance) })}
       </p>
     );
   } else {
@@ -399,7 +401,7 @@ function VoteControls({
       {body}
       {message ? (
         <p className="form-error" role="alert">
-          {t(errorKey(message))}
+          {t(errorKey(message), { limit: units.voteLimit })}
         </p>
       ) : null}
     </>

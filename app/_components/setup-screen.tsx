@@ -21,6 +21,8 @@ import { keepFocusInList } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
+import { ALERT_SQUARE_M, ONE_MILE_M } from "@/lib/geo";
+import { useUnits } from "@/lib/units";
 import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 
 // The setup: light or dark, account, location, saved places and alerts, one
@@ -603,6 +605,7 @@ function LocationStep({
   onNext: () => void;
 }) {
   const { t } = useT();
+  const units = useUnits();
   const { status, answer, problem } = location;
   const busy = status === "asking" || status === "finding";
   const on = status === "on";
@@ -634,7 +637,7 @@ function LocationStep({
           <h4 className="setup-risk-title">{t("setup.locationRiskTitle")}</h4>
           <ul className="warning-list">
             <li>{t("setup.locationRisk1")}</li>
-            <li>{t("setup.locationRisk2")}</li>
+            <li>{t("setup.locationRisk2", { limit: units.voteLimit })}</li>
             <li>{t("setup.locationRisk3")}</li>
             <li>{t("setup.locationRisk4")}</li>
           </ul>
@@ -674,6 +677,7 @@ function PlacesStep({
   onNext: () => void;
 }) {
   const { t } = useT();
+  const units = useUnits();
   const { places, customPlaces } = settings;
   const demo = useDemo();
   const [status, setStatus] = useState<Line>(null);
@@ -681,10 +685,10 @@ function PlacesStep({
   const note = (
     <>
       <StepHeading>{t("setup.placesHeading")}</StepHeading>
-      <p>{demo ? t("setup.placesIntroDemo") : t("setup.placesIntro")}</p>
+      <p>{t(demo ? "setup.placesIntroDemo" : "setup.placesIntro", { distance: units.within(ONE_MILE_M) })}</p>
       <div className="setup-note">
         <h4>{t("setup.placesNoteTitle")}</h4>
-        <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote")}</p>
+        <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote", { size: units.within(ALERT_SQUARE_M) })}</p>
       </div>
     </>
   );
