@@ -9,19 +9,6 @@ const LINE = 2;
 
 const ink = { fill: "none", stroke: "currentColor", strokeWidth: LINE, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-export function PinIcon() {
-  return (
-    <MorphIcon
-      className="detail-pin"
-      viewBox="0 0 24 32"
-      weight={LINE}
-      reach={11.5}
-      body="M12 1C5.9 1 1 5.8 1 11.8 1 20.2 8.7 27 11 30.4a1.2 1.2 0 0 0 2 0C15.3 27 23 20.2 23 11.8 23 5.8 18.1 1 12 1Z"
-      details={<circle cx="12" cy="12" r="3.75" fill="currentColor" />}
-    />
-  );
-}
-
 export function CloseIcon() {
   return <LineIcon className="close-icon" weight={LINE} lines={["M18.25 5.75l-12.5 12.5", "M18.25 18.25l-12.5-12.5"]} />;
 }

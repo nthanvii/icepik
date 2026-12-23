@@ -306,38 +306,8 @@
     "labelOf": null,
     "refersTo": []
   },
-  "alerts.entryIntro": {
-    "note": "Settings main screen, under the Alerts heading. Two lines.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "alerts.entryOn": {
     "note": "Settings main screen: status line under the Alerts entry. One line.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.entryOff": {
-    "note": "Settings main screen: status line under the Alerts entry. One line.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.entryButton": {
-    "note": "Button on the Settings main screen that opens the Alerts screen. One word.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -512,16 +482,6 @@
       "place.home",
       "place.work"
     ]
-  },
-  "alerts.placesHint": {
-    "note": "Under the heading of the place switches.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
   },
   "alerts.whatAlertsDo": {
     "note": "Alerts off: first paragraph, before the warning. Four lines.",
@@ -2012,17 +1972,29 @@
     "labelOf": null,
     "refersTo": []
   },
-  "time.postedUntil": {
-    "note": "Sighting card, under the status: when it was posted and when the pin leaves the map. <posted> wraps the age (its tooltip is time.postedAt), <until> the clock time.",
+  "time.postedAgo": {
+    "note": "Sighting card, under the status: when it was posted. <posted> wraps the age (its tooltip is time.postedAt). Stands beside time.onMapUntil, with space between them.",
     "screen": "card",
     "tier": 2,
-    "max": 70,
+    "max": 35,
     "placeholders": {
-      "age": "the sighting's age, from time.* (for example 5 min ago)",
+      "age": "the sighting's age, from time.* (for example 5 min ago)"
+    },
+    "tags": [
+      "posted"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "time.onMapUntil": {
+    "note": "Sighting card, beside time.postedAgo: when the pin leaves the map. <until> wraps the clock time.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {
       "time": "a time of day, for example 10:05 AM"
     },
     "tags": [
-      "posted",
       "until"
     ],
     "labelOf": null,
@@ -2066,16 +2038,6 @@
     "note": "Map notice: the open card's sighting expired or was taken down while it was open. Not the alert one (alerts.sightingGone).",
     "screen": "map",
     "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.voteOwnPost": {
-    "note": "Sighting card, own sighting: voting is not offered.",
-    "screen": "card",
-    "tier": 2,
     "max": null,
     "placeholders": {},
     "tags": [],
@@ -2687,7 +2649,7 @@
     "refersTo": []
   },
   "sighting.confirmations.one": {
-    "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (1).",
+    "note": "Part of the card's vote line: how many people confirmed the sighting (1).",
     "screen": "card",
     "tier": 2,
     "max": 20,
@@ -2699,7 +2661,7 @@
     "refersTo": []
   },
   "sighting.confirmations.other": {
-    "note": "Part of the card's vote line (sighting.votes): how many people confirmed the sighting (0 or more than 1).",
+    "note": "Part of the card's vote line: how many people confirmed the sighting (0 or more than 1).",
     "screen": "card",
     "tier": 2,
     "max": 25,
@@ -2711,7 +2673,7 @@
     "refersTo": []
   },
   "sighting.disputes.one": {
-    "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (1).",
+    "note": "Part of the card's vote line: how many people disputed the sighting (1).",
     "screen": "card",
     "tier": 2,
     "max": 20,
@@ -2723,7 +2685,7 @@
     "refersTo": []
   },
   "sighting.disputes.other": {
-    "note": "Part of the card's vote line (sighting.votes): how many people disputed the sighting (0 or more than 1).",
+    "note": "Part of the card's vote line: how many people disputed the sighting (0 or more than 1).",
     "screen": "card",
     "tier": 2,
     "max": 20,
@@ -2734,15 +2696,12 @@
     "labelOf": null,
     "refersTo": []
   },
-  "sighting.votes": {
-    "note": "The card's vote line, next to the status badge: confirmations, then disputes, from sighting.confirmations.* and sighting.disputes.*. Put them in the order your language reads best.",
-    "screen": "card",
+  "sighting.yourPost": {
+    "note": "Marks a sighting the person posted themselves, at the end of its row in a list, after its status and age.",
+    "screen": "map",
     "tier": 2,
-    "max": 40,
-    "placeholders": {
-      "confirmations": "for example 2 confirmations",
-      "disputes": "for example 1 dispute"
-    },
+    "max": 20,
+    "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -2923,7 +2882,7 @@
     "refersTo": []
   },
   "card.photoPrevious": {
-    "note": "Button under the large photo view: shows the previous of this sighting's photos. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "note": "Button under the large photo view: shows the previous of this sighting's photos. Short; it sits beside a left arrow. Gone on the first photo.",
     "screen": "card",
     "tier": 2,
     "max": 12,
@@ -2933,7 +2892,7 @@
     "refersTo": []
   },
   "card.photoNext": {
-    "note": "Button under the large photo view: shows the next of this sighting's photos. Short; it sits beside a right arrow. Greyed out on the last photo.",
+    "note": "Button under the large photo view: shows the next of this sighting's photos. Short; it sits beside a right arrow. Gone on the last photo.",
     "screen": "card",
     "tier": 2,
     "max": 12,
@@ -3200,34 +3159,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "sighting.meta": {
-    "note": "Second line of a sighting's row in a list: its status, how long ago it was posted and how far it is from the person. Put the parts in the order your language reads best. One line, cut if too long.",
-    "screen": "map",
-    "tier": 2,
-    "max": 50,
-    "placeholders": {
-      "age": "for example 5 min ago (time.*)",
-      "distance": "for example 120 m away (distance.away)",
-      "status": "Verified, Unverified or Disputed (status.*)"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "sighting.metaMine": {
-    "note": "Same as sighting.meta, for a sighting the person posted themselves: it ends with “your post”. One line, cut if too long.",
-    "screen": "map",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "age": "for example 5 min ago (time.*)",
-      "distance": "for example 120 m away (distance.away)",
-      "status": "Verified, Unverified or Disputed (status.*)"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "report.categoryLegend": {
     "note": "Heading of the category choices in the report form (Patrol, Vehicle, Checkpoint, Raid, Other).",
     "screen": "report",
@@ -3300,16 +3231,6 @@
   },
   "report.details": {
     "note": "Label of the optional box where the person can add a description of the sighting.",
-    "screen": "report",
-    "tier": 2,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "report.detailsPlaceholder": {
-    "note": "Grey hint inside the empty details box.",
     "screen": "report",
     "tier": 2,
     "max": 25,
@@ -3466,7 +3387,7 @@
     "refersTo": []
   },
   "report.photoPrevious": {
-    "note": "Button under a chosen photo shown large: keeps its covers and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the previous photo in the report. Short; it sits beside a left arrow. Gone on the first photo.",
     "screen": "report",
     "tier": 2,
     "max": 12,
@@ -3476,7 +3397,7 @@
     "refersTo": []
   },
   "report.photoNext": {
-    "note": "Button under a chosen photo shown large: keeps its covers and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the next photo in the report. Short; it sits beside a right arrow. Gone on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
     "screen": "report",
     "tier": 2,
     "max": 12,
@@ -4090,46 +4011,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "map.tabs.label": {
-    "note": "Accessible name of the pair of tabs (Nearby, Search) at the top of the Reports sheet on phones. Not shown.",
-    "screen": "map",
-    "tier": 2,
-    "max": 12,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "map.tabs.nearby": {
-    "note": "Tab in the Reports sheet on phones: shows the list of sightings near the map. Half the sheet's width, one line.",
-    "screen": "map",
-    "tier": 2,
-    "max": 10,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "map.tabs.search": {
-    "note": "Tab in the Reports sheet on phones: shows the search. Half the sheet's width, one line.",
-    "screen": "map",
-    "tier": 2,
-    "max": 10,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "map.search.paneTitle": {
-    "note": "Heading in the empty Search tab of the Reports sheet on phones, under a magnifier icon.",
-    "screen": "map",
-    "tier": 2,
-    "max": 30,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "map.nearby.title": {
     "note": "Heading of the card listing sightings in the part of the map on screen.",
     "screen": "map",
@@ -4350,6 +4231,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "map.rights.close": {
+    "note": "Name and tooltip of the X that closes the Know Your Rights card in the desktop panel. It doesn't come back on this device; the Know Your Rights link in the bar on the left stays.",
+    "screen": "map",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "map.area.title": {
     "note": "Heading of the card that counts the sightings in the part of the map on screen, by status.",
     "screen": "map",
@@ -4440,10 +4331,10 @@
     "refersTo": []
   },
   "map.naming.placeholder": {
-    "note": "Example under the place-name box. It may take two lines on phones.",
+    "note": "Example inside the empty box where you name a place on the map; it goes as you type. One line, about 26 characters fit at 320 px: a longer text is cut off. The name stays on the device.",
     "screen": "map",
     "tier": 2,
-    "max": 60,
+    "max": 26,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -4453,7 +4344,7 @@
     "note": "Hint under the place-name box. A privacy promise: saved places stay on this phone and are never sent to ICEPik or anyone else. Must stay accurate.",
     "screen": "map",
     "tier": 1,
-    "max": 55,
+    "max": 80,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -4949,38 +4840,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "sighting.row": {
-    "note": "Last line of a sighting's row in a list: its status (coloured by <state>) and how long ago it was posted (<when>). Put the parts in the order your language reads best.",
-    "screen": "map",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "age": "for example 5 min ago (time.*)",
-      "status": "Verified, Unverified or Disputed (status.*)"
-    },
-    "tags": [
-      "state",
-      "when"
-    ],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "sighting.rowMine": {
-    "note": "Same as sighting.row, for a sighting the person posted themselves: it ends with “your post”.",
-    "screen": "map",
-    "tier": 2,
-    "max": 70,
-    "placeholders": {
-      "age": "for example 5 min ago (time.*)",
-      "status": "Verified, Unverified or Disputed (status.*)"
-    },
-    "tags": [
-      "state",
-      "when"
-    ],
-    "labelOf": null,
-    "refersTo": []
-  },
   "account.usernameRules": {
     "note": "Hint under the Username box on Save account and the sign-up forms. {min} and {max} are the limits the app checks (3 and 20). A fragment, no final full stop.",
     "screen": "settings",
@@ -5361,16 +5220,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "recovery.makePasswordHint": {
-    "note": "Hint under the password box when making a recovery key.",
-    "screen": "settings",
-    "tier": 2,
-    "max": 45,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "recovery.makeBack": {
     "note": "Button on the make-a-recovery-key screen. Goes back to Settings.",
     "screen": "settings",
@@ -5515,18 +5364,8 @@
     "labelOf": null,
     "refersTo": []
   },
-  "settings.leadAccount": {
-    "note": "Line under the Account section's heading.",
-    "screen": "settings",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "settings.leadPlaces": {
-    "note": "Line under the Places section's heading. A privacy promise: saved places never leave this device. Must stay accurate.",
+    "note": "Text under the Places section's heading. A privacy promise: saved places never leave this device, and with alerts on only map squares around the chosen ones do. Must stay accurate.",
     "screen": "settings",
     "tier": 1,
     "max": null,
@@ -5536,19 +5375,9 @@
     "refersTo": []
   },
   "settings.leadGeneral": {
-    "note": "Line under the General section's heading.",
+    "note": "Line under the General section's heading. Covers every choice in the section (light or dark, moving background, keeping messages): they are kept on this device only.",
     "screen": "settings",
     "tier": 3,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.leadPrivacy": {
-    "note": "Line under the Privacy section's heading.",
-    "screen": "settings",
-    "tier": 1,
     "max": null,
     "placeholders": {},
     "tags": [],
@@ -6101,31 +5930,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "theme.hint": {
-    "note": "Under the name of the choice between light and dark, in Settings, General and on the first setup step. Two sentences: the map turns light or dark with ICEPik, and the choice is kept on this device only.",
-    "screen": "settings",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "theme.device": {
     "note": "One of the three choices between light and dark: ICEPik is light or dark as the phone or computer is set. Also shown in the list on the last setup step.",
     "screen": "settings",
     "tier": 2,
     "max": 26,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "theme.deviceHint": {
-    "note": "Hint under the choice “Same as this device”. “Setting” is the phone's or computer's own setting for light or dark. ICEPik is a name and stays as it is.",
-    "screen": "settings",
-    "tier": 2,
-    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6162,7 +5971,7 @@
     "refersTo": []
   },
   "settings.motionHint": {
-    "note": "Hint under the Moving background switch. Names the “Log in” and “Save account” screens. Says the choice is kept on this device only.",
+    "note": "Hint under the Moving background switch. Names the “Log in” and “Save account” screens.",
     "screen": "settings",
     "tier": 1,
     "max": null,
@@ -6185,7 +5994,7 @@
     "refersTo": []
   },
   "settings.keepHint": {
-    "note": "Hint under the Keep messages switch. “Sighting posted” quotes the first words of the message notice.posted. 20 seconds is how long messages show. Says the choice is kept on this device only.",
+    "note": "Hint under the Keep messages switch. “Sighting posted” quotes the first words of the message notice.posted. 20 seconds is how long messages show.",
     "screen": "settings",
     "tier": 1,
     "max": null,
@@ -6244,16 +6053,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "settings.termsRowSummary": {
-    "note": "Line under the Terms and privacy row.",
-    "screen": "settings",
-    "tier": 1,
-    "max": 60,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "settings.clearRow": {
     "note": "Name of a row in Privacy that opens the clear-this-device screen. Single line, beside a chevron.",
     "screen": "settings",
@@ -6299,16 +6098,6 @@
     "screen": "settings",
     "tier": 1,
     "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.deleteEntryButton": {
-    "note": "Button in the danger group in Privacy. Opens the delete-account form.",
-    "screen": "settings",
-    "tier": 1,
-    "max": 28,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6552,16 +6341,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "settings.deletePasswordHint": {
-    "note": "Hint under the password box on the delete-account form.",
-    "screen": "settings",
-    "tier": 2,
-    "max": 45,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "settings.deleteCancel": {
     "note": "Button on the delete-account form. Goes back without deleting.",
     "screen": "settings",
@@ -6587,6 +6366,16 @@
     "screen": "settings",
     "tier": 1,
     "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.deleteConfirm": {
+    "note": "The last question before an anonymous account is deleted, after its button was held for 10 seconds. The buttons under it are Cancel and 'Delete my account'. A saved account is asked for its password instead.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 70,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6647,6 +6436,118 @@
     "screen": "settings",
     "tier": 1,
     "max": 28,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearConfirm": {
+    "note": "The last question before 'Clear this device' deletes this browser's ICEPik data, after its button was held for 5 seconds. The buttons under it are Cancel and settings.clearConfirmSubmit.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 75,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.clearConfirmSubmit": {
+    "note": "Red button under settings.clearConfirm: deletes this browser's ICEPik data now.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 24,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdHint.one": {
+    "note": "Line over the red button that deletes the account or clears the device: the button must be held down.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdHint.other": {
+    "note": "Line over the red button that deletes the account (10 seconds) or clears the device (5 seconds): the button must be held down.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdEarly.one": {
+    "note": "Takes the place of settings.holdHint when the person let go of the button before the time was up. Nothing was deleted.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 95,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdEarly.other": {
+    "note": "Takes the place of settings.holdHint when the person let go of the button before the time was up. Nothing was deleted.",
+    "screen": "settings",
+    "tier": 1,
+    "max": 95,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdCounting": {
+    "note": "Takes the place of settings.holdHint when the button counts down by itself, without being held (keyboard, screen reader, or settings.holdCannot).",
+    "screen": "settings",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdKeep": {
+    "note": "On the red button while it is held down: the seconds left. Short, it takes the place of the button's own words.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 24,
+    "placeholders": {
+      "seconds": "the seconds left, a number that counts down"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdStop": {
+    "note": "On the red button while it counts down by itself: a press stops it, and the number is the seconds left. Short, it takes the place of the button's own words.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 24,
+    "placeholders": {
+      "seconds": "the seconds left, a number that counts down"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.holdCannot": {
+    "note": "Text button that appears after letting go too soon: starts the countdown without holding, for people who can't hold a button down for long.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 40,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6908,16 +6809,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "profile.saveForPicture": {
-    "note": "Hint in the profile menu when the account isn't saved yet.",
-    "screen": "profile",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "profile.navLabel": {
     "note": "Accessible name of the list of Settings sections inside the profile menu. Not shown.",
     "screen": "profile",
@@ -7079,14 +6970,30 @@
     "refersTo": []
   },
   "setup.progress": {
-    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepTheme, stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
+    "note": "Says where the person is in the setup. Only screen readers hear it, before each step's heading (the eye sees a bar or the list of steps). {name} is the step's name (setup.stepTheme, stepAccount, stepLocation, stepPlaces or stepAlerts).",
     "screen": "setup",
     "tier": 2,
     "max": 40,
     "placeholders": {
-      "n": "the step's number, 1 to 4",
-      "total": "how many steps there are, 3 or 4",
+      "n": "the step's number, 1 to 5",
+      "total": "how many steps there are, 4 or 5",
       "name": "the step's name (setup.step*)"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.progressPart": {
+    "note": "As setup.progress, for a step with more than one page. Only screen readers hear it, before the page's heading.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "n": "the step's number, 1 to 5",
+      "total": "how many steps there are, 4 or 5",
+      "name": "the step's name (setup.step*)",
+      "part": "the page of the step, from 1",
+      "parts": "how many pages the step has, 2 to 5"
     },
     "tags": [],
     "labelOf": null,
@@ -7196,6 +7103,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "setup.accountKinds": {
+    "note": "Second paragraph over the choices of the setup's Account step: what 'Stay anonymous' (setup.anonymousLabel) and 'Create an account' (setup.createLabel) mean. A privacy fact: must stay accurate.",
+    "screen": "setup",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "setup.accountLegend": {
     "note": "Accessible name of the group of account choices on the second setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
     "screen": "setup",
@@ -7211,16 +7128,6 @@
     "screen": "setup",
     "tier": 2,
     "max": 30,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.anonymousHint": {
-    "note": "Hint under the “Stay anonymous” choice.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 90,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7253,16 +7160,6 @@
     "screen": "setup",
     "tier": 2,
     "max": 35,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.loginHint": {
-    "note": "Hint under the “Log in to an existing account” choice.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 90,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7307,16 +7204,6 @@
     "screen": "setup",
     "tier": 2,
     "max": 30,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.createHint": {
-    "note": "Hint under the “Create an account” choice.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 100,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7367,16 +7254,6 @@
     "screen": "setup",
     "tier": 2,
     "max": 30,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.keepHint": {
-    "note": "Hint under the “Keep using this account” choice.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 80,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7520,26 +7397,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.locationHintDemo": {
-    "note": "Hint above the location button in the demo, where the map doesn't move. “Steps aside” means the setup window hides for a moment.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 100,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.locationHint": {
-    "note": "Hint above the location button in the real app. “Steps aside” means the setup window hides for a moment.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 120,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.showWhereIAm": {
     "note": "Button on the third setup step that asks the browser for the person's location.",
     "screen": "setup",
@@ -7624,6 +7481,16 @@
   },
   "setup.placesHeading": {
     "note": "Heading of the fourth setup step.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.placesListHeading": {
+    "note": "Heading of the setup's second page about places, with Home, Work and other places to set on the map.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7834,16 +7701,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.placesHint": {
-    "note": "Hint under the places list. “Steps aside” means the setup window hides while the person taps the map.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 100,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.alertsHeading": {
     "note": "Heading of the fifth setup step. A question.",
     "screen": "setup",
@@ -7859,6 +7716,68 @@
     "screen": "setup",
     "tier": 2,
     "max": 150,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsWarnLead": {
+    "note": "Under the heading “Before you turn on alerts”, above the six warnings, which are longer than a phone's screen.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {
+      "button": "the words on the button, alerts.turnOn"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsWarnServer": {
+    "note": "Small heading over the alerts' first two warnings: the list and the address ICEPik's server keeps, and who could get them.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsWarnOthers": {
+    "note": "Small heading over the alerts' third and fourth warnings: what the push company and people who see the phone can learn.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsWarnOff": {
+    "note": "Small heading over the alerts' last two warnings: alerts can be turned off at any time, and who should leave them off.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsDistanceHeading": {
+    "note": "Heading of the setup's page with the alert distance (1, 2 or 5 miles).",
+    "screen": "setup",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.alertsOptionsHeading": {
+    "note": "Heading of the setup's last page about alerts, once they are on: a switch to show the place and the distance in alerts, and one to also alert near where ICEPik was last opened.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 35,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -8218,7 +8137,7 @@
       "settings.loginButton",
       "settings.saveAccountButton",
       "settings.recoveryMakeNew",
-      "settings.deleteEntryButton"
+      "settings.deleteHeading"
     ]
   },
   "policy.privacy.noAnonymity": {

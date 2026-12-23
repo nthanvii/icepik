@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import type { MessageKey, Values } from "@/lib/i18n/core";
+import { formatList } from "@/lib/i18n/format";
 import { useT, type Tags } from "@/lib/i18n/react";
 import { ArrowIcon, BookIcon, ChevronIcon, FlagIcon, ScalesIcon, ShieldIcon, SignpostIcon } from "./icons";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
@@ -422,7 +423,8 @@ function GroupPane({ group }: { group: Group }) {
                 <span className="visually-hidden"> {t("rights.opensNewTab")}</span>
                 <ArrowIcon />
               </a>
-              <p className="resource-by">{[...resource.org, ...(resource.kind ? [t(resource.kind)] : [])].join(" · ")}</p>
+              <p className="resource-by">{formatList(resource.org, "unit")}</p>
+              {resource.kind ? <p className="resource-by">{t(resource.kind)}</p> : null}
               <p className="resource-summary">{tr(resource.summary, values, tags)}</p>
               <p className={resource.caution ? "resource-privacy resource-caution" : "resource-privacy"}>
                 <ShieldIcon />

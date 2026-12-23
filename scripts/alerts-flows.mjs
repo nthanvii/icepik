@@ -43,7 +43,7 @@ import { webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { either } from "./lib/app-states.mjs";
+import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 
 cli({
@@ -1017,6 +1017,7 @@ if (wants("teardown")) {
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
   await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
   await page.click(".modal .danger-button");
   await page.waitForSelector(".consent-text", { timeout: 30000 });
   const clearLog = await page.evaluate(() => window.__alertLog.map((e) => e.name));
@@ -1039,6 +1040,7 @@ if (wants("teardown")) {
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await demo.click('#profile-menu [data-tab="privacy"]');
   await demo.click('[data-opens="clear"]');
+  await holdToTheEnd(demo);
   await demo.click(".modal .danger-button");
   await demo.waitForSelector(".consent-text", { timeout: 30000 });
   seen = await footprint(demo);
@@ -1062,6 +1064,7 @@ if (wants("teardown")) {
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
   await page.click('[data-opens="delete"]');
+  await holdToTheEnd(page);
   await page.click('.modal button[type="submit"].danger-button');
   await waitFor(async () => (await settings(page))?.on === false, 15000, "alerts off").catch(() => undefined);
   seen = await footprint(page);
@@ -1169,7 +1172,7 @@ if (wants("screen")) {
     const rail = await page.locator(".rail-settings").isVisible();
     await page.click(rail ? ".rail-settings" : ".panel-settings");
     // The button opens the profile menu, with an entry for each of Settings' tabs.
-    await page.click('#profile-menu [data-tab="alerts"]');
+    await page.click('#profile-menu [data-tab="account"]');
     await page.waitForSelector(".modal .settings");
   };
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
@@ -1182,14 +1185,14 @@ if (wants("screen")) {
   };
 
   await openSettings();
-  check("Settings on / has an Alerts entry", (await page.locator('[data-opens="alerts"]').count()) === 1);
-  check("...saying alerts are off", (await page.locator(".settings").textContent()).includes("Alerts are off."));
+  check("Settings on / has an Alerts entry", (await page.locator("#settings-tab-alerts").count()) === 1);
   let seen = await footprint(page);
   check("Settings opening doesn't register a worker or create the database", !seen.workers && !seen.database, JSON.stringify(seen));
 
-  await page.click('[data-opens="alerts"]');
-  await page.waitForSelector("#alerts-view-title");
-  check("Opening Alerts moves focus to its heading", (await focusedText()) === "Alerts", await focusedText());
+  await page.click("#settings-tab-alerts");
+  await page.waitForSelector("#alerts-warning-title");
+  check("Opening Alerts shows its settings at once, with focus on its tab", (await focusedText()) === "Alerts", await focusedText());
+  check("...and alerts off: the warnings, and the button to turn them on", (await page.getByRole("button", { name: either("Turn on alerts") }).count()) === 1);
   await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
   seen = await footprint(page);
   check("...and registers the worker, with no database yet", seen.workers === 1 && !seen.database, JSON.stringify(seen));
@@ -1285,9 +1288,7 @@ if (wants("screen")) {
   check("Turn off alerts deletes the server row and shows the warning again", (await page.locator("#alerts-warning-title").count()) === 1);
   check("...with the box unticked again", !(await page.locator('.settings input[type="checkbox"]:not([role])').isChecked()));
 
-  await page.getByRole("button", { name: either("Back", true) }).click();
-  await sleep(500);
-  check("Back returns focus to the Alerts entry", (await page.evaluate(() => document.activeElement?.getAttribute("data-opens"))) === "alerts");
+  await page.click("#settings-tab-general");
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
   seen = await footprint(page);
   check("Leaving with alerts off removes the worker and the database", !seen.workers && !seen.database && !seen.caches, JSON.stringify(seen));

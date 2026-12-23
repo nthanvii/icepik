@@ -121,7 +121,6 @@ const KEYS = [
   ["search", ".search", 1],
   ["search-field", ".search-field", 1],
   ["panel-settings", ".panel-settings", 1],
-  ["panel-tab", ".panel-tabs button", Infinity],
   ["panel-cards", ".panel-cards", 1],
   ["card", ".panel-cards .card", Infinity],
   ["report-row", ".report-list .report-row", 3],
@@ -398,8 +397,7 @@ const STEPS = {
   async "reports-search"(page, { layout }) {
     if (layout !== "phone") return false;
     await openReports(page, true);
-    await page.click(".panel-tabs button:nth-child(2)");
-    await page.waitForSelector(".search-pane", { state: "visible" });
+    await page.click(".search input");
   },
   async pick(page) {
     await page.click(".report-button");
@@ -417,10 +415,7 @@ const STEPS = {
   // whole country, where a tap can fall outside the places pins can go.
   // Rittenhouse Square has no sighting near, so the form is the plain one.
   async "report-form"(page, { layout }) {
-    if (layout === "phone") {
-      await openReports(page, true);
-      await page.click(".panel-tabs button:nth-child(2)");
-    }
+    if (layout === "phone") await openReports(page, true);
     await page.fill(".search input", "rittenhouse square");
     await page.press(".search input", "Enter");
     await page.waitForSelector(".search-results button");

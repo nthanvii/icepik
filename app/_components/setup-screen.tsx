@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usernameOf } from "@/lib/accounts";
-import { useAlertSettings } from "@/lib/alerts/client";
+import { alertSupport, useAlertSettings } from "@/lib/alerts/client";
 import {
   CUSTOM_PLACES_MAX,
   removeCustomPlace,
@@ -12,9 +12,9 @@ import {
   type PlaceName,
 } from "@/lib/device-storage";
 import type { LocationStatus } from "@/lib/use-my-position";
-import { AlertsSettings } from "./alerts-settings";
+import { AlertsSettings, type AlertsPage } from "./alerts-settings";
 import { useDemo } from "./demo-context";
-import { BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, ThemeIcon } from "./icons";
+import { ArrowIcon, BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
@@ -24,7 +24,8 @@ import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 
 // The setup: light or dark, account, location, saved places and alerts, one
-// step at a time. Light or dark comes first, so the rest already shows in it.
+// step at a time. A long step has short pages, so a phone shows each whole:
+// nobody has to scroll to find what to do or what a choice can reveal. Light or dark comes first, so the rest already shows in it.
 // It opens by itself once, after the terms are agreed, and again from
 // Settings ("Open setup"). It sits over the live map, which it steps away
 // from to show the person where they are and to let them place their home,
@@ -40,6 +41,43 @@ const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
   places: "setup.stepPlaces",
   alerts: "setup.stepAlerts",
 };
+
+// The pages of the longer steps, each about one thing. A step opens on its
+// first one.
+//   account: choose, then what can go wrong with that choice (risks).
+//   places: what is kept where (note), then the places (list).
+//   alerts: what they do and the places to watch (ask), the distance, then
+//     every warning and turning them on (warn). Once on: a test (on), and
+//     what alerts show (options).
+// Tablets and desktop have room to show two of these as one page (ROOMY).
+type Page = "choose" | "risks" | "note" | "list" | AlertsPage;
+type Screen = { step: Step; page?: Page };
+
+const FIRST_PAGE: Partial<Record<Step, Page>> = { account: "choose", places: "note" };
+
+// There, the page that shows this one too.
+const ROOMY: Partial<Record<Page, Page>> = { risks: "choose", list: "note", options: "on" };
+
+// The page to show: turning alerts on or off changes which of theirs there
+// are, and so does the layout.
+function pageOf({ step, page = FIRST_PAGE[step] }: Screen, on: boolean, roomy: boolean): Page | undefined {
+  if (step !== "alerts") return (roomy && page && ROOMY[page]) || page;
+  if (page === "distance" && roomy) return on ? "places" : "ask";
+  if (page === "distance") return page;
+  if (!on) return page === "warn" ? page : "ask";
+  if (page === "ask" || page === "places") return "places";
+  return page === "options" && !roomy ? page : "on";
+}
+
+// The pages of the alerts step, in order. Without a saved place, or on a
+// phone that can't show alerts, only the distance for notices inside ICEPik
+// is left to choose. Once on, a first visit skips what was just chosen.
+function alertsPages(on: boolean, canTurnOn: boolean, justTurnedOn: boolean, roomy: boolean): AlertsPage[] {
+  if (on && justTurnedOn) return roomy ? ["on"] : ["on", "options"];
+  if (on) return roomy ? ["on", "places"] : ["on", "places", "distance", "options"];
+  const choices: AlertsPage[] = roomy ? ["ask"] : ["ask", "distance"];
+  return canTurnOn ? [...choices, "warn"] : choices;
+}
 
 // A line of text a step shows later: its key and values, never the finished
 // words, so it changes with the language.
@@ -83,13 +121,21 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const { t } = useT();
   const demo = useDemo();
   const compact = useLayout() === "phone";
+  const roomy = !compact;
   // The demo has no alerts.
   const steps: Step[] = demo
     ? ["theme", "account", "location", "places", "done"]
     : ["theme", "account", "location", "places", "alerts", "done"];
-  const [step, setStep] = useState<Step>("theme");
+  // Every screen on the way here, the one you're on last: Back returns to it.
+  const [trail, setTrail] = useState<Screen[]>([{ step: "theme" }]);
+  const alertsOn = useAlertSettings().on;
+  const shown = (screen: Screen) => pageOf(screen, alertsOn, roomy);
+  const { step } = trail[trail.length - 1];
+  const page = shown(trail[trail.length - 1]);
   // The account step's choices, or Log in or Save account in its place.
   const [accountView, setAccountView] = useState<"choose" | "save" | "login">("choose");
+  // Kept here: Back from Log in or Save account returns to the same choice.
+  const [accountChoice, setAccountChoice] = useState<AccountChoice | null>(null);
   const at = steps.indexOf(step);
   // Done isn't counted as a step.
   const total = steps.length - 1;
@@ -108,15 +154,24 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     document.querySelector('.modal-layer[data-kind="setup"]')?.scrollTo(0, 0);
     if (accountView !== "choose") return;
     document.querySelector<HTMLElement>("[data-setup-heading]")?.focus({ preventScroll: true });
-  }, [step, accountView]);
+  }, [step, page, accountView]);
 
-  const go = (next: Step) => {
+  const open = (screen: Screen) => {
     setAccountView("choose");
-    setStep(next);
+    setTrail((now) => [...now, screen]);
   };
-  const next = () => go(steps[Math.min(at + 1, steps.length - 1)]);
-  const back = () => go(steps[Math.max(at - 1, 0)]);
-  // Back (the phone's or the browser's) goes a step back, like the step's
+  const next = () => {
+    const to = steps[Math.min(at + 1, steps.length - 1)];
+    open({ step: to, page: to === "alerts" ? (alertsOn ? "on" : "ask") : undefined });
+  };
+  const back = () => {
+    // Past any screen that would show the same again (alerts were just turned
+    // on: the pages that led there are now "Alerts are on").
+    let to = trail.length - 2;
+    while (to > 0 && trail[to].step === step && shown(trail[to]) === page) to--;
+    setTrail(trail.slice(0, Math.max(to, 0) + 1));
+  };
+  // Back (the phone's or the browser's) goes a screen back, like the step's
   // own Back button; from the first step it closes the setup.
   useBackStep("setup", at > 0 && accountView === "choose", back);
 
@@ -126,30 +181,42 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
       <SettingsDialog
         {...settings}
         start={accountView}
-        onExit={(done) => (done ? next() : setAccountView("choose"))}
+        onExit={(done) => {
+          if (!done) return setAccountView("choose");
+          // An account is saved or logged in now: its choices are new ones.
+          setAccountChoice(null);
+          next();
+        }}
       />
     );
   }
 
-  const progress =
-    step === "done" ? null : (
-      <div className="setup-progress">
-        <p>
-          {t("setup.progress", { n: at + 1, total, name: t(STEP_NAME[step]) })}
-        </p>
-        <ol className="setup-bar" aria-hidden="true">
-          {steps.slice(0, total).map((name, i) => (
-            <li key={name} data-state={i < at ? "done" : i === at ? "now" : undefined} />
-          ))}
-        </ol>
-      </div>
-    );
+  const canTurnOn = alertSupport() === "ok" && savedPlaceIds(settings).length > 0;
+  const justTurnedOn = trail.some((screen) => screen.page === "warn");
+  let pages: Page[] = [];
+  if (step === "account" && !roomy) pages = ["choose", "risks"];
+  if (step === "places" && settings && !roomy) pages = ["note", "list"];
+  if (step === "alerts" && settings) pages = alertsPages(alertsOn, canTurnOn, justTurnedOn, roomy);
+  // Where the person is, in words: read with each step's heading.
+  const parts = Math.max(pages.length, 1);
+  const part = Math.max(pages.indexOf(page as Page), 0) + 1;
+  const where = step === "done" ? null : { n: at + 1, total, name: t(STEP_NAME[step]) };
+  const place = !where ? null : parts > 1 ? t("setup.progressPart", { ...where, part, parts }) : t("setup.progress", where);
 
   const content = (
-    <>
+    <StepPlace value={place}>
       {step === "theme" ? <ThemeStep onNext={next} /> : null}
       {step === "account" ? (
-        <AccountStep settings={settings} onChoose={(view) => setAccountView(view)} onBack={back} onNext={next} />
+        <AccountStep
+          settings={settings}
+          choice={accountChoice}
+          onPick={setAccountChoice}
+          page={roomy ? "both" : page === "risks" ? "risks" : "choose"}
+          onRisks={() => open({ step, page: "risks" })}
+          onChoose={(view) => setAccountView(view)}
+          onBack={back}
+          onNext={next}
+        />
       ) : null}
       {step === "location" ? (
         <LocationStep
@@ -164,23 +231,50 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
         />
       ) : null}
       {step === "places" && settings ? (
-        <PlacesStep settings={settings} onPickPlace={onPickPlace} onBack={back} onNext={next} />
+        <PlacesStep
+          settings={settings}
+          page={roomy ? "both" : page === "list" ? "list" : "note"}
+          onPickPlace={onPickPlace}
+          onBack={back}
+          onNext={roomy || page === "list" ? next : () => open({ step, page: "list" })}
+        />
       ) : null}
       {step === "places" && !settings ? (
         <NotConnected title={t("setup.notConnectedPlaces")} onBack={back} onNext={next} />
       ) : null}
-      {step === "alerts" && settings ? <AlertsStep settings={settings} onBack={back} onNext={next} /> : null}
+      {step === "alerts" && settings ? (
+        <AlertsStep
+          settings={settings}
+          page={page as AlertsPage}
+          roomy={roomy}
+          canTurnOn={canTurnOn}
+          onBack={back}
+          onSkip={next}
+          onNext={() => (part < parts ? open({ step, page: pages[part] }) : next())}
+        />
+      ) : null}
       {step === "alerts" && !settings ? <NotConnected title={t("setup.notConnectedAlerts")} onBack={back} onNext={next} /> : null}
       {step === "done" ? (
         <DoneStep settings={settings} location={location} onBack={back} onFinish={onFinish} />
       ) : null}
-    </>
+    </StepPlace>
   );
 
   if (compact) {
     return (
-      <div className="settings setup split" data-layout="compact">
-        {progress}
+      <div className="settings setup split" data-layout="compact" data-page={page ? `${step}-${page}` : step}>
+        {/* The bar is for the eye only: the heading says the step in words. */}
+        {step === "done" ? null : (
+          <ol className="setup-bar" aria-hidden="true">
+            {steps.slice(0, total).map((name, i) => (
+              <li
+                key={name}
+                data-state={i < at ? "done" : i === at ? "now" : undefined}
+                style={i === at ? ({ "--part": part / parts } as React.CSSProperties) : undefined}
+              />
+            ))}
+          </ol>
+        )}
         {content}
       </div>
     );
@@ -190,7 +284,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   // are, with the one you're on lit and a tick on each one done. Only a
   // picture of where you are: Back and Next move between the steps.
   return (
-    <div className="settings setup split" data-layout="wide">
+    <div className="settings setup split" data-layout="wide" data-page={page ? `${step}-${page}` : step}>
       <div className="split-aside">
         <ol className="setup-steps" aria-label={t("setup.stepsAria")}>
           {steps.slice(0, total).map((name, i) => {
@@ -210,45 +304,85 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
         </ol>
       </div>
       <div className="split-pane">
-        {progress}
         {content}
       </div>
     </div>
   );
 }
 
-// The step's heading: it takes focus when the step opens.
+// "Step 3 of 5: Location", for the step's heading. null on the summary.
+const StepPlace = createContext<string | null>(null);
+
+// The step's heading: it takes focus when the step opens. Screen readers read
+// "Step 3 of 5: Location" with it, every time. On the first step, where the
+// dialog itself takes focus, it's the dialog's description (map-app.tsx). The
+// id is on the visible words alone, which name the step's section.
 function StepHeading({ children }: { children: React.ReactNode }) {
+  const place = useContext(StepPlace);
   return (
-    <h3 id="setup-step-title" data-setup-heading tabIndex={-1}>
-      {children}
+    <h3 data-setup-heading tabIndex={-1}>
+      {place ? (
+        <span id="setup-step-place" className="visually-hidden">
+          {place}
+        </span>
+      ) : null}
+      <span id="setup-step-title">{children}</span>
     </h3>
   );
 }
 
-// Back and Next, pinned to the bottom of the dialog.
+// The ids of the places that are set, as the alerts know them.
+function savedPlaceIds(settings: SettingsProps | null) {
+  if (!settings) return [];
+  const { places, customPlaces } = settings;
+  return [...(places.home ? ["home"] : []), ...(places.work ? ["work"] : []), ...customPlaces.map((place) => place.id)];
+}
+
+// Back and Next, pinned to the bottom of the dialog, with at most one more:
+// "Not now" beside Next, or the page's own main button after a quiet Next.
 function StepButtons({
   onBack,
   onNext,
   nextLabel,
   nextDescribedBy,
+  quiet = false,
+  onSkip,
+  children,
 }: {
   onBack?: () => void;
   onNext: () => void;
   nextLabel?: MessageKey;
   nextDescribedBy?: string;
+  // The page has a main button of its own.
+  quiet?: boolean;
+  // "Not now": past the rest of the step.
+  onSkip?: () => void;
+  // The page's own main button, after Next.
+  children?: ReactNode;
 }) {
   const { t } = useT();
   return (
     <div className="form-actions sticky-actions setup-actions">
       {onBack ? (
-        <button type="button" className="secondary-button" onClick={onBack}>
+        <button type="button" className="secondary-button" data-setup-back onClick={onBack}>
           {t("setup.back")}
         </button>
       ) : null}
-      <button type="button" className="primary-button" onClick={onNext} aria-describedby={nextDescribedBy}>
+      {onSkip ? (
+        <button type="button" className="secondary-button" data-setup-skip onClick={onSkip}>
+          {t("setup.notNow")}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        className={quiet ? "secondary-button" : "primary-button"}
+        data-setup-next
+        onClick={onNext}
+        aria-describedby={nextDescribedBy}
+      >
         {t(nextLabel ?? "setup.next")}
       </button>
+      {children}
     </div>
   );
 }
@@ -270,13 +404,11 @@ function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => 
 
 function ThemeStep({ onNext }: { onNext: () => void }) {
   const { t } = useT();
-  const hint = useId();
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{t("setup.themeHeading")}</StepHeading>
-        <p id={hint}>{t("theme.hint")}</p>
-        <ThemeChoice labelledBy="setup-step-title" describedBy={hint} />
+        <ThemeChoice labelledBy="setup-step-title" />
       </section>
       <StepButtons onNext={onNext} />
     </>
@@ -285,10 +417,10 @@ function ThemeStep({ onNext }: { onNext: () => void }) {
 
 // --- Account -------------------------------------------------------------
 
-const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageKey; risks: MessageKey[] }> = {
+const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; icon: ReactNode; risks: MessageKey[] }> = {
   anonymous: {
     label: "setup.anonymousLabel",
-    hint: "setup.anonymousHint",
+    icon: <PersonIcon />,
     risks: [
       "setup.anonymousRisk1",
       "setup.anonymousRisk2",
@@ -296,7 +428,7 @@ const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageK
   },
   login: {
     label: "setup.loginLabel",
-    hint: "setup.loginHint",
+    icon: <ArrowIcon />,
     risks: [
       "setup.loginRisk1",
       "setup.loginRisk2",
@@ -305,7 +437,7 @@ const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageK
   },
   create: {
     label: "setup.createLabel",
-    hint: "setup.createHint",
+    icon: <PlusIcon />,
     risks: [
       "setup.createRisk1",
       "setup.createRisk2",
@@ -315,7 +447,7 @@ const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageK
   },
   keep: {
     label: "setup.keepLabel",
-    hint: "setup.keepHint",
+    icon: <PersonIcon />,
     risks: [
       "setup.keepRisk1",
       "setup.keepRisk2",
@@ -325,11 +457,21 @@ const ACCOUNT_OPTIONS: Record<AccountChoice, { label: MessageKey; hint: MessageK
 
 function AccountStep({
   settings,
+  choice,
+  onPick,
+  page,
+  onRisks,
   onChoose,
   onBack,
   onNext,
 }: {
   settings: SettingsProps | null;
+  // null: nothing picked yet, so the first one is.
+  choice: AccountChoice | null;
+  onPick: (choice: AccountChoice) => void;
+  // The choices, what can go wrong with the one picked, or both (tablets and desktop).
+  page: "choose" | "risks" | "both";
+  onRisks: () => void;
   onChoose: (view: "save" | "login") => void;
   onBack: () => void;
   onNext: () => void;
@@ -338,17 +480,15 @@ function AccountStep({
   const user = settings?.user ?? null;
   const username = usernameOf(user);
   const options: AccountChoice[] = username ? ["keep", "login"] : ["anonymous", "login", "create"];
-  const [choice, setChoice] = useState<AccountChoice>(options[0]);
   const [message, setMessage] = useState<Line>(null);
   const name = useId();
-  const risksId = useId();
   const messageId = useId();
   // Save account needs this device's anonymous account, which is created a
   // moment after the terms are agreed.
   const waiting = choice === "create" && !user;
 
   // A choice that isn't offered any more (the account was saved meanwhile).
-  const chosen = options.includes(choice) ? choice : options[0];
+  const chosen = choice && options.includes(choice) ? choice : options[0];
 
   function carryOn() {
     setMessage(null);
@@ -359,6 +499,43 @@ function AccountStep({
     if (chosen === "create") return onChoose("save");
     if (chosen === "login") return onChoose("login");
     onNext();
+  }
+
+  const riskTitle = t("setup.riskTitle", { choice: t(ACCOUNT_OPTIONS[chosen].label) });
+  const risks = (
+    <>
+      <ul className="setup-risks">
+        {ACCOUNT_OPTIONS[chosen].risks.map((risk) => (
+          <li key={risk}>{t(risk)}</li>
+        ))}
+        {chosen === "login" && user?.is_anonymous ? <li>{t("setup.loginUnsavedRisk")}</li> : null}
+      </ul>
+      <p id={messageId} className="detail-hint" role="status">
+        {message ? t(message.key, message.values) : ""}
+      </p>
+    </>
+  );
+  const buttons = (
+    <StepButtons
+      onBack={onBack}
+      onNext={page === "choose" ? onRisks : carryOn}
+      nextLabel={
+        page === "choose" ? "setup.next" : chosen === "login" ? "setup.continueLogin" : chosen === "create" ? "setup.continueSave" : "setup.next"
+      }
+      nextDescribedBy={message ? messageId : undefined}
+    />
+  );
+
+  if (page === "risks") {
+    return (
+      <>
+        <section className="settings-section" aria-labelledby="setup-step-title">
+          <StepHeading>{riskTitle}</StepHeading>
+          {risks}
+        </section>
+        {buttons}
+      </>
+    );
   }
 
   return (
@@ -374,7 +551,10 @@ function AccountStep({
             )}
           </p>
         ) : (
-          <p>{t("setup.accountNoNeed")}</p>
+          <>
+            <p>{t("setup.accountNoNeed")}</p>
+            <p>{t("setup.accountKinds")}</p>
+          </>
         )}
         <fieldset className="setup-choices">
           <legend className="visually-hidden">{t("setup.accountLegend")}</legend>
@@ -386,37 +566,23 @@ function AccountStep({
                 value={option}
                 checked={chosen === option}
                 onChange={() => {
-                  setChoice(option);
+                  onPick(option);
                   setMessage(null);
                 }}
-                aria-describedby={chosen === option ? risksId : undefined}
               />
+              <span className="place-icon">{ACCOUNT_OPTIONS[option].icon}</span>
               <span className="choice-label">{t(ACCOUNT_OPTIONS[option].label)}</span>
-              <span className="choice-hint">{t(ACCOUNT_OPTIONS[option].hint)}</span>
             </label>
           ))}
         </fieldset>
-        <div id={risksId}>
-          <h4 className="setup-risk-title">{t("setup.riskTitle", { choice: t(ACCOUNT_OPTIONS[chosen].label) })}</h4>
-          <ul className="warning-list">
-            {ACCOUNT_OPTIONS[chosen].risks.map((risk) => (
-              <li key={risk}>{t(risk)}</li>
-            ))}
-            {chosen === "login" && user?.is_anonymous ? (
-              <li>{t("setup.loginUnsavedRisk")}</li>
-            ) : null}
-          </ul>
-        </div>
-        <p id={messageId} className="detail-hint" role="status">
-          {message ? t(message.key, message.values) : ""}
-        </p>
+        {page === "both" ? (
+          <div>
+            <h4 className="setup-risk-title">{riskTitle}</h4>
+            {risks}
+          </div>
+        ) : null}
       </section>
-      <StepButtons
-        onBack={onBack}
-        onNext={carryOn}
-        nextLabel={chosen === "login" ? "setup.continueLogin" : chosen === "create" ? "setup.continueSave" : "setup.next"}
-        nextDescribedBy={message ? messageId : undefined}
-      />
+      {buttons}
     </>
   );
 }
@@ -437,7 +603,6 @@ function LocationStep({
   onNext: () => void;
 }) {
   const { t } = useT();
-  const demo = useDemo();
   const { status, answer, problem } = location;
   const busy = status === "asking" || status === "finding";
   const on = status === "on";
@@ -461,6 +626,10 @@ function LocationStep({
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{t("setup.locationHeading")}</StepHeading>
         <p>{t("setup.locationIntro")}</p>
+        {/* Above the warnings, so the answer to "Show where I am" is in view. */}
+        <p className="detail-hint setup-status" role="status">
+          {state}
+        </p>
         <div>
           <h4 className="setup-risk-title">{t("setup.locationRiskTitle")}</h4>
           <ul className="warning-list">
@@ -470,27 +639,20 @@ function LocationStep({
             <li>{t("setup.locationRisk4")}</li>
           </ul>
         </div>
-        <p className="detail-hint">
-          {demo ? t("setup.locationHintDemo") : t("setup.locationHint")}
-        </p>
-        <div className="button-row">
-          <button
-            type="button"
-            className="primary-button"
-            data-setup-location
-            aria-disabled={busy || undefined}
-            onClick={() => {
-              if (!busy) onShowLocation();
-            }}
-          >
-            {on ? t("setup.showMeAgain") : t("setup.showWhereIAm")}
-          </button>
-        </div>
-        <p className="detail-hint setup-status" role="status">
-          {state}
-        </p>
       </section>
-      <StepButtons onBack={onBack} onNext={unanswered ? onDecline : onNext} nextLabel={unanswered ? "setup.notNow" : "setup.next"} />
+      <StepButtons onBack={onBack} onNext={unanswered ? onDecline : onNext} nextLabel={unanswered ? "setup.notNow" : "setup.next"} quiet>
+        <button
+          type="button"
+          className="primary-button"
+          data-setup-location
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) onShowLocation();
+          }}
+        >
+          {on ? t("setup.showMeAgain") : t("setup.showWhereIAm")}
+        </button>
+      </StepButtons>
     </>
   );
 }
@@ -499,11 +661,14 @@ function LocationStep({
 
 function PlacesStep({
   settings,
+  page,
   onPickPlace,
   onBack,
   onNext,
 }: {
   settings: SettingsProps;
+  // What is kept where, the places themselves, or both (tablets and desktop).
+  page: "note" | "list" | "both";
   onPickPlace: (name: PlaceName | "custom") => void;
   onBack: () => void;
   onNext: () => void;
@@ -513,15 +678,32 @@ function PlacesStep({
   const demo = useDemo();
   const [status, setStatus] = useState<Line>(null);
 
+  const note = (
+    <>
+      <StepHeading>{t("setup.placesHeading")}</StepHeading>
+      <p>{demo ? t("setup.placesIntroDemo") : t("setup.placesIntro")}</p>
+      <div className="setup-note">
+        <h4>{t("setup.placesNoteTitle")}</h4>
+        <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote")}</p>
+      </div>
+    </>
+  );
+
+  if (page === "note") {
+    return (
+      <>
+        <section className="settings-section" aria-labelledby="setup-step-title">
+          {note}
+        </section>
+        <StepButtons onBack={onBack} onNext={onNext} />
+      </>
+    );
+  }
+
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>{t("setup.placesHeading")}</StepHeading>
-        <p>{demo ? t("setup.placesIntroDemo") : t("setup.placesIntro")}</p>
-        <div className="setup-note">
-          <h4>{t("setup.placesNoteTitle")}</h4>
-          <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote")}</p>
-        </div>
+        {page === "both" ? note : <StepHeading>{t("setup.placesListHeading")}</StepHeading>}
         <ul className="place-list">
           {(["home", "work"] as const).map((name) => {
             const place = places[name];
@@ -614,7 +796,6 @@ function PlacesStep({
             {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
           </p>
         )}
-        <p className="detail-hint">{t("setup.placesHint")}</p>
         {/* Says what Remove and Delete did, also to screen readers. */}
         <p className="detail-hint" role="status">
           {status ? t(status.key, status.values) : ""}
@@ -627,16 +808,70 @@ function PlacesStep({
 
 // --- Alerts --------------------------------------------------------------
 
-function AlertsStep({ settings, onBack, onNext }: { settings: SettingsProps; onBack: () => void; onNext: () => void }) {
+function AlertsStep({
+  settings,
+  page,
+  roomy,
+  canTurnOn,
+  onBack,
+  onSkip,
+  onNext,
+}: {
+  settings: SettingsProps;
+  page: AlertsPage;
+  // Tablets and desktop: with the distance, or what alerts show, on the same page.
+  roomy: boolean;
+  // There is a saved place, and this phone can show alerts.
+  canTurnOn: boolean;
+  onBack: () => void;
+  // "Not now": past all of the alerts' pages.
+  onSkip: () => void;
+  onNext: () => void;
+}) {
   const { t } = useT();
+  const { placeIds } = useAlertSettings();
+  const { places, customPlaces } = settings;
+  const saved = savedPlaceIds(settings);
+  // Next with every place off: it says what's missing, and stays.
+  const [asked, setAsked] = useState(false);
+  const noneOn = !placeIds.some((id) => saved.includes(id));
+  const choosing = (page === "ask" && canTurnOn) || page === "places";
+  const missing = choosing && asked && noneOn;
+  const missingId = useId();
+
+  const heading: Record<AlertsPage, string> = {
+    ask: t("setup.alertsHeading"),
+    places: t("alerts.placesHeading"),
+    distance: t("setup.alertsDistanceHeading"),
+    warn: t("alerts.warningHeading"),
+    on: t("alerts.alertsAreOn"),
+    options: t("setup.alertsOptionsHeading"),
+  };
+
   return (
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
-        <StepHeading>{t("setup.alertsHeading")}</StepHeading>
-        <p>{t("setup.alertsIntro")}</p>
+        <StepHeading>{heading[page]}</StepHeading>
+        {page === "ask" ? <p>{t("setup.alertsIntro")}</p> : null}
+        {page === "warn" ? <p>{t("setup.alertsWarnLead", { button: t("alerts.turnOn") })}</p> : null}
       </section>
-      <AlertsSettings places={settings.places} customPlaces={settings.customPlaces} />
-      <StepButtons onBack={onBack} onNext={onNext} />
+      <AlertsSettings places={places} customPlaces={customPlaces} page={page} roomy={roomy} />
+      {choosing ? (
+        <p id={missingId} className="detail-hint" role="status">
+          {missing ? t("alerts.needPlace") : ""}
+        </p>
+      ) : null}
+      {page === "warn" ? (
+        // The main button is "Turn on alerts", under its tick box.
+        <StepButtons onBack={onBack} onNext={onSkip} nextLabel="setup.notNow" quiet />
+      ) : (
+        <StepButtons
+          onBack={onBack}
+          onSkip={page === "ask" && canTurnOn ? onSkip : undefined}
+          onNext={choosing && noneOn ? () => setAsked(true) : onNext}
+          nextDescribedBy={missing ? missingId : undefined}
+        />
+      )}
     </>
   );
 }

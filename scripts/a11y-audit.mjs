@@ -497,7 +497,7 @@ function smallText() {
     const el = node.parentElement;
     if (!el || done.has(el)) continue;
     done.add(el);
-    if (el.closest("script, style, svg, .visually-hidden, [inert], .leaflet-control-attribution, .rail, .panel-tabs, .skip-link:not(:focus)")) continue;
+    if (el.closest("script, style, svg, .visually-hidden, [inert], .leaflet-control-attribution, .rail, .skip-link:not(:focus)")) continue;
     if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden") continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < 15.95) out.push({ at: name(el), size: Math.round(size * 10) / 10, dialog: Boolean(el.closest(".modal-layer")) });

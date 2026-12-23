@@ -11,6 +11,8 @@
 //     the browser bar change at once and follow the device until one is
 //     picked, the choice is there from the first frame of the next visit,
 //     and Settings and "Clear this device" change and forget it;
+//   - no page needs scrolling, on a small phone or a small laptop, and Back
+//     (the browser's too) goes one page back;
 //   - each account choice shows its own warnings; Log in and Save account
 //     open Settings' own forms inside the setup, and Back returns;
 //   - "Show where I am": the setup steps aside, the map centers on the
@@ -34,7 +36,7 @@
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only first,theme,account,location,preview,motion,outside,
-//            places,alerts,finish,settings,demo,phone  --shots <dir>
+//            places,alerts,pages,finish,settings,demo,phone  --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
 // stand-in database on 54321, the demo's on 54322 (MOCK_DEMO=1
@@ -49,7 +51,7 @@
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { either } from "./lib/app-states.mjs";
+import { either, holdToTheEnd, setupPage, setupTo } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 
 cli({
@@ -164,7 +166,7 @@ function pageStubs() {
   }
 }
 
-async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false } = {}) {
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false } = {}) {
   const [width, height] = size.split("x").map(Number);
   if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
   const context = await (notifications ? fullBrowser : browser).newContext({
@@ -179,6 +181,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
   if (allowed.length) await context.grantPermissions(allowed, { origin: url });
   if (position) await context.setGeolocation({ ...position, accuracy: 20 });
   await context.addInitScript(pageStubs);
+  if (home) await context.addInitScript(() => localStorage.setItem("icepik.places", JSON.stringify({ home: { lat: 39.95, lng: -75.16 } })));
   await context.route("**/*cartocdn.com/**", (route) => route.abort());
   await context.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
   await context.route("**/api/reverse**", (route) =>
@@ -231,8 +234,9 @@ const SETUP = '.modal-layer[data-kind="setup"]';
 const setupOpen = (page) => page.locator(`${SETUP}:not([hidden])`).count().then(Boolean);
 const waitSetupShown = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
 const waitSetupAway = (page) => page.waitForSelector(`${SETUP}[hidden]`, { state: "attached", timeout: 15000 });
-const heading = (page) => page.evaluate(() => document.querySelector("[data-setup-heading]")?.textContent ?? "");
-const progress = (page) => page.evaluate(() => document.querySelector(".setup-progress p")?.textContent ?? "");
+const heading = (page) => page.evaluate(() => document.querySelector("#setup-step-title")?.textContent ?? "");
+// "Step 2 of 5: Account": read by screen readers with the heading that takes focus.
+const progress = (page) => page.evaluate(() => document.querySelector("[data-setup-heading] #setup-step-place")?.textContent ?? "");
 // Focus moves a frame after the screen changes: wait up to a second for it.
 const activeIs = (page, selector) =>
   page
@@ -245,10 +249,11 @@ const notice = (page) =>
   page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
 const setupStatus = (page) => page.evaluate(() => document.querySelector(".setup-status")?.textContent ?? "");
 
-// The step's main button (Next, Not now, Continue…, Go to the map).
+// The button that goes on (Next, Not now, Continue…, Go to the map).
+const NEXT = `${SETUP} [data-setup-next]`;
 async function next(page) {
   const before = await heading(page);
-  await page.click(`${SETUP} .setup-actions .primary-button`);
+  await page.click(NEXT);
   await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
 }
 
@@ -256,8 +261,18 @@ async function next(page) {
 const choice = (page, label) => page.locator(".setup-choice").filter({ hasText: either(label) }).click();
 
 async function toStep(page, name) {
-  for (let i = 0; i < 6 && !either(name).test(await progress(page)); i++) await next(page);
+  for (let i = 0; i < 10 && !either(name).test(await progress(page)); i++) await next(page);
 }
+
+// On from any page of the Alerts step to the summary.
+const toSummary = (page) => setupTo(page, "done");
+
+// What a page needs is on it: nothing to scroll to.
+const scrolls = (page) =>
+  page.evaluate(() => {
+    const boxes = [document.querySelector('.modal-layer[data-kind="setup"] .modal'), ...document.querySelectorAll('.modal-layer[data-kind="setup"] .split-pane')];
+    return Math.max(...boxes.map((box) => box.scrollHeight - box.clientHeight));
+  });
 
 async function shot(page, name) {
   if (!shots) return;
@@ -361,9 +376,9 @@ if (wants("theme")) {
   check("One browser bar colour, the page's own", bars.length === 1 && bars[0] === colors.surface && colors.page === colors.surface, JSON.stringify({ bars, colors }));
   await shot(page, "setup-theme-light");
   await toStep(page, "Alerts");
-  await next(page);
+  await toSummary(page);
   check("The last step lists the choice", (await page.locator(".setup-summary div").first().textContent()) === "Light or darkLight");
-  await page.click(".setup-actions .primary-button");
+  await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
 
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -397,6 +412,7 @@ if (wants("theme")) {
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="privacy"]');
   await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
   await page.click(".modal .form .danger-button");
   await page.waitForSelector(".consent-text", { timeout: 60000 });
   check("Clear this device removes the choice", (await stored(page, "icepik.theme")) === null && (await shown(page)) === "dark");
@@ -468,7 +484,7 @@ if (wants("theme")) {
 }
 
 if (wants("account")) {
-  const page = await firstVisit();
+  const page = await firstVisit({ size: "390x844" });
   await waitSetupShown(page);
   await toStep(page, "Account");
   const labels = await page.locator(".setup-choice .choice-label").allTextContents();
@@ -476,50 +492,78 @@ if (wants("account")) {
   const risks = {};
   for (const label of labels) {
     await choice(page, label);
+    await next(page);
     risks[label] = {
-      title: await page.textContent(".setup-risk-title"),
-      items: await page.locator(".setup .warning-list li").count(),
-      described: await page.evaluate(() => {
-        const input = document.querySelector(".setup-choice input:checked");
-        const id = input?.getAttribute("aria-describedby");
-        return Boolean(id && document.getElementById(id)?.querySelector(".warning-list"));
-      }),
+      title: await heading(page),
+      focused: await activeIs(page, "[data-setup-heading]"),
+      place: await progress(page),
+      items: await page.locator(".setup .setup-risks li").count(),
+      // The warnings are in the section that heading names.
+      named: (await page.locator('.setup section[aria-labelledby="setup-step-title"] .setup-risks').count()) === 1,
+      next: await page.textContent(NEXT),
     };
+    if (label === "Create an account") await shot(page, "setup-create-warnings");
+    await page.click(`${SETUP} [data-setup-back]`);
+    await page.waitForSelector(`${SETUP} .setup-choices`);
   }
-  check("Each choice shows its own warnings, tied to it for screen readers", labels.every((l) => risks[l].title.includes(l) && risks[l].items >= 2 && risks[l].described));
-  await shot(page, "setup-create-warnings");
+  check("Each choice has its own warnings on the next page, named and focused for screen readers", labels.every((l) => risks[l].title.includes(l) && risks[l].items >= 2 && risks[l].named && risks[l].focused));
+  check("That page says where it is", labels.every((l) => risks[l].place === "Step 2 of 5: Account, part 2 of 2"), risks[labels[0]].place);
+  check("Back keeps the choice", (await page.locator(".setup-choice:has(input:checked) .choice-label").textContent()) === labels.at(-1));
 
   await choice(page, "Log in to an existing account");
-  check("Log in's button says where it goes", (await page.textContent(".setup-actions .primary-button")) === "Continue to Log in");
-  await page.click(".setup-actions .primary-button");
+  check("Log in's button says where it goes", risks["Log in to an existing account"].next === "Continue to Log in");
+  await next(page);
+  await page.click(NEXT);
   await page.waitForSelector(`${SETUP} .account-form`);
   check("Log in opens Settings' Log in form inside the setup", (await page.locator(`${SETUP} .account-form input[autocomplete="username"]`).count()) === 1);
   await page.click(`${SETUP} .account-form .secondary-button:text-is("Back")`);
+  await page.waitForSelector(`${SETUP} .setup-risks`);
+  check("Its Back returns to the page it came from", (await setupPage(page)) === "account-risks" && (await heading(page)).includes("Log in to an existing account"));
+  await page.goBack();
   await page.waitForSelector(`${SETUP} .setup-choices`);
-  check("Its Back returns to the choices", (await heading(page)) === "How do you want to use ICEPik?");
+  check("The browser's Back goes one page back, not out of the setup", (await heading(page)) === "How do you want to use ICEPik?");
 
   await choice(page, "Create an account");
-  await page.click(".setup-actions .primary-button");
+  await next(page);
+  await page.click(NEXT);
   await page.waitForSelector(`${SETUP} .account-form`);
   check("Create an account opens Save account inside the setup", (await page.locator(`${SETUP} .account-form input[autocomplete="new-password"]`).count()) >= 1);
   await shot(page, "setup-save-account");
   await page.click(`${SETUP} .account-form .secondary-button:text-is("Back")`);
+  await page.waitForSelector(`${SETUP} .setup-risks`);
+  await page.click(`${SETUP} [data-setup-back]`);
   await page.waitForSelector(`${SETUP} .setup-choices`);
   await choice(page, "Stay anonymous");
+  await next(page);
   await next(page);
   check("Stay anonymous goes on to Location", (await progress(page)) === "Step 3 of 5: Location");
   check("Each new step's heading takes focus", await activeIs(page, "[data-setup-heading]"));
   await page.context().close();
+
+  // With room, one page: the choices, and the picked one's warnings under them.
+  const wide = await firstVisit({ size: "1280x800" });
+  await waitSetupShown(wide);
+  await setupTo(wide, "account-choose");
+  const under = [];
+  for (const label of labels) {
+    await choice(wide, label);
+    under.push({ title: await wide.textContent(`${SETUP} .setup-risk-title`), text: await wide.textContent(`${SETUP} .setup-risks`), next: await wide.textContent(NEXT) });
+  }
+  check("Desktop: each choice's warnings are on the same page, and change with it", labels.every((l, i) => under[i].title.includes(l)) && new Set(under.map((u) => u.text)).size === 3, under.map((u) => u.title).join(" | "));
+  check("Desktop: Next says where Log in goes", under[1].next === "Continue to Log in", under[1].next);
+  await shot(wide, "setup-account-desktop");
+  await wide.context().close();
 }
 
 if (wants("location")) {
   const page = await firstVisit();
   await waitSetupShown(page);
   await toStep(page, "Location");
+  check("Unanswered, the step's button is Not now", (await page.textContent(NEXT)) === "Not now");
+  await shot(page, "setup-location");
   const text = await page.textContent(`${SETUP} .warning-list`);
   check("Location warns about screens, what is sent, CARTO and the phone's service", ["screen", "stays on this device", "CARTO", "location service"].every((t) => text.includes(t)));
-  check("Unanswered, the step's button is Not now", (await page.textContent(".setup-actions .primary-button")) === "Not now");
-  await shot(page, "setup-location");
+  check("Looking at it asks nothing", (await geoCalls(page)) === 0 && (await stored(page, "icepik.location")) === null);
   await next(page);
   check("Not now is remembered as declined", (await stored(page, "icepik.location")) === "declined");
   check("Not now didn't ask the browser", (await geoCalls(page)) === 0);
@@ -628,7 +672,8 @@ if (wants("places")) {
   const page = await firstVisit();
   await waitSetupShown(page);
   await toStep(page, "Places");
-  check("Places says everything stays on this device", (await page.textContent(".setup-note h4")) === "Everything stays on this device");
+  check("Places says your places stay on this device", (await page.textContent(".setup-note h4")) === "Your places stay on this device");
+  await setupTo(page, "places-list");
   await page.click('[data-setup-pick="home"]');
   await waitSetupAway(page);
   check("Set on map: the setup steps aside for the map", await page.locator(".pick-banner").isVisible());
@@ -662,46 +707,117 @@ if (wants("places")) {
 }
 
 if (wants("alerts")) {
-  const context = await newContext({ notifications: true });
-  await context.addInitScript(() => {
-    localStorage.setItem("icepik.places", JSON.stringify({ home: { lat: 39.95, lng: -75.16 } }));
-  });
-  const page = await openPage(context);
-  await agree(page);
-  await waitSetupShown(page);
-  await toStep(page, "Alerts");
-  check("The Alerts step warns before alerts can be turned on", (await page.locator("#alerts-warning-title").count()) === 1);
-  check("No test alert before alerts are on", !(await page.locator("#alerts-test-title").count()));
-  await shot(page, "setup-alerts");
-  await page.getByRole("switch", { name: either("Home", true) }).check();
-  await page.getByLabel(/understand/i).check();
-  await page.getByRole("button", { name: either("Turn on alerts") }).click();
-  await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
-  const before = requestUrls.length;
-  await page.getByRole("button", { name: either("Send a test alert") }).click();
-  await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
-  const shown = await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.getRegistration("/");
-    return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag }));
-  });
-  check("The test alert shows on the phone", shown.some((n) => n.title === "ICEPik test alert" && n.tag === "icepik-test" && n.body.includes("No sighting")));
-  // The notification's icon is the only thing it may load, as a real alert does.
-  const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
-  check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
-  await shot(page, "setup-alerts-test");
-  await next(page);
-  check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
-  await context.close();
+  // The distance is a page of its own on phones, and beside the places on desktop.
+  for (const [size, behind] of [["390x844", "alerts-distance"], ["1280x800", "alerts-places"]]) {
+    const context = await newContext({ size, notifications: true });
+    await context.addInitScript(() => {
+      localStorage.setItem("icepik.places", JSON.stringify({ home: { lat: 39.95, lng: -75.16 } }));
+    });
+    const page = await openPage(context);
+    await agree(page);
+    await waitSetupShown(page);
+    await toStep(page, "Alerts");
+    check("The Alerts step starts with what alerts do and the places, and Not now beside Next", (await setupPage(page)) === "alerts-ask" && (await page.textContent("[data-setup-skip]")) === "Not now");
+    await shot(page, "setup-alerts");
+    await page.click(NEXT);
+    await page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim()));
+    check("With no place on, Next stays and says what's needed", (await setupPage(page)) === "alerts-ask" && (await page.locator(".setup [role=status]").allTextContents()).includes("Switch on at least one place first."));
+    await page.getByRole("switch", { name: either("Home", true) }).check();
+    // Every warning, word for word and in order, before the button.
+    const warned = [];
+    await setupTo(page, "alerts-distance");
+    if (await page.getByRole("button", { name: either("Turn on alerts") }).count()) warned.push("TOO EARLY");
+    await setupTo(page, "alerts-warn");
+    warned.push(...(await page.locator(".setup .setup-warning p").allTextContents()));
+    check("The warnings page starts by saying where the button is", (await page.textContent(`${SETUP} [data-setup-heading] + p`)) === "Read this first. “Turn on alerts” is at the end.");
+    check("The button comes after every warning", await page.evaluate(() => {
+      const button = document.querySelector(".setup .button-row .primary-button");
+      return [...document.querySelectorAll(".setup .setup-warning")].every((box) => box.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }));
+    const english = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
+    const warnings = [1, 2, 3, 4, 5, 6].map((n) => english[`alerts.warning${n}`]);
+    check("The Alerts step gives all six warnings before alerts can be turned on", warned.join("\n") === warnings.join("\n"), `${warned.length} paragraphs`);
+    check("No test alert before alerts are on", !(await page.locator("#alerts-test-title").count()));
+    await shot(page, "setup-alerts-turn-on");
+    await page.getByLabel(/understand/i).check();
+    await page.getByRole("button", { name: either("Turn on alerts") }).click();
+    await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
+    check("Turned on, the page says so and its heading takes focus", (await heading(page)) === "Alerts are on" && (await activeIs(page, "[data-setup-heading]")));
+    const before = requestUrls.length;
+    await page.getByRole("button", { name: either("Send a test alert") }).click();
+    await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
+    const shown = await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag }));
+    });
+    check("The test alert shows on the phone", shown.some((n) => n.title === "ICEPik test alert" && n.tag === "icepik-test" && n.body.includes("No sighting")));
+    // The notification's icon is the only thing it may load, as a real alert does.
+    const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
+    check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
+    await shot(page, "setup-alerts-test");
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector(".setup")?.dataset.page !== "alerts-on");
+    check("Back from there passes over the pages that turned them on", (await setupPage(page)) === behind, await setupPage(page));
+    await toSummary(page);
+    check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
+    await context.close();
+  }
+}
+
+// Each page whole on a small phone, a common one, both ways a tablet is held
+// and a small laptop: with a saved place, through every page. Only the alerts'
+// warnings are longer, and say so.
+if (wants("pages")) {
+  for (const size of ["360x640", "390x664", "768x1024", "1024x768", "1280x720"]) {
+    const page = await firstVisit({ size, notifications: true, home: true });
+    await waitSetupShown(page);
+    const wide = (await page.locator('.setup[data-layout="wide"]').count()) > 0;
+    const tall = [];
+    const look = async () => {
+      const over = await scrolls(page);
+      if (over > 0) tall.push(`${await setupPage(page)} by ${over} px`);
+    };
+    for (const name of ["theme", "account-choose"]) {
+      await setupTo(page, name);
+      await look();
+    }
+    for (const label of ["Log in to an existing account", "Create an account", "Stay anonymous"]) {
+      await choice(page, label);
+      if (wide) {
+        await look();
+        continue;
+      }
+      await next(page);
+      await look();
+      if (label === "Stay anonymous") break;
+      await page.click(`${SETUP} [data-setup-back]`);
+      await page.waitForSelector(`${SETUP} .setup-choices`);
+    }
+    for (const name of ["location", "places-note", "places-list", "alerts-ask", "alerts-distance"]) {
+      await setupTo(page, name);
+      await look();
+    }
+    await setupTo(page, "alerts-warn");
+    await page.getByLabel(/understand/i).check();
+    await page.getByRole("button", { name: either("Turn on alerts") }).click();
+    await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
+    for (const name of ["alerts-on", "alerts-options", "done"]) {
+      await setupTo(page, name);
+      await look();
+    }
+    check(`${size}: only the alerts' warnings need scrolling`, tall.length === 0, tall.join(", "));
+    await page.context().close();
+  }
 }
 
 if (wants("finish")) {
   const page = await firstVisit();
   await waitSetupShown(page);
   await toStep(page, "Alerts");
-  await next(page);
+  await toSummary(page);
   check("The last step is a summary", (await heading(page)) === "You're all set");
   await shot(page, "setup-done");
-  await page.click(".setup-actions .primary-button");
+  await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
   check("Go to the map ends it and remembers it", (await stored(page, "icepik.setup")) === "done");
   check("Focus goes to the start of the map", await activeIs(page, "#main"));
@@ -785,9 +901,9 @@ if (wants("demo")) {
   await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("demo"), null, { timeout: 15000 });
   check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
   await toStep(page, "Places");
-  await next(page);
+  await toSummary(page);
   check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).count()));
-  await page.click(".setup-actions .primary-button");
+  await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
   check("The demo's setup is remembered apart", (await stored(page, "icepik.demo.setup")) === "done");
   await context.close();

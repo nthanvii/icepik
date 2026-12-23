@@ -405,7 +405,7 @@ const LAMP_GLASS_ITEMS = [
   ["--note: .consent-intro, .consent-why", "var(--note)", TEXT],
   ["--muted: .form small", "var(--muted)", TEXT],
   ["--quiet: .modal p", "var(--quiet)", TEXT],
-  ["--warn-ink on chip: .warning-list", "var(--warn-ink)", TEXT, CHIPS.warning],
+  ["--warn-ink on chip: .warning-list, .setup-risks li, .setup-warning", "var(--warn-ink)", TEXT, CHIPS.warning],
   ["--error-ink on chip: .form-error", "var(--error-ink)", TEXT, CHIPS.error],
   ["--control-line: text box edge", "var(--control-line)", GRAPHIC],
   ["--blue: focus ring", "var(--blue)", GRAPHIC],

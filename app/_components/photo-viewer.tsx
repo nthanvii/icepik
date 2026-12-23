@@ -82,10 +82,10 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
   );
 }
 
-// Previous and Next, under the photo, when there is more than one. At the
-// first or last photo the button stays, greyed out and still focusable
-// (aria-disabled), so focus isn't lost when the one just pressed has nowhere
-// further to go.
+// Previous and Next, under the photo, when there is more than one: each only
+// while there is a photo that way. Previous keeps to the start of the row and
+// Next to its end, so neither moves when the other goes. When the one just
+// pressed goes, focus passes to the other, so it isn't lost.
 export function PhotoNav({
   previousLabel,
   nextLabel,
@@ -101,26 +101,38 @@ export function PhotoNav({
   onPrevious: () => void;
   onNext: () => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (pressed.current && !row.current?.contains(document.activeElement)) row.current?.querySelector("button")?.focus();
+    pressed.current = false;
+  });
+  const go = (step: () => void) => () => {
+    pressed.current = true;
+    step();
+  };
+  // Each button also keeps room for the other's word, so both are always
+  // equally wide, in every language and when only one of them shows.
+  const words = (shown: string, other: string) => (
+    <span className="photo-nav-words">
+      <span>{shown}</span>
+      <span aria-hidden="true">{other}</span>
+    </span>
+  );
   return (
-    <div className="photo-viewer-nav">
-      <button
-        type="button"
-        className="photo-nav-button"
-        aria-disabled={!hasPrevious || undefined}
-        onClick={() => hasPrevious && onPrevious()}
-      >
-        <ChevronIcon direction="left" />
-        <span>{previousLabel}</span>
-      </button>
-      <button
-        type="button"
-        className="photo-nav-button"
-        aria-disabled={!hasNext || undefined}
-        onClick={() => hasNext && onNext()}
-      >
-        <span>{nextLabel}</span>
-        <ChevronIcon direction="right" />
-      </button>
+    <div ref={row} className="photo-viewer-nav">
+      {hasPrevious ? (
+        <button type="button" className="photo-nav-button" onClick={go(onPrevious)}>
+          <ChevronIcon direction="left" />
+          {words(previousLabel, nextLabel)}
+        </button>
+      ) : null}
+      {hasNext ? (
+        <button type="button" className="photo-nav-button photo-nav-next" onClick={go(onNext)}>
+          {words(nextLabel, previousLabel)}
+          <ChevronIcon direction="right" />
+        </button>
+      ) : null}
     </div>
   );
 }

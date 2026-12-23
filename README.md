@@ -12,7 +12,7 @@ On GitHub, in [nthanvii/icepik](https://github.com/nthanvii/icepik). Vercel depl
 
 It started as Vercel's Next.js and Supabase starter. We then used Claude Code to build our design mockup on top of it, and connected it to the Supabase database our backend developer designed.
 
-- `app/_components/`: the screens, like the map, the report form and Settings. `setup-screen.tsx` is the setup that opens once after the terms are agreed, and again from Settings ("Open setup"): account, location, saved places and alerts, one step at a time, each with what can go wrong.
+- `app/_components/`: the screens, like the map, the report form and Settings. `setup-screen.tsx` is the setup that opens once after the terms are agreed, and again from Settings ("Open setup"): account, location, saved places and alerts, one step at a time, in short pages, each with what can go wrong.
 - `app/actions/sightings.ts`: posting, voting and deleting, which run on the server.
 - `app/actions/recovery.ts` and `lib/supabase/admin.ts`: the password reset with a recovery key, the only code that uses a Supabase secret key. Its screens are in `app/_components/account-recovery.tsx` and Settings.
 - `lib/`: the Supabase clients and shared code.
