@@ -4,7 +4,7 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 
 ## What comes next
 
-Part 2 is finished and every number is approved or taken out. Preview: https://icepik-8nkfae9j8-jawir3.vercel.app (deslop/prototype at 3b5412f, which contains main 475ecf2). **Wait for the owner's yes to merging into main**; approving numbers is not that yes. If anything has to be pushed to deslop/prototype again, put vercel.json back first and delete it in the last push, and merge the latest main.
+Nothing. The owner said yes, and everything went to main as one commit, bad3964, on 2026-12-23. Vercel put it on the live site. To undo it: revert bad3964.
 
 - 6.2 and 8.1 are taken out. Their screens match the "before" pictures.
 - 7.5 and 7.6 are four commits together (7061cf9, 67d0d76, a181276, cec8c90): the owner wanted fewer pages, grouped by context, and good on desktop too. To take out only one, undo its pages by hand in setup-screen.tsx.

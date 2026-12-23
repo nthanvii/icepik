@@ -1,6 +1,6 @@
 # Clean-up of ICEPik: what I suggest
 
-30 changes are approved and 2 are taken out. Nothing is open. Nothing on the live site has changed.
+30 changes are approved and 2 are taken out. All of it is on main since 2026-12-23 (bad3964).
 
 **The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up. The pictures of 7.3, 7.4 and 9.2 are from before 7.6.
 
