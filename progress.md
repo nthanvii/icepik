@@ -13,6 +13,8 @@ Then part 2 (see brief.md): take out what was rejected (`git revert`, newest fir
 - 5.1 loads Cloudflare's check only after the box is ticked. Not tried with the real check: the stand-in build has no key for it.
 - Reverting 2.2 alone conflicts in the import list of map-app.tsx. 9.1 is two commits. All others revert alone.
 
+The preview: https://icepik-4y9n017zl-jawir3.vercel.app (commit 2992a76)
+
 ## The list
 
 Every decision is open. "Not built" means safety text: only suggested in REVIEW.md.
