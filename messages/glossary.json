@@ -276,7 +276,7 @@
   },
   "Clear this device": {
     "es": "Borrar datos de ICEPik aquí",
-    "id": "Hapus data ICEPik di HP ini",
+    "id": "Hapus data ICEPik",
     "note": "To Be Reviewed (Spanish): “aquí” doesn't say what gets erased, and “datos” also means phone data. Button, at most 28 characters. The last question after it has its own button: see Delete my data. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
   },
   "Delete my data": {
@@ -477,7 +477,7 @@
   "device (phone, tablet or computer)": {
     "es": "teléfono o computadora",
     "id": "perangkat",
-    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Only the button “Hapus data ICEPik di HP ini” keeps “HP”, for lack of room. Spanish: “dispositivo” is stiff. Short of room: “este teléfono”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
+    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Spanish: “dispositivo” is stiff. Short of room: “este teléfono”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
   },
   "setup (first steps)": {
     "es": "primeros pasos",
