@@ -4,51 +4,51 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 
 ## What comes next
 
-Part 1 is finished: REVIEW.md, the prototype on deslop/prototype and one preview. **Wait for the owner's answer**, by group. Silence and general praise approve nothing. Write each answer in the table below.
+Part 2 is running. Approved numbers are finished in the prototype. **Wait for the owner's answer on 6.3, 7.5 and 7.6.** Silence and general praise approve nothing. Then: change what they ask for, merge the latest main into deslop/prototype, run the checks again, delete vercel.json for a preview, and ask separately before anything goes to main.
 
-Then part 2 (see brief.md): take out what was rejected (`git revert`, newest first), polish what was approved. Also:
-
-- The repo's scripts that look for controls that moved: scripts/capture-layout.mjs (124, 401, 422) and scripts/a11y-audit.mjs (500) for 2.1; scripts/alerts-flows.mjs (1185-1191, 1290) for 5.1. scripts/lib/app-states.mjs is already updated in 2.1 and 5.1. The flow and audit scripts haven't been run on the prototype.
-- Unused texts to delete from messages/ once approved: the "(deleted)" ones in REVIEW.md, and sighting.row, rowMine, meta, metaMine, votes, time.postedUntil (9.1), account.usernameRules, account.recoveryKeyRules (6.2).
-- 5.1 loads Cloudflare's check only after the box is ticked. Not tried with the real check: the stand-in build has no key for it.
-- Reverting 2.2 alone conflicts in the import list of map-app.tsx. 9.1 is two commits. All others revert alone.
-
-The preview: https://icepik-4y9n017zl-jawir3.vercel.app (commit 2992a76)
+- 6.2 and 8.1 are taken out. Their screens match the "before" pictures.
+- 7.5 and 7.6 are one commit (7061cf9). To take out only one, undo its pages by hand in setup-screen.tsx.
+- The checks: `tools/all-checks.sh <result file> <built worktree>` runs all of them, each with its own app (`tools/iso.sh`). Main fails some of them too; see "Checks".
+- Not tried: Cloudflare's real check, real phones, VoiceOver, TalkBack, the real database.
 
 ## The list
 
-Every decision is open. "Not built" means safety text: only suggested in REVIEW.md.
+The words of the first plan; REVIEW.md has what each number is now.
 
 | Number | Change | Decision |
 |---|---|---|
-| 1.1 | Name this place: delete the example "For example: Mom's house" | open |
-| 1.2 | Profile menu: delete "Save your account to get a profile picture of your own." | open |
-| 2.1 | Phones, Reports: no Nearby/Search tabs; results take the list's place | open |
-| 2.2 | Empty, loading and error states: no dashed icon box | open |
-| 2.3 | Desktop panel: delete the Know Your Rights card (the rail has it) | open |
-| 3.1 | Alert card: no pin icon beside the address | open |
-| 3.2 | Delete it for everyone?: question on its own line, two equal buttons | open |
-| 3.3 | Your own card: delete "You posted this sighting, so you can't confirm or dispute it." | open |
-| 4.1 | Covering photos: one Next button instead of two | open |
-| 4.2 | Already reported nearby?: a chevron on each row | open |
-| 4.3 | Details: delete the placeholder "What did you see?" | open |
-| 4.4 | Details: the counter shows only near the limit | open |
-| 5.1 | Alerts tab opens the alerts settings directly | open |
-| 5.2 | General: "stay on this device" said once | open |
-| 5.3 | Settings: delete the sentences that repeat their title | open |
-| 5.4 | Privacy: Delete my account is a row like Clear this device | open |
-| 5.5 | Alerts: delete "Choose up to 5 places to get alerts for." | open |
-| 5.6 | Safety text, not built: "never sent anywhere" isn't right once alerts are on | open |
-| 6.1 | Delete "Needed to delete a saved account." and "Needed to make a recovery key." | open |
-| 6.2 | Username and recovery key rules show as an error, not all the time | open |
-| 7.1 | Setup: "Step 1 of 5" only for screen readers | open |
-| 7.2 | Setup, account: delete two hints that repeat their label | open |
-| 7.3 | Setup: delete "the setup steps aside" | open |
-| 7.4 | Safety text, not built: "Everything stays on this device" isn't right with alerts | open |
-| 8.1 | Know Your Rights: cards without an outline | open |
-| 8.2 | Safety text, not built: drop "Trusted resources to keep close at hand." | open |
-| 9.1 | No more " · " between words | open |
-| 9.2 | Theme choice: delete its two hints (Settings and setup) | open |
+| 1.1 | Name this place: delete the example "For example: Mom's house" | approved, built |
+| 1.2 | Profile menu: delete "Save your account to get a profile picture of your own." | approved, built |
+| 2.1 | Phones, Reports: no Nearby/Search tabs; results take the list's place | approved, built |
+| 2.2 | Empty, loading and error states: no dashed icon box | approved, built |
+| 2.3 | Desktop panel: delete the Know Your Rights card (the rail has it) | approved, built |
+| 2.4 | Terms: name the closed Know Your Rights card, new POLICY_VERSION 2026-12-23 | approved, built |
+| 3.1 | Alert card: no pin icon beside the address | approved, built |
+| 3.2 | Delete it for everyone?: question on its own line, two equal buttons | approved, built |
+| 3.3 | Your own card: delete "You posted this sighting, so you can't confirm or dispute it." | approved, built |
+| 4.1 | Covering photos: one Next button instead of two | approved, built |
+| 4.2 | Already reported nearby?: a chevron on each row | approved, built |
+| 4.3 | Details: delete the placeholder "What did you see?" | approved, built |
+| 4.4 | Details: the counter shows only near the limit | approved, built |
+| 5.1 | Alerts tab opens the alerts settings directly | approved, built |
+| 5.2 | General: "stay on this device" said once | approved, built |
+| 5.3 | Settings: delete the sentences that repeat their title | approved, built |
+| 5.4 | Privacy: Delete my account is a row like Clear this device | approved, built |
+| 5.5 | Alerts: delete "Choose up to 5 places to get alerts for." | approved, built |
+| 5.6 | Safety text: "never sent anywhere" isn't right once alerts are on | approved, built |
+| 6.1 | Delete "Needed to delete a saved account." and "Needed to make a recovery key." | approved, built |
+| 6.2 | Username and recovery key rules show as an error, not all the time | rejected, taken out |
+| 6.3 | Recovery key: the tick box is not stretched on touch screens | open, built |
+| 7.1 | Setup: "Step 1 of 5" only for screen readers | approved, built |
+| 7.2 | Setup, account: delete two hints that repeat their label | approved, built |
+| 7.3 | Setup: delete "the setup steps aside" | approved, built |
+| 7.4 | Safety text: "Everything stays on this device" isn't right with alerts | approved, built |
+| 7.5 | Setup, Alerts: seven short pages (three once alerts are on) | open, built |
+| 7.6 | Setup, Account, Location and Places: two short pages each | open, built |
+| 8.1 | Know Your Rights: cards without an outline | taken back, taken out |
+| 8.2 | Safety text: drop "Trusted resources to keep close at hand." | approved, built |
+| 9.1 | No more " · " between words | approved, built |
+| 9.2 | Theme choice: delete its two hints (Settings and setup) | approved, built |
 
 ## Facts
 

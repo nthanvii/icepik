@@ -1,22 +1,22 @@
 # Clean-up of ICEPik: what I suggest
 
-19 changes are approved, 7 are changed as you asked, 2 are taken out, and 1 is open. Nothing on the live site has changed.
+27 changes are approved, 2 are taken out, and 3 are new and open. Nothing on the live site has changed.
 
-**How to answer:** by group, for example “Reports: all yes, except 2.3”. A number or group you don't mention stays open.
+**How to answer:** by number, for example “7.5: yes”. A number or group you don't mention stays open.
 
-**The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up.
+**The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up. The pictures of 7.3, 7.4 and 9.2 are from before 7.6.
 
-**Please answer these 8:** [1.1](#11-name-this-place-the-example-is-in-the-box), [2.3](#23-desktop-close-the-know-your-rights-card-for-good), [2.4](#24-terms-name-the-closed-card), [4.1](#41-covering-photos-only-the-buttons-that-lead-somewhere), [4.4](#44-details-the-counter-is-in-the-box), [5.4](#54-delete-my-account-and-clear-this-device-hold-the-button), [7.1](#71-no-step-3-of-5-line-but-screen-readers-read-it), [7.2](#72-account-no-text-under-the-choices).
+**Please answer these 3:** [6.3](#63-recovery-key-the-tick-box-isnt-stretched), [7.5](#75-alerts-seven-short-pages-instead-of-one-long-one), [7.6](#76-account-location-and-places-two-short-pages-each).
 
 | Group | Changes |
 |---|---|
 | [1. Home and map](#1-home-and-map) | 2 |
-| [2. Reports and search](#2-reports-and-search) | 4 (1 not built) |
+| [2. Reports and search](#2-reports-and-search) | 4 |
 | [3. Alert card and photos](#3-alert-card-and-photos) | 3 |
 | [4. Report form](#4-report-form) | 4 |
 | [5. Settings, all tabs](#5-settings-all-tabs) | 6 |
-| [6. Account screens](#6-account-screens) | 2 |
-| [7. Terms screen and setup](#7-terms-screen-and-setup) | 4 |
+| [6. Account screens](#6-account-screens) | 3 |
+| [7. Terms screen and setup](#7-terms-screen-and-setup) | 6 |
 | [8. Know Your Rights](#8-know-your-rights) | 2 |
 | [9. The same change on several screens](#9-the-same-change-on-several-screens) | 2 |
 
@@ -26,7 +26,7 @@
 
 ![1.1: before and after](pairs/1.1.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (delete):** The example moves from under the box into it, in grey. It goes when you type.
 - **Rule:** “HTML inputs only need 1 label. Don't add a sublabel except when displaying an error.”
 - **Where:** Home, when you save a place on the map (`map.naming.placeholder`).
@@ -83,7 +83,7 @@
 
 ![2.3: before and after](pairs/2.3.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (delete):** The card stays, with an X. After a click on the X it's gone for good on this device. Know Your Rights stays in the bar on the left. “Clear this device” brings the card back.
 - **Rule:** “Show each fact once per page.”
 - **Where:** Home on a desktop (`.rights-card`). Phones and tablets already hide this card.
@@ -98,8 +98,8 @@
 
 
 
-- **Your decision:** open, new, needed for 2.3
-- **What changes (reword):** **Safety text, not built.** The terms list what the device keeps. If 2.3 stays, they have to name the closed card too. **This needs a new POLICY_VERSION, so everyone agrees to the terms again.**
+- **Your decision:** approved
+- **What changes (reword):** The terms list what the device keeps, so they have to name the closed card too. **POLICY_VERSION is new (2026-12-23), so everyone agrees to the terms again.**
 - **Rule:** “Write plain, literal copy. No slogans, cute headings, or "X, not Y" phrasing.”
 - **Where:** The terms (`policy.privacy.deviceKeeps` and `policy.privacy.deleteAccount`).
 - **What someone could lose:** Nothing. Words are only added.
@@ -152,7 +152,7 @@
 
 ![4.1: before and after](pairs/4.1.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (delete):** “Previous” goes when there's no photo before, and “Next” when there's none after. They stay small and equally wide, at the two ends of the row. On a phone, a dark fade reaches up to the buttons and then quickly disappears, on the last 12 pixels of a photo that comes close to them.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.”
 - **Where:** Every photo shown large, in the report form and on the alert card. While new photos are still to come, only the blue “Next photo” leads on.
@@ -186,7 +186,7 @@
 
 ![4.4: before and after](pairs/4.4.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (layout):** The counter sits inside the box, bottom right, and is larger on a phone. It shows from 40 characters left on.
 - **Rule:** “Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.”
 - **Where:** The report form (`.counter`).
@@ -249,7 +249,7 @@
 
 ![5.4: before and after](pairs/5.4.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (layout):** Delete my account is a row, like “Clear this device”. On the next page you hold the button for 10 seconds, and only then does it ask for your password. An account without a password gets a last question instead. Clear this device: hold for 5 seconds, then confirm. The warnings stay word for word.
 - **Rule:** “Reuse the existing component, and apply each change to all sibling pages.”
 - **Where:** Settings, Privacy.
@@ -328,13 +328,23 @@
 | 3 to 20 lowercase letters, numbers or underscores | Usernames are 3 to 20 lowercase letters, numbers or underscores. (existing error) |
 | 8 groups of 4 letters and numbers. Dashes and spaces don't matter | Check your recovery key: it has 32 letters and numbers, in 8 groups of 4. (existing error) |
 
+### 6.3 Recovery key: the tick box isn't stretched
+
+![6.3: before and after](pairs/6.3.webp)
+
+- **Your decision:** open, new
+- **What changes (style):** On phones and tablets a rule meant for text boxes also stretched the tick box, so it looked like three boxes. It's one square box now. The live site has this fault too.
+- **Rule:** “Align items exactly, and give sibling controls the same size.”
+- **Where:** Your recovery key, after saving an account or making a new key (`.check-row`).
+- **What someone could lose:** Nothing. The words beside it still tick it.
+
 ## 7. Terms screen and setup
 
 ### 7.1 No “Step 3 of 5” line, but screen readers read it
 
 ![7.1: before and after](pairs/7.1.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (delete):** The bar shows the step. Screen readers read “Step 3 of 5: Location” before the heading of every step, and when the setup opens.
 - **Rule:** “No eyebrow labels, zero-padded numbering ("01", "02"), or all caps.” “Show each fact once per page.”
 - **Where:** Every step of the setup (`setup.progress`). On a desktop the list on the left shows the steps.
@@ -348,7 +358,7 @@
 
 ![7.2: before and after](pairs/7.2.webp)
 
-- **Your decision:** changed as you asked; please look at it again
+- **Your decision:** approved, as changed
 - **What changes (delete):** All lines under the choices go. What they said is now in the text above.
 - **Rule:** “Delete all text the user can act without. Don't over-explain, especially with sublabels.”
 - **Where:** Setup, Account (`setup.accountKinds`).
@@ -388,6 +398,42 @@
 | Old text | New text |
 |---|---|
 | Everything stays on this device | Your places stay on this device |
+
+### 7.5 Alerts: seven short pages instead of one long one
+
+![7.5: before and after](pairs/7.5.webp)
+
+- **Your decision:** open, you asked for it
+- **What changes (layout, reword):** Each page is about one thing: what alerts do, the places, the distance, three pages of warnings, and a last warning with the tick box and “Turn on alerts”. All six warnings come word for word and in the same order, and nobody reaches “Turn on alerts” without them. Once alerts are on, there are three pages: a test, what alerts show, and alerts where you are. “Not now” skips all of it.
+- **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
+- **Where:** Setup, Alerts. Settings, Alerts stays one page.
+- **What someone could lose:** More taps: turning alerts on takes six more. Whoever taps “Not now” on the first page doesn't see “Show sightings near me while ICEPik is open”, which stays on and is in Settings. The six warnings now stand on four pages, so nobody sees them all at once.
+- **Also:** The bar at the top fills up page by page. Back, and your phone's Back, go one page back.
+
+| Old text | New text |
+|---|---|
+| ICEPik can send a notification when a sighting is reported near the places you saved. It's optional, and stays off until you turn it on. | It's optional, and stays off until you turn it on. (The next paragraph already says the rest.) |
+| Before you turn on alerts | Before you turn on alerts (1 of 4) |
+| (none) | Set up alerts |
+| (none) | How close should a sighting be? |
+| (none) | What alerts show |
+| (none) | Alerts where you are |
+| Step 5 of 5: Alerts (screen readers) | Step 5 of 5: Alerts, part 4 of 7 (screen readers) |
+
+### 7.6 Account, Location and Places: two short pages each
+
+![7.6: before and after](pairs/7.6.webp)
+
+- **Your decision:** open, you asked for it
+- **What changes (layout):** First you choose, then you read what can go wrong with that choice. Nothing scrolls on a 360 × 640 phone with three saved places. On phones Back and Next now stand side by side at the bottom of every page, so they don't move. Where a page has a main button of its own, such as “Show where I am”, Next is grey.
+- **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
+- **Where:** Setup. The warnings stay word for word, before the button they are about.
+- **What someone could lose:** One more tap for each of the three steps (for Location only if you turn it on). The warnings about an account no longer stand under the choices but on the page after them, and those about location come after the first tap on “Show where I am”. Whoever taps “Not now” doesn't read them.
+- **Also:** With more than three places, larger text, zoom, or a phone on its side, a page can still scroll.
+
+| Old text | New text |
+|---|---|
+| (none) | Choose your places |
 
 ## 8. Know Your Rights
 
