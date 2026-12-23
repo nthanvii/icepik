@@ -12,7 +12,7 @@
   "sighting (on the map)": {
     "es": "reporte",
     "id": "laporan",
-    "note": "Where the English also says report, Indonesian says “jejak ICE”, so nothing is said twice: “laporkan jejak ICE”, “laporan jejak ICE”. Everywhere else “laporan”: “8 laporan”, “Laporan sudah di peta”. Spanish: “avistamiento” makes people think of UFOs. “Reporte” is calm, so urgent texts say “vieron a ICE”."
+    "note": "To Be Reviewed (Spanish): “reporte” sounds calmer than “sighting”. Where the English also says report, Indonesian says “jejak ICE”, so nothing is said twice: “laporkan jejak ICE”, “laporan jejak ICE”. Everywhere else “laporan”: “8 laporan”, “Laporan sudah di peta”. Spanish: “avistamiento” makes people think of UFOs. “Reporte” is calm, so urgent texts say “vieron a ICE”."
   },
   "report (noun)": {
     "es": "reporte",
@@ -62,7 +62,7 @@
   "pin (map marker)": {
     "es": "pin",
     "id": "pin",
-    "note": "The word people here use, as in Google Maps, always lowercase. Near the first one say “mapa” or “peta”, because PIN is also a bank code. Not “punto”: in North Philadelphia it can mean a drug corner."
+    "note": "To Be Reviewed: people say “pin”, but PIN is also a bank code. The word people here use, as in Google Maps, always lowercase. Near the first one say “mapa” or “peta”, because PIN is also a bank code. Not “punto”: in North Philadelphia it can mean a drug corner."
   },
   "Move pin": {
     "es": "Mover pin",
@@ -117,7 +117,7 @@
   "Disputed (status)": {
     "es": "En duda",
     "id": "Diragukan",
-    "note": "People don't agree. It doesn't say false. Not “Dibantah” (a child talking back, or an official denial), “Belum tentu” (the same as “Belum pasti”) or “No es seguro” (sounds like: this place isn't safe)."
+    "note": "To Be Reviewed: “En duda” and “Diragukan” can sound like “probably fake”. Most Spanish test readers preferred “Hay dudas”. People don't agree. It doesn't say false. Not “Dibantah” (a child talking back, or an official denial), “Belum tentu” (the same as “Belum pasti”) or “No es seguro” (sounds like: this place isn't safe)."
   },
   "Patrol": {
     "es": "Patrullando",
@@ -132,7 +132,7 @@
   "Checkpoint": {
     "es": "Checkpoint",
     "id": "Checkpoint",
-    "note": "The word people here say. “Retén” isn't known to everyone, and in Venezuela it can mean a jail. Explanation: “ICE menyetop orang atau mobil”, “agentes paran o revisan gente”."
+    "note": "To Be Reviewed (Spanish): someone who just arrived may only know “retén”. The word people here say. “Retén” isn't known to everyone, and in Venezuela it can mean a jail. Explanation: “ICE menyetop orang atau mobil”, “agentes paran o revisan gente”."
   },
   "Raid": {
     "es": "Redada",
@@ -252,7 +252,7 @@
   "recovery key": {
     "es": "código de recuperación",
     "id": "kode cadangan",
-    "note": "Letters and numbers that ICEPik shows only once. People expect a code by text message, so write “muestra” and “menampilkan”, never “envía” or “mengirim”. “Pemulihan” is healing after an illness."
+    "note": "To Be Reviewed: people may expect a code by text message, or a real key. Letters and numbers that ICEPik shows only once. People expect a code by text message, so write “muestra” and “menampilkan”, never “envía” or “mengirim”. “Pemulihan” is healing after an illness."
   },
   "Make a new recovery key": {
     "es": "Cambiar código de recuperación",
@@ -267,7 +267,7 @@
   "Clear this device": {
     "es": "Borrar datos de ICEPik aquí",
     "id": "Hapus data ICEPik di HP ini",
-    "note": "Button, at most 28 characters. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
+    "note": "To Be Reviewed (Spanish): “aquí” doesn't say what gets erased, and “datos” also means phone data. Button, at most 28 characters. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
   },
   "security check": {
     "es": "No soy un robot",
@@ -362,22 +362,22 @@
   "warrant (general)": {
     "es": "orden (warrant)",
     "id": "surat perintah (warrant)",
-    "note": "“Orden” and “surat perintah” alone sound like something you must obey. After the first time, Indonesian can say “warrant”. In the privacy notice it comes from a judge. On the rights page, “slide a warrant under the door” can mean either kind, so don't add a judge there."
+    "note": "To Be Reviewed by a lawyer. “Orden” and “surat perintah” alone sound like something you must obey. After the first time, Indonesian can say “warrant”. In the privacy notice it comes from a judge. On the rights page, “slide a warrant under the door” can mean either kind, so don't add a judge there."
   },
   "ICE warrant": {
     "es": "orden de ICE, sin firma de un juez",
     "id": "warrant ICE, tanpa tanda tangan hakim",
-    "note": "ICE makes it itself. The missing signature is what a person can check at the door, so it's part of the form. A lawyer should check these three."
+    "note": "To Be Reviewed by a lawyer. ICE makes it itself. The missing signature is what a person can check at the door, so it's part of the form. A lawyer should check these three."
   },
   "warrant signed by a judge": {
     "es": "orden firmada por un juez",
     "id": "warrant dengan tanda tangan hakim",
-    "note": "The signature is what people look for on the paper. A lawyer should check it, also against a deportation order, which an immigration judge signs."
+    "note": "To Be Reviewed by a lawyer. The signature is what people look for on the paper. A lawyer should check it, also against a deportation order, which an immigration judge signs."
   },
   "subpoena": {
     "es": "orden legal (subpoena)",
     "id": "perintah resmi (subpoena)",
-    "note": "In the privacy notice: an official demand to a company for its records. Keep the “can require”. Not “citación”: nobody is called to court here. For “a legal demand”: “una orden legal”, “perintah resmi”."
+    "note": "To Be Reviewed by a lawyer. In the privacy notice: an official demand to a company for its records. Keep the “can require”. Not “citación”: nobody is called to court here. For “a legal demand”: “una orden legal”, “perintah resmi”."
   },
   "legal advice": {
     "es": "consejos legales",
