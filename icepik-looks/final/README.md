@@ -2,7 +2,7 @@
 
 The four looks were turned down on 22 December 2026. Today's style stays, with a floating bar, animated icons, a light mode and calmer map buttons. It is on the branch `floating-bar`, in [nthanvii/icepik#34](https://github.com/nthanvii/icepik/pull/34).
 
-- [Preview](https://icepik-1dxh891be-jawir3.vercel.app)
+- [Preview](https://icepik-9w1exyfii-jawir3.vercel.app)
 - [Text fixes and their approval](../fixes.md)
 - [The checklist with its proof](../progress.md)
 
