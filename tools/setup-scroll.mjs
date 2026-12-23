@@ -10,7 +10,7 @@ async function walk(size, withPlaces) {
   await app.installInitScripts(c).catch(() => {});
   const page = await openMap(c), layer = '.modal-layer[data-kind="setup"]'; await app.STEPS["setup-theme"](page);
   const look = async (name) => {
-    await page.waitForTimeout(250);
+    await page.mouse.move(2, 2); await page.waitForTimeout(700);
     const r = await page.evaluate((q) => { const l = document.querySelector(q); let most = 0; for (const e of [l, ...l.querySelectorAll("*")]) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) most = Math.max(most, e.scrollHeight - e.clientHeight); return { most, title: l.querySelector("[data-setup-heading]")?.textContent }; }, layer);
     if (r.most > 1) bad++; console.log(`${r.most > 1 ? "SCROLLS" : "fits   "} ${size} ${withPlaces ? "3 places" : "        "} ${name.padEnd(18)} ${String(r.most).padStart(5)} px  ${r.title}`);
     if (out) await page.screenshot({ path: `${out}/${size}-${withPlaces ? "p-" : ""}${name}-${theme}.png` });

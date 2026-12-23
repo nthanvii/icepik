@@ -5,6 +5,7 @@ B, A, O, NEW = sys.argv[1:5]
 font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 28)
 b = lambda n, k="phone": f"{B}/{k}/{n}-light.png"
 a = lambda n, k="phone", t="light": f"{A}/{k}/{n}-{t}.png"
+acc = lambda t: f"{NEW}/setup/390x844-p-account-choose-0-{t}.png"
 # number: (top, bottom kept, [(label, picture)…])
 P = {
  "1.1": (0, .42, [("Before", b("name")), ("After", a("p-name"))]),
@@ -12,8 +13,8 @@ P = {
  "4.1": (0, 1, [("Before", b("e-photo-two")), ("First new photo", a("p-photo-tall-1")), ("Second new photo", a("p-photo-tall-2")), ("Looking again", a("p-photo-tall-both"))]),
  "4.4": (.55, 1, [("Before", b("e-counter")), ("After", a("p-counter")), ("After, dark", a("p-counter", t="dark"))]),
  "5.4": (0, .66, [("Delete my account", a("p-delete")), ("Clear: holding", a("p-clear-holding")), ("Letting go early", a("p-clear-early")), ("After 5 seconds", a("p-clear-question")), ("Delete: after 10 seconds", a("p-delete-password"))]),
- "7.1": (0, .4, [("Before", b("setup-account")), ("After", a("p-setup-account"))]),
- "7.2": (0, 1, [("Before", b("setup-account")), ("After", a("p-setup-account")), ("After, dark", a("p-setup-account", t="dark"))]),
+ "7.1": (0, .4, [("Before", b("setup-account")), ("After", acc("light"))]),
+ "7.2": (0, 1, [("Before", b("setup-account")), ("After", acc("light")), ("After, dark", acc("dark"))]),
  "6.3": (.74, .95, [("Before", f"{NEW}/main/key-light.png"), ("After", f"{NEW}/proto/key-light.png"), ("After, dark", f"{NEW}/proto/key-dark.png")]),
 }
 new = lambda n, t="light", p="p-": f"{NEW}/setup/390x844-{p}{n}-{t}.png"

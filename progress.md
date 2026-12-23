@@ -7,7 +7,7 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 Part 2 is running. Approved numbers are finished in the prototype. **Wait for the owner's answer on 6.3, 7.5 and 7.6.** Silence and general praise approve nothing. Then: change what they ask for, merge the latest main into deslop/prototype, run the checks again, delete vercel.json for a preview, and ask separately before anything goes to main.
 
 - 6.2 and 8.1 are taken out. Their screens match the "before" pictures.
-- 7.5 and 7.6 are three commits together (7061cf9, 67d0d76, a181276): the owner wanted fewer pages, grouped by context, and good on desktop too. To take out only one, undo its pages by hand in setup-screen.tsx.
+- 7.5 and 7.6 are four commits together (7061cf9, 67d0d76, a181276, cec8c90): the owner wanted fewer pages, grouped by context, and good on desktop too. To take out only one, undo its pages by hand in setup-screen.tsx.
 - The checks: `tools/all-checks.sh <result file> <built worktree>` runs all of them, each with its own app (`tools/iso.sh`). Main fails some of them too; see "Checks".
 - Not tried: Cloudflare's real check, real phones, VoiceOver, TalkBack, the real database.
 

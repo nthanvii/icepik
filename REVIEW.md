@@ -426,7 +426,7 @@
 ![7.6: before and after](pairs/7.6.webp)
 
 - **Your decision:** open, you asked for it
-- **What changes (layout):** Account: on tablets and desktop you see the choices and, right under them, what can go wrong with the one you picked. On a phone that is the next page. Each warning has a box of its own instead of one yellow block. Places: what is kept where and your places are one page on desktop, two on a phone. Location is one page, with its buttons side by side.
+- **What changes (layout):** Account: on tablets and desktop you see the choices and, right under them, what can go wrong with the one you picked. On a phone that is the next page. The choices are full-width rows like the ones for light or dark and for places, with a small picture, one line of text and the dot. Each warning has a box of its own instead of one yellow block. Places: what is kept where and your places are one page on desktop, two on a phone. Location is one page, with its buttons side by side.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.” “Align items exactly, and give sibling controls the same size.”
 - **Where:** Setup. All warnings stay word for word.
 - **What someone could lose:** One more tap each for Account and Places on a phone.
