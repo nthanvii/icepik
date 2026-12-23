@@ -4,7 +4,7 @@ New session: read [brief.md](brief.md) and this file, then go on with "What come
 
 ## What comes next
 
-Part 2 is running. Approved numbers are finished in the prototype. **Wait for the owner's answer on 6.3, 7.5 and 7.6.** Silence and general praise approve nothing. Then: change what they ask for, merge the latest main into deslop/prototype, run the checks again, delete vercel.json for a preview, and ask separately before anything goes to main.
+Part 2 is finished except for three open numbers. Preview: https://icepik-8nkfae9j8-jawir3.vercel.app (deslop/prototype at 3b5412f, without vercel.json: **put vercel.json back before the next push there**). **Wait for the owner's answer on 6.3, 7.5 and 7.6.** Silence and general praise approve nothing. Then: change what they ask for, merge the latest main into deslop/prototype, run the checks again, delete vercel.json for a preview, and ask separately before anything goes to main.
 
 - 6.2 and 8.1 are taken out. Their screens match the "before" pictures.
 - 7.5 and 7.6 are four commits together (7061cf9, 67d0d76, a181276, cec8c90): the owner wanted fewer pages, grouped by context, and good on desktop too. To take out only one, undo its pages by hand in setup-screen.tsx.
@@ -59,3 +59,18 @@ The words of the first plan; REVIEW.md has what each number is now.
 - vercel.json on deslop/prototype stops Vercel builds; it is deleted in the last push of each part.
 - `after/`: the same screens of the prototype. `pairs/`: the pictures in REVIEW.md, made with `tools/pairs.py before after pairs`. REVIEW.md is written by `tools/review.py`. e- pictures come from `tools/shoot-extra.mjs`. `tools/try-changes.mjs` uses every changed control.
 - Lint, i18n:check and the build pass on the prototype.
+
+## Checks at the end of part 2
+
+Run whole on a181276; the setup's screens again on cec8c90 (the last change to the app).
+
+| Check | Prototype | Main |
+|---|---|---|
+| Build, lint, i18n:check, leftovers, glass-contrast | pass | pass |
+| Setup, recovery, alerts, photo flows | pass (alerts on the second try: in the first its own app answered 404) | pass |
+| fit.mjs en | pass | pass |
+| fit.mjs en-XA | fails, 801 | fails, 764 |
+| a11y 390x844, 844x390, 1280x800 | pass (1280: one text box edge flagged once, not when repeated) | pass |
+| a11y 360x667, 768x1024, 820x1180, 1024x768 | fails, same kinds as main; 1024 also `alerts-refused`, a false alarm | fails |
+| a11y 320x568, 320x200 | fails on `alert`, a false alarm: the line is over the card's red edge until the card is scrolled | fails |
+| Layout comparison with the baseline | fails, old baseline; the rest is from approved numbers and 6.3 | fails |
