@@ -118,6 +118,7 @@ export const STATES = [
   "report-form",
   "report-nearby",
   "report-error",
+  "report-check",
   "settings",
   "settings-places",
   "settings-alerts",
@@ -135,8 +136,9 @@ export const STATES = [
   "rights-details",
   "rights-report",
   "starter",
-  // The setup's Account step on a device with no saved account: before the
-  // recovery states, which save one.
+  // The setup's first step (light or dark), and its Account step on a device
+  // with no saved account: before the recovery states, which save one.
+  "setup-theme",
   "setup-account",
   "setup-create",
   // Account recovery: these save accounts on the stand-in, so they come last.
@@ -615,6 +617,8 @@ const ALERT_STEPS = {
   },
   async "alerts-on"(page) {
     await alertsOn(page);
+    // The switches fade back from being busy.
+    await page.waitForTimeout(400);
   },
   async "alerts-last"(page) {
     await alertsOn(page);
@@ -637,34 +641,37 @@ async function openSetup(page, steps = 0) {
 }
 
 const SETUP_STEPS = {
-  async "setup-account"(page) {
+  async "setup-theme"(page) {
     await openSetup(page);
   },
+  async "setup-account"(page) {
+    await openSetup(page, 1);
+  },
   async "setup-create"(page) {
-    await openSetup(page);
+    await openSetup(page, 1);
     await page.locator(".setup-choice").filter({ hasText: either("Create an account") }).click();
   },
   async "setup-saved"(page) {
-    await openSetup(page);
-  },
-  async "setup-location"(page) {
     await openSetup(page, 1);
   },
-  async "setup-places"(page) {
+  async "setup-location"(page) {
     await openSetup(page, 2);
   },
-  async "setup-alerts"(page) {
+  async "setup-places"(page) {
     await openSetup(page, 3);
   },
-  async "setup-done"(page) {
+  async "setup-alerts"(page) {
     await openSetup(page, 4);
+  },
+  async "setup-done"(page) {
+    await openSetup(page, 5);
   },
   // The map while the setup steps aside: the blue dot, its label and the
   // banner. The pointer rests on the banner, so the setup waits.
   async "setup-preview"(page) {
     await page.context().grantPermissions(["geolocation"], { origin: url });
     await page.context().setGeolocation({ latitude: 39.9526, longitude: -75.1652, accuracy: 20 });
-    await openSetup(page, 1);
+    await openSetup(page, 2);
     await page.click("[data-setup-location]");
     await page.waitForSelector(".pick-banner .primary-button");
     await page.hover(".pick-banner");
@@ -746,6 +753,15 @@ export const STEPS = {
     await startReportAt(page, false, layout);
     await page.click(".report-submit");
     await page.waitForSelector(".modal .form-error");
+  },
+  // Phones only: the safety tip, asked after "Post sighting" is pressed.
+  async "report-check"(page, { layout }) {
+    if (layout !== "phone") return false;
+    await startReportAt(page, false, layout);
+    await page.locator(".modal .choice").first().click();
+    await page.click(".report-submit");
+    await page.waitForSelector(".post-check[open]");
+    await page.waitForTimeout(400);
   },
   async settings(page) {
     await openSettings(page);

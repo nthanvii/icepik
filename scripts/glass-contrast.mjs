@@ -7,30 +7,38 @@
 //                                                 percentage and the highest phone lamp
 //                                                 strength that pass with 0.1 to spare
 //
+// Both modes are checked, each with its own tokens (the dark ones are the
+// first :root block, the light ones in :root[data-theme="light"] replace some
+// of them).
+//
 // The method (per colour channel, sRGB from 0 to 1):
-//   1. Start from the backdrop: pure white (an almost-white map) and, for
-//      the focus ring and the edges of fields, pure black as well.
+//   1. Start from the backdrop: pure white and pure black. The dark map has
+//      white labels and pins, the light map has black ones, and a photo or a
+//      pin can be anything.
 //   2. Lay the glass tint over it: v = a * T + (1 - a) * v. The blur is not
 //      counted, so a missing or late blur can never break contrast.
-//   3. Lay the glow (--glass-glow) over that at its brightest stop, as if
-//      all text sat in the top of the card.
+//   3. Lay the glow (--glass-glow) over that, at each of its stops: text can
+//      sit anywhere on the card.
 //   4. For a hovered or pressed row, lay --glass-hover or --glass-pressed
 //      over the result. For a status icon or an error message, lay its chip.
-//   5. Compute the WCAG contrast ratio of the foreground against the result.
+//   5. Compute the WCAG contrast ratio of the foreground against the result,
+//      and keep the lowest of all those cases. An icon or dot drawn with an
+//      edge of its own (the dark edge round the yellow in light mode) passes
+//      when its fill or its edge does.
 //
 // The lava lamp (consent, Log in, Save account and the account-recovery
 // screens) has its own backdrop:
-//   - the lamp bound: per channel, the highest of --lava-base and the four
-//     blob colours (on phones each blob is first mixed with --lava-base by
-//     --lava-strength-phone);
-//   - the top of the account views' fade: white (an almost-white map)
-//     through the brightness() at the end of --lava-backdrop, under the most
+//   - the lamp bounds: per channel, the highest and the lowest of
+//     --lava-base and the four blob colours (on phones each blob is first
+//     mixed with --lava-base by --lava-strength-phone);
+//   - the top of the account views' fade: white and black (the map) through
+//     the brightness() at the end of the filter behind the lamp, under the most
 //     see-through stop of --lava-fade.
 // --glass-tint-lamp goes over that; the blur is not counted.
 //
-// Every value comes from the :root block of app/globals.css; the script
-// fails if a token it needs is missing. Foregrounds that are not tokens are
-// the colours the rules use today (see the table in each surface below).
+// Every value comes from those two blocks of app/globals.css; the script
+// fails if a token it needs is missing, or if a colour is written in a way
+// it can't read.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,15 +69,12 @@ const NEEDED = [
   "--glass-ink",
   "--glass-tint",
   "--glass-glow",
-  "--glass-blur",
-  "--glass-filter",
   "--glass-line",
   "--glass-shine",
   "--glass-shadow",
   "--glass-hover",
   "--glass-pressed",
   "--overlay-tint",
-  "--overlay-filter",
   "--control-line",
   "--card",
   "--blue-strong",
@@ -86,9 +91,9 @@ const NEEDED = [
 
 // --- Reading the tokens --------------------------------------------------
 
-function rootTokens(source) {
-  const start = source.search(/(^|\n):root\s*\{/);
-  if (start < 0) throw new Error("No :root block in app/globals.css");
+function rootTokens(source, selector) {
+  const start = source.search(selector);
+  if (start < 0) throw new Error(`No ${selector} block in app/globals.css`);
   const open = source.indexOf("{", start);
   let depth = 0;
   let end = open;
@@ -104,7 +109,22 @@ function rootTokens(source) {
   return tokens;
 }
 
-const tokens = rootTokens(css);
+// The filter behind the account views' lamp. It isn't a token: some Safari
+// versions draw no blur that comes from one (globals.css).
+function lavaBackdrop(selector) {
+  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
+  const filter = rule?.match(/[^-]backdrop-filter:\s*([^;]+);/)?.[1];
+  if (!filter) throw new Error(`No blur behind the lamp for "${selector}" in app/globals.css`);
+  return { "--lava-backdrop": filter };
+}
+
+const DARK = { ...rootTokens(css, /(^|\n):root\s*\{/), ...lavaBackdrop("") };
+const MODES = {
+  dark: DARK,
+  light: { ...DARK, ...rootTokens(css, /(^|\n):root\[data-theme="light"\]\s*\{/), ...lavaBackdrop(':where(:root[data-theme="light"]) ') },
+};
+// The mode being checked: check() sets it.
+let tokens = DARK;
 const missing = NEEDED.filter((name) => !(name in tokens));
 if (missing.length) {
   console.error(`Missing from :root in app/globals.css: ${missing.join(", ")}`);
@@ -187,17 +207,14 @@ function parseColor(text, overrides = {}) {
   throw new Error(`Can't read the colour "${text}"`);
 }
 
-// The brightest colour stop of the glow gradient.
-function glowColor(overrides) {
+// Every colour stop of the glow gradient.
+function glowColors(overrides) {
   const gradient = inner(tokens["--glass-glow"], "linear-gradient");
   if (gradient === null) throw new Error("--glass-glow must be a linear-gradient()");
-  const stops = split(gradient, ",")
+  return split(gradient, ",")
     .slice(1)
-    .map((stop) => split(stop, " ")[0])
-    .map((c) => parseColor(c, overrides));
-  return stops.reduce((best, c) => (lum(over(c, WHITE_ON_BLACK)) > lum(over(best, WHITE_ON_BLACK)) ? c : best));
+    .map((stop) => parseColor(split(stop, " ")[0], overrides));
 }
-const WHITE_ON_BLACK = NAMED.black;
 
 // --- Colour maths --------------------------------------------------------
 
@@ -217,6 +234,15 @@ function ratio(fg, bg) {
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
+// The lowest contrast of a foreground (or of the better of a fill and its
+// edge) over a list of possible backgrounds.
+function worstOf(color, fg, grounds) {
+  const colors = [fg].flat().map((c) => color(c));
+  return grounds
+    .map((bg) => ({ value: Math.max(...colors.map((c) => ratio(c, bg))), bg: hex(bg) }))
+    .reduce((low, x) => (x.value < low.value ? x : low));
+}
+
 const hex = (c) =>
   `#${[c.r, c.g, c.b].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")}`;
 
@@ -226,30 +252,31 @@ const TEXT = 4.5;
 const GRAPHIC = 3;
 
 // Foregrounds on the floating cards. [label, colour, rule, chip?]
+// A colour can be a list: the fill, and the edge drawn round it.
 const CHIPS = {
-  verified: "rgb(255 29 37 / 0.16)",
-  unverified: "rgb(255 200 0 / 0.16)",
-  disputed: "rgb(141 144 153 / 0.18)",
-  place: "rgb(79 147 200 / 0.2)",
-  error: "rgb(244 59 59 / 0.15)",
-  warning: "rgb(255 200 0 / 0.1)",
+  verified: "var(--verified-wash)",
+  unverified: "var(--unverified-wash)",
+  disputed: "var(--disputed-wash)",
+  place: "var(--blue-wash)",
+  error: "var(--error-wash)",
+  warning: "var(--warn-wash)",
 };
 
 const ROW_TEXT = [
   ["--text: .row-address", "var(--text)", TEXT],
-  ["#c6c8ce: .row-title", "#c6c8ce", TEXT],
+  ["--note: .row-title", "var(--note)", TEXT],
   ["--muted: .row-meta", "var(--muted)", TEXT],
-  ["#ff6b70: .status-text-verified", "#ff6b70", TEXT],
-  ["--yellow: .status-text-unverified", "var(--yellow)", TEXT],
-  ["#b5b8bf: .status-text-disputed", "#b5b8bf", TEXT],
-  ["--red on chip: verified icon", "var(--red)", GRAPHIC, CHIPS.verified],
-  ["--yellow on chip: unverified icon", "var(--yellow)", GRAPHIC, CHIPS.unverified],
-  ["#b5b8bf on chip: disputed icon", "#b5b8bf", GRAPHIC, CHIPS.disputed],
+  ["--verified-word: .status-text-verified", "var(--verified-word)", TEXT],
+  ["--unverified-word: .status-text-unverified", "var(--unverified-word)", TEXT],
+  ["--disputed-word: .status-text-disputed", "var(--disputed-word)", TEXT],
+  ["--verified-icon on chip: verified icon", "var(--verified-icon)", GRAPHIC, CHIPS.verified],
+  ["--unverified-icon, -edge on chip: unverified icon", ["var(--unverified-icon)", "var(--unverified-edge)"], GRAPHIC, CHIPS.unverified],
+  ["--disputed-icon on chip: disputed icon", "var(--disputed-icon)", GRAPHIC, CHIPS.disputed],
   ["--blue: focus ring", "var(--blue)", GRAPHIC],
 ];
 
 const PLACE_ROW = [
-  ["#8ec3ee on chip: place icon", "#8ec3ee", GRAPHIC, CHIPS.place],
+  ["--blue-ink on chip: place icon", "var(--blue-ink)", GRAPHIC, CHIPS.place],
   ["--muted: .place-link .chevron", "var(--muted)", GRAPHIC],
 ];
 
@@ -258,9 +285,9 @@ const SURFACES = [
     name: "Search block (desktop)",
     states: ["rest"],
     items: [
-      ["--control-line: .search-field edge", "var(--control-line)", GRAPHIC, null, true],
-      ["--blue: .search-field focus edge", "var(--blue)", GRAPHIC, null, true],
-      ["--blue: focus ring", "var(--blue)", GRAPHIC, null, true],
+      ["--control-line: .search-field edge", "var(--control-line)", GRAPHIC],
+      ["--blue: .search-field focus edge", "var(--blue)", GRAPHIC],
+      ["--blue: focus ring", "var(--blue)", GRAPHIC],
     ],
   },
   {
@@ -269,14 +296,14 @@ const SURFACES = [
     items: [
       ["--text: headings, .list-empty-title", "var(--text)", TEXT],
       ["--subtle: .card-head span, .list-empty", "var(--subtle)", TEXT],
-      ["#b4bac7: .rights-card p", "#b4bac7", TEXT],
-      ["#d3d7e6: .area-stats li", "#d3d7e6", TEXT],
+      ["--note: .rights-card p", "var(--note)", TEXT],
+      ["--soft: .area-stats li", "var(--soft)", TEXT],
       ["--link: .link-button", "var(--link)", TEXT],
-      ["#ff6b70: .stat-dot verified", "#ff6b70", GRAPHIC],
-      ["--yellow: .stat-dot unverified", "var(--yellow)", GRAPHIC],
-      ["#b5b8bf: .stat-dot disputed", "#b5b8bf", GRAPHIC],
-      ["#c4d1e5: .list-empty-icon", "#c4d1e5", GRAPHIC],
-      ["--blue: focus ring", "var(--blue)", GRAPHIC, null, true],
+      ["--verified-dot: .stat-dot verified", "var(--verified-dot)", GRAPHIC],
+      ["--unverified-icon, -edge: .stat-dot unverified", ["var(--unverified-icon)", "var(--unverified-edge)"], GRAPHIC],
+      ["--disputed-icon: .stat-dot disputed", "var(--disputed-icon)", GRAPHIC],
+      ["--soft: .list-empty-icon", "var(--soft)", GRAPHIC],
+      ["--blue: focus ring", "var(--blue)", GRAPHIC],
     ],
   },
   {
@@ -289,14 +316,14 @@ const SURFACES = [
     states: ["rest"],
     items: [
       ["--text: h2, .detail-summary, .vote-question", "var(--text)", TEXT],
-      ["#d3d5da: .detail-description, .detail-note", "#d3d5da", TEXT],
-      ["#c6c8ce: .detail-status", "#c6c8ce", TEXT],
+      ["--soft: .detail-description, .detail-note", "var(--soft)", TEXT],
+      ["--note: .detail-status", "var(--note)", TEXT],
       ["--muted: .detail-meta, .detail-hint", "var(--muted)", TEXT],
-      ["#d3d5da: .badge-disputed text", "#d3d5da", TEXT],
-      ["#8d9099: .badge-disputed dashed edge", "#8d9099", GRAPHIC],
-      ["#8ec3ee: .text-button", "#8ec3ee", TEXT],
-      ["#ffb4b4 on chip: .form-error", "#ffb4b4", TEXT, CHIPS.error],
-      ["--blue: focus ring", "var(--blue)", GRAPHIC, null, true],
+      ["--soft: .badge-disputed text", "var(--soft)", TEXT],
+      ["--disputed-edge: .badge-disputed dashed edge", "var(--disputed-edge)", GRAPHIC],
+      ["--blue-ink: .text-button", "var(--blue-ink)", TEXT],
+      ["--error-ink on chip: .form-error", "var(--error-ink)", TEXT, CHIPS.error],
+      ["--blue: focus ring", "var(--blue)", GRAPHIC],
     ],
   },
   {
@@ -305,14 +332,25 @@ const SURFACES = [
     items: ROW_TEXT,
   },
   {
+    name: "Tab bar (upright phones)",
+    states: ["rest"],
+    items: [
+      ["--soft: .rail-item, its icon and name", "var(--soft)", TEXT],
+      ["--text on --tab-on: the current tab's name", "var(--text)", TEXT, "var(--tab-on)"],
+      ["--tab-on-ink on --tab-on: the current tab's icon", "var(--tab-on-ink)", GRAPHIC, "var(--tab-on)"],
+      ["--text: focus ring", "var(--text)", GRAPHIC],
+      ["--text on --tab-on: focus ring", "var(--text)", GRAPHIC, "var(--tab-on)"],
+    ],
+  },
+  {
     name: "Pick banner and place form",
     states: ["rest"],
     items: [
       ["--text: .pick-banner p, label", "var(--text)", TEXT],
-      ["--muted: .place-form-tip", "var(--muted)", TEXT],
-      ["--control-line: .place-form-field input edge", "var(--control-line)", GRAPHIC, null, true],
-      ["--blue: field focus edge", "var(--blue)", GRAPHIC, null, true],
-      ["--blue: focus ring", "var(--blue)", GRAPHIC, null, true],
+      ["--muted: .place-form-tips p", "var(--muted)", TEXT],
+      ["--control-line: .place-form-field input edge", "var(--control-line)", GRAPHIC],
+      ["--blue: field focus edge", "var(--blue)", GRAPHIC],
+      ["--blue: focus ring", "var(--blue)", GRAPHIC],
     ],
   },
   {
@@ -320,8 +358,8 @@ const SURFACES = [
     states: ["rest"],
     items: [
       ["--text: .starter p", "var(--text)", TEXT],
-      ["#ffb4b4 on chip: .form-error", "#ffb4b4", TEXT, CHIPS.error],
-      ["--blue: focus ring", "var(--blue)", GRAPHIC, null, true],
+      ["--error-ink on chip: .form-error", "var(--error-ink)", TEXT, CHIPS.error],
+      ["--blue: focus ring", "var(--blue)", GRAPHIC],
     ],
   },
 ];
@@ -355,33 +393,37 @@ const SOLID = [
 
 // --- The lava lamp ---------------------------------------------------------
 
-// The fill of the words in public/brand/icepik-logo.svg (id="ice").
-const LOGO_WORDS = "#eff1f5";
+// The fill of the words in public/brand/icepik-logo.svg (id="ice") and in
+// icepik-logo-dark-text.svg, which light mode shows (brand-logo.tsx).
+const LOGO_WORDS = { dark: "#eff1f5", light: "#1e1e2e" };
 
 // What sits on the glass over the lamp: the consent card, the account
 // dialog (tablets, desktop) and the account card (phones).
 const LAMP_GLASS_ITEMS = [
   ["--text: headings, labels, .policy strong", "var(--text)", TEXT],
   ["--text: title bar icons (Close)", "var(--text)", GRAPHIC],
-  ["#c6c8ce: .consent-intro, .consent-why", "#c6c8ce", TEXT],
+  ["--note: .consent-intro, .consent-why", "var(--note)", TEXT],
   ["--muted: .form small", "var(--muted)", TEXT],
-  ["#b5b8bf: .modal p", "#b5b8bf", TEXT],
-  ["#ffe08a on chip: .warning-list", "#ffe08a", TEXT, CHIPS.warning],
-  ["#ffb4b4 on chip: .form-error", "#ffb4b4", TEXT, CHIPS.error],
+  ["--quiet: .modal p", "var(--quiet)", TEXT],
+  ["--warn-ink on chip: .warning-list", "var(--warn-ink)", TEXT, CHIPS.warning],
+  ["--error-ink on chip: .form-error", "var(--error-ink)", TEXT, CHIPS.error],
   ["--control-line: text box edge", "var(--control-line)", GRAPHIC],
   ["--blue: focus ring", "var(--blue)", GRAPHIC],
   // Account recovery (account-recovery.tsx, the Log in form).
-  ["#8ec3ee: .text-button (Forgot password?)", "#8ec3ee", TEXT],
+  ["--blue-ink: .text-button (Forgot password?)", "var(--blue-ink)", TEXT],
   ["--muted: .detail-hint (what Copy did)", "var(--muted)", TEXT],
   ["--text on --card: .recovery-key", "var(--text)", TEXT, "var(--card)"],
-  ["#ffffff: .check-row box (not ticked)", "#ffffff", GRAPHIC],
+  ["the browser's grey: .check-row box edge (not ticked)", "#808080", GRAPHIC],
   ["--blue: .check-row box (ticked)", "var(--blue)", GRAPHIC],
 ];
 
-// Per channel, the highest value in a list of opaque colours.
-function highest(list) {
-  const ch = (c) => Math.max(...list.map((x) => x[c]));
-  return { r: ch("r"), g: ch("g"), b: ch("b"), a: 1 };
+// Per channel, the highest and the lowest value in a list of opaque colours.
+function bounds(list) {
+  const each = (pick) => {
+    const ch = (c) => pick(...list.map((x) => x[c]));
+    return { r: ch("r"), g: ch("g"), b: ch("b"), a: 1 };
+  };
+  return [each(Math.max), each(Math.min)];
 }
 
 function lampBackdrops(color) {
@@ -389,27 +431,27 @@ function lampBackdrops(color) {
   const blobs = ["--lava-1", "--lava-2", "--lava-3", "--lava-4"].map((n) => color(`var(${n})`));
   const strength = parseFloat(color.raw("--lava-strength-phone"));
   if (!(strength >= 0 && strength <= 1)) throw new Error("--lava-strength-phone must be 0 to 1");
-  const full = highest([base, ...blobs]);
-  const phone = highest([base, ...blobs.map((b) => over({ ...b, a: b.a * strength }, base))]);
+  const full = bounds([base, ...blobs]);
+  const phone = bounds([base, ...blobs.map((b) => over({ ...b, a: b.a * strength }, base))]);
 
   // brightness() must be the last function: then nothing after it can
   // lighten the map again.
   const filters = split(color.raw("--lava-backdrop"), " ");
   const last = inner(filters.at(-1), "brightness");
-  if (last === null) throw new Error("--lava-backdrop must end with brightness()");
+  if (last === null) throw new Error("The filter behind the lamp must end with brightness()");
   const k = Math.min(1, last.endsWith("%") ? parseFloat(last) / 100 : parseFloat(last));
-  const map = { r: k, g: k, b: k, a: 1 };
+  const maps = [{ r: k, g: k, b: k, a: 1 }, NAMED.black];
   const fade = inner(color.raw("--lava-fade"), "linear-gradient");
   if (fade === null) throw new Error("--lava-fade must be a linear-gradient()");
   const stops = split(fade, ",")
     .slice(1)
     .map((stop) => color(split(stop, " ")[0]));
   const clearest = stops.reduce((m, c) => (c.a < m.a ? c : m));
-  const fadeTop = over(clearest, map);
+  const fadeTop = maps.map((map) => over(clearest, map));
   return { full, phone, fadeTop };
 }
 
-function lampRows(color) {
+function lampRows(color, mode) {
   const tint = color("var(--glass-tint-lamp)");
   const { full, phone, fadeTop } = lampBackdrops(color);
   const rows = [];
@@ -417,16 +459,15 @@ function lampRows(color) {
     { name: "Consent card (lamp)", backdrops: { lamp: full } },
     {
       name: "Account dialog (tablet, desktop)",
-      backdrops: { "lamp or fade top": highest([full, fadeTop]) },
+      backdrops: { "lamp or fade top": bounds([...full, ...fadeTop]) },
     },
     { name: "Account card (phone)", backdrops: { "phone lamp": phone, "fade top": fadeTop } },
   ];
   for (const surface of surfaces) {
     for (const [state, under] of Object.entries(surface.backdrops)) {
       for (const [label, fg, rule, chip] of LAMP_GLASS_ITEMS) {
-        let bg = over(tint, under);
-        if (chip) bg = over(color(chip), bg);
-        rows.push({ surface: surface.name, state, label, value: ratio(color(fg), bg), rule, bg: hex(bg) });
+        const grounds = under.map((ground) => (chip ? over(color(chip), over(tint, ground)) : over(tint, ground)));
+        rows.push({ surface: surface.name, state, label, rule, ...worstOf(color, fg, grounds) });
       }
     }
   }
@@ -435,20 +476,19 @@ function lampRows(color) {
     rows.push({
       surface: "Logo over the lamp",
       state,
-      label: `${LOGO_WORDS}: the logo's words`,
-      value: ratio(color(LOGO_WORDS), bg),
+      label: `${LOGO_WORDS[mode]}: the logo's words`,
       rule: GRAPHIC,
-      bg: hex(bg),
+      ...worstOf(color, LOGO_WORDS[mode], bg),
     });
   }
   // The pause button: solid --surface, on the lamp.
   const surface = color("var(--surface)");
   for (const [label, fg, rule, bg] of [
-    ["--text: pause and play icon", "var(--text)", GRAPHIC, surface],
-    ["--surface: pause button edge", "var(--surface)", GRAPHIC, full],
+    ["--text: pause and play icon", "var(--text)", GRAPHIC, [surface]],
+    ["--surface, --lamp-button-edge: pause button and its edge", ["var(--surface)", "var(--lamp-button-edge)"], GRAPHIC, full],
     ["--text: pause button focus ring", "var(--text)", GRAPHIC, full],
   ]) {
-    rows.push({ surface: "Pause button", state: "lamp", label, value: ratio(color(fg), bg), rule, bg: hex(bg) });
+    rows.push({ surface: "Pause button", state: "lamp", label, rule, ...worstOf(color, fg, bg) });
   }
   // The switches (Moving background, Alerts): rows on --card, and --surface
   // around them. On, the track is --blue: --blue-strong was too dark on --card.
@@ -461,8 +501,8 @@ function lampRows(color) {
     for (const [label, fg, bg] of [
       ["--control-line: switch edge (off)", "var(--control-line)", around],
       ["--blue: switch track (on)", "var(--blue)", around],
-      ["#c6c8ce: switch knob (off)", "#c6c8ce", card],
-      ["#ffffff: switch knob (on)", "#ffffff", blue],
+      ["--knob-off: switch knob (off)", "var(--knob-off)", card],
+      ["--knob-on: switch knob (on)", "var(--knob-on)", blue],
       ["--blue: switch focus ring", "var(--blue)", around],
     ]) {
       rows.push({ surface: "Moving background switch", state, label, value: ratio(color(fg), bg), rule: GRAPHIC, bg: hex(bg) });
@@ -482,11 +522,12 @@ const LAMP_SURFACES = [
 
 // --- Running the checks --------------------------------------------------
 
-function check(overrides = {}, print = true) {
+function check(overrides = {}, print = true, mode = "dark") {
+  tokens = MODES[mode];
   const color = (text) => parseColor(text, overrides);
   color.raw = (name) => overrides[name] ?? tokens[name];
   const tint = color("var(--glass-tint)");
-  const glow = glowColor(overrides);
+  const glows = glowColors(overrides);
   const layers = {
     rest: null,
     hover: color("var(--glass-hover)"),
@@ -496,19 +537,14 @@ function check(overrides = {}, print = true) {
 
   for (const surface of SURFACES) {
     for (const state of surface.states) {
-      for (const [label, fg, rule, chip, alsoBlack] of surface.items) {
-        for (const backdrop of alsoBlack ? ["white", "black"] : ["white"]) {
-          let bg = over(glow, over(tint, NAMED[backdrop]));
-          if (layers[state]) bg = over(layers[state], bg);
-          if (chip) bg = over(color(chip), bg);
-          rows.push({
-            surface: surface.name,
-            state: `${state}, ${backdrop}`,
-            label,
-            value: ratio(color(fg), bg),
-            rule,
-            bg: hex(bg),
+      for (const [label, fg, rule, chip] of surface.items) {
+        for (const backdrop of ["white", "black"]) {
+          const grounds = glows.map((glow) => {
+            let bg = over(glow, over(tint, NAMED[backdrop]));
+            if (layers[state]) bg = over(layers[state], bg);
+            return chip ? over(color(chip), bg) : bg;
           });
+          rows.push({ surface: surface.name, state: `${state}, ${backdrop}`, label, rule, ...worstOf(color, fg, grounds) });
         }
       }
     }
@@ -529,13 +565,14 @@ function check(overrides = {}, print = true) {
     }
   }
 
-  rows.push(...lampRows(color));
+  rows.push(...lampRows(color, mode));
 
   const failures = rows.filter((r) => r.value < r.rule);
   if (print) {
+    console.log(`\n=== ${mode} mode ===`);
     console.log(
       `Glass tint ${hex(over(tint, NAMED.white))} over white (${tokens["--glass-tint"]}), ` +
-        `glow at its brightest. The blur is not counted.\n`,
+        `glow counted at every stop. The blur is not counted.\n`,
     );
     let last = "";
     for (const r of rows) {
@@ -569,26 +606,31 @@ function check(overrides = {}, print = true) {
   return { rows, failures, margin: Math.min(...rows.map((r) => r.value - r.rule)) };
 }
 
-const { failures, rows } = check();
+const results = Object.keys(MODES).map((mode) => ({ mode, ...check({}, true, mode) }));
+const rows = results.flatMap((r) => r.rows.map((row) => ({ ...row, mode: r.mode })));
+const failures = results.flatMap((r) => r.failures.map((row) => ({ ...row, mode: r.mode })));
+console.log(`\n${rows.length - failures.length} of ${rows.length} pass, in dark and light mode.`);
 
-if (process.argv.includes("--find-tint")) {
+if (process.argv.includes("--find-tint")) for (const mode of Object.keys(MODES)) {
+  tokens = MODES[mode];
   const mix = tokens["--glass-tint"].match(/^color-mix\(in srgb, (var\(--[\w-]+\)) ([\d.]+)%, transparent\)$/);
   if (!mix) throw new Error("--find-tint expects --glass-tint: color-mix(in srgb, var(...) N%, transparent)");
   let lowest = null;
   for (let pct = 100; pct >= 50; pct--) {
     const overrides = { "--glass-tint": `color-mix(in srgb, ${mix[1]} ${pct}%, transparent)` };
-    if (check(overrides, false).margin >= 0.1) lowest = pct;
+    if (check(overrides, false, mode).margin >= 0.1) lowest = pct;
     else break;
   }
-  console.log(`\nLowest tint that passes everything with 0.1 to spare: ${lowest ?? "none"}%`);
+  console.log(`\n${mode} mode: lowest tint that passes everything with 0.1 to spare: ${lowest ?? "none"}%`);
 }
 
-if (process.argv.includes("--find-lamp")) {
+if (process.argv.includes("--find-lamp")) for (const mode of Object.keys(MODES)) {
+  tokens = MODES[mode];
   const mix = tokens["--glass-tint-lamp"].match(/^color-mix\(in srgb, (var\(--[\w-]+\)) ([\d.]+)%, transparent\)$/);
   if (!mix) throw new Error("--find-lamp expects --glass-tint-lamp: color-mix(in srgb, var(...) N%, transparent)");
   const margin = (overrides) =>
     Math.min(
-      ...check(overrides, false)
+      ...check(overrides, false, mode)
         .rows.filter((r) => LAMP_SURFACES.includes(r.surface))
         .map((r) => r.value - r.rule),
     );
@@ -602,13 +644,13 @@ if (process.argv.includes("--find-lamp")) {
     if (margin({ "--lava-strength-phone": String(s / 100) }) >= 0.1) strongest = s / 100;
     else break;
   }
-  console.log(`\nLowest --glass-tint-lamp that passes with 0.1 to spare: ${lowest ?? "none"}%`);
-  console.log(`Highest --lava-strength-phone that passes with 0.1 to spare: ${strongest ?? "none"}`);
+  console.log(`\n${mode} mode: lowest --glass-tint-lamp that passes with 0.1 to spare: ${lowest ?? "none"}%`);
+  console.log(`${mode} mode: highest --lava-strength-phone that passes with 0.1 to spare: ${strongest ?? "none"}`);
 }
 
 summary(
   ["checks", "passed", "failed"],
   [rows.length, rows.length - failures.length, failures.length],
-  failures.map((r) => `${r.surface}: ${r.label}, ${r.state} on ${r.bg}`),
+  failures.map((r) => `${r.mode}, ${r.surface}: ${r.label}, ${r.state} on ${r.bg}`),
 );
 process.exit(failures.length ? 1 : 0);

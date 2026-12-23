@@ -34,17 +34,6 @@ let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
 type Row = { id: string; label: string; set: boolean };
 
-// When alerts were last turned on here, so the Settings card the person
-// goes back to can ring its bell once (settings-dialog.tsx). Not state:
-// the card is mounted after this screen closes.
-let justTurnedOnAt = 0;
-export function alertsJustTurnedOn() {
-  return Date.now() - justTurnedOnAt < 60_000;
-}
-export function forgetAlertsJustTurnedOn() {
-  justTurnedOnAt = 0;
-}
-
 // The Alerts screen, a sub-view of Settings on / only. Every text is in
 // lib/alerts/strings.ts. Opening it registers the service worker (so the
 // tap that turns alerts on can subscribe at once); leaving it with alerts
@@ -147,7 +136,6 @@ export function AlertsSettings({
       setStatus(result.status);
       setSupport(alertSupport());
       if (result.ok) {
-        justTurnedOnAt = Date.now();
         focusState();
       } else if (captchaEnabled) {
         // A token works once.

@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { readLayout } from "@/lib/layout";
 import { type Sighting } from "@/lib/sightings";
+import { currentTheme, onThemeChange } from "@/lib/theme";
 import type { MyPosition } from "@/lib/use-my-position";
 import {
   DRAFT_PIN_MARKUP,
@@ -81,6 +82,9 @@ export type MapApi = {
   // Back to a saved view at once, without counting as a move.
   restoreView(view: MapView): void;
   center(): Point | null;
+  // Where the head of a point's pin is in the window now, also while the map
+  // moves. null when it's outside the map.
+  pinInWindow(point: Point): { x: number; y: number } | null;
   // Whether the map has moved since it loaded, other than by centerOn: the
   // person dragged or zoomed it, or the app showed them something.
   moved(): boolean;
@@ -97,6 +101,10 @@ type Props = {
   placing: boolean;
   draft: Point | null;
   onPlace: (point: Point) => void;
+  // A tap on the map itself, not on a pin, while no spot is being chosen.
+  onTap?: () => void;
+  // The person starts moving the map (a drag or a pinch), and it has stopped.
+  onRoam?: (moving: boolean) => void;
   searchResult: (Point & { label: string }) | null;
   myPosition: MyPosition | null;
   // A label over the blue dot, which pops when it's set: "This is your
@@ -123,6 +131,8 @@ export function SightingsMap({
   placing,
   draft,
   onPlace,
+  onTap,
+  onRoam,
   searchResult,
   myPosition,
   myPositionLabel = null,
@@ -154,9 +164,9 @@ export function SightingsMap({
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
   const { language } = useT();
   const centred = useRef<unknown>(null);
-  const latest = useRef({ onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn });
+  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn });
   useEffect(() => {
-    latest.current = { onSelect, onSelectGroup, onPlace, placing, onViewChange, visibleArea, openOn };
+    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn };
   });
 
   useImperativeHandle(
@@ -164,6 +174,14 @@ export function SightingsMap({
     () => ({
       showPoint(point, padding) {
         map.current?.panInside([point.lat, point.lng], padding);
+      },
+      pinInWindow(point) {
+        const box = map.current?.getContainer().getBoundingClientRect();
+        if (!map.current || !box?.width) return null;
+        const { x, y } = map.current.latLngToContainerPoint([point.lat, point.lng]);
+        // The head is drawn above the point (map-pins.ts).
+        const head = y - 28;
+        return x >= 0 && head >= 0 && x <= box.width && head <= box.height ? { x: box.left + x, y: box.top + head } : null;
       },
       showPoints(points, padding) {
         const L = leaflet.current;
@@ -294,8 +312,7 @@ export function SightingsMap({
 
   useEffect(() => {
     let cancelled = false;
-    const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
-    let stopFollowingScheme = () => {};
+    let stopFollowingTheme = () => {};
     let stopWatchingSize = () => {};
 
     import("./leaflet").then(({ L, hasWebGL2, loadVectorMap, readableLabels }) => {
@@ -316,7 +333,7 @@ export function SightingsMap({
       instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...(latest.current.visibleArea?.() ?? NO_PADDING), animate: false });
 
       // The raster map: CARTO's Positron style, or its Dark Matter style when
-      // the device is set to dark, with their attribution visible. Both come
+      // the app is dark (lib/theme.ts), with their attribution visible. Both come
       // from the same tile servers with the same key. Tiles load only after
       // the policy is accepted. A pinch can briefly go past the deepest zoom
       // before it springs back: enlarge the deepest tiles then, instead of
@@ -349,7 +366,7 @@ export function SightingsMap({
         let shownDark: boolean | null = null;
         let pending: Leaflet.TileLayer[] = [];
         const showTiles = () => {
-          const dark = darkScheme.matches;
+          const dark = currentTheme() === "dark";
           pending.forEach((layer) => layer.remove());
           pending = [];
           if (dark === shownDark) return;
@@ -370,8 +387,7 @@ export function SightingsMap({
           });
         };
         showTiles();
-        darkScheme.addEventListener("change", showTiles);
-        stopFollowingScheme = () => darkScheme.removeEventListener("change", showTiles);
+        stopFollowingTheme = onThemeChange(showTiles);
       };
 
       // The vector map: MapLibre draws CARTO's Positron or Dark Matter style
@@ -388,14 +404,14 @@ export function SightingsMap({
           if (failed || cancelled) return;
           failed = true;
           vectorMap.current = null;
-          stopFollowingScheme();
+          stopFollowingTheme();
           layer?.remove();
           showRasterMap();
         };
         try {
           const { MaplibreGL } = await loadVectorMap();
           if (cancelled) return;
-          const style = () => (darkScheme.matches ? VECTOR_STYLES.dark : VECTOR_STYLES.light);
+          const style = () => VECTOR_STYLES[currentTheme()];
           const created = new MaplibreGL({
             style: style(),
             // Dark Matter draws names too faint to read: make them readable.
@@ -464,11 +480,9 @@ export function SightingsMap({
             latestOnVectorTiles.current?.(template);
           });
 
-          const followScheme = () => {
+          stopFollowingTheme = onThemeChange(() => {
             glMap.setStyle(style(), { transformStyle: readableLabels });
-          };
-          darkScheme.addEventListener("change", followScheme);
-          stopFollowingScheme = () => darkScheme.removeEventListener("change", followScheme);
+          });
         } catch {
           fallBack();
         }
@@ -580,10 +594,20 @@ export function SightingsMap({
         glidingBack = true;
         instance.setView(lastGood.center, lastGood.zoom, { animate: true });
       });
+      // Only the person's own moves, not the app's (a pin shown, the buttons).
+      let fingers = 0;
+      const countFingers = (event: TouchEvent) => (fingers = event.touches.length);
+      for (const name of ["touchstart", "touchend", "touchcancel"] as const)
+        node.current.addEventListener(name, countFingers, { capture: true, passive: true });
+      instance.on("dragstart", () => latest.current.onRoam?.(true));
+      instance.on("zoomstart", () => {
+        if (fingers > 1) latest.current.onRoam?.(true);
+      });
+      instance.on("moveend", () => latest.current.onRoam?.(false));
       instance.on("click", (event) => {
         if (latest.current.placing) {
           latest.current.onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });
-        }
+        } else latest.current.onTap?.();
       });
 
       leaflet.current = L;
@@ -605,7 +629,7 @@ export function SightingsMap({
 
     return () => {
       cancelled = true;
-      stopFollowingScheme();
+      stopFollowingTheme();
       stopWatchingSize();
       vectorMap.current = null;
       map.current?.remove();

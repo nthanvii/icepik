@@ -27,6 +27,7 @@ import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
+import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { readLayout, useLayout } from "@/lib/layout";
 import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
@@ -207,6 +208,11 @@ const CITY_ZOOM = 13;
 // the blue dot, and how long the map shows it before the setup comes back.
 const LOCATION_PREVIEW_MS = 6000;
 
+// Phones: how long + and − stay after a tap on the map, or after their last use.
+const ZOOM_SHOWN_MS = 5000;
+// Phones: how long the map stands still before "Submit a report" opens up again.
+const ROAM_REST_MS = 500;
+
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
   return readLayout() === "phone";
@@ -217,7 +223,7 @@ type Edge = "top" | "right" | "bottom" | "left";
 // Everything that can float over the map on phones and tablets. globals.css
 // gives each one a --map-edge: the side of the map it takes up there.
 const MAP_COVERS =
-  ".search, .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
+  ".rail, .search, .map-shell > .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
 
 // Phones and tablets: a point is shown in the part of the map that nothing
 // floats over. Pins are drawn above their point, so this leaves room for
@@ -231,7 +237,8 @@ function compactPadding(): Padding {
     const style = getComputedStyle(element);
     const edge = style.getPropertyValue("--map-edge").trim() as Edge;
     if (!(edge in taken) || style.visibility === "hidden") continue;
-    const box = element.getBoundingClientRect();
+    // The card may still be growing out of its pin: what counts is its place.
+    const box = element.matches(CARD) ? cardBox(element) : element.getBoundingClientRect();
     const overMap =
       box.width > 0 &&
       box.height > 0 &&
@@ -847,10 +854,46 @@ export function MapApp() {
     pickPlace(name);
   }
 
+  // Phones: + and − after a tap on the map, and while they're in use.
+  const [zoomShown, setZoomShown] = useState(false);
+  const zoomTimer = useRef<number | undefined>(undefined);
+  function showZoom() {
+    setZoomShown(true);
+    window.clearTimeout(zoomTimer.current);
+    zoomTimer.current = window.setTimeout(() => setZoomShown(false), ZOOM_SHOWN_MS);
+  }
+  useEffect(() => () => window.clearTimeout(zoomTimer.current), []);
+
+  // Phones: "Submit a report" is only its + while the person moves the map.
+  const [roaming, setRoaming] = useState(false);
+  const roamTimer = useRef<number | undefined>(undefined);
+  function roam(moving: boolean) {
+    window.clearTimeout(roamTimer.current);
+    if (moving) setRoaming(true);
+    else roamTimer.current = window.setTimeout(() => setRoaming(false), ROAM_REST_MS);
+  }
+  useEffect(() => () => window.clearTimeout(roamTimer.current), []);
+
+  // Upright phones: a message docked at the bottom of the map (choosing a spot,
+  // the setup's "Show where I am") lifts the map buttons above it.
+  const docked = picking !== null || preview !== null;
+  useEffect(() => {
+    const shell = mainRef.current;
+    const banner = docked ? document.querySelector<HTMLElement>(".pick-banner:not(.place-form)") : null;
+    if (!shell || !banner) return;
+    const observer = new ResizeObserver(() => shell.style.setProperty("--dock", `${banner.offsetHeight + 8}px`));
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      shell.style.removeProperty("--dock");
+    };
+  }, [docked]);
+
   // Close the alert card. If focus was in it, go back to the row or pin that
   // opened it, or else to the map.
   function closeCard(close: () => void) {
-    const card = document.querySelector(".detail-card");
+    const card = document.querySelector<HTMLElement>(CARD);
+    if (card && cardPoint) shrinkToPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
     const wasInCard = Boolean(card?.contains(document.activeElement));
     const opener = cardOpener.current;
     cardOpener.current = null;
@@ -972,9 +1015,10 @@ export function MapApp() {
       const k = event.key.toLowerCase() === "k";
       if (k && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) return onSearchShortcut(event);
       if (event.key !== "Escape" || event.repeat) return;
-      // A photo shown large is closed by the browser itself (its modal
-      // dialog), wherever focus is: only the photo, not the report or card.
-      if (document.querySelector("dialog.photo-viewer[open]")) return;
+      // A photo shown large, or the question before posting, is closed by the
+      // browser itself (its modal dialog), wherever focus is: only that, not
+      // the report or card.
+      if (document.querySelector("dialog[open]")) return;
       onEscape();
     }
 
@@ -1118,6 +1162,23 @@ export function MapApp() {
     if (selectedId && !selected && loadState === "ready") onSelectedGone();
   }, [selectedId, selected, loadState]);
   const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
+
+  // The alert card grows out of its pin, or out of the first of a group's, and
+  // goes back into it (lib/card-motion.ts, closeCard). Not when a report is
+  // picked from a group's card: that one just gives way.
+  const cardPoint: Point | null = selected ?? (group.length > 1 ? group[0] : null);
+  const cardKey = selected ? selected.id : group.length > 1 ? "group" : null;
+  const lastCard = useRef<string | null>(null);
+  const onCardShown = useEffectEvent(() => {
+    const before = lastCard.current;
+    lastCard.current = cardKey;
+    const card = document.querySelector<HTMLElement>(CARD);
+    if (!card || !cardPoint || before === "group") return;
+    growFromPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
+  });
+  useLayoutEffect(() => {
+    onCardShown();
+  }, [cardKey]);
   // Phones start with the list closed, everything else with it open. Desktop
   // leaves an untouched panel to CSS ("auto"); phones and tablets always say
   // which it is, so the tabs know what's showing.
@@ -1251,7 +1312,7 @@ export function MapApp() {
   // is known). Keep its pin in view when it does.
   useEffect(() => {
     if (!selectedId || !compact) return;
-    const card = document.querySelector(".detail-card");
+    const card = document.querySelector(CARD);
     if (!card) return;
     const observer = new ResizeObserver(() => revealSelected());
     observer.observe(card);
@@ -1262,7 +1323,8 @@ export function MapApp() {
   // card has rendered, and again when the window changes size.
   useEffect(() => {
     const measure = () => {
-      const card = document.querySelector(".detail-card")?.getBoundingClientRect();
+      const open = document.querySelector<HTMLElement>(CARD);
+      const card = open ? cardBox(open) : null;
       const controls = document.querySelector(".map-controls")?.getBoundingClientRect();
       setControlsCovered(
         Boolean(
@@ -1360,7 +1422,8 @@ export function MapApp() {
 
     const shell = document.querySelector(".map-shell")?.getBoundingClientRect();
     const panel = document.querySelector(".panel-cards");
-    const detail = document.querySelector(".detail-card")?.getBoundingClientRect();
+    const card = document.querySelector<HTMLElement>(CARD);
+    const detail = card ? cardBox(card) : null;
     if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
 
     // The list's right edge: its cards plus 0.75rem, as before its scroll
@@ -2074,6 +2137,8 @@ export function MapApp() {
           placing={picking !== null || naming !== null}
           draft={draft}
           onPlace={place}
+          onTap={showZoom}
+          onRoam={roam}
           searchResult={searchResult}
           myPosition={me.position}
           myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
@@ -2411,7 +2476,7 @@ export function MapApp() {
               <input
                 value={naming.name}
                 maxLength={PLACE_NAME_MAX}
-                placeholder={t("map.naming.placeholder")}
+                aria-describedby="place-form-example place-form-tip"
                 autoComplete="off"
                 enterKeyHint="done"
                 // Never sent to a browser's online spellcheck: the hint
@@ -2424,7 +2489,11 @@ export function MapApp() {
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />
             </label>
-            <p className="place-form-tip">{t("map.naming.tip")}</p>
+            {/* Under the box, not in it: there it can take two lines. */}
+            <div className="place-form-tips">
+              <p id="place-form-example">{t("map.naming.placeholder")}</p>
+              <p id="place-form-tip">{t("map.naming.tip")}</p>
+            </div>
             <div className="form-actions">
               <button type="button" className="secondary-button" onClick={closeNaming}>
                 {t("map.naming.cancel")}
@@ -2513,6 +2582,7 @@ export function MapApp() {
           <button
             type="button"
             className="report-button"
+            data-small={(roaming && !checkingSpot) || undefined}
             onClick={startReport}
             aria-busy={checkingSpot || undefined}
             inert={sheetCovers || starterCovers}
@@ -2520,9 +2590,13 @@ export function MapApp() {
             <PlusIcon />
             {/* Starting at a searched place: the spot near it is being checked
                 (Escape stops it). */}
-            {checkingSpot
-              ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
-              : t("map.report.start")}
+            <span className="report-label">
+              <span>
+                {checkingSpot
+                  ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
+                  : t("map.report.start")}
+              </span>
+            </span>
           </button>
         )}
 
@@ -2531,7 +2605,7 @@ export function MapApp() {
         <div
           className="map-controls"
           data-covered={controlsCovered || undefined}
-          inert={controlsCovered || sheetCovers}
+          inert={controlsCovered || sheetCovers || (starterCovers && layout === "phone")}
         >
           <button
             type="button"
@@ -2543,7 +2617,13 @@ export function MapApp() {
           >
             <LocateIcon />
           </button>
-          <div className="map-control-group">
+          {/* On phones + and − stay out of the way until they're needed: a tap on
+              the map shows them for a while (showZoom, globals.css). A pinch
+              does the same, but not everyone can make one (WCAG 2.5.1). */}
+          <div
+            className="map-control-group"
+            data-shown={zoomShown || picking !== null || undefined}
+            onPointerDown={showZoom}>
             <button
               type="button"
               className="map-control"

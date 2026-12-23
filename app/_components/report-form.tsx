@@ -36,6 +36,7 @@ import {
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
 import { PhotoPicker, type PhotoAccess } from "./photo-picker";
+import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
 
 type Props = {
@@ -96,6 +97,10 @@ export function ReportForm({
   // The suggested label fills the field until the person edits it.
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  // An example of a location, under the box: too long for the box itself on
+  // phones. It comes once the box is found empty, so the form stays short for
+  // everyone else, and then stays, so nothing moves while the person types.
+  const [showExample, setShowExample] = useState(false);
   const [description, setDescription] = useState("");
   // Phones: the details box opens when asked for, so the form fits the
   // screen without scrolling. Larger screens always show it.
@@ -118,11 +123,21 @@ export function ReportForm({
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // Phones: the safety tip is on screen, after "Post sighting" was pressed.
+  // Once answered it isn't asked again for this report.
+  const [checking, setChecking] = useState(false);
+  const checked = useRef(false);
   const stopWaiting = useCallback(() => setWaiting(false), []);
   useEffect(() => {
     if (photoWork || !waiting) return;
-    setWaiting(false);
-    form.current?.requestSubmit();
+    // Not at once: when "Post sighting" is pressed at the very moment a photo
+    // is ready, the browser is still sending the form for that press, and
+    // silently ignores being asked to send it again.
+    const timer = window.setTimeout(() => {
+      setWaiting(false);
+      form.current?.requestSubmit();
+    });
+    return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
   // Only while posting: waiting for a photo, Cancel still closes the form.
   useEffect(() => {
@@ -182,7 +197,9 @@ export function ReportForm({
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { street?: string; block?: number | null } | null) => {
-        if (!cancelled && data?.street) {
+        if (cancelled) return;
+        if (!data?.street) setShowExample(true);
+        else {
           // The label is built here, from a message, so each language orders it its own way.
           const label =
             typeof data.block === "number"
@@ -194,7 +211,9 @@ export function ReportForm({
           setSuggested({ key: `${point.lat},${point.lng}`, label: label.slice(0, LIMITS.label) });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setShowExample(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -289,6 +308,11 @@ export function ReportForm({
       setProblem("counts");
       return setMessage("countsRange");
     }
+    if (phone && !checked.current) {
+      setMessage(null);
+      setProblem(null);
+      return setChecking(true);
+    }
     if (photoWork) {
       setMessage(null);
       setProblem(null);
@@ -336,16 +360,22 @@ export function ReportForm({
 
   return (
     <form ref={form} className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
-      <div className="spot-row">
-        <div className="spot-text">
-          {searched && !searched.moved ? (
-            <div className="spot-searched" title={searched.label}>
-              <SearchIcon />
-              {/* The short name shows; screen readers get the full one. */}
+      <div className="spot">
+        {searched && !searched.moved ? (
+          <div className="spot-searched" title={searched.label}>
+            <SearchIcon />
+            {/* The short name shows; screen readers get the full one. */}
+            <span
+              className="spot-searched-name"
+              // Scrolled, the end of a long name shows instead of the "…".
+              onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft > 0)}
+            >
               <span aria-hidden="true">{t("place.searched", { name: searchedName })}</span>
               <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
-            </div>
-          ) : null}
+            </span>
+          </div>
+        ) : null}
+        <div className="spot-row">
           <p className="spot-line">
             {searched?.moved ? (
               <button
@@ -361,14 +391,19 @@ export function ReportForm({
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
             <span>{t("report.pinPlaced")}</span>
           </p>
+          <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
+            {t("report.movePin")}
+          </button>
         </div>
-        <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
-          {t("report.movePin")}
-        </button>
       </div>
       <p className="visually-hidden" role="status">
         {searched && !searched.moved && pinReturned ? t("report.pinReturned") : ""}
       </p>
+
+      {/* At the top: with the buttons always in view, a report can be posted
+          without scrolling to the end of the form. Phones have no room for it
+          here, so there it comes up when Post is pressed. */}
+      {phone ? null : <p className="form-tip">{t("report.safetyTip")}</p>}
 
       {nearby.length ? (
         <section className="nearby" aria-labelledby={nearbyTitleId}>
@@ -491,10 +526,13 @@ export function ReportForm({
           spellCheck={false}
           enterKeyHint="next"
           maxLength={LIMITS.label}
-          placeholder={t("report.locationPlaceholder")}
-          onChange={(event) => setTypedLabel(event.target.value)}
+          onChange={(event) => {
+            setTypedLabel(event.target.value);
+            if (!event.target.value) setShowExample(true);
+          }}
         />
         <small>{t("report.locationHelp")}</small>
+        {showExample ? <small>{t("report.locationPlaceholder")}</small> : null}
       </label>
 
       {showDetails ? (
@@ -551,28 +589,40 @@ export function ReportForm({
         onAttention={stopWaiting}
       />
 
-      <p className="form-tip">{t("report.safetyTip")}</p>
-
-      {message ? (
-        <p id={errorId} className="form-error" role="alert">
-          {t(errorKey(message))}
-        </p>
-      ) : null}
-
-      <div className="form-actions">
-        <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
-          {t("report.cancel")}
-        </button>
-        <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
-          {sending
-            ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
-            : busy
-              ? t("report.posting")
-              : waiting
-                ? t("report.photoPreparing")
-                : t("report.post")}
-        </button>
+      {/* Always in view. A message about the report shows here too, so it's
+          seen wherever the form is scrolled to. */}
+      <div className="sticky-actions report-actions">
+        {message ? (
+          <p id={errorId} className="form-error" role="alert">
+            {t(errorKey(message))}
+          </p>
+        ) : null}
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
+            {t("report.cancel")}
+          </button>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
+            {sending
+              ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
+              : busy
+                ? t("report.posting")
+                : waiting
+                  ? t("report.photoPreparing")
+                  : t("report.post")}
+          </button>
+        </div>
       </div>
+
+      {checking ? (
+        <PostCheck
+          onBack={() => setChecking(false)}
+          onPost={() => {
+            checked.current = true;
+            setChecking(false);
+            form.current?.requestSubmit();
+          }}
+        />
+      ) : null}
     </form>
   );
 }

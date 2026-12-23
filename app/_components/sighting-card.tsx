@@ -110,6 +110,18 @@ export function SightingCard({
     return () => observer.disconnect();
   }, []);
   const expandable = truncated || expanded;
+  // Phones: a card with more text than fits scrolls it between the heading and
+  // the buttons. Then the keyboard has to reach it too.
+  const body = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const box = body.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => setScrolls(box.scrollHeight > box.clientHeight + 1));
+    observer.observe(box);
+    for (const child of box.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [myVote]);
 
   return (
     <section className="detail-card" aria-labelledby="detail-title">
@@ -149,7 +161,14 @@ export function SightingCard({
         </button>
       </header>
 
-      <div className="detail-body">
+      <div
+        ref={body}
+        className="detail-body"
+        data-scrolls={scrolls || undefined}
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? "region" : undefined}
+        aria-labelledby={scrolls ? "detail-title" : undefined}
+      >
         <p className="detail-summary">{sightingSummary(sighting)}</p>
         {sighting.description ? <p className="detail-description">{sighting.description}</p> : null}
         <SightingPhotos key={sighting.id} sighting={sighting} />
@@ -216,8 +235,6 @@ function VoteControls({
   const [problem, setProblem] = useState<LocationProblem | null>(null);
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
-  // The vote that just went through: its arrow plays a short bounce once.
-  const [landed, setLanded] = useState<VoteType | null>(null);
   const [message, setMessage] = useState<ErrorCode | null>(null);
   // The demo votes from anywhere: no location is asked for or sent.
   const demo = useDemo();
@@ -279,7 +296,6 @@ function VoteControls({
 
   async function vote(choice: VoteType) {
     setVoting(choice);
-    setLanded(null);
     setMessage(null);
     const here = demo ? null : await locate();
     if (
@@ -296,10 +312,7 @@ function VoteControls({
       ),
     );
     setVoting(null);
-    if (result.ok) {
-      setLanded(choice);
-      onVoted(result.data, choice);
-    }
+    if (result.ok) onVoted(result.data, choice);
     else if (GONE.has(result.code)) onGone(sighting.id, result.code);
     else setMessage(result.code);
   }
@@ -314,8 +327,6 @@ function VoteControls({
         <VoteButtons
           myVote={myVote}
           voting={voting}
-          landed={landed}
-          onLanded={() => setLanded(null)}
           onVote={vote}
         />
         <p className="detail-hint">{t("card.demoHint")}</p>
@@ -369,8 +380,6 @@ function VoteControls({
         <VoteButtons
           myVote={myVote}
           voting={voting}
-          landed={landed}
-          onLanded={() => setLanded(null)}
           onVote={vote}
         />
         {myVote ? <p className="detail-hint">{t("card.switchVote")}</p> : null}
@@ -393,14 +402,10 @@ function VoteControls({
 function VoteButtons({
   myVote,
   voting,
-  landed,
-  onLanded,
   onVote,
 }: {
   myVote: VoteType | undefined;
   voting: VoteType | null;
-  landed: VoteType | null;
-  onLanded: () => void;
   onVote: (choice: VoteType) => void;
 }) {
   const { t } = useT();
@@ -412,8 +417,6 @@ function VoteButtons({
         aria-pressed={myVote === "confirm"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("confirm")}
-        data-landed={landed === "confirm" || undefined}
-        onAnimationEnd={landed === "confirm" ? onLanded : undefined}
       >
         <ChevronIcon direction="up" />
         {voting === "confirm" ? t("card.confirming") : t("card.confirm")}
@@ -424,8 +427,6 @@ function VoteButtons({
         aria-pressed={myVote === "dispute"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("dispute")}
-        data-landed={landed === "dispute" || undefined}
-        onAnimationEnd={landed === "dispute" ? onLanded : undefined}
       >
         <ChevronIcon direction="down" />
         {voting === "dispute" ? t("card.disputing") : t("card.dispute")}
