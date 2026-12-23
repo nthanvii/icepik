@@ -37,12 +37,12 @@
   "{category} reported (titles)": {
     "es": "Reportan: {category}",
     "id": "Ada laporan {category}",
-    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. {category} is filled in while the app runs, from alerts.category.* and alerts.fallbackCategory (15 characters each). Name ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “Patrulla de ICE”, “Carro de ICE”, “Checkpoint”, “Redada de ICE”, “Vieron a ICE”. With the distance there's less room: “Laporan {category}, {distance} ({place})”, “{category} a {distance} de {place}”. Read every title with all five."
+    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. {category} is filled in while the app runs, from alerts.category.* and alerts.fallbackCategory (15 characters each). Name ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “ICE patrullando”, “Carro de ICE”, “Checkpoint ICE”, “Redada de ICE”, “Vieron a ICE”. With the distance there's less room: “Laporan {category}, {distance} ({place})”, “{category} a {distance} ({place})”. Read every title with all five."
   },
   "post (verb)": {
     "es": "publicar",
     "id": "posting",
-    "note": "Public, as on Facebook. A “Kirim” button is like a private message."
+    "note": "Public, as on Facebook. “Diposting” is fine, but “Posting” alone on a button reads as “a posting”: see Post sighting."
   },
   "post (noun)": {
     "es": "reporte",
@@ -51,8 +51,8 @@
   },
   "Post sighting": {
     "es": "Publicar",
-    "id": "Posting",
-    "note": "Last button of the form, and in “Before you post”. One word: with a second one it wraps in the dialog on a 360 px phone."
+    "id": "Laporkan",
+    "note": "Last button of the form, and in “Before you post”. It must read as an action, so not “Posting”. “Kirim” is like a private message. One word: with a second one it wraps in the dialog on a 360 px phone."
   },
   "Submit a report": {
     "es": "Vi a ICE",
@@ -72,10 +72,10 @@
   "confirm (sighting vote)": {
     "es": "decir que siguen ahí",
     "id": "bilang masih ada",
-    "note": "In sentences, “confirm or dispute”: “decir si siguen ahí o ya no están”, “bilang masih ada atau tidak”."
+    "note": "In sentences, “confirm or dispute”: “decir si siguen ahí o no”, “bilang masih ada atau tidak”."
   },
   "dispute (sighting vote)": {
-    "es": "decir que ya no están",
+    "es": "decir que no están",
     "id": "bilang tidak ada",
     "note": "A plain no: that isn't so. Not “sanggahan”, which nobody knows, and not “bantah”, which is what parents say when a child talks back."
   },
@@ -85,9 +85,9 @@
     "note": "Answers “¿Siguen ahí?” and “Masih ada ICE?”. “Ya, masih ada” wraps on a 360 px phone and on the desktop card."
   },
   "No, dispute": {
-    "es": "Ya no están",
+    "es": "No, no están",
     "id": "Tidak ada",
-    "note": "The other answer. Waze in Indonesian has the same button."
+    "note": "The other answer. Not “Ya no están”: it says that they were there, and maybe they never were. Waze in Indonesian has the same button."
   },
   "yes (vote count)": {
     "es": "sí",
@@ -102,12 +102,12 @@
   "vote (on a sighting)": {
     "es": "respuesta",
     "id": "jawaban",
-    "note": "Not “voto”, “vote” or “suara”: they sound like elections, which are risky for people who aren't citizens. “Your vote: disputed”: “Su respuesta: ya no están”, “Anda bilang tidak ada”. “Jawaban Anda: tidak ada” reads as “you didn't answer”."
+    "note": "Not “voto”, “vote” or “suara”: they sound like elections, which are risky for people who aren't citizens. “Your vote: disputed”: “Su respuesta: no están”, “Anda bilang tidak ada”. “Jawaban Anda: tidak ada” reads as “you didn't answer”."
   },
   "Verified": {
     "es": "Confirmado",
     "id": "Sudah pasti",
-    "note": "Sure and solid. Status when at least two people confirmed (one in the practice copy). Nobody at ICEPik checks, so no word that sounds official: “Verificado” is the blue check on Facebook."
+    "note": "Sure and solid. Status when at least two people confirmed, and at least twice as many as disputed (one is enough in the practice copy). After a title, Spanish names the report: “{title}: reporte confirmado”. Nobody at ICEPik checks, so no word that sounds official: “Verificado” is the blue check on Facebook."
   },
   "Unverified": {
     "es": "Sin confirmar",
@@ -115,19 +115,19 @@
     "note": "Not sure yet. Status until enough people have answered. “Belum dicek” sounds as if staff will come and check."
   },
   "Disputed (status)": {
-    "es": "En duda",
+    "es": "Hay dudas",
     "id": "Diragukan",
-    "note": "To Be Reviewed: “En duda” and “Diragukan” can sound like “probably fake”. Most Spanish test readers preferred “Hay dudas”. People don't agree. It doesn't say false. Not “Dibantah” (a child talking back, or an official denial), “Belum tentu” (the same as “Belum pasti”) or “No es seguro” (sounds like: this place isn't safe)."
+    "note": "To Be Reviewed (Indonesian): “Diragukan” can sound like “probably fake”. In Spanish counts: “2 con dudas”. People don't agree. It doesn't say false. Not “Dibantah” (a child talking back, or an official denial), “Belum tentu” (the same as “Belum pasti”) or “No es seguro” (sounds like: this place isn't safe)."
   },
   "Patrol": {
     "es": "Patrulla",
     "id": "Patroli",
-    "note": "The line under the buttons explains it: “ICE keliling, jalan atau naik mobil”, “agentes a pie o en carro”."
+    "note": "The line under the buttons explains it: “ICE keliling, jalan atau naik mobil”, “agentes a pie o en carro”. In alerts and titles “ICE patrullando”, because “una patrulla” is a police car to many people."
   },
   "Vehicle": {
     "es": "Carro",
     "id": "Mobil",
-    "note": "Also for the count: “2 carros”, “2 mobil”. Explanation: “mobil ICE, ada logo atau tidak”, “parado, de ICE o sin logo”. “Mobil tanpa logo” alone could be any car."
+    "note": "Also for the count: “2 carros”, “2 mobil”. Explanation: “mobil ICE parkir, ada logo atau tidak”, “de ICE o sin logo, parado ahí”. “Mobil tanpa logo” alone could be any car."
   },
   "Checkpoint": {
     "es": "Checkpoint",
@@ -175,7 +175,7 @@
     "note": "Button on the map."
   },
   "Know Your Rights": {
-    "es": "derechos",
+    "es": "Derechos",
     "id": "Hak Anda",
     "note": "Short, the owner's choice: “Derechos” and “Hak Anda” on the tab and in titles. In a longer sentence “Conozca sus derechos” and “Kenali Hak Anda” are fine too."
   },
@@ -183,6 +183,11 @@
     "es": "Ajustes",
     "id": "Setting",
     "note": "People say “buka setting”. For the phone's own: “los ajustes (Configuración) de su teléfono”, “Setting di HP Anda”."
+  },
+  "General (settings tab)": {
+    "es": "General",
+    "id": "Umum",
+    "note": "Tab in Settings. “Opciones” means the same as “Ajustes”."
   },
   "Terms and privacy": {
     "es": "Términos y privacidad",
@@ -203,6 +208,16 @@
     "es": "ubicación",
     "id": "lokasi",
     "note": "Where a person or a sighting is, as in WhatsApp."
+  },
+  "mile (distance)": {
+    "es": "millas",
+    "id": "mil",
+    "note": "Never “mi”: it means “my” in Spanish and noodles in Indonesian. Only where the number can be 1 and there is no plural key (alerts.distanceOption), Spanish keeps “mi”."
+  },
+  "on the map until (time)": {
+    "es": "Se borra: {time}",
+    "id": "Di peta sampai {time}",
+    "note": "Stands beside “Posted 5 min ago” on the card. Longer Spanish, such as “En el mapa hasta las 10:05 p.m.”, needs a second line on every phone, and a small card can hide what is below."
   },
   "Log in (button)": {
     "es": "Entrar",
@@ -252,7 +267,7 @@
   "Forgot password?": {
     "es": "¿Olvidó su contraseña?",
     "id": "Lupa password?",
-    "note": "Link on the Log in screen. Without the question marks when the privacy notice names it."
+    "note": "Link on the Log in screen. When the privacy notice names it, Spanish keeps the question marks and Indonesian drops them."
   },
   "Reset password": {
     "es": "Cambiar contraseña",
@@ -275,19 +290,24 @@
     "note": "Button. The account is deleted for good. The privacy notice uses the same words."
   },
   "Clear this device": {
-    "es": "Borrar datos de ICEPik aquí",
+    "es": "Borrar datos de ICEPik",
     "id": "Hapus data ICEPik",
-    "note": "To Be Reviewed (Spanish): “aquí” doesn't say what gets erased, and “datos” also means phone data. Button, at most 28 characters. The last question after it has its own button: see Delete my data. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
+    "note": "Button, at most 28 characters. The last question after it has its own button: see Delete my data. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
   },
   "Delete my data": {
     "es": "Borrar mis datos",
     "id": "Hapus data saya",
-    "note": "Red button under “Do you want to delete your data from this device?”. Only ICEPik's data on this device, not the account."
+    "note": "Red button under “Do you want to delete your data from this device?”. Only ICEPik's data on this device, not the account. The question itself names ICEPik, or it sounds like the whole phone."
   },
   "hold the button (deleting)": {
-    "es": "mantener presionado",
+    "es": "presionar sin soltar",
     "id": "tahan",
-    "note": "Deleting only starts after the red button is held for some seconds. “Mantenga presionado el botón 10 segundos”, “Tahan tombolnya 10 detik”. On the button: “No suelte: 5”, “Tahan terus: 5”."
+    "note": "Deleting only starts after the red button is held for some seconds. “Presione 10 segundos sin soltar”, “Tahan tombolnya 10 detik”. On the button: “No suelte: 5”, “Tahan terus: 5”. While it counts by itself: “Parar: 5”, “Stop: 5”. Not “Berhenti: 5”, which sounds as if it stops by itself. Never “menahannya” alone: it sounds like needing the toilet."
+  },
+  "Stop: {seconds} (deleting)": {
+    "es": "Parar: {seconds}",
+    "id": "Stop: {seconds}",
+    "note": "On the red button while it counts down by itself. Pressing it stops the count. If nobody does, the data is deleted."
   },
   "for good": {
     "es": "para siempre",
@@ -312,7 +332,7 @@
   "notification": {
     "es": "notificación",
     "id": "notifikasi",
-    "note": "What the phone calls it. In Indonesian, alert is “notifikasi” too. When a sentence has both, say it once: “Notifikasi ICEPik mati karena diblokir di HP Anda”."
+    "note": "What the phone calls it. In Indonesian, alert is “notifikasi” too. When a sentence has both, say it once: “Notifikasi ICEPik mati karena diblokir”."
   },
   "Turn on alerts": {
     "es": "Prender alertas",
@@ -335,19 +355,19 @@
     "note": "Switch. The privacy notice uses the same words."
   },
   "Also alert near where I last opened ICEPik": {
-    "es": "Avisarme también cerca del último lugar donde abrí ICEPik",
-    "id": "Kabari juga dekat tempat saya terakhir buka ICEPik",
-    "note": "Switch. People will ask who can see that place. The warning that opens before it turns on says so."
+    "es": "Alertas también cerca del último lugar donde abrí ICEPik",
+    "id": "Kabari juga dekat lokasi terakhir saya buka ICEPik",
+    "note": "Switch. People will ask who can see that place. The warning that opens before it turns on says so. “Lokasi”, not “tempat”: on this screen “tempat” is a saved place."
   },
   "Alerts near where you last opened ICEPik": {
     "es": "Alertas cerca del último lugar donde abrió ICEPik",
-    "id": "Notifikasi dekat tempat Anda terakhir buka ICEPik",
+    "id": "Notifikasi dekat lokasi terakhir Anda buka ICEPik",
     "note": "Title of the warning for that switch. The privacy notice uses the same words."
   },
   "Send a test alert": {
     "es": "Probar las alertas",
     "id": "Tes notifikasi",
-    "note": "Button and title. Not “Enviar” or “Kirim”: it can sound as if all the neighbors get it."
+    "note": "Button and title. Not “Enviar” or “Kirim”: it can sound as if all the neighbors get it. Afterwards: “Listo. Revise sus notificaciones.”, “Tes selesai. Cek notifikasi Anda.”"
   },
   "lock screen": {
     "es": "pantalla bloqueada",
@@ -392,7 +412,7 @@
   "warrant (general)": {
     "es": "orden (warrant)",
     "id": "surat perintah (warrant)",
-    "note": "To Be Reviewed by a lawyer. “Orden” and “surat perintah” alone sound like something you must obey. After the first time, Indonesian can say “warrant”. In the privacy notice it comes from a judge. On the rights page, “slide a warrant under the door” can mean either kind, so don't add a judge there."
+    "note": "To Be Reviewed by a lawyer. “Orden” and “surat perintah” alone sound like something you must obey. After the first time, Indonesian can say “warrant”. In the privacy notice it comes from a judge: “una orden de un juez (warrant)”. On the rights page, “slide a warrant under the door” can mean either kind, so don't add a judge there."
   },
   "ICE warrant": {
     "es": "orden de ICE, sin firma de un juez",
@@ -446,7 +466,7 @@
   },
   "Before you post": {
     "es": "Antes de publicar",
-    "id": "Sebelum posting",
+    "id": "Sebelum melapor",
     "note": "Title of the small dialog with the safety tip, on phones. Same word as its button."
   },
   "Go back (before posting)": {
@@ -477,7 +497,7 @@
   "device (phone, tablet or computer)": {
     "es": "teléfono o computadora",
     "id": "perangkat",
-    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Spanish: “dispositivo” is stiff. Short of room: “este teléfono”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
+    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Spanish: “dispositivo” is stiff. Short of room: “este teléfono/PC”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
   },
   "setup (first steps)": {
     "es": "primeros pasos",
