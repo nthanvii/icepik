@@ -7,371 +7,441 @@
   "ICE": {
     "es": "ICE",
     "id": "ICE",
-    "note": "Keep the U.S. agency's acronym. Keep organization names in their original form."
+    "note": "Keep the U.S. agency's acronym, without “el” in Spanish (“agentes de ICE”). Keep organization names in their original form. Never write “reportar a ICE”, “lapor ke ICE” or “laporan ICE”: they can read as reporting to ICE."
   },
   "sighting": {
-    "es": "avistamiento",
-    "id": "temuan",
-    "note": "A reported observation of possible ICE activity on the map. Use avistamientos in Spanish plurals. Review whether temuan reads as a firsthand observation in Indonesian."
+    "es": "reporte",
+    "id": "laporan",
+    "note": "What a person puts on the map when they saw ICE. The same word as report (noun), so one thing has one name. Plural “reportes”. For “a sighting is reported”: “hay un reporte nuevo”, “ada laporan baru”. For “report a sighting”: “publicar un reporte”, “mengirim laporan”. The form's title: “Nuevo reporte”, “Laporan baru”."
   },
   "report (noun)": {
     "es": "reporte",
     "id": "laporan",
-    "note": "The map entry a person submits about a sighting. Use the formal complaint term for an administrative complaint."
+    "note": "The same thing as a sighting. A formal complaint to an agency is another word: see complaint."
   },
   "report (verb)": {
     "es": "reportar",
     "id": "laporkan",
-    "note": "Tell ICEPik what you saw. Use the infinitive in Spanish buttons and melaporkan where Indonesian sentence grammar calls for it."
+    "note": "Tell your neighbors what you saw. Always say what: “reportar lo que vio”, “melaporkan apa yang Anda lihat”. Alone it can sound like turning a person in, so don't use “Reportar” or “Laporkan” alone on a button. Reporting misconduct to an agency is another word: see complaint."
   },
   "post (verb)": {
     "es": "publicar",
-    "id": "terbitkan",
-    "note": "Publish a sighting to the public map. In Indonesian prose, inflect as needed, for example menerbitkan."
+    "id": "kirim",
+    "note": "Put a report on the public map. Indonesian: “mengirim” in sentences and “Laporan terkirim” when it's done. “Terkirim” doesn't say that the report is public, so where the English says that everyone can see it, keep that very clear."
   },
   "post (noun)": {
-    "es": "publicación",
-    "id": "unggahan",
-    "note": "A sighting already posted, as in the card label “your post”. Review whether unggahan sounds like a photo upload in this context."
+    "es": "reporte",
+    "id": "laporan",
+    "note": "A report already on the map, as in “your post”: “su reporte”, “laporan Anda”."
   },
   "pin (map marker)": {
-    "es": "marcador",
-    "id": "penanda",
-    "note": "A marker on the map, including the marker placed while drafting a sighting."
+    "es": "marca",
+    "id": "tanda",
+    "note": "The mark on the map. First mention: “la marca en el mapa”, “tanda di peta”. Don't use “pin”: it can sound like the secret number of a bank card."
   },
   "confirm (sighting vote)": {
-    "es": "confirmar",
-    "id": "konfirmasi",
-    "note": "Indicate that the agents are still there. Conjugate in prose and use the full vote button wording on the card."
+    "es": "decir que siguen ahí",
+    "id": "bilang masih ada",
+    "note": "Answer that the agents are still there. For “confirm or dispute a sighting”: “decir si los agentes del reporte siguen ahí o ya no están”, “bilang apakah petugas di laporan itu masih ada atau sudah pergi”."
   },
   "dispute (sighting vote)": {
-    "es": "indicar que ya no están",
-    "id": "laporkan bahwa mereka sudah pergi",
-    "note": "Indicate that the agents are no longer there. The vote concerns current presence and leaves open whether the original sighting was accurate. Review both phrasings."
+    "es": "decir que ya no están",
+    "id": "bilang sudah pergi",
+    "note": "Answer that the agents are gone. It doesn't mean the report was false. “Your vote: disputed” is “Su voto: ya no están”, “Jawaban Anda: sudah pergi”."
   },
   "Yes, confirm": {
-    "es": "Sí, confirmar",
+    "es": "Sí, siguen ahí",
     "id": "Ya, masih ada",
-    "note": "The affirmative card vote answers whether the agents are still there. Keep the label within 15 characters."
+    "note": "Answers the question above it, “¿Siguen ahí?” or “Masih ada?”. At most 15 characters."
   },
   "No, dispute": {
-    "es": "Ya no están",
+    "es": "No, ya no están",
     "id": "Sudah pergi",
-    "note": "The negative card vote answers whether the agents are still there. Keep the label within 15 characters. Review both for a clear negative response under stress."
+    "note": "The other answer to the same question. At most 15 characters. If the Spanish wraps on a narrow phone, change both the button and this form to “Ya no están”."
   },
   "confirmation (vote count)": {
-    "es": "confirmación",
-    "id": "konfirmasi",
-    "note": "One vote that the agents are still there. Use confirmaciones for the Spanish plural."
+    "es": "dicen que siguen ahí",
+    "id": "bilang masih ada",
+    "note": "People who answered that the agents are still there: “1 dice que siguen ahí”, “3 dicen que siguen ahí”, “3 orang bilang masih ada”. Keep the word for saying: “3 siguen ahí” looks like a count of agents."
   },
   "dispute (vote count)": {
-    "es": "voto de ausencia",
-    "id": "sanggahan",
-    "note": "One vote that the agents are no longer there. Review the Spanish wording beside a count and whether the Indonesian term needs context to convey absence."
+    "es": "dicen que ya no están",
+    "id": "bilang sudah pergi",
+    "note": "People who answered that the agents are gone: “1 dice que ya no están”, “1 orang bilang sudah pergi”."
   },
   "Verified": {
-    "es": "Verificado",
-    "id": "Terverifikasi",
-    "note": "Status of a sighting confirmed by other users. In Spanish, agree with avistamiento and use plural agreement in counts."
+    "es": "Confirmado",
+    "id": "Dikonfirmasi",
+    "note": "Status when at least two other people said that the agents are there (one in the practice copy). Nobody at ICEPik checks reports, so don't use a word that sounds official. Where it's explained: “confirmado por otras personas”, “dikonfirmasi orang lain”."
   },
   "Unverified": {
-    "es": "Sin verificar",
-    "id": "Belum dicek",
-    "note": "Status of a sighting awaiting enough confirmations. Review whether this everyday Indonesian phrase conveys the verification status without sounding like a staff review."
+    "es": "Sin confirmar",
+    "id": "Belum pasti",
+    "note": "Status until enough people have answered. The card can already show “1 dice que siguen ahí” next to it, so never say that nobody has answered. “Belum dicek” sounds as if staff will check it."
   },
-  "Disputed": {
-    "es": "Cuestionado",
-    "id": "Diragukan",
-    "note": "Status after users indicate the agents are gone. Review whether readers infer that the agents may have left without assuming the original sighting was false."
+  "Disputed (status)": {
+    "es": "Quizá se fueron",
+    "id": "Mungkin sudah pergi",
+    "note": "Status when at least two people said that the agents are gone. It must not say that the report was false, or promise that they left. With a number, count reports, not agents: “2 donde quizá se fueron”, “2 laporan: mungkin sudah pergi”. In map.area.stat put the status first: “{status}: <b>{count}</b>”. The vote has other words: see dispute."
   },
   "Patrol": {
-    "es": "Patrulla",
+    "es": "Patrullando",
     "id": "Patroli",
-    "note": "Sighting category for agents walking or driving around."
+    "note": "Agents walking or driving around. Not “Patrulla”, which is a police car in many countries."
   },
   "Vehicle": {
     "es": "Vehículo",
-    "id": "Kendaraan",
-    "note": "Sighting category for ICE or unmarked vehicles waiting. Use the same noun for vehicle counts."
+    "id": "Mobil",
+    "note": "ICE or unmarked vehicles waiting. Use the same word for the count. The hint can name them: “carros o camionetas”, “mobil atau van”."
   },
   "Checkpoint": {
-    "es": "Control",
-    "id": "Pos pemeriksaan",
-    "note": "Agents stopping or checking people. Use Control in labels with a 15-character limit and punto de control in prose. Review whether the short label is clear."
+    "es": "Paran carros",
+    "id": "Razia di jalan",
+    "note": "Agents stopping or checking people. “Retén” isn't the word everywhere, and in Venezuela it can mean a jail. The hint adds that they also stop people on foot. Titles: “Reporte: paran carros”."
   },
   "Raid": {
     "es": "Redada",
     "id": "Penggerebekan",
-    "note": "Sighting category for agents entering a home or workplace."
+    "note": "Agents going into a home or a workplace. In Indonesian keep “razia” for checks on the street."
   },
   "Other (category)": {
     "es": "Otro",
     "id": "Lainnya",
-    "note": "Catch-all sighting category. Use the category label for report.kindNow.misc and its related display labels."
+    "note": "The last kind in the list. “Other sighting” is “Reporte de otro tipo” and “Laporan jenis lain”, because “otro reporte” and “laporan lainnya” mean more reports."
   },
   "Home (tab)": {
     "es": "Inicio",
     "id": "Beranda",
-    "note": "nav.home returns to the map. Keep the one-line phone tab within 10 characters."
+    "note": "The tab that goes back to the map. At most 10 characters. Not the saved place: see Home (place)."
   },
   "Home (place)": {
     "es": "Casa",
     "id": "Rumah",
-    "note": "place.home is a privately saved place. Use this wording where Settings, setup and alerts refer to that place."
+    "note": "The person's own home, saved on their device. Use it wherever Settings, the first steps and alerts name that place."
   },
-  "Home Screen": {
+  "Home Screen (of the phone)": {
     "es": "pantalla de inicio",
     "id": "layar utama",
-    "note": "The phone's Home Screen in the alert installation instructions. Use the platform's localized action label when quoting Add to Home Screen."
+    "note": "The phone's first screen, with the app icons. When a step names the button, copy the words on the phone: “Agregar a Inicio”, “Tambah ke Layar Utama”."
   },
   "Work (place)": {
     "es": "Trabajo",
     "id": "Tempat kerja",
-    "note": "place.work is a privately saved place. Use this wording where Settings, setup and alerts refer to that place."
+    "note": "The person's workplace, saved on their device. Not “Kantor”, which is an office."
   },
-  "Reports": {
+  "Reports (tab)": {
     "es": "Reportes",
     "id": "Laporan",
-    "note": "nav.reports opens nearby sightings. Keep the one-line phone tab within 10 characters and reuse the label for map.tabs.label."
+    "note": "The tab with the reports near you. At most 10 characters. Reports to an agency are something else: see complaint."
   },
   "Search (button and tab)": {
     "es": "Buscar",
     "id": "Cari",
-    "note": "Use this verb on the map search button and search tab. Use búsqueda and pencarian when referring to the search itself."
+    "note": "Button and tab on the map."
   },
   "Know Your Rights": {
     "es": "Derechos",
     "id": "Hak Anda",
-    "note": "Short forms for nav.rights to keep the phone tab on one line. Use Conozca sus derechos and Kenali hak Anda in headings and prose where room allows."
+    "note": "Short name for the tab: about 16 characters fit. In titles and sentences: “Conozca sus derechos”, “Kenali hak Anda”."
   },
   "Settings": {
     "es": "Ajustes",
-    "id": "Setelan",
-    "note": "Name of the app menu and its screens. These short forms fit the phone tab and can be quoted in help and the privacy notice."
+    "id": "Pengaturan",
+    "note": "The app's menu and its screens. “Setelan” also means a suit of clothes. For the phone's own settings, which have different names on different phones: “los ajustes (Configuración) de su teléfono”, “pengaturan (Setelan) HP Anda”. In the iPhone steps, “Pengaturan di ICEPik” keeps the two apart."
   },
   "Terms and privacy": {
     "es": "Términos y privacidad",
     "id": "Ketentuan dan privasi",
-    "note": "Label for the combined terms and privacy notice on the consent and Settings screens."
+    "note": "Name of the page with the rules and the privacy notice."
   },
   "Places (settings tab)": {
     "es": "Lugares",
     "id": "Tempat",
-    "note": "The settings.tabPlaces label for the list where people save their Home, Work and other places."
+    "note": "Tab in Settings with the person's saved places."
   },
   "saved place": {
     "es": "lugar guardado",
     "id": "tempat tersimpan",
-    "note": "A place the person chose to keep on this device. Use lugares guardados for the Spanish plural."
+    "note": "A place the person keeps on their device. In sentences also “un lugar que guardó”, “tempat yang Anda simpan”."
   },
   "location (position)": {
     "es": "ubicación",
     "id": "lokasi",
-    "note": "Where a person or sighting is. This includes access to the device's position in setup, distinct from a named saved place."
+    "note": "Where a person or a report is, as in WhatsApp. A saved place is “lugar” or “tempat”."
   },
-  "Log in": {
+  "Log in (button)": {
     "es": "Iniciar sesión",
     "id": "Masuk",
-    "note": "Button and quoted label for signing in to a saved ICEPik account."
+    "note": "Button. In Spanish sentences: “inicie sesión” or “para iniciar sesión”. Where that's too long, “Entrar a”: “Entrar a una cuenta guardada” (settings.loginTitle), “Entrar a una cuenta que ya tiene” (setup.loginLabel)."
   },
   "Save account": {
     "es": "Guardar cuenta",
     "id": "Simpan akun",
-    "note": "Button and quoted label. Adds credentials to the existing account so it can be used on another device."
+    "note": "Button. It adds a username and password, so the account isn't lost. “Save” alone doesn't tell that, so keep the texts around it very clear."
   },
   "saved account": {
     "es": "cuenta guardada",
     "id": "akun tersimpan",
-    "note": "An account saved with a username and password. Match the wording of Save account."
+    "note": "An account with a username and password. Where the difference matters, say so: “con nombre de usuario y contraseña”, “dengan nama pengguna dan kata sandi”."
   },
   "anonymous account": {
     "es": "cuenta anónima",
-    "id": "akun anonim",
-    "note": "An account on this device without a username or password. Keep the limits on anonymity explicit in the privacy notice."
+    "id": "akun tanpa nama",
+    "note": "An account without a username or password. Never promise more than that: no “totalmente anónima”, no “tidak bisa dilacak”."
   },
   "demo": {
-    "es": "demo",
-    "id": "demo",
-    "note": "The sample map and account used to try the app. Capitalize at the start of a label or sentence."
+    "es": "para practicar",
+    "id": "latihan",
+    "note": "The practice copy of the app: “ICEPik para practicar”, “ICEPik untuk latihan”, also for the heading “ICEPik demo map”. “Demo” means a street protest in Indonesian, and “de prueba” or “uji coba” can sound like a new version with real reports. Where the English says that its reports are samples, keep that very clear."
   },
-  "username": {
+  "username (for logging in)": {
     "es": "nombre de usuario",
     "id": "nama pengguna",
-    "note": "The account name chosen by the reader. Keep it distinct from a real name."
+    "note": "The name for logging in. It isn't the person's real name."
   },
   "password": {
     "es": "contraseña",
     "id": "kata sandi",
-    "note": "The secret used to sign in. Keep it distinct from the recovery key."
+    "note": "The secret word for logging in. Not “clave”, which not every country uses. The first time, Indonesian can add “(password)”."
   },
   "Forgot password?": {
-    "es": "¿Olvidó la contraseña?",
+    "es": "¿Olvidó su contraseña?",
     "id": "Lupa kata sandi?",
-    "note": "Link on Log in, with usted implied in Spanish. Use the same words without question marks when the privacy notice names the button."
+    "note": "Link on the Log in screen. At most 22 characters. Without the question marks when the privacy notice names it."
   },
   "Reset password": {
-    "es": "Restablecer contraseña",
-    "id": "Atur ulang kata sandi",
-    "note": "The button that sets a new password using a recovery key."
+    "es": "Crear contraseña nueva",
+    "id": "Buat kata sandi baru",
+    "note": "Button that sets a new password with the recovery key. At most 22 characters."
   },
   "recovery key": {
-    "es": "clave de recuperación",
-    "id": "kunci pemulihan",
-    "note": "The one-time key ICEPik shows when the account is saved or the key is replaced. Keep the phrase together."
+    "es": "código de recuperación",
+    "id": "kode pemulihan",
+    "note": "Letters and numbers that ICEPik shows on the screen, only once. People expect a “código” or “kode” by text message, so write “muestra” or “menampilkan”, never “envía” or “mengirim”."
   },
   "Make a new recovery key": {
-    "es": "Renovar clave de recuperación",
-    "id": "Buat kunci pemulihan baru",
-    "note": "The existing key stops working when a new key is made. Review whether Renovar conveys replacement within the 30-character budget."
+    "es": "Cambiar código de recuperación",
+    "id": "Buat kode pemulihan baru",
+    "note": "Button. The old one stops working. At most 30 characters."
   },
   "Delete my account": {
     "es": "Eliminar mi cuenta",
     "id": "Hapus akun saya",
-    "note": "Permanent account deletion. Reuse the full label in the policy when it names the button."
+    "note": "Button. The account is deleted for good. The privacy notice uses the same words."
   },
   "Clear this device": {
     "es": "Borrar datos de ICEPik aquí",
     "id": "Hapus data ICEPik di sini",
-    "note": "Clears local ICEPik data, signs out this device and turns off its alerts. Review whether the label clearly scopes deletion to this device."
+    "note": "Button. It deletes only ICEPik's data here, logs out and turns alerts off. Keep “ICEPik” in it, or it can sound as if it erases their photos too. In the line under Privacy (45 characters): “Términos, borrar datos de ICEPik aquí, cuenta”, “Ketentuan, hapus data ICEPik di sini, akun”."
   },
   "security check": {
-    "es": "verificación de seguridad",
-    "id": "pemeriksaan keamanan",
-    "note": "The Cloudflare check used for account and alert actions. Keep the provider's name as written."
+    "es": "no es un robot",
+    "id": "bukan robot",
+    "note": "The Cloudflare check: “la prueba de que no es un robot”, tes “bukan robot”, with the quotation marks. “Cek bahwa Anda bukan robot” reads as an order. “Verificación de seguridad” and “pemeriksaan keamanan” sound like officers checking your papers."
   },
   "alert (noun)": {
     "es": "alerta",
-    "id": "pemberitahuan",
-    "note": "An ICEPik notice about a nearby sighting. Use alertas in Spanish plurals. Review Indonesian wording alongside the system notification term."
+    "id": "notifikasi",
+    "note": "A message on the phone about a new report near one of your places. Not “peringatan”, which is a warning."
   },
   "Alerts": {
     "es": "Alertas",
-    "id": "Pemberitahuan",
-    "note": "Title of the ICEPik feature and the Settings and setup labels. Match the wording for alert in explanatory text."
+    "id": "Notifikasi",
+    "note": "Name of the feature and of its tab. The same word as alert."
   },
   "notification": {
     "es": "notificación",
     "id": "notifikasi",
-    "note": "The phone or browser notification and its permissions. An ICEPik alert may arrive as a notification."
+    "note": "What the phone calls it, in its own settings. When one Indonesian sentence has both: “notifikasi ICEPik” and “izin notifikasi di HP”."
   },
   "Turn on alerts": {
     "es": "Activar alertas",
-    "id": "Aktifkan pemberitahuan",
-    "note": "Button to enable alerts for this device. Use the same wording when the interface tells readers to tap it again."
+    "id": "Nyalakan notifikasi",
+    "note": "Button. Use the same words when a text says to tap it again. In sentences keep the Spanish words together, without “las”: “Antes de activar alertas”, “Si decide activar alertas”."
   },
   "Turn off alerts": {
     "es": "Desactivar alertas",
-    "id": "Nonaktifkan pemberitahuan",
-    "note": "Button to disable alerts for this device."
+    "id": "Matikan notifikasi",
+    "note": "Button. “Nonaktifkan” is easy to misread as “Aktifkan”."
   },
   "Show sightings near me while ICEPik is open": {
-    "es": "Mostrar avistamientos cerca de mí con ICEPik abierto",
-    "id": "Tampilkan temuan di sekitar saya saat ICEPik terbuka",
-    "note": "In-app notice switch. It shows nearby sightings while the app is open, without sending the location."
+    "es": "Mostrar reportes cerca de mí mientras ICEPik está abierto",
+    "id": "Tampilkan laporan di dekat saya saat ICEPik terbuka",
+    "note": "Switch. It works only while the app is open, and the location isn't sent anywhere."
   },
   "Show place and distance in alerts": {
-    "es": "Mostrar lugar y distancia en las alertas",
-    "id": "Tampilkan tempat dan jarak dalam pemberitahuan",
-    "note": "Details switch. Use the same label word for word in the privacy notice."
+    "es": "Mostrar el lugar y la distancia en las alertas",
+    "id": "Tampilkan tempat dan jarak di notifikasi",
+    "note": "Switch. The privacy notice uses the same words."
   },
   "Also alert near where I last opened ICEPik": {
-    "es": "Avisarme también cerca de donde abrí ICEPik por última vez",
-    "id": "Beri tahu juga tentang temuan di sekitar lokasi terakhir saya membuka ICEPik",
-    "note": "Switch for alerts around the last place where the reader opened ICEPik. Keep the first person in this label and review its readability."
+    "es": "Avisarme también cerca del último lugar donde abrí ICEPik",
+    "id": "Beri tahu saya juga jika ada laporan di dekat tempat terakhir saya membuka ICEPik",
+    "note": "Switch. The warning that opens before it turns on says who could learn that place."
   },
   "Alerts near where you last opened ICEPik": {
-    "es": "Alertas cerca de donde abrió ICEPik por última vez",
-    "id": "Pemberitahuan di sekitar lokasi terakhir Anda membuka ICEPik",
-    "note": "Heading of the last-opened alert warning. Use it word for word in the privacy notice."
+    "es": "Alertas cerca del último lugar donde abrió ICEPik",
+    "id": "Notifikasi di dekat tempat terakhir Anda membuka ICEPik",
+    "note": "Title of the warning for that switch. The privacy notice uses the same words."
   },
   "Send a test alert": {
-    "es": "Enviar alerta de prueba",
-    "id": "Kirim pemberitahuan uji coba",
-    "note": "Button and heading for a test generated on this device. It is independent of sighting activity."
+    "es": "Probar las alertas",
+    "id": "Tes notifikasi",
+    "note": "Button and title. The test stays on this phone. Don't use “Enviar” or “Kirim”: it can sound as if it goes to all their neighbors."
   },
   "lock screen": {
-    "es": "pantalla de bloqueo",
+    "es": "pantalla bloqueada",
     "id": "layar kunci",
-    "note": "The phone screen where someone can see an alert even while the phone is locked."
+    "note": "The screen of a locked phone, where others can read an alert."
   },
   "push service": {
     "es": "servicio de notificaciones",
-    "id": "layanan notifikasi push",
-    "note": "The phone or browser provider that delivers alerts. Keep its role distinct from the ICEPik server."
+    "id": "layanan pengirim notifikasi",
+    "note": "The company that delivers the alerts to the phone, such as Apple or Google. It isn't ICEPik. “Push company” is the same: “la empresa que entrega las notificaciones”, “perusahaan pengirim notifikasi”."
   },
   "data breach": {
-    "es": "filtración de datos",
-    "id": "kebocoran data",
-    "note": "An example of how someone could get the alert area list. Keep the risk conditional."
+    "es": "robo de datos",
+    "id": "data bocor",
+    "note": "When someone gets data they shouldn't have. “Filtración” also means a leak in a roof."
   },
   "agent (ICE)": {
     "es": "agente",
     "id": "petugas",
-    "note": "An immigration enforcement officer. Add de ICE or ICE when the English specifies ICE."
+    "note": "An ICE officer. First mention: “agentes de ICE”, “petugas ICE”."
   },
   "immigration (general)": {
     "es": "inmigración",
     "id": "imigrasi",
-    "note": "The general subject. Use the specific forms for immigration status and immigration court."
+    "note": "The subject in general."
   },
   "immigration status": {
-    "es": "situación migratoria",
+    "es": "estatus migratorio",
     "id": "status imigrasi",
-    "note": "A person's status. Keep the rights introduction's assurance that people have rights regardless of status."
+    "note": "Whether a person has papers. The rights page says that everyone has rights, whatever their status."
   },
   "immigration court": {
-    "es": "tribunal de inmigración",
+    "es": "corte de inmigración",
     "id": "pengadilan imigrasi",
-    "note": "The U.S. immigration court. Keep it distinct from ICE."
+    "note": "The court with the immigration judge. It isn't ICE."
   },
   "warrant (general)": {
     "es": "orden",
     "id": "surat perintah",
-    "note": "Use the issuer and purpose given in context. In the privacy notice, use orden judicial or surat perintah pengadilan for the court order that can compel disclosure. Review this distinction."
+    "note": "Alone it sounds like something you must obey, so say who made it when the English makes that clear. In the privacy notice it comes from a judge: “una orden de un juez”, “surat perintah hakim”. On the rights page, “slide a warrant under the door” can mean either kind, so don't add a judge there. The first time, Indonesian can add “(warrant)”."
   },
   "ICE warrant": {
-    "es": "orden administrativa de ICE",
-    "id": "surat perintah administratif ICE",
-    "note": "An administrative warrant issued by ICE. Preserve the distinction from a warrant signed by a judge. Review both forms."
+    "es": "orden de ICE",
+    "id": "surat perintah yang dibuat ICE sendiri",
+    "note": "A paper that ICE makes itself, with no judge. The text also names a warrant signed by a judge: keep the two clearly apart, and add nothing. This difference can protect someone at their door, so a lawyer or a trained speaker should check it."
   },
   "warrant signed by a judge": {
-    "es": "orden firmada por un juez",
+    "es": "orden judicial firmada por un juez",
     "id": "surat perintah yang ditandatangani hakim",
-    "note": "The rights resources explicitly name who signed it. Preserve that detail and review both forms."
+    "note": "Keep the judge's signature in it: that's what people look for on the paper. In Spanish “orden” is also the word for a deportation order, which an immigration judge signs, so “judicial” keeps them apart. A lawyer or a trained speaker should check it."
   },
   "subpoena": {
-    "es": "citación judicial",
-    "id": "surat panggilan resmi",
-    "note": "In the privacy notice, the subpoena can require providers to hand over records. Review both forms for that meaning, including records production."
+    "es": "citación legal (subpoena)",
+    "id": "perintah resmi (subpoena)",
+    "note": "In the privacy notice: an official demand to a company for its records. The sentence says that it can require them to hand over logs: keep the “can”. Not “citación judicial”: some come without a judge. For “a legal demand” in the alert warning, Indonesian says “perintah resmi”, not “tuntutan hukum”, which is a lawsuit."
   },
   "legal advice": {
-    "es": "asesoramiento legal",
+    "es": "asesoría legal",
     "id": "nasihat hukum",
-    "note": "Advice about someone's case. Preserve the distinction between general information, legal help and individual advice."
+    "note": "What a lawyer tells you about your own case. Legal help is “ayuda legal”, “bantuan hukum”."
   },
   "lawyer": {
     "es": "abogado",
     "id": "pengacara",
-    "note": "A lawyer. Use the appropriate Spanish gender or plural in context and retain any qualification such as licensed."
+    "note": "Plural “abogados”. Don't call a lawyer “notario”: see notario. Keep words such as licensed."
   },
   "detention": {
     "es": "detención",
-    "id": "penahanan",
-    "note": "Custody in the immigration context. Distinguish the state of being held from a detention center or facility."
+    "id": "tahanan",
+    "note": "Being held by ICE: “en detención”, “di tahanan ICE”, “pusat tahanan”. When agents only stop someone, use “parar” and “menghentikan”."
   },
   "complaint": {
     "es": "queja",
     "id": "pengaduan",
-    "note": "An administrative or civil rights complaint. Filing a complaint is separate from posting a sighting."
+    "note": "A formal complaint to an agency. First mention: “queja formal”. Never “reporte” or “laporan”. For the verb, as in “Report misconduct by ICE staff”: “presentar una queja por…”, “mengadukan…”."
   },
   "civil rights": {
     "es": "derechos civiles",
     "id": "hak sipil",
-    "note": "Rights named in the complaint resources. Keep official organization names as written."
+    "note": "The rights named in the complaint links. Keep organization names as written. Not “hak warga”, which sounds like citizens only."
   },
   "A-number": {
     "es": "número A",
     "id": "nomor A",
-    "note": "The identifier used by U.S. immigration services. Retain the letter A so readers can identify the field."
+    "note": "The number that starts with A on immigration papers. First mention on each screen: “número A (A-Number)”, “nomor A (A-Number)”."
+  },
+  "Submit a report": {
+    "es": "Reportar lo que vio",
+    "id": "Lapor ada ICE",
+    "note": "The big button on the map. At most 20 characters. “Hacer un reporte” and “Buat laporan” sound like going to the police. Never drop “ada”: “Lapor ICE” reads as reporting to ICE."
+  },
+  "Post sighting": {
+    "es": "Publicar reporte",
+    "id": "Kirim laporan",
+    "note": "The button at the end of the report form, and in “Before you post”. At most 20 characters."
+  },
+  "Move pin": {
+    "es": "Mover marca",
+    "id": "Geser tanda",
+    "note": "Button in the report form. At most 12 characters."
+  },
+  "Before you post": {
+    "es": "Antes de publicar",
+    "id": "Sebelum mengirim",
+    "note": "Title of the small dialog with the safety tip, on phones. The photo warning uses the same words."
+  },
+  "Go back (before posting)": {
+    "es": "Todavía no",
+    "id": "Nanti dulu",
+    "note": "Button in that dialog. It closes it, and nothing is sent. The tip is about leaving the place, so “Volver” and “Kembali” could mean going back there. At most 14 characters."
+  },
+  "Light or dark": {
+    "es": "Claro u oscuro",
+    "id": "Terang atau gelap",
+    "note": "Name of the choice, and of the first step. At most 18 characters. In sentences: “si eligió claro u oscuro”."
+  },
+  "Light": {
+    "es": "Claro",
+    "id": "Terang",
+    "note": "ICEPik and the map are always light. The same word as in WhatsApp."
+  },
+  "Dark": {
+    "es": "Oscuro",
+    "id": "Gelap",
+    "note": "ICEPik and the map are always dark."
+  },
+  "Same as this device": {
+    "es": "Como mi teléfono",
+    "id": "Ikut HP saya",
+    "note": "ICEPik is light or dark as the phone or computer is set. The hint under it says it in full: “su teléfono o computadora”, “HP atau komputer Anda”."
+  },
+  "device (phone, tablet or computer)": {
+    "es": "teléfono o computadora",
+    "id": "HP atau komputer",
+    "note": "“Dispositivo” and “perangkat” are stiff. If there's no room, say “aquí” or “di sini”: “Casa guardada aquí”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo” and “perangkat”."
+  },
+  "setup (first steps)": {
+    "es": "primeros pasos",
+    "id": "langkah awal",
+    "note": "The questions after the first start, which Settings can open again. That deletes nothing, so don't use a word such as “reiniciar” or “mulai ulang”."
+  },
+  "moving background": {
+    "es": "fondo en movimiento",
+    "id": "latar belakang bergerak",
+    "note": "The slow blue background, which can be turned off. “Animado” also means cheerful. For on and off (30 characters): “Con fondo en movimiento”, “Sin fondo en movimiento”, “Latar belakang bergerak: nyala”, “Latar belakang bergerak: mati”."
+  },
+  "profile picture": {
+    "es": "imagen de perfil",
+    "id": "gambar profil",
+    "note": "An emoji or a pattern. Not “foto”: nobody should think that they have to show their face."
+  },
+  "notario (fraud)": {
+    "es": "notario",
+    "id": "notario",
+    "note": "Someone in the U.S. who sells immigration help but isn't a lawyer. In much of Latin America a notario is a lawyer, so keep the difference with “abogado” clear. “Notario fraud”: “fraude de notarios”, “penipuan oleh notario”. Not “notaris”, who is a licensed official in Indonesia."
   }
 }
