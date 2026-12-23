@@ -3985,8 +3985,10 @@ input:placeholder-shown {
     grid-template-columns: 1fr 1fr;
   }
 
+  /* min-content: a card grows for a long word (in other languages), which
+     would stick out of it on a narrow phone. */
   .report-form .choice {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(min-content, 1fr);
     align-items: center;
     column-gap: 0.625rem;
     min-height: 3rem;
