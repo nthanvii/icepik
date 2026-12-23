@@ -330,6 +330,15 @@ async function waitForMap(page) {
   });
 }
 
+// Miles or kilometers as another tab would change it (null: as the language).
+async function chooseUnits(page, units) {
+  await page.evaluate((units) => {
+    if (units) localStorage.setItem("icepik.units", units);
+    else localStorage.removeItem("icepik.units");
+    window.dispatchEvent(new StorageEvent("storage", { key: "icepik.units" }));
+  }, units);
+}
+
 async function reload(page) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForMap(page);
@@ -730,6 +739,34 @@ if (wants("enable") || wants("push") || wants("tap")) {
       list.length === 1 && /^Sighting \d+\.\d mi from (Home|Clinic)$/.test(list[0].title) && list[0].body === "Farther than your 1 mi alert distance." && list[0].tag === sid,
       JSON.stringify(list.map((x) => [x.title, x.body])),
     );
+    // Kilometers, as chosen in Settings, General: the worker's texts follow.
+    await chooseUnits(page, "km");
+    await waitFor(async () => (await readCopy(page, ["texts"])).texts?.units === "km", 5000, "the texts in kilometers");
+    sid = id();
+    list = await deliver(message({ id: sid, ...near, cat: "checkpoint", at }));
+    check("Kilometers: a near push says meters, rounded to 100", list.length === 1 && /^Checkpoint \d00 m from Home$/.test(list[0].title), JSON.stringify(list.map((x) => x.title)));
+    sid = id();
+    list = await deliver(message({ id: sid, ...far, cat: "other", at }));
+    check(
+      "Kilometers: a far push says kilometers, and the alert distance too",
+      list.length === 1 && /^Sighting \d+\.\d km from (Home|Clinic)$/.test(list[0].title) && list[0].body === "Farther than your 1.6 km alert distance.",
+      JSON.stringify(list.map((x) => [x.title, x.body])),
+    );
+    await chooseUnits(page, null);
+    await waitFor(async () => (await readCopy(page, ["texts"])).texts?.units === "mi", 5000, "the texts in miles again");
+    // A copy stored before kilometers existed.
+    const textsNow = (await readCopy(page, ["texts"])).texts;
+    const oldTexts = { ...textsNow, detailBodyFar: "Farther than your {limit} mi alert distance." };
+    for (const key of ["units", "distanceMeters", "distanceKilometers"]) delete oldTexts[key];
+    await writeCopyKey(page, "texts", oldTexts);
+    sid = id();
+    list = await deliver(message({ id: sid, ...far, cat: "other", at }));
+    check(
+      "Texts stored before kilometers existed still read right, in miles",
+      list.length === 1 && /^Sighting \d+\.\d mi from (Home|Clinic)$/.test(list[0].title) && list[0].body === "Farther than your 1 mi alert distance.",
+      JSON.stringify(list.map((x) => [x.title, x.body])),
+    );
+    await writeCopyKey(page, "texts", textsNow);
     const savedPlaces = (await readCopy(page, ["places"])).places;
     await writeCopyKey(page, "places", []);
     sid = id();
@@ -1208,6 +1245,12 @@ if (wants("screen")) {
   await page.keyboard.press("Home");
   await waitFor(async () => (await settings(page))?.distanceMiles === 1, 5000, "1 mi to be saved");
   check("...and back to 1 mi", (await read()).text === "1 mile");
+  await chooseUnits(page, "km");
+  await waitFor(async () => (await read()).text.replace(/\s/g, " ") === "1.6 km", 5000, "the slider in kilometers");
+  const stops = await page.locator(".settings .switch-row[aria-hidden] span").allTextContents();
+  check("In kilometers the same three stops read 1.6, 3.2 and 8 km, and the saved distance stays", JSON.stringify(stops.map((s) => s.replace(/\s/g, " "))) === '["1.6 km","3.2 km","8 km"]' && (await settings(page))?.distanceMiles !== 1.6, JSON.stringify(stops));
+  await chooseUnits(page, null);
+  await waitFor(async () => (await read()).text === "1 mile", 5000, "the slider in miles again");
   check("...with the line about farther alerts", (await page.locator(".settings").textContent()).includes("a little farther away"));
 
   const text = await page.locator(".settings").textContent();

@@ -12,11 +12,12 @@ import {
   useAlertSettings,
   type AlertResult,
 } from "@/lib/alerts/client";
-import { alertText } from "@/lib/alerts/strings";
+import { alertText, METERS_PER_MILE } from "@/lib/alerts/strings";
 import type { MessageKey } from "@/lib/i18n/core";
 import { formatList } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { ALERT_DISTANCES_MI } from "@/lib/push-cells";
+import { useUnits } from "@/lib/units";
 import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/device-storage";
 import { Captcha, captchaEnabled } from "./captcha";
 
@@ -77,7 +78,8 @@ export function AlertsSettings({
   const setStatus = (key: MessageKey | null) => setSaid({ key, page });
   // In the setup, only on the page where it was done.
   const status = said.page === page ? said.key : null;
-  const { t, tp, tr } = useT();
+  const { t, tr } = useT();
+  const units = useUnits();
   const statusId = useId();
   const needsId = useId();
   const stateHeading = useRef<HTMLHeadingElement>(null);
@@ -273,7 +275,7 @@ export function AlertsSettings({
             <label htmlFor="alert-distance">
               {tr(
                 "alerts.distanceLegendValue",
-                { distance: alertText("distanceOption", { n: settings.distanceMiles }) },
+                { distance: units.short(settings.distanceMiles * METERS_PER_MILE) },
                 { value: (c) => <strong>{c}</strong> },
               )}
             </label>
@@ -284,14 +286,14 @@ export function AlertsSettings({
               max={ALERT_DISTANCES_MI.length - 1}
               step={1}
               value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
-              aria-valuetext={tp("alerts.distanceValueText", settings.distanceMiles)}
+              aria-valuetext={units.within(settings.distanceMiles * METERS_PER_MILE)}
               aria-describedby="alert-distance-note"
               onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
               style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
             />
             <div className="switch-row" style={{ minHeight: 0 }} aria-hidden="true">
               {ALERT_DISTANCES_MI.map((miles) => (
-                <span key={miles}>{alertText("distanceOption", { n: miles })}</span>
+                <span key={miles}>{units.short(miles * METERS_PER_MILE)}</span>
               ))}
             </div>
           </div>

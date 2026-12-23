@@ -18,6 +18,7 @@ export const PSEUDO_LANG = "en-XA" as LangCode;
 LANGUAGES[PSEUDO_LANG] = {
   name: "[Éñglíšh]",
   formatLocale: "en-US",
+  units: "mi",
   enabled: true,
   load: () => import("@/messages/en-XA.json").then((m) => m.default as Messages),
 };

@@ -377,7 +377,7 @@ async function finishEnabling(
       settings: copySettings(settings),
       places: copyPlaces(places),
       needsRenew: false,
-      texts: serviceWorkerTexts(),
+      texts: serviceWorkerTexts(settings.distanceMiles),
     });
     if (!saveAlertSettings({ ...settings, on: true })) throw new Error("storage");
   } catch {
@@ -478,7 +478,7 @@ function syncServer(subscription: PushSubscription | null): Promise<SyncOutcome>
         pending: cells,
         settings: copySettings(settings),
         places: copyPlaces(places),
-        texts: serviceWorkerTexts(),
+        texts: serviceWorkerTexts(settings.distanceMiles),
       }),
     );
     if (cells.length > MAX_ALERT_CELLS) return "failed";
@@ -616,7 +616,7 @@ export async function updateAlertSettings(patch: Partial<Omit<AlertSettings, "on
     await writeCopy({
       settings: copySettings(next),
       places: copyPlaces(places),
-      texts: serviceWorkerTexts(),
+      texts: serviceWorkerTexts(next.distanceMiles),
       // Turning the last-opened option off forgets the spot.
       ...(next.lastLocation ? {} : { last: undefined }),
       ...(sameCells(before, cells) ? {} : { pending: cells }),
@@ -628,14 +628,14 @@ export async function updateAlertSettings(patch: Partial<Omit<AlertSettings, "on
   return { ok: true, status: null };
 }
 
-// After the language changes: the notification texts and the labels of Home
-// and Work, in the new language. Only while alerts are on: a write would
+// After the language, or miles or kilometers, changes: the notification texts
+// and the labels of Home and Work, as they are now. Only while alerts are on: a write would
 // create the copy otherwise.
 export async function writeAlertTexts() {
   const settings = readAlertSettings();
   if (!settings.on) return;
   await quietly(() =>
-    writeCopy({ texts: serviceWorkerTexts(), places: copyPlaces(watchedPlaces(settings)) }),
+    writeCopy({ texts: serviceWorkerTexts(settings.distanceMiles), places: copyPlaces(watchedPlaces(settings)) }),
   );
 }
 

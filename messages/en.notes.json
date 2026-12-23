@@ -46,12 +46,12 @@
     "refersTo": []
   },
   "alerts.detailBodyFar": {
-    "note": "Notification body with details on, sighting beyond the alert distance ({limit} is 1, 2 or 5). One line.",
+    "note": "Notification body with details on, sighting beyond the alert distance. One line.",
     "screen": "notification",
     "tier": 1,
     "max": 50,
     "placeholders": {
-      "limit": "the alert distance in miles: 1, 2 or 5"
+      "distance": "the alert distance: 1 mi, 2 mi or 5 mi, or 1.6 km, 3.2 km or 8 km"
     },
     "tags": [],
     "labelOf": null,
@@ -100,7 +100,31 @@
     "refersTo": []
   },
   "alerts.distanceMiles": {
-    "note": "{distance} in detailTitle and inAppNotice: miles with one decimal, at least 0.1. Short.",
+    "note": "{distance} in detailTitle and inAppNotice when the person uses miles: one decimal, at least 0.1. Short.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 10,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceMeters": {
+    "note": "{distance} in detailTitle and inAppNotice when the person uses kilometers: under 1 km, in meters rounded to 100. Short.",
+    "screen": "notification",
+    "tier": 1,
+    "max": 10,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "alerts.distanceKilometers": {
+    "note": "{distance} in detailTitle and inAppNotice when the person uses kilometers: from 1 km, with one decimal. Also the slider's value and its three stop labels: 1.6, 3.2 and 8. Short.",
     "screen": "notification",
     "tier": 1,
     "max": 10,
@@ -327,7 +351,7 @@
     "refersTo": []
   },
   "alerts.distanceOption": {
-    "note": "The slider's visible value and its three stop labels: 1, 2 or 5. Short.",
+    "note": "The slider's visible value and its three stop labels, in miles: 1, 2 or 5. Short.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -1168,7 +1192,9 @@
     "screen": "error",
     "tier": 2,
     "max": null,
-    "placeholders": {},
+    "placeholders": {
+      "limit": "how near someone must be to vote: 0.6 miles or 1 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -1612,6 +1638,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "distance.feet": {
+    "note": "A distance under 1,000 feet, rounded to 50, when the person uses miles. Keep the no-break space.",
+    "screen": "map",
+    "tier": 2,
+    "max": 10,
+    "placeholders": {
+      "n": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "meta.description": {
     "note": "The page's description for search results, link previews and the installed app. One sentence.",
     "screen": "meta",
@@ -1804,7 +1842,8 @@
     "tier": 2,
     "max": null,
     "placeholders": {
-      "distance": "a distance, for example 1.4 km (distance.*)"
+      "distance": "a distance, for example 1.4 km (distance.*)",
+      "limit": "how near someone must be to vote: 0.6 miles or 1 km"
     },
     "tags": [],
     "labelOf": null,
@@ -2979,7 +3018,9 @@
     "screen": "card",
     "tier": 1,
     "max": 80,
-    "placeholders": {},
+    "placeholders": {
+      "limit": "how near someone must be to vote: 0.6 miles or 1 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -4130,11 +4171,13 @@
     "refersTo": []
   },
   "map.places.within": {
-    "note": "Small text at the right of the Your places heading: the sighting counts below are for 1 mile around each place.",
+    "note": "Small text at the right of the Your places heading: the sighting counts below are for that far around each place.",
     "screen": "map",
     "tier": 2,
-    "max": 20,
-    "placeholders": {},
+    "max": 24,
+    "placeholders": {
+      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -5369,7 +5412,9 @@
     "screen": "settings",
     "tier": 1,
     "max": null,
-    "placeholders": {},
+    "placeholders": {
+      "size": "how wide a square is: 1.4 miles or 2.2 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -5755,24 +5800,26 @@
     "refersTo": []
   },
   "settings.placeNearby.one": {
-    "note": "Second line of a saved place's row in Settings: 1 sighting within 1 mile of it.",
+    "note": "Second line of a saved place's row in Settings: 1 sighting within that distance of it.",
     "screen": "settings",
     "tier": 2,
-    "max": 35,
+    "max": 39,
     "placeholders": {
-      "count": "a number, already formatted"
+      "count": "a number, already formatted",
+      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
     },
     "tags": [],
     "labelOf": null,
     "refersTo": []
   },
   "settings.placeNearby.other": {
-    "note": "Second line of a saved place's row in Settings: a number of sightings (0 or more than 1) within 1 mile of it.",
+    "note": "Second line of a saved place's row in Settings: a number of sightings (0 or more than 1) within that distance of it.",
     "screen": "settings",
     "tier": 2,
-    "max": 35,
+    "max": 39,
     "placeholders": {
-      "count": "a number, already formatted"
+      "count": "a number, already formatted",
+      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
     },
     "tags": [],
     "labelOf": null,
@@ -5955,6 +6002,46 @@
     "screen": "settings",
     "tier": 2,
     "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "units.label": {
+    "note": "Name of the choice between miles and kilometers, in Settings, General. Above three choices: Same as my language, Miles, Kilometers.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "units.language": {
+    "note": "One of the three choices for distances: miles or kilometers, whichever goes with ICEPik's language. Which one it is stands under it (units.miles or units.kilometers).",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "units.miles": {
+    "note": "One of the three choices for distances. Also the small line under units.language.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "units.kilometers": {
+    "note": "One of the three choices for distances. Also the small line under units.language.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 20,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6644,7 +6731,7 @@
     "refersTo": []
   },
   "alerts.distanceValueText.one": {
-    "note": "Spoken value of the distance slider at 1 mile (aria-valuetext). Not shown.",
+    "note": "1 mile: the distance in sentences such as map.places.within and card.within1km, and the spoken value of the distance slider.",
     "screen": "alerts",
     "tier": 1,
     "max": 20,
@@ -6656,7 +6743,7 @@
     "refersTo": []
   },
   "alerts.distanceValueText.other": {
-    "note": "Spoken value of the distance slider at 2 or 5 miles (aria-valuetext). Not shown.",
+    "note": "Another number of miles, such as 0.6, 2 or 5: the distance in sentences such as map.places.within and card.within1km, and the spoken value of the distance slider.",
     "screen": "alerts",
     "tier": 1,
     "max": 20,
@@ -7368,11 +7455,13 @@
     "refersTo": []
   },
   "setup.locationRisk2": {
-    "note": "Warning about location, third setup step. Privacy text: keep every fact, including “1 km” and “once”.",
+    "note": "Warning about location, third setup step. Privacy text: keep every fact, including “{limit}” and “once”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
-    "placeholders": {},
+    "placeholders": {
+      "limit": "how near someone must be to vote: 0.6 miles or 1 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -7504,7 +7593,9 @@
     "screen": "setup",
     "tier": 2,
     "max": 160,
-    "placeholders": {},
+    "placeholders": {
+      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -7514,7 +7605,9 @@
     "screen": "setup",
     "tier": 2,
     "max": 110,
-    "placeholders": {},
+    "placeholders": {
+      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -7530,11 +7623,13 @@
     "refersTo": []
   },
   "setup.placesNote": {
-    "note": "Note box on the fourth setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
+    "note": "Note box on the fourth setup step, in the real app. Privacy text: keep every fact, including “{size}”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
-    "placeholders": {},
+    "placeholders": {
+      "size": "how wide a square is: 1.4 miles or 2.2 km"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
