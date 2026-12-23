@@ -47,7 +47,7 @@
   "post (noun)": {
     "es": "reporte",
     "id": "laporan",
-    "note": "“Your post” in a list: “su reporte”, “laporan Anda”. “Sus reportes” means your reports, so for “its reports” say “los reportes”."
+    "note": "“Your post” at the end of a row: “Su reporte”, “Laporan Anda”. “Sus reportes” means your reports, so for “its reports” say “los reportes”."
   },
   "Post sighting": {
     "es": "Publicar",
@@ -92,7 +92,7 @@
   "confirmation (vote count)": {
     "es": "dicen que sí",
     "id": "bilang ada",
-    "note": "“3 dicen que sí · 1 dice que no”, “3 bilang ada · 1 bilang tidak”. Keep the word for saying: “3 masih ada” looks like a count of agents."
+    "note": "“3 dicen que sí”, “3 bilang ada”, with “1 dice que no”, “1 bilang tidak” beside it. Keep the word for saying: “3 masih ada” looks like a count of agents."
   },
   "dispute (vote count)": {
     "es": "dicen que no",
@@ -169,10 +169,10 @@
     "id": "Laporan",
     "note": "The tab with what people saw near you."
   },
-  "Search (button and tab)": {
+  "Search (button)": {
     "es": "Buscar",
     "id": "Cari",
-    "note": "Button and tab on the map."
+    "note": "Button on the map."
   },
   "Know Your Rights": {
     "es": "sus derechos",
@@ -224,6 +224,16 @@
     "id": "akun tanpa nama",
     "note": "An account without a username or password. Never promise more than that."
   },
+  "Stay anonymous": {
+    "es": "Seguir sin nombre",
+    "id": "Tetap tanpa nama",
+    "note": "Choice in the setup: keep the account without a username or password. “Seguir anónimo” would mean only men."
+  },
+  "Create an account": {
+    "es": "Crear una cuenta",
+    "id": "Buat akun",
+    "note": "Choice in the setup. It adds a username and password to the account this device already has."
+  },
   "demo": {
     "es": "de práctica",
     "id": "latihan",
@@ -267,7 +277,22 @@
   "Clear this device": {
     "es": "Borrar datos de ICEPik aquí",
     "id": "Hapus data ICEPik di HP ini",
-    "note": "To Be Reviewed (Spanish): “aquí” doesn't say what gets erased, and “datos” also means phone data. Button, at most 28 characters. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
+    "note": "To Be Reviewed (Spanish): “aquí” doesn't say what gets erased, and “datos” also means phone data. Button, at most 28 characters. The last question after it has its own button: see Delete my data. Only ICEPik's data here. Keep “ICEPik” in it, or people fear for their photos. Not “Borrar ICEPik de aquí”: it sounds like removing the app."
+  },
+  "Delete my data": {
+    "es": "Borrar mis datos",
+    "id": "Hapus data saya",
+    "note": "Red button under “Do you want to delete your data from this device?”. Only ICEPik's data on this device, not the account."
+  },
+  "hold the button (deleting)": {
+    "es": "mantener presionado",
+    "id": "tahan",
+    "note": "Deleting only starts after the red button is held for some seconds. “Mantenga presionado el botón 10 segundos”, “Tahan tombolnya 10 detik”. On the button: “No suelte: 5”, “Tahan terus: 5”."
+  },
+  "for good": {
+    "es": "para siempre",
+    "id": "selamanya",
+    "note": "It can't be undone or doesn't come back."
   },
   "security check": {
     "es": "No soy un robot",
@@ -333,6 +358,11 @@
     "es": "servicio de notificaciones",
     "id": "perusahaan pengirim notifikasi",
     "note": "The company that delivers the alerts to the phone, such as Apple or Google. “Push company” is the same: “la empresa que entrega las notificaciones”."
+  },
+  "map square (alerts)": {
+    "es": "cuadro del mapa",
+    "id": "kotak di peta",
+    "note": "About 2.2 km wide. ICEPik's server gets only these squares, never the place itself, so don't write “zona” or “area”: they sound vaguer than what is kept."
   },
   "data breach": {
     "es": "robo de datos",
@@ -440,9 +470,9 @@
     "note": "ICEPik and the map are always dark. Fine next to “Terang”."
   },
   "Same as this device": {
-    "es": "Como mi teléfono",
-    "id": "Ikut HP saya",
-    "note": "The hint under it says it in full: “su teléfono o computadora”, “HP atau komputer Anda”."
+    "es": "Como mi teléfono/PC",
+    "id": "Ikut HP/komputer",
+    "note": "To Be Reviewed: there is no line under it any more, so the words have to work on a phone and on a computer. “Automático” and “Otomatis” sound as if it changes by itself at night. Longer words wrap on a 360 px phone."
   },
   "device (phone, tablet or computer)": {
     "es": "teléfono o computadora",
