@@ -7,13 +7,14 @@ import { BellIcon, GearIcon, PersonIcon, PinOutlineIcon, ShieldIcon } from "./ic
 export type SettingsTab = "account" | "places" | "alerts" | "general" | "privacy";
 
 // label and lead are message keys (messages/en.json), turned into text where
-// they are shown. The Alerts section's lead comes from alerts.entryIntro.
+// they are shown. The Alerts section's lead depends on whether alerts
+// are on (settings-dialog.tsx).
 export const SETTINGS_TABS: { id: SettingsTab; label: MessageKey; lead: MessageKey | null }[] = [
-  { id: "account", label: "settings.tabAccount", lead: "settings.leadAccount" },
+  { id: "account", label: "settings.tabAccount", lead: null },
   { id: "places", label: "settings.tabPlaces", lead: "settings.leadPlaces" },
   { id: "alerts", label: "settings.tabAlerts", lead: null },
   { id: "general", label: "settings.tabGeneral", lead: "settings.leadGeneral" },
-  { id: "privacy", label: "settings.tabPrivacy", lead: "settings.leadPrivacy" },
+  { id: "privacy", label: "settings.tabPrivacy", lead: null },
 ];
 
 export const settingsTabs = (demo: boolean) => SETTINGS_TABS.filter((t) => !(demo && t.id === "alerts"));

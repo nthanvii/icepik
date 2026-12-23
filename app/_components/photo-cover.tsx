@@ -325,7 +325,12 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       <p className="visually-hidden">{t("report.coverScreenReader")}</p>
       {/* A dark mat round the photo, with room for the corners at its edge. */}
       <div className="cover-frame">
-        <div ref={stage} className="cover-stage" onClick={onStageClick}>
+        <div
+          ref={stage}
+          className="cover-stage"
+          style={{ "--tall": photo.height / photo.width } as React.CSSProperties}
+          onClick={onStageClick}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
           <img
             src={shown}
@@ -386,12 +391,14 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       <p id={keysId} className="visually-hidden">
         {t("report.coverKeys")}
       </p>
-      {hasPrevious || hasAfter ? (
+      {/* While newly chosen photos are still to come, "Next photo" below is
+          the way on, so here is only the way back. */}
+      {hasPrevious || (hasAfter && !hasNext) ? (
         <PhotoNav
           previousLabel={t("report.photoPrevious")}
           nextLabel={t("report.photoNext")}
           hasPrevious={hasPrevious}
-          hasNext={hasAfter}
+          hasNext={hasAfter && !hasNext}
           onPrevious={() => {
             ending.current = "previous";
             close();
@@ -443,7 +450,9 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
           type="button"
           className="primary-button"
           onClick={() => {
-            ending.current = "done";
+            // After a step back, the photo that follows this one, even if it
+            // was already shown; any not shown yet still come after it.
+            ending.current = hasNext && hasAfter ? "after" : "done";
             close();
           }}
         >

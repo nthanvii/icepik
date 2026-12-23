@@ -9,11 +9,13 @@ import {
   CUSTOM_PLACES_MAX,
   PLACE_NAME_MAX,
   addCustomPlace,
+  closeRightsCard,
   rememberSetupDone,
   shorten,
   savePlace,
   useBackgroundMotion,
   useKeepNotices,
+  useRightsCard,
   useCustomPlaces,
   useLocationAnswer,
   useSavedPlaces,
@@ -58,8 +60,6 @@ import {
   DocumentIcon,
   LocateIcon,
   MinusIcon,
-  PinIcon,
-  PinOutlineIcon,
   PlaceIcon,
   PlusIcon,
   ReportsIcon,
@@ -172,7 +172,6 @@ type ReportSnapshot = {
   selectedId: string | null;
   groupIds: string[] | null;
   panelOpen: boolean | null;
-  reportsTab: "nearby" | "search";
   query: string;
   searchResult: SearchedPlace | null;
   results: SearchResult[];
@@ -363,8 +362,6 @@ export function MapApp() {
   // null until the user toggles it: CSS then shows the panel on desktop and
   // hides it on phones, so neither layout flashes the wrong state on load.
   const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
-  // Phones show the Reports sheet one tab at a time: the list, or the search.
-  const [reportsTab, setReportsTab] = useState<"nearby" | "search">("nearby");
   const layout = useLayout();
   // Phones and tablets: a tab bar or rail with Home in it, and docked panes.
   const compact = layout !== "desktop";
@@ -456,6 +453,7 @@ export function MapApp() {
   // Its close button, Escape in it, or a swipe sideways closes it at once.
   const NOTICE_MS = 20000;
   const keepNotices = useKeepNotices();
+  const rightsCard = useRightsCard();
   const keepNoticesRef = useRef(keepNotices);
   useEffect(() => {
     keepNoticesRef.current = keepNotices;
@@ -656,7 +654,6 @@ export function MapApp() {
     setSelectedId(snapshot.selectedId);
     setGroupIds(snapshot.groupIds);
     setPanelOpen(snapshot.panelOpen);
-    setReportsTab(snapshot.reportsTab);
     setQuery(snapshot.query);
     setSearchResult(snapshot.searchResult);
     setResults(snapshot.results);
@@ -1387,7 +1384,6 @@ export function MapApp() {
   function openReports() {
     if (!compact) return togglePanel();
     setModal(null);
-    setReportsTab("nearby");
     closeResults();
     // On tablets a sighting's card takes the list's place: back to the list.
     if (layout === "tablet") {
@@ -1407,12 +1403,6 @@ export function MapApp() {
       setSelectedId(null);
       setGroupIds(null);
     }
-  }
-
-  // The Search tab of the Reports sheet (phones): ready to type.
-  function showSearchTab() {
-    setReportsTab("search");
-    searchInput.current?.focus();
   }
 
   // Keep the floating panel and the detail card from covering a point the map
@@ -1506,7 +1496,6 @@ export function MapApp() {
       selectedId,
       groupIds,
       panelOpen,
-      reportsTab,
       query,
       searchResult,
       results,
@@ -1807,8 +1796,6 @@ export function MapApp() {
     event.preventDefault();
     const q = query.trim();
     if (!q) return;
-    // In the phone's Reports sheet, results are listed under its Search tab.
-    setReportsTab("search");
 
     // Only the latest search may show its results.
     searchAbort.current?.abort();
@@ -1912,7 +1899,6 @@ export function MapApp() {
         setGroupIds(null);
       }
     }
-    setReportsTab("nearby");
     setQuery(item.display_name);
     setResults([]);
     // The list is going away. Chosen with the keyboard (no clicks counted),
@@ -1990,7 +1976,7 @@ export function MapApp() {
 
   return (
     <BackSteps value={registerBackStep}>
-    <div className="app" data-panel={panelState} data-modal={modal ?? undefined} data-tab={reportsTab}>
+    <div className="app" data-panel={panelState} data-modal={modal ?? undefined}>
       {/* The first Tab stop. Shown only while focused; fixed, so it moves
           nothing. It focuses the main content without changing the URL. */}
       <a
@@ -2271,29 +2257,6 @@ export function MapApp() {
                     : ""}
           </p>
 
-          {/* Phones only: the Reports sheet shows the list or the search. */}
-          <div className="panel-tabs" role="group" aria-label={t("map.tabs.label")}>
-            <button
-              type="button"
-              aria-pressed={reportsTab === "nearby"}
-              onClick={() => {
-                setReportsTab("nearby");
-                closeResults();
-              }}
-            >
-              {t("map.tabs.nearby")}
-            </button>
-            <button type="button" aria-pressed={reportsTab === "search"} onClick={showSearchTab}>
-              {t("map.tabs.search")}
-            </button>
-          </div>
-          <div className="search-pane list-empty">
-            <span className="list-empty-icon">
-              <SearchIcon />
-            </span>
-            <p className="list-empty-title">{t("map.search.paneTitle")}</p>
-          </div>
-
           <div id="panel-cards" className="panel-cards" inert={panelState === "closed"}>
             <section className="card nearby-card" aria-labelledby="nearby-title">
               <header className="card-head">
@@ -2311,9 +2274,6 @@ export function MapApp() {
               <div className="report-list">
                 {listMessage ? (
                   <div className="list-empty">
-                    <span className="list-empty-icon">
-                      <PinOutlineIcon />
-                    </span>
                     <p className="list-empty-title">{listMessage.title}</p>
                     {listMessage.text ? <p>{listMessage.text}</p> : null}
                     {listMessage.retry ? (
@@ -2384,19 +2344,35 @@ export function MapApp() {
               </section>
             ) : null}
 
-            <section className="card rights-card" aria-labelledby="rights-card-title">
-              <span className="rights-card-icon">
-                <ShieldIcon />
-              </span>
-              <div>
-                <h2 id="rights-card-title">{t("map.rights.title")}</h2>
-                <p>{t("map.rights.text")}</p>
-                <button type="button" className="link-button" onClick={() => openModal("rights")}>
-                  {t("map.rights.view")}
-                  <ArrowIcon />
+            {/* Closed for good with its X. The navigation keeps the link. */}
+            {rightsCard ? (
+              <section className="card rights-card" aria-labelledby="rights-card-title">
+                <span className="rights-card-icon">
+                  <ShieldIcon />
+                </span>
+                <div>
+                  <h2 id="rights-card-title">{t("map.rights.title")}</h2>
+                  <p>{t("map.rights.text")}</p>
+                  <button type="button" className="link-button" onClick={() => openModal("rights")}>
+                    {t("map.rights.view")}
+                    <ArrowIcon />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button rights-card-close"
+                  aria-label={t("map.rights.close")}
+                  title={t("map.rights.close")}
+                  onClick={() => {
+                    closeRightsCard();
+                    // The card is gone: focus goes to the link that stays.
+                    document.querySelector<HTMLElement>(".rail-rights")?.focus();
+                  }}
+                >
+                  <CloseIcon />
                 </button>
-              </div>
-            </section>
+              </section>
+            ) : null}
 
             <section className="card" aria-labelledby="area-title">
               <header className="card-head">
@@ -2441,7 +2417,6 @@ export function MapApp() {
         ) : group.length > 1 ? (
           <section className="detail-card" aria-labelledby="group-title">
             <header className="detail-head">
-              <PinIcon />
               <h2 id="group-title">{tp("map.group.title", group.length)}</h2>
               <button
                 type="button"
@@ -2476,9 +2451,11 @@ export function MapApp() {
               <input
                 value={naming.name}
                 maxLength={PLACE_NAME_MAX}
-                aria-describedby="place-form-example place-form-tip"
+                aria-describedby="place-form-tip"
                 autoComplete="off"
                 enterKeyHint="done"
+                // An example only: the label above stays when it goes.
+                placeholder={t("map.naming.placeholder")}
                 // Never sent to a browser's online spellcheck: the hint
                 // promises it's saved on this device only.
                 spellCheck={false}
@@ -2489,9 +2466,7 @@ export function MapApp() {
                 onChange={(event) => setNaming({ ...naming, name: event.target.value })}
               />
             </label>
-            {/* Under the box, not in it: there it can take two lines. */}
             <div className="place-form-tips">
-              <p id="place-form-example">{t("map.naming.placeholder")}</p>
               <p id="place-form-tip">{t("map.naming.tip")}</p>
             </div>
             <div className="form-actions">
@@ -2713,6 +2688,8 @@ export function MapApp() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="setup-title"
+            // The step it opens on, read with the dialog's name.
+            aria-describedby="setup-step-place"
             tabIndex={-1}
           >
             <header className="modal-head">
@@ -2838,7 +2815,7 @@ function SightingRow({
   pressed: boolean;
   onClick: () => void;
 }) {
-  const { tr } = useT();
+  const { t } = useT();
   const status = statusOf(sighting);
   return (
     <button type="button" className="report-row" aria-pressed={pressed} onClick={onClick}>
@@ -2848,15 +2825,10 @@ function SightingRow({
       <span className="row-text">
         <span className="row-address">{sightingTitle(sighting)}</span>
         <span className="row-title">{sightingSummary(sighting)}</span>
-        <span className="row-meta">
-          {tr(
-            mine ? "sighting.rowMine" : "sighting.row",
-            { status: statusLabel(status), age: timeAgo(sighting.created_at, now) },
-            {
-              state: (chunks) => <span className={`status-text-${status}`}>{chunks}</span>,
-              when: (chunks) => <time dateTime={sighting.created_at}>{chunks}</time>,
-            },
-          )}
+        <span className="row-meta facts">
+          <span className={`status-text-${status}`}>{statusLabel(status)}</span>{" "}
+          <time dateTime={sighting.created_at}>{timeAgo(sighting.created_at, now)}</time>
+          {mine ? <> <span>{t("sighting.yourPost")}</span></> : null}
         </span>
       </span>
     </button>

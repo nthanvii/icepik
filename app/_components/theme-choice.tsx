@@ -39,13 +39,12 @@ function MiniMap({ option }: { option: Choice }) {
 
 // Same as this device, light or dark: the setup's first step and Settings,
 // General. The app and the map behind it change as soon as one is tapped.
-export function ThemeChoice({ labelledBy, describedBy }: { labelledBy: string; describedBy?: string }) {
+export function ThemeChoice({ labelledBy }: { labelledBy: string }) {
   const { t } = useT();
   const choice = useThemeChoice();
   const name = useId();
-  const hint = useId();
   return (
-    <div className="theme-choice" role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+    <div className="theme-choice" role="radiogroup" aria-labelledby={labelledBy}>
       {CHOICES.map((option) => (
         <label key={option} className="choice setup-choice theme-option" data-theme-option={option}>
           <input
@@ -54,15 +53,9 @@ export function ThemeChoice({ labelledBy, describedBy }: { labelledBy: string; d
             value={option}
             checked={choice === option}
             onChange={() => rememberThemeChoice(option)}
-            aria-describedby={option === "device" ? hint : undefined}
           />
           <MiniMap option={option} />
           <span className="choice-label">{t(THEME_LABEL[option])}</span>
-          {option === "device" ? (
-            <span id={hint} className="choice-hint">
-              {t("theme.deviceHint")}
-            </span>
-          ) : null}
         </label>
       ))}
     </div>

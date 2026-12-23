@@ -630,14 +630,14 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const heading = (page) => viewer(page).locator("h2").textContent();
     const atPhoto = (page, text) =>
       page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
-    const disabled = (page, english) => viewerButton(page, english).getAttribute("aria-disabled");
+    const has = async (page, english) => (await viewerButton(page, english).count()) === 1;
     await page.locator(".modal .photo-tile").first().click();
     await viewer(page).locator(".cover-stage img").waitFor();
-    check(label("The first photo has Previous greyed out and Next ready"), (await disabled(page, "Previous")) === "true" && (await disabled(page, "Next")) === null);
+    check(label("The first photo has Next and no Previous"), !(await has(page, "Previous")) && (await has(page, "Next")));
     await viewerButton(page, "Next").click();
     check(label("Next shows the next photo of the report"), await atPhoto(page, "Photo 2 of 3"));
     await viewerButton(page, "Next").click();
-    check(label("Next again shows the last photo, with Next greyed out"), (await atPhoto(page, "Photo 3 of 3")) && (await disabled(page, "Next")) === "true");
+    check(label("Next again shows the last photo, with Previous and no Next"), (await atPhoto(page, "Photo 3 of 3")) && (await has(page, "Previous")) && !(await has(page, "Next")));
     await viewer(page).locator(".cover-stage img").waitFor();
     await tapPhoto(page, 0.4, 0.4);
     await viewerButton(page, "Previous").click();
@@ -819,10 +819,14 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.waitForSelector("dialog.photo-viewer[open]");
     await shot(page, `${demo ? "demo-" : ""}photo-viewer`);
     const cardHeading = () => page.locator("dialog.photo-viewer[open] h2").textContent();
-    check(label("The card's photo has Previous greyed out on the first photo"),
-      (await viewerButton(page, "Previous").getAttribute("aria-disabled")) === "true" && (await cardHeading()) === "Photo 1 of 3");
+    check(label("The card's first photo has Next and no Previous"),
+      (await viewerButton(page, "Previous").count()) === 0 && (await viewerButton(page, "Next").count()) === 1 && (await cardHeading()) === "Photo 1 of 3");
     await viewerButton(page, "Next").click();
     check(label("Next shows the card's next photo, in the same view"), (await cardHeading()) === "Photo 2 of 3" && (await viewer(page).count()) === 1);
+    await viewerButton(page, "Next").click();
+    check(label("On the last photo Next is gone, and focus is on Previous"),
+      (await cardHeading()) === "Photo 3 of 3" && (await viewerButton(page, "Next").count()) === 0 && (await page.evaluate(() => document.activeElement?.matches(".photo-nav-button"))));
+    await viewerButton(page, "Previous").click();
     await viewerButton(page, "Previous").click();
     check(label("Previous goes back to the first"), (await cardHeading()) === "Photo 1 of 3");
     await page.keyboard.press("Escape");

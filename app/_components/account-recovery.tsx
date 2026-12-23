@@ -491,7 +491,6 @@ export function MakeRecoveryKey({
             onChange={(event) => setPassword(event.target.value)}
             {...invalid}
           />
-          <small>{t("recovery.makePasswordHint")}</small>
         </label>
         {captcha.widget}
         {message ? (

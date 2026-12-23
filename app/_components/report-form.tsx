@@ -27,6 +27,7 @@ import { useLayout } from "@/lib/layout";
 import {
   BarrierIcon,
   CarIcon,
+  ChevronIcon,
   MoreIcon,
   PersonIcon,
   PlaceIcon,
@@ -38,6 +39,9 @@ import { shortPlaceName } from "./map-pins";
 import { PhotoPicker, type PhotoAccess } from "./photo-picker";
 import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
+
+// The Details counter shows once this many characters or fewer are left.
+const COUNTER_FROM = 40;
 
 type Props = {
   point: Point;
@@ -418,14 +422,14 @@ export function ReportForm({
                   </span>
                   <span className="row-text">
                     <span className="row-address">{sightingTitle(sighting)}</span>
-                    <span className="row-meta">
-                      {t(myPosts.has(sighting.id) ? "sighting.metaMine" : "sighting.meta", {
-                        status: statusLabel(statusOf(sighting)),
-                        age: timeAgo(sighting.created_at, now),
-                        distance: t("distance.away", { distance: formatDistance(distance) }),
-                      })}
+                    <span className="row-meta facts">
+                      <span>{statusLabel(statusOf(sighting))}</span>{" "}
+                      <span>{timeAgo(sighting.created_at, now)}</span>{" "}
+                      <span>{t("distance.away", { distance: formatDistance(distance) })}</span>
+                      {myPosts.has(sighting.id) ? <> <span>{t("sighting.yourPost")}</span></> : null}
                     </span>
                   </span>
+                  <ChevronIcon direction="right" />
                 </button>
               </li>
             ))}
@@ -538,24 +542,27 @@ export function ReportForm({
       {showDetails ? (
         <label>
           {t("report.details")}
-          <textarea
-            ref={detailsBox}
-            rows={3}
-            value={description}
-            maxLength={LIMITS.description}
-            placeholder={t("report.detailsPlaceholder")}
-            autoComplete="off"
-            onBlur={() => {
-              if (phone) foldIfEmpty();
-            }}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-          <small>
-            {t("report.detailsHelp")}{" "}
-            <span className="counter">
-              {description.length}/{LIMITS.description}
-            </span>
-          </small>
+          <span className="details-box">
+            <textarea
+              ref={detailsBox}
+              rows={3}
+              value={description}
+              maxLength={LIMITS.description}
+              autoComplete="off"
+              onBlur={() => {
+                if (phone) foldIfEmpty();
+              }}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            {/* Only once it's of use: when the limit is near. Screen readers
+                hear it from the line below instead. */}
+            {charactersLeft <= COUNTER_FROM ? (
+              <span className="counter" aria-hidden="true">
+                {description.length}/{LIMITS.description}
+              </span>
+            ) : null}
+          </span>
+          <small>{t("report.detailsHelp")}</small>
           {/* The box stops taking letters at the limit without a sound:
               screen readers hear when it's near and when it's reached. */}
           <span className="visually-hidden" aria-live="polite">

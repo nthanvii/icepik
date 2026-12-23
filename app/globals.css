@@ -739,22 +739,6 @@ input:placeholder-shown {
   text-wrap: balance;
 }
 
-.list-empty-icon {
-  display: grid;
-  place-items: center;
-  width: 4.5rem;
-  height: 4.5rem;
-  margin-bottom: 0.625rem;
-  border: 0.0625rem dashed var(--hairline);
-  border-radius: 1.25rem;
-  color: var(--soft);
-}
-
-.list-empty-icon svg {
-  width: 2rem;
-  height: 2rem;
-}
-
 .list-empty-title {
   color: var(--text);
   font-size: 1.25rem;
@@ -844,6 +828,13 @@ input:placeholder-shown {
   text-overflow: ellipsis;
 }
 
+/* Short facts in a row, apart by space alone. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+}
+
 .row-address {
   font-size: 1rem;
   font-weight: 600;
@@ -871,10 +862,23 @@ input:placeholder-shown {
 
 .rights-card {
   display: grid;
+  position: relative;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 1.375rem;
   padding: 1.5rem 1.375rem;
+}
+
+.rights-card-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  color: var(--muted);
+}
+
+.rights-card-close svg {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .rights-card-icon {
@@ -893,6 +897,8 @@ input:placeholder-shown {
 }
 
 .rights-card h2 {
+  /* Clear of the X. */
+  padding-right: 1.5rem;
   font-size: 1.3125rem;
   font-weight: 600;
   line-height: 1.3;
@@ -1165,12 +1171,6 @@ input:placeholder-shown {
   gap: 0.875rem;
   padding: 1.25rem 1.25rem 1.125rem 1.5rem;
   border-bottom: 0.0625rem solid var(--line);
-}
-
-.detail-pin {
-  width: 1.25rem;
-  height: 1.6875rem;
-  flex: none;
 }
 
 .detail-head h2 {
@@ -1574,6 +1574,74 @@ input:placeholder-shown {
   cursor: not-allowed;
 }
 
+/* A red button to hold down (hold-button.tsx): it fills from its start while
+   the seconds count. A finger held on it scrolls, selects and opens nothing. */
+.hold-button {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.danger-button.hold-button[data-running] {
+  background: var(--red-strong);
+}
+
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--danger-press) 65%, var(--shadow));
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+:dir(rtl) > .hold-fill {
+  transform-origin: right;
+}
+
+.hold-button[data-running] .hold-fill {
+  animation: hold-fill var(--hold) linear forwards;
+}
+
+@keyframes hold-fill {
+  to {
+    transform: none;
+  }
+}
+
+.hold-words {
+  position: relative;
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.hold-words > span {
+  grid-area: 1 / 1;
+}
+
+.hold-words > [data-off] {
+  visibility: hidden;
+}
+
+.modal :is(.hold-hint, .last-question) {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.hold-other {
+  justify-self: end;
+  min-height: 2.75rem;
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  /* Under buttons as wide as the screen. */
+  .hold-other {
+    justify-self: center;
+  }
+}
+
 .text-button {
   color: var(--blue-ink);
   font-size: 0.875rem;
@@ -1627,6 +1695,10 @@ input:placeholder-shown {
     min-height: calc(3lh + 1.5rem);
     max-height: calc(8lh + 1.5rem);
   }
+
+  .report-form .details-box:has(.counter) textarea {
+    max-height: calc(8lh + 2.75rem);
+  }
 }
 
 .form input:focus,
@@ -1643,9 +1715,31 @@ input:placeholder-shown {
   line-height: 1.4;
 }
 
+/* How much of the limit is used, in the box's bottom corner. The box makes
+   room under its text, and the counter has the box's own colour behind it,
+   so a scrolled line never shows through. */
+.details-box {
+  position: relative;
+  display: grid;
+}
+
 .counter {
-  float: right;
+  position: absolute;
+  right: 1.25rem;
+  bottom: 0.375rem;
+  padding: 0.0625rem 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.report-form .details-box:has(.counter) textarea {
+  padding-bottom: 2rem;
 }
 
 .form-error {
@@ -2051,13 +2145,25 @@ input:placeholder-shown {
 
 .nearby-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
   width: 100%;
   padding: 0.5rem;
   border-radius: 0.75rem;
   text-align: left;
+}
+
+.nearby-row .chevron {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted);
+}
+
+/* The chevron leaves less room: a long address goes on to a second line. */
+.nearby-row .row-address {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .nearby-row:hover {
@@ -2090,7 +2196,7 @@ input:placeholder-shown {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.75rem;
   margin: 0.75rem 0 0.25rem;
   color: var(--note);
   font-size: 0.875rem;
@@ -2188,12 +2294,20 @@ input:placeholder-shown {
   cursor: progress;
 }
 
+/* The question, and two equal buttons under it. */
 .confirm-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   font-size: 0.875rem;
+}
+
+.confirm-row > p {
+  grid-column: 1 / -1;
+}
+
+.detail-footer .confirm-row > button {
+  justify-self: stretch;
 }
 
 .group-list {
@@ -3120,8 +3234,6 @@ input:placeholder-shown {
 /* Only shown on phones and tablets. */
 .rail-home,
 .panel-settings,
-.panel-tabs,
-.search-pane,
 .auth-logo {
   display: none;
 }
@@ -3219,7 +3331,7 @@ input:placeholder-shown {
   }
 
   /* Text boxes are inside labels and would take their smaller size. */
-  .form input,
+  .form input:not([type="checkbox"]),
   .report-form input:not([type="radio"]),
   .report-form textarea,
   .place-form-field input {
@@ -3666,66 +3778,35 @@ input:placeholder-shown {
   }
 
   /* Reports: a sheet over the whole map, under the search box, with the list
-     (Nearby) or the places found (Search). */
+     or the places found. */
   .app[data-panel="open"] .panel {
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     padding: calc(var(--gutter) + var(--safe-top)) calc(var(--gutter) + var(--safe-right)) 0
       calc(var(--gutter) + var(--safe-left));
     background: var(--surface);
     pointer-events: auto;
   }
 
-  .app[data-panel="open"] .panel-tabs {
-    display: flex;
-    grid-column: 1 / -1;
-    gap: 0.5rem;
-    padding: 0.75rem 0 0.5rem;
-  }
-
-  .panel-tabs button {
-    min-height: 2.75rem;
-    padding: 0 1.125rem;
-    border-radius: 62.4375rem;
-    background: var(--card);
-    color: var(--text);
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  .panel-tabs button[aria-pressed="true"] {
-    background: var(--blue-strong);
-    color: var(--on-fill);
-  }
-
   .panel-cards {
     grid-column: 1 / -1;
     /* No pull below the sheet: it ends at the tab bar or the screen's edge. */
     margin-bottom: 0;
-    padding-top: 0.25rem;
+    padding-top: 0.75rem;
   }
 
-  .app[data-panel="open"][data-tab="search"] .panel-cards {
+  /* The places found take the list's place until one is chosen or the box is
+     cleared. */
+  .app[data-panel="open"] .panel:has(.search-results) .panel-cards {
     display: none;
   }
 
-  /* Search, before anything is found: what the box above is for. */
-  .app[data-panel="open"][data-tab="search"] .search-pane {
-    display: grid;
-    grid-column: 1 / -1;
-    align-self: start;
-  }
-
-  .app[data-panel="open"][data-tab="search"] .panel:has(.search-results) .search-pane {
-    display: none;
-  }
-
-  /* The places found fill the sheet under the tabs, one card each. */
+  /* They fill the sheet under the search box, one card each. */
   .app[data-panel="open"] .search-results {
-    top: calc(var(--gutter) + var(--safe-top) + 7rem);
+    top: calc(var(--gutter) + var(--safe-top) + 3.75rem);
     right: calc(var(--gutter) + var(--safe-right));
     bottom: 0;
     left: calc(var(--gutter) + var(--safe-left));
@@ -3774,6 +3855,7 @@ input:placeholder-shown {
   .report-form label,
   .form small,
   .report-form small,
+  .counter,
   .form-error,
   .form-tip,
   .warning-list,
@@ -5008,11 +5090,6 @@ input:placeholder-shown {
   border-color: var(--control-line);
 }
 
-/* Phones: the selected Reports tab has a white ring as well as its colour. */
-.panel-tabs button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 0.125rem var(--text);
-}
-
 /* ---------------------------------------------------------------------------
    Motion
 
@@ -5042,10 +5119,6 @@ input:placeholder-shown {
     transition: rotate 0.2s ease;
   }
 
-  .panel-tabs button {
-    transition: scale 0.15s;
-  }
-
   .vote {
     transition:
       scale var(--motion-fast) var(--ease-out),
@@ -5056,8 +5129,7 @@ input:placeholder-shown {
   .secondary-button:active:not(:disabled, [aria-disabled="true"]),
   .danger-button:active:not(:disabled, [aria-disabled="true"]),
   .vote:active:not([aria-disabled="true"]),
-  .rail-item:active .rail-icon,
-  .panel-tabs button:active {
+  .rail-item:active .rail-icon {
     scale: 0.98;
   }
 
@@ -5332,14 +5404,6 @@ input:placeholder-shown {
   .report-form .choice:has(input:focus-visible) {
     outline: 0.1875rem solid Highlight;
     outline-offset: 0.125rem;
-  }
-
-  /* The selected Reports tab: its ring stays, in the system's colours. */
-  .panel-tabs button[aria-pressed="true"] {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-    box-shadow: inset 0 0 0 0.125rem HighlightText;
   }
 }
 
@@ -5942,7 +6006,6 @@ input:placeholder-shown {
       .report-button,
       .add-details,
       .vote,
-      .panel-tabs button,
       .panel-settings,
       .map-controls > .map-control
     ):not(:focus-visible),
@@ -5984,6 +6047,8 @@ input:placeholder-shown {
   .totals div,
   .place-row,
   .warning-list,
+  .setup-risks li,
+  .setup-warning,
   .rights-warning,
   .resource,
   .resource-caution,
@@ -6213,7 +6278,7 @@ input:placeholder-shown {
   cursor: pointer;
 }
 
-/* Expanded, the pin and the buttons line up with its first line. */
+/* Expanded, the buttons line up with its first line. */
 .detail-head:has(> h2.detail-title-open) {
   align-items: flex-start;
 }
@@ -6292,13 +6357,8 @@ input:placeholder-shown {
   margin-top: auto;
 }
 
-/* The sidebar shows the steps, so the bar isn't needed; the words stay, over
-   the step's heading. Clear of Close. */
-.setup.split[data-layout="wide"] .setup-bar {
-  display: none;
-}
-
-.setup.split[data-layout="wide"] .setup-progress {
+/* Clear of Close. */
+.setup.split[data-layout="wide"] h3[data-setup-heading] {
   padding-right: 2.5rem;
 }
 
@@ -6343,6 +6403,18 @@ input:placeholder-shown {
   color: var(--tab-on-ink);
 }
 
+/* The question before alerts near where ICEPik was last opened. */
+.setup [role="group"][aria-labelledby="last-title"] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* A page of the setup is one short piece: no lines between its parts. */
+.setup .settings-section {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 /* Each step's heading and its lead, as a Settings section's. */
 .setup h3[data-setup-heading] {
   font-size: 1.5rem;
@@ -6353,16 +6425,7 @@ input:placeholder-shown {
   color: var(--muted);
 }
 
-/* "Step 2 of 4: Location", over a bar with a segment for each step. The
-   bar repeats the words for the eye only. */
-.setup-progress {
-  display: grid;
-  gap: 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
+/* Phones: a bar with a segment for each step. */
 .setup-bar {
   display: grid;
   grid-auto-columns: 1fr;
@@ -6380,39 +6443,38 @@ input:placeholder-shown {
   background: var(--blue);
 }
 
+/* A step with several pages fills as they go by. */
+.setup-bar li[data-state="now"] {
+  background: linear-gradient(to right, var(--blue) calc(100% * var(--part, 1)), var(--field-line) 0);
+}
+
+.setup-bar:dir(rtl) li[data-state="now"] {
+  background: linear-gradient(to left, var(--blue) calc(100% * var(--part, 1)), var(--field-line) 0);
+}
+
 /* The account choices: cards, as in the report form. */
 .setup-choices {
   display: grid;
   gap: 0.5rem;
 }
 
-/* A row each, with a radio dot at its end: empty, or a white dot in --blue
-   once chosen (the card's blue edge says so too). */
+/* A row each: a small picture, its name, and a radio dot at its end, empty or
+   a white dot in --blue once chosen (the card's blue edge says so too). */
 .setup-choice {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   column-gap: 0.875rem;
-  row-gap: 0.125rem;
-  padding: 0.875rem 1rem;
+  padding: 0.625rem 1rem 0.625rem 0.625rem;
   border-radius: 0.875rem;
   background: var(--card);
   box-shadow: inset 0 0 0 0.0625rem var(--control-line);
   cursor: pointer;
 }
 
-.setup-choice > :not(input) {
-  grid-column: 1;
-}
-
-.setup-choice .choice-hint {
-  font-size: 0.875rem;
-}
-
 .setup-choice::after {
   content: "";
-  grid-area: 1 / 2 / 3 / 3;
-  align-self: center;
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 50%;
@@ -6427,6 +6489,11 @@ input:placeholder-shown {
 .setup-choice:has(input:checked)::after {
   background: var(--on-fill);
   box-shadow: inset 0 0 0 0.375rem var(--blue);
+}
+
+.setup-choice:has(input:checked) > .place-icon {
+  background: var(--blue-strong);
+  color: var(--on-fill);
 }
 
 /* Same as this device, light or dark (theme-choice.tsx): the same rows, in the
@@ -6450,28 +6517,8 @@ input:placeholder-shown {
   margin-top: 0.5rem;
 }
 
-/* Each with a small map of how it looks, at the start of its row. */
-.theme-option {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  padding-block: 0.625rem;
-  padding-inline-start: 0.625rem;
-}
-
-.theme-option > :not(input) {
-  grid-column: 2;
-}
-
-.theme-option > .choice-label:last-child {
-  grid-row: 1 / 3;
-}
-
-.theme-option::after {
-  grid-area: 1 / 3 / 3 / 4;
-}
-
+/* Each with a small map of how it looks. */
 .theme-option > .theme-mini {
-  grid-area: 1 / 1 / 3 / 2;
   width: 3.75rem;
   height: 2.75rem;
   border-radius: 0.5rem;
@@ -6498,11 +6545,100 @@ input:placeholder-shown {
   background: color-mix(in srgb, var(--blue) 12%, var(--surface));
 }
 
-/* "Before you choose …", over the yellow list of what can go wrong. */
+/* "Before you turn it on", over the yellow list of what can go wrong. */
 .setup-risk-title {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
   font-size: 0.9375rem;
   font-weight: 700;
+}
+
+/* What can go wrong with an account choice: a box for each, two side by side
+   where there is room. */
+.setup-risks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
+  list-style: none;
+}
+
+/* The alerts' warnings, a box for each thing they are about. */
+.setup-risks li,
+.setup-warning {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.setup-warning {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.setup-warning h4 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.setup .setup-warning p {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Tablets and desktop: the places to watch, and the distance beside them. */
+.setup-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+
+.setup-columns > .switch-row {
+  grid-column: 1 / -1;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+/* A line that says nothing yet takes no room beside the page's other parts. */
+.setup .split-pane > [role="status"]:empty {
+  margin-top: -1.75rem;
+}
+
+/* Tablets and desktop: a little larger than Settings, for the pages that show
+   two things at once. */
+@media (width >= 768px) and (height >= 500px) {
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    width: min(60rem, 100%);
+    height: min(47rem, calc(100dvh - 2.5rem));
+  }
+
+  /* So the longest choice, with its warnings, shows whole. */
+  .setup-choices {
+    gap: 0.375rem;
+  }
+
+  .setup-choices .setup-choice {
+    padding-block: 0.5rem;
+  }
+
+  .setup-choice > .place-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .setup-risks li {
+    padding-block: 0.5rem;
+  }
+}
+
+@media (768px <= width < 1024px) and (height >= 900px) {
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    height: min(58rem, calc(100dvh - 2.5rem));
+  }
 }
 
 /* "Everything stays on this device": the blue box of "Nearby". */
@@ -6555,26 +6691,128 @@ input:placeholder-shown {
   }
 }
 
-/* Phones on their side: Back and Next side by side, as in the banner over
-   the map, so the pinned footer leaves room for the step. */
-@media (width < 1280px) and (height < 500px) {
+/* Phones: Back and Next side by side, as in the report form, so the pinned
+   footer leaves room for the page. Back is as wide as its word, or a third. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
   .setup-actions {
     flex-direction: row;
   }
 
   .setup-actions > * {
+    flex: 2;
+  }
+
+  .setup-actions > [data-setup-back] {
     flex: 1;
+  }
+
+  /* Three buttons: each as wide as its words, on a second line if they are
+     too long. */
+  .setup-actions:has(> :nth-child(3)) {
+    flex-wrap: wrap;
+  }
+
+  .setup-actions > :first-child:nth-last-child(3),
+  .setup-actions > :first-child:nth-last-child(3) ~ * {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+  }
+
+  /* The page fills the screen, so Back and Next stay where they are from one
+     page to the next. */
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(0.75rem + var(--safe-bottom));
+  }
+
+  .modal-layer[data-kind="setup"] .setup {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .setup .setup-actions {
+    margin-top: auto;
+  }
+
+  /* Tighter than other dialogs: a small phone (360 x 640) shows each page
+     whole. */
+  .modal-layer[data-kind="setup"] .modal-head {
+    margin-bottom: 0.75rem;
+  }
+
+  .setup.split,
+  .setup .settings-section {
+    gap: 0.75rem;
+  }
+
+  .setup .setup-actions {
+    padding-block: 0.75rem calc(0.75rem + var(--safe-bottom));
+    margin-bottom: calc(-0.75rem - var(--safe-bottom));
+    bottom: calc(-0.75rem - var(--safe-bottom));
+  }
+
+  .setup h3[data-setup-heading] {
+    font-size: 1.375rem;
+  }
+
+  .setup .warning-list {
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem 0.625rem 1.75rem;
+  }
+
+  /* A line that says nothing yet takes no room. */
+  .setup [role="status"]:empty {
+    margin-top: -0.75rem;
   }
 }
 
 /* Phones: no text under 16px. */
 @media (width < 768px), (width < 1280px) and (height < 500px) {
-  .setup-progress,
   .setup-risk-title,
+  .setup-risks li,
+  .setup-warning,
+  .setup-warning h4,
   .setup-note h4,
-  .setup-note p,
-  .setup-choice .choice-hint {
+  .setup-note p {
     font-size: 1rem;
+  }
+}
+
+/* Small phones (360 x 640): lines a little closer, so the longest pages still
+   show whole. */
+@media (width < 768px) and (500px <= height < 42rem) {
+  .modal-layer[data-kind="setup"] .modal-head {
+    padding-block: calc(0.375rem + var(--safe-top)) 0.375rem;
+  }
+
+  .setup h3[data-setup-heading] {
+    font-size: 1.25rem;
+  }
+
+  .setup .settings-section > p,
+  .setup .detail-hint,
+  .setup .setup-risks li,
+  .setup .warning-list {
+    line-height: 1.35;
+  }
+
+  .setup .setup-risks li {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .setup.split,
+  .setup .settings-section {
+    gap: 0.5rem;
+  }
+
+  .setup [role="status"]:empty {
+    margin-top: -0.5rem;
+  }
+
+  .setup .warning-list {
+    padding: 0.5rem 0.5rem 0.5rem 1.5rem;
   }
 }
 
@@ -7218,9 +7456,9 @@ input:placeholder-shown {
   border-radius: 0.875rem;
 }
 
-/* Previous and Next under the photo: two equal pill buttons with the tools'
-   edge (over 3:1, 1.4.11). At the first or last photo the button stays,
-   greyed out (aria-disabled), so nothing moves. */
+/* Previous and Next under the photo: pill buttons with the tools' edge (over
+   3:1, 1.4.11), at the two ends of the row, each only while there is a photo
+   that way. */
 .photo-viewer-nav {
   display: flex;
   gap: 0.5rem;
@@ -7229,7 +7467,6 @@ input:placeholder-shown {
 
 .photo-nav-button {
   display: flex;
-  flex: 1 1 0;
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
@@ -7244,20 +7481,31 @@ input:placeholder-shown {
   transition: background var(--motion-fast);
 }
 
+.photo-nav-next {
+  margin-inline-start: auto;
+}
+
+.photo-nav-words {
+  display: grid;
+  text-align: center;
+}
+
+.photo-nav-words > span {
+  grid-area: 1 / 1;
+}
+
+.photo-nav-words > [aria-hidden] {
+  visibility: hidden;
+}
+
 .photo-nav-button .chevron {
   width: 1.125rem;
   height: 1.125rem;
   flex: none;
 }
 
-.photo-nav-button:hover:not([aria-disabled="true"]) {
+.photo-nav-button:hover {
   background: color-mix(in srgb, var(--text) 12%, transparent);
-}
-
-.photo-nav-button[aria-disabled="true"] {
-  color: var(--muted);
-  opacity: 0.55;
-  cursor: default;
 }
 
 /* The photo leaves room for the row under it. */
@@ -7589,6 +7837,25 @@ input:placeholder-shown {
     max-height: 100cqh;
   }
 
+  /* A dark fade that belongs to the controls: it reaches up to Previous and
+     Next, then quickly disappears, on the last 0.75rem of a tall photo that
+     comes close to them. Half see-through at most, and under the covers: a
+     license plate at the very bottom has to stay plain to see. --tall: the
+     photo's height over its width (photo-cover.tsx). */
+  .cover-stage::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: max(0px, 0.75rem - (100cqh - min(100cqh, 100cqw * var(--tall))) / 2);
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--photo-mat) 55%, transparent),
+      color-mix(in srgb, var(--photo-mat) 18%, transparent) 45%,
+      transparent
+    );
+    pointer-events: none;
+  }
+
   .cover-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -7636,6 +7903,11 @@ input:placeholder-shown {
   .photo-viewer-report .cover-frame {
     grid-area: frame;
     min-height: 0;
+  }
+
+  /* The controls are beside the photo here, not under it. */
+  .cover-stage::before {
+    display: none;
   }
 
   /* The tools fill the room between the words and the buttons, two by
@@ -7737,8 +8009,7 @@ input:placeholder-shown {
 
   /* The tools' and Remove this photo's borders take the system's button
      colours; a disabled tool's, its grey. */
-  .cover-tool:disabled,
-  .photo-nav-button[aria-disabled="true"] {
+  .cover-tool:disabled {
     border-color: GrayText;
   }
 }
@@ -7746,15 +8017,9 @@ input:placeholder-shown {
 /* Pressed. A colour as well as the small shrink in "Motion", which people who
    ask for less motion don't get: everything answers a finger. */
 .secondary-button:active:not(:disabled, [aria-disabled="true"]),
-.panel-tabs button:active,
-.panel-tabs button[aria-pressed="false"]:active,
 .panel-settings:active,
 .map-control:active:not(:disabled) {
   background: var(--card-press);
-}
-
-.panel-tabs button[aria-pressed="true"]:active {
-  background: var(--blue-press);
 }
 
 @media (width < 1280px) {
