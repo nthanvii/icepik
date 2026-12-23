@@ -156,3 +156,13 @@ Approved on 22 December 2026, after the 29 numbers above, and in the app. "…" 
 - `report.locationPlaceholder`: cut off in English at 360 px. It shows once the box is empty, so the report form stays as short as it was for everyone else.
 
 ![Naming a place and the report form, with the hints under their boxes](fixes/hints-below.webp)
+
+### The report form
+
+Asked for by the owner on 22 December 2026, and in the app.
+
+- `report.locationPlaceholder`: "Street names, like Broad St & Girard Ave" is now "For example: Broad St & Girard Ave".
+- `place.searched`: the pill has a row of its own and always stays on one line. Only a name wider than the whole form ends in "…".
+- Cancel and Post sighting stay at the bottom of the screen, as in Alerts. An error shows right above them, or beside them on a phone on its side.
+
+![The report form with its buttons in view: light, dark with an error, a small phone and a tablet](fixes/report-bar.webp)
