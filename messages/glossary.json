@@ -12,7 +12,7 @@
   "sighting": {
     "es": "reporte",
     "id": "laporan",
-    "note": "What a person puts on the map when they saw ICE. The same word as report (noun), so one thing has one name. Plural “reportes”. For “a sighting is reported”: “hay un reporte nuevo”, “ada laporan baru”. For “report a sighting”: “publicar un reporte”, “mengirim laporan”. The form's title: “Nuevo reporte”, “Laporan baru”."
+    "note": "What a person puts on the map when they saw ICE. The same word as report (noun), so one thing has one name. Plural “reportes”. When the English has “sighting” and “report” together, say it once: see “report a sighting” and “a sighting is reported”."
   },
   "report (noun)": {
     "es": "reporte",
@@ -22,7 +22,7 @@
   "report (verb)": {
     "es": "reportar",
     "id": "laporkan",
-    "note": "Tell your neighbors what you saw. Always say what: “reportar lo que vio”, “melaporkan apa yang Anda lihat”. Alone it can sound like turning a person in, so don't use “Reportar” or “Laporkan” alone on a button. Reporting misconduct to an agency is another word: see complaint."
+    "note": "Tell your neighbors what you saw: “reportar lo que vio”, “melaporkan apa yang Anda lihat”. Never next to “reporte” or “laporan”. Alone it can sound like turning a person in, so don't use “Reportar” or “Laporkan” alone on a button. In Spanish, don't start a sentence with “Reporte” alone: it can be read as the command. Reporting misconduct to an agency is another word: see complaint."
   },
   "post (verb)": {
     "es": "publicar",
@@ -32,7 +32,7 @@
   "post (noun)": {
     "es": "reporte",
     "id": "laporan",
-    "note": "A report already on the map, as in “your post”: “su reporte”, “laporan Anda”."
+    "note": "A report already on the map, as in “your post”: “su reporte”, “laporan Anda”. “Sus reportes” means your reports, so for “its reports” say “los reportes”."
   },
   "pin (map marker)": {
     "es": "marca",
@@ -47,7 +47,7 @@
   "dispute (sighting vote)": {
     "es": "decir que ya no están",
     "id": "bilang sudah pergi",
-    "note": "Answer that the agents are gone. It doesn't mean the report was false. “Your vote: disputed” is “Su voto: ya no están”, “Jawaban Anda: sudah pergi”."
+    "note": "Answer that the agents are gone. It doesn't mean the report was false. “Your vote: disputed” is “Su respuesta: ya no están”, “Jawaban Anda: sudah pergi”."
   },
   "Yes, confirm": {
     "es": "Sí, siguen ahí",
@@ -147,7 +147,7 @@
   "Settings": {
     "es": "Ajustes",
     "id": "Pengaturan",
-    "note": "The app's menu and its screens. “Setelan” also means a suit of clothes. For the phone's own settings, which have different names on different phones: “los ajustes (Configuración) de su teléfono”, “pengaturan (Setelan) HP Anda”. In the iPhone steps, “Pengaturan di ICEPik” keeps the two apart."
+    "note": "The app's menu and its screens. “Setelan” also means a suit of clothes. For the phone's own settings, which have different names on different phones: “los ajustes (Configuración) de su teléfono”, “Pengaturan atau Setelan di HP Anda”. In the iPhone steps, “Pengaturan di ICEPik” keeps the two apart."
   },
   "Terms and privacy": {
     "es": "Términos y privacidad",
@@ -252,7 +252,7 @@
   "notification": {
     "es": "notificación",
     "id": "notifikasi",
-    "note": "What the phone calls it, in its own settings. When one Indonesian sentence has both: “notifikasi ICEPik” and “izin notifikasi di HP”."
+    "note": "What the phone calls it, in its own settings. In Indonesian, alert is “notifikasi” too. When a sentence has both, say it once: “Notifikasi ICEPik mati karena diblokir di HP atau komputer Anda”."
   },
   "Turn on alerts": {
     "es": "Activar alertas",
@@ -378,6 +378,26 @@
     "es": "Reportar lo que vio",
     "id": "Lapor ada ICE",
     "note": "The big button on the map. At most 20 characters. “Hacer un reporte” and “Buat laporan” sound like going to the police. Never drop “ada”: “Lapor ICE” reads as reporting to ICE."
+  },
+  "report a sighting (phrase)": {
+    "es": "publicar un reporte",
+    "id": "mengirim laporan",
+    "note": "Never “reportar un reporte” or “melaporkan laporan”. The title of the form: “Nuevo reporte”, “Kirim laporan”."
+  },
+  "a sighting is reported (phrase)": {
+    "es": "hay un reporte nuevo",
+    "id": "ada laporan baru",
+    "note": "Never “se reporta un reporte” or “laporan dilaporkan”. After “cuando”: “cuando haya un reporte nuevo”. “No sighting was reported”: “Nadie publicó un reporte”, “Tidak ada laporan baru”."
+  },
+  "{category} reported (titles)": {
+    "es": "Nuevo en el mapa: {category}",
+    "id": "Info baru: {category}",
+    "note": "While the app runs, {category} becomes one of five: Patrol, Vehicle, Checkpoint, Raid or Sighting. The last one is “Reporte” or “Laporan”, so never put “reporte”, “reportado”, “laporan” or “dilaporkan” in the same sentence. Read the title with all five. Near a saved place: “En el mapa: {category} cerca de un lugar suyo”, “Info: {category} dekat salah satu tempat Anda”."
+  },
+  "vote (on a sighting)": {
+    "es": "respuesta",
+    "id": "jawaban",
+    "note": "What a person answers: “Su respuesta: siguen ahí”, “Jawaban Anda: masih ada”. “Voto” and “suara” sound like elections, and people who aren't citizens may think that it isn't for them."
   },
   "Post sighting": {
     "es": "Publicar reporte",
