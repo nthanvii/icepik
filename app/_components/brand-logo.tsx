@@ -1,12 +1,13 @@
 import { getImageProps } from "next/image";
+import { useTheme } from "@/lib/theme";
 import logo from "../../public/brand/icepik-logo.svg";
 import logoDarkText from "../../public/brand/icepik-logo-dark-text.svg";
 import logoTall from "../../public/brand/icepik-logo-tall.svg";
 import logoTallDarkText from "../../public/brand/icepik-logo-tall-dark-text.svg";
 
-// The ICEPik logo, on the app's dark surfaces. In high contrast mode with a
-// light theme those surfaces turn white, where its light lettering would
-// vanish, so the version with dark lettering is shown instead.
+// The ICEPik logo: light lettering in dark mode, dark lettering in light
+// mode. In high contrast mode the device's own colours take over the app's
+// surfaces, so there the logo follows the device instead.
 //
 // "wide" has the cube with the words on its right; "tall" has the cube above
 // the words. A hidden image with loading="lazy" is not downloaded.
@@ -20,15 +21,19 @@ export function BrandLogo({
   loading?: "eager" | "lazy";
 }) {
   const tall = variant === "tall";
-  const darkText = getImageProps({ src: tall ? logoTallDarkText : logoDarkText, alt: "" }).props;
-  const { props } = getImageProps({ src: tall ? logoTall : logo, alt: "ICEPik", loading });
+  const theme = useTheme();
+  const lightText = tall ? logoTall : logo;
+  const darkText = tall ? logoTallDarkText : logoDarkText;
+  const file = (src: typeof logo) => {
+    const { props } = getImageProps({ src, alt: "" });
+    return props.srcSet ?? props.src;
+  };
+  const { props } = getImageProps({ src: theme === "light" ? darkText : lightText, alt: "ICEPik", loading });
 
   return (
     <picture className={className}>
-      <source
-        media="(forced-colors: active) and (prefers-color-scheme: light)"
-        srcSet={darkText.srcSet ?? darkText.src}
-      />
+      <source media="(forced-colors: active) and (prefers-color-scheme: light)" srcSet={file(darkText)} />
+      <source media="(forced-colors: active) and (prefers-color-scheme: dark)" srcSet={file(lightText)} />
       {/* getImageProps gives the props; next/image has no <picture> of its own. */}
       <img {...props} alt="ICEPik" />
     </picture>

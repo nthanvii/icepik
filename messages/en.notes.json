@@ -2145,7 +2145,7 @@
     "refersTo": []
   },
   "error.photoTooBig": {
-    "note": "A chosen file is larger than 10 MB. Everything else in the form stays.",
+    "note": "A chosen file is larger than 10 MB. Everything else in the form stays. Plain words: no sizes.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2155,7 +2155,7 @@
     "refersTo": []
   },
   "error.photoType": {
-    "note": "A chosen file isn't one of the photo types the form takes. Keep the four format names as they are.",
+    "note": "A chosen file isn't a photo the form can take. Plain words: no format names.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2165,7 +2165,7 @@
     "refersTo": []
   },
   "error.photoHeic": {
-    "note": "A HEIC photo (the iPhone's format) was chosen in a browser that can't open it.",
+    "note": "A photo in a format this browser can't open (an iPhone photo, in some browsers) was chosen. Plain words: no format names.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2176,6 +2176,16 @@
   },
   "error.photoUnreadable": {
     "note": "A chosen file looked like a photo but couldn't be read.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.photoCoverFailed": {
+    "note": "A chosen photo couldn't be redrawn with its covers. So it isn't sent uncovered, it is taken out of the report.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -2465,7 +2475,7 @@
     "refersTo": []
   },
   "status.verified": {
-    "note": "Status of a sighting (at least one person confirmed it): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2511,7 +2521,7 @@
     "refersTo": []
   },
   "status.unverified": {
-    "note": "Status of a sighting (nobody has confirmed or disputed it yet): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (not enough people have confirmed or disputed it yet; there can already be a vote): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2557,7 +2567,7 @@
     "refersTo": []
   },
   "status.disputed": {
-    "note": "Status of a sighting (people have disputed it): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2912,6 +2922,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "card.photoPrevious": {
+    "note": "Button under the large photo view: shows the previous of this sighting's photos. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.photoNext": {
+    "note": "Button under the large photo view: shows the next of this sighting's photos. Short; it sits beside a right arrow. Greyed out on the last photo.",
+    "screen": "card",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "card.yourVoteConfirm": {
     "note": "Line on a sighting card when the person has confirmed this sighting (“confirmed” means they said it is still there).",
     "screen": "card",
@@ -3249,10 +3279,10 @@
     "refersTo": []
   },
   "report.locationPlaceholder": {
-    "note": "Grey example inside the empty location box. Use two real street names that cross in a city your readers know, or keep these ones.",
+    "note": "Example under the location box, shown once the box is empty. It may take two lines on phones. Use two real street names that cross in a city your readers know, or keep these ones.",
     "screen": "report",
     "tier": 2,
-    "max": 45,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3359,7 +3389,7 @@
     "refersTo": []
   },
   "report.photosWarning": {
-    "note": "Small help text under the photo button. Asks people not to show faces or license plates, because photos are public. Safety text: keep both facts. Up to three lines.",
+    "note": "Small help text under the photo button. Asks people to cover faces and license plates (a tap on a photo opens it, to cover them), because photos are public. Safety text: keep both facts. Up to three lines.",
     "screen": "report",
     "tier": 1,
     "max": 100,
@@ -3369,7 +3399,7 @@
     "refersTo": []
   },
   "report.photoPreviewAlt": {
-    "note": "Text alternative of a chosen photo's small preview in the report form. The preview is the copy that will be sent, without the file's hidden details.",
+    "note": "Text alternative of a chosen photo, small in the report form or shown large. It is the copy that will be sent, with its covers, without the file's hidden details.",
     "screen": "report",
     "tier": 2,
     "max": 45,
@@ -3380,8 +3410,18 @@
     "labelOf": null,
     "refersTo": []
   },
-  "report.removePhoto": {
-    "note": "Accessible name and tooltip of the small X button on a chosen photo's preview. Icon button, no visible text.",
+  "report.photoPreparing": {
+    "note": "Said while the phone makes the copy of a chosen photo that will be sent, or paints its covers into it. Also on the Post button while the report waits for that. Short.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoOpen": {
+    "note": "Accessible name and tooltip of a chosen photo's small square in the report form. Opens the photo large, to check it and cover faces or license plates. No visible text.",
     "screen": "report",
     "tier": 2,
     "max": 30,
@@ -3392,11 +3432,246 @@
     "labelOf": null,
     "refersTo": []
   },
-  "report.photoPreparing": {
-    "note": "Said while the phone makes the copy of a chosen photo that will be sent. Short.",
+  "report.photoViewerTitle": {
+    "note": "Heading of a chosen photo shown large in the report form, where it can be covered before it's sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {
+      "number": "which photo: 1, 2 or 3, already formatted",
+      "count": "how many photos are chosen (1 to 3), already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoClose": {
+    "note": "Accessible name of the close (X) button of a chosen photo shown large. Closing keeps the covers, and shows the next of the photos just chosen, if any. Icon button, no visible text.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoCloseTitle": {
+    "note": "Tooltip of the close (X) button of a chosen photo shown large, with its key.",
+    "screen": "report",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoPrevious": {
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the previous photo in the report. Short; it sits beside a left arrow. Greyed out on the first photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.photoNext": {
+    "note": "Button under a chosen photo shown large: keeps its covers and shows the next photo in the report. Short; it sits beside a right arrow. Greyed out on the last photo. Not the main button 'Next photo' (report.coverNext), which shows the next newly chosen photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverHelp": {
+    "note": "Help line over a chosen photo shown large. A tap on the photo puts a cover there: a black rectangle that hides that part in the photo that is sent. “Cover” is a verb here and a noun in the other report.cover… texts (“Add cover”), so pick two words that clearly belong together. Plain words: people new to phones read this.",
+    "screen": "report",
+    "tier": 1,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverHelpPicked": {
+    "note": "Help line over a chosen photo shown large, in place of report.coverHelp while a black cover is picked: it can be dragged, and its corners (small round handles) dragged or tapped to change its width and height. Plain words: people new to phones read this.",
+    "screen": "report",
+    "tier": 1,
+    "max": 90,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCornerTap": {
+    "note": "Help line over a chosen photo shown large, after a corner handle of a black cover was tapped (not dragged): the next tap on the photo moves that corner there. Plain words.",
+    "screen": "report",
+    "tier": 1,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverScreenReader": {
+    "note": "Read only by screen readers, over a chosen photo shown large: they can't see what to cover, so they're told they can remove the photo instead.",
+    "screen": "report",
+    "tier": 2,
+    "max": 80,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverName": {
+    "note": "Accessible name of a black cover over a chosen photo (it hides that part). A button: it picks the cover, so it can be moved, resized or removed.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverKeys": {
+    "note": "Read by screen readers with each black cover over a chosen photo: the keys that move it, change its width and height (Alt with the arrow keys), make it bigger or smaller, and remove it.",
+    "screen": "report",
+    "tier": 2,
+    "max": 150,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverTools": {
+    "note": "Accessible name of the row of buttons under a chosen photo shown large (Add cover, Undo, Remove cover). A cover is a black rectangle that hides part of the photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 20,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverAdd": {
+    "note": "Button under a chosen photo shown large: puts a cover in the middle of the photo, to move over a face or license plate. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverRemove": {
+    "note": "Button under a chosen photo shown large: takes the picked cover away. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverUndo": {
+    "note": "Button under a chosen photo shown large: takes back the last change to its covers. Short: it shares a row with other buttons.",
+    "screen": "report",
+    "tier": 2,
+    "max": 12,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverAdded": {
+    "note": "Said by screen readers when a cover is put on a chosen photo.",
     "screen": "report",
     "tier": 2,
     "max": 30,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverBiggerDone": {
+    "note": "Said by screen readers when a cover on a chosen photo is made bigger.",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverSmallerDone": {
+    "note": "Said by screen readers when a cover on a chosen photo is made smaller.",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "number": "which cover on the photo: 1, 2, 3…, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCount.one": {
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (one).",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverCount.other": {
+    "note": "Said by screen readers after a cover is removed or a change is undone: how many covers the photo has now (zero, or more than one).",
+    "screen": "report",
+    "tier": 2,
+    "max": 35,
+    "placeholders": {
+      "count": "a number, already formatted"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverDone": {
+    "note": "Main button under a chosen photo shown large: closes it, keeping its covers. The photo is then sent with them.",
+    "screen": "report",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.coverNext": {
+    "note": "The same main button when more photos were just chosen: keeps this photo's covers and shows the next new photo.",
+    "screen": "report",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.removeThisPhoto": {
+    "note": "Button under a chosen photo shown large: takes the photo out of the report, so it isn't sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 24,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3447,8 +3722,28 @@
     "labelOf": null,
     "refersTo": []
   },
+  "report.checkTitle": {
+    "note": "Title of the small dialog that shows the safety tip on phones, after Post sighting is pressed and before the report is sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.checkBack": {
+    "note": "Button in that dialog: closes it and goes back to the report, which is not sent. Left of report.post.",
+    "screen": "report",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "report.safetyTip": {
-    "note": "Safety tip above the report form's buttons. Advises waiting until they have left the area before posting. Up to four lines.",
+    "note": "Safety tip: near the top of the report form on tablets and computers; on phones in a small dialog after Post sighting is pressed. Advises waiting until they have left the area before posting. Up to four lines.",
     "screen": "report",
     "tier": 1,
     "max": 130,
@@ -4145,10 +4440,10 @@
     "refersTo": []
   },
   "map.naming.placeholder": {
-    "note": "Grey example inside the empty place-name box.",
+    "note": "Example under the place-name box. It may take two lines on phones.",
     "screen": "map",
     "tier": 2,
-    "max": 30,
+    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -5796,6 +6091,66 @@
     "labelOf": null,
     "refersTo": []
   },
+  "theme.label": {
+    "note": "Name of the choice between a light and a dark ICEPik, in Settings, General. Above three choices: Same as this device, Light, Dark.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.hint": {
+    "note": "Under the name of the choice between light and dark, in Settings, General and on the first setup step. Two sentences: the map turns light or dark with ICEPik, and the choice is kept on this device only.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.device": {
+    "note": "One of the three choices between light and dark: ICEPik is light or dark as the phone or computer is set. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 26,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.deviceHint": {
+    "note": "Hint under the choice “Same as this device”. “Setting” is the phone's or computer's own setting for light or dark. ICEPik is a name and stays as it is.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.light": {
+    "note": "One of the three choices between light and dark: ICEPik and the map are always light. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "theme.dark": {
+    "note": "One of the three choices between light and dark: ICEPik and the map are always dark. Also shown in the list on the last setup step.",
+    "screen": "settings",
+    "tier": 2,
+    "max": 16,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "settings.motionLabel": {
     "note": "Label of a switch in General. Turns the slow blue moving background on or off.",
     "screen": "settings",
@@ -6673,8 +7028,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "setup.stepTheme": {
+    "note": "Name of the first setup step, in the “Step 1 of 5” line and the sidebar of tablets and desktop. As short as the English.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 18,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "setup.stepAccount": {
-    "note": "Name of the first setup step, in the “Step 1 of 4” line and the sidebar of tablets and desktop. One word.",
+    "note": "Name of the second setup step, in the “Step 2 of 5” line and the sidebar of tablets and desktop. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6684,7 +7049,7 @@
     "refersTo": []
   },
   "setup.stepLocation": {
-    "note": "Name of the second setup step, in the “Step 2 of 4” line and the sidebar. One word.",
+    "note": "Name of the third setup step, in the “Step 3 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6694,7 +7059,7 @@
     "refersTo": []
   },
   "setup.stepPlaces": {
-    "note": "Name of the third setup step, in the “Step 3 of 4” line and the sidebar. One word.",
+    "note": "Name of the fourth setup step, in the “Step 4 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6704,7 +7069,7 @@
     "refersTo": []
   },
   "setup.stepAlerts": {
-    "note": "Name of the fourth setup step, in the “Step 4 of 4” line and the sidebar. One word.",
+    "note": "Name of the fifth setup step, in the “Step 5 of 5” line and the sidebar. One word.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -6714,7 +7079,7 @@
     "refersTo": []
   },
   "setup.progress": {
-    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
+    "note": "Line at the top of each setup step on phones, and above each step on tablets and desktop. {name} is the step's name (setup.stepTheme, stepAccount, stepLocation, stepPlaces or stepAlerts). One line.",
     "screen": "setup",
     "tier": 2,
     "max": 40,
@@ -6778,7 +7143,7 @@
     "refersTo": []
   },
   "setup.next": {
-    "note": "Button at the bottom of each setup step. Goes to the next step. Same button as setup.continueLogin and setup.continueSave, which replace it on the first step.",
+    "note": "Button at the bottom of each setup step. Goes to the next step. Same button as setup.continueLogin and setup.continueSave, which replace it on the second step.",
     "screen": "setup",
     "tier": 2,
     "max": 12,
@@ -6787,7 +7152,7 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.accountHeading": {
+  "setup.themeHeading": {
     "note": "Heading of the first setup step. A question.",
     "screen": "setup",
     "tier": 2,
@@ -6797,8 +7162,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "setup.accountHeading": {
+    "note": "Heading of the second setup step. A question.",
+    "screen": "setup",
+    "tier": 2,
+    "max": 45,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "setup.accountLoggedIn": {
-    "note": "First setup step, when this device already has a saved account. <user> wraps the username in bold; the username is never translated.",
+    "note": "Second setup step, when this device already has a saved account. <user> wraps the username in bold; the username is never translated.",
     "screen": "setup",
     "tier": 2,
     "max": 60,
@@ -6812,7 +7187,7 @@
     "refersTo": []
   },
   "setup.accountNoNeed": {
-    "note": "First setup step, when this device has no saved account. Two sentences. “Settings” is the Settings menu.",
+    "note": "Second setup step, when this device has no saved account. Two sentences. “Settings” is the Settings menu.",
     "screen": "setup",
     "tier": 1,
     "max": 160,
@@ -6822,7 +7197,7 @@
     "refersTo": []
   },
   "setup.accountLegend": {
-    "note": "Accessible name of the group of account choices on the first setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
+    "note": "Accessible name of the group of account choices on the second setup step (Stay anonymous, Log in, Create an account). Read by screen readers. Not shown.",
     "screen": "setup",
     "tier": 2,
     "max": 20,
@@ -6832,7 +7207,7 @@
     "refersTo": []
   },
   "setup.anonymousLabel": {
-    "note": "Radio choice on the first setup step: keep the anonymous account of this device. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: keep the anonymous account of this device. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -6874,7 +7249,7 @@
     "refersTo": []
   },
   "setup.loginLabel": {
-    "note": "Radio choice on the first setup step: log in to an account saved before. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: log in to an account saved before. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -6928,7 +7303,7 @@
     ]
   },
   "setup.createLabel": {
-    "note": "Radio choice on the first setup step: save this device's account with a username and password. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step: save this device's account with a username and password. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -6988,7 +7363,7 @@
     "refersTo": []
   },
   "setup.keepLabel": {
-    "note": "Radio choice on the first setup step when the device is logged in to a saved account. Also named in setup.riskTitle.",
+    "note": "Radio choice on the second setup step when the device is logged in to a saved account. Also named in setup.riskTitle.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7030,7 +7405,7 @@
     ]
   },
   "setup.loginUnsavedRisk": {
-    "note": "Extra warning on the first setup step while “Log in to an existing account” is chosen and this device's account is anonymous.",
+    "note": "Extra warning on the second setup step while “Log in to an existing account” is chosen and this device's account is anonymous.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7040,7 +7415,7 @@
     "refersTo": []
   },
   "setup.riskTitle": {
-    "note": "Heading of the warnings on the first setup step. {choice} is the label of the choice that is selected.",
+    "note": "Heading of the warnings on the second setup step. {choice} is the label of the choice that is selected.",
     "screen": "setup",
     "tier": 1,
     "max": 70,
@@ -7052,7 +7427,7 @@
     "refersTo": []
   },
   "setup.continueLogin": {
-    "note": "Button of the first setup step while “Log in to an existing account” is chosen. It replaces Next and opens the log-in form. “Log in” is the button of that form.",
+    "note": "Button of the second setup step while “Log in to an existing account” is chosen. It replaces Next and opens the log-in form. “Log in” is the button of that form.",
     "screen": "setup",
     "tier": 2,
     "max": 28,
@@ -7064,7 +7439,7 @@
     ]
   },
   "setup.continueSave": {
-    "note": "Button of the first setup step while “Create an account” is chosen. It replaces Next and opens the save-account form. “Save account” is the button of that form.",
+    "note": "Button of the second setup step while “Create an account” is chosen. It replaces Next and opens the save-account form. “Save account” is the button of that form.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7076,7 +7451,7 @@
     ]
   },
   "setup.locationHeading": {
-    "note": "Heading of the second setup step. A question.",
+    "note": "Heading of the third setup step. A question.",
     "screen": "setup",
     "tier": 2,
     "max": 45,
@@ -7086,7 +7461,7 @@
     "refersTo": []
   },
   "setup.locationIntro": {
-    "note": "Second setup step, first paragraph.",
+    "note": "Third setup step, first paragraph.",
     "screen": "setup",
     "tier": 2,
     "max": 170,
@@ -7096,7 +7471,7 @@
     "refersTo": []
   },
   "setup.locationRiskTitle": {
-    "note": "Heading of the list of warnings about location on the second setup step.",
+    "note": "Heading of the list of warnings about location on the third setup step.",
     "screen": "setup",
     "tier": 1,
     "max": 35,
@@ -7106,7 +7481,7 @@
     "refersTo": []
   },
   "setup.locationRisk1": {
-    "note": "Warning about location, second setup step.",
+    "note": "Warning about location, third setup step.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7116,7 +7491,7 @@
     "refersTo": []
   },
   "setup.locationRisk2": {
-    "note": "Warning about location, second setup step. Privacy text: keep every fact, including “1 km” and “once”.",
+    "note": "Warning about location, third setup step. Privacy text: keep every fact, including “1 km” and “once”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7126,7 +7501,7 @@
     "refersTo": []
   },
   "setup.locationRisk3": {
-    "note": "Warning about location, second setup step. CARTO is a company name and stays as it is.",
+    "note": "Warning about location, third setup step. CARTO is a company name and stays as it is.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7136,7 +7511,7 @@
     "refersTo": []
   },
   "setup.locationRisk4": {
-    "note": "Warning about location, second setup step. Apple and Google are company names and stay as they are.",
+    "note": "Warning about location, third setup step. Apple and Google are company names and stay as they are.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7166,7 +7541,7 @@
     "refersTo": []
   },
   "setup.showWhereIAm": {
-    "note": "Button on the second setup step that asks the browser for the person's location.",
+    "note": "Button on the third setup step that asks the browser for the person's location.",
     "screen": "setup",
     "tier": 2,
     "max": 25,
@@ -7238,7 +7613,7 @@
     ]
   },
   "setup.notNow": {
-    "note": "Button of the second setup step in place of Next while location hasn't been answered. Declines location and goes on.",
+    "note": "Button of the third setup step in place of Next while location hasn't been answered. Declines location and goes on.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -7248,7 +7623,7 @@
     "refersTo": []
   },
   "setup.placesHeading": {
-    "note": "Heading of the third setup step.",
+    "note": "Heading of the fourth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7258,7 +7633,7 @@
     "refersTo": []
   },
   "setup.placesIntro": {
-    "note": "Third setup step, first paragraph, in the real app.",
+    "note": "Fourth setup step, first paragraph, in the real app.",
     "screen": "setup",
     "tier": 2,
     "max": 160,
@@ -7268,7 +7643,7 @@
     "refersTo": []
   },
   "setup.placesIntroDemo": {
-    "note": "Third setup step, first paragraph, in the demo (which has no alerts).",
+    "note": "Fourth setup step, first paragraph, in the demo (which has no alerts).",
     "screen": "setup",
     "tier": 2,
     "max": 110,
@@ -7278,7 +7653,7 @@
     "refersTo": []
   },
   "setup.placesNoteTitle": {
-    "note": "Heading of the note box on the third setup step.",
+    "note": "Heading of the note box on the fourth setup step.",
     "screen": "setup",
     "tier": 1,
     "max": 40,
@@ -7288,7 +7663,7 @@
     "refersTo": []
   },
   "setup.placesNote": {
-    "note": "Note box on the third setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
+    "note": "Note box on the fourth setup step, in the real app. Privacy text: keep every fact, including “2.2 km”.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7298,7 +7673,7 @@
     "refersTo": []
   },
   "setup.placesNoteDemo": {
-    "note": "Note box on the third setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
+    "note": "Note box on the fourth setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
     "screen": "setup",
     "tier": 1,
     "max": null,
@@ -7308,7 +7683,7 @@
     "refersTo": []
   },
   "setup.placeSaved": {
-    "note": "Second line of the Home and Work rows on the third setup step, once the place is saved.",
+    "note": "Second line of the Home and Work rows on the fourth setup step, once the place is saved.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7318,7 +7693,7 @@
     "refersTo": []
   },
   "setup.placeNotSet": {
-    "note": "Second line of the Home and Work rows on the third setup step, when no place is saved.",
+    "note": "Second line of the Home and Work rows on the fourth setup step, when no place is saved.",
     "screen": "setup",
     "tier": 2,
     "max": 20,
@@ -7406,7 +7781,7 @@
     "refersTo": []
   },
   "setup.customSaved": {
-    "note": "Second line of each other saved place (a school, a clinic…) on the third setup step.",
+    "note": "Second line of each other saved place (a school, a clinic…) on the fourth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
@@ -7416,7 +7791,7 @@
     "refersTo": []
   },
   "setup.customDelete": {
-    "note": "Button on each other saved place on the third setup step. Deletes the place from this device.",
+    "note": "Button on each other saved place on the fourth setup step. Deletes the place from this device.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
@@ -7450,7 +7825,7 @@
     "refersTo": []
   },
   "setup.addPlace": {
-    "note": "Button on the third setup step that lets the person choose one more place on the map.",
+    "note": "Button on the fourth setup step that lets the person choose one more place on the map.",
     "screen": "setup",
     "tier": 2,
     "max": 24,
@@ -7470,7 +7845,7 @@
     "refersTo": []
   },
   "setup.alertsHeading": {
-    "note": "Heading of the fourth setup step. A question.",
+    "note": "Heading of the fifth setup step. A question.",
     "screen": "setup",
     "tier": 2,
     "max": 35,
@@ -7480,7 +7855,7 @@
     "refersTo": []
   },
   "setup.alertsIntro": {
-    "note": "Fourth setup step, first paragraph.",
+    "note": "Fifth setup step, first paragraph.",
     "screen": "setup",
     "tier": 2,
     "max": 150,
@@ -7494,6 +7869,16 @@
     "screen": "setup",
     "tier": 2,
     "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "setup.doneTheme": {
+    "note": "Label in the summary list on the last setup step, above what was chosen (theme.device, theme.light or theme.dark).",
+    "screen": "setup",
+    "tier": 2,
+    "max": 22,
     "placeholders": {},
     "tags": [],
     "labelOf": null,

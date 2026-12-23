@@ -383,6 +383,55 @@ How it was checked, against a production build and the stand-ins, offline:
   - the badge needs a real Android phone;
   - Back on Chrome for Android should be tried once on a real phone ([T2](#t2-voiceover-on-ios-and-talkback-on-android)).
 
+## Photo viewer and covers in the report form (21 December 2026)
+
+Asked for by the owner: the card's photo viewer on the report screen, a way to cover faces and license plates before a photo is sent, and covers resized by hand like in a photo editor (`photo-viewer.tsx`, `photo-cover.tsx`, `photo-picker.tsx`, `lib/photos.ts`).
+
+- **One viewer.** The card and the report form share `photo-viewer.tsx`: the browser's modal `<dialog>` with "Photo 1 of 3" as its name and Close (Escape) at the top. Escape and Back close only the photo, never the form, and focus goes back to its tile (2.2). A newly chosen photo opens by itself. Closing it in any way ("Next photo", Close, Escape, a tap outside or Back) shows the next of the photos chosen with it, so none is sent without being seen. The button reads "Next photo" while another is coming, then "Done".
+- **Previous and Next (21 December 2026).** Under the photo, in both viewers, when there is more than one. They are real buttons with visible words and a chevron, the same size and edge as the tools (44 px high, `--control-line`), and phone text is 16 px. At the first or last photo the button stays, greyed out and marked `aria-disabled` rather than `disabled`, so focus isn't lost when the one just pressed has nowhere further to go. The photo's heading ("Photo 2 of 3") is a polite live region, so a screen reader hears the change on the card, where the photo changes in place. In the report form the dialog closes and the next one opens, as "Next photo" does, so the covers are kept; Undo starts afresh with each opening. On the card, Previous and Next skip a photo that hasn't loaded.
+- **Covers without dragging (2.5.7, 3.5).** A tap on the photo puts a cover there. Dragging a cover or a corner is an extra. A tap on a corner of the picked cover, then a tap on the photo or inside the cover, puts that corner there. "Add cover", Undo, "Remove cover" and "Remove this photo" are buttons with words.
+- **Keyboard (2.1.1).** Each cover is a button named "Cover 1" and so on, described by its keys: the arrow keys move it (Shift: further), Alt and the arrow keys change its width and height, + and − its size, Delete removes it. A status line says what changed, with plural texts.
+- **Target size (2.5.8).** Corner handles are 44 px to touch below 1280 px, and a cover is never drawn smaller than 44 px on screen, so its handles don't overlap.
+- **Screen readers.** A hidden line says plainly that covers are placed by sight, and that the photo can be removed instead.
+- **Focus.** Focus stays on a photo's tile when its covered copy replaces it. It moves to "Add cover" when a cover is deleted, or when Undo has nothing left to take back.
+- **The look (asked for by the owner, the same day).**
+  - **Layout.** On phones the viewer fills the screen, darker, with its buttons at the bottom. On a phone on its side (600 to 1279 px wide, under 500 px tall), the photo sits on the left. On the right are the words, the tools in a 2×2 grid (the owner's choice) and the buttons. Below 600 px wide, as at 400% zoom, the upright layout is used, so the photo keeps its room (1.4.10).
+  - **Tools.** Add cover, Undo and Remove cover are separate buttons, each an icon with its name, 8 px apart. Remove cover stays in place, disabled until a cover is picked.
+  - **Edges (1.4.11).** Each tool and "Remove this photo" has an edge in `--control-line`. Against the screen behind it, that's 4.56:1 on desktop and about 5.0:1 on the darker phone screen; against the button's own fill it's at least 3.9:1. The edges are borders, not shadows, so they show in forced colours too.
+  - **Covers.** The picked cover has a white line with a dark halo, and its corners are white dots. A tapped corner turns blue and grows, a ring spreads from it, and the hint above the photo turns white and bold until the next tap.
+  - **Motion.** The viewer fades in as it opens, and a new cover pops in. With reduced motion there's only a short fade: no movement, and no ring.
+  - **Text.** Text on phones stays at least 16 px.
+
+How it was checked, against a production build and the stand-ins, offline:
+- **`node scripts/photo-flows.mjs`:** 90 of 90 pass. That includes a press on the photo that ends outside it leaving it open, the tap-then-tap way outward and inward, keyboard covering, focus after repainting, and Escape after a click on the photo. It also checks that the stored photo is black where it was covered.
+- **`node scripts/a11y-audit.mjs --skip-glass --states key,report-photos-wait,report-photos,report-photo-viewer,report-photo-cover,card-photos,photo-viewer`:** no failures in 112 screen states (851 pointer targets), on the final build, with Previous and Next. It caught the landscape tools' text at 15 px (the phone minimum is 16 px), which is fixed. An earlier version of the side-by-side layout also applied at 320×200, where the photo had no room; the audit caught it, and that layout now starts at 600 px wide.
+- **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
+- **Not checked here:** VoiceOver and TalkBack on the cover tool ([T2](#t2-voiceover-on-ios-and-talkback-on-android)). Escape after a click on the photo is guarded for browsers that move focus out of a dialog; Chromium keeps it in the dialog, so the check passes there either way.
+- **Ready for translation (21 December 2026).** `node scripts/i18n/leftovers.mjs` finds no English left in the code on any screen at 390x844 and 1280x800, and neither do the cover's spoken messages, checked one by one. The photo viewer's texts fit at eight sizes with likely Spanish and Indonesian wordings and at each note's `max`. On a phone on its side, a tool whose name takes two lines now makes its row taller instead of running into the next one; English looks the same. The notes call a cover "cover" throughout.
+
+## Modern web guidance pass (21 December 2026)
+
+Asked for by the owner: bring the app in line with the `modern-web-guidance` skill where that helps. Its scan for outdated patterns (about a fifth of its guides) found none in `app/`. The guides on forms, sign-in, dialogs, scrolling, text, privacy and security were compared by hand.
+
+- **Account boxes.** Every box in Save account, Log in, Reset password, Make a new recovery key and Delete account is marked `required`, so a screen reader says so (3.3.2, 4.1.2). A phone's Enter key reads Next, and Go in the last box. Enter in a filled box goes on to the next while that one is empty, instead of sending a form that can only answer with an error; with it filled, Enter sends the form as before (`enterToNextEmpty`, `lib/focus.ts`).
+- **Scrolling.** A scroll in the photo viewer or over its backdrop doesn't move what's behind it.
+- **The report list's scrollbar** uses `--muted`, like the other lists (it was 2.5:1 on `--surface`; 1.4.11 asks for 3:1).
+- **Text.** Paragraphs and list items in dialogs, the terms and the sighting card avoid a single word alone on the last line (`text-wrap: pretty`, where the browser has it).
+- **Security.** `/api/search` and `/api/reverse` refuse requests from other websites, as `/api/push/renew` did (`lib/same-origin.ts`). Pages send `X-Frame-Options: DENY` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (`proxy.ts`). The Content-Security-Policy is unchanged.
+
+Left as they are, on purpose:
+- **`<meta name="text-scale">`** (follow the phone's own text size): not for pages that set the root font size, which the whole layout here does.
+- **`name` on the account boxes:** a browser could then offer a username to the next person on a shared phone.
+- **`Clear-Site-Data` on logout:** it would also erase the agreement, language and saved places kept on the device.
+
+How it was checked, against a production build and the stand-ins:
+- **`node scripts/capture-layout.mjs --compare`:** no differences in 286 screen states. The baseline was not re-recorded.
+- **`node scripts/recovery-flows.mjs`:** 47 of 47 pass, with new checks for Enter and the required boxes.
+- **`node scripts/photo-flows.mjs`:** 90 of 90 pass.
+- **`node scripts/a11y-audit.mjs --skip-glass`:** no failures in 978 screen states, at all nine sizes.
+- **`node scripts/alerts-flows.mjs`:** 128 of 128 pass, with new checks for the page's headers and for requests from other websites.
+- **Not checked here:** the Next and Go keys on a real phone's keyboard, and VoiceOver and TalkBack on the account boxes.
+
 ## Changes in this pass
 
 The "Fix now" changes keep every element where it was. The owner then approved eight of the nine Ask-first changes (see [Ask-first findings](#ask-first-findings)); with the test data none of them moves anything either, and `capture-layout.mjs --compare` still reports no difference above 1 px in 188 screen states.
@@ -518,7 +567,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 3.5 A single-tap alternative to pinch or path gestures, and a non-drag alternative to dragging.
 - **Status:** Pass for pinch and the report pin; Not in this pass for moving the map freely (problem 12).
-- **Evidence:** Pinch: + and − buttons. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N sightings"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
+- **Evidence:** Pinch: + and − buttons. On phones they are out of sight until a tap on the map, which shows them until 5 seconds after their last use; they stay while a spot is being chosen, with keyboard focus and with a mouse, and screen readers always find them (22 December 2026, `showZoom` in `map-app.tsx`; `scripts/setup-flows.mjs --only phone` checks it). Don't remove them: nothing else zooms out with one finger. "Submit a report" shrinks to its + while the map is moved: its words stay its accessible name, it stays 56 px, and it keeps its words with keyboard focus and with reduced motion. The report pin can be dragged, or moved with a tap elsewhere ("Drag the pin, or tap somewhere else to move it"). Photo covers (report form, 21 December 2026) can be dragged, and so can their corners, but nothing needs a drag: a tap on the photo puts a cover there; a tap on a corner of the picked cover, then a tap on the photo or inside the cover, puts that corner there (bigger or smaller); "Add cover", Undo and "Remove cover" are buttons; and the keyboard has the arrow keys to move, Alt and the arrow keys for width and height, + and − for size and Delete. `scripts/photo-flows.mjs` checks the tap-then-tap way both outward and inward. Moving the map needs a drag; the W3C page says keyboard panning doesn't count and gives pan buttons as the example. Ways to move the map without a drag today: search an address; tap a report row, a pin or "Show all N sightings"; tap a cluster (zooms to it); "Show where I am"; a saved place in "Your places" or Settings; + and −. These reach any address and every sighting, but not "a bit to the left". **What it would need:** pan buttons (out of scope: "no map pan buttons"), or tap-to-center (a new behaviour that would clash with tapping to place a pin). Both are new features.
 - **Where:** map.
 
 ### 3.6 Nothing works only by shake or tilt.

@@ -70,12 +70,16 @@ export const myLocationMarkup = () =>
 
 export type SavedPlaceKind = "home" | "work" | "custom";
 
-// The same glyphs as the saved-place icons in the side panel and Settings.
+// The saved-place icons of the side panel and Settings (icons.tsx), filled, so
+// they read at this size. Their gaps show the marker behind them.
+const GAP = `stroke="var(--pin-dark)" stroke-linecap="round"`;
 const SAVED_PLACE_GLYPH: Record<SavedPlaceKind, string> = {
-  home: `<path d="M4 11 12 4l8 7v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linejoin="round"/>`,
-  work: `<rect x="3.5" y="7.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2.25"/>
-    <path d="M9 7.5V5.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" fill="none" stroke="currentColor" stroke-width="2.25"/>`,
-  custom: `<path d="m12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>`,
+  home: `<path d="M10.46 3.19a2.4 2.4 0 0 1 3.08 0l6.87 5.75a2.2 2.2 0 0 1 .79 1.69V17.2a4 4 0 0 1-4 4H6.8a4 4 0 0 1-4-4v-6.57a2.2 2.2 0 0 1 .79-1.69Z" fill="currentColor"/>
+    <path d="M12 14v3.75" ${GAP} stroke-width="3"/>`,
+  work: `<path d="M8.25 6V5.5a2.25 2.25 0 0 1 2.25-2.25h3a2.25 2.25 0 0 1 2.25 2.25V6" fill="none" stroke="currentColor" stroke-width="2.25"/>
+    <path d="M6.3 6.5h11.4a4.3 4.3 0 0 1 4.3 4.3v6.4a4.3 4.3 0 0 1-4.3 4.3H6.3A4.3 4.3 0 0 1 2 17.2v-6.4a4.3 4.3 0 0 1 4.3-4.3Z" fill="currentColor"/>
+    <path d="M6.5 13h11" ${GAP} stroke-width="2.25"/>`,
+  custom: `<path d="M10.49 5.07A1.7 1.7 0 0 1 13.51 5.07L14.99 7.97A0.8 0.8 0 0 0 15.58 8.4L18.78 8.9A1.7 1.7 0 0 1 19.72 11.78L17.42 14.08A0.8 0.8 0 0 0 17.2 14.77L17.71 17.98A1.7 1.7 0 0 1 15.26 19.76L12.36 18.29A0.8 0.8 0 0 0 11.64 18.29L8.74 19.76A1.7 1.7 0 0 1 6.29 17.98L6.8 14.77A0.8 0.8 0 0 0 6.58 14.08L4.28 11.78A1.7 1.7 0 0 1 5.22 8.9L8.42 8.4A0.8 0.8 0 0 0 9.01 7.97Z" fill="currentColor"/>`,
 };
 
 // A place saved on this device: a dark diamond with a white edge and glyph.
@@ -93,8 +97,8 @@ export function savedPlaceElement(kind: SavedPlaceKind, label: string, pending =
 
 // The same magnifier as the search button, drawn a little bolder for its size.
 const MAGNIFIER = `<svg viewBox="0 0 24 24" aria-hidden="true">
-  <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="3"/>
-  <path d="m16.5 16.5 4 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="3"/>
+  <path d="m16.5 16.5 4.25 4.25" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
 </svg>`;
 
 // The first part of an OpenStreetMap name, plus the street when that first

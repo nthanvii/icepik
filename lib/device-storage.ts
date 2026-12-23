@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ALERT_DISTANCES_MI, DEFAULT_ALERT_DISTANCE_MI, MAX_ALERT_PLACES } from "./push-cells";
+import { THEME_KEY } from "./theme-script";
 
 // Things ICEPik keeps only in this browser's localStorage. Never cookies:
 // cookies travel to the server with every request.
@@ -53,7 +54,8 @@ export type CustomPlace = SavedPlace & { id: string; name: string };
 
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+// Calls listener after every change to what's kept here, also in another tab.
+export function onDeviceStorage(listener: () => void) {
   listeners.add(listener);
   window.addEventListener("storage", listener);
   return () => {
@@ -88,7 +90,7 @@ function write(key: string, value: string | null) {
 // undefined while rendering on the server, where there's no localStorage.
 function useStored(key: string) {
   return useSyncExternalStore(
-    subscribe,
+    onDeviceStorage,
     () => read(key),
     () => undefined,
   );
@@ -152,6 +154,22 @@ export function useBackgroundMotion(): boolean {
 
 export function rememberBackgroundMotion(on: boolean) {
   return write(BACKGROUND_MOTION_KEY, on ? "on" : "off");
+}
+
+// null: the same as the device.
+export function readThemeChoice(): "light" | "dark" | null {
+  const raw = read(THEME_KEY);
+  return raw === "light" || raw === "dark" ? raw : null;
+}
+
+export function useThemeChoice(): "device" | "light" | "dark" {
+  const raw = useStored(THEME_KEY);
+  return raw === "light" || raw === "dark" ? raw : "device";
+}
+
+// False when it couldn't be stored: storage is blocked or full.
+export function rememberThemeChoice(choice: "device" | "light" | "dark") {
+  return write(THEME_KEY, choice === "device" ? null : choice);
 }
 
 // Off unless turned on in Settings: notices then have no time limit.
@@ -332,6 +350,7 @@ export function clearDeviceStorage() {
   write(KEEP_NOTICES_KEY, null);
   write(ALERTS_KEY, null);
   write(LANGUAGE_KEY, null);
+  write(THEME_KEY, null);
   write(POLICY_KEY, null);
 }
 

@@ -500,6 +500,13 @@ if (wants("keyboard")) {
   check("Tab goes Username, Recovery key, New password, Repeat, Back, Reset", seen === "Username > Recovery key > New password > Repeat new password > Back > Reset password", stops);
   const named = await page.getByRole("textbox", { name: /^Recovery key/ }).count();
   check("The key field is named Recovery key for screen readers", named === 1);
+  // Enter goes on to the next box while that one is empty, instead of sending
+  // a form that can only answer with an error.
+  await page.getByLabel(either("Username")).fill(newUsername());
+  await page.press(".account-form input[autocomplete='username']", "Enter");
+  check("Enter in Username goes on to the empty Recovery key", await page.evaluate(() => document.activeElement?.maxLength === 64 && !document.querySelector(".modal .form-error")));
+  const boxes = await page.locator(".account-form input:not([hidden]):not([type='hidden'])").evaluateAll((all) => all.map((box) => `${box.required} ${box.enterKeyHint}`));
+  check("Every box is marked required, and the phone's Enter key says Next, then Go", boxes.join(", ") === "true next, true next, true next, true go", boxes.join(", "));
   await page.context().close();
 }
 

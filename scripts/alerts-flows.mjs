@@ -518,6 +518,17 @@ if (wants("headers")) {
   const home = await fetch(`${url}/`);
   const csp = home.headers.get("content-security-policy") ?? "";
   check("/ still has the page CSP and Referrer-Policy", csp.includes("worker-src 'self' blob:") && home.headers.get("referrer-policy") === "strict-origin-when-cross-origin");
+  check(
+    "/ can't be framed, and a site that opens it keeps no handle on it",
+    home.headers.get("x-frame-options") === "DENY" && home.headers.get("cross-origin-opener-policy") === "same-origin-allow-popups",
+  );
+  // Empty requests, so that nothing could go on to Nominatim even if let in.
+  for (const path of ["/api/search", "/api/reverse", "/api/push/renew"]) {
+    const from = (site) =>
+      fetch(`${url}${path}`, { method: "POST", headers: { "Content-Type": "application/json", "Sec-Fetch-Site": site }, body: "{}" }).then((r) => r.status);
+    const [other, own] = [await from("cross-site"), await from("same-origin")];
+    check(`${path} refuses another website's request, not the app's own`, other === 403 && own !== 403, `${other}, ${own}`);
+  }
 }
 
 // --- 2. Nothing before the Alerts screen ----------------------------------------
@@ -1038,7 +1049,10 @@ if (wants("teardown")) {
   );
   await demo.close();
 
-  // Deleting the account (an anonymous one, as the stand-in makes).
+  // Deleting the account (an anonymous one, as the stand-in makes). Clearing
+  // the device in the demo's tab brings the terms back in this one too: a reload
+  // before that would catch the tab halfway, with its history not in order.
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await agree(page);
   await savePlaces(page);

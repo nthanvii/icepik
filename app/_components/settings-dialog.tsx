@@ -37,7 +37,7 @@ import { projectFor } from "@/lib/supabase/config";
 import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
-import { focusInvalid, keepFocusInList } from "@/lib/focus";
+import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import {
@@ -52,7 +52,7 @@ import {
   type Msg,
   type ShownKey,
 } from "./account-recovery";
-import { AlertsSettings, alertsJustTurnedOn, forgetAlertsJustTurnedOn } from "./alerts-settings";
+import { AlertsSettings } from "./alerts-settings";
 import { BrandLogo } from "./brand-logo";
 import { useDemo } from "./demo-context";
 import { Captcha, captchaEnabled } from "./captcha";
@@ -61,6 +61,7 @@ import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
+import { ThemeChoice } from "./theme-choice";
 
 const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
@@ -696,6 +697,15 @@ function TabPane({
         <>
           <section className="pane-group" aria-labelledby="display-title">
             <h4 id="display-title">{t("settings.displayHeading")}</h4>
+            <div className="info-card theme-card">
+              <p id="theme-label" className="switch-label">
+                {t("theme.label")}
+              </p>
+              <p id="theme-hint" className="detail-hint">
+                {t("theme.hint")}
+              </p>
+              <ThemeChoice labelledBy="theme-label" describedBy="theme-hint" />
+            </div>
             <label className="switch-row info-card">
               <span className="switch-text">
                 <span id="motion-label" className="switch-label">
@@ -807,12 +817,10 @@ function TabPane({
 function AlertsInfo() {
   const { t } = useT();
   const { on } = useAlertSettings();
-  // Just back from turning alerts on: the bell rings once (globals.css).
-  const [ring] = useState(alertsJustTurnedOn);
-  useEffect(() => forgetAlertsJustTurnedOn(), []);
   return (
     <div className="info-card">
-      <span className="icon-chip" data-ring={(ring && on) || undefined}>
+      {/* A filled bell while alerts are on (morph.css). */}
+      <span className="icon-chip" data-icon-on={on || undefined}>
         <SettingsTabIcon tab="alerts" />
       </span>
       <p className="detail-hint">{t(on ? "alerts.entryOn" : "alerts.entryOff")}</p>
@@ -883,7 +891,7 @@ function SaveAccount({
   }
 
   return (
-    <form className="form account-form" onSubmit={save} noValidate>
+    <form className="form account-form" onSubmit={save} onKeyDown={enterToNextEmpty} noValidate>
       {/* Phones only (with :has(), tablets and desktop show the logo above the
           dialog instead): these read as sign-in pages there. */}
       <BrandLogo className="auth-logo" />
@@ -897,7 +905,9 @@ function SaveAccount({
         <label>
           {t("settings.saveUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -912,7 +922,9 @@ function SaveAccount({
           {t("settings.savePasswordLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="next"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
@@ -923,7 +935,9 @@ function SaveAccount({
           {t("settings.saveRepeatLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="go"
             value={repeat}
             onChange={(event) => setRepeat(event.target.value)}
             {...invalid("repeat")}
@@ -1007,7 +1021,7 @@ function LogIn({
   }
 
   return (
-    <form className="form account-form" onSubmit={logIn} noValidate>
+    <form className="form account-form" onSubmit={logIn} onKeyDown={enterToNextEmpty} noValidate>
       {/* Phones only (with :has(), tablets and desktop show the logo above the
           dialog instead): these read as sign-in pages there. */}
       <BrandLogo className="auth-logo" />
@@ -1024,7 +1038,9 @@ function LogIn({
         <label>
           {t("settings.loginUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -1040,7 +1056,9 @@ function LogIn({
             {t("settings.loginPasswordLabel")}
             <input
               type="password"
+              required
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               {...invalid}
@@ -1174,7 +1192,9 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
             </span>
             <input
               type="password"
+              required
               autoComplete="current-password"
+              enterKeyHint="go"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               {...invalid}

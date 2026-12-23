@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fromThisSite } from "@/lib/same-origin";
 import { inServiceArea } from "@/lib/service-area";
 import { SEARCH_COUNTRY_CODES } from "@/lib/service-area-shape";
 
@@ -27,6 +28,9 @@ type NominatimResult = {
 // someone looks up never lands in request logs. Never log it here either.
 // Nominatim sees this server's IP address, not the visitor's.
 export async function POST(request: Request) {
+  // Only the app's own pages: every call goes on to Nominatim in our name.
+  if (!fromThisSite(request)) return new NextResponse(null, { status: 403 });
+
   const body: unknown = await request.json().catch(() => null);
   const raw = (body as { q?: unknown } | null)?.q;
   const query = typeof raw === "string" ? raw.trim().slice(0, 200) : "";

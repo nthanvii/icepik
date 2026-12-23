@@ -1,6 +1,6 @@
 // Change the version whenever the text below changes: everyone is asked to
 // agree again. The accepted version is kept in localStorage only.
-export const POLICY_VERSION = "2026-12-17";
+export const POLICY_VERSION = "2026-12-22";
 
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n/react";
@@ -9,8 +9,8 @@ import type { MessageKey } from "@/lib/i18n/core";
 // Plain-language terms and privacy notice, shown before anything else loads.
 // The owner approved this text on 28 November 2026, the profile picture's
 // part of "What this device keeps" on 14 December 2026, and the choice for
-// keeping messages on 15 December 2026, and photos on reports on 17 December
-// 2026. The words live in messages/en.json (one message per list item, tier
+// keeping messages on 15 December 2026, photos on reports on 17 December 2026,
+// and the choice of light or dark on 22 December 2026. The words live in messages/en.json (one message per list item, tier
 // 1); changing them changes the terms, so it needs the owner's approval and a
 // new POLICY_VERSION.
 const TERMS: MessageKey[] = [

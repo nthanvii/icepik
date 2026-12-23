@@ -40,8 +40,8 @@ export function ProfileAvatar({ avatar, className = "" }: { avatar: Avatar; clas
   return (
     <span className={kind} aria-hidden="true">
       <svg viewBox="0 0 24 24">
-        <circle cx="12" cy="9.25" r="4.25" />
-        <path d="M3.5 22.5c0-5 3.8-8.25 8.5-8.25s8.5 3.25 8.5 8.25Z" />
+        {/* PersonIcon (icons.tsx), filled. */}
+        <path d="M12 4.75a4.25 4.25 0 1 1 0 8.5 4.25 4.25 0 0 1 0-8.5ZM12 15c5.2 0 8.75 3.4 8.75 8.25H3.25C3.25 18.4 6.8 15 12 15Z" />
       </svg>
     </span>
   );
