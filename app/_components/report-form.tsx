@@ -130,8 +130,14 @@ export function ReportForm({
   const stopWaiting = useCallback(() => setWaiting(false), []);
   useEffect(() => {
     if (photoWork || !waiting) return;
-    setWaiting(false);
-    form.current?.requestSubmit();
+    // Not at once: when "Post sighting" is pressed at the very moment a photo
+    // is ready, the browser is still sending the form for that press, and
+    // silently ignores being asked to send it again.
+    const timer = window.setTimeout(() => {
+      setWaiting(false);
+      form.current?.requestSubmit();
+    });
+    return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
   // Only while posting: waiting for a photo, Cancel still closes the form.
   useEffect(() => {

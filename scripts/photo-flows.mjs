@@ -34,7 +34,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -61,7 +61,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -532,6 +532,46 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await waitNotice(page, /posted/i);
     check(label("The database refuses a just-saved account's photo; the report still posts"), (await notice(page)).includes("not all its photos could be added"), await notice(page));
     check(label("Nothing was stored for the refused photo"), (await mock(path, "photos")).length === before);
+    await page.context().close();
+  }
+
+  if (wants("ready")) {
+    // Post pressed at the very moment a photo is ready: the picker is done,
+    // but the form hasn't heard yet. The browser ignores a form that is sent
+    // again while it handles the first press, so nothing used to happen.
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    await openReportForm(page);
+    await page.locator(".modal .choice").first().click();
+    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await tapPhoto(page, 0.85, 0.15);
+    // A real press has to arrive just then (a script's click() is handled
+    // differently), so the page is held for a moment while it's on its way.
+    const button = await page.locator(".modal .report-submit").boundingBox();
+    await page.evaluate(() => {
+      const section = document.querySelector(".modal .photo-section");
+      let working = false;
+      new MutationObserver((_, observer) => {
+        if (section.hasAttribute("aria-busy")) working = true;
+        else if (working) {
+          observer.disconnect();
+          console.debug("photo-flows: ready");
+          const until = performance.now() + 700;
+          while (performance.now() < until);
+        }
+      }).observe(section, { attributes: true, attributeFilter: ["aria-busy"] });
+    });
+    const ready = page.waitForEvent("console", (message) => message.text() === "photo-flows: ready");
+    await viewerButton(page, "Done").click();
+    await ready;
+    const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
+    await Promise.all([page.mouse.move(x, y), page.mouse.down(), page.mouse.up()]);
+    const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
+    check(label("Post pressed at the moment a photo is ready posts the report"), posted, await notice(page));
     await page.context().close();
   }
 
