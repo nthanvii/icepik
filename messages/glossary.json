@@ -37,7 +37,7 @@
   "{category} reported (titles)": {
     "es": "Reportan: {category}",
     "id": "Ada laporan {category}",
-    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. {category} is filled in while the app runs, from alerts.category.* and alerts.fallbackCategory (15 characters each). Name ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “ICE patrullando”, “Carro de ICE”, “Checkpoint”, “Redada de ICE”, “Vieron a ICE”. With the distance there's less room: “Laporan {category}, {distance} ({place})”, “{category} a {distance} de {place}”. Read every title with all five."
+    "note": "Someone says so: the app can't be sure, so never “Ada ICE” or “Ada razia” alone. {category} is filled in while the app runs, from alerts.category.* and alerts.fallbackCategory (15 characters each). Name ICE in them, or “a car” sounds like any car: “patroli ICE”, “mobil ICE”, “checkpoint ICE”, “razia ICE”, “ICE”; “Patrulla de ICE”, “Carro de ICE”, “Checkpoint”, “Redada de ICE”, “Vieron a ICE”. With the distance there's less room: “Laporan {category}, {distance} ({place})”, “{category} a {distance} de {place}”. Read every title with all five."
   },
   "post (verb)": {
     "es": "publicar",
@@ -120,7 +120,7 @@
     "note": "To Be Reviewed: “En duda” and “Diragukan” can sound like “probably fake”. Most Spanish test readers preferred “Hay dudas”. People don't agree. It doesn't say false. Not “Dibantah” (a child talking back, or an official denial), “Belum tentu” (the same as “Belum pasti”) or “No es seguro” (sounds like: this place isn't safe)."
   },
   "Patrol": {
-    "es": "Patrullando",
+    "es": "Patrulla",
     "id": "Patroli",
     "note": "The line under the buttons explains it: “ICE keliling, jalan atau naik mobil”, “agentes a pie o en carro”."
   },
@@ -175,9 +175,9 @@
     "note": "Button on the map."
   },
   "Know Your Rights": {
-    "es": "sus derechos",
-    "id": "Kenali Hak Anda",
-    "note": "Strong, on your side. Spanish: “Sus derechos” on the tab, “Conozca sus derechos”, as on every flyer, where it fits. “Derechos” and “Hak Anda” alone are cold."
+    "es": "derechos",
+    "id": "Hak Anda",
+    "note": "Short, the owner's choice: “Derechos” and “Hak Anda” on the tab and in titles. In a longer sentence “Conozca sus derechos” and “Kenali Hak Anda” are fine too."
   },
   "Settings": {
     "es": "Ajustes",
@@ -221,12 +221,12 @@
   },
   "anonymous account": {
     "es": "cuenta anónima",
-    "id": "akun tanpa nama",
-    "note": "An account without a username or password. Never promise more than that."
+    "id": "akun anonim",
+    "note": "An account without a username or password. Never promise more than that. Not everyone knows “anonim”, so the text beside it says it plainly: “tanpa nama, tanpa password”."
   },
   "Stay anonymous": {
     "es": "Seguir sin nombre",
-    "id": "Tetap tanpa nama",
+    "id": "Tetap anonim",
     "note": "Choice in the setup: keep the account without a username or password. “Seguir anónimo” would mean only men."
   },
   "Create an account": {
@@ -356,7 +356,7 @@
   },
   "push service": {
     "es": "servicio de notificaciones",
-    "id": "perusahaan pengirim notifikasi",
+    "id": "layanan notifikasi",
     "note": "The company that delivers the alerts to the phone, such as Apple or Google. “Push company” is the same: “la empresa que entrega las notificaciones”."
   },
   "map square (alerts)": {
