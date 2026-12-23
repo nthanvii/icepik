@@ -1,12 +1,12 @@
 # Clean-up of ICEPik: what I suggest
 
-19 changes are approved, 7 are changed as you asked, 1 is taken out, and 2 are open. Nothing on the live site has changed.
+19 changes are approved, 7 are changed as you asked, 2 are taken out, and 1 is open. Nothing on the live site has changed.
 
 **How to answer:** by group, for example “Reports: all yes, except 2.3”. A number or group you don't mention stays open.
 
 **The pictures** show the whole prototype, so you may see other numbers in them too. All are on a phone, except 2.3. The reports in them are made up.
 
-**Please answer these 9:** [1.1](#11-name-this-place-the-example-is-in-the-box), [2.3](#23-desktop-close-the-know-your-rights-card-for-good), [2.4](#24-terms-name-the-closed-card), [4.1](#41-covering-photos-only-the-buttons-that-lead-somewhere), [4.4](#44-details-the-counter-is-in-the-box), [5.4](#54-delete-my-account-and-clear-this-device-hold-the-button), [7.1](#71-no-step-3-of-5-line-but-screen-readers-read-it), [7.2](#72-account-no-text-under-the-choices), [8.1](#81-cards-without-an-outline).
+**Please answer these 8:** [1.1](#11-name-this-place-the-example-is-in-the-box), [2.3](#23-desktop-close-the-know-your-rights-card-for-good), [2.4](#24-terms-name-the-closed-card), [4.1](#41-covering-photos-only-the-buttons-that-lead-somewhere), [4.4](#44-details-the-counter-is-in-the-box), [5.4](#54-delete-my-account-and-clear-this-device-hold-the-button), [7.1](#71-no-step-3-of-5-line-but-screen-readers-read-it), [7.2](#72-account-no-text-under-the-choices).
 
 | Group | Changes |
 |---|---|
@@ -153,10 +153,10 @@
 ![4.1: before and after](pairs/4.1.webp)
 
 - **Your decision:** changed as you asked; please look at it again
-- **What changes (delete):** “Previous” goes when there's no photo before, and “Next” when there's none after. They stay small, at the two ends of the row. On a phone, a soft dark fade rises from the controls over the foot of a photo that comes close to them.
+- **What changes (delete):** “Previous” goes when there's no photo before, and “Next” when there's none after. They stay small and equally wide, at the two ends of the row. On a phone, a dark fade reaches up to the buttons and then quickly disappears, on the last 12 pixels of a photo that comes close to them.
 - **Rule:** “Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user.”
 - **Where:** Every photo shown large, in the report form and on the alert card. While new photos are still to come, only the blue “Next photo” leads on.
-- **What someone could lose:** Nothing. The fade is light, so a license plate at the bottom stays readable. A sideways phone and a desktop have no fade.
+- **What someone could lose:** Nothing. A license plate at the bottom stays readable. A sideways phone and a desktop have no fade.
 
 ### 4.2 Already reported nearby?: an arrow on each row
 
@@ -395,7 +395,7 @@
 
 ![8.1: before and after](pairs/8.1.webp)
 
-- **Your decision:** open: please look at the dark picture
+- **Your decision:** taken back by you, and taken out
 - **What changes (style):** The thin outline of each resource card goes. Its grey fill still sets it apart.
 - **Rule:** “Use the fewest borders possible, and never nest them.”
 - **Where:** Know Your Rights, every topic (`.resource`). Some cards have a yellow box inside, so there was a box in a box.

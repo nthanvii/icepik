@@ -36,13 +36,15 @@ for (const [kind, set] of [["tall", ["tall", "mid", "wide"]], ["wide", ["wide", 
   const real = page.setInputFiles.bind(page); page.setInputFiles = (s) => real(s, set.map((n) => `${photos}/${n}.jpg`));
   await S.key(page, l); await page.goto(app.url); await page.waitForSelector(".pin-icon", { state: "attached" }); await S["report-photo-viewer"](page, l);
   const v = page.locator("dialog.photo-viewer[open]"), at = (n) => page.waitForFunction((n) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === `Photo ${n} of 3`, n);
-  const row = async () => (await v.locator(".photo-nav-button").allTextContents()).join("+");
+  const row = async () => (await v.locator(".photo-nav-words > :first-child").allTextContents()).join("+");
   check("4.1 first new photo: no small button", (await row()) === ""); await shot(page, `p-photo-${kind}-1`);
   await v.locator(".primary-button").click(); await at(2); check("4.1 second new photo: Previous only", (await row()) === "Previous", await row()); await shot(page, `p-photo-${kind}-2`);
   const w = await v.evaluate((d) => [d.querySelector(".photo-nav-button").getBoundingClientRect().width, d.getBoundingClientRect().width]); check("4.1 the small button doesn't fill the row", w[0] < w[1] / 2, String(w));
   await v.locator(".primary-button").click(); await at(3); await v.locator(".primary-button").click(); await v.waitFor({ state: "detached" });
   await page.locator(".modal .photo-tile").nth(1).click(); await at(2); check("4.1 looking again, middle: both", (await row()) === "Previous+Next", await row()); await shot(page, `p-photo-${kind}-both`);
-  await v.locator(".photo-nav-next").click(); await at(3); check("4.1 last: Previous only", (await row()) === "Previous", await row());
+  const widths = () => v.locator(".photo-nav-button").evaluateAll((b) => b.map((x) => x.getBoundingClientRect().width)); const both = await widths(); check(`4.1 both equally wide (${both})`, Math.abs(both[0] - both[1]) < 0.1);
+  check("4.1 their names are one word each", (await v.getByRole("button", { name: "Previous", exact: true }).count()) === 1 && (await v.getByRole("button", { name: "Next", exact: true }).count()) === 1);
+  await v.locator(".photo-nav-next").click(); await at(3); check("4.1 last: Previous only", (await row()) === "Previous", await row()); await page.waitForTimeout(500); const alone = await widths(); check(`4.1 alone it keeps its width (${alone})`, Math.abs(alone[0] - both[0]) < 0.1);
   await v.locator(".photo-nav-button").click(); await at(2); await v.locator(".photo-nav-button").first().click(); await at(1); check("4.1 first: Next only", (await row()) === "Next", await row());
   await v.locator(".cover-stage img").click({ position: { x: 60, y: (await v.locator(".cover-stage img").boundingBox()).height - 20 } }); check("4.1 a cover can be put at the photo's foot", (await v.locator(".photo-cover").count()) === 1); await shot(page, `p-photo-${kind}-cover`);
 });
