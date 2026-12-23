@@ -187,19 +187,24 @@ function inPageChecks() {
   };
   const faded = (color, el) => ({ ...color, a: color.a * solidity(el) });
 
+  // The widest line round a box that scrolls: the sighting card's, in CSS px.
+  const LINE = 2;
   const measure = [];
   const counts = { text: 0, icon: 0, edge: 0, targets: 0 };
   // A line of text, an icon or a box is measured where it shows: cut to the
   // boxes around it that scroll or hide what spills over, and only when no
   // sheet or bar covers one of its corners.
-  const showing = (el, rect) => {
+  const showing = (el, rect, ring = 0) => {
     let { left, top, right, bottom } = rect;
+    const clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const s = getComputedStyle(a);
       if (s.overflowX === "visible" && s.overflowY === "visible") continue;
       const box = a.getBoundingClientRect();
       [left, top] = [Math.max(left, box.left), Math.max(top, box.top)];
       [right, bottom] = [Math.min(right, box.right), Math.min(bottom, box.bottom)];
+      [clip.left, clip.top] = [Math.max(clip.left, box.left), Math.max(clip.top, box.top)];
+      [clip.right, clip.bottom] = [Math.min(clip.right, box.right), Math.min(clip.bottom, box.bottom)];
     }
     [left, top] = [Math.max(left, 0), Math.max(top, 0)];
     [right, bottom] = [Math.min(right, innerWidth), Math.min(bottom, innerHeight)];
@@ -210,16 +215,24 @@ function inPageChecks() {
         return hit && (hit.contains(el) || el.contains(hit) || hit.closest("label")?.contains(el));
       }),
     );
-    // The sides that are cut off (scrolled out of a dialog, say): what lies
-    // beyond them isn't next to it.
-    const cut = { left: left > rect.left + 1, top: top > rect.top + 1, right: right < rect.right - 1, bottom: bottom < rect.bottom - 1 };
-    return clear ? { x: left, y: top, width: right - left, height: bottom - top, cut } : null;
+    // The sides that are cut off (scrolled out of a dialog, say), or that end
+    // so close to it that the pixels read beside a field (4 px, more with a
+    // focus ring: seen-behind.mjs) lie beyond it: what is there isn't next to it.
+    const cut = { left: clip.left > rect.left - 4 - ring, top: clip.top > rect.top - 4 - ring, right: clip.right < rect.right + 4 + ring, bottom: clip.bottom < rect.bottom + 4 + ring };
+    if (!clear) return null;
+    // Half scrolled out of sight: the last pixels are the line round the box
+    // that cuts it, which is gone once it is scrolled into view.
+    const x = left + (left > rect.left + 1 ? LINE : 0);
+    const y = top + (top > rect.top + 1 ? LINE : 0);
+    const x2 = right - (right < rect.right - 1 ? LINE : 0);
+    const y2 = bottom - (bottom < rect.bottom - 1 ? LINE : 0);
+    return x2 - x < 2 || y2 - y < 2 ? null : { x, y, width: x2 - x, height: y2 - y, cut };
   };
-  const add = (kind, el, colors, need, rects, around) => {
-    const seen = rects.map((rect) => showing(el, rect)).filter(Boolean);
+  const add = (kind, el, colors, need, rects, around, ring) => {
+    const seen = rects.map((rect) => showing(el, rect, ring)).filter(Boolean);
     if (!seen.length) return;
     counts[kind]++;
-    measure.push({ kind, at: name(el), colors, need, around, rects: seen });
+    measure.push({ kind, at: name(el), colors, need, around, ring, rects: seen });
   };
 
   // Text: every element with its own visible text.
@@ -230,7 +243,8 @@ function inPageChecks() {
     const el = node.parentElement;
     if (!el || seen.has(el)) continue;
     seen.add(el);
-    if (el.closest("script, style, noscript, svg, .visually-hidden")) continue;
+    // An emoji is a picture: its colours are its own, not the text's.
+    if (el.closest("script, style, noscript, svg, .visually-hidden, .avatar-emoji-glyph")) continue;
     if (!shown(el) || inactive(el)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -314,6 +328,12 @@ function inPageChecks() {
     }
     return out;
   };
+  // How far a focused field's ring reaches: a shadow that only spreads.
+  const ringOf = (s) =>
+    Math.max(0, ...s.boxShadow.split(/,(?![^(]*\))/).map((part) => {
+      const [x, y, blur, spread] = (part.replace(/\([^)]*\)/g, "").match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return x || y || blur || part.includes("inset") ? 0 : Math.ceil(spread ?? 0);
+    }));
   const fields = document.querySelectorAll(
     'input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="hidden"]), textarea, select, .report-form .choice, .search-field, .switch-track',
   );
@@ -324,7 +344,7 @@ function inPageChecks() {
     const fill = parse(s.backgroundColor);
     const colors = edgeColors(s);
     if (fill?.a) colors.push(fill);
-    add("edge", field, colors.length ? colors.map((c) => faded(c, field)) : [{ r: 0, g: 0, b: 0, a: 0 }], 3, [field.getBoundingClientRect()], true);
+    add("edge", field, colors.length ? colors.map((c) => faded(c, field)) : [{ r: 0, g: 0, b: 0, a: 0 }], 3, [field.getBoundingClientRect()], true, ringOf(s));
   }
   // The status dots, with the dark edge the yellow one has in light mode.
   for (const dot of document.querySelectorAll(".stat-dot")) {
@@ -534,6 +554,11 @@ async function audit(page, where, layout) {
       else note(`phone text ${t.size}px ${t.at}`);
     }
   }
+  // A focus ring or a fade caught halfway is not what people see: jump to its
+  // end. What moves forever (the lava lamp) goes on.
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+  });
   const result = await page.evaluate(inPageChecks);
   for (const key of ["text", "icon", "edge", "targets"]) totals[key] += result.counts[key];
   const behind = await seenBehind(page, result.measure);

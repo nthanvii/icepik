@@ -4,7 +4,7 @@
 // see them, which the elements' own background colours don't show.
 //
 //   const behind = await seenBehind(page, items);
-//   items:  [{ rects: [{ x, y, width, height }], colors: [{ r, g, b, a }], around? }]
+//   items:  [{ rects: [{ x, y, width, height }], colors: [{ r, g, b, a }], around?, ring? }]
 //   behind: [{ value, on, over }]   value: the lowest contrast found
 //
 // The map becomes plain white, then plain black, the blur is left out, and
@@ -13,7 +13,7 @@
 // drawn round it) against a pixel; the 2% of pixels with the lowest contrast
 // are left out, so a hairline that crosses the box doesn't count as its
 // background. With `around`, the pixels just outside the box are read, for the
-// edge of a field.
+// edge of a field, and outside its focus ring: `ring` is how wide that is.
 
 const BARE = `
   *, *::before, *::after {
@@ -96,16 +96,16 @@ async function readPixels({ png, items }) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   };
-  return items.map(({ rects, colors, around }) => {
+  return items.map(({ rects, colors, around, ring = 0 }) => {
     const counts = new Map();
     for (const { x, y, width, height, cut } of rects)
       if (around) {
         // Two pixels wide, two pixels away, along the middle of each side that
         // isn't cut off.
-        if (!cut?.top) read(x + width * 0.25, y - 4, width * 0.5, 2, counts);
-        if (!cut?.bottom) read(x + width * 0.25, y + height + 2, width * 0.5, 2, counts);
-        if (!cut?.left) read(x - 4, y + height * 0.3, 2, height * 0.4, counts);
-        if (!cut?.right) read(x + width + 2, y + height * 0.3, 2, height * 0.4, counts);
+        if (!cut?.top) read(x + width * 0.25, y - 4 - ring, width * 0.5, 2, counts);
+        if (!cut?.bottom) read(x + width * 0.25, y + height + 2 + ring, width * 0.5, 2, counts);
+        if (!cut?.left) read(x - 4 - ring, y + height * 0.3, 2, height * 0.4, counts);
+        if (!cut?.right) read(x + width + 2 + ring, y + height * 0.3, 2, height * 0.4, counts);
       } else read(x, y, width, height, counts);
     const all = [...counts].map(([key, count]) => {
       const [r, g, b] = [(key >> 16) / 255, ((key >> 8) & 255) / 255, (key & 255) / 255];
