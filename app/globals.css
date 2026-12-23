@@ -1865,11 +1865,19 @@ input:placeholder-shown {
 }
 
 /* Always one line (the owner chose this). Only a name wider than the whole
-   form ends in "…"; screen readers get it in full. */
+   form ends in "…", and then the rest can be scrolled to, sideways: with wider
+   text spacing nothing is lost (WCAG 1.4.12). */
 .spot-searched-name {
-  overflow: hidden;
+  position: relative;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.spot-searched-name[data-scrolled] {
+  text-overflow: clip;
 }
 
 .spot-searched svg {
@@ -4019,8 +4027,28 @@ input:placeholder-shown {
     flex: 1;
   }
 
-  .report-submit {
-    min-height: 3.25rem;
+  /* A form shorter than the screen fills it, so its buttons are at the bottom
+     either way. */
+  .modal:has(> .report-form) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal > .report-form {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .report-form > * {
+    flex-shrink: 0;
+  }
+
+  /* As low as the buttons allow, so more of the form is in view. */
+  .report-actions {
+    gap: 0.625rem;
+    margin-top: auto;
+    padding-block: 0.625rem max(0.625rem, var(--safe-bottom));
   }
 
   /* Know Your Rights is one of the three tabs: its page leaves the tabs in
@@ -6047,6 +6075,11 @@ input:placeholder-shown {
   scroll-padding-block-end: 11rem;
 }
 
+/* The whole card of a chosen kind, not only the hidden radio button in it. */
+.report-form .choice input {
+  scroll-margin-block: 5rem;
+}
+
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .modal,
   .modal-layer {
@@ -7076,25 +7109,25 @@ input:placeholder-shown {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .photo-viewer[open] {
+  :is(.photo-viewer, .post-check)[open] {
     transition:
       opacity var(--motion-medium) var(--ease-out),
       translate var(--motion-medium) var(--ease-out),
       scale var(--motion-medium) var(--ease-out);
   }
 
-  .photo-viewer[open]::backdrop {
+  :is(.photo-viewer, .post-check)[open]::backdrop {
     transition: opacity var(--motion-medium) var(--ease-out);
   }
 
   @starting-style {
-    .photo-viewer[open] {
+    :is(.photo-viewer, .post-check)[open] {
       opacity: 0;
       translate: 0 0.75rem;
       scale: 0.98;
     }
 
-    .photo-viewer[open]::backdrop {
+    :is(.photo-viewer, .post-check)[open]::backdrop {
       opacity: 0;
     }
   }
@@ -7102,15 +7135,44 @@ input:placeholder-shown {
 
 /* Reduced motion: only a short fade. */
 @media (prefers-reduced-motion: reduce) {
-  .photo-viewer[open] {
+  :is(.photo-viewer, .post-check)[open] {
     transition: opacity 0.1s linear;
   }
 
   @starting-style {
-    .photo-viewer[open] {
+    :is(.photo-viewer, .post-check)[open] {
       opacity: 0;
     }
   }
+}
+
+/* The question before posting (phones): a small card in the middle. */
+.post-check {
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  border: 0.0625rem solid var(--glass-line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1.5rem 4rem color-mix(in srgb, var(--shadow) 55%, transparent);
+}
+
+.post-check::backdrop {
+  background: var(--overlay-tint);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.post-check h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.post-check p {
+  margin: 0.5rem 0 1.25rem;
+  line-height: 1.5;
 }
 
 .photo-viewer-head {

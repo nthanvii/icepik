@@ -36,6 +36,7 @@ import {
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
 import { PhotoPicker, type PhotoAccess } from "./photo-picker";
+import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
 
 type Props = {
@@ -122,6 +123,10 @@ export function ReportForm({
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // Phones: the safety tip is on screen, after "Post sighting" was pressed.
+  // Once answered it isn't asked again for this report.
+  const [checking, setChecking] = useState(false);
+  const checked = useRef(false);
   const stopWaiting = useCallback(() => setWaiting(false), []);
   useEffect(() => {
     if (photoWork || !waiting) return;
@@ -297,6 +302,11 @@ export function ReportForm({
       setProblem("counts");
       return setMessage("countsRange");
     }
+    if (phone && !checked.current) {
+      setMessage(null);
+      setProblem(null);
+      return setChecking(true);
+    }
     if (photoWork) {
       setMessage(null);
       setProblem(null);
@@ -349,10 +359,14 @@ export function ReportForm({
           <div className="spot-searched" title={searched.label}>
             <SearchIcon />
             {/* The short name shows; screen readers get the full one. */}
-            <span className="spot-searched-name" aria-hidden="true">
-              {t("place.searched", { name: searchedName })}
+            <span
+              className="spot-searched-name"
+              // Scrolled, the end of a long name shows instead of the "…".
+              onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft > 0)}
+            >
+              <span aria-hidden="true">{t("place.searched", { name: searchedName })}</span>
+              <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
             </span>
-            <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
           </div>
         ) : null}
         <div className="spot-row">
@@ -379,6 +393,11 @@ export function ReportForm({
       <p className="visually-hidden" role="status">
         {searched && !searched.moved && pinReturned ? t("report.pinReturned") : ""}
       </p>
+
+      {/* At the top: with the buttons always in view, a report can be posted
+          without scrolling to the end of the form. Phones have no room for it
+          here, so there it comes up when Post is pressed. */}
+      {phone ? null : <p className="form-tip">{t("report.safetyTip")}</p>}
 
       {nearby.length ? (
         <section className="nearby" aria-labelledby={nearbyTitleId}>
@@ -564,8 +583,6 @@ export function ReportForm({
         onAttention={stopWaiting}
       />
 
-      <p className="form-tip">{t("report.safetyTip")}</p>
-
       {/* Always in view. A message about the report shows here too, so it's
           seen wherever the form is scrolled to. */}
       <div className="sticky-actions report-actions">
@@ -589,6 +606,17 @@ export function ReportForm({
           </button>
         </div>
       </div>
+
+      {checking ? (
+        <PostCheck
+          onBack={() => setChecking(false)}
+          onPost={() => {
+            checked.current = true;
+            setChecking(false);
+            form.current?.requestSubmit();
+          }}
+        />
+      ) : null}
     </form>
   );
 }

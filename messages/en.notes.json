@@ -3722,8 +3722,28 @@
     "labelOf": null,
     "refersTo": []
   },
+  "report.checkTitle": {
+    "note": "Title of the small dialog that shows the safety tip on phones, after Post sighting is pressed and before the report is sent.",
+    "screen": "report",
+    "tier": 2,
+    "max": 30,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.checkBack": {
+    "note": "Button in that dialog: closes it and goes back to the report, which is not sent. Left of report.post.",
+    "screen": "report",
+    "tier": 2,
+    "max": 14,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "report.safetyTip": {
-    "note": "Safety tip above the report form's buttons. Advises waiting until they have left the area before posting. Up to four lines.",
+    "note": "Safety tip: near the top of the report form on tablets and computers; on phones in a small dialog after Post sighting is pressed. Advises waiting until they have left the area before posting. Up to four lines.",
     "screen": "report",
     "tier": 1,
     "max": 130,

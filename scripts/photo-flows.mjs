@@ -425,12 +425,19 @@ const cardPixel = (page, n, x, y) =>
   }, [x, y]);
 const black = (rgb) => rgb.every((c) => c < 24);
 
+// "Post sighting", and on phones the question that comes first.
+async function pressPost(page) {
+  await page.click(".modal .report-submit");
+  if (await page.locator(".report-form > .form-tip").count()) return;
+  await page.click(".post-check .primary-button");
+}
+
 async function fillAndPost(page, description) {
   await page.locator(".modal .choice").first().click();
   const details = page.locator(".modal .add-details:not(.add-photos)");
   if (await details.count()) await details.click();
   await page.locator(".modal textarea").fill(description);
-  await page.click(".modal .report-submit");
+  await pressPost(page);
 }
 
 // --- The flows -------------------------------------------------------------
@@ -748,7 +755,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const response = await page.request.post(photoRequest.url, { headers: photoRequest.headers, data: photoRequest.body });
       return response.text();
     };
-    await page.click(".modal .report-submit");
+    await pressPost(page);
     await waitNotice(page, /posted/i);
     check(label("The report posts with its photos"), /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
     const stored = (await mock(path, "photos")).filter((p) => !before.has(p.name));

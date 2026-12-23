@@ -118,6 +118,7 @@ export const STATES = [
   "report-form",
   "report-nearby",
   "report-error",
+  "report-check",
   "settings",
   "settings-places",
   "settings-alerts",
@@ -752,6 +753,15 @@ export const STEPS = {
     await startReportAt(page, false, layout);
     await page.click(".report-submit");
     await page.waitForSelector(".modal .form-error");
+  },
+  // Phones only: the safety tip, asked after "Post sighting" is pressed.
+  async "report-check"(page, { layout }) {
+    if (layout !== "phone") return false;
+    await startReportAt(page, false, layout);
+    await page.locator(".modal .choice").first().click();
+    await page.click(".report-submit");
+    await page.waitForSelector(".post-check[open]");
+    await page.waitForTimeout(400);
   },
   async settings(page) {
     await openSettings(page);

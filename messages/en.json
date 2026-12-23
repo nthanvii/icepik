@@ -354,6 +354,8 @@
   "report.photosLockedUntil": "You can add photos from {time}.",
   "report.photosUnavailable": "Photos can’t be added here.",
   "report.addingPhoto": "Adding photo {number} of {count}…",
+  "report.checkTitle": "Before you post",
+  "report.checkBack": "Go back",
   "report.safetyTip": "For your safety, you can post after you've left the area. A pin posted on the spot shows people you were just there.",
   "report.cancel": "Cancel",
   "report.posting": "Posting…",
