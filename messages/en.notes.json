@@ -2475,7 +2475,7 @@
     "refersTo": []
   },
   "status.verified": {
-    "note": "Status of a sighting (at least one person confirmed it): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2521,7 +2521,7 @@
     "refersTo": []
   },
   "status.unverified": {
-    "note": "Status of a sighting (nobody has confirmed or disputed it yet): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (not enough people have confirmed or disputed it yet; there can already be a vote): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2567,7 +2567,7 @@
     "refersTo": []
   },
   "status.disputed": {
-    "note": "Status of a sighting (people have disputed it): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 20,
