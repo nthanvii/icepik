@@ -828,6 +828,27 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("...until Escape is pressed again, which keeps the form"), (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
     await emptyForm();
 
+    // By keyboard on "Next" when another photo gets ready: "Next photo" takes
+    // its place, and focus goes there. Focus elsewhere stays where it is.
+    for (const [from, to] of [["Next", "Next photo"], ["Add cover", "Add cover"]]) {
+      await choose(page, [blue]);
+      await choose(page, [green]);
+      await hold(page);
+      await page.setInputFiles(input, [blue]);
+      await held(page, 1);
+      await openTile(page, 0);
+      await viewerButton(page, from).focus();
+      await release(page);
+      await viewerButton(page, "Next photo").waitFor();
+      await settle(page);
+      const focusOn = await page.evaluate(() => document.activeElement?.textContent ?? "");
+      check(label(from === to ? "...and focus on another button stays" : "Focus on Next moves to Next photo, which takes its place"), focusOn === to, focusOn.slice(0, 40));
+      await page.keyboard.press("Escape");
+      await shows(page, "Photo 3 of 3");
+      await closeViewer(page);
+      await emptyForm();
+    }
+
     // The report is sent in the moment between Done and the photo's end. A
     // press then is ignored (below), so the form is sent as its own code does.
     await choose(page, [blue]);

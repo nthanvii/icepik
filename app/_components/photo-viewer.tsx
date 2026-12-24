@@ -93,6 +93,7 @@ export function PhotoNav({
   hasNext,
   onPrevious,
   onNext,
+  onNextFocus,
 }: {
   previousLabel: string;
   nextLabel: string;
@@ -100,6 +101,8 @@ export function PhotoNav({
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  // Whether Next has keyboard focus, for when it goes without being pressed.
+  onNextFocus?: (focused: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
@@ -128,7 +131,7 @@ export function PhotoNav({
         </button>
       ) : null}
       {hasNext ? (
-        <button type="button" className="photo-nav-button photo-nav-next" onClick={go(onNext)}>
+        <button type="button" className="photo-nav-button photo-nav-next" onClick={go(onNext)} onFocus={() => onNextFocus?.(true)} onBlur={() => onNextFocus?.(false)}>
           {words(nextLabel, previousLabel)}
           <ChevronIcon direction="right" />
         </button>

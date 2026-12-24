@@ -134,6 +134,15 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
     else if (typeof target === "number") coverButtons.current[target]?.focus();
   }, [covers]);
 
+  // Another photo got ready: "Next photo" takes the place of Next, so focus on
+  // Next goes there.
+  const onward = useRef<HTMLButtonElement>(null);
+  const nextFocused = useRef(false);
+  useEffect(() => {
+    if (hasNext && nextFocused.current) onward.current?.focus();
+    nextFocused.current = false;
+  }, [hasNext]);
+
   // The smallest width and height, as fractions of the photo as it is on
   // screen now.
   function smallest() {
@@ -419,6 +428,9 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
             ending.current = "after";
             close();
           }}
+          onNextFocus={(focused) => {
+            nextFocused.current = focused;
+          }}
         />
       ) : null}
       {/* Always the same three tools, so nothing moves: Remove cover is
@@ -459,6 +471,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
           {t("report.removeThisPhoto")}
         </button>
         <button
+          ref={onward}
           type="button"
           className="primary-button"
           onClick={() => {
