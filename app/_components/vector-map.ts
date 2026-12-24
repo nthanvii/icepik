@@ -1,6 +1,6 @@
 // MapLibre GL, its stylesheet, the bridge that draws a MapLibre map as a
 // Leaflet layer, and the colours of the map's names. A download of its own,
-// asked for only when the browser has WebGL2 (hasWebGL2 in leaflet.ts), so
+// asked for only when the browser has WebGL2 (lib/webgl.ts), so
 // the raster map never loads it.
 import { MaplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";

@@ -188,7 +188,7 @@ One line for each item. The details are under its ID further down. "First" means
 
 | ID | What | Group | Stage | Risk | Effort | Recommended | Owner's answer | Status |
 |---|---|---|---|---|---|---|---|---|
-| 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes | approved |  |
+| 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes | approved | done in stage 1 |
 | 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved |  |
 | 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
 | 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
@@ -216,7 +216,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
-| 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved |  |
+| 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
@@ -265,12 +265,12 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved |  |
 | 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved |  |
 | 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved |  |
-| 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved |  |
+| 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved | done in stage 1 |
 | 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved |  |
 | 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved |  |
 | 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved |  |
-| 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved |  |
+| 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved | done in stage 1 |
 | 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes | after stage 2 |  |
 | 3.12 | "1200 block of ..." is probably never suggested | B | 3 | low | small | yes | after stage 2 |  |
 | 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes | approved |  |
@@ -472,6 +472,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   A chunk that fails to load (weak connection, new deployment) needs an answer. Calling `import()` again can't help, because the build's loader keeps the failure (see "Facts"): only reloading the page asks again. That loses nothing here, since the agreement is already stored and nothing has been typed yet. So say what happened and give a button that reloads. Two existing texts fit: `error.listLoadFailed` ("Check your connection, then try again.") and `map.list.retry` ("Try again").
 - Gain: about 135 KB less JavaScript on the terms screen, 0.7 s at 1.6 Mbps, plus the time to parse and run it.
 - Checks: every flow script passes the terms first (`agree()` in setup-flows.mjs and alerts-flows.mjs, the same steps in photo-flows.mjs, recovery-flows.mjs and capture-layout.mjs, `passConsent()` in scripts/lib/app-states.mjs). None covers a chunk that fails to load: add one.
+- Done in stage 1: `app/_components/map-code.tsx` loads the map screen (`map-app.tsx`, Leaflet and Supabase with it) with `import()`: as soon as the shell runs for someone who agreed before, else at "I agree". `POLICY_VERSION` has a file of its own (`policy-version.ts`). If that download fails, the screen says so with the list's own words, and "Try again" loads the page again: a newer version of the site may no longer have the old files. The new checks in `setup-flows.mjs` (`loading`, on a computer and a phone) fail on the old code.
 
 ### 1.2 Load the map's code while the person reads the terms (already approved)
 - Group: A (approved by the owner). Stage: 1. Risk: medium. Effort: small, once 1.1 is done. Recommend: yes.
@@ -787,6 +788,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `bounds` is only set once Leaflet runs (`sightings-map.tsx:626`), and the line for "still loading" comes before the one for errors. Steps: open the map on a connection that drops during that download, or from an old tab after a new deployment. The person sees an empty map and "Loading sightings…" with no "Try again", although the sightings themselves arrived.
 - Fix: catch the failed import, tell MapApp, and show the existing `error.listLoadFailedTitle` / `error.listLoadFailed` with its "Try again". In this case the button must reload the page. No new text.
 - Checks: none. Add one to `setup-flows.mjs` that aborts the Leaflet file.
+- Done in stage 1: with 3.5, Leaflet is part of the map screen's code, so a failed download is the case of 1.1, with its message and button. `setup-flows.mjs` (`loading`) aborts that file, and brings it back for "Try again".
 
 ### 2.4 Asking the map to move before Leaflet has loaded does nothing, and is never repeated
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, before or together with 2.26.
@@ -794,7 +796,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `mapApi.current` exists from the first render, so `if (!mapApi.current) return` at 1280 and 1285 does not mean the map is there. `onMyPosition` sets `centeredOnMe.current = true` and then calls a `centerOn` that does nothing: the map stays on the whole country, although 1297 says "from the whole country, fly to the person's city". Steps: a returning person with location allowed, whose position and covered area arrive before Leaflet. Today that is rare, because the covered area is the larger download (about 96 KB compressed against 43). It becomes likelier once stage 1 fetches more in parallel. In the same way an alert tapped to open ICEPik doesn't bring its pin into view if the sightings arrive before Leaflet, and a spot chosen that early never gets `aria-describedby`.
 - Fix: a yes or no, `mapReady = bounds !== null` (`bounds` is set by `reportView()` at `sightings-map.tsx:626`, after the map exists), in the conditions and the dependencies of the effects at 1127, 1274, 1304 and 1467. Not `bounds` itself, which changes with every move.
 - Checks: none looks for the missing flight. Add one to `setup-flows.mjs` that delays the Leaflet file.
-- Done in stage 1: `mapReady` in the four effects, as described. The new check in `setup-flows.mjs` (`loading`) holds Leaflet back until the position is known: before the fix the map stayed on the whole country, now it flies to the person.
+- Done in stage 1: `mapReady` in the four effects, as described. The new check in `setup-flows.mjs` (`loading`) holds Leaflet back until the position is known: before the fix the map stayed on the whole country, now it flies to the person. With 3.5 the map starts together with the screen, so the four effects need no `mapReady` any more and it was taken out again; the check stays.
 
 ### 2.5 A failed reload makes the app forget which reports and votes are yours
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1196,6 +1198,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: when `map-app.tsx` becomes a separate download that never runs on the server, import `leaflet.ts` normally in `sightings-map.tsx`. The browser then requests Leaflet together with the map's code. This works only if that code isn't rendered on the server, because Leaflet needs `window` when it is imported. Until the split exists, call `import("./leaflet")` as early as the app knows that the terms were accepted.
 - Gain: at least one round trip (150 ms in the test setup), probably 0.2 to 0.4 seconds, because the connection is partly idle while the app's code runs. Needs a trial.
 - Checks: `measure-speed.mjs` (`pin`), `setup-flows.mjs`.
+- Done in stage 1: Leaflet is an ordinary import of `sightings-map.tsx`, so it arrives with the map screen's code and the map starts in the same step. `leaflet.ts` is gone; its WebGL2 test is `lib/webgl.ts`.
 
 ### 3.6 A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
@@ -1239,6 +1242,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
   The first point was seen in a browser: with Leaflet's file blocked once, the panel still said "Loading sightings…" after 12 seconds, without a button. The second comes from reading the code and the built loader (`turbopack-*.js` of a build of this commit). MapLibre itself is fine: its failure is caught and the map images take over (`:486`).
 - Fix: 1. catch the failure of `import("./leaflet")` and tell `map-app.tsx`, which shows the list's existing error ("Couldn't load sightings", "Check your connection, then try again.") with its button. The button must reload the page, because the loader never asks for a failed file again. The test for `!bounds` at `:1935` stands before the error branch, so its order has to change too. On phones the list is in the closed Reports sheet, so show the same text as a notice as well. 2. Load the outline as a static file with `fetch(new URL("./service-area.json", import.meta.url))` in the browser, in a small file of its own, and forget the promise when it fails, so the next check asks again. The server keeps importing the JSON through `lib/service-area.ts`. Try in a scratch copy first that the build puts out a `.json` file that way and that it is sent compressed (293 KB against 95 KB). No new text is needed.
 - Checks: none. Add to `setup-flows.mjs`: abort the Leaflet file once and expect the error and its button; abort the outline once and expect the second pin check to work.
+- Done in stage 1: Leaflet: see 1.1 and 2.3. The outline: Next.js 16.5.3 (10.1) no longer keeps a failed `import()`, so the next pin check asks again by itself (checked in the browser: it failed on 16.2.4), and the map asks again at its next move. The new check aborts the outline once and expects the second pin check to work.
 
 ### 3.11 Address search and street lookup have no time limit, and share copied code
 - Group: B (an answer slower than the limit becomes the 502 error instead of a late result). Stage: 3. Risk: low. Effort: small. Recommend: yes.

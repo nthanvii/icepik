@@ -1,7 +1,3 @@
-// Change the version whenever the text below changes: everyone is asked to
-// agree again. The accepted version is kept in localStorage only.
-export const POLICY_VERSION = "2026-12-24";
-
 import type { ReactNode } from "react";
 import { useT } from "@/lib/i18n/react";
 import type { MessageKey } from "@/lib/i18n/core";
@@ -14,7 +10,7 @@ import type { MessageKey } from "@/lib/i18n/core";
 // Rights card, the choice of miles or kilometers and the distances in both units
 // on 23 December 2026. The words live in messages/en.json (one message per list item, tier
 // 1); changing them changes the terms, so it needs the owner's approval and a
-// new POLICY_VERSION.
+// new POLICY_VERSION (policy-version.ts).
 const TERMS: MessageKey[] = [
   "policy.terms.sightings",
   "policy.terms.ownEyes",

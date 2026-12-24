@@ -6,7 +6,8 @@ import { useT } from "@/lib/i18n/react";
 import { BrandLogo } from "./brand-logo";
 import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
-import { POLICY_VERSION, PolicyText } from "./policy";
+import { PolicyText } from "./policy";
+import { POLICY_VERSION } from "./policy-version";
 
 // Shown before anything else loads: no sign-in, map tiles or CAPTCHA until
 // the person agrees. Agreeing is remembered in this browser only; nothing

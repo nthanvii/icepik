@@ -372,8 +372,6 @@ export function MapApp() {
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  // Set once the map has started. Before that, asking it to move does nothing.
-  const mapReady = bounds !== null;
   const [notice, setNotice] = useState<Notice | null>(null);
   // Which notice is showing, where code needs to know: the demo's opening one.
   const [noticeKind, setNoticeKind] = useState<"demo-about" | null>(null);
@@ -1138,7 +1136,7 @@ export function MapApp() {
     if (!container) return;
     if (waitingForSpot) container.setAttribute("aria-describedby", "pick-help");
     else container.removeAttribute("aria-describedby");
-  }, [waitingForSpot, mapReady]);
+  }, [waitingForSpot]);
 
   // A click or tap anywhere outside the search box closes its results. Listen
   // in the capture phase so the map can't swallow the event first.
@@ -1281,12 +1279,12 @@ export function MapApp() {
     if (selected) mapApi.current?.showPoint(selected, mapPadding());
   });
   useEffect(() => {
-    if (revealCount && mapReady) revealSelected();
-  }, [revealCount, mapReady]);
+    if (revealCount) revealSelected();
+  }, [revealCount]);
 
   const onMyPosition = useEffectEvent(async () => {
     const position = me.position;
-    if (!position || !mapReady) return;
+    if (!position || !mapApi.current) return;
     // Somewhere the map doesn't go (lib/service-area.ts): stay put.
     const covered = await loadServiceArea()
       .then((inArea) => inArea(position))
@@ -1312,7 +1310,7 @@ export function MapApp() {
   });
   useEffect(() => {
     onMyPosition();
-  }, [me.position, mapReady]);
+  }, [me.position]);
 
   // The re-center button was used before the position was known, and it
   // can't be: say why.
@@ -1465,8 +1463,8 @@ export function MapApp() {
     if (isPhone()) setPanelOpen(false);
   }
 
-  // A tapped alert: once the pins and the map have loaded, open its sighting
-  // as tapping its pin does, or show where it was if it's gone.
+  // A tapped alert: once the pins have loaded, open its sighting as tapping
+  // its pin does, or show where it was if it's gone.
   const openRequested = useEffectEvent((request: OpenRequest) => {
     if (sightings.some((s) => s.id === request.id)) return showSighting(request.id);
     void mapApi.current?.focusSpot(request, mapPadding(), DETAIL_ZOOM);
@@ -1474,10 +1472,10 @@ export function MapApp() {
   });
   const handledOpen = useRef<OpenRequest | null>(null);
   useEffect(() => {
-    if (!openRequest || openRequest === handledOpen.current || loadState !== "ready" || !mapReady) return;
+    if (!openRequest || openRequest === handledOpen.current || loadState !== "ready") return;
     handledOpen.current = openRequest;
     openRequested(openRequest);
-  }, [openRequest, loadState, mapReady]);
+  }, [openRequest, loadState]);
 
   function showPoints(points: Point[]) {
     if (isPhone()) setPanelOpen(false);

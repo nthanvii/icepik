@@ -29,9 +29,10 @@
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
-//   - a pin check asks again for the outline of the covered places if it
-//     couldn't be downloaded, and the first position still moves a map that
-//     started after it;
+//   - a returning person's map: if its code can't be downloaded the screen
+//     says so and "Try again" works, a pin check asks again for the outline of
+//     the covered places, and the first position moves the map however late
+//     Leaflet arrives;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -944,6 +945,21 @@ const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 
 if (wants("loading")) {
+  for (const size of ["1280x800", "390x844"]) {
+    const context = await returning({ size });
+    let broken = true;
+    await holdFile(context, LEAFLET, () => broken && "fail");
+    const page = await openPage(context);
+    const again = page.getByRole("button", { name: "Try again" });
+    const said = await again.waitFor({ timeout: 10000 }).then(() => page.locator("main").innerText(), () => page.locator("main").innerText());
+    check(`${size}: without the map's code, the screen says it couldn't load`, said.includes("Couldn't load sightings") && said.includes("Try again"), JSON.stringify(said.slice(0, 200)));
+    broken = false;
+    await again.click({ timeout: 1000 }).catch(() => {});
+    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    check(`${size}: "Try again" brings the map and its pins`, back);
+    await context.close();
+  }
+
   {
     const context = await returning();
     let broken = true;
@@ -963,18 +979,13 @@ if (wants("loading")) {
   }
 
   {
-    // The position is known before the map has started.
+    // Leaflet arrives late, long after a position could have.
     const context = await returning({ position: PHILADELPHIA });
-    let release;
-    const held = new Promise((done) => (release = done));
-    await holdFile(context, LEAFLET, () => held);
+    await holdFile(context, LEAFLET, () => new Promise((done) => setTimeout(done, 2000)));
     await context.addInitScript(() => {
       navigator.permissions.query = (d) => Promise.resolve({ name: d.name, state: "granted", onchange: null });
     });
     const page = await openPage(context);
-    await page.waitForFunction(() => window.__geoCalls > 0);
-    await page.waitForTimeout(1500);
-    release();
     await page.waitForSelector(".my-location-icon", { state: "attached" });
     // On the whole country Philadelphia is far to the right; once the map has
     // flown there, it is in the middle of the part beside the panel.
@@ -983,7 +994,7 @@ if (wants("loading")) {
       const dot = document.querySelector(".my-location-icon").getBoundingClientRect();
       return (dot.left - map.left) / map.width < 0.75;
     }, null, { timeout: 6000 }).then(() => true, () => false);
-    check("A position found before the map has started still brings the map to it", flown);
+    check("When Leaflet arrives late, the first position still brings the map to it", flown);
     await context.close();
   }
 }

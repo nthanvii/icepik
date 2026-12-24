@@ -2556,6 +2556,11 @@ input:placeholder-shown {
   background: var(--surface);
 }
 
+.map-failed {
+  display: grid;
+  place-content: center;
+}
+
 .consent {
   display: grid;
   place-items: center;

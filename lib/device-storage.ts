@@ -100,6 +100,10 @@ function useStored(key: string) {
   );
 }
 
+export function readAcceptedPolicyVersion() {
+  return read(POLICY_KEY);
+}
+
 export function useAcceptedPolicyVersion() {
   return useStored(POLICY_KEY);
 }
