@@ -124,9 +124,9 @@ One line for each item. The details are under its ID further down. "First" means
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
 | A, speed and refactors | 0 | 15 | 30 | 32 | 77 |
-| B, behavior changes | 1 | 6 | 12 | 61 | 80 |
-| C, bugs | 4 | 4 | 39 | 40 | 87 |
-| All | 5 | 25 | 81 | 133 | 244 |
+| B, behavior changes | 3 | 6 | 12 | 61 | 82 |
+| C, bugs | 7 | 4 | 39 | 40 | 90 |
+| All | 10 | 25 | 81 | 133 | 249 |
 
 "If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. An empty status means not started.
 
@@ -259,6 +259,11 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved |  |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
 | 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
+| 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed |  |
+| 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed |  |
+| 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed |  |
+| 4.37 | A double press on "Next photo" closes the next photo before it was seen | B | first | low | small | yes | asked on 24 December 2026 |  |
+| 4.38 | On phones, a double tap on "Remove this photo" or on the photo's X throws the whole report away | B | first | low | small | yes | asked on 24 December 2026 |  |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
@@ -1574,6 +1579,46 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in Postgres 16 with the project's schema, by two of us. That Supabase passes unchanged updates on to the apps is assumed, not tried.
 - Fix: count first and update only when the number differs. For votes, set the counts and the expiry time in one update, and skip it when nothing differs. The stored results are the same.
 - Checks: none; the stand-in doesn't run the SQL.
+
+### 4.34 On a busy phone, the end of a drag is lost when "Done" follows at once
+- Group: C (privacy: the cover stays smaller, or where it was). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes, so after checkpoint 1: fixed under the brief's rule for bugs found later.
+- Where: `app/_components/photo-cover.tsx:113-116` (`coversRef`), `:283-303` (`onPointerMove`), `:323` (`onClose`)
+- Problem: "Done" hands over `coversRef.current`, which is only filled after React has drawn. React draws a movement with less hurry than a press. While the page is busy, the browser can deliver the last movement, the release, "Done" and the photo's closing one after the other, before anything is drawn. The photo is then covered as it was before that movement.
+  Seen in a browser, with that order forced: a corner dragged from 60% to 90% of the photo stayed at 60%. Never seen with nothing forced. In three other orders the movement was kept, so a first try to show it failed.
+- Fix: write the covers into the ref in the same step as the state, and let every handler read the ref.
+- Checks: `photo-flows.mjs`, "...and the end of the drag is kept".
+
+### 4.35 When the account changes in another tab, covers being drawn are lost and the photo can go out without them
+- Group: C (privacy). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes: fixed under the brief's rule for bugs found later.
+- Where: `app/_components/photo-picker.tsx:104-128` (what is shown without access), `:361` (`start`), `app/_components/report-form.tsx:352` (`photos.entries()`)
+- Problem: the form learns at once when another tab logs in to another account, or when the session ends. If the new account can't add photos, the picker shows its line instead of the photos, and the photo open large disappears without telling anyone its covers. The photo stays in the report as it was. Two results: "Post sighting" still sends the uncovered photo to the server, which refuses to store it. And when the first account comes back, the photo opens again without the covers, so "Done" leaves it uncovered and it is posted.
+  Seen in a browser with two tabs.
+- Fix: the picker remembers the covers as they are drawn and starts from them when the photo comes back. The form sends photos only while the account can add them, and otherwise says that not all photos could be added (a text that exists).
+- Checks: `photo-flows.mjs`, with two tabs.
+
+### 4.36 "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map
+- Group: C (privacy: a photo can be sent without ever having been seen large). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes: fixed under the brief's rule for bugs found later.
+- Where: `app/_components/photo-picker.tsx:153-180` (`choose`), `app/_components/photo-viewer.tsx:37-40` (`showModal`), `app/_components/map-app.tsx:2638` (`hidden`)
+- Problem: "Move pin" hides the form but keeps it. When the photo is ready, it opens inside the hidden form. The browser accepts that: nothing is to be seen, but the map, the pin and "Back to form" no longer react. Escape closes the photo nobody saw, against the rule in the code ("so none is sent without being seen"), and the report can be posted with it.
+  Seen in a browser.
+- Fix: the form tells the picker that it is out of sight. The photo waits, and opens when the form is back. Until then it counts as work, so the report can't be sent without it.
+- Checks: `photo-flows.mjs`: the banner's button works, and the photo opens when the form is back.
+
+### 4.37 A double press on "Next photo" closes the next photo before it was seen
+- Group: B (a press is ignored for a moment, as in 4.26). Stage: first, or 2. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found on 24 December 2026 in the review of the cover fixes, so not part of the answer at checkpoint 1.
+- Where: `app/_components/photo-cover.tsx:436-462` (the buttons), `app/_components/photo-viewer.tsx:34`
+- Problem: two photos are chosen together. "Next photo" is pressed twice. The next photo opens within one or two frames, with "Done" in the same place, so the second press closes it after a flash. It then counts as seen, and is posted without covers. The same can happen when a photo opens just as the person presses "Post sighting", because "Done" lies over it.
+  Confirmed by a second reviewer from the code and from React's own code. Not yet run in a browser.
+- Fix: ignore "Done", "Next photo", "Remove this photo", Close and a press outside for half a second after a photo has opened, as 4.26 does for "Post sighting". Nothing on screen changes.
+- Checks: `photo-flows.mjs`: a double press leaves the second photo open.
+
+### 4.38 On phones, a double tap on "Remove this photo" or on the photo's X throws the whole report away
+- Group: B (a press is ignored for a moment, as in 4.26). Stage: first, or 2. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found on 24 December 2026 in the review of the cover fixes, so not part of the answer at checkpoint 1.
+- Where: `app/_components/report-form.tsx:610` (Cancel), `app/_components/map-app.tsx:2648` (the form's X), `:644-669` (`cancelReport`)
+- Problem: on a phone "Remove this photo" lies over the form's "Cancel", and the photo's X over the form's X. Both close the report without asking, because they are a clear choice. The second tap of a double tap isn't one, but it lands there: the text, the photos and the covers are gone.
+  Confirmed by a second reviewer from the code and the styles. Not yet run in a browser.
+- Fix: let those two buttons ignore a press for half a second after a photo has closed, as 4.26 does. Nothing on screen changes.
+- Checks: `photo-flows.mjs`: a double tap on each leaves the form as it was.
 
 ## Looked at and left alone (area 4)
 
