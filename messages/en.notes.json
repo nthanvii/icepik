@@ -2690,10 +2690,10 @@
     "refersTo": []
   },
   "sighting.confirmations.one": {
-    "note": "Part of the card's vote line: how many people confirmed the sighting (1).",
+    "note": "Beside the status on the card: how many people said yes, ICE is still there (1). It answers card.voteQuestion. The number and one word: a longer text drops to a line that a small card hides.",
     "screen": "card",
     "tier": 2,
-    "max": 20,
+    "max": 14,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2702,10 +2702,10 @@
     "refersTo": []
   },
   "sighting.confirmations.other": {
-    "note": "Part of the card's vote line: how many people confirmed the sighting (0 or more than 1).",
+    "note": "Beside the status on the card: how many people said yes, ICE is still there (0 or more than 1). It answers card.voteQuestion. The number and one word: a longer text drops to a line that a small card hides.",
     "screen": "card",
     "tier": 2,
-    "max": 25,
+    "max": 14,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2714,10 +2714,10 @@
     "refersTo": []
   },
   "sighting.disputes.one": {
-    "note": "Part of the card's vote line: how many people disputed the sighting (1).",
+    "note": "Beside the status on the card: how many people said no, ICE isn't there (1). The number and one word: a longer text drops to a line that a small card hides.",
     "screen": "card",
     "tier": 2,
-    "max": 20,
+    "max": 14,
     "placeholders": {
       "count": "a number, already formatted"
     },
@@ -2726,10 +2726,10 @@
     "refersTo": []
   },
   "sighting.disputes.other": {
-    "note": "Part of the card's vote line: how many people disputed the sighting (0 or more than 1).",
+    "note": "Beside the status on the card: how many people said no, ICE isn't there (0 or more than 1). The number and one word: a longer text drops to a line that a small card hides.",
     "screen": "card",
     "tier": 2,
-    "max": 20,
+    "max": 14,
     "placeholders": {
       "count": "a number, already formatted"
     },

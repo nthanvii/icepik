@@ -13,7 +13,8 @@
 //   - texts within `max` where a note sets one;
 //   - each accessible name contains its labelOf text, and each text the exact
 //     text of every key in its refersTo;
-//   - no translation identical to its English, unless it is made only of
+//   - no translation identical to its English, unless the glossary chose the
+//     English word for that language (“Checkpoint”), or it is made only of
 //     ICEPik, ICE, units, numbers, placeholders and punctuation;
 //   - no stale translation: when messages/<code>.source.json exists
 //     (npm run i18n:stamp), each key's English still matches the fingerprint
@@ -93,6 +94,13 @@ const SAME_OK = /^(?:ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$
 const en = JSON.parse(read(path.join(dir, "en.json")));
 const notes = JSON.parse(read(path.join(dir, "en.notes.json")));
 
+// Words that stay English on purpose, because readers in the US say them: the
+// glossary gives the English word itself as the form for that language.
+const glossaryFile = path.join(dir, "glossary.json");
+const glossary = fs.existsSync(glossaryFile) ? JSON.parse(read(glossaryFile)) : null;
+const chosenEnglish = (code, text) =>
+  Object.values(glossary ?? {}).some((entry) => typeof entry?.[code] === "string" && entry[code].toLowerCase() === text.toLowerCase());
+
 // --- English and its notes -------------------------------------------------------
 
 for (const [key, text] of Object.entries(en)) {
@@ -143,7 +151,7 @@ function checkLanguage(code, formatLocale, messages) {
         problem(`${label} ${key}`, `placeholders ${JSON.stringify(placeholders(text))}, English has ${JSON.stringify(placeholders(en[key]))}`);
       }
       if (!same(tags(text), tags(en[key]))) problem(`${label} ${key}`, `tags ${JSON.stringify(tags(text))}, English has ${JSON.stringify(tags(en[key]))}`);
-      if (text === en[key] && !SAME_OK.test(text)) problem(`${label} ${key}`, "identical to English");
+      if (text === en[key] && !SAME_OK.test(text) && !chosenEnglish(code, text)) problem(`${label} ${key}`, "identical to English");
     }
     const note = notes[key];
     if (note?.max && text.length > note.max) problem(`${label} ${key}`, `${text.length} characters, more than ${note.max}`);
@@ -193,10 +201,8 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".source.json"))
 
 // --- The glossary -------------------------------------------------------------------
 
-const glossaryFile = path.join(dir, "glossary.json");
 let glossaryTerms = 0;
-if (fs.existsSync(glossaryFile)) {
-  const glossary = JSON.parse(read(glossaryFile));
+if (glossary) {
   for (const [term, entry] of Object.entries(glossary)) {
     checks++;
     glossaryTerms++;
