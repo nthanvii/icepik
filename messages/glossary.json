@@ -62,7 +62,7 @@
   "pin (map marker)": {
     "es": "pin",
     "id": "pin",
-    "note": "To Be Reviewed: people say “pin”, but PIN is also a bank code. The word people here use, as in Google Maps, always lowercase. Near the first one say “mapa” or “peta”, because PIN is also a bank code. Not “punto”: in North Philadelphia it can mean a drug corner."
+    "note": "To Be Reviewed: people say “pin”, but PIN is also a bank code, so near the first one say “mapa” or “peta”. Always lowercase, as in Google Maps. Not “punto”: in North Philadelphia it can mean a drug corner."
   },
   "Move pin": {
     "es": "Mover pin",
@@ -177,7 +177,7 @@
   "Know Your Rights": {
     "es": "Derechos",
     "id": "Hak Anda",
-    "note": "Short, the owner's choice: “Derechos” and “Hak Anda” on the tab and in titles. In a longer sentence “Conozca sus derechos” and “Kenali Hak Anda” are fine too."
+    "note": "The owner's choice, everywhere: tab, titles and sentences. Not “Kenali Hak Anda” or “Conozca sus derechos”."
   },
   "Settings": {
     "es": "Ajustes",
