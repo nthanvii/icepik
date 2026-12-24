@@ -157,7 +157,10 @@ async function openSettings(page) {
 const notice = (page) =>
   page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
 // The form's message after the last submit: a new message element (the forms
-// clear their message while sending), or a changed text.
+// clear their message while sending), or a changed text. The app puts focus in
+// the field to fix a frame after the message (focusInvalid() in lib/focus.ts),
+// so this waits two frames: filling a field in between would type the rest
+// into that one.
 async function formError(page) {
   await page.waitForFunction(
     () => {
@@ -167,10 +170,12 @@ async function formError(page) {
     null,
     { timeout: 30000 },
   );
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const error = document.querySelector(".modal .form-error");
     error.dataset.read = error.textContent;
-    return error.textContent;
+    const text = error.textContent;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return text;
   });
 }
 const heading = (page) => page.locator(".modal .settings h3").first().textContent();
@@ -191,7 +196,11 @@ async function shot(page, name) {
 
 // Reads the key on screen (kept in memory only) and checks it's all in view.
 async function readKey(page) {
-  await page.waitForSelector(".recovery-key");
+  await page.waitForSelector(".recovery-key").catch(async (error) => {
+    const message = page.locator(".modal .form-error").first();
+    const said = (await message.count()) ? await message.textContent() : "nothing";
+    throw new Error(`No recovery key shows, and the form says: ${said}`, { cause: error });
+  });
   const { text, visible } = await page.evaluate(() => {
     const box = document.querySelector(".recovery-key");
     const outer = box.getBoundingClientRect();

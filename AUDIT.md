@@ -332,7 +332,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
 | 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
-| 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved |  |
+| 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved | done in stage 1 |
 | 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes | approved |  |
 | 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes | approved |  |
 | 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved |  |
@@ -1876,6 +1876,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: the baseline run stopped once after "A key in the wrong form is caught before sending", with a 30 s timeout waiting for the new key; the second run passed 47 of 47. The likely cause is a race, **not reproduced**. That step is refused in the browser itself, where `focusInvalid` (`lib/focus.ts:26-37`) focuses and selects the key field one frame later. The message can be on the page before that, so the script starts filling in fields. Playwright's `fill` focuses a field and inserts the text in two separate steps, and the second goes to whatever has focus. If that frame falls between them, a password lands in the key field and the form is refused again. A person can't type within one frame, so the app is not at fault.
 - Fix: in `formError`, wait two animation frames after the message has been seen. (Waiting for a marked field to have focus is not safe: after an answer from the server that focus may never come, see 5.6.) Also print the form's message when waiting for the key times out, so the next failure explains itself.
 - Checks: is itself the check. Run it several times on a busy machine.
+- Done in stage 1, 24 December 2026: `formError` waits two frames, and a missing key now ends with what the form says. The cause is now seen: with the machine busy, one run in nine stopped as described, and repeating only that step (a refused key, then every field filled again), 2 of 324 times a text went into the wrong field with the old wait and 0 of 432 with the new one.
 
 ### 5.6 After an answer from the server, focus may not move to the field with the mistake
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, together with 5.7. Possible from the code, not seen.
