@@ -321,227 +321,6 @@ By script only (size, compressed size, paths, decimals, dimensions): app/icon.sv
 
 Not opened: .env files, and the files the brief says never to open whole.
 
-# Area 3: The map itself
-
-### 3.1 The opening view never groups pins: clusters are worked out for zoom 13
-- Group: B (the opening view looks different, and scripts change). Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:161` (`useState(13)`), `:333` (`fitBounds`), `:513` (`instance.on("zoomend", () => setZoom(instance.getZoom()))`), `:626-627` (`reportView(); setReady(true)`), `:754` (`instance.project([lat, lng], zoom)`)
-- Problem: the map is created and fitted to the country at lines 323-333. The `zoomend` this fires comes before line 513 starts listening, and nothing reads the zoom afterwards, so the state `zoom` keeps its starting value 13 while the map is at zoom 3 or 4. Line 754 then measures the distances between pins as they would be at zoom 13. How to see it: open the app after the terms without sharing a location. Pins of one city lie on top of each other as separate `.pin-icon` markers, although the comment at `map-pins.ts:157` says pins that overlap are grouped, "without this they'd hide each other". The person's first zoom corrects it, so zooming in one step turns separate pins into a cluster. After the flight to the person's city it is right, because `CITY_ZOOM` is also 13. The demo opens at zoom 14 and is grouped as for 13 until the first zoom.
-- Measured with the app's own `clusterSightings`: the 8 stand-in pins give 8 markers at zoom 13 and 1 at zoom 3 or 4. 200 pins spread as in `measure-speed.mjs` give 63 markers at zoom 13 and 1 at zoom 3 or 4.
-- Fix: `setZoom(instance.getZoom())` next to `setReady(true)`. What changes for people: the opening view shows one numbered circle per city instead of pins on top of each other. Someone who shares a location sees that circle during the 1.5 second flight, and it splits into pins on landing. Scripts must change with it, because with the 8 stand-in pins the opening view then has one `.cluster-icon` and no `.pin-icon`, so a wait for `.pin-icon` times out in every run that shares no location: `a11y-audit.mjs:618`, `alerts-flows.mjs:327`, `capture-layout.mjs:243, 340, 508`, `photo-flows.mjs:301`, `recovery-flows.mjs:143`, `setup-flows.mjs:221, 946, 949`, `lib/app-states.mjs:259, 476, 592`. They should wait for `.pin-icon, .cluster-icon`. (`capture-layout.mjs:340` is the demo, which keeps its pins at zoom 14; the wider wait does no harm there.) `measure-speed.mjs:89` already accepts both, and its card tap (`:427`) comes after a search has zoomed in to 16. The layout baseline measures no markers, so it should not change.
-- Gain: fewer markers to build for the first pin (1 instead of 63 with 200 pins in one city). Small with 8 pins.
-- Checks: none looks at the grouping. Add to `setup-flows.mjs`: without a location, the stand-in pins in the opening view are one `.cluster-icon` that says 8.
-
-### 3.2 Every change throws away and rebuilds every pin, and takes keyboard focus with it
-- Group: C (focus), and a speed gain. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.22 and 2.23.
-- Where: `app/_components/sightings-map.tsx:747-818` (`layer.clearLayers()` at 753, dependencies `[ready, sightings, selectedId, zoom, language]` at 818). What sets it off without need: `lib/use-live-sightings.ts:169` (`setInterval(() => setNow(Date.now()), 15_000)`) and `:184-190` (a new array whenever `now` changes, even with the same pins in it).
-- Problem: `clearLayers()` removes the element that has focus, so focus falls back to the page.
-  1. Tab to a pin or cluster and wait up to 15 seconds: the focus ring is gone and a screen reader loses its place. The same happens when any pin changes or arrives live, or the app comes back to the foreground. `docs/accessibility-checklist.md:699` lists this as P3, "Not rechecked".
-  2. Tab to a pin and press Enter. The selection redraws every pin, so the focused element is gone at once. Opening a card doesn't move focus into it, so focus is on the page. Escape then restores nothing, because `closeCard` (`map-app.tsx:894-907`) only restores focus that was inside the card. If the person first tabs into the card, closing it looks for the pin that opened it, finds that element removed (`focusFirst`, `map-app.tsx:685-690`, checks `isConnected`) and focuses the map instead. The comment at `map-app.tsx:892` says it goes back "to the row or pin that opened it, or else to the map", and `docs/accessibility-checklist.md:229` promises the pin or row when a card's sighting disappears. From a list row it works.
-  3. A press that starts just before a redraw and ends after it is not a click on the pin.
-  Seen in a browser: focus was on the page after 12.5 seconds; after Enter on a pin the card was open and focus on the page, and it was still there after Escape.
-- Fix: keep the markers in a `Map` keyed by sighting id (for a cluster: its members' ids), with a short signature of what is drawn (status, title, position, selected). Leave a marker alone when its signature is the same, change it in place when it differs, and add or remove only the rest. Leaflet's `setIcon` with a `divIcon` reuses the element, so focus survives the selection. Three things must then be set by hand, because today they are only set when the element is new: the `title` attribute, `aria-pressed` (set in the marker's "add" handler, `:807`) and the selected pin's place on top (`setZIndexOffset`). No look changes. Pins that arrive later come last in the Tab order.
-- Gain: opening a card touches two or three markers instead of about 200. In the saved run `try2.json` a tap on a pin with 200 pins took 416 ms (goal 200 ms). That includes rendering `map-app.tsx`, so how much of it is the pins needs a trial.
-- Checks: none. Add to `setup-flows.mjs`: focus a pin, wait 16 seconds, it still has focus; Enter opens the card and focus is still on the pin; Tab into the card, then Escape puts focus back on the pin.
-
-### 3.3 Opening a cluster with the keyboard loses focus
-- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 3.2.
-- Where: `app/_components/sightings-map.tsx:776-787` (the cluster's click: `instance.fitBounds(...)`)
-- Problem: Tab to a cluster and press Enter. The map zooms in, the pins are grouped again for the new zoom and the cluster is gone, and nothing takes focus, so it falls back to the page (seen in a browser). 3.2 doesn't solve this, because this marker really disappears.
-- Fix: in the redraw, when the marker being removed holds `document.activeElement`, focus the map itself (`instance.getContainer().focus({ preventScroll: true })`), as the app does elsewhere.
-- Checks: none. Add with the check for 3.2, with `MOCK_COUNT=10` (two of those pins are about 40 m apart and form a cluster at zoom 13) or after 3.1.
-
-### 3.4 MapLibre and the covered-area outline start before the first pin, and the first pin needs neither
-- Group: B (the map picture, and with it CARTO's first requests, can come up to about 3 seconds later than today). Stage: 1. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:318-627` (the start), above all `:322` (`hasWebGL2()`), `:491` (`showVectorMap()`), `:527` (`import("@/lib/service-area")`); `app/_components/leaflet.ts:13-21, 26-40`
-- Problem: as soon as Leaflet has loaded, and before `setReady(true)` lets pins be drawn, the map tests WebGL2 by creating a real context, then requests MapLibre and the outline. In the saved returning visit (`try1.json`) these were requested before the first pin was visible: MapLibre 297 KB, its bridge 2 KB, its stylesheet 10.5 KB and the outline 97 KB, together 407 of the 987 KB requested by then. They share the connection with the sightings request, and with a full cache MapLibre's code can run before the pins (blocked time was 1,192 ms with a full cache and 994 ms with an empty one, one run each).
-  What MapLibre is needed for: drawing CARTO's vector map sharply, switching light and dark without a flash, readable names, zoom 19 and 20, and letting the pin check read tiles already in the browser's cache (a privacy point, `docs/database-handoff.md:721`). So it stays. Only `focusSpot` (`:246-262`) waits for it, for 4 seconds at most.
-  What waits for the outline: the first flight to the person's city (`map-app.tsx:1282`), the find-me button (`:1364`), the setup's "Show where I am" (`:798`), every pin check (`:1535`), a report at a searched place that is too large (`:1564`), and the gliding back at sea.
-- Fix: start both once the first pins are drawn, or once loading the sightings has finished or failed, or after about 3 seconds. A boolean prop from `map-app.tsx` (`loadState !== "loading"`) is enough. Start the outline before MapLibre. (`map-app.tsx` asks for the outline itself as soon as a position arrives, so the flight to the person's city is not held up.) Move the WebGL2 test there too: create the map with the higher zoom limit, which `showRasterMap` already lowers (`:342`). CARTO gets the same requests, later than today and never earlier. On a slow database the person looks at an empty background for longer, up to the time limit, so choose the limit in the trial.
-- Gain: expected 0.1 to 0.3 seconds on the first pin and less blocking before it. Needs a trial, because it depends on whether the sightings are still on their way when Leaflet is ready.
-- Checks: `measure-speed.mjs` (`pin`, `pin-cached`, `blocked`), `setup-flows.mjs`, `capture-layout.mjs --compare`.
-
-### 3.5 Leaflet is only requested after the whole app has been downloaded and has run
-- Group: A. Stage: 1. Risk: medium. Effort: small once the map screen's code is split off (1.1). Recommend: yes, together with that split and with 2.4.
-- Where: `app/_components/sightings-map.tsx:318` (`import("./leaflet")` inside an effect)
-- Problem: a returning person's browser gets the page, then the scripts, runs them, renders the map screen, and only then asks for Leaflet (43 KB) and its helper chunk (9 KB). No pin can be drawn before both have arrived.
-- Fix: when `map-app.tsx` becomes a separate download that never runs on the server, import `leaflet.ts` normally in `sightings-map.tsx`. The browser then requests Leaflet together with the map's code. This works only if that code isn't rendered on the server, because Leaflet needs `window` when it is imported. Until the split exists, call `import("./leaflet")` as early as the app knows that the terms were accepted.
-- Gain: at least one round trip (150 ms in the test setup), probably 0.2 to 0.4 seconds, because the connection is partly idle while the app's code runs. Needs a trial.
-- Checks: `measure-speed.mjs` (`pin`), `setup-flows.mjs`.
-
-### 3.6 A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line
-- Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/leaflet.ts:5` (`import "leaflet-providers"`); used at `app/_components/sightings-map.tsx:353-360` and `:421`
-- Problem: `leaflet-providers` holds dozens of map services. The app uses `CartoDB.Positron`, `CartoDB.DarkMatterNoLabels` and `CartoDB.DarkMatterOnlyLabels`, only on the fallback map without WebGL. Everyone else loads it for `getAttribution()`. Minified it is 25.8 KB, 6.8 KB compressed, which is most of the helper chunk (28.7 KB, 8.7 KB transferred), and it has to arrive and run before the first pin. `readableLabels` (`leaflet.ts:42-172`), which only MapLibre uses, is in the same chunk.
-- Fix: write the address `https://{s}.basemaps.cartocdn.com/{variant}/{z}/{x}/{y}{r}.png?key={apikey}` with its options (`subdomains: "abcd"`, `maxZoom: 20`; variants `light_all`, `dark_nolabels`, `dark_only_labels`) and the credit text in `sightings-map.tsx`, and use `L.tileLayer`. The credit is `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>`. Copy both exactly, so CARTO gets the same requests and the credit reads the same. Remove the dependencies `leaflet-providers` and `@types/leaflet-providers` (`package.json`, `package-lock.json`). Move `loadVectorMap` and `readableLabels` into a file of their own that is imported when MapLibre starts. Update the comment at the top of `leaflet.ts` and `docs/database-handoff.md:715`, which name the package.
-- Gain: about 7 KB less before the first pin (about 35 ms on the test connection) and 26 KB less code to run. Small but certain, and one dependency less.
-- Checks: `setup-flows.mjs:452-454` (light and dark images of the fallback map), `capture-layout.mjs --compare` (credit line).
-
-### 3.7 For the approved background loading: `import()` alone misses MapLibre's worker
-- Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes, as part of 1.2, the background loading the owner already approved.
-- Where: `app/_components/leaflet.ts:26-40` (`loadVectorMap`, `setWorkerUrl(new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", ...))`)
-- Problem: the worker is a separate static file of 519 KB (147 KB compressed), requested only when the first MapLibre map is created. Loading the map's code in the background with `import()` fetches MapLibre (294 KB), the bridge, the stylesheet, Leaflet and the outline, but not this file, so the map picture would still wait for it after "I agree".
-- Fix: the background list needs, in this order: the map screen's code, Leaflet, the outline, then only where `hasWebGL2()` is true MapLibre with its bridge and stylesheet, and a plain low-priority `fetch` of the worker's address. All are files of ICEPik's own site, and the Content-Security-Policy already allows them (`connect-src 'self'`). Importing them contacts nobody and starts no map. `hasWebGL2()` creates a real WebGL context, so run it after the terms are painted. Correct the sentences that say the outline loads once the map has started: `lib/service-area.ts:17`, `map-app.tsx:161`, `sightings-map.tsx:524` and `README.md` section 6 (line 151).
-- Gain: after "I agree" on a first visit, up to 147 KB (about 0.7 seconds on the test connection) sooner for the map picture. No effect on the first pin.
-- Checks: the new check in `setup-flows.mjs` that no other service is contacted before "I agree".
-
-### 3.8 Making the map's names readable takes about ten times longer than it needs, on the main thread
-- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/leaflet.ts:51-127` (`readableLabels`, `readableOn`, `contrast`); called when the style loads (`sightings-map.tsx:418`) and at every switch between light and dark (`:484`)
-- Problem: for each colour of each name, 20 rounds of a search compare it with every colour that can lie under it, and each comparison works out the brightness of both colours again (`[luminance(a), luminance(b)].sort(...)`, three powers each). The same few background colours are recalculated many thousands of times. `measure-speed.mjs` can't see this, because it blocks CARTO and so the style never arrives.
-- Fix: work out the brightness of the background colours once, keep each different value once, and compare numbers. Four lines change.
-- Gain: measured on a made-up style with 35 name layers and 30 street layers, first run: dark 106 to 137 ms before and 5 to 11 ms after, light 35 to 59 ms before and 3 to 6 ms after, with exactly the same resulting style. A phone at a quarter of this speed would save roughly 0.4 seconds in dark mode. CARTO's real style isn't in the repository, so the real number will differ.
-- Checks: none, because the scripts block CARTO. Compare old and new output in Node on a copy of a style, as above.
-
-### 3.9 The covered area is prepared during the first drag of the map
-- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `lib/service-area.ts:25-31` (`area ??= makeArea(outline)`), first reached from `sightings-map.tsx:578` (`move`) through `enoughOfArea` (`:532`)
-- Problem: the outline (30,885 points) is unpacked and sorted into bands at its first use. For a person who hasn't shared a location, that is the first frame of their first drag. Measured cold: 27 to 77 ms, so about 110 to 300 ms at a quarter of the speed. Every later test takes 0.2 to 3 microseconds.
-- Fix: in the `.then` at `sightings-map.tsx:527`, run one test in a `setTimeout`, after the outline has loaded and the first pins are drawn. It is one long task, so while the map is still loading it would only move the wait into the loading phase, where it counts towards `blocked` (goal 300 ms). Don't move it to the top of the module: `app/actions/sightings.ts` imports the module too, and every action there would then pay for it.
-- Gain: a person without a location no longer waits for it in the first drag. Expected from the measurement above, not measured in a browser.
-- Checks: none sees it today. `measure-speed.mjs` (`move`) picks a search result before it drags, so the outline is already unpacked at the end of that move. Compare `blocked` before and after, to be sure the work has not moved into the loading phase.
-
-### 3.10 If Leaflet or the outline fails to download, nothing says so and "Try again" can't work
-- Group: C. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as one item with 2.3. More of the app will load later after stage 1, so this gets likelier.
-- Where: `app/_components/sightings-map.tsx:318` (`import("./leaflet").then(...)`, no `catch`) and `:527` (`import("@/lib/service-area").then(...)`, no `catch`); `app/_components/map-app.tsx:163-165` (`loadServiceArea`), `:1535`, `:1546`, `:1935`
-- Problem:
-  1. Open the app as a returning person and let the Leaflet file fail (a weak connection, or a new deployment that removed it). `ready` stays false and `onViewChange` is never called, so the map stays empty and the list says "Loading sightings…" for good (`loadState === "loading" || !bounds`). No message, no way to try again.
-  2. Let the outline fail once. Every later pin check answers "Couldn't check this spot. Try again.", and trying again never helps. The build's own loader keeps the failed promise of a file (`if(r.loadingStarted)return r.promise`, `onerror=()=>{r.reject()}`, and nothing deletes it), so `import()` fails at once until the page is reloaded.
-  The first point was seen in a browser: with Leaflet's file blocked once, the panel still said "Loading sightings…" after 12 seconds, without a button. The second comes from reading the code and the built loader (`turbopack-*.js` of a build of this commit). MapLibre itself is fine: its failure is caught and the map images take over (`:486`).
-- Fix: 1. catch the failure of `import("./leaflet")` and tell `map-app.tsx`, which shows the list's existing error ("Couldn't load sightings", "Check your connection, then try again.") with its button. The button must reload the page, because the loader never asks for a failed file again. The test for `!bounds` at `:1935` stands before the error branch, so its order has to change too. On phones the list is in the closed Reports sheet, so show the same text as a notice as well. 2. Load the outline as a static file with `fetch(new URL("./service-area.json", import.meta.url))` in the browser, in a small file of its own, and forget the promise when it fails, so the next check asks again. The server keeps importing the JSON through `lib/service-area.ts`. Try in a scratch copy first that the build puts out a `.json` file that way and that it is sent compressed (293 KB against 95 KB). No new text is needed.
-- Checks: none. Add to `setup-flows.mjs`: abort the Leaflet file once and expect the error and its button; abort the outline once and expect the second pin check to work.
-
-### 3.11 Address search and street lookup have no time limit, and share copied code
-- Group: B (an answer slower than the limit becomes the 502 error instead of a late result). Stage: 3. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/api/search/route.ts:43-57` and `app/api/reverse/route.ts:56-68` (`fetch` without `signal`); copied: `search/route.ts:6-11` and `reverse/route.ts:5-10` (address and headers), and the try, `ok` check and 502 around both
-- Problem: if OpenStreetMap's server accepts the connection and doesn't answer, the route waits until the host stops it. The person sees the search spinning with neither results nor "Search is unavailable right now", and the report form neither fills in a street nor shows its example (`report-form.tsx:199-228` has no limit of its own either). `lib/turnstile.ts:43` already uses `AbortSignal.timeout` with 5 seconds for the same reason. How to make it happen: a stand-in that never answers.
-- Fix: one small server file (`lib/nominatim.ts`) with the address, the headers and a `fetch` with `AbortSignal.timeout`, used by both routes. After the limit they answer with the 502 they already have, so no code and no format is new. Choose a generous limit, such as 10 seconds, so that a slow but good answer still arrives. The shared file without the limit would be group A.
-- Checks: none covers the routes themselves (the scripts answer `/api/search` and `/api/reverse` in the browser).
-
-### 3.12 "1200 block of ..." is probably never suggested
-- Group: B (it changes a parameter sent to OpenStreetMap). Stage: 3. Risk: low. Effort: small. Recommend: yes, after the owner has tried one address by hand.
-- Where: `app/api/reverse/route.ts:61` (`zoom: "17"`) and `:96-100` (`house_number`)
-- Problem: the route builds the block from `address.house_number`, and `docs/database-handoff.md:703` and the comment at `:84` promise "1200 block of North Broad Street". As far as both agents know Nominatim's documentation, `zoom=17` means "major and minor streets" and only `zoom=18` ("building") finds house numbers. Then `block` is always `null`, and people always get the street name alone. This is from memory: there was no network, and the checks use a stand-in that always sends `block: null`.
-- Fix: send `zoom=18`, or remove `block` and the message `place.blockOf` (which touches `messages/`). With 18, the number is rounded down to the hundred on the server and the point is still rounded to about 100 m before it leaves, so nothing more precise reaches the phone. Two effects to know: a full house number then reaches ICEPik's server (it is neither logged nor passed on), and the street is that of the nearest building, which on a corner can differ from the street suggested today.
-- Checks: none.
-
-### 3.13 With reduced motion the map still flies
-- Group: B (animations are under Must stay; only people who ask for reduced motion would see a difference). Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:194-221` (`centerOn`, `animate = true`), `:244` (`focusSpot`), `:595` (gliding back), `:783` (cluster), `:876` (searched place); callers without the choice: `app/_components/map-app.tsx:1294, 1301, 1368`
-- Problem: the comment in `MapApi` (`sightings-map.tsx:74-77`) says `animate: false` "jumps there (reduced motion)", but only the setup's preview passes it (`map-app.tsx:831-832`). `docs/accessibility-checklist.md:55` says "The map jumps instead of flying with reduced motion"; it stands in the part about the setup, so it is true there and nowhere else. Turn on Reduce Motion, allow location and open the app: the map flies from the whole country to the city (seen in a browser: 1.7 seconds, as without the setting).
-- Fix: read `matchMedia("(prefers-reduced-motion: reduce)")` once inside `SightingsMap` and use it for every move the app makes itself. Drop the `animate` parameter, which has one caller. People without the setting see no change.
-- Checks: none. The `motion` part of `setup-flows.mjs` (`:636-660`) only checks that the blue dot and its label don't move, not that the map jumps. Add that for the preview, the first flight and the find-me button.
-
-### 3.14 Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts
-- Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:323-329` (the map's options), `:503-511` (`reportView`), `:609` (`onPlace`), `center()` in the same file; it meets `map-app.tsx:271-278` (`inBounds`), `:1672` (`saveHomeOrWork`), `:1708` (`addCustomPlace`), `lib/pinnable.ts:156-164` (`isValid`, longitude up to 180) and `app/actions/push.ts:146-154` (`checkCells`)
-- Problem: the map shows the world more than once, and `service-area-shape.ts:48` and `:95` allow for that, but nothing else does. Zoom out fully, drag west past Hawaii and the Aleutians to Guam, and zoom in: the map is at longitude -215 while Guam's pins are drawn at 145.
-  1. No pins show, and the list says "No sightings in this area", which reads as an all-clear.
-  2. Choosing a report's spot answers "Pins can't go here".
-  3. Choosing home, work or another place there is accepted and stored with a longitude near -215, because nothing checks the range. Used for alerts, its squares lie outside the server's grid (checked with `lib/push-cells.ts`: at a distance of 1 mile, all 9 squares for Guam and all 9 for Saipan are refused). `checkCells` refuses the whole list when one square is wrong, so turning on alerts fails with the general error. If alerts are already on and that place is one of the watched ones, no later change of any place reaches the server: the old squares stay, and nothing says so, because every caller of `syncServer` ignores its "failed" (`lib/alerts/upkeep.ts:71-103`).
-  Seen in a browser with a pin placed on Guam: after dragging there the list said "No sightings in this area", and the pin was drawn one world further east. The drag is possible at zoom 3, at 390x844 and at 1040x800. The rule that keeps the map on the covered area acts only when a move ends, so one long swipe does it too. Searching for Guam, which `README.md:149` recommends, works.
-- Fix: at `moveend`, when the center's longitude is outside -180 to 180, set the same view at `instance.wrapLatLng(center)` without animation. Also wrap every chosen point (`event.latlng.wrap()` at `:609`, and `center()`), because near longitude 180 a view can still show the other side. Leaflet's option `worldCopyJump: true` does the first part for drags and arrow keys, but not for every move. Test either with the vector map. Places already stored with such a longitude should be wrapped when they are read (`parsePlaces`, `parseCustomPlaces` in `lib/device-storage.ts`); their format stays the same.
-- Checks: none. Add to `setup-flows.mjs`: drag west to Guam and expect the center's longitude to be between -180 and 180.
-
-### 3.15 Tapping a cluster can put its pins under the panel
-- Group: B. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:783-786` (`{ padding: [80, 80], maxZoom: ... }`)
-- Problem: the zoom fits the group's pins into the whole map minus 80 px on each side, not into the part the panels leave free. On a computer the list lies over the left side of the map, so pins on that side of the group end up under it. The app's other moves to pins and to the person use the free part (`showPoints`, `centerOn` and `focusSpot` with `mapPadding()`). A chosen search result (`:876`) centers on the whole map too.
-- Fix: use `latest.current.visibleArea?.() ?? NO_PADDING` instead of the fixed 80, and make sure a tap always zooms in at least one step, because the free part can be as small as 64 px (`compactPadding`, `map-app.tsx:232-268`) and the fitted zoom could then be the one the map already has. The zoom after a tap can differ from today's, hence group B.
-- Checks: none.
-
-### 3.16 A focused pin can be completely hidden under the panel, or above the map's edge
-- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:768-775, 795-804` (markers with `iconSize: [0, 0]` and Leaflet's default `autoPanOnFocus`)
-- Problem: when a pin takes focus, Leaflet moves its point just inside the edge of the map, with no regard to what lies over the map. Two cases:
-  1. On a computer, Tab to a pin that is under the list: focus is on something nobody can see.
-  2. At every size, Tab to a pin whose point is above the visible map: Leaflet brings the point to the top edge, but the pin is drawn 69 px upwards from its point, so all of it stays outside the map. Leaflet can't know, because the icon's size is given as 0.
-  That is WCAG 2.4.11 (AA). `docs/accessibility-checklist.md:527` says nothing is fully hidden apart from pins under the docked alert card and under the place-name form. The first case was seen in a browser: at 1280x800 with the map moved so that the 8 pins lay under the list, all 8 took focus there, hidden. `a11y-audit.mjs` leaves the map's markers out.
-- Fix: `autoPanOnFocus: false`, and on focus `instance.panInside(position, padding)` with the padding of `visibleArea()` plus the pin's height at the top, only when the element matches `:focus-visible`. Otherwise a mouse press would move the map under the pointer.
-- Checks: none.
-
-### 3.17 The map takes keyboard focus but has no name and no role
-- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:880` (`<div ref={node} className="map" />`)
-- Problem: Leaflet makes this element a Tab stop: arrow keys move the map, + and − zoom, and Enter places a pin while a spot is being chosen. It has no role and no accessible name (only a description, `aria-describedby="pick-help"`, while a spot is being chosen, `map-app.tsx:1128-1131`), so a screen reader announces nothing useful there (WCAG 4.1.2). `a11y-audit.mjs` skips `.leaflet-container` by name (`:364`, `:422`, `:449`), so it doesn't report it.
-- Fix: `role="region"` and `aria-label` with the existing text `map.heading` ("ICEPik map"; `map.headingDemo` on `/demo`). No new text. Try it with VoiceOver and TalkBack, because the arrow keys may need `role="application"`.
-- Checks: `a11y-audit.mjs` skips the element today; it could check the name.
-
-### 3.18 Enter on the pin being placed can throw it to the corner of the window
-- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
-- Where: `app/_components/sightings-map.tsx:835-845` (`draftMarker`, no `keyboard: false`), `:607-611` (the map's click); `app/_components/map-app.tsx:921-931` (`onMapKeyDown`)
-- Problem: Leaflet gives every marker `tabindex="0"` and `role="button"` unless told otherwise, so the draft pin is announced as the button "New sighting", although it can only be dragged. How to make it go wrong: choose a report's spot with the keyboard (Enter on the map), or "Move pin" in an open form, then Tab to the pin and press Enter or Space, for example to confirm it. `onMapKeyDown` calls `click()` on it. The pin itself doesn't listen for clicks, so Leaflet passes the click to the map, and a click made by a script has the coordinates 0, 0. The map takes that as a tap in the top left corner of the window, and `onPlace` checks that spot, moves the map to it and puts the pin on the nearest allowed point there. Seen in a browser at 1280x800: the pin went about 1.6 km away and still stood in the middle of the screen, so even someone who sees the map can miss it. If no pin is allowed there, a notice says so and the pin stays. (After the map or the pin was dragged with a pointer nothing happens, see 3.21.) Someone who can't see the map hears only "Checking the spot…" and then the same hint as before, not that the pin went somewhere else. "Use this spot" then takes the wrong place, and only the street suggested in the form gives it away. The other markers that do nothing (`:657`, `:702`, `:866`) set `keyboard: false`.
-- Fix: `keyboard: false`, and give its element `role="img"` with the same title as `aria-label`. It then has no `role="button"`, so `onMapKeyDown` leaves it alone. Placing by keyboard goes through the map's center and stays.
-- Checks: none. Add to `setup-flows.mjs`: while a report's spot is being chosen, the placed pin is not a Tab stop.
-
-### 3.19 One 330-line effect holds the whole start of the map
-- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 3.4, 3.6 and 3.10, which change the same lines.
-- Where: `app/_components/sightings-map.tsx:313-644`, and the small ones below
-- Problem: one effect creates the map, runs the image map (341-391), the vector map with its time limits and fallback (400-489), the size watcher, the rule that keeps the map on the covered area (520-596), the finger count and the panes. They share only `instance`, `L` and two clean-up functions, so none can be changed or read alone. Small leftovers in the same file:
-  - `centerOn` (199-213) and `focusSpot` (231-243) repeat the same sum for the middle of the free area and the same wait for `moveend`.
-  - `centering` (159, 214, 219, 274, 276) changes nothing any more. It does its job for flights and jumps, where Leaflet fires `movestart` at once, but not for an animated zoom of a few levels, which starts one frame later, when it is already false again. Neither matters, because `moved()` is only read before the first centering (`map-app.tsx:1300`), and `restoreView` sets `moved` itself.
-  - `latestOnVectorTiles` (308-311) repeats what `latest` (167-170) does for the other callbacks.
-  - The two comments at 163-164 describe different things and are stuck together.
-- Fix: move the image and vector map into one file (`base-map.ts`) and the covered-area rule into another (`stay-in-area.ts`), each a function that takes the map and returns its clean-up. Two commits, no change in behavior. Keep the order in which the three `moveend` listeners are added (518, 581, 606). Then remove the leftovers. This should leave about 600 lines in `sightings-map.tsx`.
-- Checks: `setup-flows.mjs` (theme switch, preview, drag), `capture-layout.mjs --compare`. Nothing covers the rule that keeps the map on the covered area: add a drag out to sea first.
-
-### 3.20 Two exported functions of the pin check are never used
-- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
-- Where: `lib/pinnable.ts:107-123` (`isPinnable`) and `:143-151` (`tilesAround`); also the `export` of `SNAP_RANGE_M` (`:34`) and `LatLng` (`:37`)
-- Problem: no file in the repository, scripts and documents included, uses them outside this one. Only `map-app.tsx:36` imports from this file: `anySpotIn`, `ROAD_RANGE_M`, `setTileTemplate`, `snapToPinnable` and the type `SnapResult`. The comment at `:27` says the file has no imports "so Node can run it directly in tests", but there are no such tests.
-- Fix: delete the two functions, take `export` off the other two, and correct the comments at `:27` and `:91`, which names `tilesAround`. `tilesInBox` stays, because `loadArea` uses it. The `CheckArea.isPinnable` method has the same name but is used.
-- Checks: `npx tsc --noEmit`, `npm run lint`, and `setup-flows.mjs` or `capture-layout.mjs` for placing a pin.
-
-### 3.21 After the map has been dragged, Enter on a pin or cluster does nothing
-- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 3.2.
-- Where: `app/_components/map-app.tsx:921-931` (`onMapKeyDown`, `target.click()`); `app/_components/sightings-map.tsx:776` and `:810` (the click handlers of clusters and pins)
-- Problem: drag the map with a mouse or a finger, then Tab to a pin or cluster and press Enter or Space. Nothing opens, and it stays that way until the next press on the map with a pointer. Leaflet ignores a click that comes right after a drag, so that letting go doesn't open a pin. It remembers the drag (`_moved` in its `Draggable`) until the next `mousedown` or `touchstart`, and a click made by `click()` has neither, so `_findEventTargets` drops it. `docs/accessibility-checklist.md:454` says Enter or Space on a focused pin or cluster opens it, and `:697` lists that as fixed. It is true only when the last pointer action on the map was not a drag. Seen in a browser: the same Enter opened the card before a drag and did nothing after it.
-- Fix: listen for the keys on the markers themselves. Leaflet passes `keydown` to a marker without the test for a drag. In `sightings-map.tsx` give the pins' and clusters' click function to `.on("keydown", ...)` as well, for Enter and Space with `preventDefault()`, and remove the branch with `target.click()` from `onMapKeyDown`. That also closes the way 3.18 goes wrong.
-- Checks: none. Add to `setup-flows.mjs`: drag the map with the mouse, focus a pin, press Enter, and its card opens.
-
-## Checked, nothing to do (area 3)
-
-- Cost of grouping: `clusterSightings` takes 0.1 to 3.8 ms for 200 pins at any zoom. The cost is in building the markers (3.2), not in the grouping.
-- Point-in-area tests: 0.2 to 3 microseconds each, and at most 36 plus one look at the corners (0.12 ms) per frame of a drag. Only the first use is slow (3.9).
-- `lib/pinnable.ts`: 9.6 KB minified, 4.1 KB compressed, now part of the terms screen's code through `map-app.tsx:36`. Splitting the map screen off (1.1) takes it along; loading it separately would gain about 20 ms and make `setTileTemplate` harder. The check itself reads 1 to 9 tiles, only when a pin is placed.
-- Both route handlers log nothing, throw only status numbers that nobody logs, and send OpenStreetMap neither the visitor's address nor an exact point. `fetch` uses `cache: "no-store"`. The answers are to POST requests, which neither browsers nor a CDN keep, so no caching header is missing. Input is checked: text cut to 200 characters, coordinates in range. A broken answer from OpenStreetMap ends in the 502.
-- `fromThisSite` lets a request without `Sec-Fetch-Site` pass, as its comment says, so a script outside a browser can use both routes. The rate limit in Vercel's firewall that would stop heavy use is on the README's list before launch.
-- The search prefers Philadelphia (`PHILADELPHIA_VIEWBOX`), although the map opens on the whole country. The README describes the app as one for Philadelphia, so I take this as intended.
-- Text from people and from OpenStreetMap reaches markers only as text or attributes, never as markup.
-- Clean-up after leaving the map: the two time limits of the vector map keep running for up to 15 seconds, but `fallBack` checks `cancelled` first.
-- Order of answers: a pin check, a search result and a flight that finish late don't overwrite a newer one in this area (`placeSeq` and `isCurrent` in `map-app.tsx`, `cancelled` in `sightings-map.tsx`). The late answers that do cause trouble are in area 2 (2.6, 2.7, 2.8 and 2.17).
-
-## For other areas (area 3)
-
-- Area 1: `app/layout.tsx:8` loads `leaflet.css` (3.5 KB compressed) for the terms screen. It belongs with the map's code.
-- Area 1: 3.10 applies to every file that will load later. The build's loader never asks twice for a file that failed, so a plain "try again" around `import()` can't work; only a reload can.
-- Area 2: 2.4 (moves asked for before Leaflet has loaded are dropped without a word: `showPoint`, `showPoints`, `centerOn`, `focusSpot` in `sightings-map.tsx:176, 188, 197, 225`) belongs to both areas. I traced it separately and it is right. It is rare today, but 3.4, 3.5 and 3.7 change the order in which files arrive, so do 2.4 before or with them. A second way to see it: open the app by tapping an alert for a sighting that is gone, and the notice shows but the map stays on the whole country, against the comment at `map-app.tsx:1459`.
-- Area 2: `lib/use-live-sightings.ts:184-190` makes a new array every 15 seconds even when no pin expired. It sets off 3.2 and every list (2.22). `map-app.tsx` also renders whole after each move of the map (`onViewChange={setBounds}`, `:2135`).
-- Area 2: `map-app.tsx:2122-2125` opens a group's card without setting `cardOpener`, unlike `selectSighting` (`:1442`), so closing that card never puts focus back on the cluster, against the comment at `:892` (2.10).
-- Area 2: the same `loadServiceArea().then(inArea => inArea(position)).catch(() => true)` stands at `map-app.tsx:798, 1282, 1364`.
-- Area 2 and 3: what a search result looks like is written twice, as `SearchResult` (`map-app.tsx:93`) and in `api/search/route.ts:70-82`; the street lookup's answer as well (`report-form.tsx:205`, `api/reverse/route.ts:89`). One exported type each would keep them the same.
-- Area 4: `report-form.tsx:39` and `map-app.tsx:72` import `shortPlaceName` from `map-pins.ts`, which is otherwise only about drawing markers.
-- Area 7: one square outside the grid makes `checkCells` (`app/actions/push.ts:146-154`) refuse the whole list, and `syncServer` (`lib/alerts/client.ts:486-507`) then answers "failed" each time without telling the person. 3.14 is the one way I found to get such a square.
-- Area 8: `.pin` (`globals.css:1129`) has a `drop-shadow` filter on every pin, up to 200 at once. Worth measuring while the map is dragged; the look must stay.
-- Measuring: `measure-speed.mjs` blocks CARTO, so it never sees MapLibre reading a style, `readableLabels` (3.8) or tiles being drawn. The blocked time on a real phone is higher than its number.
-
-## Read (area 3)
-In full, by both agents:
-- `app/_components/sightings-map.tsx`, 881 lines
-- `app/_components/map-pins.ts`, 180 lines
-- `app/_components/leaflet.ts`, 172 lines
-- `lib/pinnable.ts`, 768 lines
-- `lib/service-area.ts`, 37 lines
-- `lib/service-area-shape.ts`, 152 lines
-- `lib/geo.ts`, 26 lines
-- `app/api/search/route.ts`, 91 lines
-- `app/api/reverse/route.ts`, 101 lines
-- `lib/same-origin.ts`, 10 lines
-
-Not opened, as the brief asks: `lib/service-area.json` (one line, 293 KB, 95 KB compressed). By script: TopoJSON with 50 arcs and 30,885 points; `area` has 46 polygons, `american_samoa` 4.
-
-Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-position.ts` and `lib/push-cells.ts` in full, and parts of `map-app.tsx`, `report-form.tsx`, `lib/device-storage.ts`, `lib/alerts/client.ts`, `app/actions/push.ts`, `lib/turnstile.ts`, `proxy.ts`, `globals.css`, the scripts, `README.md`, the documents and Leaflet's source, by searching.
-
 # Area 2: The map screen
 
 ## State and effects of map-app.tsx (area 2)
@@ -965,3 +744,224 @@ The first auditor read every file of the area in full, and so did the check.
 - lib/supabase/client.ts, 35
 
 Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card.tsx (first auditor only; the check read lines 1-480), lib/alerts/upkeep.ts and account-starter.tsx (the check). In parts, by searching: globals.css, setup-screen.tsx, settings-dialog.tsx, profile-menu.tsx, report-form.tsx, photo-picker.tsx, map-pins.ts, lib/i18n, lib/alerts, lib/device-storage.ts, app/actions, public/sw.js, database/icepik_schema.sql, the scripts, the checklist, and the code of Next, React and supabase-js in node_modules. The notes of areas 1 and 3 were compared for overlaps.
+
+# Area 3: The map itself
+
+### 3.1 The opening view never groups pins: clusters are worked out for zoom 13
+- Group: B (the opening view looks different, and scripts change). Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:161` (`useState(13)`), `:333` (`fitBounds`), `:513` (`instance.on("zoomend", () => setZoom(instance.getZoom()))`), `:626-627` (`reportView(); setReady(true)`), `:754` (`instance.project([lat, lng], zoom)`)
+- Problem: the map is created and fitted to the country at lines 323-333. The `zoomend` this fires comes before line 513 starts listening, and nothing reads the zoom afterwards, so the state `zoom` keeps its starting value 13 while the map is at zoom 3 or 4. Line 754 then measures the distances between pins as they would be at zoom 13. How to see it: open the app after the terms without sharing a location. Pins of one city lie on top of each other as separate `.pin-icon` markers, although the comment at `map-pins.ts:157` says pins that overlap are grouped, "without this they'd hide each other". The person's first zoom corrects it, so zooming in one step turns separate pins into a cluster. After the flight to the person's city it is right, because `CITY_ZOOM` is also 13. The demo opens at zoom 14 and is grouped as for 13 until the first zoom.
+- Measured with the app's own `clusterSightings`: the 8 stand-in pins give 8 markers at zoom 13 and 1 at zoom 3 or 4. 200 pins spread as in `measure-speed.mjs` give 63 markers at zoom 13 and 1 at zoom 3 or 4.
+- Fix: `setZoom(instance.getZoom())` next to `setReady(true)`. What changes for people: the opening view shows one numbered circle per city instead of pins on top of each other. Someone who shares a location sees that circle during the 1.5 second flight, and it splits into pins on landing. Scripts must change with it, because with the 8 stand-in pins the opening view then has one `.cluster-icon` and no `.pin-icon`, so a wait for `.pin-icon` times out in every run that shares no location: `a11y-audit.mjs:618`, `alerts-flows.mjs:327`, `capture-layout.mjs:243, 340, 508`, `photo-flows.mjs:301`, `recovery-flows.mjs:143`, `setup-flows.mjs:221, 946, 949`, `lib/app-states.mjs:259, 476, 592`. They should wait for `.pin-icon, .cluster-icon`. (`capture-layout.mjs:340` is the demo, which keeps its pins at zoom 14; the wider wait does no harm there.) `measure-speed.mjs:89` already accepts both, and its card tap (`:427`) comes after a search has zoomed in to 16. The layout baseline measures no markers, so it should not change.
+- Gain: fewer markers to build for the first pin (1 instead of 63 with 200 pins in one city). Small with 8 pins.
+- Checks: none looks at the grouping. Add to `setup-flows.mjs`: without a location, the stand-in pins in the opening view are one `.cluster-icon` that says 8.
+
+### 3.2 Every change throws away and rebuilds every pin, and takes keyboard focus with it
+- Group: C (focus), and a speed gain. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.22 and 2.23.
+- Where: `app/_components/sightings-map.tsx:747-818` (`layer.clearLayers()` at 753, dependencies `[ready, sightings, selectedId, zoom, language]` at 818). What sets it off without need: `lib/use-live-sightings.ts:169` (`setInterval(() => setNow(Date.now()), 15_000)`) and `:184-190` (a new array whenever `now` changes, even with the same pins in it).
+- Problem: `clearLayers()` removes the element that has focus, so focus falls back to the page.
+  1. Tab to a pin or cluster and wait up to 15 seconds: the focus ring is gone and a screen reader loses its place. The same happens when any pin changes or arrives live, or the app comes back to the foreground. `docs/accessibility-checklist.md:699` lists this as P3, "Not rechecked".
+  2. Tab to a pin and press Enter. The selection redraws every pin, so the focused element is gone at once. Opening a card doesn't move focus into it, so focus is on the page. Escape then restores nothing, because `closeCard` (`map-app.tsx:894-907`) only restores focus that was inside the card. If the person first tabs into the card, closing it looks for the pin that opened it, finds that element removed (`focusFirst`, `map-app.tsx:685-690`, checks `isConnected`) and focuses the map instead. The comment at `map-app.tsx:892` says it goes back "to the row or pin that opened it, or else to the map", and `docs/accessibility-checklist.md:229` promises the pin or row when a card's sighting disappears. From a list row it works.
+  3. A press that starts just before a redraw and ends after it is not a click on the pin.
+  Seen in a browser: focus was on the page after 12.5 seconds; after Enter on a pin the card was open and focus on the page, and it was still there after Escape.
+- Fix: keep the markers in a `Map` keyed by sighting id (for a cluster: its members' ids), with a short signature of what is drawn (status, title, position, selected). Leave a marker alone when its signature is the same, change it in place when it differs, and add or remove only the rest. Leaflet's `setIcon` with a `divIcon` reuses the element, so focus survives the selection. Three things must then be set by hand, because today they are only set when the element is new: the `title` attribute, `aria-pressed` (set in the marker's "add" handler, `:807`) and the selected pin's place on top (`setZIndexOffset`). No look changes. Pins that arrive later come last in the Tab order.
+- Gain: opening a card touches two or three markers instead of about 200. In the saved run `try2.json` a tap on a pin with 200 pins took 416 ms (goal 200 ms). That includes rendering `map-app.tsx`, so how much of it is the pins needs a trial.
+- Checks: none. Add to `setup-flows.mjs`: focus a pin, wait 16 seconds, it still has focus; Enter opens the card and focus is still on the pin; Tab into the card, then Escape puts focus back on the pin.
+
+### 3.3 Opening a cluster with the keyboard loses focus
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 3.2.
+- Where: `app/_components/sightings-map.tsx:776-787` (the cluster's click: `instance.fitBounds(...)`)
+- Problem: Tab to a cluster and press Enter. The map zooms in, the pins are grouped again for the new zoom and the cluster is gone, and nothing takes focus, so it falls back to the page (seen in a browser). 3.2 doesn't solve this, because this marker really disappears.
+- Fix: in the redraw, when the marker being removed holds `document.activeElement`, focus the map itself (`instance.getContainer().focus({ preventScroll: true })`), as the app does elsewhere.
+- Checks: none. Add with the check for 3.2, with `MOCK_COUNT=10` (two of those pins are about 40 m apart and form a cluster at zoom 13) or after 3.1.
+
+### 3.4 MapLibre and the covered-area outline start before the first pin, and the first pin needs neither
+- Group: B (the map picture, and with it CARTO's first requests, can come up to about 3 seconds later than today). Stage: 1. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:318-627` (the start), above all `:322` (`hasWebGL2()`), `:491` (`showVectorMap()`), `:527` (`import("@/lib/service-area")`); `app/_components/leaflet.ts:13-21, 26-40`
+- Problem: as soon as Leaflet has loaded, and before `setReady(true)` lets pins be drawn, the map tests WebGL2 by creating a real context, then requests MapLibre and the outline. In the saved returning visit (`try1.json`) these were requested before the first pin was visible: MapLibre 297 KB, its bridge 2 KB, its stylesheet 10.5 KB and the outline 97 KB, together 407 of the 987 KB requested by then. They share the connection with the sightings request, and with a full cache MapLibre's code can run before the pins (blocked time was 1,192 ms with a full cache and 994 ms with an empty one, one run each).
+  What MapLibre is needed for: drawing CARTO's vector map sharply, switching light and dark without a flash, readable names, zoom 19 and 20, and letting the pin check read tiles already in the browser's cache (a privacy point, `docs/database-handoff.md:721`). So it stays. Only `focusSpot` (`:246-262`) waits for it, for 4 seconds at most.
+  What waits for the outline: the first flight to the person's city (`map-app.tsx:1282`), the find-me button (`:1364`), the setup's "Show where I am" (`:798`), every pin check (`:1535`), a report at a searched place that is too large (`:1564`), and the gliding back at sea.
+- Fix: start both once the first pins are drawn, or once loading the sightings has finished or failed, or after about 3 seconds. A boolean prop from `map-app.tsx` (`loadState !== "loading"`) is enough. Start the outline before MapLibre. (`map-app.tsx` asks for the outline itself as soon as a position arrives, so the flight to the person's city is not held up.) Move the WebGL2 test there too: create the map with the higher zoom limit, which `showRasterMap` already lowers (`:342`). CARTO gets the same requests, later than today and never earlier. On a slow database the person looks at an empty background for longer, up to the time limit, so choose the limit in the trial.
+- Gain: expected 0.1 to 0.3 seconds on the first pin and less blocking before it. Needs a trial, because it depends on whether the sightings are still on their way when Leaflet is ready.
+- Checks: `measure-speed.mjs` (`pin`, `pin-cached`, `blocked`), `setup-flows.mjs`, `capture-layout.mjs --compare`.
+
+### 3.5 Leaflet is only requested after the whole app has been downloaded and has run
+- Group: A. Stage: 1. Risk: medium. Effort: small once the map screen's code is split off (1.1). Recommend: yes, together with that split and with 2.4.
+- Where: `app/_components/sightings-map.tsx:318` (`import("./leaflet")` inside an effect)
+- Problem: a returning person's browser gets the page, then the scripts, runs them, renders the map screen, and only then asks for Leaflet (43 KB) and its helper chunk (9 KB). No pin can be drawn before both have arrived.
+- Fix: when `map-app.tsx` becomes a separate download that never runs on the server, import `leaflet.ts` normally in `sightings-map.tsx`. The browser then requests Leaflet together with the map's code. This works only if that code isn't rendered on the server, because Leaflet needs `window` when it is imported. Until the split exists, call `import("./leaflet")` as early as the app knows that the terms were accepted.
+- Gain: at least one round trip (150 ms in the test setup), probably 0.2 to 0.4 seconds, because the connection is partly idle while the app's code runs. Needs a trial.
+- Checks: `measure-speed.mjs` (`pin`), `setup-flows.mjs`.
+
+### 3.6 A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line
+- Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/leaflet.ts:5` (`import "leaflet-providers"`); used at `app/_components/sightings-map.tsx:353-360` and `:421`
+- Problem: `leaflet-providers` holds dozens of map services. The app uses `CartoDB.Positron`, `CartoDB.DarkMatterNoLabels` and `CartoDB.DarkMatterOnlyLabels`, only on the fallback map without WebGL. Everyone else loads it for `getAttribution()`. Minified it is 25.8 KB, 6.8 KB compressed, which is most of the helper chunk (28.7 KB, 8.7 KB transferred), and it has to arrive and run before the first pin. `readableLabels` (`leaflet.ts:42-172`), which only MapLibre uses, is in the same chunk.
+- Fix: write the address `https://{s}.basemaps.cartocdn.com/{variant}/{z}/{x}/{y}{r}.png?key={apikey}` with its options (`subdomains: "abcd"`, `maxZoom: 20`; variants `light_all`, `dark_nolabels`, `dark_only_labels`) and the credit text in `sightings-map.tsx`, and use `L.tileLayer`. The credit is `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>`. Copy both exactly, so CARTO gets the same requests and the credit reads the same. Remove the dependencies `leaflet-providers` and `@types/leaflet-providers` (`package.json`, `package-lock.json`). Move `loadVectorMap` and `readableLabels` into a file of their own that is imported when MapLibre starts. Update the comment at the top of `leaflet.ts` and `docs/database-handoff.md:715`, which name the package.
+- Gain: about 7 KB less before the first pin (about 35 ms on the test connection) and 26 KB less code to run. Small but certain, and one dependency less.
+- Checks: `setup-flows.mjs:452-454` (light and dark images of the fallback map), `capture-layout.mjs --compare` (credit line).
+
+### 3.7 For the approved background loading: `import()` alone misses MapLibre's worker
+- Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes, as part of 1.2, the background loading the owner already approved.
+- Where: `app/_components/leaflet.ts:26-40` (`loadVectorMap`, `setWorkerUrl(new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", ...))`)
+- Problem: the worker is a separate static file of 519 KB (147 KB compressed), requested only when the first MapLibre map is created. Loading the map's code in the background with `import()` fetches MapLibre (294 KB), the bridge, the stylesheet, Leaflet and the outline, but not this file, so the map picture would still wait for it after "I agree".
+- Fix: the background list needs, in this order: the map screen's code, Leaflet, the outline, then only where `hasWebGL2()` is true MapLibre with its bridge and stylesheet, and a plain low-priority `fetch` of the worker's address. All are files of ICEPik's own site, and the Content-Security-Policy already allows them (`connect-src 'self'`). Importing them contacts nobody and starts no map. `hasWebGL2()` creates a real WebGL context, so run it after the terms are painted. Correct the sentences that say the outline loads once the map has started: `lib/service-area.ts:17`, `map-app.tsx:161`, `sightings-map.tsx:524` and `README.md` section 6 (line 151).
+- Gain: after "I agree" on a first visit, up to 147 KB (about 0.7 seconds on the test connection) sooner for the map picture. No effect on the first pin.
+- Checks: the new check in `setup-flows.mjs` that no other service is contacted before "I agree".
+
+### 3.8 Making the map's names readable takes about ten times longer than it needs, on the main thread
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/leaflet.ts:51-127` (`readableLabels`, `readableOn`, `contrast`); called when the style loads (`sightings-map.tsx:418`) and at every switch between light and dark (`:484`)
+- Problem: for each colour of each name, 20 rounds of a search compare it with every colour that can lie under it, and each comparison works out the brightness of both colours again (`[luminance(a), luminance(b)].sort(...)`, three powers each). The same few background colours are recalculated many thousands of times. `measure-speed.mjs` can't see this, because it blocks CARTO and so the style never arrives.
+- Fix: work out the brightness of the background colours once, keep each different value once, and compare numbers. Four lines change.
+- Gain: measured on a made-up style with 35 name layers and 30 street layers, first run: dark 106 to 137 ms before and 5 to 11 ms after, light 35 to 59 ms before and 3 to 6 ms after, with exactly the same resulting style. A phone at a quarter of this speed would save roughly 0.4 seconds in dark mode. CARTO's real style isn't in the repository, so the real number will differ.
+- Checks: none, because the scripts block CARTO. Compare old and new output in Node on a copy of a style, as above.
+
+### 3.9 The covered area is prepared during the first drag of the map
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/service-area.ts:25-31` (`area ??= makeArea(outline)`), first reached from `sightings-map.tsx:578` (`move`) through `enoughOfArea` (`:532`)
+- Problem: the outline (30,885 points) is unpacked and sorted into bands at its first use. For a person who hasn't shared a location, that is the first frame of their first drag. Measured cold: 27 to 77 ms, so about 110 to 300 ms at a quarter of the speed. Every later test takes 0.2 to 3 microseconds.
+- Fix: in the `.then` at `sightings-map.tsx:527`, run one test in a `setTimeout`, after the outline has loaded and the first pins are drawn. It is one long task, so while the map is still loading it would only move the wait into the loading phase, where it counts towards `blocked` (goal 300 ms). Don't move it to the top of the module: `app/actions/sightings.ts` imports the module too, and every action there would then pay for it.
+- Gain: a person without a location no longer waits for it in the first drag. Expected from the measurement above, not measured in a browser.
+- Checks: none sees it today. `measure-speed.mjs` (`move`) picks a search result before it drags, so the outline is already unpacked at the end of that move. Compare `blocked` before and after, to be sure the work has not moved into the loading phase.
+
+### 3.10 If Leaflet or the outline fails to download, nothing says so and "Try again" can't work
+- Group: C. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as one item with 2.3. More of the app will load later after stage 1, so this gets likelier.
+- Where: `app/_components/sightings-map.tsx:318` (`import("./leaflet").then(...)`, no `catch`) and `:527` (`import("@/lib/service-area").then(...)`, no `catch`); `app/_components/map-app.tsx:163-165` (`loadServiceArea`), `:1535`, `:1546`, `:1935`
+- Problem:
+  1. Open the app as a returning person and let the Leaflet file fail (a weak connection, or a new deployment that removed it). `ready` stays false and `onViewChange` is never called, so the map stays empty and the list says "Loading sightings…" for good (`loadState === "loading" || !bounds`). No message, no way to try again.
+  2. Let the outline fail once. Every later pin check answers "Couldn't check this spot. Try again.", and trying again never helps. The build's own loader keeps the failed promise of a file (`if(r.loadingStarted)return r.promise`, `onerror=()=>{r.reject()}`, and nothing deletes it), so `import()` fails at once until the page is reloaded.
+  The first point was seen in a browser: with Leaflet's file blocked once, the panel still said "Loading sightings…" after 12 seconds, without a button. The second comes from reading the code and the built loader (`turbopack-*.js` of a build of this commit). MapLibre itself is fine: its failure is caught and the map images take over (`:486`).
+- Fix: 1. catch the failure of `import("./leaflet")` and tell `map-app.tsx`, which shows the list's existing error ("Couldn't load sightings", "Check your connection, then try again.") with its button. The button must reload the page, because the loader never asks for a failed file again. The test for `!bounds` at `:1935` stands before the error branch, so its order has to change too. On phones the list is in the closed Reports sheet, so show the same text as a notice as well. 2. Load the outline as a static file with `fetch(new URL("./service-area.json", import.meta.url))` in the browser, in a small file of its own, and forget the promise when it fails, so the next check asks again. The server keeps importing the JSON through `lib/service-area.ts`. Try in a scratch copy first that the build puts out a `.json` file that way and that it is sent compressed (293 KB against 95 KB). No new text is needed.
+- Checks: none. Add to `setup-flows.mjs`: abort the Leaflet file once and expect the error and its button; abort the outline once and expect the second pin check to work.
+
+### 3.11 Address search and street lookup have no time limit, and share copied code
+- Group: B (an answer slower than the limit becomes the 502 error instead of a late result). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/api/search/route.ts:43-57` and `app/api/reverse/route.ts:56-68` (`fetch` without `signal`); copied: `search/route.ts:6-11` and `reverse/route.ts:5-10` (address and headers), and the try, `ok` check and 502 around both
+- Problem: if OpenStreetMap's server accepts the connection and doesn't answer, the route waits until the host stops it. The person sees the search spinning with neither results nor "Search is unavailable right now", and the report form neither fills in a street nor shows its example (`report-form.tsx:199-228` has no limit of its own either). `lib/turnstile.ts:43` already uses `AbortSignal.timeout` with 5 seconds for the same reason. How to make it happen: a stand-in that never answers.
+- Fix: one small server file (`lib/nominatim.ts`) with the address, the headers and a `fetch` with `AbortSignal.timeout`, used by both routes. After the limit they answer with the 502 they already have, so no code and no format is new. Choose a generous limit, such as 10 seconds, so that a slow but good answer still arrives. The shared file without the limit would be group A.
+- Checks: none covers the routes themselves (the scripts answer `/api/search` and `/api/reverse` in the browser).
+
+### 3.12 "1200 block of ..." is probably never suggested
+- Group: B (it changes a parameter sent to OpenStreetMap). Stage: 3. Risk: low. Effort: small. Recommend: yes, after the owner has tried one address by hand.
+- Where: `app/api/reverse/route.ts:61` (`zoom: "17"`) and `:96-100` (`house_number`)
+- Problem: the route builds the block from `address.house_number`, and `docs/database-handoff.md:703` and the comment at `:84` promise "1200 block of North Broad Street". As far as both agents know Nominatim's documentation, `zoom=17` means "major and minor streets" and only `zoom=18` ("building") finds house numbers. Then `block` is always `null`, and people always get the street name alone. This is from memory: there was no network, and the checks use a stand-in that always sends `block: null`.
+- Fix: send `zoom=18`, or remove `block` and the message `place.blockOf` (which touches `messages/`). With 18, the number is rounded down to the hundred on the server and the point is still rounded to about 100 m before it leaves, so nothing more precise reaches the phone. Two effects to know: a full house number then reaches ICEPik's server (it is neither logged nor passed on), and the street is that of the nearest building, which on a corner can differ from the street suggested today.
+- Checks: none.
+
+### 3.13 With reduced motion the map still flies
+- Group: B (animations are under Must stay; only people who ask for reduced motion would see a difference). Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:194-221` (`centerOn`, `animate = true`), `:244` (`focusSpot`), `:595` (gliding back), `:783` (cluster), `:876` (searched place); callers without the choice: `app/_components/map-app.tsx:1294, 1301, 1368`
+- Problem: the comment in `MapApi` (`sightings-map.tsx:74-77`) says `animate: false` "jumps there (reduced motion)", but only the setup's preview passes it (`map-app.tsx:831-832`). `docs/accessibility-checklist.md:55` says "The map jumps instead of flying with reduced motion"; it stands in the part about the setup, so it is true there and nowhere else. Turn on Reduce Motion, allow location and open the app: the map flies from the whole country to the city (seen in a browser: 1.7 seconds, as without the setting).
+- Fix: read `matchMedia("(prefers-reduced-motion: reduce)")` once inside `SightingsMap` and use it for every move the app makes itself. Drop the `animate` parameter, which has one caller. People without the setting see no change.
+- Checks: none. The `motion` part of `setup-flows.mjs` (`:636-660`) only checks that the blue dot and its label don't move, not that the map jumps. Add that for the preview, the first flight and the find-me button.
+
+### 3.14 Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts
+- Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:323-329` (the map's options), `:503-511` (`reportView`), `:609` (`onPlace`), `center()` in the same file; it meets `map-app.tsx:271-278` (`inBounds`), `:1672` (`saveHomeOrWork`), `:1708` (`addCustomPlace`), `lib/pinnable.ts:156-164` (`isValid`, longitude up to 180) and `app/actions/push.ts:146-154` (`checkCells`)
+- Problem: the map shows the world more than once, and `service-area-shape.ts:48` and `:95` allow for that, but nothing else does. Zoom out fully, drag west past Hawaii and the Aleutians to Guam, and zoom in: the map is at longitude -215 while Guam's pins are drawn at 145.
+  1. No pins show, and the list says "No sightings in this area", which reads as an all-clear.
+  2. Choosing a report's spot answers "Pins can't go here".
+  3. Choosing home, work or another place there is accepted and stored with a longitude near -215, because nothing checks the range. Used for alerts, its squares lie outside the server's grid (checked with `lib/push-cells.ts`: at a distance of 1 mile, all 9 squares for Guam and all 9 for Saipan are refused). `checkCells` refuses the whole list when one square is wrong, so turning on alerts fails with the general error. If alerts are already on and that place is one of the watched ones, no later change of any place reaches the server: the old squares stay, and nothing says so, because every caller of `syncServer` ignores its "failed" (`lib/alerts/upkeep.ts:71-103`).
+  Seen in a browser with a pin placed on Guam: after dragging there the list said "No sightings in this area", and the pin was drawn one world further east. The drag is possible at zoom 3, at 390x844 and at 1040x800. The rule that keeps the map on the covered area acts only when a move ends, so one long swipe does it too. Searching for Guam, which `README.md:149` recommends, works.
+- Fix: at `moveend`, when the center's longitude is outside -180 to 180, set the same view at `instance.wrapLatLng(center)` without animation. Also wrap every chosen point (`event.latlng.wrap()` at `:609`, and `center()`), because near longitude 180 a view can still show the other side. Leaflet's option `worldCopyJump: true` does the first part for drags and arrow keys, but not for every move. Test either with the vector map. Places already stored with such a longitude should be wrapped when they are read (`parsePlaces`, `parseCustomPlaces` in `lib/device-storage.ts`); their format stays the same.
+- Checks: none. Add to `setup-flows.mjs`: drag west to Guam and expect the center's longitude to be between -180 and 180.
+
+### 3.15 Tapping a cluster can put its pins under the panel
+- Group: B. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:783-786` (`{ padding: [80, 80], maxZoom: ... }`)
+- Problem: the zoom fits the group's pins into the whole map minus 80 px on each side, not into the part the panels leave free. On a computer the list lies over the left side of the map, so pins on that side of the group end up under it. The app's other moves to pins and to the person use the free part (`showPoints`, `centerOn` and `focusSpot` with `mapPadding()`). A chosen search result (`:876`) centers on the whole map too.
+- Fix: use `latest.current.visibleArea?.() ?? NO_PADDING` instead of the fixed 80, and make sure a tap always zooms in at least one step, because the free part can be as small as 64 px (`compactPadding`, `map-app.tsx:232-268`) and the fitted zoom could then be the one the map already has. The zoom after a tap can differ from today's, hence group B.
+- Checks: none.
+
+### 3.16 A focused pin can be completely hidden under the panel, or above the map's edge
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:768-775, 795-804` (markers with `iconSize: [0, 0]` and Leaflet's default `autoPanOnFocus`)
+- Problem: when a pin takes focus, Leaflet moves its point just inside the edge of the map, with no regard to what lies over the map. Two cases:
+  1. On a computer, Tab to a pin that is under the list: focus is on something nobody can see.
+  2. At every size, Tab to a pin whose point is above the visible map: Leaflet brings the point to the top edge, but the pin is drawn 69 px upwards from its point, so all of it stays outside the map. Leaflet can't know, because the icon's size is given as 0.
+  That is WCAG 2.4.11 (AA). `docs/accessibility-checklist.md:527` says nothing is fully hidden apart from pins under the docked alert card and under the place-name form. The first case was seen in a browser: at 1280x800 with the map moved so that the 8 pins lay under the list, all 8 took focus there, hidden. `a11y-audit.mjs` leaves the map's markers out.
+- Fix: `autoPanOnFocus: false`, and on focus `instance.panInside(position, padding)` with the padding of `visibleArea()` plus the pin's height at the top, only when the element matches `:focus-visible`. Otherwise a mouse press would move the map under the pointer.
+- Checks: none.
+
+### 3.17 The map takes keyboard focus but has no name and no role
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:880` (`<div ref={node} className="map" />`)
+- Problem: Leaflet makes this element a Tab stop: arrow keys move the map, + and − zoom, and Enter places a pin while a spot is being chosen. It has no role and no accessible name (only a description, `aria-describedby="pick-help"`, while a spot is being chosen, `map-app.tsx:1128-1131`), so a screen reader announces nothing useful there (WCAG 4.1.2). `a11y-audit.mjs` skips `.leaflet-container` by name (`:364`, `:422`, `:449`), so it doesn't report it.
+- Fix: `role="region"` and `aria-label` with the existing text `map.heading` ("ICEPik map"; `map.headingDemo` on `/demo`). No new text. Try it with VoiceOver and TalkBack, because the arrow keys may need `role="application"`.
+- Checks: `a11y-audit.mjs` skips the element today; it could check the name.
+
+### 3.18 Enter on the pin being placed can throw it to the corner of the window
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sightings-map.tsx:835-845` (`draftMarker`, no `keyboard: false`), `:607-611` (the map's click); `app/_components/map-app.tsx:921-931` (`onMapKeyDown`)
+- Problem: Leaflet gives every marker `tabindex="0"` and `role="button"` unless told otherwise, so the draft pin is announced as the button "New sighting", although it can only be dragged. How to make it go wrong: choose a report's spot with the keyboard (Enter on the map), or "Move pin" in an open form, then Tab to the pin and press Enter or Space, for example to confirm it. `onMapKeyDown` calls `click()` on it. The pin itself doesn't listen for clicks, so Leaflet passes the click to the map, and a click made by a script has the coordinates 0, 0. The map takes that as a tap in the top left corner of the window, and `onPlace` checks that spot, moves the map to it and puts the pin on the nearest allowed point there. Seen in a browser at 1280x800: the pin went about 1.6 km away and still stood in the middle of the screen, so even someone who sees the map can miss it. If no pin is allowed there, a notice says so and the pin stays. (After the map or the pin was dragged with a pointer nothing happens, see 3.21.) Someone who can't see the map hears only "Checking the spot…" and then the same hint as before, not that the pin went somewhere else. "Use this spot" then takes the wrong place, and only the street suggested in the form gives it away. The other markers that do nothing (`:657`, `:702`, `:866`) set `keyboard: false`.
+- Fix: `keyboard: false`, and give its element `role="img"` with the same title as `aria-label`. It then has no `role="button"`, so `onMapKeyDown` leaves it alone. Placing by keyboard goes through the map's center and stays.
+- Checks: none. Add to `setup-flows.mjs`: while a report's spot is being chosen, the placed pin is not a Tab stop.
+
+### 3.19 One 330-line effect holds the whole start of the map
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 3.4, 3.6 and 3.10, which change the same lines.
+- Where: `app/_components/sightings-map.tsx:313-644`, and the small ones below
+- Problem: one effect creates the map, runs the image map (341-391), the vector map with its time limits and fallback (400-489), the size watcher, the rule that keeps the map on the covered area (520-596), the finger count and the panes. They share only `instance`, `L` and two clean-up functions, so none can be changed or read alone. Small leftovers in the same file:
+  - `centerOn` (199-213) and `focusSpot` (231-243) repeat the same sum for the middle of the free area and the same wait for `moveend`.
+  - `centering` (159, 214, 219, 274, 276) changes nothing any more. It does its job for flights and jumps, where Leaflet fires `movestart` at once, but not for an animated zoom of a few levels, which starts one frame later, when it is already false again. Neither matters, because `moved()` is only read before the first centering (`map-app.tsx:1300`), and `restoreView` sets `moved` itself.
+  - `latestOnVectorTiles` (308-311) repeats what `latest` (167-170) does for the other callbacks.
+  - The two comments at 163-164 describe different things and are stuck together.
+- Fix: move the image and vector map into one file (`base-map.ts`) and the covered-area rule into another (`stay-in-area.ts`), each a function that takes the map and returns its clean-up. Two commits, no change in behavior. Keep the order in which the three `moveend` listeners are added (518, 581, 606). Then remove the leftovers. This should leave about 600 lines in `sightings-map.tsx`.
+- Checks: `setup-flows.mjs` (theme switch, preview, drag), `capture-layout.mjs --compare`. Nothing covers the rule that keeps the map on the covered area: add a drag out to sea first.
+
+### 3.20 Two exported functions of the pin check are never used
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/pinnable.ts:107-123` (`isPinnable`) and `:143-151` (`tilesAround`); also the `export` of `SNAP_RANGE_M` (`:34`) and `LatLng` (`:37`)
+- Problem: no file in the repository, scripts and documents included, uses them outside this one. Only `map-app.tsx:36` imports from this file: `anySpotIn`, `ROAD_RANGE_M`, `setTileTemplate`, `snapToPinnable` and the type `SnapResult`. The comment at `:27` says the file has no imports "so Node can run it directly in tests", but there are no such tests.
+- Fix: delete the two functions, take `export` off the other two, and correct the comments at `:27` and `:91`, which names `tilesAround`. `tilesInBox` stays, because `loadArea` uses it. The `CheckArea.isPinnable` method has the same name but is used.
+- Checks: `npx tsc --noEmit`, `npm run lint`, and `setup-flows.mjs` or `capture-layout.mjs` for placing a pin.
+
+### 3.21 After the map has been dragged, Enter on a pin or cluster does nothing
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 3.2.
+- Where: `app/_components/map-app.tsx:921-931` (`onMapKeyDown`, `target.click()`); `app/_components/sightings-map.tsx:776` and `:810` (the click handlers of clusters and pins)
+- Problem: drag the map with a mouse or a finger, then Tab to a pin or cluster and press Enter or Space. Nothing opens, and it stays that way until the next press on the map with a pointer. Leaflet ignores a click that comes right after a drag, so that letting go doesn't open a pin. It remembers the drag (`_moved` in its `Draggable`) until the next `mousedown` or `touchstart`, and a click made by `click()` has neither, so `_findEventTargets` drops it. `docs/accessibility-checklist.md:454` says Enter or Space on a focused pin or cluster opens it, and `:697` lists that as fixed. It is true only when the last pointer action on the map was not a drag. Seen in a browser: the same Enter opened the card before a drag and did nothing after it.
+- Fix: listen for the keys on the markers themselves. Leaflet passes `keydown` to a marker without the test for a drag. In `sightings-map.tsx` give the pins' and clusters' click function to `.on("keydown", ...)` as well, for Enter and Space with `preventDefault()`, and remove the branch with `target.click()` from `onMapKeyDown`. That also closes the way 3.18 goes wrong.
+- Checks: none. Add to `setup-flows.mjs`: drag the map with the mouse, focus a pin, press Enter, and its card opens.
+
+## Checked, nothing to do (area 3)
+
+- Cost of grouping: `clusterSightings` takes 0.1 to 3.8 ms for 200 pins at any zoom. The cost is in building the markers (3.2), not in the grouping.
+- Point-in-area tests: 0.2 to 3 microseconds each, and at most 36 plus one look at the corners (0.12 ms) per frame of a drag. Only the first use is slow (3.9).
+- `lib/pinnable.ts`: 9.6 KB minified, 4.1 KB compressed, now part of the terms screen's code through `map-app.tsx:36`. Splitting the map screen off (1.1) takes it along; loading it separately would gain about 20 ms and make `setTileTemplate` harder. The check itself reads 1 to 9 tiles, only when a pin is placed.
+- Both route handlers log nothing, throw only status numbers that nobody logs, and send OpenStreetMap neither the visitor's address nor an exact point. `fetch` uses `cache: "no-store"`. The answers are to POST requests, which neither browsers nor a CDN keep, so no caching header is missing. Input is checked: text cut to 200 characters, coordinates in range. A broken answer from OpenStreetMap ends in the 502.
+- `fromThisSite` lets a request without `Sec-Fetch-Site` pass, as its comment says, so a script outside a browser can use both routes. The rate limit in Vercel's firewall that would stop heavy use is on the README's list before launch.
+- The search prefers Philadelphia (`PHILADELPHIA_VIEWBOX`), although the map opens on the whole country. The README describes the app as one for Philadelphia, so I take this as intended.
+- Text from people and from OpenStreetMap reaches markers only as text or attributes, never as markup.
+- Clean-up after leaving the map: the two time limits of the vector map keep running for up to 15 seconds, but `fallBack` checks `cancelled` first.
+- Order of answers: a pin check, a search result and a flight that finish late don't overwrite a newer one in this area (`placeSeq` and `isCurrent` in `map-app.tsx`, `cancelled` in `sightings-map.tsx`). The late answers that do cause trouble are in area 2 (2.6, 2.7, 2.8 and 2.17).
+
+## For other areas (area 3)
+
+- Area 1: `app/layout.tsx:8` loads `leaflet.css` (3.5 KB compressed) for the terms screen. It belongs with the map's code.
+- Area 1: 3.10 applies to every file that will load later. The build's loader never asks twice for a file that failed, so a plain "try again" around `import()` can't work; only a reload can.
+- Area 2: 2.4 (moves asked for before Leaflet has loaded are dropped without a word: `showPoint`, `showPoints`, `centerOn`, `focusSpot` in `sightings-map.tsx:176, 188, 197, 225`) belongs to both areas. I traced it separately and it is right. It is rare today, but 3.4, 3.5 and 3.7 change the order in which files arrive, so do 2.4 before or with them. A second way to see it: open the app by tapping an alert for a sighting that is gone, and the notice shows but the map stays on the whole country, against the comment at `map-app.tsx:1459`.
+- Area 2: `lib/use-live-sightings.ts:184-190` makes a new array every 15 seconds even when no pin expired. It sets off 3.2 and every list (2.22). `map-app.tsx` also renders whole after each move of the map (`onViewChange={setBounds}`, `:2135`).
+- Area 2: `map-app.tsx:2122-2125` opens a group's card without setting `cardOpener`, unlike `selectSighting` (`:1442`), so closing that card never puts focus back on the cluster, against the comment at `:892` (2.10).
+- Area 2: the same `loadServiceArea().then(inArea => inArea(position)).catch(() => true)` stands at `map-app.tsx:798, 1282, 1364`.
+- Area 2 and 3: what a search result looks like is written twice, as `SearchResult` (`map-app.tsx:93`) and in `api/search/route.ts:70-82`; the street lookup's answer as well (`report-form.tsx:205`, `api/reverse/route.ts:89`). One exported type each would keep them the same.
+- Area 4: `report-form.tsx:39` and `map-app.tsx:72` import `shortPlaceName` from `map-pins.ts`, which is otherwise only about drawing markers.
+- Area 7: one square outside the grid makes `checkCells` (`app/actions/push.ts:146-154`) refuse the whole list, and `syncServer` (`lib/alerts/client.ts:486-507`) then answers "failed" each time without telling the person. 3.14 is the one way I found to get such a square.
+- Area 8: `.pin` (`globals.css:1129`) has a `drop-shadow` filter on every pin, up to 200 at once. Worth measuring while the map is dragged; the look must stay.
+- Measuring: `measure-speed.mjs` blocks CARTO, so it never sees MapLibre reading a style, `readableLabels` (3.8) or tiles being drawn. The blocked time on a real phone is higher than its number.
+
+## Read (area 3)
+In full, by both agents:
+- `app/_components/sightings-map.tsx`, 881 lines
+- `app/_components/map-pins.ts`, 180 lines
+- `app/_components/leaflet.ts`, 172 lines
+- `lib/pinnable.ts`, 768 lines
+- `lib/service-area.ts`, 37 lines
+- `lib/service-area-shape.ts`, 152 lines
+- `lib/geo.ts`, 26 lines
+- `app/api/search/route.ts`, 91 lines
+- `app/api/reverse/route.ts`, 101 lines
+- `lib/same-origin.ts`, 10 lines
+
+Not opened, as the brief asks: `lib/service-area.json` (one line, 293 KB, 95 KB compressed). By script: TopoJSON with 50 arcs and 30,885 points; `area` has 46 polygons, `american_samoa` 4.
+
+Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-position.ts` and `lib/push-cells.ts` in full, and parts of `map-app.tsx`, `report-form.tsx`, `lib/device-storage.ts`, `lib/alerts/client.ts`, `app/actions/push.ts`, `lib/turnstile.ts`, `proxy.ts`, `globals.css`, the scripts, `README.md`, the documents and Leaflet's source, by searching.
