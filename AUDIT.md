@@ -369,6 +369,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.26 | Two open tabs can each create an account | C | 3 | low | small | optional | after stage 2 |  |
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
+| 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -2139,6 +2140,14 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: `hasKey` null means "not known", but the text is chosen with `hasKey === false ? recoveryNone : recoveryHave`. So a saved account without a key reads "Your recovery key lets you set a new password if you forget yours." whenever the question fails (offline, say), and for a moment each time Settings opens. The comment at 165 says that such an account "is told so in Settings". Log in has the same gap: if the question fails there, the offer to make a key doesn't come.
 - Fix: while it isn't known, show neither sentence, only the heading and the button. Ask again when the connection is back.
 - Checks: none.
+
+### 5.29 The stand-in ends an account that Supabase would keep, when a session is renewed twice at once
+- Group: A (only `scripts/`). Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026, and by a check that failed by chance.
+- Where: `scripts/mock-supabase.mjs` (`/auth/v1/token`).
+- Problem: a page that comes without a renewed session (1.10) lets the browser and a server action renew it at the same time. The stand-in refused the second one with a 400, and the app then deleted the session: the last check of `outage` failed in 5 of 12 runs. Supabase doesn't refuse it. The token right before the one in use still works, also later, and everyone gets the session in use (its documentation on sessions says so, and so does its public source). So nobody loses an account this way. It was not tried against a real project.
+- Fix: the stand-in follows the same rule.
+- Checks: `recovery-flows.mjs` (`outage`): a renewal whose answer came too late, and two at once, keep the account.
+- Done in stage 1: as described. The part that failed by chance then passed 18 times out of 18, and the checks of 1.27 still fail on the code before it.
 
 ## Speed and refactoring (area 5)
 

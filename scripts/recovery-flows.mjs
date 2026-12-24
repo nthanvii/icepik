@@ -566,6 +566,21 @@ if (wants("outage") && !liveRun) {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     check("...and the server doesn't try again behind it", (await requests("/auth/v1/token")) === 1, `${await requests("/auth/v1/token")} tries`);
   }
+  // The page doesn't wait for a renewal that takes too long, so its answer is
+  // lost. The next request brings the old token again.
+  {
+    const { id, cookie } = await account();
+    const ask = async () => {
+      const response = await fetch(url, { headers: { cookie: `${COOKIE}=${cookie}` }, signal: AbortSignal.timeout(15000) });
+      return response.headers.getSetCookie().filter((line) => line.startsWith(COOKIE)).map((line) => sessionIn(line.split(";")[0].slice(COOKIE.length + 1))?.user.id === id);
+    };
+    await mock("/__mock/renewals", { wait: 5000 });
+    const without = await ask();
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await mock("/__mock/renewals", {});
+    const both = (await Promise.all([ask(), ask()])).flat();
+    check("A renewal whose answer came too late loses no account, nor do two at once", without.length === 0 && both.length === 2 && both.every(Boolean), JSON.stringify([without, both]));
+  }
   // A server action waits for its session. The account outlives that too: the
   // answer comes after the service has recovered, with the session renewed.
   {

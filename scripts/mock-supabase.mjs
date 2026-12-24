@@ -201,18 +201,21 @@ function newSession(u, password) {
     iss: `http://127.0.0.1:${PORT}/auth/v1`,
   })}.sig`;
   const refresh = randomBytes(12).toString("hex");
-  const s = { userId: u.id, sessionId, passwordAt, ended: false, access, refresh };
+  // next: the session that a renewal put in this one's place.
+  const s = { userId: u.id, sessionId, passwordAt, ended: false, access, refresh, exp, next: null };
   sessions.set(access, s);
   refreshTokens.set(refresh, s);
-  return {
-    access_token: access,
-    refresh_token: refresh,
-    expires_in: 86400,
-    expires_at: exp,
-    token_type: "bearer",
-    user: userJson(u),
-  };
+  return sessionJson(s);
 }
+
+const sessionJson = (s) => ({
+  access_token: s.access,
+  refresh_token: s.refresh,
+  expires_in: 86400,
+  expires_at: s.exp,
+  token_type: "bearer",
+  user: userJson(users.get(s.userId)),
+});
 
 const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer /, "");
 const isAdmin = (req) => req.headers.apikey === SECRET_KEY && bearer(req) === SECRET_KEY;
@@ -251,11 +254,17 @@ async function accounts(req, url) {
       if (renewals.answer === "429") return authError(429, "over_request_rate_limit", "Request rate limit reached");
       if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
+      // Used once already, but its answer may have been lost, or two asked at
+      // the same time (two tabs, or the browser and a server action). As from
+      // Supabase, everyone gets the session that is in use now
+      // (supabase.com/docs/guides/auth/sessions).
+      if (s?.next && !s.next.ended) return [200, sessionJson(s.next)];
       if (!s || s.ended) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
       s.ended = true;
       const next = newSession(users.get(s.userId), false);
+      s.next = sessions.get(next.access_token);
       // A refresh keeps the original sign-in time.
-      sessions.get(next.access_token).passwordAt = s.passwordAt;
+      s.next.passwordAt = s.passwordAt;
       return [200, next];
     }
     const u = [...users.values()].find((x) => x.email && x.email === input.email);
