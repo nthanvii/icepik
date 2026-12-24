@@ -216,6 +216,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
+| 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -715,6 +716,15 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
 - Checks: `recovery-flows.mjs` (`outage`).
 - Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. The details follow here once it is live.
+
+### 1.28 A language whose file failed once isn't asked for again
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 1.11, found by the review of stage 1, 24 December 2026.
+- How often: never today, because only English is on. With a second language: when its file fails once, and the person then chooses English and that language again.
+- Where: `lib/i18n/react.tsx` (`loadLanguage`, `complete`).
+- Problem: the language counted as loaded even when its own file had failed, so English stayed until the page was loaded again.
+- Fix: it counts as loaded only with its own file.
+- Checks: none in the repository. A development build takes another path, so the check could only fail on a normal build with a second language. Tried in a scratch copy with one: English stayed before, the language shows now.
+- Done in stage 1: as described.
 
 ## Looked at and left alone (area 1)
 

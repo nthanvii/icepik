@@ -138,7 +138,8 @@ export async function loadLanguage(): Promise<void> {
   // Another choice was made while the files were on their way.
   if (wantedLanguage(readStoredLanguage(), navigatorLanguages()).key !== wanted.key) return loadLanguage();
   if (wanted.key === complete) return;
-  complete = wanted.key;
+  // Without its own file the language is asked for again when it's chosen again.
+  complete = own === null ? null : wanted.key;
   const lang = own ? wanted.lang : DEFAULT_LANG;
   activate(lang, { ...(own ?? EN), ...wanted.texts });
   syncHtmlLang(lang);
