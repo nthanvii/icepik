@@ -29,6 +29,8 @@
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
+//   - a pin check asks again for the outline of the covered places if it
+//     couldn't be downloaded;
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
@@ -36,7 +38,8 @@
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,demo,phone  --shots <dir>
+//            places,alerts,pages,finish,settings,demo,phone,loading
+//            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
 // stand-in database on 54321, the demo's on 54322 (MOCK_DEMO=1
@@ -51,13 +54,13 @@
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { either, holdToTheEnd, setupPage, setupTo } from "./lib/app-states.mjs";
+import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
   about: "drives the setup screen in Chromium, on the map and the demo, against the stand-ins.",
-  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, phone)", shots: "dir:screenshots for a person" },
+  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, loading)", shots: "dir:screenshots for a person" },
   example: "node scripts/setup-flows.mjs --only first,finish",
 });
 
@@ -907,6 +910,53 @@ if (wants("demo")) {
   await page.waitForSelector(SETUP, { state: "detached" });
   check("The demo's setup is remembered apart", (await stored(page, "icepik.demo.setup")) === "done");
   await context.close();
+}
+
+// A visit by someone who agreed and finished the setup before.
+async function returning(options = {}) {
+  const page = await firstVisit(options);
+  await waitSetupShown(page);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(SETUP, { state: "detached" });
+  await page.close();
+  return page.context();
+}
+
+// Holds back the app's own files with a certain text in them (Leaflet's code,
+// the outline of the covered places): act() answers "fail", or a promise to
+// wait for. Every other file goes through.
+async function holdFile(context, holds, act) {
+  await context.route(/\/_next\/static\/.*\.(js|json)$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (holds.test(body)) {
+      const answer = act();
+      if (answer === "fail") return route.abort();
+      await answer;
+    }
+    await route.fulfill({ response, body }).catch(() => {});
+  });
+}
+const OUTLINE = /american_samoa"?:\s*\{"?type/;
+
+if (wants("loading")) {
+  {
+    const context = await returning();
+    let broken = true;
+    await holdFile(context, OUTLINE, () => broken && "fail");
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await waitForMap(page);
+    const reportForm = () => STEPS["report-form"](page, { layout: "desktop" }).then(() => true, () => false);
+    page.setDefaultTimeout(6000);
+    const first = await reportForm();
+    check("Without the outline of the covered places, a pin can't be checked", !first && (await notice(page)) === "Couldn't check this spot. Try again.", await notice(page));
+    await page.keyboard.press("Escape");
+    broken = false;
+    check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
+    await context.close();
+  }
 }
 
 if (wants("phone")) {

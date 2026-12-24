@@ -532,10 +532,20 @@ export function SightingsMap({
       // panel or a card), at any zoom, even a small island. A drag, zoom or
       // jump that leaves none there glides back to the last view that had
       // some. The outline loads once the map has started; until then nothing
-      // is limited. The visible part is measured once per move.
+      // is limited, and if it didn't load, the next move asks again. The
+      // visible part is measured once per move.
       let area: typeof import("@/lib/service-area") | null = null;
-      import("@/lib/service-area").then((module) => {
-        if (!cancelled) area = module;
+      const askForArea = () => {
+        import("@/lib/service-area").then(
+          (module) => {
+            if (!cancelled) area = module;
+          },
+          () => {},
+        );
+      };
+      askForArea();
+      instance.on("moveend", () => {
+        if (!area) askForArea();
       });
       let visible: Padding | null = null;
       instance.on("movestart zoomstart", () => (visible = null));
