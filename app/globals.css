@@ -2549,7 +2549,7 @@ input:placeholder-shown {
   display: none;
 }
 
-/* First visit: terms and privacy before anything loads. */
+/* First visit: the terms and privacy, before the map. */
 .splash,
 .consent {
   min-height: 100dvh;

@@ -10,9 +10,11 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // bundle turns into a file:// path, so its workers fail to load. Point it
 // at the worker file the build copies to this site's static files instead.
 // A worker from this site is allowed by the CSP (worker-src 'self').
-setWorkerUrl(
-  new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
-);
+export const WORKER_URL = new URL(
+  "../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs",
+  import.meta.url,
+).href;
+setWorkerUrl(WORKER_URL);
 
 export { MaplibreGL };
 

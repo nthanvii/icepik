@@ -10,6 +10,7 @@ import { type Sighting } from "@/lib/sightings";
 import { currentTheme, onThemeChange } from "@/lib/theme";
 import type { MyPosition } from "@/lib/use-my-position";
 import { hasWebGL2 } from "@/lib/webgl";
+import { loadOutline, loadVectorMap } from "./map-files";
 import {
   DRAFT_PIN_MARKUP,
   myLocationMarkup,
@@ -416,7 +417,7 @@ export function SightingsMap({
         showRasterMap();
       };
       try {
-        const { MaplibreGL, readableLabels } = await import("./vector-map");
+        const { MaplibreGL, readableLabels } = await loadVectorMap();
         if (cancelled) return;
         const style = () => VECTOR_STYLES[currentTheme()];
         const created = new MaplibreGL({
@@ -526,12 +527,12 @@ export function SightingsMap({
     // of them must show in the middle of the visible map (not under the
     // panel or a card), at any zoom, even a small island. A drag, zoom or
     // jump that leaves none there glides back to the last view that had
-    // some. The outline loads once the map has started; until then nothing
-    // is limited, and if it didn't load, the next move asks again. The
-    // visible part is measured once per move.
+    // some. Until the outline has loaded nothing is limited, and if it
+    // couldn't be downloaded, the next move asks again. The visible part is
+    // measured once per move.
     let area: typeof import("@/lib/service-area") | null = null;
     const askForArea = () => {
-      import("@/lib/service-area").then(
+      loadOutline().then(
         (module) => {
           if (!cancelled) area = module;
         },

@@ -70,6 +70,7 @@ import {
   ShieldIcon,
   StatusIcon,
 } from "./icons";
+import { loadOutline } from "./map-files";
 import { shortPlaceName } from "./map-pins";
 import { photoAccessFor } from "./photo-picker";
 import { ReportForm } from "./report-form";
@@ -159,11 +160,9 @@ const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCod
   outside: "outsideServiceArea",
 };
 
-// Where ICE works (lib/service-area.ts). The map loads it once it has started
-// (the outline isn't part of the page's first download); this waits for it.
-function loadServiceArea() {
-  return import("@/lib/service-area").then((module) => module.inServiceArea);
-}
+// Where ICE works (lib/service-area.ts). Its outline is a download of its own
+// (map-files.ts); this waits for it.
+const loadServiceArea = () => loadOutline().then((outline) => outline.inServiceArea);
 // Before a pin goes near a spot, the map shows it at least this close, so the
 // check reads the same map data the map is showing.
 const DETAIL_ZOOM = 16;
@@ -277,6 +276,9 @@ function inBounds(point: Point, bounds: Bounds) {
     point.lng <= bounds.east
   );
 }
+
+// For the terms (map-code.tsx), which reach this screen's files through this one.
+export { loadMapFilesAhead } from "./map-files";
 
 export function MapApp() {
   const { t, tp, tr } = useT();

@@ -29,6 +29,9 @@
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
+//   - while the terms are read, the map's own files load in the background,
+//     and until "I agree" no other service is contacted, nothing is sent and
+//     location isn't asked for;
 //   - a returning person's map: if its code can't be downloaded the screen
 //     says so and "Try again" works, a pin check asks again for the outline of
 //     the covered places, and the first position moves the map however late
@@ -41,7 +44,7 @@
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
-//            output>  --only first,theme,account,location,preview,motion,outside,
+//            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,language
 //            --shots <dir>
 //
@@ -64,7 +67,7 @@ import { cli, summary } from "./lib/cli.mjs";
 cli({
   name: "scripts/setup-flows.mjs",
   about: "drives the setup screen in Chromium, on the map and the demo, against the stand-ins.",
-  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, language)", shots: "dir:screenshots for a person" },
+  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (terms, first, account, …, language)", shots: "dir:screenshots for a person" },
   example: "node scripts/setup-flows.mjs --only first,finish",
 });
 
@@ -306,6 +309,29 @@ async function mapPoint(page) {
 }
 
 // --- The flows -------------------------------------------------------------
+
+// Only ICEPik's own site, and only reading from it, until "I agree".
+if (wants("terms")) {
+  const context = await newContext({ position: PHILADELPHIA });
+  const asked = [];
+  context.on("request", (request) => asked.push({ method: request.method(), url: new URL(request.url()) }));
+  const page = await openPage(context);
+  const sockets = [];
+  page.on("websocket", (socket) => sockets.push(new URL(socket.url()).host));
+  await page.waitForSelector(".consent-text");
+  const has = (part) => asked.some(({ url: { pathname } }) => pathname.includes(part));
+  for (let i = 0; i < 100 && !has("maplibre-gl-worker"); i++) await page.waitForTimeout(200);
+  check("The map's files load while the terms are read, up to MapLibre's worker", has("maplibre-gl-worker"));
+  await page.waitForTimeout(1000);
+  const elsewhere = asked.filter((r) => r.url.origin !== new URL(url).origin).map((r) => r.url.origin);
+  check("Before \"I agree\", no other service is contacted", !elsewhere.length && !sockets.length, [...new Set([...elsewhere, ...sockets])].join(", "));
+  check("...and nothing is sent to ICEPik's own server", asked.every((r) => r.method === "GET" && !r.url.pathname.startsWith("/api/")));
+  check("...and the page doesn't open a connection to anyone ahead of time", !(await page.locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]').count()));
+  check("...and the browser keeps nothing of ICEPik's, and location isn't asked for", (await page.evaluate(() => Object.keys(localStorage).length + document.cookie.length)) === 0 && (await geoCalls(page)) === 0);
+  await agree(page);
+  check("After it, the sightings are asked for", asked.some((r) => r.url.pathname === "/rest/v1/sightings"));
+  await context.close();
+}
 
 if (wants("first")) {
   const page = await firstVisit();

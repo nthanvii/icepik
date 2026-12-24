@@ -6,12 +6,13 @@ import { useT } from "@/lib/i18n/react";
 import { BrandLogo } from "./brand-logo";
 import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
+import { loadAhead } from "./map-code";
 import { PolicyText } from "./policy";
 import { POLICY_VERSION } from "./policy-version";
 
-// Shown before anything else loads: no sign-in, map tiles or CAPTCHA until
-// the person agrees. Agreeing is remembered in this browser only; nothing
-// about it is sent to the server.
+// Shown first: no sign-in, map tiles or CAPTCHA until the person agrees. Only
+// the app's own code loads behind it (loadAhead). Agreeing is remembered in
+// this browser only; nothing about it is sent to the server.
 export function ConsentScreen({ updated }: { updated: boolean }) {
   const { t } = useT();
   const [blocked, setBlocked] = useState(false);
@@ -42,6 +43,8 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
     observer.observe(end);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(loadAhead, []);
 
   function agree() {
     // Still focusable and announced while it can't be used, so keyboard and

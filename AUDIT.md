@@ -189,7 +189,7 @@ One line for each item. The details are under its ID further down. "First" means
 | ID | What | Group | Stage | Risk | Effort | Recommended | Owner's answer | Status |
 |---|---|---|---|---|---|---|---|---|
 | 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes | approved | done in stage 1 |
-| 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved |  |
+| 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
 | 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
 | 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved | done in stage 1 |
@@ -267,7 +267,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved |  |
 | 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved | done in stage 1 |
-| 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved |  |
+| 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved | done in stage 1 |
 | 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved |  |
 | 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved |  |
 | 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved | done in stage 1 |
@@ -484,6 +484,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   - If one of these downloads fails while the person reads, the loader keeps the failure, and the map fails at once after "I agree". So this needs the reload answer of 1.1 too, and the same for Leaflet and the outline (area 3, 3.10).
 - Also change, because they say the terms show before anything loads: README.md:93; docs/database-handoff.md:755; the comments in consent-screen.tsx:11 ("Shown before anything else loads"), policy.tsx:9 ("shown before anything else loads"; a comment, not the policy's text) and globals.css:2552 ("terms and privacy before anything loads"). These say the outline loads once the map has started: README.md:151, lib/service-area.ts:17, map-app.tsx:161-162, sightings-map.tsx:524-525. What stays true: no sign-in, map tiles, CAPTCHA or other service.
 - Checks: none for this rule. alerts-flows.mjs:550 only checks that there is no service worker and no alerts database before consent. Add to scripts/setup-flows.mjs: before "I agree", every request goes to the app's own address, there is no `<link rel="preconnect">` or `dns-prefetch`, and no POST (`photosAvailable` would be one). The script already collects `requestUrls` (setup-flows.mjs:109 and :190).
+- Done in stage 1: `loadAhead` in `app/_components/map-code.tsx`, started by the terms screen once it is there: the map screen's code, then the outline, then MapLibre where WebGL2 works, one after the other and each when the browser is idle. It stops when the person agrees; the map takes over. The new part `terms` in `setup-flows.mjs` checks that before "I agree" every request goes to ICEPik's own address and is a GET, no connection is opened ahead of time, nothing is kept on the device and location isn't asked for. The sentences in README.md, docs/database-handoff.md and the comments say it as it is now; the terms' text is unchanged.
 
 ### 1.3 The terms are drawn only after all the code has run
 - Group: A. Stage: 1. Risk: high. Effort: medium. Recommend: yes.
@@ -1216,6 +1217,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: the background list needs, in this order: the map screen's code, Leaflet, the outline, then only where `hasWebGL2()` is true MapLibre with its bridge and stylesheet, and a plain low-priority `fetch` of the worker's address. All are files of ICEPik's own site, and the Content-Security-Policy already allows them (`connect-src 'self'`). Importing them contacts nobody and starts no map. `hasWebGL2()` creates a real WebGL context, so run it after the terms are painted. Correct the sentences that say the outline loads once the map has started: `lib/service-area.ts:17`, `map-app.tsx:161`, `sightings-map.tsx:524` and `README.md` section 6 (line 151).
 - Gain: after "I agree" on a first visit, up to 147 KB (about 0.7 seconds on the test connection) sooner for the map picture. No effect on the first pin.
 - Checks: the new check in `setup-flows.mjs` that no other service is contacted before "I agree".
+- Done in stage 1: with 1.2, in `app/_components/map-files.ts`: outline, MapLibre with its bridge and stylesheet, then a low-priority `fetch` of the worker. The check `terms` fails without it.
 
 ### 3.8 Making the map's names readable takes about ten times longer than it needs, on the main thread
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
