@@ -113,11 +113,14 @@ async function loadMessages(lang: LangCode): Promise<Messages | null> {
 
 // What is applied: the language, and in development builds the override.
 let appliedKey: string | null = DEV ? null : DEFAULT_LANG;
+// Whether the first language is in place.
+let started = false;
 
 // The language this phone should show: the stored choice when it is enabled,
 // else the first enabled match in navigator.languages, else English.
-// Returns true once its texts are in place; the shell shows the splash until
-// then. For English, at once.
+// Returns true once the first language's texts are in place; the shell shows
+// the splash until then. For English, at once. A later change keeps the old
+// language on screen until the new one has loaded, so nothing open is lost.
 export function useLanguageSetup(): boolean {
   const stored = useStoredLanguage();
   const preferred = useSyncExternalStore(subscribeNavigator, navigatorLanguages, () => undefined);
@@ -140,6 +143,7 @@ export function useLanguageSetup(): boolean {
   useEffect(() => {
     if (wanted === undefined || wantedKey === undefined) return;
     if (wantedKey === appliedKey) {
+      started = true;
       syncHtmlLang(activeLanguage().lang);
       return;
     }
@@ -149,6 +153,7 @@ export function useLanguageSetup(): boolean {
       const override = DEV && dev ? dev.parseDevOverride(overrideRaw) : null;
       const lang = messages ? wanted : DEFAULT_LANG;
       appliedKey = wantedKey;
+      started = true;
       activate(lang, { ...(messages ?? EN), ...(override?.texts ?? {}) });
       syncHtmlLang(lang);
     });
@@ -157,7 +162,7 @@ export function useLanguageSetup(): boolean {
     };
   }, [wanted, wantedKey, overrideRaw, dev]);
 
-  return wantedKey !== undefined && wantedKey === appliedKey;
+  return started || (wantedKey !== undefined && wantedKey === appliedKey);
 }
 
 // The server set <html lang> from Accept-Language; correct it when the

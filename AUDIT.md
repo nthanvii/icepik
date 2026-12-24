@@ -198,7 +198,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved |  |
-| 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved |  |
+| 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved |  |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | after stage 2 |  |
@@ -576,6 +576,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - How to see it: only English is enabled today, so nobody can meet it yet. Use a build with NEXT_PUBLIC_I18N_DEV=1 and `en-XA` (`npm run i18n:pseudo` first): open the report form, type, then in a second tab set `icepik.language` to `en-XA`. The form is gone.
 - Fix: the splash only until the first language is in place. After that keep the old language on screen until the new file has loaded, then switch.
 - Checks: none. Add one to setup-flows.mjs, or to a script that already uses such a build.
+- Done in stage 1: `useLanguageSetup` answers yes from the first language on, so the old one stays on screen until the next has loaded. New part `language` in `setup-flows.mjs`; it runs only on a build with the fake language and is skipped, with a line that says so, on any other.
 
 ### 1.12 In another language, the texts are asked for last
 - Group: A. Stage: 1 for the terms, 3 for the rest (loading English like the others touches languages.ts). Risk: medium. Effort: medium. Recommend: yes.

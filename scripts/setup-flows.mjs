@@ -32,6 +32,8 @@
 //   - a pin check asks again for the outline of the covered places if it
 //     couldn't be downloaded, and the first position still moves a map that
 //     started after it;
+//   - a change of language keeps what is open (only on a build made with
+//     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
@@ -39,7 +41,7 @@
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,demo,phone,loading
+//            places,alerts,pages,finish,settings,demo,phone,loading,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -61,7 +63,7 @@ import { cli, summary } from "./lib/cli.mjs";
 cli({
   name: "scripts/setup-flows.mjs",
   about: "drives the setup screen in Chromium, on the map and the demo, against the stand-ins.",
-  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, loading)", shots: "dir:screenshots for a person" },
+  flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (first, account, location, …, language)", shots: "dir:screenshots for a person" },
   example: "node scripts/setup-flows.mjs --only first,finish",
 });
 
@@ -984,6 +986,41 @@ if (wants("loading")) {
     check("A position found before the map has started still brings the map to it", flown);
     await context.close();
   }
+}
+
+if (wants("language")) {
+  const context = await returning();
+  const probe = await context.newPage();
+  await probe.goto(url, { waitUntil: "domcontentloaded" });
+  await probe.waitForSelector(".leaflet-container");
+  const change = (code) => probe.evaluate((c) => (c ? localStorage.setItem("icepik.language", c) : localStorage.removeItem("icepik.language")), code);
+  await change("en-XA");
+  await probe.reload({ waitUntil: "domcontentloaded" });
+  await probe.waitForSelector(".leaflet-container");
+  const fake = await probe.waitForFunction(() => document.documentElement.lang === "en-XA", null, { timeout: 2000 }).then(() => true, () => false);
+  await change(null);
+  if (!fake) console.log("SKIP  language: needs a build with NEXT_PUBLIC_I18N_DEV=1, made after npm run i18n:pseudo");
+  else {
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.fill(".search input", "Market Street");
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await page.waitForSelector(".modal .settings");
+    await page.evaluate(() => (document.querySelector(".leaflet-container").dataset.kept = "yes"));
+    await change("en-XA");
+    await page.waitForFunction(() => document.documentElement.lang === "en-XA", null, { timeout: 10000 });
+    await page.waitForTimeout(500);
+    const kept = await page.evaluate(() => ({
+      map: document.querySelector(".leaflet-container")?.dataset.kept === "yes",
+      dialog: Boolean(document.querySelector(".modal .settings")),
+      search: document.querySelector(".search input")?.value === "Market Street",
+      words: /^\[/.test(document.querySelector(".modal h2")?.textContent ?? ""),
+    }));
+    check("A change of language keeps the map, the open dialog and what was typed", kept.map && kept.dialog && kept.search, JSON.stringify(kept));
+    check("...and changes the words", kept.words, JSON.stringify(kept));
+  }
+  await context.close();
 }
 
 if (wants("phone")) {
