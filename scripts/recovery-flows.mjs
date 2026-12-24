@@ -530,8 +530,10 @@ if (wants("outage") && !liveRun) {
   const COOKIE = "sb-127-auth-token";
   async function account() {
     const session = { ...(await mock("/auth/v1/signup", {})), expires_at: Math.floor(Date.now() / 1000) - 60 };
-    return { id: session.user.id, cookie: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
+    return { id: session.user.id, token: session.access_token, cookie: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
   }
+  // As that account, but not from this device.
+  const elsewhere = (path, token) => fetch(`http://127.0.0.1:54321${path}`, { method: "POST", body: "{}", headers: { authorization: `Bearer ${token}` } });
   // The session in a cookie, or null: a deleted one is empty.
   const sessionIn = (value) => {
     try {
@@ -540,8 +542,9 @@ if (wants("outage") && !liveRun) {
       return null;
     }
   };
-  async function visit(renewals) {
-    const { id, cookie } = await account();
+  async function visit(renewals, before) {
+    const { id, token, cookie } = await account();
+    await before?.(token);
     await mock("/__mock/renewals", renewals);
     await mock("/__mock/requests", {});
     const start = performance.now();
@@ -558,13 +561,22 @@ if (wants("outage") && !liveRun) {
   check("The server renews the session before it answers the page", usual.ok && usual.renewed && usual.tries === 1, told(usual));
   const slow = await visit({ wait: 1500 });
   check("...also when that takes a moment", slow.ok && slow.renewed, told(slow));
-  for (const [answer, name, limit] of [["503", "is down", 2], ["429", "is busy", 2], ["none", "doesn't answer", 6]]) {
+  for (const [answer, name, limit] of [["503", "is down", 2], ["429", "is busy", 2], ["409", "is busy with the same session", 2], ["403", "can't be reached", 2], ["none", "doesn't answer", 6]]) {
     const out = await visit({ answer });
     check(`While the sign-in service ${name}, the page comes within ${limit} seconds`, out.ok && out.seconds < limit, told(out));
     check("...with the session's cookie left as it was", out.ok && out.set.length === 0, told(out));
     // The browser renews it later; a renewal that nobody hears of would be lost.
     await new Promise((resolve) => setTimeout(resolve, 3000));
     check("...and the server doesn't try again behind it", (await requests("/auth/v1/token")) === 1, `${await requests("/auth/v1/token")} tries`);
+  }
+  // A session that is over does end: the page takes its cookie away.
+  for (const [name, renewals, before] of [
+    ["whose account was deleted", {}, (token) => elsewhere("/rest/v1/rpc/delete_my_account", token)],
+    ["that was logged out on another device", {}, (token) => elsewhere("/auth/v1/logout", token)],
+    ...["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found", "user_banned", "validation_failed"].map((answer) => [`that Supabase refuses with ${answer}`, { answer }]),
+  ]) {
+    const out = await visit(renewals, before);
+    check(`A session ${name} ends`, out.ok && out.tries === 1 && out.set.length === 1 && !sessionIn(out.set[0].split(";")[0].slice(COOKIE.length + 1)), told(out));
   }
   // The page doesn't wait for a renewal that takes too long, so its answer is
   // lost. The next request brings the old token again.
@@ -594,18 +606,19 @@ if (wants("outage") && !liveRun) {
   }
   // A server action waits for its session. The account outlives that too: the
   // answer comes after the service has recovered, with the session renewed.
-  {
+  for (const [busy, name] of [["429", "is busy"], ["409", "is busy with the same session"], ["403", "can't be reached"]]) {
+    await mock("/__mock/renewals", {});
     const { id, cookie } = await account();
-    await mock("/__mock/renewals", { answer: "429" });
+    await mock("/__mock/renewals", { answer: busy });
     const answer = fetch(url, { method: "POST", body: "", headers: { cookie: `${COOKIE}=${cookie}` }, signal: AbortSignal.timeout(30000) });
     await new Promise((resolve) => setTimeout(resolve, 2000));
     await mock("/__mock/renewals", {});
     const set = await answer.then((response) => response.headers.getSetCookie().filter((line) => line.startsWith(COOKIE)), () => []);
     const value = set.length === 1 && set[0].split(";")[0].slice(COOKIE.length + 1);
-    check("A server action that comes while the service is busy keeps the account", sessionIn(value)?.user.id === id, `${set.length} cookies`);
+    check(`A server action that comes while the service ${name} keeps the account`, sessionIn(value)?.user.id === id, `${set.length} cookies`);
   }
   // The same in the browser: the map works during it, and the account is the same after it.
-  for (const [answer, name] of [["503", "is down"], ["429", "is busy"]]) {
+  for (const [answer, name] of [["503", "is down"], ["429", "is busy"], ["403", "can't be reached"]]) {
     await mock("/__mock/renewals", {});
     const page = await newPage("/");
     const context = page.context();
@@ -632,6 +645,29 @@ if (wants("outage") && !liveRun) {
       return false;
     })();
     check("...and after it, the person still has their account", same && (await requests("/auth/v1/signup")) === 0, `${await requests("/auth/v1/signup")} new accounts`);
+    await context.close();
+  }
+  // Where the session is over, it ends in the browser too, and this device
+  // gets an account of its own, as on a first visit.
+  {
+    await mock("/__mock/renewals", {});
+    const page = await newPage("/");
+    const context = page.context();
+    const { id, token, cookie } = await account();
+    await page.close();
+    await context.clearCookies();
+    await context.addCookies([{ name: COOKIE, value: cookie, url }]);
+    await elsewhere("/rest/v1/rpc/delete_my_account", token);
+    await mock("/__mock/requests", {});
+    const again = await context.newPage();
+    await again.goto(url, { waitUntil: "domcontentloaded" });
+    let session = null;
+    for (let i = 0; i < 100 && (!session || session.user.id === id); i++) {
+      await again.waitForTimeout(100);
+      const value = (await context.cookies(url)).find((c) => c.name === COOKIE)?.value;
+      session = value ? sessionIn(value) : null;
+    }
+    check("After an account was deleted elsewhere, the browser starts a new one", session !== null && session.user.id !== id && (await requests("/auth/v1/signup")) === 1, `${await requests("/auth/v1/signup")} new accounts`);
     await context.close();
   }
 }

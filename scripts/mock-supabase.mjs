@@ -29,6 +29,7 @@
 // - has_recovery_key; and, with the secret key only, check_recovery_key
 //   (dashes, spaces and capitals in the key don't matter, as in the SQL) and
 //   replace_recovery_key;
+// - delete_my_account deletes the account and its sessions (not its posts);
 // - the admin API (secret key): list accounts, and set a password, which
 //   ends every session of that account.
 // Push alerts, as database/icepik_schema.sql, with the secret key only (any
@@ -71,7 +72,10 @@
 // POST /__mock/requests clears that list.
 // POST /__mock/renewals says how the next session renewals are answered:
 // { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
-// it has too much to do, { answer: "none" } never,
+// it has too much to do, { answer: "409" } as when several ask at once and wait
+// too long for each other, { answer: "403" } with a web page, as from something
+// between the browser and Supabase, { answer: "none" } never, any other answer
+// is the code of a refusal ({ answer: "session_expired" }),
 // { wait: 1500 } that many milliseconds late, {} as usual again.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
@@ -254,6 +258,9 @@ async function accounts(req, url) {
       if (renewals.answer === "none") return new Promise(() => {});
       if (renewals.answer === "503") return authError(503, "unexpected_failure", "Service unavailable");
       if (renewals.answer === "429") return authError(429, "over_request_rate_limit", "Request rate limit reached");
+      if (renewals.answer === "409") return authError(409, "conflict", "Too many concurrent token refresh requests on the same session or refresh token");
+      if (renewals.answer === "403") return [403, null, "<!doctype html><title>403</title>", "text/html"];
+      if (renewals.answer) return authError(400, renewals.answer, "Invalid Refresh Token");
       if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
       if (!s || s.login.over) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
@@ -338,7 +345,7 @@ async function accounts(req, url) {
     return [200, userJson(u)];
   }
 
-  const rpc = path.match(/^\/rest\/v1\/rpc\/(create_recovery_key|has_recovery_key|check_recovery_key|replace_recovery_key)$/);
+  const rpc = path.match(/^\/rest\/v1\/rpc\/(create_recovery_key|has_recovery_key|check_recovery_key|replace_recovery_key|delete_my_account)$/);
   if (!rpc || req.method !== "POST") return null;
   const input = await readBody(req);
   if (rpc[1] === "check_recovery_key" || rpc[1] === "replace_recovery_key") {
@@ -356,6 +363,15 @@ async function accounts(req, url) {
   const token = sessions.get(bearer(req));
   if (!token) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const u = users.get(token.userId);
+  if (rpc[1] === "delete_my_account") {
+    users.delete(u.id);
+    for (const s of sessions.values()) {
+      if (s.userId !== u.id) continue;
+      sessions.delete(s.access);
+      refreshTokens.delete(s.refresh);
+    }
+    return [204, null];
+  }
   if (rpc[1] === "has_recovery_key") return [200, Boolean(u.keyHash)];
   if (u.email === null) return dbError("Save your account with a username and password first.");
   if (token.login.over || !token.login.passwordAt || Date.now() - token.login.passwordAt > TEN_MINUTES) {
@@ -865,8 +881,8 @@ http
     const answer =
       (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
-      const [code, json, raw] = answer;
-      res.writeHead(code, raw ? { ...h, "Content-Type": "image/jpeg" } : h);
+      const [code, json, raw, type = "image/jpeg"] = answer;
+      res.writeHead(code, raw ? { ...h, "Content-Type": type } : h);
       return res.end(raw ?? (json === null ? "" : JSON.stringify(json)));
     }
     if (url.pathname === "/rest/v1/sightings" && req.method === "GET") {
