@@ -129,10 +129,11 @@ export function ReportForm({
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
   const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
-  // A photo is being made ready, or is open large (photo-picker.tsx). "Post
-  // sighting" pressed meanwhile waits for it, so no photo is left out or sent
-  // uncovered. A newly chosen photo that opens large, or a message about a
-  // photo, stops the wait: the person sees it first.
+  // A photo is being made ready, or is open large (photo-picker.tsx). A report
+  // sent meanwhile waits for it, so no photo is left out or sent uncovered.
+  // (A press on "Post sighting" just as a photo closes is ignored instead:
+  // ignoreDoublePress.) A newly chosen photo that opens large, or a message
+  // about a photo, stops the wait: the person sees it first.
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const form = useRef<HTMLFormElement>(null);

@@ -80,7 +80,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
   const [viewer, setViewerState] = useState<Viewer | null>(null);
   // The photo open large as it is now, and in `viewer` as it was last drawn.
   // A photo that gets ready, and one that closes, must know the first: the
-  // covers of the open photo are only handed over when it closes.
+  // covers of the open photo are only painted into it when it closes.
   const opened = useRef<Viewer | null>(null);
   function setViewer(next: Viewer | null) {
     opened.current = next;
@@ -130,7 +130,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
 
   const working = preparing || covering > 0;
   // An open photo counts too. The browser tells of its closing a moment after
-  // the form can be used again, and only then are its covers handed over.
+  // the form can be used again, and only then are its covers painted into it.
   useEffect(() => {
     onWorking?.(working || isOpen);
   }, [working, isOpen, onWorking]);

@@ -776,6 +776,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await emptyForm();
       }
       check(label(`${button}: the photo closes just after the other one is covered (needed for the next check)`), inTime);
+      if (!inTime) continue;
       if (button === "Previous") {
         await shows(page, "Photo 1 of 2");
         await viewer(page).locator(".cover-stage img").waitFor();
@@ -894,13 +895,19 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const top = Math.max(done.y, post.y);
       const bottom = Math.min(done.y + done.height, post.y + post.height);
       const [x, y] = [(from + to) / 2, (top + bottom) / 2];
+      await page.evaluate(() => {
+        document.addEventListener("close", () => (window.__closed = performance.now()), { capture: true, once: true });
+        document.addEventListener("click", (event) => {
+          if (event.target.closest?.(".report-submit")) window.__gap ??= Math.round(event.timeStamp - window.__closed);
+        }, true);
+      });
       const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
       await press();
       await page.waitForTimeout(120);
       await press();
       await page.waitForTimeout(1200);
       const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && !/posted/i.test(await notice(page));
-      check(label(`A double press on Done posts nothing (${size})`), to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}`);
+      check(label(`A double press on Done posts nothing (${size})`), to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}, second press ${await page.evaluate(() => window.__gap ?? "?")} ms after the photo closed (over 500: the machine was too slow, run it again)`);
       if (quiet) {
         await openTile(page, 0);
         await closeViewer(page);
@@ -1209,8 +1216,9 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       return response.text();
     };
     await pressPost(page);
-    const waits = await page.locator(".modal .report-submit").isDisabled();
-    check(label("Post pressed while a cover is being painted waits for it"), waits && (await mock(path, "photos")).every((p) => before.has(p.name)));
+    await page.waitForTimeout(1000);
+    const waits = (await page.locator(".modal .report-submit").count()) === 1 && !/posted/i.test(await notice(page));
+    check(label("Post pressed while a cover is being painted waits for it"), waits && (await mock(path, "photos")).every((p) => before.has(p.name)), await notice(page));
     await release(page);
     await waitNotice(page, /posted/i);
     check(label("The report posts with its photos"), /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
