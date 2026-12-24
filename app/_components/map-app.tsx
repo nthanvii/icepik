@@ -734,29 +734,64 @@ export function MapApp() {
     window.requestAnimationFrame(() => focusFirst([".map-shell .leaflet-container"]));
   }
 
-  // Runs `open` once a dialog's code is here (dialogs.tsx): at once, unless it
-  // is pressed in the first moments. The last press counts.
-  const openings = useRef(0);
+  // In the first moments a press may have to wait: for a dialog's code, or for
+  // the saved account. The last press counts, and only until the person presses
+  // or types something else, so that nothing opens over what they went on to do.
+  const waiting = useRef<AbortController | null>(null);
+  function startWaiting() {
+    waiting.current?.abort();
+    const wait = new AbortController();
+    const goOn = (event: Event) => {
+      // Tab and the arrows only move about.
+      if (event instanceof KeyboardEvent && !["Escape", "Enter", " "].includes(event.key)) return;
+      wait.abort();
+    };
+    for (const type of ["click", "input", "keydown"]) {
+      window.addEventListener(type, goOn, { capture: true, signal: wait.signal });
+    }
+    waiting.current = wait;
+    return wait;
+  }
+  // What a wait was for, or why it ends without it; nothing if it was over.
+  function endWaiting(wait: AbortController | null, then: () => void) {
+    if (!wait || wait.signal.aborted) return;
+    wait.abort();
+    then();
+  }
   const sayNotLoaded = () => showNotice(msg(navigator.onLine ? "error.generic" : "error.offline"));
+
+  // Runs `open` once a dialog's code is here (dialogs.tsx): mostly at once.
   function whenHere(code: Later<unknown>, open: () => void) {
-    const turn = ++openings.current;
-    if (code.get()) return open();
+    if (code.get()) {
+      waiting.current?.abort();
+      return open();
+    }
+    const wait = startWaiting();
     code.load().then(
-      () => {
-        if (turn === openings.current) open();
-      },
-      sayNotLoaded,
+      () => endWaiting(wait, open),
+      () => endWaiting(wait, sayNotLoaded),
     );
   }
 
-  // Open a dialog, remembering the control that opened it.
-  function openModal(kind: "rights" | "settings", opener?: HTMLElement) {
+  // Open a dialog, remembering the control that opened it. tab: the tab
+  // Settings opens on, focused.
+  function openModal(kind: "rights" | "settings", opener?: HTMLElement, tab?: SettingsTab) {
     setProfileMenu(null);
     if (!dialog) {
       const active = opener ?? document.activeElement;
       dialogOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
-    whenHere(kind === "rights" ? rightsCode : settingsCode, () => setModal(kind));
+    const code = kind === "rights" ? rightsCode : settingsCode;
+    // The profile menu closes at once: focus waits on its button.
+    if (!code.get()) opener?.focus();
+    whenHere(code, () => {
+      if (tab) {
+        setSettingsTab(tab);
+        // The tab on tablets and desktop; the section's heading on phones.
+        focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
+      }
+      setModal(kind);
+    });
   }
 
   // The profile menu: the Settings button's picture opens it, with the
@@ -778,10 +813,7 @@ export function MapApp() {
   // Settings at a tab, with the tab focused (from the profile menu, or "more
   // places" in the side panel).
   function openSettingsAt(tab: SettingsTab, opener?: HTMLElement) {
-    setSettingsTab(tab);
-    // The tab on tablets and desktop; the section's heading on phones.
-    focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
-    openModal("settings", opener ?? profileMenu ?? undefined);
+    openModal("settings", opener ?? profileMenu ?? undefined, tab);
   }
 
   // Whether the report form has anything entered (report-form.tsx).
@@ -1535,36 +1567,16 @@ export function MapApp() {
     showPoints([place, ...nearPlace(place)]);
   }
 
-  // "Submit a report" pressed in the first moments, before the saved account
-  // could be read, waits for it: for a second, and only while the person does
-  // nothing else. Stops that wait, if there is one.
-  const stopWaiting = useRef<(() => void) | null>(null);
+  // "Submit a report" pressed before the saved account could be read: it waits
+  // for a second at most.
+  const accountWait = useRef<AbortController | null>(null);
   function waitForAccount() {
-    stopWaiting.current?.();
-    const stop = () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("pointerdown", stop, true);
-      window.removeEventListener("keydown", stop, true);
-      stopWaiting.current = null;
-    };
-    const timer = window.setTimeout(() => {
-      stop();
-      sayAccountNotReady();
-    }, ACCOUNT_WAITS_MS);
-    window.addEventListener("pointerdown", stop, true);
-    window.addEventListener("keydown", stop, true);
-    stopWaiting.current = stop;
-    clientCode.load().catch(() => {
-      if (stopWaiting.current !== stop) return;
-      stop();
-      sayNotLoaded();
-    });
+    const wait = startWaiting();
+    accountWait.current = wait;
+    window.setTimeout(() => endWaiting(wait, sayAccountNotReady), ACCOUNT_WAITS_MS);
+    clientCode.load().catch(() => endWaiting(wait, sayNotLoaded));
   }
-  const onAccountRead = useEffectEvent(() => {
-    if (!stopWaiting.current) return;
-    stopWaiting.current();
-    startReport();
-  });
+  const onAccountRead = useEffectEvent(() => endWaiting(accountWait.current, startReport));
   const accountRead = user !== undefined;
   useEffect(() => {
     if (accountRead) onAccountRead();

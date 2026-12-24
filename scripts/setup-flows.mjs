@@ -1098,6 +1098,7 @@ const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
 const CLIENT = /GoTrueClient/;
+const REPORT_FORM = /spot-searched-return/;
 
 // (These pages count as offline where the checks run without a network.)
 async function saidNotLoaded(page) {
@@ -1160,19 +1161,22 @@ if (wants("loading")) {
   }
 
   {
-    // "Submit a report" pressed before the saved account could be read: the
-    // Supabase client's code comes when the check says so.
-    const press = async (then) => {
+    // Pressed in the first moments. The Supabase client's code, which the saved
+    // account and Settings need, comes when the check says so; or the report
+    // form's (`holds`).
+    const press = async (then, holds = CLIENT, wait = 2500) => {
       const context = await returning();
       let release;
       const held = new Promise((done) => (release = done));
-      await holdFile(context, CLIENT, () => held);
+      await holdFile(context, holds, () => held);
       const page = await openPage(context);
       await waitForMap(page);
+      // The report form's code: the account has been read by then.
+      if (holds !== CLIENT) await page.waitForTimeout(1500);
       await page.click(".report-button");
       await then(page);
       release();
-      const started = await page.waitForSelector(".pick-banner", { timeout: 2500 }).then(() => true, () => false);
+      const started = await page.waitForSelector(".pick-banner", { timeout: wait }).then(() => true, () => false);
       return { context, page, started };
     };
     const soon = await press((page) => page.waitForTimeout(300));
@@ -1195,6 +1199,37 @@ if (wants("loading")) {
     });
     check("...and nothing starts for a person who went on to something else", !typing.started && (await activeIs(typing.page, search)));
     await typing.context.close();
+    const late = await press(async (page) => {
+      await page.click(search);
+      await page.keyboard.type("Mark");
+    }, REPORT_FORM);
+    const typed = await late.page.inputValue(search);
+    check("...nor when the report form's code comes late", !late.started && typed === "Mark" && (await activeIs(late.page, search)), typed);
+    await late.context.close();
+    const toSettings = async (page) => {
+      await page.click(".rail-settings");
+      await page.click('#profile-menu [data-tab="general"]');
+      await page.waitForTimeout(200);
+    };
+    const settings = await press(toSettings);
+    check("Settings pressed after it opens once its code is here, and only Settings", !settings.started && (await settings.page.locator(".modal .settings").count()) === 1);
+    await settings.context.close();
+    let focus = false;
+    const away = await press(async (page) => {
+      await toSettings(page);
+      focus = await activeIs(page, ".rail-settings");
+      await page.click(search);
+      await page.keyboard.type("Mark");
+    });
+    check("...until then focus waits on its button", focus);
+    check("...and it doesn't open over what the person went on to do", !(await away.page.locator(".modal .settings").count()) && (await activeIs(away.page, search)));
+    await away.context.close();
+    const escape = await press(async (page) => {
+      await toSettings(page);
+      await page.keyboard.press("Escape");
+    });
+    check("...nor after Escape", !(await escape.page.locator(".modal .settings").count()));
+    await escape.context.close();
   }
 
   {

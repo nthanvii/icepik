@@ -240,6 +240,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave |  |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
+| 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -972,6 +973,15 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: the press waits for a second at most, and only while the person does nothing else. After that second the existing message says so ("Your account is still being set up. Try again in a moment."), as it did before 2.26.
 - Checks: `setup-flows.mjs` (`loading`): starts once the account could be read, says so after a second, doesn't start by itself later, starts at the next press, and doesn't start for a person who types a search instead.
 - Done in stage 1: as described. On the build before the fix the message didn't come and the report started by itself; with it all five pass.
+
+### 2.50 A dialog pressed in the first moments opens over what the person went on to do
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 2.27, found by the review of stage 1, 24 December 2026.
+- How often: rare. It needs a slow connection with an empty cache, a press on Settings, Know Your Rights or "Submit a report" within a second or two after the first pins, and then another press or typing before that dialog's code is here.
+- Where: `app/_components/map-app.tsx` (`whenHere`, `openModal`).
+- Problem: only another dialog ended the wait. Settings opened also after Escape, or while the person typed in the search. A report started late put focus on the map and forgot what was typed. While Settings waited, focus was on nothing, because the profile menu it was chosen in had closed.
+- Fix: one wait for all of them, for the account in 2.49 too. It ends with any click, any typing, Escape, Enter or Space. Until the dialog opens, focus stays on the button of the profile menu.
+- Checks: `setup-flows.mjs` (`loading`), five new ones with the code held back. Four of them fail on the build before the fix.
+- Done in stage 1: as described.
 
 ## Speed (area 2)
 
