@@ -1713,11 +1713,11 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Checks: `setup-flows.mjs` part "settings" opens the setup only with nothing else going on. Add this case.
 
 ### 6.20 Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person
-- Group: C. Stage: 2, with 5.1 and 6.2 (the same key is lost in three ways). Risk: medium (accounts). Effort: small. Recommend: yes, high priority.
+- Group: C. Stage: 2, with 5.1, 5.8 and 6.2 (the same key is lost in three ways). Risk: medium (accounts). Effort: small. Recommend: yes, high priority.
 - Where: `settings-dialog.tsx:211-215` (`useBackStep` for the views), 843-874 (`save`), 985-1004 (`logIn`); setup:181-194 (`onExit` calls `next()`), 165-168 (`next` with the old `at`)
 - Problem: while the form is busy its own Back button is off, but the phone's or browser's Back is not.
   - Save account: press Back while it says "Saving…". The account is saved and a recovery key is made, but the answer goes to a screen that is gone. The key is never shown, and no message says that anything was saved. Only the setup's choices then say "This device is logged in as …". The person can make a new key in Settings with the password, as in 6.2, but nothing tells them to. If the save fails, nothing says that either (from the code).
-  - Log in: press Back while it runs, choose Stay anonymous and go on to Places. When the answer comes, the setup jumps to "Step 3 of 5: Location", and the person is logged in after all. In Settings a late log-in closes whichever dialog is open then (from the code, map:1961).
+  - Log in: press Back while it runs, choose Stay anonymous and go on to Places. When the answer comes, the setup jumps to "Step 3 of 5: Location", and the person is logged in after all. In Settings a late log-in closes whichever dialog is open then (5.8, seen in a browser).
 - Seen in a browser, by two of us: Save account at 390x844, Log in at 390x844 and 1280x800.
 - Fix: while Save account runs, Back does nothing, as in the report form (map:950); do it with 5.1, so that Close, Escape and Back behave the same. For Log in, the setup ignores the answer when its account form is no longer on screen; the notice "Logged in as …" still tells the person.
 - Checks: none. Add both to `recovery-flows.mjs` or `setup-flows.mjs`: hold the answer, `page.goBack()`, let it go.
