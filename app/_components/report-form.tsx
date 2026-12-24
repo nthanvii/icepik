@@ -74,6 +74,10 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
   other: <MoreIcon />,
 };
 
+// How long "Post sighting" ignores a press after a photo has closed, in ms: as
+// long as two presses count as a double click.
+const DOUBLE_PRESS_MS = 500;
+
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
   if (value.trim() === "") return null;
@@ -134,6 +138,21 @@ export function ReportForm({
   const [checking, setChecking] = useState(false);
   const checked = useRef(false);
   const stopWaiting = useCallback(() => setWaiting(false), []);
+  // The large photo's "Done" lies over "Post sighting", so the second press of
+  // a double press on it lands there. That press doesn't post the report.
+  const photoOpen = useRef(false);
+  const photoClosedAt = useRef(-Infinity);
+  const onPhotoOpen = useCallback((open: boolean) => {
+    if (photoOpen.current && !open) photoClosedAt.current = performance.now();
+    photoOpen.current = open;
+  }, []);
+  function ignoreDoublePress(event: React.MouseEvent) {
+    const now = performance.now();
+    // Counted from when it was pressed: a busy phone gets to it later. Only
+    // for a few seconds, in case a browser counts an event's time differently.
+    const pressed = now - photoClosedAt.current < 5000 ? event.timeStamp : now;
+    if (photoOpen.current || pressed - photoClosedAt.current < DOUBLE_PRESS_MS) event.preventDefault();
+  }
   useEffect(() => {
     if (photoWork || !waiting) return;
     // Not at once: when "Post sighting" is pressed at the very moment a photo
@@ -595,6 +614,7 @@ export function ReportForm({
         onChange={setPhotos}
         busy={busy || waiting}
         onWorking={setPhotoWork}
+        onOpen={onPhotoOpen}
         onAttention={stopWaiting}
       />
 
@@ -610,7 +630,7 @@ export function ReportForm({
           <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
             {t("report.cancel")}
           </button>
-          <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={ignoreDoublePress}>
             {sending
               ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
               : busy

@@ -50,6 +50,8 @@ type Props = {
   // large, where covers may be drawn on it: the report waits for it before
   // it's posted.
   onWorking?: (working: boolean) => void;
+  // Whether a photo is on screen large.
+  onOpen?: (open: boolean) => void;
   // Something here needs the person's eyes first (a photo opened large, or
   // a message about a photo): a report waiting to be posted isn't posted.
   onAttention?: () => void;
@@ -63,7 +65,7 @@ type Viewer = { original: Blob; queue: Blob[]; shown: string; start: Cover[]; se
 
 const sameCovers = (a: Cover[], b: Cover[]) => JSON.stringify(a) === JSON.stringify(b);
 
-export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAttention }: Props) {
+export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen, onAttention }: Props) {
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -128,6 +130,10 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     onWorking?.(working || isOpen);
   }, [working, isOpen, onWorking]);
   useEffect(() => () => onWorking?.(false), [onWorking]);
+  useEffect(() => {
+    onOpen?.(isOpen);
+    return () => onOpen?.(false);
+  }, [isOpen, onOpen]);
 
   if (access.kind === "unknown") return null;
 

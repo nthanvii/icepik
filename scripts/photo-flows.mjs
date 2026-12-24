@@ -21,6 +21,7 @@
 //     held back and let go together to force it): a cover painted while
 //     another photo gets ready or is removed, or a photo that gets ready
 //     while one is open or just as it closes, or the report sent just then;
+//   - a double press on Done, which lies over Post, posts nothing;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -474,8 +475,11 @@ const openTile = async (page, n) => {
 const shows = (page, text) =>
   page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
 
-// "Post sighting", and on phones the question that comes first.
+// "Post sighting", and on phones the question that comes first. Just after a
+// photo closed, a press there is taken for the second half of a double press
+// (report-form.tsx), so this waits a moment, as a person does.
 async function pressPost(page) {
+  await page.waitForTimeout(550);
   await page.click(".modal .report-submit");
   if (await page.locator(".report-form > .form-tip").count()) return;
   await page.click(".post-check .primary-button");
@@ -593,6 +597,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await mock(path, "age", { method: "POST", body: { username: account.username } });
     await login(page, account);
     await openReportForm(page);
+    await canHold(page);
     await page.locator(".modal .choice").first().click();
     await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
     await page.locator(".modal .photo-tile").first().click();
@@ -615,7 +620,13 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       }).observe(section, { attributes: true, attributeFilter: ["aria-busy"] });
     });
     const ready = page.waitForEvent("console", (message) => message.text() === "photo-flows: ready");
+    // The photo takes a while: a press sooner than half a second after Done
+    // would be ignored.
+    await hold(page);
     await viewerButton(page, "Done").click();
+    await held(page, 1);
+    await page.waitForTimeout(600);
+    await release(page);
     await ready;
     const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
     await Promise.all([page.mouse.move(x, y), page.mouse.down(), page.mouse.up()]);
@@ -755,8 +766,8 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await emptyForm();
     }
 
-    // The report is sent in the moment between Done and the photo's end. The
-    // form is sent as its own code does it.
+    // The report is sent in the moment between Done and the photo's end. A
+    // press then is ignored (below), so the form is sent as its own code does.
     await choose(page, [blue]);
     await openTile(page, 0);
     await tapPhoto(page, ...spot);
@@ -777,6 +788,36 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await mock(path, "age", { method: "POST", body: { username: account.username } });
     await first.context().close();
     const set = await testPhotos();
+
+    // A double press on Done, which lies over "Post sighting": on a large
+    // screen, and on a phone, where the safety tip would open.
+    for (const size of ["1280x800", "390x844"]) {
+      const page = await newPage(path, { size });
+      await login(page, account);
+      await openReportForm(page);
+      await page.locator(".modal .choice").first().click();
+      await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
+      const done = await viewer(page).locator(".cover-actions .primary-button").boundingBox();
+      const post = await page.locator(".modal .report-submit").boundingBox();
+      const from = Math.max(done.x, post.x);
+      const to = Math.min(done.x + done.width, post.x + post.width);
+      const top = Math.max(done.y, post.y);
+      const bottom = Math.min(done.y + done.height, post.y + post.height);
+      const [x, y] = [(from + to) / 2, (top + bottom) / 2];
+      const before = await notice(page);
+      const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await press();
+      await page.waitForTimeout(120);
+      await press();
+      await page.waitForTimeout(1200);
+      const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && (await notice(page)) === before;
+      check(label(`A double press on Done posts nothing (${size})`), to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}`);
+      if (quiet) {
+        await pressPost(page);
+        check(label(`...and Post works half a second later (${size})`), await waitNotice(page, /posted/i).then(() => true, () => false));
+      }
+      await page.context().close();
+    }
 
     // A phone and a wide photo: the smallest cover, centred on the tap.
     {
