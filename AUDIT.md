@@ -430,7 +430,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
 | 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
 | 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | after stage 2 |  |
-| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved |  |
+| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved | done in stage 1 |
 | 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | after stage 2 |  |
 | 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | after stage 2 |  |
 | 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | after stage 2 |  |
@@ -2871,6 +2871,7 @@ Every fix in `database/` changes something under Must stay, so it is group B and
 - Steps: new project, run `icepik_schema.sql`, uncomment the demo line, run the demo file: it stops at line 58, and as the SQL Editor sends the file as one piece, nothing of it stays. A new demo project then has the real map's rules (1 km, two confirmations) and no samples. On the existing demo project the documented photo steps (the migration, then this file "again") fail the same way; its older demo rules and its nightly reset stay. The photo steps haven't been done on the demo project yet (handoff:1011). `PLAN.md:102` lists the schema and the migration as tested, not this file.
 - Fix: in the demo file, before line 58, `drop policy "Anyone can read the photos of active sightings" on public.sighting_photos`, and create the same policy again once the column is back. Not `cascade`, which would silently leave the photos without a read policy.
 - Checks: none runs the SQL files. A run of the schema, the demo file and the demo file again on a local Postgres would show it.
+- Done in stage 1: as described: the photo policy goes before the column is dropped and comes back after it. The header now says that an older demo project needs every newer migration first, in the order of their dates, and `PLAN.md:23` is corrected. New check, `scripts/demo-sql-check.mjs`: it runs the schema, the demo file, the demo file again and the photo migration with the demo file after it on a throwaway local Postgres, and reads photos as a visitor would. Before the fix 5 of its 7 checks failed (line 58, as described), after it all pass. **The owner still has to run the file on the demo project.** Nothing was run against a real project.
 
 ### 9.3 Running the recovery-keys migration again undoes a part of the photo migration
 - Group: B (files in `database/`), a bug. Stage: 3. Risk: low. Effort: small. Recommend: yes.

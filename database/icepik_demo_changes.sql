@@ -9,8 +9,10 @@
 --   1. SQL Editor -> New query: run database/icepik_schema.sql.
 --   2. New query: paste this file, remove the "-- " in front of the
 --      set_config line just below this header, and run it. It is safe to
---      run again (it also resets the demo, as in step 5). A demo project made from an earlier schema: run
---      database/migrations/20261116_recovery_keys.sql first, then this file.
+--      run again (it also resets the demo, as in step 5). A demo project
+--      made from an earlier schema: run the files of database/migrations/
+--      that are newer than it first, in the order of their dates, then this
+--      file.
 --   3. Turn on every dashboard setting listed at the top of
 --      icepik_schema.sql, the same as the real project, CAPTCHA last:
 --      CAPTCHA is required, with provider Turnstile and the same widget's
@@ -54,7 +56,11 @@ end $$;
 
 
 -- 1. Verified sooner. The status is a generated column, so it is dropped
---    and added again with the new rule (existing rows are recomputed).
+--    and added again with the new rule (existing rows are recomputed). The
+--    rule for who can read photos uses the column, so it goes first and
+--    comes back after it, the same as in icepik_schema.sql: change both.
+drop policy "Anyone can read the photos of active sightings" on public.sighting_photos;
+
 alter table public.sightings drop column verification_status;
 
 alter table public.sightings add column verification_status text generated always as (
@@ -64,6 +70,15 @@ alter table public.sightings add column verification_status text generated alway
     else 'unverified'
   end
 ) stored;
+
+create policy "Anyone can read the photos of active sightings"
+  on public.sighting_photos for select to anon, authenticated
+  using (
+    ready and exists (
+      select 1 from public.sightings s
+      where s.id = sighting_id
+        and s.expires_at > now()
+        and s.verification_status <> 'disputed'));
 
 
 -- 2. Vote from anywhere. Same function as in icepik_schema.sql, without the
