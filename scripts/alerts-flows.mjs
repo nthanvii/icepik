@@ -603,10 +603,11 @@ if (wants("enable") || wants("push") || wants("tap")) {
     check("...and with the warning's box unticked", !unticked.ok && /Tick the box/.test(unticked.message), unticked.message);
     const calls = await page.evaluate(() => window.__alertLog.map((e) => e.name));
     check("...and then calls neither subscribe() nor the server", !calls.includes("subscribe") && !calls.includes("action") && !(await pushCalls()).includes("push_create"), calls.join(","));
-    await page.evaluate(() => (window.__alertLog.length = 0));
     await clearMockRequests();
   }
 
+  // Without what the page asked for as it opened (whether photos work).
+  await page.evaluate(() => (window.__alertLog.length = 0));
   const result = await enableWith(page, { placeIds: ["home", "test-place-clinic"] });
   check("Turning alerts on works", result.ok, result.message);
   const log = await page.evaluate(() => window.__alertLog);
