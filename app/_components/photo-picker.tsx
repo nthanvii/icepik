@@ -264,6 +264,13 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen,
     setViewer(null);
   }
 
+  // A cover was drawn or changed. When the account changes in another tab, the
+  // photo goes away without closing; back again, it starts from these.
+  function drawn(opening: number, covers: Cover[]) {
+    const current = opened.current;
+    if (current?.seq === opening) setViewer({ ...current, start: covers });
+  }
+
   function remove(opening: number) {
     const current = opened.current;
     if (current?.seq !== opening) return;
@@ -396,6 +403,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen,
           hasPrevious={openIndex > 0}
           hasAfter={openIndex < photos.length - 1}
           onDone={(covers, step) => closed(viewer.seq, covers, step)}
+          onCovers={(covers) => drawn(viewer.seq, covers)}
           onRemove={() => remove(viewer.seq)}
         />
       ) : null}

@@ -22,6 +22,8 @@
 //     another photo gets ready or is removed, or a photo that gets ready
 //     while one is open or just as it closes, or the report sent just then;
 //   - on a busy phone, the end of a drag just before Done is kept;
+//   - covers being drawn stay when another tab changes the account; an
+//     account that can't add photos sends none;
 //   - a double press on Done, which lies over Post, posts nothing;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
@@ -40,7 +42,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,presses,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,presses,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -67,7 +69,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, presses, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, presses, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -800,6 +802,49 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
     const sent = await cardPixel(page, 0, ...spot);
     check(label("A report sent just as a photo closes waits for its covers"), black(sent), `${sent}`);
+    await page.context().close();
+  }
+
+  if (wants("accounts")) {
+    // Another tab logs in to an account that can't add photos, while a photo
+    // is open here with a cover on it, and then to the first one again.
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    const other = await newPage(path);
+    const newer = await saveAccount(other);
+    await other.context().close();
+    const uploads = [];
+    page.on("request", (request) => {
+      if (request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) uploads.push(1);
+    });
+    await openReportForm(page);
+    const { blue } = await testPhotos();
+    await choose(page, [file("blue.jpg", "image/jpeg", blue)], { keep: true });
+    await tapPhoto(page, 0.8, 0.3);
+    const tab = await page.context().newPage();
+    await guard(tab);
+    await tab.goto(new URL(path, page.url()).href);
+    await tab.waitForSelector(".account-button, [data-opens], .search input");
+    await settle(tab);
+    await login(tab, newer);
+    await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
+    check(label("Another tab logs in to an account without photos: the open photo goes"), (await viewer(page).count()) === 0);
+    await login(tab, account);
+    await viewer(page).locator(".cover-stage img").waitFor({ timeout: 15000 });
+    check(label("...and with the first account again it is back, with the covers drawn on it"), (await coverBoxes(page)).length === 1);
+    await closeViewer(page);
+    const pixel = await tilePixel(page, 0, 0.8, 0.3);
+    check(label("...which are on the photo that is sent"), pixel !== null && black(pixel), `${pixel}`);
+    await login(tab, newer);
+    await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
+    await page.bringToFront();
+    await fillAndPost(page, "Photo check: another account");
+    await waitNotice(page, /posted/i);
+    await page.waitForTimeout(500);
+    check(label("An account that can't add photos sends none, and the notice says so"),
+      uploads.length === 0 && (await notice(page)).includes("not all its photos could be added"), `sent ${uploads.length}; ${await notice(page)}`);
     await page.context().close();
   }
 

@@ -365,11 +365,14 @@ export function ReportForm({
     }
 
     // The report is posted. Then each photo, one request each; one that
-    // fails leaves the report as it is.
+    // fails leaves the report as it is. None goes when the account changed
+    // (in another tab) to one that can't add photos: it would be refused, and
+    // a photo that was open then may not have its covers.
+    const allowed = photoAccess.kind === "allowed" ? photos : [];
     let sighting = result.data;
-    let failed = false;
-    for (const [index, photo] of photos.entries()) {
-      setSending({ number: index + 1, count: photos.length });
+    let failed = allowed.length < photos.length;
+    for (const [index, photo] of allowed.entries()) {
+      setSending({ number: index + 1, count: allowed.length });
       const data = new FormData();
       data.set("sightingId", sighting.id);
       data.set("photo", photo.blob, "photo.jpg");

@@ -52,6 +52,8 @@ type Props = {
   // The photo closed (not removed): its covers, and where to go from here:
   // -1 the previous photo, 1 the next one, 0 on as it would have.
   onDone: (covers: Cover[], step: -1 | 0 | 1) => void;
+  // The covers after each change, for a photo that goes away without closing.
+  onCovers: (covers: Cover[]) => void;
   onRemove: () => void;
 };
 
@@ -92,7 +94,7 @@ const cornerAt = (cover: Cover, corner: Corner) => ({
   y: corner[0] === "n" ? cover.y : cover.y + cover.h,
 });
 
-export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPrevious, hasAfter, onDone, onRemove }: Props) {
+export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPrevious, hasAfter, onDone, onCovers, onRemove }: Props) {
   const { t, tp } = useT();
   const [covers, setCoversState] = useState<Cover[]>(start);
   // The covers as they are now; `covers` is what was last drawn. A busy phone
@@ -102,6 +104,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   function setCovers(next: Cover[]) {
     coversRef.current = next;
     setCoversState(next);
+    onCovers(next);
   }
   const [history, setHistory] = useState<Cover[][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
