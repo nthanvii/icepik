@@ -43,11 +43,19 @@ export function photoAccessFor(user: User | null | undefined, available: boolean
 type Props = {
   access: PhotoAccess;
   photos: PreparedPhoto[];
-  onChange: React.Dispatch<React.SetStateAction<PreparedPhoto[]>>;
+  // Only this component changes the list, so it always hands over all of it.
+  onChange: (photos: PreparedPhoto[]) => void;
   busy: boolean;
-  // Whether a photo is being made ready (chosen, or covered): the report
-  // waits for it before it's posted.
+  // "Move pin": the form is kept, but out of sight. A photo that gets ready
+  // then waits, and opens when the form is back. Opened out of sight it would
+  // block the map, and be closed without having been seen.
+  hidden: boolean;
+  // Whether a photo is being made ready (chosen, or covered) or is open
+  // large, where covers may be drawn on it: the report waits for it before
+  // it's posted.
   onWorking?: (working: boolean) => void;
+  // Whether a photo is on screen large.
+  onOpen?: (open: boolean) => void;
   // Something here needs the person's eyes first (a photo opened large, or
   // a message about a photo): a report waiting to be posted isn't posted.
   onAttention?: () => void;
@@ -61,7 +69,7 @@ type Viewer = { original: Blob; queue: Blob[]; shown: string; start: Cover[]; se
 
 const sameCovers = (a: Cover[], b: Cover[]) => JSON.stringify(a) === JSON.stringify(b);
 
-export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAttention }: Props) {
+export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking, onOpen, onAttention }: Props) {
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -69,25 +77,34 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   const [preparing, setPreparing] = useState(false);
   const [covering, setCovering] = useState(0);
   const [message, setMessage] = useState<ErrorCode | null>(null);
-  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [viewer, setViewerState] = useState<Viewer | null>(null);
+  // The photo open large as it is now, and in `viewer` as it was last drawn.
+  // A photo that gets ready, and one that closes, must know the first: the
+  // covers of the open photo are only painted into it when it closes.
+  const opened = useRef<Viewer | null>(null);
+  function setViewer(next: Viewer | null) {
+    opened.current = next;
+    setViewerState(next);
+  }
   const seq = useRef(0);
   // Covers chosen but not yet painted into the photo sent, by photo.
   const pending = useRef(new Map<Blob, Cover[]>());
+  // The report's photos as they are now. `photos` is the list of the last
+  // draw: when two things end in the same moment (a cover painted, a photo
+  // ready, one removed), the second must build on what the first one did, or
+  // a photo loses its covers. So every change goes through update.
   const latest = useRef(photos);
+  function update(change: (list: PreparedPhoto[]) => PreparedPhoto[]) {
+    latest.current = change(latest.current);
+    onChange(latest.current);
+  }
   const mounted = useRef(true);
-  useEffect(() => {
-    latest.current = photos;
-  }, [photos]);
-  // The uncovered copy shown large is let go if the form closes under it.
-  const shownUrl = useRef<string | null>(null);
-  useEffect(() => {
-    shownUrl.current = viewer?.shown ?? null;
-  }, [viewer]);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (shownUrl.current) URL.revokeObjectURL(shownUrl.current);
+      // The uncovered copy shown large is let go if the form closes under it.
+      if (opened.current) URL.revokeObjectURL(opened.current.shown);
     };
   }, []);
   const id = useId();
@@ -104,11 +121,25 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     (tile ?? addButton.current)?.focus();
   }, [photos, viewer]);
 
+  // The photo open large, if any (it waits while the form is out of sight).
+  // Not when photos can no longer be added (the account changed meanwhile):
+  // nothing is shown then.
+  const openIndex = viewer && access.kind === "allowed" ? photos.findIndex((other) => other.original === viewer.original) : -1;
+  const open = openIndex >= 0 ? photos[openIndex] : null;
+  const isOpen = open !== null;
+
   const working = preparing || covering > 0;
+  // An open photo counts too. The browser tells of its closing a moment after
+  // the form can be used again, and only then are its covers painted into it.
   useEffect(() => {
-    onWorking?.(working);
-  }, [working, onWorking]);
+    onWorking?.(working || isOpen);
+  }, [working, isOpen, onWorking]);
   useEffect(() => () => onWorking?.(false), [onWorking]);
+  const onScreen = isOpen && !hidden;
+  useEffect(() => {
+    onOpen?.(onScreen);
+    return () => onOpen?.(false);
+  }, [onScreen, onOpen]);
 
   if (access.kind === "unknown") return null;
 
@@ -131,11 +162,11 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   }
 
   // Shows the first of these photos still in the list, or none.
-  function show(queue: Blob[], list = photos) {
+  function show(queue: Blob[]) {
     const [original, ...rest] = queue;
     if (!original) return setViewer(null);
-    const photo = list.find((other) => other.original === original);
-    if (!photo) return show(rest, list);
+    const photo = latest.current.find((other) => other.original === original);
+    if (!photo) return show(rest);
     onAttention?.();
     setViewer({
       original,
@@ -149,10 +180,11 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   // Each chosen file becomes the JPEG copy that will be sent. Files past the
   // third, too large or of another kind are left out with a message; what
   // was already chosen, and the rest of the form, stay. The first new photo
-  // then opens large, to cover what shouldn't be seen, then the next.
+  // then opens large, to cover what shouldn't be seen, then the next. If a
+  // photo is open by then, it stays open and the new ones come after it.
   async function choose(files: File[]) {
     setMessage(null);
-    const room = PHOTO_LIMITS.count - photos.length;
+    const room = PHOTO_LIMITS.count - latest.current.length;
     let problem: ErrorCode | null = files.length > room ? "photoTooMany" : null;
     const added: PreparedPhoto[] = [];
     setPreparing(true);
@@ -171,12 +203,11 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     setMessage(problem);
     if (problem) onAttention?.();
     if (!added.length) return;
-    const list = [...latest.current, ...added];
-    onChange(list);
-    show(
-      added.map((photo) => photo.original),
-      list,
-    );
+    update((list) => [...list, ...added]);
+    const queue = added.map((photo) => photo.original);
+    const current = opened.current;
+    if (current) setViewer({ ...current, queue: [...current.queue, ...queue] });
+    else show(queue);
   }
 
   // The covers chosen for a photo are painted into a new copy of it, from
@@ -200,13 +231,14 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
       if (!result.ok && now && pending.current.get(original) === covers) {
         pending.current.delete(original);
         URL.revokeObjectURL(now.url);
-        onChange((list) => list.filter((other) => other.original !== original));
-        // Shown large again meanwhile: it closes, as it isn't there any more.
-        setViewer((open) => {
-          if (open?.original !== original) return open;
-          URL.revokeObjectURL(open.shown);
-          return null;
-        });
+        update((list) => list.filter((other) => other.original !== original));
+        // Shown large again meanwhile: it closes, as it isn't there any more,
+        // and any new photos after it are still shown.
+        const current = opened.current;
+        if (current?.original === original) {
+          URL.revokeObjectURL(current.shown);
+          show(current.queue);
+        }
         setMessage("photoCoverFailed");
         onAttention?.();
         focusAfter.current = "add";
@@ -215,38 +247,48 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     }
     pending.current.delete(original);
     URL.revokeObjectURL(now.url);
-    onChange((list) => list.map((other) => (other.original === original ? result.photo : other)));
+    update((list) => list.map((other) => (other.original === original ? result.photo : other)));
   }
 
   // The photo shown large closed, however it was (Done or Next photo,
   // Close, Escape, a tap outside, Back): keep its covers, then show the
   // next of the photos chosen with it, so none is sent without being seen.
   // Previous and Next (step -1 or 1) go to that photo of the report; the
-  // newly chosen ones not yet shown still follow when it closes.
-  function closed(covers: Cover[], step: -1 | 0 | 1) {
-    if (!viewer) return;
-    URL.revokeObjectURL(viewer.shown);
-    const index = photos.findIndex((other) => other.original === viewer.original);
-    if (index >= 0) void cover(photos[index], covers);
-    const target = step && index >= 0 ? photos[index + step] : null;
-    if (target) return show([target.original, ...viewer.queue.filter((original) => original !== target.original)]);
-    if (viewer.queue.length) return show(viewer.queue);
+  // newly chosen ones not yet shown still follow when it closes. opening is
+  // its seq, so its covers are never given to another photo.
+  function closed(opening: number, covers: Cover[], step: -1 | 0 | 1) {
+    const current = opened.current;
+    if (current?.seq !== opening) return;
+    URL.revokeObjectURL(current.shown);
+    const list = latest.current;
+    const index = list.findIndex((other) => other.original === current.original);
+    if (index >= 0) void cover(list[index], covers);
+    const target = step && index >= 0 ? list[index + step] : null;
+    if (target) return show([target.original, ...current.queue.filter((original) => original !== target.original)]);
+    if (current.queue.length) return show(current.queue);
     focusAfter.current = index >= 0 ? index : "add";
     setViewer(null);
   }
 
-  function remove() {
-    if (!viewer) return;
-    URL.revokeObjectURL(viewer.shown);
-    const photo = photos.find((other) => other.original === viewer.original);
-    const list = photos.filter((other) => other !== photo);
+  // A cover was drawn or changed. When the account changes in another tab, the
+  // photo goes away without closing; back again, it starts from these.
+  function drawn(opening: number, covers: Cover[]) {
+    const current = opened.current;
+    if (current?.seq === opening) setViewer({ ...current, start: covers });
+  }
+
+  function remove(opening: number) {
+    const current = opened.current;
+    if (current?.seq !== opening) return;
+    URL.revokeObjectURL(current.shown);
+    const photo = latest.current.find((other) => other.original === current.original);
     if (photo) {
       URL.revokeObjectURL(photo.url);
       pending.current.delete(photo.original);
+      update((list) => list.filter((other) => other !== photo));
     }
-    onChange(list);
     setMessage(null);
-    if (viewer.queue.length) return show(viewer.queue, list);
+    if (current.queue.length) return show(current.queue);
     // Its tile is gone: focus goes to "Add".
     focusAfter.current = "add";
     setViewer(null);
@@ -257,8 +299,6 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   const add = () => {
     if (!busy && !preparing) input.current?.click();
   };
-  const openIndex = viewer ? photos.findIndex((other) => other.original === viewer.original) : -1;
-  const open = openIndex >= 0 ? photos[openIndex] : null;
 
   // No photos yet: one full-width row, like "Add details (optional)". With
   // photos: a visible heading over a row of square tiles, each opening its
@@ -286,7 +326,9 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
                   aria-haspopup="dialog"
                   aria-disabled={busy || undefined}
                   onClick={() => {
-                    if (!busy) show([photo.original]);
+                    // Not while another one is still closing: its covers
+                    // haven't been handed over yet.
+                    if (!busy && !opened.current) show([photo.original]);
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
@@ -355,7 +397,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
           {t(errorKey(message))}
         </p>
       ) : null}
-      {viewer && open ? (
+      {viewer && open && !hidden ? (
         <PhotoCover
           key={viewer.seq}
           photo={open}
@@ -366,8 +408,9 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
           hasNext={viewer.queue.length > 0}
           hasPrevious={openIndex > 0}
           hasAfter={openIndex < photos.length - 1}
-          onDone={closed}
-          onRemove={remove}
+          onDone={(covers, step) => closed(viewer.seq, covers, step)}
+          onCovers={(covers) => drawn(viewer.seq, covers)}
+          onRemove={() => remove(viewer.seq)}
         />
       ) : null}
     </section>

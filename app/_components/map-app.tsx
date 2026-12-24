@@ -22,6 +22,7 @@ import {
   useSetupDone,
   type PlaceName,
 } from "@/lib/device-storage";
+import { usePressUnderPhoto } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -638,6 +639,8 @@ export function MapApp() {
     setReportSearch(null);
   }, []);
 
+  const { onPhotoOpen, isStrayPress } = usePressUnderPhoto();
+
   // Cancel, in any of its forms (the form's Cancel and close buttons, the
   // banner's Cancel, Escape): nothing is sent, and the map, the search and the
   // pins go back to how they were before "Submit a report" was tapped.
@@ -938,7 +941,7 @@ export function MapApp() {
 
   // Escape closes one thing at a time, the top one first: a dialog, the
   // report form, the place being named, choosing a spot, then a card.
-  function closeTop() {
+  function closeTop(event?: KeyboardEvent) {
     if (profileMenu) closeProfileMenu(true);
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
@@ -953,8 +956,12 @@ export function MapApp() {
     // A report starting at a searched place, still checking its spot.
     else if (lonelyCheck) cancelReport();
     else if (naming) closeNaming();
-    else if (picking) leavePicking();
-    else if (selectedId) closeCard(() => setSelectedId(null));
+    else if (picking) {
+      // A photo that waited for the form opens with it, at once. The browser
+      // would close it again with this same key press.
+      if (picking === "report") event?.preventDefault();
+      leavePicking();
+    } else if (selectedId) closeCard(() => setSelectedId(null));
     else if (groupIds) closeCard(() => setGroupIds(null));
   }
   const onEscape = useEffectEvent(closeTop);
@@ -1019,7 +1026,7 @@ export function MapApp() {
       // browser itself (its modal dialog), wherever focus is: only that, not
       // the report or card.
       if (document.querySelector("dialog[open]")) return;
-      onEscape();
+      onEscape(event);
     }
 
     window.addEventListener("keydown", onKeyDown);
@@ -2645,7 +2652,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="report-title">{t("report.modalTitle")}</h2>
-              <button type="button" className="icon-button" onClick={cancelReport} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
+              <button type="button" className="icon-button" onClick={(event) => { if (!isStrayPress(event)) cancelReport(); }} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2669,7 +2676,10 @@ export function MapApp() {
               onTyped={setReportTyped}
               onBusy={setReportBusy}
               onPosted={posted}
+              hidden={picking === "report"}
               photoAccess={photoAccessFor(user, photoServer, now)}
+              onPhotoOpen={onPhotoOpen}
+              isStrayPress={isStrayPress}
               onShowSighting={(id) => {
                 endReport();
                 showSighting(id);

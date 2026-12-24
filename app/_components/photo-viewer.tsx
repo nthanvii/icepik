@@ -15,6 +15,8 @@ type Props = {
   closeLabel: string;
   closeTitle: string;
   onClose: () => void;
+  // A press on Close or outside that shouldn't close the photo.
+  ignorePress?: (event: React.MouseEvent) => boolean;
   className?: string;
   children: React.ReactNode;
   ref?: React.Ref<HTMLDialogElement>;
@@ -27,11 +29,14 @@ function isOutside(event: React.MouseEvent<HTMLDialogElement>) {
   return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
 }
 
-export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className, children, ref }: Props) {
+export function PhotoViewer({ title, closeLabel, closeTitle, onClose, ignorePress, className, children, ref }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useImperativeHandle(ref, () => dialog.current as HTMLDialogElement, []);
   const titleId = useId();
   const close = () => dialog.current?.close();
+  const closeByPress = (event: React.MouseEvent) => {
+    if (!ignorePress?.(event)) close();
+  };
   const pressedOutside = useRef(false);
 
   useEffect(() => {
@@ -57,7 +62,7 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
         pressedOutside.current = isOutside(event);
       }}
       onClick={(event) => {
-        if (pressedOutside.current && isOutside(event)) close();
+        if (pressedOutside.current && isOutside(event)) closeByPress(event);
         pressedOutside.current = false;
       }}
     >
@@ -72,7 +77,7 @@ export function PhotoViewer({ title, closeLabel, closeTitle, onClose, className,
           aria-label={closeLabel}
           title={closeTitle}
           aria-keyshortcuts="Escape"
-          onClick={close}
+          onClick={closeByPress}
         >
           <CloseIcon />
         </button>
@@ -93,6 +98,7 @@ export function PhotoNav({
   hasNext,
   onPrevious,
   onNext,
+  onNextFocus,
 }: {
   previousLabel: string;
   nextLabel: string;
@@ -100,6 +106,8 @@ export function PhotoNav({
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
+  // Whether Next has keyboard focus, for when it goes without being pressed.
+  onNextFocus?: (focused: boolean) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
@@ -128,7 +136,7 @@ export function PhotoNav({
         </button>
       ) : null}
       {hasNext ? (
-        <button type="button" className="photo-nav-button photo-nav-next" onClick={go(onNext)}>
+        <button type="button" className="photo-nav-button photo-nav-next" onClick={go(onNext)} onFocus={() => onNextFocus?.(true)} onBlur={() => onNextFocus?.(false)}>
           {words(nextLabel, previousLabel)}
           <ChevronIcon direction="right" />
         </button>

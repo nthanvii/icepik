@@ -61,8 +61,16 @@ type Props = {
   // Whether the report is being posted: the form stays open until it's done.
   onBusy?: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
+  // "Move pin": the form is kept, but out of sight.
+  hidden: boolean;
   // Whether this account can add photos (photo-picker.tsx).
   photoAccess: PhotoAccess;
+  // The large photo's "Done" lies over "Post sighting", and on phones its
+  // "Remove this photo" and Close over the form's Cancel and Close. The rest
+  // of a double press on them lands there, and does nothing
+  // (lib/double-press.ts).
+  onPhotoOpen: (open: boolean) => void;
+  isStrayPress: (event: { timeStamp: number }) => boolean;
 };
 
 // "What did you see?": each kind's icon, in its chip, as Settings' sections.
@@ -93,7 +101,10 @@ export function ReportForm({
   onPosted,
   onBusy,
   onShowSighting,
+  hidden,
   photoAccess,
+  onPhotoOpen,
+  isStrayPress,
 }: Props) {
   const { t, tr } = useT();
   const units = useUnits();
@@ -122,10 +133,11 @@ export function ReportForm({
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
   const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
-  // A photo is being made ready (photo-picker.tsx). "Post sighting" pressed
-  // meanwhile waits for it, so no photo is left out or sent uncovered. A
-  // newly chosen photo that opens large, or a message about a photo, stops
-  // the wait: the person sees it first.
+  // A photo is being made ready, or is open large (photo-picker.tsx). A report
+  // sent meanwhile waits for it, so no photo is left out or sent uncovered.
+  // (A press on "Post sighting" just as a photo closes is ignored instead:
+  // isStrayPress.) A newly chosen photo that opens large, or a message
+  // about a photo, stops the wait: the person sees it first.
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -346,11 +358,14 @@ export function ReportForm({
     }
 
     // The report is posted. Then each photo, one request each; one that
-    // fails leaves the report as it is.
+    // fails leaves the report as it is. None goes when the account changed
+    // (in another tab) to one that can't add photos: it would be refused, and
+    // a photo that was open then may not have its covers.
+    const allowed = photoAccess.kind === "allowed" ? photos : [];
     let sighting = result.data;
-    let failed = false;
-    for (const [index, photo] of photos.entries()) {
-      setSending({ number: index + 1, count: photos.length });
+    let failed = allowed.length < photos.length;
+    for (const [index, photo] of allowed.entries()) {
+      setSending({ number: index + 1, count: allowed.length });
       const data = new FormData();
       data.set("sightingId", sighting.id);
       data.set("photo", photo.blob, "photo.jpg");
@@ -594,7 +609,9 @@ export function ReportForm({
         photos={photos}
         onChange={setPhotos}
         busy={busy || waiting}
+        hidden={hidden}
         onWorking={setPhotoWork}
+        onOpen={onPhotoOpen}
         onAttention={stopWaiting}
       />
 
@@ -607,10 +624,10 @@ export function ReportForm({
           </p>
         ) : null}
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
+          <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={busy}>
             {t("report.cancel")}
           </button>
-          <button type="submit" className="primary-button report-submit" disabled={busy || waiting}>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
             {sending
               ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
               : busy

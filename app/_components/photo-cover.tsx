@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { pressedSoonAfter } from "@/lib/double-press";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
@@ -52,6 +53,8 @@ type Props = {
   // The photo closed (not removed): its covers, and where to go from here:
   // -1 the previous photo, 1 the next one, 0 on as it would have.
   onDone: (covers: Cover[], step: -1 | 0 | 1) => void;
+  // The covers after each change, for a photo that goes away without closing.
+  onCovers: (covers: Cover[]) => void;
   onRemove: () => void;
 };
 
@@ -92,9 +95,18 @@ const cornerAt = (cover: Cover, corner: Corner) => ({
   y: corner[0] === "n" ? cover.y : cover.y + cover.h,
 });
 
-export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPrevious, hasAfter, onDone, onRemove }: Props) {
+export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPrevious, hasAfter, onDone, onCovers, onRemove }: Props) {
   const { t, tp } = useT();
-  const [covers, setCovers] = useState<Cover[]>(start);
+  const [covers, setCoversState] = useState<Cover[]>(start);
+  // The covers as they are now; `covers` is what was last drawn. A busy phone
+  // can hand over the end of a drag, Done and the photo's closing before it
+  // draws again, so every change, and what is handed over, start from these.
+  const coversRef = useRef(covers);
+  function setCovers(next: Cover[]) {
+    coversRef.current = next;
+    setCoversState(next);
+    onCovers(next);
+  }
   const [history, setHistory] = useState<Cover[][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   // A corner tapped (not dragged): the next tap on the photo puts it there.
@@ -110,10 +122,15 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const ending = useRef<"done" | "remove" | "previous" | "after">("done");
   const viewer = useRef<HTMLDialogElement>(null);
   const close = () => viewer.current?.close();
-  const coversRef = useRef(covers);
+  // The next photo opens with the same buttons in the same place, so the
+  // second press of a double press on "Next photo" would close it before it
+  // was seen. Right after it opened, the buttons that close it ignore a press.
+  // Not Previous and Next: two quick presses there go two photos on.
+  const openedAt = useRef(-Infinity);
   useEffect(() => {
-    coversRef.current = covers;
-  }, [covers]);
+    openedAt.current = performance.now();
+  }, []);
+  const tooSoon = (event: React.MouseEvent) => pressedSoonAfter(openedAt.current, event);
   const id = useId();
   const keysId = `${id}-keys`;
 
@@ -126,6 +143,15 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
     if (target === "add") addButton.current?.focus();
     else if (typeof target === "number") coverButtons.current[target]?.focus();
   }, [covers]);
+
+  // Another photo got ready: "Next photo" takes the place of Next, so focus on
+  // Next goes there.
+  const onward = useRef<HTMLButtonElement>(null);
+  const nextFocused = useRef(false);
+  useEffect(() => {
+    if (hasNext && nextFocused.current) onward.current?.focus();
+    nextFocused.current = false;
+  }, [hasNext]);
 
   // The smallest width and height, as fractions of the photo as it is on
   // screen now.
@@ -149,31 +175,35 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   }
 
   function change(next: Cover[], pick: number | null, say: string, keepHistory = false) {
-    if (!keepHistory) setHistory((past) => [...past, covers]);
+    const before = coversRef.current;
+    if (!keepHistory) setHistory((past) => [...past, before]);
     setCovers(next);
     setSelected(pick);
     setArmed(null);
     setSaid(say);
   }
-  const replace = (index: number, cover: Cover) => covers.map((other, i) => (i === index ? cover : other));
+  const replace = (index: number, cover: Cover) => coversRef.current.map((other, i) => (i === index ? cover : other));
 
   // A new square centred at (x, y), fractions of the photo.
   function add(x: number, y: number, focus: boolean) {
     const shorter = Math.min(photo.width, photo.height);
-    const w = (START * shorter) / photo.width;
-    const h = (START * shorter) / photo.height;
+    // At its real size first, or a small one would grow away from the point.
+    const min = smallest();
+    const w = Math.max(min.w, (START * shorter) / photo.width);
+    const h = Math.max(min.h, (START * shorter) / photo.height);
+    const now = coversRef.current;
     moving.current = null;
-    if (focus) focusAfter.current = covers.length;
+    if (focus) focusAfter.current = now.length;
     change(
-      [...covers, fit({ x: x - w / 2, y: y - h / 2, w, h })],
-      covers.length,
-      t("report.coverAdded", { number: formatNumber(covers.length + 1) }),
+      [...now, fit({ x: x - w / 2, y: y - h / 2, w, h })],
+      now.length,
+      t("report.coverAdded", { number: formatNumber(now.length + 1) }),
     );
   }
 
   // + and −: the same shape, bigger or smaller, round its middle.
   function resize(index: number, factor: number) {
-    const cover = covers[index];
+    const cover = coversRef.current[index];
     const min = smallest();
     const scale = clamp(factor, Math.max(min.w / cover.w, min.h / cover.h), Math.min(1 / cover.w, 1 / cover.h));
     const w = cover.w * scale;
@@ -187,7 +217,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   }
 
   function remove(index: number) {
-    const next = covers.filter((_, i) => i !== index);
+    const next = coversRef.current.filter((_, i) => i !== index);
     moving.current = null;
     focusAfter.current = "add";
     change(next, null, tp("report.coverCount", next.length, { count: formatNumber(next.length) }));
@@ -196,7 +226,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   // The arrow keys: moved, or (with Alt) wider, narrower, taller or shorter
   // from its top left corner.
   function nudge(index: number, dx: number, dy: number, stretch: boolean) {
-    const cover = covers[index];
+    const cover = coversRef.current[index];
     const next = stretch ? fit({ ...cover, w: cover.w + dx, h: cover.h + dy }) : fit({ ...cover, x: cover.x + dx, y: cover.y + dy });
     const same = moving.current === index;
     moving.current = index;
@@ -225,7 +255,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   function placeCorner(x: number, y: number) {
     if (!armed || selected === null) return;
     moving.current = null;
-    change(replace(selected, withCorner(covers[selected], armed, x, y, smallest())), selected, "");
+    change(replace(selected, withCorner(coversRef.current[selected], armed, x, y, smallest())), selected, "");
   }
 
   // A tap on the photo itself (not on a cover): the tapped corner goes
@@ -276,7 +306,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   function onPointerDown(event: React.PointerEvent<HTMLElement>, index: number, part: Drag["part"]) {
     if (event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { part, index, pointer: event.pointerId, x: event.clientX, y: event.clientY, start: covers[index], moved: false };
+    drag.current = { part, index, pointer: event.pointerId, x: event.clientX, y: event.clientY, start: coversRef.current[index], moved: false };
   }
   function onPointerMove(event: React.PointerEvent<HTMLElement>) {
     const now = drag.current;
@@ -285,7 +315,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
     const dx = event.clientX - now.x;
     const dy = event.clientY - now.y;
     if (!now.moved && Math.hypot(dx, dy) < 6) return;
-    if (!now.moved) setHistory((past) => [...past, coversRef.current]);
+    const before = coversRef.current;
+    if (!now.moved) setHistory((past) => [...past, before]);
     now.moved = true;
     let next: Cover;
     if (now.part === "cover") {
@@ -294,7 +325,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       const from = cornerAt(now.start, now.part);
       next = withCorner(now.start, now.part, from.x + dx / box.width, from.y + dy / box.height, smallest());
     }
-    setCovers((current) => current.map((other, i) => (i === now.index ? next : other)));
+    setCovers(replace(now.index, next));
     setSelected(now.index);
     setArmed(null);
     moving.current = null;
@@ -318,6 +349,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       title={t("report.photoViewerTitle", { number: formatNumber(number), count: formatNumber(count) })}
       closeLabel={t("report.photoClose")}
       closeTitle={t("report.photoCloseTitle")}
+      ignorePress={tooSoon}
       onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "previous" ? -1 : ending.current === "after" ? 1 : 0))}
     >
       {/* Brighter while a tapped corner waits for the next tap. */}
@@ -407,6 +439,9 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
             ending.current = "after";
             close();
           }}
+          onNextFocus={(focused) => {
+            nextFocused.current = focused;
+          }}
         />
       ) : null}
       {/* Always the same three tools, so nothing moves: Remove cover is
@@ -439,7 +474,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
         <button
           type="button"
           className="secondary-button cover-quiet"
-          onClick={() => {
+          onClick={(event) => {
+            if (tooSoon(event)) return;
             ending.current = "remove";
             close();
           }}
@@ -447,9 +483,11 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
           {t("report.removeThisPhoto")}
         </button>
         <button
+          ref={onward}
           type="button"
           className="primary-button"
-          onClick={() => {
+          onClick={(event) => {
+            if (tooSoon(event)) return;
             // After a step back, the photo that follows this one, even if it
             // was already shown; any not shown yet still come after it.
             ending.current = hasNext && hasAfter ? "after" : "done";
