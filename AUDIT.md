@@ -9,8 +9,8 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 3. Write `scripts/measure-speed.mjs` and record the baseline
 - [x] 4. Audit the code, one area at a time
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
-- [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, not merged yet
-- [ ] 6. Stage 1, loading, on `refactor/1-loading`
+- [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
+- [ ] 6. Stage 1, loading, on `refactor/1-loading` (started on 24 December 2026, see "Stage 1")
 - [ ] 7. Stage 2, the map, on `refactor/2-map`
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
@@ -144,7 +144,16 @@ Branch `refactor/0-photo-covers`, from `origin/main` = `0b2af95`, 15 commits, la
 - Two quick presses of Escape or Back still close two photos. They are ways to leave, so they work at once.
 - Not checked: Safari, Firefox, real phones.
 
-How stage 1 starts: from the newest `origin/main` if this branch is merged by then. If not, from `refactor/0-photo-covers`. In both cases merge `refactor/audit` in, for this file, `scripts/measure-speed.mjs` and the layout baseline.
+Merged on 24 December 2026 (`c328fd0`). How stage 1 starts: from the newest `origin/main` if this branch is merged by then. If not, from `refactor/0-photo-covers`. In both cases merge `refactor/audit` in, for this file, `scripts/measure-speed.mjs` and the layout baseline.
+
+## Stage 1
+
+Branch `refactor/1-loading`, from `origin/main` = `c328fd0` (pull request 38 merged), with `refactor/audit` = `3d221cf` merged in.
+
+- The owner's answer on 4.44, given on 24 December 2026: "Yes, fix the problem." It is done here, in a commit of its own, so that it doesn't wait for stage 2.
+- 9.2 is done here too, as decided at checkpoint 1.
+
+What each item changed and what was measured is written in the item itself, under "Done".
 
 ## Areas read
 
@@ -171,9 +180,9 @@ One line for each item. The details are under its ID further down. "First" means
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
 | A, speed and refactors | 0 | 15 | 30 | 32 | 77 |
-| B, behavior changes | 4 | 6 | 13 | 61 | 84 |
+| B, behavior changes | 4 | 8 | 12 | 60 | 84 |
 | C, bugs | 13 | 4 | 39 | 40 | 96 |
-| All | 17 | 25 | 82 | 133 | 257 |
+| All | 17 | 27 | 81 | 132 | 257 |
 
 "If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. "Leave": really rare, so the owner decided not to fix it (see "The owner's rule for rare problems"). An empty status means not started.
 
@@ -316,7 +325,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.41 | For a moment after the account is back, a report could be sent before the form knows of the open photo | C | first | low | small | no | really rare: leave |  |
 | 4.42 | Escape out of "Move pin" also closes the photo that was waiting | C | first | low | small | yes | approved | done, `403a902`, in pull request 38 |
 | 4.43 | Focus on "Next" is lost when another photo gets ready | C | first | low | small | yes | approved | done, `1dfd600`, in pull request 38 |
-| 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 2 | low | small | yes | asked on 24 December 2026 |  |
+| 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved |  |
 | 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: open |  |
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: open |  |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
@@ -421,7 +430,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
 | 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
 | 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | after stage 2 |  |
-| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 3 | low | small | yes | approved |  |
+| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved |  |
 | 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | after stage 2 |  |
 | 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | after stage 2 |  |
 | 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | after stage 2 |  |
@@ -1732,7 +1741,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Checks: `photo-flows.mjs`, part "covers".
 
 ### 4.44 A double tap on a photo's tile puts a cover on the photo
-- Group: B (a press is ignored for a moment, as in 4.37). Stage: 2. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found in the fourth review of the cover fixes, 24 December 2026. It was so before.
+- Group: B (a press is ignored for a moment, as in 4.37). Stage: 1 (the owner approved it on 24 December 2026). Risk: low. Effort: small. Recommend: yes; the owner's choice. Found in the fourth review of the cover fixes, 24 December 2026. It was so before.
 - How often: every time with a double tap on the first tile, on a phone. Nobody needs to double-tap there, but some people do it everywhere.
 - Where: `app/_components/photo-cover.tsx` (`onStageClick`, and "Add cover")
 - Problem: the first tap opens the photo, and the second lands on it and draws a black cover the person didn't ask for. It can be seen and undone, and nothing private is sent. If it isn't noticed, the photo is posted with a black square.
