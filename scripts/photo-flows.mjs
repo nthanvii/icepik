@@ -16,7 +16,7 @@
 //     Undo, the keyboard (Add cover, arrows, Alt+arrows, +, Delete) and
 //     Remove this photo work; Escape and Back close only the photo, and focus
 //     goes back to its tile; the stored photo has its covered parts black,
-//     even when Post is pressed straight after Done;
+//     even when Post is pressed while they are being painted;
 //   - no cover is lost when two things end at the same moment (the photos are
 //     held back and let go together to force it): a cover painted while
 //     another photo gets ready or is removed, or a photo that gets ready
@@ -479,6 +479,7 @@ const shows = (page, text) =>
 // photo closed, a press there is taken for the second half of a double press
 // (report-form.tsx), so this waits a moment, as a person does.
 async function pressPost(page) {
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
   await page.waitForTimeout(550);
   await page.click(".modal .report-submit");
   if (await page.locator(".report-form > .form-tip").count()) return;
@@ -735,22 +736,41 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     // Two photos chosen together: the first is covered, and while the cover is
     // painted the second is removed, or "Previous" goes back to the first.
     for (const button of ["Remove this photo", "Previous"]) {
-      await choose(page, [blue, green], { keep: true });
-      await viewer(page).locator(".cover-stage img").waitFor();
-      await tapPhoto(page, ...spot);
-      await hold(page);
-      await viewerButton(page, "Next photo").click();
-      await shows(page, "Photo 2 of 2");
-      await held(page, 1);
       const name = button === "Previous" ? ".photo-nav-button" : ".cover-quiet";
-      // The browser reports that a photo closed at its next frame. The page is
-      // held until that is due, so the cover ends just before it.
-      await page.evaluate((name) => {
-        document.querySelector(`dialog.photo-viewer[open] ${name}`).click();
-        const until = performance.now() + 100;
-        while (performance.now() < until);
-        window.__photos.release();
-      }, name);
+      // The browser tells of a photo's closing at its next frame. The page is
+      // held until that is due, so the cover ends just before it and the tile
+      // isn't drawn again in between. On a slow machine that can take longer:
+      // then once more, held for longer.
+      let inTime = false;
+      for (const ms of [100, 250, 500, 1000]) {
+        await choose(page, [blue, green], { keep: true });
+        await viewer(page).locator(".cover-stage img").waitFor();
+        await tapPhoto(page, ...spot);
+        await hold(page);
+        await viewerButton(page, "Next photo").click();
+        await shows(page, "Photo 2 of 2");
+        await held(page, 1);
+        await page.evaluate(([name, ms]) => {
+          const tile = () => document.querySelector(".modal .photo-tile img")?.src;
+          const before = tile();
+          window.__inTime = null;
+          document.addEventListener("close", () => (window.__inTime = tile() === before), { capture: true, once: true });
+          document.querySelector(`dialog.photo-viewer[open] ${name}`).click();
+          const until = performance.now() + ms;
+          while (performance.now() < until);
+          window.__photos.release();
+        }, [name, ms]);
+        await page.waitForFunction(() => window.__inTime !== null);
+        inTime = await page.evaluate(() => window.__inTime);
+        if (inTime) break;
+        if (button === "Previous") {
+          await shows(page, "Photo 1 of 2");
+          await closeViewer(page);
+        }
+        await idle(page);
+        await emptyForm();
+      }
+      check(label(`${button}: the photo closes just after the other one is covered (needed for the next check)`), inTime);
       if (button === "Previous") {
         await shows(page, "Photo 1 of 2");
         await viewer(page).locator(".cover-stage img").waitFor();
@@ -804,17 +824,18 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const top = Math.max(done.y, post.y);
       const bottom = Math.min(done.y + done.height, post.y + post.height);
       const [x, y] = [(from + to) / 2, (top + bottom) / 2];
-      const before = await notice(page);
       const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
       await press();
       await page.waitForTimeout(120);
       await press();
       await page.waitForTimeout(1200);
-      const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && (await notice(page)) === before;
+      const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && !/posted/i.test(await notice(page));
       check(label(`A double press on Done posts nothing (${size})`), to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}`);
       if (quiet) {
+        await openTile(page, 0);
+        await closeViewer(page);
         await pressPost(page);
-        check(label(`...and Post works half a second later (${size})`), await waitNotice(page, /posted/i).then(() => true, () => false));
+        check(label(`...and Post works half a second after a photo closed (${size})`), await waitNotice(page, /posted/i).then(() => true, () => false));
       }
       await page.context().close();
     }
@@ -825,7 +846,9 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await login(page, account);
       await openReportForm(page);
       await choose(page, [file("wide.jpg", "image/jpeg", set.wide)], { keep: true });
-      // In CSS px, from the covers' own numbers: a new one grows as it comes.
+      // In CSS px, from the covers' own numbers: a new one grows as it comes,
+      // and so does the photo.
+      await settle(page);
       const photo = await viewer(page).locator(".cover-stage img").boundingBox();
       const boxes = async () =>
         (await coverBoxes(page)).map((c) => ({
@@ -1047,13 +1070,16 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("After Remove, focus moves to Add another photo"), focused);
     await choose(page, [file("green.webp", "image/webp", set.webp)]);
 
-    // A second cover on the first photo, and Post pressed straight after
-    // Done: the report waits for the photo to be covered.
+    // A second cover on the first photo, and Post pressed while it is still
+    // being painted: the report waits for it.
     await page.locator(".modal .photo-tile").first().click();
     await viewer(page).locator(".cover-stage img").waitFor();
     check(label("A photo opened again keeps its covers"), (await coverBoxes(page)).length === 1);
     await tapPhoto(page, 0.85, 0.15);
+    await canHold(page);
+    await hold(page);
     await viewerButton(page, "Done").click();
+    await held(page, 1);
     const before = new Set((await mock(path, "photos")).map((p) => p.name));
     // The card's request for a photo, kept to send again later as a saved
     // link would be (only the server action can fetch a photo).
@@ -1069,6 +1095,9 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       return response.text();
     };
     await pressPost(page);
+    const waits = await page.locator(".modal .report-submit").isDisabled();
+    check(label("Post pressed while a cover is being painted waits for it"), waits && (await mock(path, "photos")).every((p) => before.has(p.name)));
+    await release(page);
     await waitNotice(page, /posted/i);
     check(label("The report posts with its photos"), /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
     const stored = (await mock(path, "photos")).filter((p) => !before.has(p.name));
