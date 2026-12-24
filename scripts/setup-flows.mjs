@@ -1161,6 +1161,29 @@ if (wants("loading")) {
   }
 
   {
+    // The Supabase client's code fails, as with a lost connection.
+    const context = await returning();
+    let broken = true;
+    let asked = 0;
+    await holdFile(context, CLIENT, () => (asked++, broken && "fail"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    const saysNotLive = (yes, timeout) =>
+      page.waitForFunction((want) => /^Not live/.test(document.querySelector(".nearby-card .card-head span")?.textContent ?? "") === want, yes, { timeout }).then(() => true, () => false);
+    check("Without the Supabase client's code, the list says that it isn't live", await saysNotLive(true, 8000));
+    // It is asked for after 2 seconds, then 4, then 8: after 7 seconds the
+    // next try by itself is far enough away.
+    await page.waitForTimeout(4000);
+    broken = false;
+    const before = asked;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(2000);
+    check("...it is asked for again as soon as the connection is back", asked > before, `${before}, then ${asked}`);
+    check("...and then the list is live again", await saysNotLive(false, 3000));
+    await context.close();
+  }
+
+  {
     // Pressed in the first moments. The Supabase client's code, which the saved
     // account and Settings need, comes when the check says so; or the report
     // form's (`holds`). first: what the person did before.

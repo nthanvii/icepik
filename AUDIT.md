@@ -134,6 +134,8 @@ So, for every problem, in every stage:
 | 1.33 | A translation tool or a browser extension changes the terms' text before the page's code runs: a slow connection | The page is built again: one dark frame in light mode, and the browser's toolbar loses ICEPik's colour for that visit. The terms and the map work | fix the colour: one line | open |
 | 2.51 | A first visit on a very slow connection (about 400 kbps), and the person starts something in the seconds between the map and the setup | The setup opens over it. What is typed into the search in that moment is lost | leave: the setup can be skipped, and the search keeps what was typed before | open |
 | 2.53 | In the first second or two on a slow connection: Enter is held down for half a second on an entry of the profile menu, or a notice is closed right after "Submit a report" | The dialog or the report doesn't open. The next press works | leave | open |
+| 2.55 | A press on the profile button in the first second or two, on a slow connection after a new version or with an empty cache | A saved account is called "Anonymous account" until it has been read | fix in stage 3, with the texts | open |
+| 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | open |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -257,6 +259,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: open |  |
 | 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
 | 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: open |  |
+| 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
+| 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | rare: open |  |
+| 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: open |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -303,6 +308,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved |  |
 | 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
 | 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved |  |
+| 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  |  |
 | 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved | done, `aa70ce4`, in pull request 38 |
 | 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, in pull request 38 |
 | 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, in pull request 38 |
@@ -621,6 +627,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem: falling back to English is meant (comment at :109), but nothing ever tries again, for two reasons. The wanted language is marked as applied, so the effect does nothing more, also not when the connection is back or the person picks the same language again. And `load` is an `import()`, whose failure the build's loader keeps, so even a second call would fail at once without a request until the page is reloaded (see "Facts"). The person sees English, while the picker would show their language as chosen. To make it happen, once a language is on: block its file, open ICEPik, unblock it. It stays English until a reload.
 - Fix: load the language's file in a way that can be asked for again, for example as a static file with `fetch`, remember the failure apart from `appliedKey`, and try again on the browser's `online` event and when the language is picked. Without the change to `load`, trying again does nothing.
 - Checks: none.
+- Also (review of stage 1): since 1.1 the server draws the terms in the phone's language. If that language's file then fails, they turn English while someone reads them. Keep the texts that the page brought, and ask for the file again at "I agree".
 
 ### 1.14 A crash in any part takes the whole screen away
 - Group: B (new visible screen and texts in messages/). Stage: 3. Risk: low. Effort: medium. Recommend: yes.
@@ -1024,6 +1031,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the next press asks for the same file again, which the new version no longer has. Tried in a browser with Know Your Rights, with the file answering 404: four presses, four times the message, and after loading the page again it opens. The three dialogs share this code.
 - Fix, if wanted: when the second try fails too, offer to load the page again, as the screen without the map's code does ("Try again", 1.1). It needs a text, or the page loads again by itself, which would lose what is open.
 - Checks: none.
+- The Supabase client's code can be gone in the same way. Then there is no account and nothing live for that visit, and since 2.54 the list says so.
 
 ### 2.49 "Submit a report" pressed before the account could be read gives no sign, then starts by itself
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 2.26, found by the review of stage 1, 24 December 2026.
@@ -1064,6 +1072,29 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `app/_components/map-app.tsx` (`startWaiting`, `openModal`).
 - Problem: (1) Enter held down for half a second on an entry of the profile menu opens and closes the menu, and the dialog doesn't open. (2) "Submit a report", then the X of a notice before the account could be read: the report doesn't start. The next press works in both.
 - Fix, if wanted: ignore repeated keys while waiting, and clicks inside a notice.
+
+### 2.54 After a short loss of connection at the start, live updates come back late while the list looks live
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 2.26, found by the review of stage 1, 24 December 2026.
+- How often: rare. The connection has to go in the seconds between the map's code and the Supabase client's, and the client's must not be in the browser's cache.
+- Where: `lib/supabase/client-code.ts` (`useClient`), `lib/use-live-sightings.ts`.
+- Problem: a client whose code failed was asked for again after 2 seconds, then 4, 8 and so on up to a minute, also when the connection was back long before. The sightings came back at once, so the list looked live, but no new sighting arrived by itself, and there was no account. If the file was gone for good (2.48), that lasted for the whole visit.
+- Fix: ask again as soon as the browser says that the connection is back. Until the code is here the list says "Not live", as with any other lost connection.
+- Checks: `setup-flows.mjs` (`loading`), three new ones. Two fail on the build before the fix, and two on a build with only the second half of it.
+- Done in stage 1: as described.
+
+### 2.55 The profile menu calls a saved account "Anonymous account" until the client's code is here
+- Group: C. Stage: 3 (it may need a text). Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. The code is older, but since 2.26 the moment lasts longer.
+- How often: rare. It needs an empty cache or a new version, a slow connection, and the menu opened in the first second or two.
+- Where: `app/_components/profile-menu.tsx`.
+- Problem: "not read yet" shows as "Anonymous account, Still being set up". It corrects itself, but for a moment it looks as if the account were gone.
+- Fix: say nothing, or something neutral, until the account has been read.
+
+### 2.56 If the first sightings fail while the client's code stalls, the list goes on saying "Loading"
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 2.26.
+- How often: really rare: two things have to go wrong at once, and the second has to stall, not fail.
+- Where: `lib/use-live-sightings.ts` (`first`).
+- Problem: the second try waits for the client's code without a limit. "Try again" shows only once that has come.
+- Fix, if wanted: wait a few seconds at most.
 
 ## Speed (area 2)
 
@@ -1462,6 +1493,14 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: drag the map with a mouse or a finger, then Tab to a pin or cluster and press Enter or Space. Nothing opens, and it stays that way until the next press on the map with a pointer. Leaflet ignores a click that comes right after a drag, so that letting go doesn't open a pin. It remembers the drag (`_moved` in its `Draggable`) until the next `mousedown` or `touchstart`, and a click made by `click()` has neither, so `_findEventTargets` drops it. `docs/accessibility-checklist.md:454` says Enter or Space on a focused pin or cluster opens it, and `:697` lists that as fixed. It is true only when the last pointer action on the map was not a drag. Seen in a browser: the same Enter opened the card before a drag and did nothing after it.
 - Fix: listen for the keys on the markers themselves. Leaflet passes `keydown` to a marker without the test for a drag. In `sightings-map.tsx` give the pins' and clusters' click function to `.on("keydown", ...)` as well, for Enter and Space with `preventDefault()`, and remove the branch with `target.click()` from `onMapKeyDown`. That also closes the way 3.18 goes wrong.
 - Checks: none. Add to `setup-flows.mjs`: drag the map with the mouse, focus a pin, press Enter, and its card opens.
+
+### 3.22 Opened in a background tab and looked at later, the map keeps the simpler picture
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, low priority. Found by the review of stage 1, 24 December 2026. It was there before this work.
+- How often: whenever ICEPik is opened in a background tab and first looked at after more than about 15 seconds. Tried with a page that only acted as hidden, on 0b2af95 and today.
+- Where: `app/_components/sightings-map.tsx` (the limits of 12 and 15 seconds in `showVectorMap`).
+- Problem: a hidden page draws nothing, so MapLibre asks for nothing, and the limit falls back to CARTO's map images for the whole visit. The pins and the list are right.
+- Fix: count these limits only while the page is visible.
+- Checks: none.
 
 ## Checked, nothing to do (area 3)
 

@@ -130,6 +130,14 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     health.current.online = navigator.onLine;
     const start = () => void load(first(demo));
     start();
+    // Without the client's code nothing is live, until it comes (useClient
+    // goes on asking).
+    const onClientCode = (here: boolean) => {
+      health.current.channel = here;
+      checkHealth();
+    };
+    clientCode.load().catch(() => onClientCode(false));
+    const stopListening = clientCode.subscribe(() => onClientCode(true));
     // Already offline when the map opens: counts down like any other drop.
     if (!health.current.online) startDownTimer();
     const onVisible = () => {
@@ -151,6 +159,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
 
     return () => {
       watching.current = false;
+      stopListening();
       window.clearTimeout(downTimer.current);
       downTimer.current = undefined;
       document.removeEventListener("visibilitychange", onVisible);
