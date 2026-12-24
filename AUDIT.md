@@ -325,7 +325,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.41 | For a moment after the account is back, a report could be sent before the form knows of the open photo | C | first | low | small | no | really rare: leave |  |
 | 4.42 | Escape out of "Move pin" also closes the photo that was waiting | C | first | low | small | yes | approved | done, `403a902`, in pull request 38 |
 | 4.43 | Focus on "Next" is lost when another photo gets ready | C | first | low | small | yes | approved | done, `1dfd600`, in pull request 38 |
-| 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved |  |
+| 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved | done in stage 1 |
 | 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: open |  |
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: open |  |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
@@ -1748,6 +1748,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser at 390x844 with a wide and an ordinary photo: on the first tile every time, on the second and third not. At 820x1180 and 1280x800 not. By the styles it can also happen on a tablet after a double press on "Next photo", when the next photo has another shape (not run).
 - Fix: ignore a press on the photo and on "Add cover" for the same half second after it opened. A wanted tap that quick would be ignored too.
 - Checks: `photo-flows.mjs`: a double tap on a tile leaves the photo without a cover.
+- Done in stage 1: `onStageClick` and "Add cover" ignore a press that comes half a second or less after the photo opened, as the buttons that close it already did (`tooSoon` in `photo-cover.tsx`). New checks in `photo-flows.mjs` (`twice`): a double tap on a tile, at 1280x800 and 390x844, leaves the photo without a cover, and a press a moment later adds one. Before the fix both sizes ended with a cover: with an upright photo the second tap lands on "Add cover", also on the large screen. The checks that tap a photo (`tapPhoto` in `photo-flows.mjs`, `report-photo-cover` in `scripts/lib/app-states.mjs`) now wait 550 ms first.
 
 ### 4.45 A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen
 - Group: B. Stage: none. Risk: low. Effort: small. Recommend: no. Found in the fourth review of the cover fixes, 24 December 2026. What is left of 4.37. It was so before.

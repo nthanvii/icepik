@@ -552,6 +552,8 @@ const RECOVERY_STEPS = {
     if (!(await reportWithPhotos(page, layout))) return false;
     const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
     const box = await photo.boundingBox();
+    // Just after it opened, a tap is taken for the rest of a double tap.
+    await page.waitForTimeout(550);
     await photo.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
     await page.waitForSelector('dialog.photo-viewer[open] .photo-cover[aria-pressed="true"]');
   },

@@ -124,8 +124,10 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const close = () => viewer.current?.close();
   // The next photo opens with the same buttons in the same place, so the
   // second press of a double press on "Next photo" would close it before it
-  // was seen. Right after it opened, the buttons that close it ignore a press.
-  // Not Previous and Next: two quick presses there go two photos on.
+  // was seen, and the second of a double tap on its tile would cover something.
+  // Right after it opened, the buttons that close it, the photo itself and
+  // "Add cover" ignore a press. Not Previous and Next: two quick presses there
+  // go two photos on.
   const openedAt = useRef(-Infinity);
   useEffect(() => {
     openedAt.current = performance.now();
@@ -261,7 +263,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   // A tap on the photo itself (not on a cover): the tapped corner goes
   // there, or else a new cover.
   function onStageClick(event: React.MouseEvent<HTMLDivElement>) {
-    if (!(event.target instanceof HTMLImageElement)) return;
+    if (!(event.target instanceof HTMLImageElement) || tooSoon(event)) return;
     const point = pointOf(event);
     if (!point) return;
     if (armed && selected !== null) return placeCorner(point.x, point.y);
@@ -447,7 +449,14 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       {/* Always the same three tools, so nothing moves: Remove cover is
           disabled until a cover is picked. */}
       <div className="cover-tools" role="group" aria-label={t("report.coverTools")}>
-        <button ref={addButton} type="button" className="cover-tool" onClick={() => add(0.5, 0.5, true)}>
+        <button
+          ref={addButton}
+          type="button"
+          className="cover-tool"
+          onClick={(event) => {
+            if (!tooSoon(event)) add(0.5, 0.5, true);
+          }}
+        >
           <PlusIcon />
           <span>{t("report.coverAdd")}</span>
         </button>
