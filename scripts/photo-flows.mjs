@@ -20,7 +20,7 @@
 //   - no cover is lost when two things end at the same moment (the photos are
 //     held back and let go together to force it): a cover painted while
 //     another photo gets ready or is removed, or a photo that gets ready
-//     while one is open or just as it closes;
+//     while one is open or just as it closes, or the report sent just then;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -755,6 +755,19 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await emptyForm();
     }
 
+    // The report is sent in the moment between Done and the photo's end. The
+    // form is sent as its own code does it.
+    await choose(page, [blue]);
+    await openTile(page, 0);
+    await tapPhoto(page, ...spot);
+    await page.evaluate(() => {
+      document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
+      document.querySelector(".modal .report-form").requestSubmit();
+    });
+    await waitNotice(page, /posted/i);
+    await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
+    const sent = await cardPixel(page, 0, ...spot);
+    check(label("A report sent just as a photo closes waits for its covers"), black(sent), `${sent}`);
     await page.context().close();
   }
 

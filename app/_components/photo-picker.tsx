@@ -46,8 +46,9 @@ type Props = {
   // Only this component changes the list, so it always hands over all of it.
   onChange: (photos: PreparedPhoto[]) => void;
   busy: boolean;
-  // Whether a photo is being made ready (chosen, or covered): the report
-  // waits for it before it's posted.
+  // Whether a photo is being made ready (chosen, or covered) or is open
+  // large, where covers may be drawn on it: the report waits for it before
+  // it's posted.
   onWorking?: (working: boolean) => void;
   // Something here needs the person's eyes first (a photo opened large, or
   // a message about a photo): a report waiting to be posted isn't posted.
@@ -114,10 +115,18 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     (tile ?? addButton.current)?.focus();
   }, [photos, viewer]);
 
+  // The photo on screen large, if any. Not when photos can no longer be added
+  // (the account changed meanwhile): nothing is shown then.
+  const openIndex = viewer && access.kind === "allowed" ? photos.findIndex((other) => other.original === viewer.original) : -1;
+  const open = openIndex >= 0 ? photos[openIndex] : null;
+  const isOpen = open !== null;
+
   const working = preparing || covering > 0;
+  // An open photo counts too. The browser tells of its closing a moment after
+  // the form can be used again, and only then are its covers handed over.
   useEffect(() => {
-    onWorking?.(working);
-  }, [working, onWorking]);
+    onWorking?.(working || isOpen);
+  }, [working, isOpen, onWorking]);
   useEffect(() => () => onWorking?.(false), [onWorking]);
 
   if (access.kind === "unknown") return null;
@@ -271,8 +280,6 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   const add = () => {
     if (!busy && !preparing) input.current?.click();
   };
-  const openIndex = viewer ? photos.findIndex((other) => other.original === viewer.original) : -1;
-  const open = openIndex >= 0 ? photos[openIndex] : null;
 
   // No photos yet: one full-width row, like "Add details (optional)". With
   // photos: a visible heading over a row of square tiles, each opening its
