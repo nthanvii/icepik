@@ -126,6 +126,7 @@ So, for every problem, in every stage:
 | 7.27 | "Clear this device" in the second or so in which alerts are being turned on | The exact place of home comes back on a phone that was cleared | fix: private | yes, in stage 2 |
 | 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
 | 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
+| 2.48 | A new version of the site goes live in the few seconds between a page's arrival and the download of its dialogs. Or one of those downloads fails, and a new version goes live while that page stays open | "Submit a report", Settings or Know Your Rights says "Something went wrong" at every press, until the page is loaded again. The map goes on | leave | open |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -237,6 +238,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
+| 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: open |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -950,6 +952,14 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: a hosted Supabase project answers with at most 1,000 rows by default (Settings, API, "Max rows"). Nothing in the repository says what this project uses. With more active sightings than that, the rest is missing from the map without any message, and which ones are missing is left to the database. Unproven: it needs over 1,000 sightings that are active at once.
 - Fix: check the setting. If it is 1,000, ask for the newest first (`.order("created_at", { ascending: false })`), so that at least the oldest are the ones left out, or read further pages.
 - Checks: none; `MOCK_COUNT` of `scripts/mock-supabase.mjs` can make many pins, but the stand-in has no such limit.
+
+### 2.48 A dialog whose file is gone after a new version went live can't open until the page is loaded again
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. A side effect of 2.27: before it, the dialogs came with the first download. Found on 24 December 2026.
+- How often: really rare. All three files are asked for right after the first pins, so a page that has been open for a few seconds has them, and later new versions don't matter to it (tried). It takes a new version in exactly those seconds, or a download that failed and then a new version while the page stays open. Whether the host still answers for the files of the version before can't be seen from the repository; if it does, it can't happen at all.
+- Where: `whenHere` in `app/_components/map-app.tsx`, and `lib/later.ts`.
+- Problem: the next press asks for the same file again, which the new version no longer has. Tried in a browser with Know Your Rights, with the file answering 404: four presses, four times the message, and after loading the page again it opens. The three dialogs share this code.
+- Fix, if wanted: when the second try fails too, offer to load the page again, as the screen without the map's code does ("Try again", 1.1). It needs a text, or the page loads again by itself, which would lose what is open.
+- Checks: none.
 
 ## Speed (area 2)
 
