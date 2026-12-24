@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { pressedSoonAfter } from "@/lib/double-press";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
@@ -121,6 +122,15 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const ending = useRef<"done" | "remove" | "previous" | "after">("done");
   const viewer = useRef<HTMLDialogElement>(null);
   const close = () => viewer.current?.close();
+  // The next photo opens with the same buttons in the same place, so the
+  // second press of a double press on "Next photo" would close it before it
+  // was seen. Right after it opened, the buttons that close it (not Previous
+  // and Next, between photos already seen) ignore a press.
+  const openedAt = useRef(-Infinity);
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
+  const tooSoon = (event: React.MouseEvent) => pressedSoonAfter(openedAt.current, event);
   const id = useId();
   const keysId = `${id}-keys`;
 
@@ -339,6 +349,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
       title={t("report.photoViewerTitle", { number: formatNumber(number), count: formatNumber(count) })}
       closeLabel={t("report.photoClose")}
       closeTitle={t("report.photoCloseTitle")}
+      ignorePress={tooSoon}
       onClose={() => (ending.current === "remove" ? onRemove() : onDone(coversRef.current, ending.current === "previous" ? -1 : ending.current === "after" ? 1 : 0))}
     >
       {/* Brighter while a tapped corner waits for the next tap. */}
@@ -463,7 +474,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
         <button
           type="button"
           className="secondary-button cover-quiet"
-          onClick={() => {
+          onClick={(event) => {
+            if (tooSoon(event)) return;
             ending.current = "remove";
             close();
           }}
@@ -474,7 +486,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
           ref={onward}
           type="button"
           className="primary-button"
-          onClick={() => {
+          onClick={(event) => {
+            if (tooSoon(event)) return;
             // After a step back, the photo that follows this one, even if it
             // was already shown; any not shown yet still come after it.
             ending.current = hasNext && hasAfter ? "after" : "done";

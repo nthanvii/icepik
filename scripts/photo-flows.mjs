@@ -44,7 +44,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,presses,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -71,7 +71,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, presses, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -477,6 +477,9 @@ const openTile = async (page, n) => {
   await page.locator(".modal .photo-tile").nth(n).click();
   await viewer(page).locator(".cover-stage img").waitFor();
 };
+// Just after a photo opened, a press on a button that closes it is taken for
+// the second half of a double press (photo-cover.tsx): wait, as a person does.
+const lookAt = (page) => page.waitForTimeout(550);
 const shows = (page, text) =>
   page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
 
@@ -629,6 +632,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     // The photo takes a while: a press sooner than half a second after Done
     // would be ignored.
     await hold(page);
+    await lookAt(page);
     await viewerButton(page, "Done").click();
     await held(page, 1);
     await page.waitForTimeout(600);
@@ -663,6 +667,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const emptyForm = async () => {
       while (await previews(page)) {
         await openTile(page, 0);
+        await lookAt(page);
         await viewerButton(page, "Remove this photo").click();
         await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
       }
@@ -681,6 +686,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("A photo that gets ready doesn't replace the open one, or its covers"),
       (await shows(page, "Photo 1 of 2")) && (await coverBoxes(page)).length === 1, await viewer(page).locator("h2").textContent().catch(() => "closed"));
     check(label("...and Done becomes Next photo"), (await viewerButton(page, "Next photo").count()) === 1);
+    await lookAt(page);
     await viewer(page).locator(".cover-actions .primary-button").click();
     check(label("...which shows the new photo large"), await shows(page, "Photo 2 of 2"));
     if (await viewer(page).count()) await closeViewer(page);
@@ -697,6 +703,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await held(page, 1);
       await openTile(page, 0);
       await tapPhoto(page, ...spot);
+      await lookAt(page);
       await page.evaluate((when) => {
         const done = () => document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button")?.click();
         if (when === "before") {
@@ -727,6 +734,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await held(page, 1);
       await openTile(page, 0);
       await tapPhoto(page, ...spot);
+      await lookAt(page);
       await viewerButton(page, "Done").click();
       await held(page, 2);
       await page.evaluate((order) => window.__photos.release(order), order);
@@ -752,9 +760,11 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await viewer(page).locator(".cover-stage img").waitFor();
         await tapPhoto(page, ...spot);
         await hold(page);
+        await lookAt(page);
         await viewerButton(page, "Next photo").click();
         await shows(page, "Photo 2 of 2");
         await held(page, 1);
+        await lookAt(page);
         await page.evaluate(([name, ms]) => {
           const tile = () => document.querySelector(".modal .photo-tile img")?.src;
           const before = tile();
@@ -854,6 +864,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await choose(page, [blue]);
     await openTile(page, 0);
     await tapPhoto(page, ...spot);
+    await lookAt(page);
     await page.evaluate(() => {
       document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
       document.querySelector(".modal .report-form").requestSubmit();
@@ -908,6 +919,69 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.context().close();
   }
 
+  if (wants("twice")) {
+    const first = await newPage(path);
+    const account = await saveAccount(first);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await first.context().close();
+    const set = await testPhotos();
+
+    // A double press on the other buttons that close a photo: the next photo
+    // stays open until it's seen.
+    await Promise.all(["1280x800", "390x844"].map(async (size) => {
+      const page = await newPage(path, { size });
+      await login(page, account);
+      const two = [file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)];
+      const formOpen = async () => (await page.locator(".modal .report-form").count()) === 1;
+      const fresh = async (files) => {
+        if (!(await formOpen())) await openReportForm(page);
+        while (await previews(page)) {
+          await openTile(page, 0);
+          await lookAt(page);
+          await viewerButton(page, "Remove this photo").click();
+          await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+        }
+        await choose(page, files, { keep: true });
+        await settle(page);
+        await lookAt(page);
+      };
+      const twice = async (css) => {
+        const box = await viewer(page).locator(css).first().boundingBox();
+        const [x, y] = [box.x + box.width * 0.4, box.y + box.height / 2];
+        const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        await press();
+        await page.waitForTimeout(120);
+        await press();
+        await page.waitForTimeout(700);
+      };
+      for (const [what, css, heading] of [
+        ["Next photo", ".cover-actions .primary-button", "Photo 2 of 2"],
+        ["Remove this photo", ".cover-actions .cover-quiet", "Photo 1 of 1"],
+        ["Close", ".photo-viewer-head .icon-button", "Photo 2 of 2"],
+      ]) {
+        await fresh(two);
+        await twice(css);
+        const now = await viewer(page).locator("h2").textContent({ timeout: 500 }).catch(() => "closed");
+        check(label(`A double press on ${what} leaves the next photo open (${size})`), now === heading, now);
+        while (await viewer(page).count()) {
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+        }
+      }
+      if (size === "1280x800") {
+        await fresh(two);
+        await viewerButton(page, "Next photo").focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(120);
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(700);
+        check(label("Enter pressed twice on Next photo leaves the next photo open"), (await viewer(page).count()) === 1);
+        if (await viewer(page).count()) await closeViewer(page);
+      }
+      await page.context().close();
+    }));
+  }
+
   if (wants("presses")) {
     const first = await newPage(path);
     const account = await saveAccount(first);
@@ -937,6 +1011,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         }, true);
       });
       const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await lookAt(page);
       await press();
       await page.waitForTimeout(120);
       await press();
@@ -969,6 +1044,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.mouse.down();
         await page.mouse.move(photo.x + photo.width * 0.6, photo.y + photo.height * 0.6, { steps: 4 });
         await settle(page);
+        await lookAt(page);
         await page.evaluate(([x, y, ms]) => {
           const corner = document.querySelector('.cover-handle[data-corner="se"]');
           const width = () => document.querySelector("dialog.photo-viewer .photo-cover")?.style.width;
@@ -1054,6 +1130,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("The photo's heading says which it is"), (await viewer(page).locator("h2").textContent()) === "Photo 1 of 1");
     check(label("The photo says to tap faces and license plates"), /faces and license plates/.test(await viewer(page).locator(".cover-help").textContent()));
     await shot(page, `${demo ? "demo-" : ""}report-photo-viewer`);
+    await lookAt(page);
     await viewerButton(page, "Done").click();
     await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
     const onTile = await page.waitForFunction(() => document.activeElement?.matches(".photo-tile"), null, { timeout: 2000 }).then(() => true, () => false);
@@ -1218,6 +1295,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
 
     // Remove this photo, then add it back.
     await page.locator(".modal .photo-tile").nth(1).click();
+    await lookAt(page);
     await viewerButton(page, "Remove this photo").click();
     await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
     check(label("Remove this photo takes it out"), (await previews(page)) === 2);
@@ -1234,6 +1312,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await tapPhoto(page, 0.85, 0.15);
     await canHold(page);
     await hold(page);
+    await lookAt(page);
     await viewerButton(page, "Done").click();
     await held(page, 1);
     const before = new Set((await mock(path, "photos")).map((p) => p.name));
