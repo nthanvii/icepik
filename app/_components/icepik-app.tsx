@@ -65,11 +65,22 @@ function useStartMarks(decided: boolean) {
 }
 
 // The map's code couldn't be downloaded: a lost connection, or a newer version
-// of the site that no longer has this page's files. Loading the page again
-// helps with both, and loses nothing: the agreement is stored already.
+// of the site that no longer has this page's files. "Try again" asks for the
+// code again. If that fails too although the site answers, the page is loaded
+// again, for the newer version; without a connection that would end on the
+// browser's own error page. It loses nothing: the agreement is stored already.
 function MapFailed() {
   const { t } = useT();
   const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await mapCode.load();
+    } catch {
+      if (await siteAnswers()) window.location.reload();
+      else setRetrying(false);
+    }
+  };
   return (
     <main className="splash map-failed">
       <div className="list-empty" role="alert">
@@ -80,13 +91,21 @@ function MapFailed() {
           className="link-button"
           aria-disabled={retrying || undefined}
           onClick={() => {
-            setRetrying(true);
-            window.location.reload();
+            if (!retrying) void retry();
           }}
         >
           {retrying ? t("map.list.retrying") : t("map.list.retry")}
         </button>
       </div>
     </main>
+  );
+}
+
+// Whether ICEPik's own site can be reached, asked without downloading anything
+// (navigator.onLine only knows whether there is a network at all).
+function siteAnswers() {
+  return fetch("/icons/badge-96.png", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
   );
 }

@@ -33,7 +33,8 @@
 //     and until "I agree" no other service is contacted, nothing is sent and
 //     location isn't asked for;
 //   - a returning person's map: if its code can't be downloaded the screen
-//     says so and "Try again" works, a pin check asks again for the outline of
+//     says so and "Try again" works, also after a while without a connection
+//     and when a newer version of the site is out, a pin check asks again for the outline of
 //     the covered places, the first position moves the map however late
 //     Leaflet arrives, the sightings are asked for before the map's code
 //     is here, the map behind the pins starts after them, and a dialog opens only
@@ -1150,6 +1151,31 @@ if (wants("loading")) {
     await again.click({ timeout: 1000 }).catch(() => {});
     const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(`${size}: "Try again" brings the map and its pins`, back);
+    await context.close();
+  }
+  for (const gone of ["the connection", "this version"]) {
+    // The connection is gone, or the files of this version are and only a new
+    // page has others.
+    const context = await returning();
+    let pages = 0;
+    let broken = true;
+    context.on("request", (request) => request.isNavigationRequest() && pages++);
+    await holdFile(context, LEAFLET, () => broken && (gone === "the connection" || pages === 1) && "fail");
+    const page = await openPage(context);
+    const again = page.getByRole("button", { name: "Try again" });
+    await again.waitFor({ timeout: 10000 });
+    if (gone === "the connection") {
+      await context.setOffline(true);
+      await again.click();
+      await page.waitForTimeout(1500);
+      const there = await again.isVisible().catch(() => false);
+      check("Without a connection, \"Try again\" keeps ICEPik's own message", there && page.url().startsWith(url) && (await activeIs(page, ".map-failed button")), page.url().split(":")[0]);
+      await context.setOffline(false);
+      broken = false;
+    }
+    if (await again.isVisible().catch(() => false)) await again.click();
+    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    check(gone === "the connection" ? "...and once it is back, the same button brings the map" : "If this version's files are gone, \"Try again\" loads the page again", back && pages === (gone === "the connection" ? 1 : 2), `${pages} pages`);
     await context.close();
   }
 
