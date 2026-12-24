@@ -214,6 +214,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
+| 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | asked at checkpoint 2 |  |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -701,6 +702,13 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem: the cookie holds the account's access and refresh token. Without `Secure`, a browser also sends it with a plain `http://` request to the same host. Somebody on the same Wi-Fi who gets the phone to make one such request could read it, act as that account and see which reports and votes are its own. Browsers prevent this once the host has told them to use only https (HSTS). Vercel normally sends that header, but nothing in the repository sets or mentions it, so it can't be confirmed from here. HttpOnly can't be used, because the browser's own client reads the cookie.
 - Fix: add `secure: true` to `cookieOptions` in the three places, only on https, so that the checks against `http://127.0.0.1` keep signing in. The name and the content of the cookie stay, so nobody is signed out; existing cookies get the mark when they are next written. First check the live site's answer for `Strict-Transport-Security`: if it is there with a long time, this is a second lock and not urgent.
 - Checks: none. All flow scripts sign in through this cookie; add a look at the attribute to recovery-flows.mjs, which needs an https stand-in or a small Node check of the options.
+
+### 1.27 Accounts: renewing a session
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, soon. Found while checking 1.10, 24 December 2026. It was there before this work.
+- How often: not seen in normal use with few people, but not practically impossible either.
+- Where: `lib/supabase/`.
+- Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
+- Checks: none yet.
 
 ## Looked at and left alone (area 1)
 
