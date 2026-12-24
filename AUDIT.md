@@ -1615,3 +1615,34 @@ Not opened: .env files and the files the brief says never to open whole. Nothing
 In full: app/_components/setup-screen.tsx 937, app/_components/rights-resources.tsx 459, app/_components/icons.tsx 383, app/_components/split-view.tsx 120, app/_components/morph.tsx 117, app/_components/theme-choice.tsx 63, app/_components/units-choice.tsx 42, lib/units.ts 59, lib/icon-tap.ts 41. Together 2,221 lines. Nothing of the area is left unread. The second reader, the one who read it fresh, and I read all nine in full again (I left out part of the list of resources in `rights-resources.tsx`).
 
 Also in full, for context: HANDOFF.md, app/morph.css, app/_components/settings-tabs.tsx, app/_components/lava-lamp.tsx, lib/use-my-position.ts, lib/use-back-layers.ts, lib/focus.ts, lib/layout.ts. In parts, by searching: map-app.tsx, settings-dialog.tsx, alerts-settings.tsx, report-form.tsx, profile-menu.tsx, account-starter.tsx, account-recovery.tsx, sightings-map.tsx, lib/device-storage.ts, lib/geo.ts, lib/alerts/client.ts, lib/i18n/, globals.css, messages/en.json (by script), scripts/setup-flows.mjs, scripts/lib/app-states.mjs, README.md, PLAN.md, docs/TO-DO.md, docs/accessibility-checklist.md, and the notes of areas 1, 2 and 5.
+
+# Area 10: Outside one area
+
+### 10.1 Next.js 16.2.4 has known security holes that later 16.x versions fix
+- Group: B (a dependency changes). Stage: 1, as a change of its own. Risk: medium. Effort: small. Recommend: yes, first after 4.1 to 4.3.
+- Where: `package.json` (`next` 16.2.4), `package-lock.json`.
+- Problem: `npm audit` on 24 December 2026 names this version in 39 published reports, 5 of them critical. Most are about parts ICEPik doesn't use. The ones about parts it does use: Server Actions (GHSA-p3m5-59mp-jv5r, which can make the server hang, "no workaround besides upgrading"; GHSA-955p-x3mx-jcvp), pages with a nonce in their security header (GHSA-ffhc-5mcf-pf4q; `proxy.ts` already overwrites the header this needs, so it is mostly covered), and the image address `/_next/image`, which is on unless it is switched off (GHSA-2464-fhr4-w9xw, GHSA-2xp9-vwfh-vxw4). ICEPik doesn't use that address, and on Vercel it is Vercel's own service.
+- Fix: update `next` to the newest 16.x (16.5.3 on that day), which fixes all 39 and is not a new major version. Keep `eslint-config-next` at 16.2.4 for now: 16.5.3 brings a stricter rule that reports 5 places (`map-app.tsx` 497, 1162, 1305, 1358; `lib/use-my-position.ts` 143). Fix those with the split in stage 2, then update it too.
+- Gain: tried in a scratch copy without changing any code: 306 KB of JavaScript for the terms screen instead of 316 KB.
+- Checks: in that copy the build, `tsc`, `setup-flows` (three parts), `recovery-flows` (47), `photo-flows` (92), `alerts-flows` (131) and the layout at 390x844 and 1280x800 all pass with no difference. The other sizes and the accessibility script still have to be run with it.
+
+### 10.2 The profile menu's shadow makes the map's credits hard to read on a small phone
+- Group: C. Stage: 3 (style). Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: the shadow of `#profile-menu` and `.leaflet-control-attribution` (`app/globals.css`), 360x667 in light mode, with a saved account.
+- Problem: seen in a browser. The menu of a saved account ends at 606 px and its shadow (`0 20px 48px`) reaches the credits at 648 px. The links there then have a contrast of 4.01 to 1 instead of 4.5. This is the only failure of `a11y-audit.mjs` in English that comes back every time (3 of 3 runs).
+- Fix: a shorter shadow for the menu on phones, or a darker colour from the existing tokens for the links. Either changes the look a little, so the owner chooses.
+- Checks: `a11y-audit.mjs --sizes 360x667 --schemes light --states profile-emoji`.
+
+### 10.3 Accessibility failures of the script that are no problem for people
+- Group: A (only `scripts/a11y-audit.mjs`). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: `scripts/a11y-audit.mjs`, `scripts/lib/seen-behind.mjs`.
+- Problem: looked at in pictures. (1) At 320x200 the edge of the search field is measured against a report row's red edge that is just scrolling under it: 2.52 to 1. (2) In `en-XA`, at 360x667 and 320x568, the status badge on a card is measured where the card fades out at its scrolling edge: 1.3 to 1. Scrolled into view it is not faded. Neither can be fixed in the app, and they hide real failures.
+- Fix: leave out text inside a scroll edge's fade, and scroll it into view before measuring. For (1), measure the field with the list at its top.
+- Checks: the script itself; it must still fail for a badge with a really low contrast.
+
+### 10.4 Places where longer words don't fit
+- Group: C. Stage: 3, after the translations. Risk: low. Effort: small. Recommend: yes, if Spanish or Indonesian shows it too.
+- Where: `.area-stats` (`app/globals.css` 916), `.rail-item`, `.row-meta time`.
+- Problem: only seen in the made-up language `en-XA`, whose texts are longer than English. (1) At 1280x800, with the wider text spacing that some readers set, the card with the numbers of verified, unverified and disputed reports cuts off its lowest line. (2) At 1024x768 the word under Reports in the side bar is a few pixels wider than the bar and touches what is beside it. (3) At 1280x800 the time in a report row reads at 3.11 to 1 while the profile menu's shadow lies over it, the same cause as 10.2. (4) At 844x390 the white badge on red reads at 4.48 to 1, 0.02 short.
+- Fix: let the card with the numbers grow with its text, and let the words in the side bar wrap. Look at the real translations first.
+- Checks: `a11y-audit.mjs --lang en-XA` at these sizes; 28 of the 31 failures at 1280x800 in light mode are (1).
