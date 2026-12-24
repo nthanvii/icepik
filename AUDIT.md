@@ -191,7 +191,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes | approved | done in stage 1 |
 | 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
-| 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
+| 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
@@ -199,7 +199,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved |  |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
-| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved |  |
+| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | after stage 2 |  |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | after stage 2 |  |
@@ -513,6 +513,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: keep the `en.json` import out of what the consent screen imports. app/page.tsx and app/demo/page.tsx (server) pick the terms' texts out of the language's file and hand them to the shell; the map's bundle brings the full English file and registers it. Every fallback to `EN` has to move with it: core.ts:13, :28, :67 and :77, react.tsx:57 and :97. The type `MessageKey` stays as it is (`import type`). messages/ and languages.ts do not change.
 - Gain: about 17 KB, 0.08 s. It is needed: after 1.1 and 1.5 to 1.7, the estimate for the terms screen is 5 to 10 KB page, 32.5 font, 28.6 CSS, about 165 JavaScript, 27 logo and 3 to 5 icon, so 261 to 268 KB against the target of 275.
 - Checks: `npm run i18n:check` for the texts themselves; a11y-audit.mjs and capture-layout.mjs state `consent`.
+- Done in stage 1: the page brings the terms' texts (`pageLanguage()` in `lib/i18n/server.ts`), with the few for when the map's code can't be downloaded. The full English file is a download of its own (`lib/i18n/english.ts`), asked for with the map screen's code. If it can't be downloaded, the screen says that the map couldn't load, with "Try again", instead of an app without words. Measured (three runs, the final numbers come at the end of the stage): 254.8 KB instead of 271.6 until the terms show, and 2.4 s instead of 2.7. New checks in `setup-flows.mjs` (`terms`).
 
 ### 1.5 The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
@@ -587,6 +588,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: with 1.3 and 1.4, the server puts the terms' texts of the guessed language into the page, so the terms wait for no second file. For the map screen: start loading the language's file at the same moment as the map's code (1.1, 1.2), not in an effect. In stage 3, once `npm run i18n:check` guarantees complete files: load English like the other languages, so each phone downloads one language.
 - Gain: the 0.25 s and 22 KB in the brief on the terms; 21 KB more for the map in stage 3.
 - Checks: measure-speed.mjs with a stand-in language.
+- Done in stage 1: the terms' texts come with the page in the language the server picked, so they wait for no second file. For the map screen, the file of the phone's language is asked for together with the screen's code (`loadLanguage()` in `lib/i18n/react.tsx`, called by `map-code.tsx`), no longer in an effect. The third part, English like the other languages, stays for stage 3. ICEPik shows only English today, so nothing can be measured yet; checked with the fake language (`language`).
 
 ### 1.13 A language file that fails to load leaves English for the whole visit
 - Group: C. Stage: 3 (nothing to load until the languages are there, and the fix touches languages.ts). Risk: low. Effort: small to medium. Recommend: yes.

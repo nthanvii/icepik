@@ -1,11 +1,13 @@
 // The map screen's code (map-app.tsx and what it imports, Leaflet among it):
-// a download of its own, so that the terms don't wait for it. icepik-app.tsx
-// shows the screen once it has arrived.
+// a download of its own, so that the terms don't wait for it, together with
+// all the texts of this phone's language. icepik-app.tsx shows the screen once
+// both have arrived.
+import { loadLanguage } from "@/lib/i18n/react";
 import { idle } from "@/lib/idle";
 import { later } from "@/lib/later";
 
 export const mapCode = later(async () => {
-  const { MapApp, loadMapFilesAhead } = await import("./map-app");
+  const [{ MapApp, loadMapFilesAhead }] = await Promise.all([import("./map-app"), loadLanguage()]);
   return { screen: <MapApp />, loadMapFilesAhead };
 });
 

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { onDemoPage, readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
-import { useLanguageSetup, useT } from "@/lib/i18n/react";
+import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
+import type { PageLanguage } from "@/lib/i18n/server";
 import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
@@ -19,8 +20,9 @@ if (typeof window !== "undefined" && readAcceptedPolicyVersion() === POLICY_VERS
   askForSightings(onDemoPage());
 }
 
-// demo: the demo at /demo (see demo-context.tsx).
-export function IcepikApp({ demo = false }: { demo?: boolean }) {
+// demo: the demo at /demo (see demo-context.tsx). language: what the server
+// picked, with the terms' texts.
+export function IcepikApp({ demo = false, language }: { demo?: boolean; language: PageLanguage }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   const map = useLater(mapCode);
@@ -28,9 +30,8 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     if (agreed) mapCode.load().catch(() => setMapFailed(true));
   }, [agreed]);
-  // The language: chosen on the phone, its texts loaded while the splash
-  // shows (at once for English).
-  const languageReady = useLanguageSetup();
+  // The language: the phone's choice, when it isn't what the server picked.
+  const { language: pageLanguage, ready: languageReady } = useLanguageSetup(language);
   // A quick tap still fills a button's icon completely (morph.css).
   useIconTaps();
   // Light or dark: set before the page showed; kept right from here on.
@@ -43,7 +44,11 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
     else if (map) screen = map.screen;
     else if (mapFailed) screen = <MapFailed />;
   }
-  return <DemoContext value={demo}>{screen}</DemoContext>;
+  return (
+    <PageLanguageContext value={pageLanguage}>
+      <DemoContext value={demo}>{screen}</DemoContext>
+    </PageLanguageContext>
+  );
 }
 
 // The map's code couldn't be downloaded: a lost connection, or a newer version

@@ -108,6 +108,10 @@ export function useAcceptedPolicyVersion() {
   return useStored(POLICY_KEY);
 }
 
+export function readStoredLanguage() {
+  return read(LANGUAGE_KEY);
+}
+
 export function useStoredLanguage() {
   return useStored(LANGUAGE_KEY);
 }

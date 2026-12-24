@@ -214,7 +214,7 @@ async function openPage(context, path = "/") {
   return page;
 }
 
-async function agree(page) {
+async function pressAgree(page) {
   await page.waitForSelector(".consent-text", { timeout: 120000 });
   await page.waitForFunction(
     () => {
@@ -226,6 +226,10 @@ async function agree(page) {
     { polling: 250, timeout: 60000 },
   );
   await page.click(".consent-agree");
+}
+
+async function agree(page) {
+  await pressAgree(page);
   await waitForMap(page);
 }
 
@@ -313,6 +317,9 @@ async function mapPoint(page) {
 // --- The flows -------------------------------------------------------------
 
 // Only ICEPik's own site, and only reading from it, until "I agree".
+// The file with all the app's texts, among ICEPik's own (holdFile).
+const ALL_TEXTS = /"alerts\.privateTitle"\s*:\s*"/;
+
 if (wants("terms")) {
   const context = await newContext({ position: PHILADELPHIA });
   const asked = [];
@@ -333,6 +340,29 @@ if (wants("terms")) {
   await agree(page);
   check("After it, the sightings are asked for", asked.some((r) => r.url.pathname === "/rest/v1/sightings"));
   await context.close();
+
+  // All the app's texts are a file of their own: the page brings the terms'.
+  let broken = true;
+  const alone = await newContext({ position: PHILADELPHIA });
+  await holdFile(alone, ALL_TEXTS, () => (broken ? "fail" : null));
+  const terms = await openPage(alone);
+  const shown = await terms.waitForSelector(".consent-text", { timeout: 8000 }).then(() => true, () => false);
+  check("The terms show without the file with all the app's texts", shown);
+  if (shown) {
+    const english = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
+    const plain = (text) => text.replace(/<\/?\w+>/g, "").replace(/\s+/g, " ").trim();
+    const page = plain(await terms.locator(".consent").innerText());
+    const wanted = Object.keys(english).filter((key) => /^(policy\.|consent\.(titleFirst|intro|agree)$)/.test(key));
+    const missing = wanted.filter((key) => !page.includes(plain(english[key])));
+    check("...with every word of them", wanted.length > 25 && !missing.length, missing.join(", "));
+    await pressAgree(terms);
+    const failed = await terms.waitForSelector(".map-failed button", { timeout: 15000 }).then(() => true, () => false);
+    check("...and without it, the map's screen says it couldn't load", failed && !/[a-z]+\.[a-z]+[A-Z.]/.test(await terms.locator(".map-failed").innerText()));
+    broken = false;
+    if (failed) await terms.click(".map-failed button");
+    check('...until "Try again"', await terms.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
+  }
+  await alone.close();
 }
 
 if (wants("first")) {
@@ -1177,7 +1207,7 @@ if (wants("language")) {
       words: /^\[/.test(document.querySelector(".modal h2")?.textContent ?? ""),
     }));
     check("A change of language keeps the map, the open dialog and what was typed", kept.map && kept.dialog && kept.search, JSON.stringify(kept));
-    check("...and changes the words", kept.words, JSON.stringify(kept));
+    check("...and changes the words, the dialog's and the map's", kept.words && (await page.locator(".report-button").innerText()).startsWith("["), JSON.stringify(kept));
   }
   await context.close();
 }
