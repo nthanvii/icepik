@@ -93,7 +93,7 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | 6. The setup and small parts | yes | yes |
 | 7. Alerts | yes | yes |
 | 8. Styles | | |
-| 9. The database | | |
+| 9. The database | yes | yes |
 
 Areas 4 and 6 were checked in a second session. There, nearly every bug was also tried in Chromium against the stand-in database, by other agents and in part by me. A further agent read each area fresh before seeing the findings, and one more tried to refute what was new. "Seen in a browser" marks what was seen. What could not be tried is said in the item. Where a trial slowed the processor (4 or 6 times, as Chrome's tools do), it says so. Safari, Firefox, real phones and screen readers were not available.
 
@@ -2184,6 +2184,163 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 In full, by both readers: app/_components/alerts-settings.tsx 579, lib/alerts/client.ts 665, lib/alerts/idb.ts 152, lib/alerts/strings.ts 96, lib/alerts/upkeep.ts 149, public/sw.js 397, app/actions/push.ts 181, app/api/push/renew/route.ts 74, lib/push-cells.ts 44, supabase/functions/push-sightings/index.ts 563, supabase/functions/push-sightings/webpush.ts 227, supabase/functions/push-sightings/deno.json 3. Together 3,130 lines. Nothing of the area is left unread.
 
 Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, lib/geo.ts, lib/units.ts, lib/device-storage.ts, lib/use-my-position.ts, lib/same-origin.ts, lib/turnstile.ts, lib/supabase/admin.ts, lib/run-action.ts, next.config.ts. The second reader read HANDOFF.md, lib/geo.ts, lib/device-storage.ts, lib/use-my-position.ts and lib/same-origin.ts again. In parts, by searching: map-app.tsx, settings-dialog.tsx, setup-screen.tsx, globals.css, messages/en.json (by script), database/icepik_schema.sql (838-1106), docs/database-handoff.md, docs/accessibility-checklist.md, PLAN.md, README.md, scripts/alerts-flows.mjs, scripts/setup-flows.mjs, scripts/i18n/check.mjs, scripts/lib/app-states.mjs, AUDIT.md (areas 1 to 6), node_modules/next's action queue.
+
+# Area 9: The database
+
+## How this area was checked (area 9)
+Read against the app's code of commit 0b2af95. A second reader opened every place named here and followed each point step by step. Neither reader ran SQL. I then ran the project's own files on a throwaway Postgres 16 on this machine, with stand-ins for Supabase's schemas and made-up accounts, and tried 9.1, 9.2, 9.3, 9.5, 9.7 and 9.12: all six happen. Points that need a look at the real project are marked "Unproven". The real and the demo project were not touched.
+
+Every fix in `database/` changes something under Must stay, so it is group B and needs the owner, who also has to run it. The most serious points: 9.1 (the policy's promise about disputed photos), 9.12, 9.4 (photos may not load at all on the real project), 9.2 (the demo project can't be set up), 9.3 and 9.6. The details of 9.6 and 9.12 were given to the owner and are not in this file, because it is public.
+
+`schema` = `database/icepik_schema.sql`, `handoff` = `docs/database-handoff.md`.
+
+## Privacy, security and bugs (area 9)
+
+### 9.1 Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour
+- Group: B (database, or the policy text). Stage: 3. Risk: low. Effort: small. Recommend: yes. It is a promise in the terms people agree to.
+- Seen in Postgres 16: two disputes, then the clean-up. The report is Disputed, the photo's row is still there, and no file is named for deletion.
+- Where: schema:799-805 (in `purge_expired_links`) and :1319-1329 (`photos_to_delete`); the same functions in `database/migrations/20261217_sighting_photos.sql`. The promise: `messages/en.json:781` (`policy.privacy.photos`), `README.md:29`, handoff:1013.
+- Problem: the policy says "When the report leaves the map, is disputed or is deleted, or you delete your account, its photos can no longer be viewed in ICEPik, and they are deleted from our storage within an hour." Hiding works: the row policy has `s.verification_status <> 'disputed'` (schema:1150). Deleting does not look at the status. The cleanup removes rows only when `s.expires_at <= now()` or an upload never finished, and `photos_to_delete` keeps every file of a finished photo while `s.expires_at > now()`.
+- Steps: post a report with a photo and let two other accounts dispute it. Nobody can see the photo, but its file stays in the bucket for the rest of the report's life: up to about 4 hours, longer if someone confirmed it. A photo of the wrong person is the case the hiding was meant for (`PLAN.md:439`, which asked only about hiding).
+- Fix: the owner chooses one.
+  - (a) In a new migration and in the schema, let `purge_expired_links` also delete the photo rows of sightings that are Disputed at that moment. The files then go in the same run, and `photo_count` becomes 0. This keeps the promise and touches no text. The price: today the photos come back when the report is confirmed again; with (a) they are gone for good after the next full hour, so two throwaway accounts could remove the photos of a true report.
+  - (b) Keep the behavior and correct the policy, with a new `POLICY_VERSION`, the README and the handoff doc.
+- Checks: `scripts/photo-flows.mjs:902` covers the cleanup of expired pins through `/__mock/purge`, not of a Disputed one. The stand-in has the same rule (`scripts/mock-supabase.mjs`: `toDelete()` at :764 and the `/__mock/purge` handler at :815), so both places must change with (a).
+
+### 9.2 The demo's SQL file can no longer run: it drops a column that the photo policy needs
+- Group: B (a file in `database/`), a bug. Stage: 3, but fix it before anyone sets up or renews the demo project for the pitch. Risk: low. Effort: small. Recommend: yes.
+- Seen in Postgres 16: the file stops at line 58 with "cannot drop column verification_status of table sightings because other objects depend on it".
+- Where: `database/icepik_demo_changes.sql:58` (`alter table public.sightings drop column verification_status;`); the policy at schema:1143-1150 and in `database/migrations/20261217_sighting_photos.sql`. Instructions that lead there: the demo file's header (steps 1 and 2, "It is safe to run again"), `README.md:74`, handoff:40 and :1038. `PLAN.md:23-24` says "the demo file needs no change", which is no longer true.
+- Problem: since the photos, the policy "Anyone can read the photos of active sightings" reads `s.verification_status`. Postgres refuses to drop a column that a policy depends on, also a policy of another table, unless `cascade` is given ("cannot drop column ... because other objects depend on it").
+- Steps: new project, run `icepik_schema.sql`, uncomment the demo line, run the demo file: it stops at line 58, and as the SQL Editor sends the file as one piece, nothing of it stays. A new demo project then has the real map's rules (1 km, two confirmations) and no samples. On the existing demo project the documented photo steps (the migration, then this file "again") fail the same way; its older demo rules and its nightly reset stay. The photo steps haven't been done on the demo project yet (handoff:1011). `PLAN.md:102` lists the schema and the migration as tested, not this file.
+- Fix: in the demo file, before line 58, `drop policy "Anyone can read the photos of active sightings" on public.sighting_photos`, and create the same policy again once the column is back. Not `cascade`, which would silently leave the photos without a read policy.
+- Checks: none runs the SQL files. A run of the schema, the demo file and the demo file again on a local Postgres would show it.
+
+### 9.3 Running the recovery-keys migration again undoes a part of the photo migration
+- Group: B (files in `database/`), a bug. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Seen in Postgres 16: before running the November file again, `delete_my_account()` deletes the photos. After it, it does not.
+- Where: `database/migrations/20261116_recovery_keys.sql:316-334` (`create or replace function public.delete_my_account()`, without photos) and its header ("is safe to run more than once", "then fix it and run this file again"); schema:270-273 ("run the migration again to put it back"); handoff:1095. The newer version of the function: schema:570-576 and `20261217_sighting_photos.sql`.
+- Problem: if the username trigger ever blocks sign-ins, the documented way back is to drop it, fix it and run this file again. On a project that has photos, that puts the old `delete_my_account()` back, which has no `delete from public.sighting_photos`. Nothing reports it. From then on, deleting an account leaves the photos of its active reports on the map, visible to everyone, until the reports expire. The policy says "their photos are deleted" (`policy.privacy.deleteAccount`), and the photos item says the same.
+- Fix: say in the three places "then run 20261217_sighting_photos.sql again", which restores it. Or give the trigger's repair its own few lines of SQL in the handoff doc, so that nobody needs to run a whole migration again.
+- Checks: none.
+
+### 9.4 The files never grant the browser roles the right to read the tables, and the photos table may be missing it
+- Group: B (database). Stage: 3, but the owner should run the query below now, because it is quick and only reads. Risk: low. Effort: small. Recommend: yes.
+- Where: schema:106-180 (profiles, sightings, sighting_reporters, sighting_votes), :1130-1150 (sighting_photos), :1389-1426 (policies); `database/migrations/20261217_sighting_photos.sql`.
+- Problem: a policy "for select to anon, authenticated" only works when the role also has the `select` right on the table. The files have many `revoke` lines but no `grant select` or `grant insert` on any table. They count on the project giving these rights to new tables by itself, which Supabase has done for years.
+  - Unproven: as far as both readers remember, Supabase announced that in 2026 it stops doing so, for new projects first and in the autumn also for new tables in existing projects. Neither could look it up. Where the default is missing, a freshly made project (the demo, a scratch project) answers every read with code 42501 and the map stays empty.
+  - The table to worry about on the real project is the one made last: `sighting_photos` (17 December 2026). `sighting_photo()` is `security invoker`, so without the right on that table it fails for every viewer, and each photo shows as one that couldn't be loaded, while adding one works, because those functions run with the owner's rights. The handoff doc says the photo flows "haven't run on Supabase yet" (handoff:1086).
+- Fix: first ask the database (owner, SQL Editor, reads only): `select t, has_table_privilege('anon', t, 'select'), has_table_privilege('authenticated', t, 'select') from unnest(array['public.sightings','public.sighting_photos','public.profiles','public.sighting_reporters','public.sighting_votes']) t;`. For the first two tables both answers must be true, for the other three the second one. Then write the rights into the schema and a migration: `select` on sightings and sighting_photos to anon and authenticated, `insert` on sightings to authenticated, `select` on the three private tables to authenticated. Where the default exists, this changes nothing.
+- Checks: none. `scripts/supabase-live-checks.mjs` reads neither sightings nor photos, so it would not notice.
+
+### 9.5 The rule that removes a house number also removes the number of a numbered street
+- Group: B (database). Stage: 3. Risk: medium (a rule that is too narrow lets a house number through). Effort: small. Recommend: yes, with the next migration.
+- Seen in Postgres 16: the rule turns "200 South" into "South".
+- Where: schema:329-330 (`prepare_new_sighting`), the same line in `20261217_sighting_photos.sql`. The label comes from `app/api/reverse/route.ts:89-101` and `app/_components/report-form.tsx:208-219`, or is typed.
+- Problem: `'^\s*\d+(-\d+)?[a-z]?\s+(?!block\y)'` drops every leading number that is followed by a space, unless the word "block" comes next. ICEPik covers the whole country, and some streets begin with a number that is their name. Both readers ran the same pattern in Node: "200 South" becomes "South", "300 East & 400 South" becomes "East & 400 South", "8 Mile Road" becomes "Mile Road". "5th St & Market St" stays, as intended.
+  - Steps: post in Salt Lake City with the suggested "200 South". The form shows "200 South", and the finished sighting says "South" on everybody's map. The reporter sees it only on the card that opens after posting, and can't change it.
+  - Second, the label is written in the reporter's language since `place.blockOf` is a message. A translation that starts with the number and doesn't go on with the word "block" would lose its number too ("1200 de N Broad St" becomes "de N Broad St"). This matters only if the suggestion ever contains a block, see 3.12.
+- Fix: keep the number when what follows is only a direction and then the end or "&", and before "Mile", for example `(?!block\y|(north|south|east|west|[nsew])\s*(&|$)|mile\y)`. Tried in Node: the three examples stay whole, "1234 N Broad St" and "1234 South Broad St" still lose their number; a typed "1234 South" would keep it. For the translations, which are the translators' files: a note at `place.blockOf` in `messages/en.notes.json` that a label starting with `{block}` must go on with "block", or else put the street first.
+- Checks: none; `scripts/mock-supabase.mjs:667` stores the label as it came, so no script can see it.
+
+### 9.6 Privacy when an account is deleted
+- Group: B (database). Stage: 3. Risk: medium. Effort: medium. Recommend: the owner decides.
+- Where: `database/icepik_schema.sql`.
+- Problem and fix: given to the owner directly on 24 December 2026, because this file is public. The details follow here once it is fixed.
+- Checks: none.
+
+### 9.7 Two votes on one sighting at the same moment can make one of them fail
+- Group: B (database), a bug. Stage: 3. Risk: low. Effort: small (two words). Recommend: yes, with the next migration.
+- Seen in Postgres 16: with both votes held just before the recount, one ends with "deadlock detected" and only one vote is stored. With `for no key update` both are stored and counted.
+- Where: schema:401-405 (`refresh_sighting_votes`: `perform 1 from public.sightings ... for update`)
+- Problem: the comment says "the second recount waits here and then counts both votes". Before that line, the foreign key check of the new vote row has taken a KEY SHARE lock on the same sighting (Postgres runs triggers by name, and the check's name comes first), and FOR UPDATE conflicts with it. When both votes are past that check before either reaches the FOR UPDATE, each waits for the other, and Postgres ends one with a deadlock error (40P01) after about a second. `failure()` in `app/actions/sightings.ts` turns that into `generic`: "Something went wrong. Please try again." Trying again works. The moment is very short, so it is rare; it can happen when many people stand at the same raid. 
+- Fix: `for no key update` in place of `for update`. It still makes two recounts wait for each other, but does not conflict with the foreign key check.
+- Checks: none; needs a real Postgres with two connections.
+
+### 9.8 After an account was deleted on another device, posting and voting only say "Something went wrong"
+- Group: B (the error code of a server action changes). Stage: 3. Risk: low. Effort: small. Recommend: optional, low priority. It clears up by itself within an hour.
+- Where: `app/actions/sightings.ts:180-187` (`failure`); in the database schema:338-348 (no profile row, so `posts_this_hour` is null and the check passes), :371-372 and :533-534 (the insert then breaks the foreign key to `profiles`).
+- Problem: an access token is accepted until it expires, 1 hour by default, also after its account is gone. Steps: log in to one saved account on phones A and B, delete the account on A, post or vote on B. The database refuses with code 23503 (foreign key). `failure()` knows P0001 and 42501; everything else is `generic`, "Something went wrong. Please try again.", and trying again gives the same until the token runs out.
+- Fix: treat 23503 as `sessionExpired` when the message names one of the two keys to profiles (`sighting_reporters_reporter_id_fkey`, `sighting_votes_voter_id_fkey`). On a vote, 23503 can also mean that the sighting was deleted in that instant. The text of that code, "Your session has expired. Reload the page and try again.", names the cause, but reloading helps only once the token has expired. A really helpful answer belongs to 5.10 (say that the account is gone and offer Log in).
+- Checks: none; the stand-in deletes the account and its sessions at once.
+
+### 9.9 A signed-in person can write a sighting straight to the database, past the rules that only the server action has
+- Group: B (database). Stage: 3. Risk: medium. Effort: large for the area, small for the rest. Recommend: no for now; for the area it is written down as a choice (handoff:722).
+- Where: schema:1411-1413 (`with check ((select auth.uid()) is not null)`), :313-357; `app/actions/sightings.ts:148-163` (`checkNewSighting`).
+- Problem: with the public key and the session in their own browser, anybody can insert into `sightings` without the app. The database keeps the 100 m rounding, 5 posts an hour, the lengths, the counts, the times and the vote counts. It does not check: the covered area (`inServiceArea` is only in the server action, and `README.md:142` says "the server refuses a sighting posted there"), a house number that isn't at the start of the label ("Apt 2, 1234 N Broad St"; through the app a person can type that too), or the row's `id`, which the caller may choose. Vercel's limit on requests is passed by too. The harm is a pin at sea or in another country; no private data is reached.
+- Fix: if wanted, give only the needed columns to the browser roles (`revoke insert on public.sightings from anon, authenticated`, then `grant insert (lat, lng, location_label, category, agent_count, vehicle_count, description) on public.sightings to authenticated`), which stops a chosen id. If 9.4 is done, write its `insert` right this way from the start. The area in the database needs its outline there: not before the pitch.
+- Checks: none.
+
+### 9.12 Privacy: what the hourly clean-up leaves in the database
+- Group: B (database). Stage: 3, with the next migration. Risk: low. Effort: small. Recommend: yes.
+- Where: `database/icepik_schema.sql`.
+- Problem and fix: given to the owner directly on 24 December 2026, because this file is public. It takes direct access to the database; nothing in the app shows it. Tried on a local Postgres 16, with the fix as well. The details follow here once it is fixed.
+- Checks: none.
+
+## Smaller (area 9)
+
+### 9.10 Parts of the database that nothing calls
+- Group: B (database). Stage: 3. Risk: low. Effort: small. Recommend: optional, with the next migration; `set_my_language` first.
+- Where: schema:616-627 (`set_my_language`) and :108 (`profiles.preferred_language`); :447-483 (`sightings_near`); :176 (`sighting_votes.created_at`); :146 (`verification_score`). Types: `database.types.ts`. Documented in handoff:94, 105, 114, 117, 525-546, 1087.
+- Problem: a search of `app/`, `lib/`, `public/`, `supabase/` and `scripts/` finds no use, except a `verification_score: null` in the made-up sightings of two scripts.
+  - `set_my_language` is worse than unused: `AGENTS.md` says never to store the language in `profiles.preferred_language`, while the handoff doc shows developers how to do it, and every signed-in browser may.
+  - `sightings_near` can be called by anyone, takes exact coordinates, and does not return `photo_count`. The app does this sum on the phone on purpose.
+  - `sighting_votes.created_at` keeps the moment when a person was within 1 km of a place, until the cleanup deletes the vote. No one reads it (`lib/use-my-activity.ts:26` asks for `sighting_id, vote`). The photo table leaves out its time on purpose (schema:1127-1129).
+  - `verification_score` is sent with every sighting and never shown.
+- Fix: drop `set_my_language`, `preferred_language`, `sightings_near` and `sighting_votes.created_at` in a migration, and take them out of the schema (its "Starting over" lines too), the types and the doc. Leave `verification_score`: it costs a few bytes. If nothing is dropped, at least correct the "Settings" sample in the doc.
+- Checks: none needed; `npx tsc --noEmit` shows a forgotten use.
+
+### 9.11 Notes and instructions about the database that are out of date
+- Group: A for `docs/`, B for the comments in `database/` (the brief keeps those files as they are). Stage: 3. Risk: low. Effort: small. Recommend: yes for the first two, because they lead to a wrong step.
+- Where and problem:
+  - handoff:13 and :38, and schema:1460-1461: to upgrade a project with data, use `20261116_recovery_keys.sql`. The schema's own header (:5-9) names all three files, in order.
+  - `database/icepik_demo_changes.sql`, header step 2: for an older demo project it names only the November file, not `20261217_sighting_photos.sql`.
+  - handoff:7 "seven tables" (there are eight). Its table of `sightings` columns (from line 83) has no `photo_count`. Line 75 says "Only `sightings` is public", but the rows of `sighting_photos` can be read by everyone too. The lists of tables and functions leave out the photo ones, which appear only in the photos section.
+  - Who may use the secret key: handoff:138 "only the password reset uses it", :731 "Only the password reset ... and push alerts", and :1072 (under "Done when") "only app/actions/recovery.ts imports lib/supabase/admin.ts". Three files import it: `app/actions/recovery.ts`, `push.ts` and `photos.ts`, as line 36 of the same doc says.
+  - schema:141-146: the comment "Verification factor: 0.00 to 1.00 ..." now stands above `photo_count`, not above `verification_score`.
+- Fix: correct them. The printed copy of the server actions in the same doc is already in area 4's and area 5's lists.
+- Checks: none.
+
+## Already found by other areas, confirmed here from the SQL (area 9)
+
+- 4.10: `reserve_sighting_photo` counts rows (`count(*) + 1`, schema:1248), so a place left over by a failed upload makes the next photo invisible. `photo_uploaded` (schema:1266-1282) returns a row of nulls when the photo is gone.
+- 4.33: the triggers for votes and photos also update a sighting when nothing changes. It touches the same function as 9.6, 9.7 and 9.12, so do the four in one migration.
+- 2.47: `select("*")` on sightings without an order or a limit.
+- 2.5: `useMyActivity` ignores errors of the three private reads.
+
+## Checked and fine, so nobody looks twice (area 9)
+
+- Every `.from(`, `.rpc(`, `/rest/v1` and `/storage/v1` in `app/`, `lib/` and `supabase/functions/`: names, arguments and result types match the schema (first reader).
+- All 20 messages the database can raise for people are in `lib/errors.ts`, word for word, and `scripts/i18n/check.mjs` checks this. `push_invalid` and `push_endpoint_taken` have their own codes there.
+- The schema and the three migrations: both readers compared them with a script of their own. The 27 functions they share (the newest version of each) are the same without comments, and so are the tables, policies, grants and cron jobs. The database webhook for push alerts is in neither; the handoff doc explains that it is made by hand.
+- `database.types.ts` has every function that can be called; only the 6 trigger functions are missing, as with the generator. `check_recovery_key` is typed `string` but can be null; `recovery.ts` tests for it. `p_after: string | null` was added by hand, so a fresh generation will remove it; no code that uses these types calls that function.
+- Limits (first reader): label 120, details 280 (the form and the server count UTF-16 units, the database characters, so the app is never looser), counts 0 to 99, 3 photos, 1600 px, 900 KB against the bucket's 1 MB, 1,000 squares, username 3 to 20, password 15 characters: the same everywhere.
+- `push_cell` and `cellOf` give the same squares for coordinates inside the grid. The address list of push services is the same in the table, `push.ts` and the sender (first reader).
+- Realtime: a deleted sighting sends only its id (the table keeps the default replica identity), and the app uses only `change.old.id`. An expired one sends nothing, and the hourly cleanup changes no expired sighting, so no old row is sent again; the app removes it by its clock every 15 seconds.
+- Recovery keys, push rows and tokens: row level security without policies, no rights for the browser roles, and their functions only for the secret key, except `create_recovery_key` and `has_recovery_key`, which answer only for the signed-in person.
+- Through the API no one can change or delete a sighting directly, write votes, reporters or photos, or read another person's rows or an expired sighting.
+- The rows that link a sighting to its reporter and votes go within an hour after it ends, as the policy says, if the hourly job runs. See also 9.12. The rate-limit hour is cleared too.
+- "Verified" can be faked with two accounts, a username's existence can be tested, and Supabase's logs hold user ids: all written down as known gaps.
+
+## For other areas (area 9)
+
+- Area 6 (translators, `messages/`): the note for `place.blockOf`, see 9.5.
+- Area 10 (scripts): `scripts/mock-supabase.mjs` doesn't shorten labels as the database does (:667), and its cleanup (:764, :815) must follow 9.1. `scripts/supabase-live-checks.mjs` tests neither sightings, votes nor photos, though the handoff doc calls it the check to pass before touching the live project.
+- Areas 4 and 5: `failure()` exists twice, `app/actions/sightings.ts:180-187` and `app/actions/photos.ts:137-141` (already in area 4's list of copied code); 9.8 is one more reason for a single one. `databaseErrorCode` answers `generic` for 42501 from the browser's own calls (`settings-dialog.tsx:1156`, `account-recovery.tsx:466, 538`), where the handoff doc says to sign in again.
+
+## Read (area 9)
+In full, by both readers unless noted:
+- database/icepik_schema.sql, 1466 lines
+- database/icepik_demo_changes.sql, 165
+- database/migrations/20261116_recovery_keys.sql, 344
+- database/migrations/20261125_push_subscriptions.sql, 317 (the second reader only compared it with the schema by script)
+- database/migrations/20261217_sighting_photos.sql, 432 (the second reader read the first 130 lines and compared the rest by script)
+- database.types.ts, 479 (the second reader only searched it)
+- For context, by both: HANDOFF.md, app/actions/sightings.ts, lib/use-live-sightings.ts, lib/use-my-activity.ts, lib/supabase/proxy.ts and server.ts, app/api/reverse/route.ts, supabase/functions/purge-photos/index.ts. By the first reader also: app/actions/photos.ts, recovery.ts and push.ts, lib/errors.ts, lib/accounts.ts, lib/sightings.ts, lib/photos.ts, lib/push-cells.ts, lib/run-action.ts and the rest of lib/supabase.
+
+In parts: docs/database-handoff.md (not the printed code copies, and the push section only by searching), README.md, PLAN.md, supabase/functions/push-sightings/index.ts (top and its database calls), settings-dialog.tsx, account-recovery.tsx, report-form.tsx, sighting-photos.tsx, map-app.tsx, scripts/mock-supabase.mjs, photo-flows.mjs and supabase-live-checks.mjs, the policy texts in messages/en.json.
+
+Not read: nothing of this area. The real database was not looked at.
 
 # Area 10: Outside one area
 
