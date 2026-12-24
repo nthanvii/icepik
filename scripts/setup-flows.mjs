@@ -38,6 +38,9 @@
 //     Leaflet arrives, the sightings are asked for before the map's code
 //     is here, the map behind the pins starts after them, and a dialog opens only
 //     with its code, or says that it couldn't be downloaded;
+//   - pressed in the first moments: a dialog or a report comes once its code and
+//     the account are here, or a message does, and never over what the person
+//     went on to do; without live updates the list says so;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -47,7 +50,8 @@
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,demo,phone,loading,language
+//            places,alerts,pages,finish,settings,demo,phone,loading,waiting,
+//            language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1161,124 +1165,6 @@ if (wants("loading")) {
   }
 
   {
-    // The Supabase client's code fails, as with a lost connection.
-    const context = await returning();
-    let broken = true;
-    let asked = 0;
-    await holdFile(context, CLIENT, () => (asked++, broken && "fail"));
-    const page = await openPage(context);
-    await waitForMap(page);
-    const saysNotLive = (yes, timeout) =>
-      page.waitForFunction((want) => /^Not live/.test(document.querySelector(".nearby-card .card-head span")?.textContent ?? "") === want, yes, { timeout }).then(() => true, () => false);
-    check("Without the Supabase client's code, the list says that it isn't live", await saysNotLive(true, 8000));
-    // It is asked for after 2 seconds, then 4, then 8: after 7 seconds the
-    // next try by itself is far enough away.
-    await page.waitForTimeout(4000);
-    broken = false;
-    const before = asked;
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await page.waitForTimeout(2000);
-    check("...it is asked for again as soon as the connection is back", asked > before, `${before}, then ${asked}`);
-    check("...and then the list is live again", await saysNotLive(false, 3000));
-    await context.close();
-  }
-
-  {
-    // Pressed in the first moments. The Supabase client's code, which the saved
-    // account and Settings need, comes when the check says so; or the report
-    // form's (`holds`). first: what the person did before.
-    const press = async (then, holds = CLIENT, first = null) => {
-      const context = await returning();
-      let release;
-      const held = new Promise((done) => (release = done));
-      await holdFile(context, holds, () => held);
-      const page = await openPage(context);
-      await waitForMap(page);
-      // The report form's code: the account has been read by then.
-      if (holds !== CLIENT) await page.waitForTimeout(1500);
-      await first?.(page);
-      await page.click(".report-button");
-      await then(page);
-      release();
-      const started = await page.waitForSelector(".pick-banner", { timeout: 2500 }).then(() => true, () => false);
-      return { context, page, started };
-    };
-    const soon = await press((page) => page.waitForTimeout(100));
-    check("A report asked for before the account could be read starts once it has been", soon.started, await notice(soon.page));
-    await soon.context.close();
-    let told = "";
-    const slow = await press(async (page) => {
-      await page.waitForTimeout(2000);
-      told = await notice(page);
-    });
-    check("...when that takes longer than a second, a message says so", told === "Your account is still being set up. Try again in a moment.", told);
-    check("...and the report doesn't start by itself later", !slow.started);
-    await slow.page.click(".report-button");
-    check("...the next press starts it", await slow.page.waitForSelector(".pick-banner", { timeout: 5000 }).then(() => true, () => false));
-    await slow.context.close();
-    const search = ".search input";
-    const typing = await press(async (page) => {
-      await page.focus(search);
-      await page.keyboard.type("Mark");
-    });
-    check("...and nothing starts for a person who went on to type something else", !typing.started && (await activeIs(typing.page, search)));
-    await typing.context.close();
-    const shortcut = await press((page) => page.keyboard.press("Control+k"));
-    check("...or went to the search with Ctrl+K", !shortcut.started && (await activeIs(shortcut.page, search)));
-    await shortcut.context.close();
-    const back = await press(
-      async (page) => {
-        await page.goBack();
-        await page.waitForSelector(".detail-card", { state: "detached", timeout: 3000 }).catch(() => {});
-      },
-      REPORT_FORM,
-      async (page) => {
-        await page.click(".report-list .report-row");
-        await page.waitForSelector(".detail-card");
-      },
-    );
-    check("...or closed a card with Back", !back.started && !(await back.page.locator(".detail-card").count()));
-    await back.context.close();
-    const late = await press(async (page) => {
-      await page.click(search);
-      await page.keyboard.type("Mark");
-    }, REPORT_FORM);
-    const typed = await late.page.inputValue(search);
-    check("...nor when the report form's code comes late", !late.started && typed === "Mark" && (await activeIs(late.page, search)), typed);
-    await late.context.close();
-    const toSettings = async (page) => {
-      await page.click(".rail-settings");
-      await page.click('#profile-menu [data-tab="general"]');
-      await page.waitForTimeout(200);
-    };
-    const settings = await press(toSettings);
-    check("Settings pressed after it opens once its code is here, and only Settings", !settings.started && (await settings.page.locator(".modal .settings").count()) === 1);
-    await settings.context.close();
-    const twice = await press(async (page) => {
-      await page.click(".rail-settings");
-      await page.dblclick('#profile-menu [data-tab="general"]');
-    });
-    check("...also after a double click", (await twice.page.locator(".modal .settings").count()) === 1);
-    await twice.context.close();
-    let focus = false;
-    const away = await press(async (page) => {
-      await toSettings(page);
-      focus = await activeIs(page, ".rail-settings");
-      await page.click(search);
-      await page.keyboard.type("Mark");
-    });
-    check("...until then focus waits on its button", focus);
-    check("...and it doesn't open over what the person went on to do", !(await away.page.locator(".modal .settings").count()) && (await activeIs(away.page, search)));
-    await away.context.close();
-    const escape = await press(async (page) => {
-      await toSettings(page);
-      await page.keyboard.press("Escape");
-    });
-    check("...nor after Escape", !(await escape.page.locator(".modal .settings").count()));
-    await escape.context.close();
-  }
-
-  {
     // The map's code takes two seconds; the first request for the sightings
     // fails, or the Supabase client's code does.
     for (const broken of [null, "sightings", "client"]) {
@@ -1428,6 +1314,126 @@ if (wants("loading")) {
     }, null, { timeout: 6000 }).then(() => true, () => false);
     check("When Leaflet arrives late, the first position still brings the map to it", flown);
     await context.close();
+  }
+}
+
+if (wants("waiting")) {
+  {
+    // The Supabase client's code fails, as with a lost connection.
+    const context = await returning();
+    let broken = true;
+    let asked = 0;
+    await holdFile(context, CLIENT, () => (asked++, broken && "fail"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    const saysNotLive = (yes, timeout) =>
+      page.waitForFunction((want) => /^Not live/.test(document.querySelector(".nearby-card .card-head span")?.textContent ?? "") === want, yes, { timeout }).then(() => true, () => false);
+    check("Without the Supabase client's code, the list says that it isn't live", await saysNotLive(true, 8000));
+    // It is asked for after 2 seconds, then 4, then 8: after 7 seconds the
+    // next try by itself is far enough away.
+    await page.waitForTimeout(4000);
+    broken = false;
+    const before = asked;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(2000);
+    check("...it is asked for again as soon as the connection is back", asked > before, `${before}, then ${asked}`);
+    check("...and then the list is live again", await saysNotLive(false, 3000));
+    await context.close();
+  }
+
+  {
+    // Pressed in the first moments. The Supabase client's code, which the saved
+    // account and Settings need, comes when the check says so; or the report
+    // form's (`holds`). first: what the person did before.
+    const press = async (then, holds = CLIENT, first = null) => {
+      const context = await returning();
+      let release;
+      const held = new Promise((done) => (release = done));
+      await holdFile(context, holds, () => held);
+      const page = await openPage(context);
+      await waitForMap(page);
+      // The report form's code: the account has been read by then.
+      if (holds !== CLIENT) await page.waitForTimeout(1500);
+      await first?.(page);
+      await page.click(".report-button");
+      await then(page);
+      release();
+      const started = await page.waitForSelector(".pick-banner", { timeout: 2500 }).then(() => true, () => false);
+      return { context, page, started };
+    };
+    const soon = await press((page) => page.waitForTimeout(100));
+    check("A report asked for before the account could be read starts once it has been", soon.started, await notice(soon.page));
+    await soon.context.close();
+    let told = "";
+    const slow = await press(async (page) => {
+      await page.waitForTimeout(2000);
+      told = await notice(page);
+    });
+    check("...when that takes longer than a second, a message says so", told === "Your account is still being set up. Try again in a moment.", told);
+    check("...and the report doesn't start by itself later", !slow.started);
+    await slow.page.click(".report-button");
+    check("...the next press starts it", await slow.page.waitForSelector(".pick-banner", { timeout: 5000 }).then(() => true, () => false));
+    await slow.context.close();
+    const search = ".search input";
+    const typing = await press(async (page) => {
+      await page.focus(search);
+      await page.keyboard.type("Mark");
+    });
+    check("...and nothing starts for a person who went on to type something else", !typing.started && (await activeIs(typing.page, search)));
+    await typing.context.close();
+    const shortcut = await press((page) => page.keyboard.press("Control+k"));
+    check("...or went to the search with Ctrl+K", !shortcut.started && (await activeIs(shortcut.page, search)));
+    await shortcut.context.close();
+    const back = await press(
+      async (page) => {
+        await page.goBack();
+        await page.waitForSelector(".detail-card", { state: "detached", timeout: 3000 }).catch(() => {});
+      },
+      REPORT_FORM,
+      async (page) => {
+        await page.click(".report-list .report-row");
+        await page.waitForSelector(".detail-card");
+      },
+    );
+    check("...or closed a card with Back", !back.started && !(await back.page.locator(".detail-card").count()));
+    await back.context.close();
+    const late = await press(async (page) => {
+      await page.click(search);
+      await page.keyboard.type("Mark");
+    }, REPORT_FORM);
+    const typed = await late.page.inputValue(search);
+    check("...nor when the report form's code comes late", !late.started && typed === "Mark" && (await activeIs(late.page, search)), typed);
+    await late.context.close();
+    const toSettings = async (page) => {
+      await page.click(".rail-settings");
+      await page.click('#profile-menu [data-tab="general"]');
+      await page.waitForTimeout(200);
+    };
+    const settings = await press(toSettings);
+    check("Settings pressed after it opens once its code is here, and only Settings", !settings.started && (await settings.page.locator(".modal .settings").count()) === 1);
+    await settings.context.close();
+    const twice = await press(async (page) => {
+      await page.click(".rail-settings");
+      await page.dblclick('#profile-menu [data-tab="general"]');
+    });
+    check("...also after a double click", (await twice.page.locator(".modal .settings").count()) === 1);
+    await twice.context.close();
+    let focus = false;
+    const away = await press(async (page) => {
+      await toSettings(page);
+      focus = await activeIs(page, ".rail-settings");
+      await page.click(search);
+      await page.keyboard.type("Mark");
+    });
+    check("...until then focus waits on its button", focus);
+    check("...and it doesn't open over what the person went on to do", !(await away.page.locator(".modal .settings").count()) && (await activeIs(away.page, search)));
+    await away.context.close();
+    const escape = await press(async (page) => {
+      await toSettings(page);
+      await page.keyboard.press("Escape");
+    });
+    check("...nor after Escape", !(await escape.page.locator(".modal .settings").count()));
+    await escape.context.close();
   }
 }
 

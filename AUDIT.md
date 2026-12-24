@@ -1039,7 +1039,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `app/_components/map-app.tsx` (`startReport`).
 - Problem: the press was only remembered. Nothing said "wait" (25 seconds of silence during an outage), and the report started whenever the account had been read, also when the person had gone on to something else: typing in the search box, focus jumped to the map.
 - Fix: the press waits for a second at most, and only while the person does nothing else. After that second the existing message says so ("Your account is still being set up. Try again in a moment."), as it did before 2.26.
-- Checks: `setup-flows.mjs` (`loading`): starts once the account could be read, says so after a second, doesn't start by itself later, starts at the next press, and doesn't start for a person who types a search instead.
+- Checks: `setup-flows.mjs` (`waiting`): starts once the account could be read, says so after a second, doesn't start by itself later, starts at the next press, and doesn't start for a person who types a search instead.
 - Done in stage 1: as described. On the build before the fix the message didn't come and the report started by itself; with it all five pass.
 
 ### 2.50 A dialog pressed in the first moments opens over what the person went on to do
@@ -1048,7 +1048,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `app/_components/map-app.tsx` (`whenHere`, `openModal`).
 - Problem: only another dialog ended the wait. Settings opened also after Escape, or while the person typed in the search. A report started late put focus on the map and forgot what was typed. While Settings waited, focus was on nothing, because the profile menu it was chosen in had closed.
 - Fix: one wait for all of them, for the account in 2.49 too. It ends with any click, any typing, Escape, Enter or Space. Until the dialog opens, focus stays on the button of the profile menu.
-- Checks: `setup-flows.mjs` (`loading`), with the code held back. Four of them fail on the build before the fix.
+- Checks: `setup-flows.mjs` (`waiting`), with the code held back. Four of them fail on the build before the fix.
 - Done in stage 1: as described. A second review found three ways of going on that the fix had missed: Back, Ctrl+K, and the second click of a double click, which ended the wait it belonged to. Fixed too, each with a check that failed before.
 
 ### 2.51 On a very slow first visit the setup opens over what the person started
@@ -1079,7 +1079,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `lib/supabase/client-code.ts` (`useClient`), `lib/use-live-sightings.ts`.
 - Problem: a client whose code failed was asked for again after 2 seconds, then 4, 8 and so on up to a minute, also when the connection was back long before. The sightings came back at once, so the list looked live, but no new sighting arrived by itself, and there was no account. If the file was gone for good (2.48), that lasted for the whole visit.
 - Fix: ask again as soon as the browser says that the connection is back. Until the code is here the list says "Not live", as with any other lost connection.
-- Checks: `setup-flows.mjs` (`loading`), three new ones. Two fail on the build before the fix, and two on a build with only the second half of it.
+- Checks: `setup-flows.mjs` (`waiting`), three new ones. Two fail on the build before the fix, and two on a build with only the second half of it.
 - Done in stage 1: as described.
 
 ### 2.55 The profile menu calls a saved account "Anonymous account" until the client's code is here
