@@ -186,23 +186,25 @@ const userJson = (u) => ({
   email_confirmed_at: u.savedAt ?? null,
 });
 
-function newSession(u, password) {
-  const sessionId = randomUUID();
+// A login, and its renewals: over once it was logged out. passwordAt: when a
+// password was given. renewed: the last renewal.
+const newLogin = (password) => ({ id: randomUUID(), passwordAt: password ? Date.now() : null, over: false, latest: null, renewed: 0 });
+
+function newSession(u, password, login = newLogin(password)) {
   const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
-  const passwordAt = password ? Date.now() : null;
   const access = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({
     sub: u.id,
     role: "authenticated",
     aud: "authenticated",
     exp,
-    session_id: sessionId,
+    session_id: login.id,
     is_anonymous: u.email === null,
     amr: [{ method: password ? "password" : "anonymous", timestamp: Math.floor(Date.now() / 1000) }],
     iss: `http://127.0.0.1:${PORT}/auth/v1`,
   })}.sig`;
   const refresh = randomBytes(12).toString("hex");
-  // next: the session that a renewal put in this one's place.
-  const s = { userId: u.id, sessionId, passwordAt, ended: false, access, refresh, exp, next: null };
+  const s = { userId: u.id, login, access, refresh, exp, before: login.latest };
+  login.latest = s;
   sessions.set(access, s);
   refreshTokens.set(refresh, s);
   return sessionJson(s);
@@ -221,7 +223,7 @@ const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer /, ""
 const isAdmin = (req) => req.headers.apikey === SECRET_KEY && bearer(req) === SECRET_KEY;
 const live = (req) => {
   const s = sessions.get(bearer(req));
-  return s && !s.ended ? s : null;
+  return s && !s.login.over ? s : null;
 };
 const hash = (key) => createHash("sha256").update(key).digest("hex");
 const newKey = () => randomBytes(16).toString("hex").replace(/(.{4})(?!$)/g, "$1-");
@@ -254,18 +256,21 @@ async function accounts(req, url) {
       if (renewals.answer === "429") return authError(429, "over_request_rate_limit", "Request rate limit reached");
       if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
-      // Used once already, but its answer may have been lost, or two asked at
-      // the same time (two tabs, or the browser and a server action). As from
-      // Supabase, everyone gets the session that is in use now
-      // (supabase.com/docs/guides/auth/sessions).
-      if (s?.next && !s.next.ended) return [200, sessionJson(s.next)];
-      if (!s || s.ended) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
-      s.ended = true;
-      const next = newSession(users.get(s.userId), false);
-      s.next = sessions.get(next.access_token);
-      // A refresh keeps the original sign-in time.
-      s.next.passwordAt = s.passwordAt;
-      return [200, next];
+      if (!s || s.login.over) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
+      const { login } = s;
+      if (s !== login.latest) {
+        // Used once already. As with Supabase, that is fine for the token right
+        // before the one in use, whose answer may have been lost, and for 10
+        // seconds after a renewal, when several ask at once (two tabs, or the
+        // browser and a server action): they get the session in use. An older
+        // one ends the login for everybody.
+        // (supabase.com/docs/guides/auth/sessions)
+        if (s === login.latest.before || Date.now() - login.renewed < 10_000) return [200, sessionJson(login.latest)];
+        login.over = true;
+        return authError(400, "refresh_token_already_used", "Invalid Refresh Token: Already Used");
+      }
+      login.renewed = Date.now();
+      return [200, newSession(users.get(s.userId), false, login)];
     }
     const u = [...users.values()].find((x) => x.email && x.email === input.email);
     if (!u || u.password !== input.password) {
@@ -275,7 +280,7 @@ async function accounts(req, url) {
   }
   if (path === "/auth/v1/logout" && req.method === "POST") {
     const s = sessions.get(bearer(req));
-    if (s) s.ended = true;
+    if (s) s.login.over = true;
     return [204, null];
   }
   if (path === "/auth/v1/user") {
@@ -329,7 +334,7 @@ async function accounts(req, url) {
     }
     u.password = input.password;
     // An admin password change ends every session of the account.
-    for (const s of sessions.values()) if (s.userId === u.id) s.ended = true;
+    for (const s of sessions.values()) if (s.userId === u.id) s.login.over = true;
     return [200, userJson(u)];
   }
 
@@ -353,7 +358,7 @@ async function accounts(req, url) {
   const u = users.get(token.userId);
   if (rpc[1] === "has_recovery_key") return [200, Boolean(u.keyHash)];
   if (u.email === null) return dbError("Save your account with a username and password first.");
-  if (token.ended || !token.passwordAt || Date.now() - token.passwordAt > TEN_MINUTES) {
+  if (token.login.over || !token.login.passwordAt || Date.now() - token.login.passwordAt > TEN_MINUTES) {
     return dbError("Enter your password again to make a recovery key.");
   }
   return [200, replaceKey(u)];

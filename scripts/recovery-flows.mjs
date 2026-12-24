@@ -578,8 +578,19 @@ if (wants("outage") && !liveRun) {
     const without = await ask();
     await new Promise((resolve) => setTimeout(resolve, 2000));
     await mock("/__mock/renewals", {});
-    const both = (await Promise.all([ask(), ask()])).flat();
-    check("A renewal whose answer came too late loses no account, nor do two at once", without.length === 0 && both.length === 2 && both.every(Boolean), JSON.stringify([without, both]));
+    const after = await ask();
+    check("A renewal whose answer came too late loses no account", without.length === 0 && after.length === 1 && after[0], JSON.stringify([without, after]));
+  }
+  {
+    const { id, cookie } = await account();
+    const both = await Promise.all([1, 2].map(async () => (await fetch(url, { headers: { cookie: `${COOKIE}=${cookie}` } })).headers.getSetCookie().filter((line) => line.startsWith(COOKIE))));
+    const sessions = both.flat().map((line) => sessionIn(line.split(";")[0].slice(COOKIE.length + 1)));
+    check("...nor do two renewals at once", sessions.length === 2 && sessions.every((session) => session?.user.id === id), `${sessions.length} cookies`);
+    // The stand-in must refuse what Supabase refuses, or a real loss would go unseen.
+    const headers = { "content-type": "application/json", authorization: `Bearer ${sessionIn(cookie).access_token}` };
+    await fetch("http://127.0.0.1:54321/auth/v1/logout", { method: "POST", headers });
+    const refused = await fetch("http://127.0.0.1:54321/auth/v1/token?grant_type=refresh_token", { method: "POST", body: JSON.stringify({ refresh_token: sessionIn(cookie).refresh_token }), headers });
+    check("...and after logging out no token of that login works", refused.status === 400, `${refused.status}`);
   }
   // A server action waits for its session. The account outlives that too: the
   // answer comes after the service has recovered, with the session renewed.
