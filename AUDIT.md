@@ -194,7 +194,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
 | 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved |  |
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved |  |
-| 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved |  |
+| 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved |  |
@@ -539,6 +539,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: use the imported file directly: `<source srcSet={darkText.src}>` and `<img src={file.src} width={file.width} height={file.height} loading={loading} decoding="async" alt="ICEPik">`. No eslint comment is needed: the rule `no-img-element` skips an `<img>` inside `<picture>`. `getImageProps` also sets `style="color:transparent"`; keep it, so a missing logo looks as it does now. The comment at :37 goes.
 - Gain: about 5 KB, 0.03 s.
 - Checks: capture-layout.mjs (`brand-logo`, `consent-logo`, `auth-logo`), npm run lint.
+- Done in stage 1: `brand-logo.tsx` uses the imported files directly, with the same attributes `getImageProps` gave (`decoding`, the size, `color: transparent`). The largest script went from 1,094 KB to 1,053 KB before compression.
 
 ### 1.8 The browser gets Supabase's file storage client and a Buffer copy it never uses
 - Group: A. Stage: 2 (it moves to the map's code with 1.1, and delays the first pin there). Risk: medium. Effort: medium. Recommend: try it, and keep it only if it can be done without a patch to a package.

@@ -1,4 +1,3 @@
-import { getImageProps } from "next/image";
 import { useTheme } from "@/lib/theme";
 import logo from "../../public/brand/icepik-logo.svg";
 import logoDarkText from "../../public/brand/icepik-logo-dark-text.svg";
@@ -24,18 +23,24 @@ export function BrandLogo({
   const theme = useTheme();
   const lightText = tall ? logoTall : logo;
   const darkText = tall ? logoTallDarkText : logoDarkText;
-  const file = (src: typeof logo) => {
-    const { props } = getImageProps({ src, alt: "" });
-    return props.srcSet ?? props.src;
-  };
-  const { props } = getImageProps({ src: theme === "light" ? darkText : lightText, alt: "ICEPik", loading });
+  const shown = theme === "light" ? darkText : lightText;
 
   return (
     <picture className={className}>
-      <source media="(forced-colors: active) and (prefers-color-scheme: light)" srcSet={file(darkText)} />
-      <source media="(forced-colors: active) and (prefers-color-scheme: dark)" srcSet={file(lightText)} />
-      {/* getImageProps gives the props; next/image has no <picture> of its own. */}
-      <img {...props} alt="ICEPik" />
+      <source media="(forced-colors: active) and (prefers-color-scheme: light)" srcSet={darkText.src} />
+      <source media="(forced-colors: active) and (prefers-color-scheme: dark)" srcSet={lightText.src} />
+      {/* No next/image: it leaves an SVG as it is, and its code would be
+          downloaded for nothing. Transparent text, so that nothing shows in
+          place of a logo that couldn't load. */}
+      <img
+        src={shown.src}
+        width={shown.width}
+        height={shown.height}
+        loading={loading}
+        decoding="async"
+        alt="ICEPik"
+        style={{ color: "transparent" }}
+      />
     </picture>
   );
 }
