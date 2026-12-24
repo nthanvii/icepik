@@ -124,8 +124,8 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const close = () => viewer.current?.close();
   // The next photo opens with the same buttons in the same place, so the
   // second press of a double press on "Next photo" would close it before it
-  // was seen. Right after it opened, the buttons that close it (not Previous
-  // and Next, between photos already seen) ignore a press.
+  // was seen. Right after it opened, the buttons that close it ignore a press.
+  // Not Previous and Next: two quick presses there go two photos on.
   const openedAt = useRef(-Infinity);
   useEffect(() => {
     openedAt.current = performance.now();

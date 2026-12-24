@@ -1203,6 +1203,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     // starts on the photo and slips past the edge doesn't.
     await page.locator(".modal .photo-tile").first().click();
     await viewer(page).locator(".cover-stage img").waitFor();
+    await lookAt(page);
     const card = await viewer(page).boundingBox();
     const beside = { x: card.x / 2, y: card.y + card.height / 2 };
     await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
