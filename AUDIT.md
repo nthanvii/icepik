@@ -197,7 +197,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
-| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
+| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | not done: no gain |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
@@ -565,6 +565,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: `preload: false`. The browser then asks for it when the styles have arrived and text needs it. With 1.3 the terms' text exists early, so people would see the stand-in font, and then the change, for longer than now. How the text looks must stay: judge it on the recorded video, and leave this item if the change can be seen.
 - Gain: up to 0.16 s on the terms and on the first pin.
 - Checks: capture-layout.mjs, but it does not wait for the font (no `document.fonts` in it, unlike scripts/i18n/visit.mjs), so a later font could make its comparison unsteady. If it does, leave this item.
+- Not done: measured on 24 December 2026 on a scratch build, five runs each, against the build with 8.1: no clear gain, so it is left out, as decided at checkpoint 1. The terms came after 0.67 s instead of 0.73 (the runs overlap: 0.65 to 0.72 and 0.67 to 0.75), the first pin after 3.77 s instead of 3.59, and the font would change in front of the person's eyes for longer.
 
 ### 1.10 The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage
 - Group: B (it changes when and how often the server contacts Supabase). Stage: 1. Risk: high. Effort: medium. Recommend: yes for a limit during an outage, no for removing the call.
