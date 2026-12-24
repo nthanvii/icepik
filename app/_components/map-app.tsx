@@ -223,6 +223,8 @@ const LOCATION_PREVIEW_MS = 6000;
 const ZOOM_SHOWN_MS = 5000;
 // Phones: how long the map stands still before "Submit a report" opens up again.
 const ROAM_REST_MS = 500;
+// How long "Submit a report" waits for the account at most.
+const ACCOUNT_WAITS_MS = 1000;
 
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
@@ -1533,31 +1535,50 @@ export function MapApp() {
     showPoints([place, ...nearPlace(place)]);
   }
 
-  const reportWanted = useRef(false);
+  // "Submit a report" pressed in the first moments, before the saved account
+  // could be read, waits for it: for a second, and only while the person does
+  // nothing else. Stops that wait, if there is one.
+  const stopWaiting = useRef<(() => void) | null>(null);
+  function waitForAccount() {
+    stopWaiting.current?.();
+    const stop = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      stopWaiting.current = null;
+    };
+    const timer = window.setTimeout(() => {
+      stop();
+      sayAccountNotReady();
+    }, ACCOUNT_WAITS_MS);
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    stopWaiting.current = stop;
+    clientCode.load().catch(() => {
+      if (stopWaiting.current !== stop) return;
+      stop();
+      sayNotLoaded();
+    });
+  }
   const onAccountRead = useEffectEvent(() => {
-    if (reportWanted.current) startReport();
-    reportWanted.current = false;
+    if (!stopWaiting.current) return;
+    stopWaiting.current();
+    startReport();
   });
   const accountRead = user !== undefined;
   useEffect(() => {
     if (accountRead) onAccountRead();
   }, [accountRead]);
 
+  function sayAccountNotReady() {
+    setStarterHidden(false);
+    showNotice(msg("error.accountNotReady"));
+  }
+
   function startReport() {
     if (!connected) return showNotice(msg("error.notConnected"));
-    // Pressed in the first moments, before the saved account could be read:
-    // it goes on by itself.
-    if (user === undefined) {
-      reportWanted.current = true;
-      return void clientCode.load().catch(() => {
-        reportWanted.current = false;
-        sayNotLoaded();
-      });
-    }
-    if (!user) {
-      setStarterHidden(false);
-      return showNotice(msg("error.accountNotReady"));
-    }
+    if (user === undefined) return waitForAccount();
+    if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
     if (checkingSpot) return cancelReport();
     whenHere(reportCode, beginReport);

@@ -1160,6 +1160,44 @@ if (wants("loading")) {
   }
 
   {
+    // "Submit a report" pressed before the saved account could be read: the
+    // Supabase client's code comes when the check says so.
+    const press = async (then) => {
+      const context = await returning();
+      let release;
+      const held = new Promise((done) => (release = done));
+      await holdFile(context, CLIENT, () => held);
+      const page = await openPage(context);
+      await waitForMap(page);
+      await page.click(".report-button");
+      await then(page);
+      release();
+      const started = await page.waitForSelector(".pick-banner", { timeout: 2500 }).then(() => true, () => false);
+      return { context, page, started };
+    };
+    const soon = await press((page) => page.waitForTimeout(300));
+    check("A report asked for before the account could be read starts once it has been", soon.started, await notice(soon.page));
+    await soon.context.close();
+    let told = "";
+    const slow = await press(async (page) => {
+      await page.waitForTimeout(2000);
+      told = await notice(page);
+    });
+    check("...when that takes longer than a second, a message says so", told === "Your account is still being set up. Try again in a moment.", told);
+    check("...and the report doesn't start by itself later", !slow.started);
+    await slow.page.click(".report-button");
+    check("...the next press starts it", await slow.page.waitForSelector(".pick-banner", { timeout: 5000 }).then(() => true, () => false));
+    await slow.context.close();
+    const search = ".search input";
+    const typing = await press(async (page) => {
+      await page.click(search);
+      await page.keyboard.type("Mark");
+    });
+    check("...and nothing starts for a person who went on to something else", !typing.started && (await activeIs(typing.page, search)));
+    await typing.context.close();
+  }
+
+  {
     // The map's code takes two seconds; the first request for the sightings
     // fails, or the Supabase client's code does.
     for (const broken of [null, "sightings", "client"]) {
@@ -1190,8 +1228,13 @@ if (wants("loading")) {
         await page.click(".report-button");
         check("...a report can't start, and a message says so", await saidNotLoaded(page), await notice(page));
         fails = null;
-        await page.click(".report-button");
-        check("...the next press waits for the account, then a report starts", await page.waitForSelector(".pick-banner", { timeout: 10000 }).then(() => true, () => false), await notice(page));
+        // The code and then the account can take longer than a press waits.
+        let started = false;
+        for (let i = 0; i < 5 && !started; i++) {
+          await page.click(".report-button");
+          started = await page.waitForSelector(".pick-banner", { timeout: 2000 }).then(() => true, () => false);
+        }
+        check("...a later press asks for it again, then a report starts", started, await notice(page));
       }
       await context.close();
     }

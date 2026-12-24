@@ -239,6 +239,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave |  |
+| 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -963,6 +964,15 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix, if wanted: when the second try fails too, offer to load the page again, as the screen without the map's code does ("Try again", 1.1). It needs a text, or the page loads again by itself, which would lose what is open.
 - Checks: none.
 
+### 2.49 "Submit a report" pressed before the account could be read gives no sign, then starts by itself
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 2.26, found by the review of stage 1, 24 December 2026.
+- How often: on a slow phone it needs a press in the moment between the first pins and the Supabase client's arrival. During an outage of the sign-in service everyone whose session has to be renewed meets it, for as long as the outage lasts.
+- Where: `app/_components/map-app.tsx` (`startReport`).
+- Problem: the press was only remembered. Nothing said "wait" (25 seconds of silence during an outage), and the report started whenever the account had been read, also when the person had gone on to something else: typing in the search box, focus jumped to the map.
+- Fix: the press waits for a second at most, and only while the person does nothing else. After that second the existing message says so ("Your account is still being set up. Try again in a moment."), as it did before 2.26.
+- Checks: `setup-flows.mjs` (`loading`): starts once the account could be read, says so after a second, doesn't start by itself later, starts at the next press, and doesn't start for a person who types a search instead.
+- Done in stage 1: as described. On the build before the fix the message didn't come and the report started by itself; with it all five pass.
+
 ## Speed (area 2)
 
 ### 2.21 New Intl formatters are made for every row and pin, at every render
@@ -1013,7 +1023,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Watch out: today `supabase === null` means "not connected to a database" (map:1091, 1489, 1931-1934, 1948, 2765, 2790). "Not loaded yet" must become something else, or people read "not connected" at the start. Needs 2.4 first.
 - Gain: about 60 KB less to download and run before the first pin on a returning visit. The brief says that visit has about 460 KB before the first pin and needs about 300.
 - Checks: `measure-speed.mjs` (returning visit); all four flow scripts for the session.
-- Done in stage 1: `lib/first-sightings.ts` asks for the sightings with the project's public key alone, as soon as the shell runs for someone who agreed before, else at "I agree". `useLiveSightings` puts that answer on the map; if it failed, the client asks. The client's code (`lib/supabase/client-code.ts`, 68 KB compressed) comes after the map screen's, and is asked for again if its download fails. `connected` (the project is set up) replaces `supabase === null` where the app says "not connected"; "Submit a report" pressed before the account could be read goes on by itself once it has been. Settings and the setup wait for the client as part of their own code. Measured with 1.1 to 3.4 and 2.27 against 0b2af95 (three runs each, the final numbers come at the end of the stage): first pin 4.0 s instead of 4.6 with an empty cache and 3.0 instead of 4.4 with a full one; 1.2 s instead of 1.9 after "I agree" for someone who read the terms. New checks in `setup-flows.mjs` (`loading`).
+- Done in stage 1: `lib/first-sightings.ts` asks for the sightings with the project's public key alone, as soon as the shell runs for someone who agreed before, else at "I agree". `useLiveSightings` puts that answer on the map; if it failed, the client asks. The client's code (`lib/supabase/client-code.ts`, 68 KB compressed) comes after the map screen's, and is asked for again if its download fails. `connected` (the project is set up) replaces `supabase === null` where the app says "not connected"; "Submit a report" pressed before the account could be read goes on by itself once it has been (within a second: 2.49). Settings and the setup wait for the client as part of their own code. Measured with 1.1 to 3.4 and 2.27 against 0b2af95 (three runs each, the final numbers come at the end of the stage): first pin 4.0 s instead of 4.6 with an empty cache and 3.0 instead of 4.4 with a full one; 1.2 s instead of 1.9 after "I agree" for someone who read the terms. New checks in `setup-flows.mjs` (`loading`).
 
 ### 2.27 All dialogs are part of the first download
 - Group: A. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as the three separate steps below.
