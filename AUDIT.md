@@ -9,7 +9,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 3. Write `scripts/measure-speed.mjs` and record the baseline
 - [x] 4. Audit the code, one area at a time
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
-- [ ] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1
+- [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Not merged yet
 - [ ] 6. Stage 1, loading, on `refactor/1-loading`
 - [ ] 7. Stage 2, the map, on `refactor/2-map`
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
@@ -99,6 +99,49 @@ The answer for each item is also in its row under "Overview".
 
 The owner also ran the query of 9.4 on the real project. The result is in that item.
 
+## The owner's rule for rare problems
+
+Given on 24 December 2026, after checkpoint 1: "I should note that you should tell me if an issue is really rare, and probably impossible in normal use. You should note that in the `AUDIT.md` document, and only fix it on my decision."
+
+So, for every problem, in every stage:
+
+- Say how often it happens in normal use. If it is really rare, or practically impossible in normal use, say so in its item, tell the owner, and don't fix it until the owner says so. This comes before the brief's rule that bugs found later may be fixed without asking.
+- It also holds for the items approved at checkpoint 1, because the owner wasn't told then which of them are rare. All approved items were read again for this on 24 December 2026.
+
+| ID | What has to happen | What goes wrong then | Advice | Owner's decision |
+|---|---|---|---|---|
+| 4.39 | Delete is pressed on the keyboard while the mouse still holds the same cover, and the mouse then moves | Another cover jumps to that place | leave | open |
+| 4.40 | "Post sighting" while a cover is being painted, half a second or more after "Done", then "Move pin" before the painting ends | The report is posted while the pin is being moved | leave | open |
+| 4.41 | The account comes back in another tab, and "Post sighting" is pressed within the same few thousandths of a second | The photo is sent without the covers just drawn | leave | open |
+| 4.42 | With a keyboard: "Move pin" while a photo is being prepared, then Escape | The photo closes without having been seen. A side effect left over from 4.36; it was the same before | fix: one line | open |
+| 4.43 | With a keyboard: focus is on "Next" at the moment another photo gets ready | Focus is lost once. A side effect of 4.1 | fix: a few lines | open |
+| 2.11 | On a slow connection: "Submit a report" at a searched place, tapped, stopped and tapped again before the first check has ended | Cancel doesn't put the map back | leave | open (approved before the rule) |
+| 4.10 | A request between ICEPik's server and Supabase fails exactly while a photo is being stored | That report's other photo can't be seen | leave | open (approved before the rule) |
+| 4.25 | Votes make a report Disputed while somebody has its photo open large | The photo closes, and can open again by itself | leave | open (approved before the rule) |
+| 4.29 | The phone's clock is 4 hours or more ahead | The map shows no sightings | leave: phones set their clock themselves | open (approved before the rule) |
+| 6.2 | A new person has ICEPik open in two tabs, both in the setup | The setup closes in the second tab, with a recovery key if one is on screen | leave | open (approved before the rule) |
+| 7.10 | "Clear this device" while an alerts update hangs, and the connection comes back with the page still open | An empty alerts database is left on the phone | leave | open (approved before the rule) |
+| 1.16 | The terms change while ICEPik is open in two tabs | The tabs ask to agree in turns | leave, but look at it again when the terms change | open (approved before the rule) |
+| 7.1 | ICEPik is closed in the second or so in which alerts are being turned on | Alerts keep coming, and the app says that they are off | fix: private, and the person can't stop it | open (approved before the rule) |
+| 7.27 | "Clear this device" in the second or so in which alerts are being turned on | The exact place of home comes back on a phone that was cleared | fix: private | open (approved before the rule) |
+
+Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
+
+"Open" means: don't fix it.
+
+## The photo covers
+
+Branch `refactor/0-photo-covers`, from `origin/main` = `0b2af95`, 10 commits, last `52533b4`. Not merged, and no pull request yet.
+
+- Done: 4.1, 4.2, 4.3, 4.26 and 4.31 (approved), and 4.34, 4.35 and 4.36 (found by the review).
+- Every new check was run on the code before its fix, where it failed, and after it, where it passes. The five approved items were also built one commit at a time.
+- The checks at the end: `photo-flows.mjs` 122 of 122 (it had 92), `setup-flows.mjs` 141 of 141, `recovery-flows.mjs` 47 of 47, `alerts-flows.mjs` 135 of 135 (run in two halves; 4 checks are in both), `capture-layout.mjs --compare` 286 screens with 0 differences, `a11y-audit.mjs` 0 failures on the 98 photo screens, linter, type-check, build and `i18n:check` pass. The last commit changes only comments and the photo checks, so after it only the photo checks, the linter, the type-check and the build were run again.
+- Reviewed twice by new agents who had not seen the reasoning, each finding checked by a second one. The first round found 4.34 to 4.38 and weak spots in the new checks. The second found 4.39 to 4.43 and three more weak spots. The weak spots are corrected.
+- Asked of the owner: 4.37 and 4.38. They happen every time with an ordinary double tap.
+- Not checked: Safari, Firefox, real phones.
+
+How stage 1 starts: from the newest `origin/main` if this branch is merged by then. If not, from `refactor/0-photo-covers`. In both cases merge `refactor/audit` in, for this file, `scripts/measure-speed.mjs` and the layout baseline.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -125,10 +168,10 @@ One line for each item. The details are under its ID further down. "First" means
 |---|---|---|---|---|---|
 | A, speed and refactors | 0 | 15 | 30 | 32 | 77 |
 | B, behavior changes | 3 | 6 | 12 | 61 | 82 |
-| C, bugs | 7 | 4 | 39 | 40 | 90 |
-| All | 10 | 25 | 81 | 133 | 249 |
+| C, bugs | 12 | 4 | 39 | 40 | 95 |
+| All | 15 | 25 | 81 | 133 | 254 |
 
-"If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. An empty status means not started.
+"If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. "Ask first": the item turned out to be really rare, so it waits for the owner (see "The owner's rule for rare problems"). An empty status means not started.
 
 | ID | What | Group | Stage | Risk | Effort | Recommended | Owner's answer | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -147,7 +190,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | after stage 2 |  |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | after stage 2 |  |
-| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | approved |  |
+| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | approved, but really rare: ask first |  |
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved |  |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
@@ -168,7 +211,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
 | 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
-| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | approved |  |
+| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | approved, but really rare: ask first |  |
 | 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved |  |
 | 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved |  |
 | 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved |  |
@@ -226,16 +269,16 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved |  |
 | 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
 | 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved |  |
-| 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved |  |
-| 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved |  |
-| 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved |  |
+| 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved | done, `aa70ce4`, not merged |
+| 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, not merged |
+| 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, not merged |
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved |  |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved |  |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved |  |
 | 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | after stage 2 |  |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | after stage 2 |  |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved |  |
-| 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | server action approved, database part after stage 2 |  |
+| 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | server action approved, but really rare: ask first. Database part after stage 2 |  |
 | 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | after stage 2 |  |
 | 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved |  |
 | 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes | approved |  |
@@ -250,20 +293,25 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | after stage 2 |  |
 | 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | after stage 2 |  |
-| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | approved |  |
-| 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved |  |
+| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | approved, but really rare: ask first |  |
+| 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, not merged |
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
-| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | approved |  |
+| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | approved, but really rare: ask first |  |
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved |  |
-| 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved |  |
+| 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, not merged |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
 | 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
-| 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed |  |
-| 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed |  |
-| 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed |  |
+| 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed | done, `d6712ac`, not merged |
+| 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed | done, `3316fbf`, not merged |
+| 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed | done, `ce49c72`, not merged |
 | 4.37 | A double press on "Next photo" closes the next photo before it was seen | B | first | low | small | yes | asked on 24 December 2026 |  |
 | 4.38 | On phones, a double tap on "Remove this photo" or on the photo's X throws the whole report away | B | first | low | small | yes | asked on 24 December 2026 |  |
+| 4.39 | Deleting a cover while the mouse still holds it moves another cover | C | first | low | small | no | really rare: don't fix, the owner decides |  |
+| 4.40 | "Move pin" doesn't stop a report that waits for a cover to be painted | C | first | low | small | no | really rare: don't fix, the owner decides |  |
+| 4.41 | For a moment after the account is back, a report could be sent before the form knows of the open photo | C | first | low | small | no | really rare: don't fix, the owner decides |  |
+| 4.42 | Escape out of "Move pin" also closes the photo that was waiting | C | first | low | small | yes | really rare: don't fix, the owner decides |  |
+| 4.43 | Focus on "Next" is lost when another photo gets ready | C | first | low | small | yes | really rare: don't fix, the owner decides |  |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
@@ -293,7 +341,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.22 | The switch row exists six times | A | 3 | low | small | yes | approved |  |
 | 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
-| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | approved |  |
+| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | approved, but really rare: ask first |  |
 | 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
 | 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved |  |
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | after stage 2 |  |
@@ -321,7 +369,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
 | 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
-| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved |  |
+| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved, but really rare: ask first |  |
 | 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
 | 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
@@ -330,7 +378,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides | after stage 2 |  |
 | 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low | after stage 2 |  |
 | 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes | approved |  |
-| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | approved |  |
+| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | approved, but really rare: ask first |  |
 | 7.11 | After a change of the VAPID key, phones say "Alerts are on" and get none | B | 3 | low | small | yes | after stage 2 |  |
 | 7.12 | Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked" | B | 3 | low | small | yes | after stage 2 |  |
 | 7.13 | When the browser drops the subscription, ICEPik says notifications were blocked | B | 3 | low | small | yes, low | after stage 2 |  |
@@ -340,7 +388,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.17 | An iPhone that is too old is sent through the installation first | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes | after stage 2 |  |
 | 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes | after stage 2 |  |
-| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved |  |
+| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved, but really rare: ask first |  |
 | 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
@@ -541,6 +589,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 
 ### 1.16 After a change of the terms, two open tabs ask in turns
 - Group: B (it changes who is asked to agree: a later version already agreed to would count). Stage: 1. Risk: low. Effort: small. Recommend: yes.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: app/_components/icepik-app.tsx:26 (`accepted !== POLICY_VERSION`), lib/device-storage.ts:120-123 (`acceptPolicy`).
 - Problem: any other version counts as not agreed, also a newer one. Steps: keep ICEPik open in tab A; a version with new terms goes live; open tab B and agree. The new version is stored, tab A hears it (`storage` event) and replaces its map with the terms screen, titled "Our terms have changed" but showing the old terms, and whatever was open there is lost. Agreeing in tab A stores the old version, and tab B then asks again.
 - Fix: the versions are dates (`"2026-12-24"`), so ask only when nothing is stored or the stored date is earlier: `accepted === null || accepted < POLICY_VERSION`. Say in policy.tsx that the version must stay a date in this form. One effect the owner should know: if a release with new terms is ever taken back, people who agreed to the newer terms are not asked again for the older ones. The inline script of 1.3 and the early start of 1.1 must use the same comparison.
@@ -769,6 +818,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 
 ### 2.11 Cancel can fail to put the screen back
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: map:1577-1580 (`reportAtSearchedPlace`)
 - Problem: a check that was overtaken clears the snapshot of the one that overtook it: `if (spot === "stale") { reportSnapshot.current = null; return; }`. Steps, on a slow connection: choose a searched place, tap Submit a report (the spot is being checked), tap it again or press Escape (stops it), tap it once more before the first check has ended. The first check then ends as "stale" and wipes the new tap's snapshot. The form opens; Cancel leaves the map, the card and the search as they are, although 641-643 promises they go back.
 - Fix: keep the snapshot this call was started with, and clear it only if `reportSnapshot.current` is still that one.
@@ -1302,6 +1352,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.1 Covers drawn on one photo are lost when another photo finishes loading, and the face is posted
 - Group: C (privacy, please first). Stage: 1 or 2 (no style, no text). Risk: low. Effort: small. Recommend: yes.
+- How often: in normal use, when a second photo is added while the first is being covered. Fixed: `aa70ce4`.
 - Where: `app/_components/photo-picker.tsx:153-180` (`choose`), `:134-147` (`show`), `:288-290` (the tile's `onClick`), `:359-360` (`<PhotoCover key={viewer.seq}`)
 - Problem: when a chosen file is ready, `choose` always calls `show(added…)`, and `show` ends in `setViewer({ original, … seq: ++seq.current })`, also when a photo is already open large. The new `seq` is a new `key`, so React throws the open `PhotoCover` away. Its covers live only in its own state and are handed over only by the dialog's `close` event (`onDone`), which never comes when the dialog is removed. The tiles can be opened while a photo is being prepared, because they are only stopped by `if (!busy)`, and `busy` means posting or waiting, not `preparing`. Steps: add photo A, Done. Tap "+" and choose a large photo B. While it says "Preparing photo…", tap A's tile and cover a face. B becomes ready and the screen jumps to B. Done, Post. A is sent uncovered. The only sign is A's small tile, which still shows the face. A's blob: address (`viewer.shown`) is not released either.
   It needs no lucky moment: everything drawn on A before B is ready is lost, and nothing says so. Pressing Done on A just as B arrives has two more results. The press can land on the "Done" of B, which has just opened, so B closes unseen and A loses its cover too. Or, on a slow phone, `closed` (`:226-235`) still has the old `viewer` and sets it to null after `show` has opened B. A is covered then, but B is in the report without ever having been shown large, against the rule at `:223` ("so none is sent without being seen").
@@ -1311,6 +1362,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.2 A cover that has just been painted can be replaced by the uncovered photo again
 - Group: C (privacy). Stage: 1 or 2, with 4.1. Risk: low. Effort: small. Recommend: yes.
+- How often: really rare. Never in 14 tries with nothing forced. Fixed (approved, before the owner's rule for rare problems): `24d0d22`.
 - Where: `app/_components/photo-picker.tsx:174-175` (`choose`: `const list = [...latest.current, ...added]; onChange(list)`) and `:242, 247` (`remove`: `const list = photos.filter(…); onChange(list)`), against `:216-218` (`cover`: `pending.current.delete(original)`, then `onChange((list) => list.map(…))`)
 - Problem: `cover` swaps the covered copy in with an update that builds on the newest list. `choose` and `remove` send a whole list made from an older one: `latest.current` is only brought up to date in an effect after the next draw (`:78-80`), and `photos` is the list of the last draw. When a cover is finished and, before React has drawn that, another photo becomes ready (or is removed), the old list wins. The photo is back to its uncovered copy, its entry in `pending` is already gone, so nothing repairs it, and it is sent uncovered. Steps: cover photo A and press Done while photo B is still being prepared; or choose A and B together, cover A, "Next photo", and press "Remove this photo" on B just as A is finished. "Previous" at that same moment opens A large without its covers (`show` looks in the old list, `:137, 144`), and closing it then takes the covers off. All of these need two things to finish within the same few milliseconds, more on a slow phone. Rare, but before posting only the small tile shows it: it shows the face again, or a broken picture, because the old list points to an address that is already released.
   Seen in a browser, with the two moments forced together: the stored photo showed the face when they were 0 ms apart at full speed, and up to 10 ms apart with the processor slowed 4 or 6 times. With 20 ms between them it was covered. It never happened in 14 tries with nothing forced.
@@ -1319,6 +1371,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.3 "Post sighting" pressed at the moment a photo closes sends it without its new covers
 - Group: C (privacy). Stage: 1 or 2, with 4.1. Risk: low. Effort: small (one line). Recommend: yes.
+- How often: with a double press on "Done": likely on a slow phone, rare on a fast one. Fixed: `40cad7f`.
 - Where: `app/_components/photo-picker.tsx:107-110` (`working = preparing || covering > 0`, reported in an effect), `app/_components/photo-viewer.tsx:34, 47` (`close()`, then `onClose`), `app/_components/report-form.tsx:322` (`if (photoWork)`), `:352` (`photos.entries()`)
 - Problem: Done calls `dialog.close()`. The form is usable at once, but the covers are only handed over in the `close` event, which the browser sends as a separate task a moment later, and `photoWork` becomes true one more step later (React draws a state change made in an effect in a task of its own). A press on "Post sighting" that is handled in between finds `photoWork` false and posts `photos` as they were, uncovered. Done lies over "Post sighting": on upright phones by 94% (both the right half of the bottom row, `globals.css:7876-7879` and `4106-4112`), and with an upright photo also on tablets and desktops, by 44 to 48%. So a double tap or double click on Done does it when the device is busy and handles both in a row. On phones the safety tip catches it as long as it hasn't been answered for this report. It has been when an earlier post failed, or when "Post" was pressed while a photo was still being prepared and the photo then opened large (`checked.current` stays true). Larger screens have no such tip, so there it needs nothing but a double click.
   Seen in a browser, by two of us: Done and Post in one script step, at 1280x800 and 820x1180, and at 390x844 with the tip already answered: the stored photo showed the face each time. With real presses it depended on the time between them:
@@ -1390,6 +1443,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.10 A photo that fails half-way hides the next one, and its answer is not checked
 - Group: C for the server action, B for the database part. Stage: 3. Risk: low. Effort: small. Recommend: yes for the server action; the SQL line with the next migration.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: `app/actions/photos.ts:92-97`; `database/icepik_schema.sql:1248` (`count(*) + 1`), `:1266-1281` (`photo_uploaded`), `:1307` (`p.position = photo_position`); `app/_components/sighting-photos.tsx:42`
 - Problem: a place (1 to 3) is reserved, the file is stored, then the photo is marked ready. If the last call fails, line 97 returns `generic` but leaves the reserved place; if the upload fails, the result of `photo_upload_failed` is not looked at. The next photo then gets place 2 and is ready, so `photo_count` is 1, and the card asks for places 1 to `count`, that is place 1, which is never ready: "This photo couldn't be loaded." The photo at place 2 is never shown to anyone. It takes a failed call between ICEPik's server and Supabase, so it is rare. Second, line 97 tests `!data`: when the report was deleted meanwhile (from another tab), the function returns an empty row, which PostgREST sends as an object with null fields as far as I know (the stand-in sends `null`, `scripts/mock-supabase.mjs:724`). The form then takes that for the report: no card opens, and the notice says "Sighting posted. Everyone can see it now." No false pin appears, because `isActive` (`lib/sightings.ts:52-54`) leaves out a row without an expiry time.
   Seen in a browser with a scratch copy of the stand-in that can fail: two photos, the first one's last call failed: the card showed one square, "This photo couldn't be loaded.", and the good photo never. With the empty row: no card, and "Sighting posted. Everyone can see it now." That the function does return a row of empty fields was seen in Postgres 16 with the project's schema; PostgREST itself wasn't tried.
@@ -1511,6 +1565,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.25 A photo open from a card vanishes when the report becomes Disputed, and can open again by itself
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, with 4.9; it is rare.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: `app/_components/sighting-photos.tsx:29-31` (`count` is 0 for "disputed"), `:71` (`if (!count) return null`), `:33` (`open`)
 - Problem: photos of a Disputed report are hidden, which is right. But `open` keeps its value. Steps: open a photo large; votes of others make the report Disputed: the photo and the thumbnails vanish, and focus falls to the page. If a later vote changes the status back while the card is still open, the photo opens large again by itself. Seen in a browser at both sizes, with the status changed in the stand-in's answer.
 - Fix: set `open` to null when `count` becomes 0. It can't be closed through the dialog as in 4.9, because `:71` takes the dialog away in the same moment. If focus was in the photo, move it to the card's close button.
@@ -1518,6 +1573,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.26 A double press on "Done" posts the report
 - Group: B (a press is ignored for a moment). Stage: 1 or 2, with 4.3. Risk: low. Effort: small. Recommend: yes; the owner's choice.
+- How often: every time with a double press on "Done", when a kind is chosen. Fixed: `a52eb7b`.
 - Where: `app/_components/photo-viewer.tsx:34, 47`, `app/_components/report-form.tsx:304-364` (`submit`); the overlap is in 4.3
 - Problem: "Done" of the large photo lies over "Post sighting". When the form is complete (a kind is chosen), the second press of a double click or double tap lands on "Post sighting" and the report goes out before the person meant it to. On phones the safety tip still stands in between, unless it was answered already. On tablets and desktops there is no tip. With 4.3 done the photo is covered, but the report is public all the same.
   Seen in a browser with an upright photo, presses on the left part of Done, 120 and 250 ms apart: the post was sent every time, at 1280x800, 820x1180 and 1440x900. With a landscape photo there is only an overlap at 1024x768 and 1180x820.
@@ -1542,6 +1598,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.29 With a clock that runs ahead, the map says there are no sightings
 - Group: C (the fix may add one small request to ICEPik's own server, only when the clock is clearly wrong). Stage: 2. Risk: medium. Effort: medium. Recommend: yes, low priority: phones set their clock by themselves, so this needs a time that was set by hand and is hours ahead. But a false "No sightings in this area" is the worst wrong answer this app can give.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: `lib/sightings.ts:52-54` (`isActive`), `lib/use-live-sightings.ts:98-103, 184-190`; `map-app.tsx:1152-1160` (`onSelectedGone`)
 - Problem: the database already leaves out expired sightings, and the browser filters them a second time with the device's clock. A report lasts 4 hours, so a clock 4 hours ahead hides every new one. `PLAN.md:106` accepts a wrong clock for the offer of photos only.
   Seen in a browser with the page's clock moved: 5 hours ahead all 8 pins showed (they had 6 hours left); 6.5 to 7 hours ahead there were 0 pins, "0 sightings" and "No sightings in this area". Posting with a clock 5 hours ahead: the form closed, no card opened, and the notice said "That sighting is no longer on the map.", while the report was on the map for everyone else.
@@ -1558,6 +1615,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.31 A new cover isn't centred on the tap when the photo is small on screen
 - Group: C (privacy: part of a face can stay uncovered until the person moves the square). Stage: 1 or 2, with 4.1. Risk: low. Effort: small. Recommend: yes.
+- How often: every time on a phone with a wide photo. Fixed: `371a992`.
 - Where: `app/_components/photo-cover.tsx:161-172` (`add`), `:138-143` (`fit`), 29 (`START`), 32 (`SMALLEST_PX`)
 - Problem: the comment says "A new square centred at (x, y)". `add` works the corner out for a square of 18% of the shorter side, and `fit` then makes it at least 44 px, but keeps the corner. So everything that is added goes to the right and down. On a phone that is the usual case for a wide photo.
   Seen in a browser, by two of us, at 390x844 with a photo of 1600x900 (334x188 px on screen): 17 px to the left and above the tap, 27 px to the right and below. At 1280x800, where the square is larger than 44 px, it was centred. "+" and "−" keep the middle.
@@ -1582,6 +1640,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.34 On a busy phone, the end of a drag is lost when "Done" follows at once
 - Group: C (privacy: the cover stays smaller, or where it was). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes, so after checkpoint 1: fixed under the brief's rule for bugs found later.
+- How often: really rare. Never seen without forcing it. Fixed before the owner's rule for rare problems: `d6712ac`.
 - Where: `app/_components/photo-cover.tsx:113-116` (`coversRef`), `:283-303` (`onPointerMove`), `:323` (`onClose`)
 - Problem: "Done" hands over `coversRef.current`, which is only filled after React has drawn. React draws a movement with less hurry than a press. While the page is busy, the browser can deliver the last movement, the release, "Done" and the photo's closing one after the other, before anything is drawn. The photo is then covered as it was before that movement.
   Seen in a browser, with that order forced: a corner dragged from 60% to 90% of the photo stayed at 60%. Never seen with nothing forced. In three other orders the movement was kept, so a first try to show it failed.
@@ -1590,6 +1649,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.35 When the account changes in another tab, covers being drawn are lost and the photo can go out without them
 - Group: C (privacy). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes: fixed under the brief's rule for bugs found later.
+- How often: really rare. It needs a second tab that logs in to another account while a photo is open. Fixed before the owner's rule for rare problems: `3316fbf`.
 - Where: `app/_components/photo-picker.tsx:104-128` (what is shown without access), `:361` (`start`), `app/_components/report-form.tsx:352` (`photos.entries()`)
 - Problem: the form learns at once when another tab logs in to another account, or when the session ends. If the new account can't add photos, the picker shows its line instead of the photos, and the photo open large disappears without telling anyone its covers. The photo stays in the report as it was. Two results: "Post sighting" still sends the uncovered photo to the server, which refuses to store it. And when the first account comes back, the photo opens again without the covers, so "Done" leaves it uncovered and it is posted.
   Seen in a browser with two tabs.
@@ -1598,6 +1658,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.36 "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map
 - Group: C (privacy: a photo can be sent without ever having been seen large). Stage: first, with 4.1. Risk: low. Effort: small. Recommend: yes. Found on 24 December 2026 in the review of the cover fixes: fixed under the brief's rule for bugs found later.
+- How often: seldom, but possible in normal use: a large photo takes a second or more, and "Move pin" is on the same screen. Fixed: `ce49c72`. What is left: 4.42.
 - Where: `app/_components/photo-picker.tsx:153-180` (`choose`), `app/_components/photo-viewer.tsx:37-40` (`showModal`), `app/_components/map-app.tsx:2638` (`hidden`)
 - Problem: "Move pin" hides the form but keeps it. When the photo is ready, it opens inside the hidden form. The browser accepts that: nothing is to be seen, but the map, the pin and "Back to form" no longer react. Escape closes the photo nobody saw, against the rule in the code ("so none is sent without being seen"), and the report can be posted with it.
   Seen in a browser.
@@ -1606,19 +1667,61 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 
 ### 4.37 A double press on "Next photo" closes the next photo before it was seen
 - Group: B (a press is ignored for a moment, as in 4.26). Stage: first, or 2. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found on 24 December 2026 in the review of the cover fixes, so not part of the answer at checkpoint 1.
+- How often: every time with an ordinary double press, when two or more photos are chosen together.
 - Where: `app/_components/photo-cover.tsx:436-462` (the buttons), `app/_components/photo-viewer.tsx:34`
 - Problem: two photos are chosen together. "Next photo" is pressed twice. The next photo opens within one or two frames, with "Done" in the same place, so the second press closes it after a flash. It then counts as seen, and is posted without covers. The same can happen when a photo opens just as the person presses "Post sighting", because "Done" lies over it.
-  Confirmed by a second reviewer from the code and from React's own code. Not yet run in a browser.
+  Seen in a browser, at 390x844 and 1280x800, with 120 and 250 ms between the presses: every time.
 - Fix: ignore "Done", "Next photo", "Remove this photo", Close and a press outside for half a second after a photo has opened, as 4.26 does for "Post sighting". Nothing on screen changes.
 - Checks: `photo-flows.mjs`: a double press leaves the second photo open.
 
 ### 4.38 On phones, a double tap on "Remove this photo" or on the photo's X throws the whole report away
 - Group: B (a press is ignored for a moment, as in 4.26). Stage: first, or 2. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found on 24 December 2026 in the review of the cover fixes, so not part of the answer at checkpoint 1.
+- How often: every time with an ordinary double tap, on a phone.
 - Where: `app/_components/report-form.tsx:610` (Cancel), `app/_components/map-app.tsx:2648` (the form's X), `:644-669` (`cancelReport`)
 - Problem: on a phone "Remove this photo" lies over the form's "Cancel", and the photo's X over the form's X. Both close the report without asking, because they are a clear choice. The second tap of a double tap isn't one, but it lands there: the text, the photos and the covers are gone.
-  Confirmed by a second reviewer from the code and the styles. Not yet run in a browser.
+  Seen in a browser at 390x844, with 120 and 250 ms between the taps: every time, for both buttons. At 1280x800 the form stayed.
 - Fix: let those two buttons ignore a press for half a second after a photo has closed, as 4.26 does. Nothing on screen changes.
 - Checks: `photo-flows.mjs`: a double tap on each leaves the form as it was.
+
+### 4.39 Deleting a cover while the mouse still holds it moves another cover
+- Group: C. Stage: none. Risk: low. Effort: small. Recommend: no. Found in the second review of the cover fixes, 24 December 2026. It was so before.
+- How often: practically impossible in normal use: the keyboard and the mouse on the same cover at the same time.
+- Where: `app/_components/photo-cover.tsx` (`remove`, `undo`, `onPointerMove`)
+- Problem: `remove` takes the cover out of the list, but the drag goes on with its number. That number now belongs to the next cover, which jumps to the place of the deleted one. The person sees it. Seen in a browser.
+- Fix: end the drag in `remove` and `undo` (`drag.current = null`).
+- Checks: none.
+
+### 4.40 "Move pin" doesn't stop a report that waits for a cover to be painted
+- Group: C. Stage: none. Risk: low. Effort: small. Recommend: no. Found in the second review of the cover fixes, 24 December 2026. It was so before.
+- How often: really rare. Painting takes a fraction of a second, and "Post sighting" ignores presses for the first half second.
+- Where: `app/_components/report-form.tsx` ("Move pin", and the effect that sends the waiting report)
+- Problem: the report waits, the person presses "Move pin", the cover is ready, and the report is posted from behind the map: at the old spot, or at one that was tapped but not confirmed. Seen in a browser, with the painting held back. The rest of 4.4 is about "Move pin" while a report is being posted, and stays approved.
+- Fix: "Move pin" stops the wait, as Cancel does.
+- Checks: none.
+
+### 4.41 For a moment after the account is back, a report could be sent before the form knows of the open photo
+- Group: C (privacy). Stage: none. Risk: low. Effort: small. Recommend: no. Found in the second review of the cover fixes, 24 December 2026. What is left of 4.35. It was so before.
+- How often: practically impossible in normal use. It needs a second tab that logs in twice while a photo is open here, and a press on "Post sighting" in the few thousandths of a second between two steps of React.
+- Where: `app/_components/photo-picker.tsx` (`onWorking`, reported in an effect)
+- Problem: the form is drawn with photos allowed again one step before it hears that a photo is open, so a report sent in between doesn't wait. Seen in a browser only with a script that sends the form at that moment.
+- Fix: `useLayoutEffect` instead of `useEffect` there, and stop a waiting report when a photo comes on screen.
+- Checks: none.
+
+### 4.42 Escape out of "Move pin" also closes the photo that was waiting
+- Group: C (privacy: the photo wasn't seen large). Stage: none, or with 4.37. Risk: low. Effort: small (one line). Recommend: yes; the owner's choice. Found in the second review of the cover fixes, 24 December 2026.
+- How often: really rare. It needs a keyboard, "Move pin" in the second or so in which a photo is being prepared, and Escape instead of "Back to form".
+- Where: `app/_components/map-app.tsx` (`onKeyDown`)
+- Problem: Escape brings the form back, the waiting photo opens at once, and the browser then uses the same key press to close it. Before 4.36 the photo was closed unseen too, and the map was frozen besides. Seen in a browser.
+- Fix: `preventDefault()` for the Escape that leaves "Move pin".
+- Checks: none. Add one to `photo-flows.mjs` if it is fixed.
+
+### 4.43 Focus on "Next" is lost when another photo gets ready
+- Group: C. Stage: none, or with 4.37. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found in the second review of the cover fixes, 24 December 2026. New with 4.1.
+- How often: really rare. It needs two photos in the report, a third being prepared, and keyboard focus on "Next" at the moment it is ready.
+- Where: `app/_components/photo-cover.tsx` (the row with Previous and Next)
+- Problem: "Next" goes, because "Next photo" takes its place, and focus goes with it. The next Tab starts at the top of the photo's window. Seen in a browser.
+- Fix: move focus to "Next photo" if it was on "Next".
+- Checks: none. Add one to `photo-flows.mjs` if it is fixed.
 
 ## Looked at and left alone (area 4)
 
@@ -1959,6 +2062,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 
 ### 6.2 With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error
 - Group: C. Stage: 2, with 6.20 and 5.1. It changes no style and no text, and `map-app.tsx` is split in that stage. Risk: low. Effort: small. Recommend: yes.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: map:326-328 (`setupShowing = setupOpen ?? setupDone === false`); `lib/device-storage.ts:219-222` (`useSetupDone`), 62-69 (listens to `storage`)
 - Problem: a setup that opened by itself has `setupOpen === null`, so storage decides at every moment, and another tab's `icepik.setup = "done"` reaches this tab at once.
 - Steps: open ICEPik in two tabs on a new device and agree; the setup shows in both. In tab B go to Account and Create an account, until the recovery key shows. In tab A tap Close. In tab B the setup is gone in the middle of the step, and with it the key, which "shows only once" (map:749-750). The question that Close, Escape and Back ask first (map:780-783) is never asked. The same happens while the account is still being saved: the key is made, but nobody sees it.
@@ -2235,6 +2339,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 
 ### 7.1 If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off
 - Group: B (the browser ends the subscription with its push service at an opening where nothing is sent today). Stage: 2 (serious, and it touches no style and no translators' file). Risk: low. Effort: small. Recommend: yes, first of this area with 7.27.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Seen in a browser: the app killed while it waited for the answer, then opened again. Alerts are off in the app, but the subscription, the worker and the server's row are still there. Reloading the page is harmless in Chromium: the page hears that its request was cut off and ends the subscription; only the row stays.
 - Where: client:317-388 (`enableAlerts`, `finishEnabling`), 238-251 (`prepareAlerts`), 254-262 (`releaseAlerts`); upkeep:69-82
 - Problem: turning on goes: browser subscription, row on the server (`createPushSubscription`, client:353), and only after the answer the phone's own copy and `on: true` (375-382). If the page goes away in between, the row and the subscription exist, but the phone has `on: false` and no id to delete the row with. Nothing repairs this at the next open: every job in upkeep needs `on`. Only opening the Alerts screen again, in Settings or the setup, does (client:245: `if (!device || !readAlertSettings().on) await subscription.unsubscribe()`), and so do Clear this device and deleting the account.
@@ -2310,6 +2415,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 
 ### 7.10 A late answer creates the alerts' database again after "Clear this device"
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Where: `lib/alerts/idb.ts:105-120` (`writeCopy` always opens with `open(true)`); client:477, 494-500, 569, 616, 638
 - Problem: `disableAlerts` waits at most 10 seconds for the server and then removes everything, on purpose. An update that was already under way isn't stopped. When its answer comes, `syncServer` goes on to `writeCopy({ … })` without looking whether alerts are still on, and that creates the database again. Steps: alerts on, open ICEPik and lose the connection to a hang before the renewal is answered, Settings, Clear this device; the terms show; then the connection recovers while the page is still open. The cleared phone has a database "icepik-alerts" again: empty, or with the id, secret and push address of the row (deleted right after) if the address was new. No places; for those see 7.27.
   Run in Node: after Clear no database and no keys; after the late answer the database exists, empty.
@@ -2384,6 +2490,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 
 ### 7.27 "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone
 - Group: B (a delete is sent that isn't sent today). Stage: 2 (privacy; it touches no style and no translators' file). Risk: low. Effort: small. Recommend: yes, first of this area with 7.1.
+- How often: really rare in normal use. Approved before the owner's rule for rare problems, so don't start it until the owner has decided (the table near the top).
 - Seen in a browser: with the terms on screen nothing was left. After the answer came, the database was back with the exact point of home in it, alerts were saved as on, and the server had one row.
 - Where: client:325-390 (`finishEnabling`), 397-422 (`disableAlerts`), 254-256 (`releaseAlerts`); `app/_components/settings-dialog.tsx:1268-1277` (`clearDevice`), 1164 (deleting the account)
 - Problem: `disableAlerts` doesn't know that alerts are being turned on. No `device` is stored yet, so it deletes nothing on the server, ends the subscription, removes the copy and saves nothing; `clearDeviceStorage()` then forgets the places and the terms show. When the server's answer to `createPushSubscription` arrives after that, `finishEnabling` goes on as if nothing had happened: it writes the copy with `places` from the tap (name, latitude and longitude of home) and saves `on: true`.
