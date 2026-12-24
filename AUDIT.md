@@ -92,7 +92,7 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | 5. Accounts and Settings | yes | yes |
 | 6. The setup and small parts | yes | yes |
 | 7. Alerts | yes | yes |
-| 8. Styles | | |
+| 8. Styles | yes | yes |
 | 9. The database | yes | yes |
 
 Areas 4 and 6 were checked in a second session. There, nearly every bug was also tried in Chromium against the stand-in database, by other agents and in part by me. A further agent read each area fresh before seeing the findings, and one more tried to refute what was new. "Seen in a browser" marks what was seen. What could not be tried is said in the item. Where a trial slowed the processor (4 or 6 times, as Chrome's tools do), it says so. Safari, Firefox, real phones and screen readers were not available.
@@ -2184,6 +2184,186 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 In full, by both readers: app/_components/alerts-settings.tsx 579, lib/alerts/client.ts 665, lib/alerts/idb.ts 152, lib/alerts/strings.ts 96, lib/alerts/upkeep.ts 149, public/sw.js 397, app/actions/push.ts 181, app/api/push/renew/route.ts 74, lib/push-cells.ts 44, supabase/functions/push-sightings/index.ts 563, supabase/functions/push-sightings/webpush.ts 227, supabase/functions/push-sightings/deno.json 3. Together 3,130 lines. Nothing of the area is left unread.
 
 Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, lib/geo.ts, lib/units.ts, lib/device-storage.ts, lib/use-my-position.ts, lib/same-origin.ts, lib/turnstile.ts, lib/supabase/admin.ts, lib/run-action.ts, next.config.ts. The second reader read HANDOFF.md, lib/geo.ts, lib/device-storage.ts, lib/use-my-position.ts and lib/same-origin.ts again. In parts, by searching: map-app.tsx, settings-dialog.tsx, setup-screen.tsx, globals.css, messages/en.json (by script), database/icepik_schema.sql (838-1106), docs/database-handoff.md, docs/accessibility-checklist.md, PLAN.md, README.md, scripts/alerts-flows.mjs, scripts/setup-flows.mjs, scripts/i18n/check.mjs, scripts/lib/app-states.mjs, AUDIT.md (areas 1 to 6), node_modules/next's action queue.
+
+# Area 8: Styles
+
+## Loading (area 8)
+
+### 8.1 The terms screen waits for the styles of the whole app
+- Group: A. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, together with 1.1.
+- Where: `app/layout.tsx:8-10` (imports `leaflet.css`, `globals.css`, `morph.css`); css, whole file.
+- Problem: the stylesheet blocks the first paint. It is 24.6 KB compressed, and the rules that can match anything on the terms screen (Tailwind's reset, both colour blocks and `morph.css` included) are about 6.5 KB of that.
+- When: the brief lets stage 3 wait for the translations because translators may change styles. This item belongs to stage 1 but touches the same file, so do it as one small commit that only moves rules.
+- Fix: a new file `app/base.css` with `@import "tailwindcss"`, the colours, the page basics and the terms, imported by `layout.tsx` with `morph.css`. `globals.css` keeps the rest and its name, so the translators' changes still merge into it, and `map-app.tsx` imports it after `leaflet/dist/leaflet.css`. It only helps once `map-app.tsx` loads with `import()` (1.1).
+  - Moves whole: 1-458, 1186-1202 (`.icon-button`), 1529-1575, 1745-1752 (`.form-error`), 2552-2652, 3243-3259 (safe areas and the phone's text size, keeping `--layout`), 3303-3306, 4166-4180, 4515-4522, 5172-5174, 5410-5561, 5733-5735, 5768-5825, 5925-5928, 7186-7200.
+  - Lists that serve both screens: take out only the terms' selectors: 3308, 3834, 5109, 5128, 5180, 5918, 5949, 5956, 6002, 6017, 6039.
+  - Order: every rule that would move up was compared with every rule it would jump over, twice, with two different scripts. Two things change the result. First, `.search-clear svg` (601), `.search-save svg` (611) and `.rights-card-close svg` (879) are beaten today by `.icon-button svg` (1199), which has the same weight and comes later. After the move they would win and make three icons smaller. Delete them first (8.12). Second, if `leaflet.css` moves too: its `.leaflet-container { outline-offset: 1px }` weighs the same as `:focus-visible` (417) and would then come later, so the ring round the focused map would sit 1 px instead of 2 from the map's edge. Most of that ring is off the screen or covered, but to keep it, add `outline-offset: 0.125rem` to `.leaflet-container` (992). `morph.css` would come before `globals.css` instead of after it: no rule in one competes with a rule of equal weight in the other.
+  - Side effect: Tailwind only works on a file that holds one of its own `@` rules or an `@import` (`node_modules/@tailwindcss/postcss/dist/index.js`, "Quick bail check"). Without the import on line 1, what stays in `globals.css` no longer gets Tailwind's plain-colour fallbacks for `color-mix()`: 37 of the 59 (tried on a copy). The two forms look the same in every browser that knows `color-mix()`. Of the browsers Next.js builds for here (Chrome and Edge 111, Firefox 111, Safari 16.4, and newer), only Firefox 111 and 112 don't know it, and they would lose some shadows and tints. Compare the built files once for other differences.
+  - `scripts/glass-contrast.mjs` reads the colours (58) and one rule of the lamp (`lavaBackdrop()`, 114-119) from `app/globals.css`. It must read both files and check the same things.
+- Gain: about 18 KB less on the terms screen (about 1 KB less than that until 1.23 is done, because Tailwind's unused classes move along with its import), plus about 2.5 KB if `leaflet.css` moves too. That is 0.1 s at 1.6 Mbps, all of it before the first paint, and less to parse. A returning person downloads the same amount in two files, so ask for `globals.css` as early as the map's code, and measure the first pin as well.
+- Checks: `capture-layout.mjs --compare` (its states include the terms but no page of the setup), `a11y-audit.mjs`, `glass-contrast.mjs`. No script checks every colour: compare pictures of every state before and after. Add a check that "I agree" never shows the map without its styles.
+
+### Tailwind: numbers for item 1.23 (no item of its own)
+
+- 1.23 is right that no Tailwind class or function is used, only its reset.
+- Its unused classes, their `@property` rules and the fallback for those are 7 KB, 1.2 KB compressed: that is what `source(none)` saves.
+- Tailwind also writes each `color-mix()` twice, a plain colour first and the real one inside `@supports (color: color-mix(in lab, red, red))`: 59 blocks, 9 KB, 0.7 KB compressed. It has no setting for this, but it only does so in a file with one of its own `@` rules or an `@import`, so 8.1 removes 37 of the 59 (5.5 KB, uncompressed) without further work.
+- Check: changed: the notes said that only leaving Tailwind would remove these blocks. Running its step on the rest of the file showed otherwise.
+
+## Speed in use (area 8)
+
+### 8.2 Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it
+- Group: A. Stage: 3 (styles). Risk: medium. Effort: small. Recommend: yes, if a measurement shows the gain.
+- Where: css:5585-5592 and 5737-5749 (`.modal-layer:has(.account-form) > .lava`), 5421-5533 (the blobs). Log in, Save account and the recovery screens, in Settings and in the setup, at every size.
+- Problem: `.lava` covers the screen and has `backdrop-filter: blur(0.75rem) saturate(1.2) brightness(0.6)`. Its four children never stop moving (`animation: lava-a 41s … infinite`), so the browser very likely redraws the screen for each frame, blur included (how browsers are known to work, not measured here). But the map shows only through the top 30%: `--lava-fade` ends with `var(--lava-base) 30%` (css:83-90, light 240-246), which is solid. 70% of the blur is never seen.
+- Fix: put the filter and the fade on `.lava::before`, 30% high, under the blobs, and give `.lava` the solid colour from 30% down only (a gradient with one hard stop). Start that solid colour about 2 px higher, under the end of the fade: two edges that only touch let the map show through as a thin line where they meet on part of a screen pixel, as the comment at 4866-4870 tells of another place. The fade's stops count from the full height, so its background size becomes `100% calc(100% / 0.3)`. The rule for light mode (5746) and the one that switches the filter off (5930-5934) move with it. Without `backdrop-filter`, `.lava` stays solid as today (5591).
+  In the same change, move `will-change: transform` (5448) into the motion block at 5513: with reduced motion the four blobs never move, yet each keeps a layer of its own.
+  Two scripts look for the filter on `.lava` itself and must follow: `scripts/glass-contrast.mjs:114-119` (`lavaBackdrop`) and `scripts/lib/seen-behind.mjs:27` (`*:not(.lava), *::before …`, which would switch off the darkening too once it is on `::before`), which `a11y-audit.mjs` uses.
+- Gain: 70% less area to blur in each frame. This is work for the graphics chip, so it shows in frame times and battery, not in the time the main thread is blocked. A cloud machine without a graphics chip exaggerates it: judge on a real phone.
+- Checks: `glass-contrast.mjs`, `a11y-audit.mjs` (states login, save, forgot, key). Compare pictures with the lamp paused, in both modes, above all around the 30% line.
+
+### What the other effects cost (read, not measured; no item)
+
+- **Nothing runs while it can't be seen.** The lamp is `display: none` until a form with it shows (5573). The locate pulse stops after five turns (5233). The ring round a photo cover's corner (7681) runs only while that corner waits for a tap. The rest plays once. With reduced motion or high contrast the lamp stands still or is gone.
+- **The lamp on the terms screen** uses only `transform` and has no blur: the terms card has a plain see-through colour (5733), no `backdrop-filter`. The note in area 1 that there is one is wrong. The cost is four see-through layers, each larger than the screen (110vmax), drawn over each other in every frame. On a phone of 390x844 with three pixels to a point, each blob is 2785 pixels square, so up to 31 MB of graphics memory each if the browser keeps it whole (worked out, not measured). I found no cheaper way to the same picture. It is painted for the first time together with the terms, so one trial without the blobs would show whether it delays "terms visible".
+- **Glass on phones** is small: the tab bar (5008), the alert card (4990), the banner and the account message (4929). Dialogs are solid pages there (3974).
+- **The tab bar's highlight** moves by `--front` and `--end` (5146-5168, 4282-4299), so each frame of its 0.4 s is laid out and painted on the main thread, for the bar only. Moving it with `transform` would bend its round ends. Leave it.
+- **"Submit a report" shrinking** while the map moves (3707-3731) animates `gap`, `padding` and a grid column: layout in each frame for 0.32 s, for one small button outside the page's flow. Leave it.
+- **Icon movements** (area 6 asked): `stroke-width` and `stroke-dashoffset` repaint one icon for 0.32 s. On the tab bar the glass is drawn again too, a strip 66 px high. Leave it.
+- **Pins** (area 3 asked): `filter: drop-shadow` (1129) is painted when a pin is made or selected. Dragging moves the finished picture. Worth a look only if moving 200 pins misses the target.
+- **Fading list ends** on upright phones (`mask-image`, 4401) need one more full-screen pass while the list scrolls. A gradient in `--surface` over the list's end would give the same picture, because what lies behind is solid `--surface`. Only if scrolling is measured as slow.
+- **Shadows**: only the vote buttons animate `box-shadow` (5122), for 0.15 s.
+- Check: changed: the memory was given for one screenful, but the blobs are larger than the screen. The rest was read again and is right.
+
+## Bugs (area 8)
+
+### 8.3 Light mode: selected text is dark on blue
+- Group: B (a bug; in B because the fix changes the colour of selected text in light mode). Stage: 3 (styles). Risk: low. Effort: small. Recommend: yes.
+- Seen in a browser: selected words on the terms screen are #15191e on #2f6f9f, 3.27 to 1.
+- Where: css:392-396 (`::selection`).
+- Problem: the comment says "Selected text stays readable: white on the darker blue (5.4:1)", but the rule uses `color: var(--text)`, which is `#15191e` in light mode, on `--blue-strong`, `#2f6f9f` in both modes: 3.27:1. It needs 4.5:1. To see it: light mode, select words in the terms or in a sighting.
+- Fix: `color: var(--on-fill)`, white in both modes. Dark mode stays the same.
+- Checks: none (`a11y-audit.mjs` selects no text). `glass-contrast.mjs` could take the pair.
+
+### 8.4 High contrast mode: the search box doesn't show that it has focus
+- Group: B (a bug; in B because the fix changes what people see in high contrast mode). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Seen in a browser: with forced colours the box looks exactly the same before and after it gets focus.
+- Where: css:564-572 (`.search input`, `outline: none`), 554-557 and 6178-6180 (`.search-field:focus-within`), 5394-5401 (the forced-colours rule that leaves it out).
+- Problem: focus shows as a blue border and a `box-shadow`. In forced colours the browser paints no shadow and gives every border the same colour. The other text boxes get `outline: 0.1875rem solid Highlight` for that reason (5394), but `.search-field` is in none of the forced-colours blocks. To see it: Windows high contrast, Tab to the search box: nothing but the text cursor changes.
+- Fix: add `.search-field:focus-within` to the rule at 5394.
+- Checks: none (no script turns on forced colours). Playwright can, with `forcedColors: "active"`.
+
+### 8.5 Light mode on a phone: "Remove this photo" turns white on light grey while pressed
+- Group: B (a bug; in B because the fix changes a colour). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: css:8036-8040 (`.secondary-button:active…`), 7814-7820 (the colours of the phone's photo screen); button in `app/_components/photo-cover.tsx:441`.
+- Problem: on phones the photo screen is dark in both modes and sets seven colours again (`--text: #ffffff` …), but not `--card-press`, which stays `#d3dae2` in light mode. While the button is pressed it gets that background (the rule comes after `.cover-actions .cover-quiet`, 7762-7771, and is at least as heavy) under white words: 1.41:1. The comment at 114-115 promises that words on it "stay above 4.5:1 (light)".
+- Fix: add `--card-press: #25262a` to the list at 7814.
+- Also there: the line above the buttons (7753, `--line`) is nearly white in light mode and hardly visible in dark mode, though the screen is the same. Changing it changes the look, so ask first (B).
+- Checks: none (`a11y-audit.mjs` presses nothing).
+
+### 8.6 The setup dialog never gets the width its rule asks for
+- Group: B (either way the owner decides how wide it is). Stage: 3. Risk: low. Effort: small. Recommend: ask; without an answer keep today's width.
+- Seen in a browser: at 1280x800 Settings is 709 px wide and the setup 658 px.
+- Where: css:6628-6634, 6346-6348, 6704-6709.
+- Problem: "Tablets and desktop: a little larger than Settings, for the pages that show two things at once" sets `width: min(60rem, 100%)`. The older rule at 6346, `.modal-layer .modal:has(.setup.split[data-layout="wide"])` with `width: min(52rem, 100%)`, is heavier (five classes and attributes against four) and wins. So the setup is narrower than Settings (56rem), not larger: about 658 px instead of 759 at 1280x800. The height from the same rule (47rem) does work. The 60rem came with commit bad3964 (23 December), the 52rem is from 14 December. Worked out from the rules, not measured. For the same reason 6704-6709 ("Tablets: as wide as Settings", 40rem) doesn't reach the setup's own pages: tablets get the wide setup too (`setup-screen.tsx:125`). It does set the width of Log in and Save account when they are opened from the setup on a tablet, because `SetupScreen` then shows `SettingsDialog` alone, without `.setup` and `.split` (`setup-screen.tsx:181-196`). So it must stay.
+- Fix: to keep the look, delete line 6632 only. To get the intended width, delete 6346-6348 only. Either way keep 6704-6709, and correct the comments at 6628 (when the look stays) and 6704 (it is about Log in and Save account).
+- Checks: none for its size: `capture-layout.mjs` has no state of the setup. `setup-flows.mjs` covers its use.
+
+### 8.7 Reduced motion: a photo cover's corners still spring
+- Group: B (a bug; in B because the fix changes an animation, for people who ask for less motion). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: css:7649-7656 (`.cover-handle::after`), 7658-7660, 7672-7676.
+- Problem: "Motion … Only when motion is welcome" (5093-5099), but `transition: scale var(--motion-fast) var(--ease-pop)` stands outside any motion query, unlike the cover itself (7610). With reduced motion, tapping a corner still makes it grow past its size and settle.
+- Fix: move the `transition` into the `no-preference` block at 7678.
+- Checks: none.
+
+### 8.8 Phones: the keyboard hint while choosing a spot is 14 px
+- Group: B (a bug; in B because the fix changes the size of a visible text). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: css:6332-6336 (`.pick-key-hint`, `font-size: 0.875rem`); shown by `map-app.tsx:2503`.
+- Problem: "nothing a person reads on a phone is smaller than 16px. The tab labels and the map's credits are the only exceptions" (3832). It is the only text I found that breaks this. It shows only while the map has keyboard focus, so with a keyboard connected to the phone.
+- Fix: a phone rule with `font-size: 1rem` after it; the list at 3834 comes too early in the file.
+- Checks: `a11y-audit.mjs` checks 16 px, but its state "pick" doesn't focus the map with the keyboard.
+
+### 8.9 Less transparency: two dialogs keep their see-through layer
+- Group: B (changes the look for people with this setting). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: css:7360-7366 (`.photo-viewer::backdrop`), 7419-7423 (`.post-check::backdrop`); compare 5276-5321.
+- Problem: with "Reduce transparency" the layer behind dialogs is meant to hide what's behind ("the layer behind dialogs loses its blur and hides what's behind", 5277; `--overlay-solid`, 58 and 232). `.modal-layer` does that; these two stay `var(--overlay-tint)`, 40 to 60% see-through. No text sits on them, so nothing is unreadable.
+- Fix: `background: var(--overlay-solid)` for both backdrops with reduced transparency. Not in the block at 5281: the rules at 7360 and 7419 weigh the same and come later, so they would win. Put it after 7423, in a block of its own with the same condition.
+- Checks: none.
+
+### 8.10 Hover colours stay on after a tap, and show on buttons that are switched off
+- Group: B (changes the look). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Seen in a browser: the locate button is still in its hover colour a second after a tap on a phone screen.
+- Where: on touch: css:490, 643, 793, 1035, 1195, 1242, 1369, 1549, 1558, 1566, 1651, 1997, 2169, 2696, 3439, 3473, 4966, 4997, 5781, 6226, 7083, 7457, 7524, 7658, 7732, 7768. Switched off: 1549, 1558, 1566.
+- Problem: "Hover only where there's a pointer to hover with: on touch screens a tapped row would stay lit" (2817) is applied to the rows of Settings, the report form and the setup (2819-2835), and `morph.css` does the same for icons. The rules above have no such condition. `docs/accessibility-checklist.md:77` promises it for the profile menu too ("Hover colours only where a pointer can hover, so a tapped row doesn't stay lit"), but the menu's rows (7083) have none. Example: tap the locate button on a phone and it keeps `--control-hover` until the next tap elsewhere. Second, `.primary-button:hover`, `.secondary-button:hover` and `.danger-button:hover` also match a `disabled` button, so with a mouse it still changes colour; only the `aria-disabled` main button is kept still (2616).
+- Fix: put the hover rules in `@media (hover: hover)`, each in its place so the order stays; add `:not(:disabled, [aria-disabled="true"])` to the three button rules, as `:active` has (5128). Then the second selector at 2617 can go. Look at 3292 in the same change: it takes the blue off the Reports tab behind a dialog only while the tab is `:not(:hover)`, so a hover that stays on after a tap keeps the tab blue, today as well. On touch screens it should hold without that condition.
+- Checks: none. Not tried on a phone.
+
+## Leftovers and structure (area 8)
+
+### 8.11 Old rules still place notices where they no longer are
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: css:2510-2512, 2524-2530, 3760-3771, 4053-4055, 4337-4340, 4474-4480, 4511-4513, 4688-4690 (whole rules); `.notice` and `.pick-banner ~ .notice` in 4331-4335; `.notice` in 4679-4682; and in 2493-2508 the lines `position`, `bottom`, `left`, `z-index`, `width`, `max-width`, `padding`, `transform`.
+- Problem: the notice is now a child of `.app` (`map-app.tsx:2001-2003`), placed by `.app > .notice` (6201-6215, 6248-6268), which is heavier and sets every one of these properties. It is no sibling of the banner, so `.pick-banner ~ .notice` and `.place-form ~ .notice` match nothing. It is only drawn when it has text, so `.notice:empty` never applies.
+- Fix: delete them. Keep the colours, corners, shadow and text of 2493.
+- Checks: no script looks at where the message stands: the flow scripts read the hidden copy for screen readers, and `capture-layout.mjs` has no state with a message. So compare pictures with a notice at each size, also over the banner and the naming form.
+
+### 8.12 Rules that a later rule always replaces
+- Group: A. Stage: 3 (the three icon sizes with 8.1). Risk: low. Effort: small. Recommend: yes.
+- Where and why, all in css. What is shown today stays:
+  - Icon sizes: `.search-clear svg` 601-604, `.search-save svg` 611-614, `.rights-card-close svg` 879-882, by `.icon-button svg` 1199 (1.5rem is shown, 1.125 and 1.25 are written). `.search-icon` 559-562, by `.icon-button svg`, 1977 and 2001; then the class in `icons.tsx:31` is unused as well.
+  - Shadows from before the glass: 1012 and 1028 (by 3158), 1165 (by 4823, 4918, 5045), 1273 (by 3988 and 5036), 2446 and 2544 (by 4814), 2572 (by 5556), 3373 (by 3382), 4643 (by 5045); `.card` at 526-530 (by 3397, 4823; `.search` still needs it).
+  - Blur: `backdrop-filter` at 1259 (phones 3978 switch it off, larger screens 5020 replace it); then 3978 can go. 5019 repeats 1258.
+  - Focus rings: 1704-1708 and 2476-2478 (by 5080-5087; only the hidden radio buttons of the report form are left out there, and nobody sees those), `box-shadow` at 556 (by 6178).
+  - Widths: 4706-4710, Know Your Rights on tablets, 44rem, by the 56rem at 2672: the layout baseline shows 896 px at 1024x768, which is 56rem.
+  - Same value again: 3499 and 3504 (`border-bottom-width`), 3522 (`padding`), 1524-1527 (same as `.place-icon`, 3087), `--knob-on` in the light block (260), `display: block` of `.photo-add` (7235, by 7251), `color` for `.secondary-button` (1539, by 1555), `background` of `.consent` (2556, by 5543), `white-space: nowrap` for `.row-title` and `.row-meta` (826, by 6317), `--layout: tablet` (4539, already set at 3246).
+- Fix: delete them, one group per commit.
+- Checks: `capture-layout.mjs --compare` for sizes; pictures for shadows and focus.
+
+### 8.13 Names nobody uses
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `.button-column` css:3038-3042, 4153-4155 and its part of 4157-4160; `--font-serif` css:196; the name `"Glacial Indifference"` in `--font-sans` css:195, a font nothing loads; `[aria-checked="true"]` and `[data-icon-on]` in `app/morph.css:41-42`.
+- Problem: I compared all 308 classes, 53 attribute selectors, 156 custom properties and 11 keyframes of both files with `app/`, `lib/`, `public/` and `scripts/`, names put together from pieces included (`status-`, `status-text-`, `badge-`, `cluster-`, `pin-`, `avatar-`, `avatar-tone-`). Only these are used nowhere, and `PLAN.md` and `docs/` don't mention them. No rule is there for a script alone.
+- Fix: delete them.
+- Checks: the type-check and the linter see nothing here; search again before deleting.
+
+### 8.14 One file of 8,075 lines
+- Group: A. Stage: 3, after 8.1 and the deletions. Risk: low. Effort: small. Recommend: yes.
+- Where: css, whole file.
+- Problem: the rules for one part are spread over the file: `.modal` in 32 rules, `.detail-card` in 22, `.report-row` in 21, `.notice` in 19. The condition for phones is written 16 times. That makes leftovers like 8.6, 8.11 and 8.12 easy to miss.
+- Fix: cut it at its own section borders and import the pieces in the same order from `globals.css` with `@import`, which must stand at the top. The colours and page basics (lines 3-459) must become the first piece, because a rule left in `globals.css` itself would come after all the imports. The order of the rules stays. Tailwind puts the pieces together itself: tried on a copy, its result for twelve pieces was the same byte for byte as for the whole file, so comparing the built stylesheets proves the step. That holds while `@import "tailwindcss"` is still in the file. After 8.1 it isn't, and then the new `@import` lines make Tailwind work on this file again and bring back its 37 `color-mix()` fallbacks (5.5 KB uncompressed). To avoid that, import the pieces one after the other in `map-app.tsx` instead of in `globals.css`.
+  `scripts/glass-contrast.mjs` reads `app/globals.css` by name (58) for the colours and one rule of the lamp, so it must read the new pieces and still check the same. Today's lines: page and desktop 460-2652; Settings 2654-3133; map extras 3135-3216; phones and tablets 3218-4790; glass, edges, motion, transparency, forced colours 4792-5408; lamp and account views 5410-5988; forced-colour edges, accessibility, approved changes 5990-6336; setup 6338-6933; profile 6935-7200; photos 7202-8032; pressed states 8034-8075.
+  Don't sort the rules by component in one go: that changes which rule wins, and no script checks all of it. Do it for a part when it is changed anyway.
+- Neighbouring blocks with the same condition can be joined without changing any order: 6713-6786 with 6789-6798, 5948-5989 with 6000-6090, 5108-5142 with 5158-5168 and 6162-6174 with 6185-6189 (what lies between touches none of the same elements).
+- Checks: compare the built CSS file before and after; `glass-contrast.mjs`.
+
+### 8.15 Comments that are no longer true
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: css:
+  - 378 "Every scrolling surface is dark": not in light mode.
+  - 4800-4810: the list of glass surfaces leaves out the phones' tab bar (5008), and "The last two blocks of the file" that switch glass off are now at 5276-5408, in the middle.
+  - 5413-5414 and 5564-5570: the lamp is "behind Log in and Save account, and nowhere else" and ":has() picks these two views only": the recovery screens have it too (`account-recovery.tsx:173, 330, 476, 547`).
+  - 6628 (it is not larger than Settings) and 6704 (it is only about Log in and Save account): see 8.6.
+  - 2552 "before anything loads": in 1.2.
+- Fix: correct them.
+- Checks: none needed.
+
+## For other areas (area 8)
+
+- Area 1: item 1.23 stays right; numbers under "Tailwind" above. The note in "For other areas" there about a `backdrop-filter` on the terms card is wrong: it has none. With 8.1, `leaflet.css` can leave `layout.tsx:8` without changing which rule wins, as long as `map-app.tsx` imports it just before `globals.css` and the one line for the map's focus ring is added (8.1).
+- Area 2: `map-app.tsx:2001` draws the notice outside the map, and `capture-layout.mjs` has no state with the setup open, so moving setup code or styles is not covered by the layout comparison.
+- Area 5: `lib/avatar.ts:22` names "avatar tones in globals.css (--avatar-tone-0 to -3)"; they are classes, `.avatar-tone-0` to `-3` (css:6978).
+- Area 6: `icons.tsx:31` gives the magnifier the class `search-icon`, whose only rule never wins (8.12), and no script looks for it.
+- Area 3: `map-pins.ts` writes colours as numbers that also exist as tokens, such as `#8a6a00`, which is `--pin-yellow-edge` (css:181).
+- All: no script checks forced colours, reduced transparency, selected text or pressed buttons. 8.3, 8.4, 8.5, 8.7 and 8.9 were all missed for that reason.
+
+## Read (area 8)
+
+- app/globals.css: 8,075 lines, in full, in sections.
+- app/morph.css: 119 lines, in full. No problem beyond 8.13.
+- postcss.config.mjs: 7 lines, in full. No problem.
+- Also in full: HANDOFF.md, lava-lamp.tsx, consent-screen.tsx, icepik-app.tsx, profile-avatar.tsx. In parts, by searching: map-app.tsx, layout.tsx, the other components, map-pins.ts, lib/, scripts/ (glass-contrast.mjs, seen-behind.mjs, a11y-audit.mjs, the layout baseline by script), docs/, PLAN.md, Next's guide to CSS, the baseline build's stylesheet.
+- Not read: nothing of the area.
+- The second reader: app/globals.css and app/morph.css in full again, postcss.config.mjs, HANDOFF.md, layout.tsx, lava-lamp.tsx, consent-screen.tsx, icepik-app.tsx, brand-logo.tsx, split-view.tsx, lib/layout.ts and scripts/lib/seen-behind.mjs in full. In parts: setup-screen.tsx, settings-dialog.tsx, map-app.tsx, policy.tsx, photo-cover.tsx, icons.tsx, glass-contrast.mjs, a11y-audit.mjs, the flow scripts, the layout baseline by script, docs/accessibility-checklist.md, Leaflet's stylesheet and Tailwind's PostCSS step.
 
 # Area 9: The database
 
