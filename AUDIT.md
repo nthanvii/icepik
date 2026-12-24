@@ -207,7 +207,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved |  |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
-| 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved |  |
+| 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
 | 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved |  |
 | 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved |  |
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
@@ -641,6 +641,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem: a request with `Purpose: prefetch` skips the whole proxy, so its page comes without the Content-Security-Policy, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, Cross-Origin-Opener-Policy and `Vary: Accept-Language`, and without a refreshed session. The two lines are from the Next.js guide (content-security-policy.md) and are meant for links prefetched by `next/link`, which this app does not use. Chromium browsers have also sent this header when they load a page ahead from the address bar, and then show that very page. That is general knowledge of those browsers, not tested here; newer versions are dropping the header, so how many people it affects is unknown. The page still works without the policy; it only loses the protection. To see the gap against a local build: `curl -sI -H "Purpose: prefetch" http://127.0.0.1:3000/` and compare with the same without the header.
 - Fix: delete the `missing` list, and "link prefetches" from the comment above it. No request of the app itself is concerned.
 - Checks: alerts-flows.mjs:527-533 checks the headers of `/`. Add the same request with `Purpose: prefetch`.
+- Done in stage 1: the `missing` list is gone. The new check in `alerts-flows.mjs` failed before (all six headers were missing with `Purpose: prefetch`) and passes now.
 
 ### 1.21 Number, plural and list formats are built anew for every text
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes. (Area 2 found the same from the list's side; the fix is here.)

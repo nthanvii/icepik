@@ -531,6 +531,12 @@ if (wants("headers")) {
     "/ can't be framed, and a site that opens it keeps no handle on it",
     home.headers.get("x-frame-options") === "DENY" && home.headers.get("cross-origin-opener-policy") === "same-origin-allow-popups",
   );
+  // A page a browser fetches ahead of time is the page it then shows.
+  const ahead = await fetch(`${url}/`, { headers: { Purpose: "prefetch" } });
+  const guards = ["x-frame-options", "x-content-type-options", "referrer-policy", "permissions-policy", "cross-origin-opener-policy"];
+  const lost = guards.filter((name) => !home.headers.has(name) || ahead.headers.get(name) !== home.headers.get(name));
+  if (!/script-src [^;]*'nonce-/.test(ahead.headers.get("content-security-policy") ?? "")) lost.push("content-security-policy");
+  check("/ has the same protection when a browser fetches it ahead of time", lost.length === 0, `not the same: ${lost.join(", ")}`);
   // Empty requests, so that nothing could go on to Nominatim even if let in.
   for (const path of ["/api/search", "/api/reverse", "/api/push/renew"]) {
     const from = (site) =>
