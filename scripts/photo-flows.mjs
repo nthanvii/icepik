@@ -19,7 +19,8 @@
 //     even when Post is pressed straight after Done;
 //   - no cover is lost when two things end at the same moment (the photos are
 //     held back and let go together to force it): a cover painted while
-//     another photo gets ready or is removed;
+//     another photo gets ready or is removed, or a photo that gets ready
+//     while one is open or just as it closes;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -649,6 +650,57 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
       }
     };
+
+    // Another photo becomes ready while one is open and being covered.
+    await choose(page, [blue]);
+    check(label("The place to cover is light before it's covered"), !(await coveredTile(0)));
+    await hold(page);
+    await page.setInputFiles(input, [green]);
+    await held(page, 1);
+    await openTile(page, 0);
+    await tapPhoto(page, ...spot);
+    await release(page);
+    await page.waitForFunction(() => document.querySelectorAll(".modal .photo-tile").length === 2);
+    check(label("A photo that gets ready doesn't replace the open one, or its covers"),
+      (await shows(page, "Photo 1 of 2")) && (await coverBoxes(page)).length === 1, await viewer(page).locator("h2").textContent().catch(() => "closed"));
+    check(label("...and Done becomes Next photo"), (await viewerButton(page, "Next photo").count()) === 1);
+    await viewer(page).locator(".cover-actions .primary-button").click();
+    check(label("...which shows the new photo large"), await shows(page, "Photo 2 of 2"));
+    if (await viewer(page).count()) await closeViewer(page);
+    await idle(page);
+    check(label("...and the first photo is covered"), await coveredTile(0));
+    await emptyForm();
+
+    // The open photo is closed at the very moment the other is ready: before
+    // it, and just after it.
+    for (const when of ["before", "after"]) {
+      await choose(page, [blue]);
+      await hold(page);
+      await page.setInputFiles(input, [green]);
+      await held(page, 1);
+      await openTile(page, 0);
+      await tapPhoto(page, ...spot);
+      await page.evaluate((when) => {
+        const done = () => document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button")?.click();
+        if (when === "before") {
+          done();
+          window.__photos.release();
+        } else {
+          new MutationObserver((_, observer) => {
+            if (document.querySelectorAll(".modal .photo-tile").length < 2) return;
+            observer.disconnect();
+            done();
+          }).observe(document.querySelector(".modal .photo-section"), { childList: true, subtree: true });
+          window.__photos.release();
+        }
+      }, when);
+      const seen = await shows(page, "Photo 2 of 2");
+      if (await viewer(page).count()) await closeViewer(page);
+      await idle(page);
+      check(label(`Done just ${when} another photo is ready: the new one is still shown large, and the first is covered`),
+        seen && (await coveredTile(0)), `shown ${seen}, covered ${await coveredTile(0)}`);
+      await emptyForm();
+    }
 
     // A cover is painted at the moment another photo is ready.
     for (const order of ["oldest", "newest"]) {
