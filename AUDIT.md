@@ -43,9 +43,9 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | 1. Loading and the app's shell | yes | yes |
 | 2. The map screen | yes | yes |
 | 3. The map itself | yes | yes |
-| 4. Reports and photos | | |
+| 4. Reports and photos | yes | by the second agent; my own check is still to do |
 | 5. Accounts and Settings | | |
-| 6. The setup and small parts | | |
+| 6. The setup and small parts | yes | by the second agent; my own check is still to do |
 | 7. Alerts | | |
 | 8. Styles | | |
 | 9. The database | | |
@@ -965,3 +965,432 @@ In full, by both agents:
 Not opened, as the brief asks: `lib/service-area.json` (one line, 293 KB, 95 KB compressed). By script: TopoJSON with 50 arcs and 30,885 points; `area` has 46 polygons, `american_samoa` 4.
 
 Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-position.ts` and `lib/push-cells.ts` in full, and parts of `map-app.tsx`, `report-form.tsx`, `lib/device-storage.ts`, `lib/alerts/client.ts`, `app/actions/push.ts`, `lib/turnstile.ts`, `proxy.ts`, `globals.css`, the scripts, `README.md`, the documents and Leaflet's source, by searching.
+
+# Area 4: Reports and photos
+
+### 4.1 Covers drawn on one photo are lost when another photo finishes loading, and the face is posted
+- Group: C (privacy, please first). Stage: 1 or 2 (no style, no text). Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/photo-picker.tsx:153-180` (`choose`), `:134-147` (`show`), `:288-290` (the tile's `onClick`), `:359-360` (`<PhotoCover key={viewer.seq}`)
+- Problem: when a chosen file is ready, `choose` always calls `show(added…)`, and `show` ends in `setViewer({ original, … seq: ++seq.current })`, also when a photo is already open large. The new `seq` is a new `key`, so React throws the open `PhotoCover` away. Its covers live only in its own state and are handed over only by the dialog's `close` event (`onDone`), which never comes when the dialog is removed. The tiles can be opened while a photo is being prepared, because they are only stopped by `if (!busy)`, and `busy` means posting or waiting, not `preparing`. Steps: add photo A, Done. Tap "+" and choose a large photo B. While it says "Preparing photo…", tap A's tile and cover a face. B becomes ready and the screen jumps to B. Done, Post. A is sent uncovered. The only sign is A's small tile, which still shows the face. A's blob: address (`viewer.shown`) is not released either.
+- Fix: when a photo is open, put the new ones behind it (`queue: [...open.queue, ...added.map((photo) => photo.original)]`) instead of replacing it. "Done" then reads "Next photo", as it already does for a queue. Whether one is open must be read at that moment, from a ref or in the state's updater: `viewer` inside `choose` is the one from when the files were chosen.
+- Checks: `photo-flows.mjs` drives this code, but chooses files only while no photo is open. Add: open photo 1, set a second file, cover photo 1 before the second is ready (hold `toBlob` in the page), then close, and look at photo 1's covers.
+
+### 4.2 A cover that has just been painted can be replaced by the uncovered photo again
+- Group: C (privacy). Stage: 1 or 2, with 4.1. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/photo-picker.tsx:174-175` (`choose`: `const list = [...latest.current, ...added]; onChange(list)`) and `:242, 247` (`remove`: `const list = photos.filter(…); onChange(list)`), against `:216-218` (`cover`: `pending.current.delete(original)`, then `onChange((list) => list.map(…))`)
+- Problem: `cover` swaps the covered copy in with an update that builds on the newest list. `choose` and `remove` send a whole list made from an older one: `latest.current` is only brought up to date in an effect after the next draw (`:78-80`), and `photos` is the list of the last draw. When a cover is finished and, before React has drawn that, another photo becomes ready (or is removed), the old list wins. The photo is back to its uncovered copy, its entry in `pending` is already gone, so nothing repairs it, and it is sent uncovered. Steps: cover photo A and press Done while photo B is still being prepared; or choose A and B together, cover A, "Next photo", and press "Remove this photo" on B just as A is finished. "Previous" at that same moment opens A large without its covers (`show` looks in the old list, `:137, 144`), and closing it then takes the covers off. All of these need two things to finish within the same few milliseconds, more on a slow phone. Rare, but before posting only the small tile shows it.
+- Fix: `onChange((list) => [...list, ...added])` and `onChange((list) => list.filter((other) => other.original !== viewer.original))`; give `show` the photos it needs directly. For "Previous": drop line 216, so `pending` keeps the newest covers of each photo. The other uses of `pending` work the same with the entry still there; correct its comment at line 74.
+- Checks: none for this moment. `photo-flows.mjs` covers the ordinary way.
+
+### 4.3 "Post sighting" pressed at the moment a photo closes sends it without its new covers
+- Group: C (privacy). Stage: 1 or 2, with 4.1. Risk: low. Effort: small (one line). Recommend: yes.
+- Where: `app/_components/photo-picker.tsx:107-110` (`working = preparing || covering > 0`, reported in an effect), `app/_components/photo-viewer.tsx:34, 47` (`close()`, then `onClose`), `app/_components/report-form.tsx:322` (`if (photoWork)`), `:352` (`photos.entries()`)
+- Problem: Done calls `dialog.close()`. The form is usable at once, but the covers are only handed over in the `close` event, which the browser sends as a separate task a moment later, and `photoWork` becomes true one more step later (React draws a state change made in an effect in a task of its own). A press on "Post sighting" that is handled in between finds `photoWork` false and posts `photos` as they were, uncovered. On upright phones Done lies about where "Post sighting" is (both the right half of the bottom row, `globals.css:7876-7879` and `4106-4112`), so a double tap on Done does it when the phone is busy and handles both taps in a row. On phones the safety tip catches it as long as it hasn't been answered for this report. It has been when an earlier post failed, or when "Post" was pressed while a photo was still being prepared and the photo then opened large (`checked.current` stays true). Larger screens have no such tip. Rare, but it ends with a face on a public map. The check at `photo-flows.mjs:540-577` is about the end of the work, not its start, and the one at `:776-800` (Done, then Post) leaves the browser time between the two.
+- Fix: count the open photo as work, so there is no gap: `onWorking?.(working || (viewer !== null && access.kind === "allowed"))` in the picker, with those values among the effect's dependencies. `closed` sets the viewer to null and `covering` to 1 in the same update, so the form never hears "ready" in between. Without the `access` part, a session lost while a photo is open would leave the form on "Preparing photo…" for good, because the picker then shows nothing.
+- Checks: add to `photo-flows.mjs`: in one script step click Done and then "Post sighting", and look at the stored photo's pixels (as `cardPixel` does).
+
+### 4.4 "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/report-form.tsx:400` (`onClick={onMoveSpot}`), `:421` (`onShowSighting`), `:392` (`returnToSearch`), `:137-147` (the wait); `map-app.tsx:2638` (`hidden={picking === "report"}`), `:1771-1777` (`posted`), `:631-639` (`endReport`), `:2673-2676` (`onShowSighting` calls `endReport`)
+- Problem: Cancel, Close, Escape and Back are held while posting ("the form stays open until it's done", `report-form.tsx:61`), but these are not. Four results:
+  1. Post, then "Move pin" while it says "Posting…": the form hides and the map asks for a new spot. The report goes to the old spot all the same, and everything closes by itself. The search icon moves the pin in the same way.
+  2. Post, then a row under "Already reported nearby?": the form closes and that card opens, while the post and its photos go on out of sight. When they are done, `posted` runs: the screen jumps to the new report's card. If the person has begun another report meanwhile, `endReport` closes that form too, and everything entered in it is lost.
+  3. Post while a photo is still being covered ("Preparing photo…"), then "Move pin": the hidden form sends itself (`requestSubmit()` in the timer) while the person is choosing another spot.
+  4. Choose a photo, then "Move pin" before it is ready: `show` opens the photo's dialog inside the hidden form (`.modal-layer[hidden]` is `display: none`). By the HTML standard a modal dialog makes everything outside it unusable even when it isn't drawn, so the map, "Use this spot" and "Back to the form" no longer react, and nothing says why. Escape or Back gets out of it. (From the code and the standard, not tried in a browser.)
+- Fix: "Move pin" does nothing and is `aria-disabled` while `busy || waiting || photoWork`; the search icon and the nearby rows while `busy`. (During the wait for a photo a nearby row closes the form cleanly, as Cancel does.) With 4.3 done, `photoWork` also covers an open photo.
+- Checks: none. Add to `photo-flows.mjs`: hold the upload, press "Move pin", then a nearby row.
+
+### 4.5 While its photos are being sent, your own report is shown to you as somebody else's
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, as part of 2.45.
+- Where: `app/_components/report-form.tsx:350-364` (`submit`), `:230-236` (`nearby`); `map-app.tsx:1771-1777` (`posted` calls `activity.addPost`), `:557-569` (the in-app notice)
+- Problem: the same as 2.45. The report is on the map as soon as `postSighting` answers, but the form tells the map screen only after the last photo, and photos of up to 900 KB each take many seconds on a phone connection. Meanwhile Realtime brings the new pin. The form, still open, then shows "Already reported nearby? Confirm an existing sighting instead of posting it again." with your own report in it, without "Your post", and with location on, a notice announces a new sighting near you.
+- Fix: as in 2.45 (tell the map screen the new id before the first photo). One thing 2.45 doesn't have: leave that id out of `nearby` in the form as well, because otherwise the form still asks you to confirm your own report, now marked "Your post".
+- Checks: none; the stand-in has no Realtime. `photo-flows.mjs` can hold the first photo and send the page an `online` event, which makes the app load its sightings again.
+
+### 4.6 A card's photos hold up votes, deleting and posting, and are loaded one after another
+- Group: B (when and how photos are asked for; step 2 also replaces a server action by a new address, `/api/photo`). Stage: 2. Risk: low for step 1, medium for step 2. Effort: small for step 1, medium for step 2. Recommend: yes, the largest gain in this area; step 1 at least.
+- Where: `app/_components/sighting-photos.tsx:39-60` (up to three `loadSightingPhoto` calls at once), `app/actions/photos.ts:105-135`
+- Problem: Next.js sends server actions one at a time: `node_modules/next/dist/client/components/app-router-instance.js:155-161` ("The queue is not empty, so add the action to the end of the queue"), and its guide says so (`node_modules/next/dist/docs/01-app/01-getting-started/07-mutating-data.md:206`: "dispatches and awaits them one at a time"). There is one queue for the whole page and no way to cancel. So the photos of a card come one after another, and whatever the person does next waits behind all of them: "Confirming…" stays until every photo has arrived, and Delete on your own new report waits the same way. Closing the card changes nothing: its remaining photos are still fetched, so a new report or the next card's photos wait too. A photo is at most 900 KB, 4.5 seconds at 1.6 Mbps, so a card can hold everything up for 13 seconds. If one download stalls, so does everything behind it.
+- Fix, step 1: ask for the next photo only when the one before has arrived, and stop when the card is gone. The photos arrive as fast as today, because they are sent one at a time anyway, but a vote waits for one photo at most, and a closed card asks for nothing more.
+- Fix, step 2: a route handler, `POST /api/photo`, with the pin's id and the position in the body (never in the address), the same checks as `loadSightingPhoto`, `fromThisSite` as in `app/api/reverse/route.ts:34`, and the bytes as `image/jpeg` with `Cache-Control: no-store`. Requests then run side by side, stop when the card closes (`AbortController`), and never block a vote. The photo still goes through the server, and the viewer's own session still decides. `loadSightingPhoto` goes. Watch out: `proxy.ts` leaves `/api/` alone (its matcher, `:77`), so nothing refreshes an expired session before these requests, and three at once would each try; test that case.
+- Gain: a vote or post right after opening a card with photos no longer waits for all of them (up to 13 seconds at the largest size; most photos are smaller). Worked out, not measured.
+- Checks: `photo-flows.mjs` catches and replays the card's request by its `next-action` header and `"position"` (`:787-797`, `848-850`, `900-901`, `918-946`). Step 2 must change those parts, and they must still prove the same: a photo only while the pin is on the map, refused for the demo. Step 1 changes no script. Add for both: vote while a photo is held back.
+
+### 4.7 When the answer gets lost, the report can be posted twice
+- Group: B (one more question to the server after a failed request). Stage: 3. Risk: medium. Effort: medium. Recommend: yes.
+- Where: `app/_components/report-form.tsx:331-346`, `lib/run-action.ts:6-12`
+- Problem: `runAction` cannot tell a request that never arrived from one whose answer was lost, and answers `offline` or `rateLimited` for both. Steps: press Post, and lose the connection just after the request has left (a tunnel, a lift). The report is on the map. The form says "You're offline. Check your connection and try again." (or "Too many tries. Wait a minute.") with everything still filled in. Trying again makes a second pin on the same spot, counts twice towards the 5 an hour (`database/icepik_schema.sql:339-348`), and the photos end up on the second only. Nothing in the server action or the database notices the repeat. The one hint is the form's nearby list: once the browser reports `online` again, the first report appears there as "Your post".
+- Fix: without the database: after such a failure, before posting again, load the person's own posts and the sightings (requests the app already makes when it comes back online). If there is an own post that wasn't among them before the first try, on this spot and of this kind, treat it as posted and go on with the photos. Compare ids, not times, because the phone's clock can be wrong. A key per report in the database would be cleaner, but is a migration.
+- Checks: none. Add to `photo-flows.mjs`: let the request reach the stand-in and drop its answer.
+
+### 4.8 On a stalled connection the report form can't be left
+- Group: B (when something counts as failed). Stage: 3. Risk: low. Effort: small. Recommend: yes, with 4.7.
+- Where: `app/_components/report-form.tsx:328-363`, `:610` (`disabled={busy}`); `map-app.tsx:950` (`if (reportBusy) return`), `:2648` (Close is `disabled={reportBusy}`)
+- Problem: neither the post nor a photo has a time limit, and while they run Cancel, Close, Escape and Back do nothing. That is deliberate for a normal post ("it closes by itself when it's done", `map-app.tsx:949`), but a connection that hangs without breaking (one bar of signal) leaves "Posting…" on screen for as long as the browser or the server waits. For a photo it is worse: the report is already on the map, and the person is still held. Someone standing next to what they report can only close the app.
+- Fix: after a limit (say 30 seconds for the report, 60 for a photo), stop waiting: the report as in 4.7, a photo as failed, with the existing texts. A server action can't be cancelled and keeps the queue (4.6) busy, so later actions would still wait for it.
+- Checks: none.
+
+### 4.9 Back closes a card together with the photo on it
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sighting-photos.tsx:108-127` (no `useBackStep`, unlike `photo-cover.tsx:121` and `post-check.tsx:17`); `lib/use-back-layers.ts:80` (`BackLayer` has no card); `map-app.tsx:984` (`step.layer === dialog`), `:985-992` (`backPressed`), `:957` (`closeTop`)
+- Problem: Back closes "what's on top … one layer at a time" (`lib/use-back-layers.ts:5-7`, `docs/accessibility-checklist.md:292`). A photo opened large from a card is on top, but no step is registered, so Back runs `closeTop`, which closes the card, and the photo with it. The person is back at the map. The copy of the card that shrinks into the pin (`lib/card-motion.ts:66`, `cloneNode(true)`) then also holds the open photo. From the code: this applies to Safari, Firefox and the Back button on a computer. Chrome on Android closes an open dialog itself on Back, so there it may already work.
+- Fix: add the layer "card", live when no dialog is open and a card is, and `useBackStep("card", open !== null, close)` in `sighting-photos.tsx`, closing through the dialog (`PhotoViewer` already takes a `ref`) so that focus returns to the thumbnail.
+- Checks: none; `photo-flows.mjs:832-838` checks Escape on the card's photo only. Add Back next to it, as `:763` does for the form.
+
+### 4.10 A photo that fails half-way hides the next one, and its answer is not checked
+- Group: C for the server action, B for the database part. Stage: 3. Risk: low. Effort: small. Recommend: yes for the server action; the SQL line with the next migration.
+- Where: `app/actions/photos.ts:92-97`; `database/icepik_schema.sql:1248` (`count(*) + 1`), `:1266-1281` (`photo_uploaded`), `:1307` (`p.position = photo_position`); `app/_components/sighting-photos.tsx:42`
+- Problem: a place (1 to 3) is reserved, the file is stored, then the photo is marked ready. If the last call fails, line 97 returns `generic` but leaves the reserved place; if the upload fails, the result of `photo_upload_failed` is not looked at. The next photo then gets place 2 and is ready, so `photo_count` is 1, and the card asks for places 1 to `count`, that is place 1, which is never ready: "This photo couldn't be loaded." The photo at place 2 is never shown to anyone. It takes a failed call between ICEPik's server and Supabase, so it is rare. Second, line 97 tests `!data`: when the report was deleted meanwhile (from another tab), the function returns an empty row, which PostgREST sends as an object with null fields as far as I know (the stand-in sends `null`, `scripts/mock-supabase.mjs:724`). The form then takes that for the report: no card opens, and the notice says "Sighting posted. Everyone can see it now." No false pin appears, because `isActive` (`lib/sightings.ts:52-54`) leaves out a row without an expiry time.
+- Fix: in the action, on `readyError` also call `photo_upload_failed`, and test `!data?.id`. That function leaves a photo that is already marked ready alone, so calling it is safe when only the answer was lost, and the hourly cleanup removes the file. In the database, let `sighting_photo` take the n-th ready photo (`where p.sighting_id = target_sighting_id and p.ready order by p.position offset photo_position - 1 limit 1`), which makes gaps harmless.
+- Checks: none; `mock-supabase.mjs` would need a switch that makes `photo_uploaded` fail once.
+
+### 4.11 The server's clean-up of a JPEG stops at the image data
+- Group: B (hand-made files are stored differently, and a broken one may be refused that is taken today). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: `lib/jpeg.ts:56-69` (`cleanJpeg`: "The rest is the image data", `kept.push(rest)`)
+- Problem: everything after the first start-of-scan marker is kept as it is. `cleanJpeg` was run on small made-up files by both agents: EXIF before the image data is removed, but EXIF between two scans of a progressive JPEG, and a whole second JPEG with its own EXIF after the end of the first, both stay. Some phones do append a second picture to theirs. `app/actions/photos.ts:8-10` and `PLAN.md:249-251` say a hand-made request stores no EXIF or GPS. Photos sent by the app are not affected: the browser draws them anew, and that file has neither. So only somebody who sends their own file past the app is concerned, and only with their own data.
+- Fix: walk the image data too: skip `FF 00` and `FF D0` to `FF D7`, handle further segments as before the scan, stop at the first end-of-image marker and drop what follows. Keep refusing a file whose last two bytes are not the end marker, as today.
+- Checks: `photo-flows.mjs:870-875` sends a hand-made JPEG with EXIF; add these two, and let `jpegSummary` in `scripts/mock-supabase.mjs:631-653` look past the image data.
+
+### 4.12 While a report is posted, focus and the progress words are lost
+- Group: C. Stage: 3 (or 2 with 4.4). Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/report-form.tsx:613` (`disabled={busy || waiting}`), `:610`, `:614-620`; `app/_components/post-check.tsx:42` (`onClick={onPost}`)
+- Problem: a button that becomes `disabled` loses focus. The rule for the card is written down in `docs/accessibility-checklist.md:226`: "While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus". The report form doesn't follow it. The words "Posting…" and "Adding photo 2 of 3…" are only the label of that disabled button, so a screen reader says nothing for as long as posting takes, and after a failure focus is on the page and not in the form. On phones the safety tip adds to it: "Post" there removes the dialog without closing it (`close()` is what puts focus back), so focus is gone already.
+- Fix: `aria-disabled={busy || waiting || undefined}` on the submit button, and `if (busy) return` at the start of `submit`. Not `if (busy || waiting)`: the wait for a photo ends with `requestSubmit()` in the same step as `setWaiting(false)` (`:142-145`), so `submit` still sees `waiting` true there and the report would never be sent. A second press while waiting only sets `waiting` again. `.primary-button[aria-disabled="true"]` looks like the disabled button (`globals.css:1570` and `2616`; compare the pictures). In `PostCheck`, close the dialog and call `onPost` from its `close` event, as `photo-cover.tsx` does with `ending`. Focus then stays on the button, whose changing label is read.
+- Checks: `a11y-audit.mjs` can't see it. `photo-flows.mjs` presses `.report-submit` (part "ready" covers the wait); add one line about focus after a failed post.
+
+### 4.13 "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/photo-picker.tsx:267` (`aria-busy={working || undefined}` on the section) and `:350-352` (`role="status"` inside it)
+- Problem: `aria-busy` tells a screen reader that it may hold back changes in that part until it is over. The status text appears in the same moment as `aria-busy`, and is emptied in the moment it ends, so a screen reader that follows this has nothing left to say. (From the ARIA standard; not tried with a screen reader.)
+- Fix: take `aria-busy` off the section and use a `data-busy` attribute instead. No style depends on it. `scripts/photo-flows.mjs` waits for `.photo-section[aria-busy]` in three places (`:394`, `:401`, `:556-566`) and must change with it; it still checks the same thing.
+- Checks: `photo-flows.mjs`, after that change.
+
+### 4.14 Messages stay after the mistake is corrected
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/report-form.tsx:456` (`onChange={() => setCategory(option)}`), `:455` (`aria-invalid`), `:495`, `:517`; `app/_components/sighting-card.tsx:485` (Cancel) with `:495-499`
+- Problem: post without choosing a kind: "Choose what you saw." Choose one: the message stays, and all five choices are still announced as invalid, until the next press on Post. The same for the counts message (there the box itself stops being marked). On the card: Delete fails, Cancel: the error stays under "Delete this sighting".
+- Fix: clear `message` and `problem` when the field they are about changes; clear the card's message on Cancel.
+- Checks: none (the state `report-error` in `scripts/lib/app-states.mjs` shows the message only as it appears).
+
+### 4.15 A count the browser can't read is posted as "Not sure"
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/report-form.tsx:78-82` (`parseCount`), `:478-496`, `:500-518`
+- Problem: a number box gives `""` for text that isn't a number, while the text stays visible in it. `parseCount("")` means "not sure". So "5-10", a lone "-" or "1e" is posted without a count and without a word, although the box still shows it. Browsers that filter letters out of number boxes still let digits, "-", "+", "." and "e" through. (From the HTML standard and general knowledge, not tried.) Phones show a number pad, so this is mostly a matter of computers.
+- Fix: in `submit`, treat a count box with `validity.badInput` as out of range: the existing message "Counts must be whole numbers from 0 to 99." The `aria-invalid` lines (`:485`, `:507`) must use the same test, because `parseCount` alone doesn't see it.
+- Checks: none.
+
+### 4.16 After a refused photo the next ones are still uploaded, and the reason is dropped
+- Group: B (which photos are sent, and perhaps another notice). Stage: 3. Risk: low. Effort: small. Recommend: yes for not sending them; for the reason, correct PLAN.md.
+- Where: `app/_components/report-form.tsx:351-364` (`else failed = true`), `:60` (`photosFailed: boolean`), `:352`; `map-app.tsx:1776`
+- Problem: when the answer to one photo already says that all will be refused (`photoAccountTooNew`, `photoNeedsAccount`, `photosUnavailable`, `photoNotYours`, `photoLimit`), the form still sends the rest, up to 1.8 MB for nothing. It happens with a phone whose clock runs ahead (`photo-flows.mjs:520-536` plays this with one photo). It also sends them when the form no longer shows any: if another tab logs out and a new anonymous account begins, `photoAccess` changes, the picker shows only "To add photos, save your account", but `photos` still holds the pictures. They then travel to the server, a half-covered one uncovered, and are refused there. Nothing of them is stored or shown. Second, `PLAN.md:277` says "If the database refuses a photo (the hour rule, say), the notice gives that reason", but the code keeps only a yes or no and always says "Sighting posted, but not all its photos could be added." The newer `docs/database-handoff.md:1024` describes what the code does.
+- Fix: stop at those codes, and send no photos when `photoAccess.kind` isn't `allowed`. For the reason, strike the sentence from PLAN.md, or show the existing text of `error.<code>` with the notice; the owner's choice.
+- Checks: `photo-flows.mjs:520-536` (part "refused") reads the notice. Add a second photo there and count the uploads.
+
+### 4.17 A photo that failed to load stays failed while the card is open
+- Group: B (a request is sent again). Stage: 3. Risk: low. Effort: small. Recommend: yes, with 4.6.
+- Where: `app/_components/sighting-photos.tsx:38-59` (`asked`, `{ state: "failed" }`)
+- Problem: each place is asked for once. After one lost request the card says "This photo couldn't be loaded." for as long as it is open, also when the connection is back. Closing and opening the card helps, but nothing says so. The sightings themselves are loaded again on `online` (`lib/use-live-sightings.ts:163-168`).
+- Fix: ask again for failed places on the browser's `online` event. No new text.
+- Checks: none.
+
+### 4.18 Closing a card doesn't stop a vote that is still waiting for the location
+- Group: B (what is sent, and when). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `app/_components/sighting-card.tsx:306-327` (`vote`), `:33-46` (up to 15 seconds)
+- Problem: "Confirm" first asks the phone where it is, which is quick only when the last position is less than 30 seconds old. Close the card while it says "Confirming…": when the position comes, it is still sent with the vote, and "Thanks…" appears. The comment at `:30-32` says the position is "kept in memory while this card is open".
+- Fix: after `locate()`, return when the card is gone (a `mounted` ref, as `sighting-photos.tsx` has). A vote already on its way is not touched. Goes together with 2.8.
+- Checks: none; no script votes.
+
+### 4.19 The card downloads full-size photos for small squares
+- Group: B (database, storage and what is sent). Stage: 3. Risk: high. Effort: large. Recommend: no, not before the pitch: 4.6 takes away what hurts most.
+- Where: `app/_components/sighting-photos.tsx:42-51`; `app/actions/photos.ts:132`; `app/globals.css:7313-7335` (three equal columns)
+- Problem: each square on the card is about 110 px wide on a phone, but is the full photo of up to 1600 px and 900 KB, so a card costs up to 2.7 MB, each time it is opened. Right after posting, the reporter's phone downloads the photos it has just sent.
+- Fix, if wanted later: the browser makes a small covered copy next to the large one, stored beside it, and the large one is loaded when the photo is opened. It needs a second file per photo in the bucket, the reservation, the clean-up and the covers' code.
+- Gain: from up to 2.7 MB to roughly 60 KB for a card with three photos (an estimate).
+- Checks: `photo-flows.mjs` would have to look at both files (covers, metadata, deletion).
+
+### 4.20 Photos are drawn and packed on the main thread
+- Group: A. Stage: 2. Risk: medium. Effort: small to medium. Recommend: measure first, and only if a phone really stands still for more than 200 ms.
+- Where: `lib/photos.ts:55-104` (`decode`, `encode`), used by `preparePhoto` and `coverPhoto`
+- Problem: decoding is asked for in the background (`image.decode()`), but `drawImage` of a 12-megapixel photo with `imageSmoothingQuality = "high"` runs on the main thread, and browsers may decode the photo again for it. With three photos chosen at once the form can hesitate three times while the person types. How long is not measured; the brief's list of interactions to measure doesn't have it.
+- Fix: `createImageBitmap(file, { resizeWidth, resizeHeight, resizeQuality: "high" })`, then draw the bitmap and `close()` it. Give it the file, not the `<img>`: from an `<img>` the browser may do the same work on the main thread. (From general knowledge; the trial must show it.) The size and the way up have to be known before the call, and Safari must still open HEIC, so keep today's way as the fallback. `PLAN.md:236-239` describes today's way; correct it with the change. Compare the result's pixels, also of a rotated photo.
+- Gain: unknown until measured. Add "choose a 12-megapixel photo" to a trial with `measure-speed.mjs`'s slowdown.
+- Checks: `photo-flows.mjs` (size, metadata, covers).
+
+### 4.21 The same code in several places
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where and fix:
+  - `UUID` in `app/actions/photos.ts:41`, `sightings.ts:57` and `push.ts:39`; `failure()` in `photos.ts:137-141` and `sightings.ts:180-187`, the same but for the comments. A file such as `lib/action-result.ts` with `ActionResult`, `UUID` and `failure` (a "use server" file can't export the last two).
+  - `type Sighting` in `photos.ts:38` and `sightings.ts:39`, `Category` and `Vote` in `sightings.ts:40-41`, `CATEGORIES` in `sightings.ts:55`: all in `lib/sightings.ts:5-12` already (`Vote` is called `VoteType` there). 120, 280 and 99 in `sightings.ts:159, 160, 177` are `LIMITS` in `lib/sightings.ts:15`.
+  - `clamp` in `lib/photos.ts:118` and `photo-cover.tsx:69`: export one.
+  - The two count boxes, `report-form.tsx:476-497` and `498-519`, 22 lines each that differ in the label and the state: one small component in the same file. Do 4.15 with it.
+  - 3 as the most photos: `sighting-photos.tsx:31` has it as a number, `PHOTO_LIMITS.count` exists.
+  - `onKeyDown` for Escape in `photo-viewer.tsx:49-51` and `post-check.tsx:32-34` is not needed any more: `map-app.tsx:1021` leaves Escape alone while any dialog is open, and no other parent listens for it. The rest of what the two share (opening the browser's dialog, closing it) is about eight lines and not worth a helper.
+  - Not worth sharing: the photo `<img>` in picker, cover and card; they differ in all but the tag. Previous and Next are shared already (`PhotoNav`).
+- Checks: tsc, lint, `photo-flows.mjs` (Escape at `:621, 652, 736, 832`), `setup-flows.mjs`.
+
+### 4.22 Small leftovers
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where:
+  - `lib/jpeg.ts:74-93` (`jpegMarkers`, "for checks"): nothing uses it; `mock-supabase.mjs:631-653` has its own (`jpegSummary`). Delete it and correct the comment at `:2-3` ("server actions and the checks in scripts/ use it").
+  - `photo-picker.tsx:346`: the class `photo-warning` has no style and no script looks for it.
+  - `lib/photos.ts:29` (`PhotoKind`) and `:32` (`sniffPhoto`), `lib/jpeg.ts:13` (`JpegInfo`), `app/actions/photos.ts:101` (`SightingPhoto`), `app/actions/sightings.ts:45` (`NewSighting`): exported, used only in their own file.
+  - `report-form.tsx:238-242`: two comments for one function, and the first (Enter "does nothing here") contradicts the second (it moves to the next field).
+  - `report-form.tsx:51, 58, 62` and `photo-picker.tsx:50, 53`: optional props that their only caller always gives; the `?.` on their calls can go with it.
+  - `report-form.tsx:284-285` (`foldIfEmpty`): two one-time listeners are added, one fires, the other stays on the document until its own event comes (a later scroll with a finger, for example) and then runs too. Harmless today, because it only folds an empty box that has no focus; remove both when one fires.
+  - `photo-picker.tsx:159`: when the form closes while several files are being prepared, the rest are still prepared and then thrown away. Stop the loop when `mounted.current` is false.
+  - `lib/photos.ts:94`: a way out of `encode` that doesn't empty its canvas, unlike the others after drawing.
+  - `lib/card-motion.ts:33-36, 54-57`: `transformOrigin` is cleared when the card has grown, but the last `step` runs just after that and writes it again. No effect on screen.
+- Checks: tsc, lint, `photo-flows.mjs`.
+
+### 4.23 Tapping a nearby sighting throws away the filled-in report without asking
+- Group: B (a question is added). Stage: 3. Risk: low. Effort: small. Recommend: yes; the owner's choice.
+- Where: `map-app.tsx:2673-2676` (`onShowSighting`: `endReport(); showSighting(id)`); `app/_components/report-form.tsx:419-436` (the rows)
+- Problem: a tap on a row under "Already reported nearby?" closes the form for good. Everything typed, the photos and their covers are gone, and no way leads back. The row says nothing about that: it looks like a way to have a look ("Confirm an existing sighting instead of posting it again."). Escape, Back and reloading all ask first when something has been entered. `docs/accessibility-checklist.md:269` explains why Cancel and Close don't ask ("clear choices") and doesn't mention the rows; the comment at `map-app.tsx:629-630` only says the report is over then.
+- Fix: when `reportTyped.current` is true, ask the same question as Escape first, with the existing text `report.discard` ("Discard this report? What you entered won't be sent.").
+- Checks: none; `report-nearby` in `scripts/lib/app-states.mjs:804` only shows the rows. Add to `photo-flows.mjs` or `setup-flows.mjs`.
+
+### 4.24 Details are open to the browser's online spellcheck, Location is not
+- Group: B (red underlines disappear from the box). Stage: 3. Risk: low. Effort: small (one attribute). Recommend: yes; the owner's choice.
+- Where: `app/_components/report-form.tsx:548-558` (the details `<textarea>`), against `:528-539` (Location, `spellCheck={false}`)
+- Problem: Location has spellcheck off because "some browsers' enhanced spellcheck sends the text to their servers" (comment at `:524-527`, `docs/accessibility-checklist.md:204`). The same goes for the details, where people write the most, but that box has no `spellCheck={false}`, and no document says why. Someone who has turned on the enhanced spellcheck of Chrome or Edge sends what they type there to Google or Microsoft, also when the report is never posted. Other people without that setting are not affected. (What browsers do is from the project's own comment and general knowledge, not tried.)
+- Fix: `spellCheck={false}` on the textarea. The price is that nobody sees misspelled words underlined there any more.
+- Checks: none.
+
+### 4.25 A photo open from a card vanishes when the report becomes Disputed, and can open again by itself
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, with 4.9; it is rare.
+- Where: `app/_components/sighting-photos.tsx:29-31` (`count` is 0 for "disputed"), `:71` (`if (!count) return null`), `:33` (`open`)
+- Problem: photos of a Disputed report are hidden, which is right. But `open` keeps its value. Steps: open a photo large; votes of others make the report Disputed: the photo and the thumbnails vanish, and focus falls to the page. If a later vote changes the status back while the card is still open, the photo opens large again by itself.
+- Fix: set `open` to null when `count` becomes 0, closing through the dialog as in 4.9, and move focus to the card's close button.
+- Checks: none; `mock-supabase.mjs` would have to change a pin's status while the card is open.
+
+## Looked at and left alone (area 4)
+
+- Double posting by pressing twice: not possible. The button is disabled in the same moment, Enter in a field never sends the form, and PostCheck lies away from the button.
+- Metadata in photos sent by the app: none. The file is drawn on a canvas and written anew, and the server removes what comes before the image data once more. The file's name isn't sent ("photo.jpg").
+- Covers: painted over the pixels with 2 px to spare, from the uncovered copy, which is never sent once covers are painted. If painting fails, the photo is taken out of the report with a message, not sent. Only 4.1 to 4.3 get past this.
+- blob: addresses are released on every way out (tiles, card, large photo, form closed while a photo is prepared), except the one in 4.1.
+- Logging: nothing in this area writes to a log except purge-photos, with fixed words and two counts.
+- Server actions: every argument is checked, no user id is taken from the caller, and the secret key is used only after the database has agreed with the person's own session. `photosAvailable` tells anyone whether photos are on, which the page shows anyway.
+- purge-photos: compares the secret in constant time, checks the names, 1000 files an hour at most, the rest an hour later. No problem found. `deno.json` is empty on purpose ("No package is imported").
+- Answers in the wrong order: the street lookup drops an answer for an earlier spot, a photo covered twice keeps only the newest covers, and each card has its own state (`key={selected.id}`).
+- Next.js and Back: a Back press marks a running server action as discarded, but its answer still reaches the code that waits for it (`server-action-reducer.js:237`), so a post or upload isn't lost by it.
+- 10 MB and HEIC outside Safari: decided in PLAN.md. The sending order (report first, then each photo once): decided in PLAN.md.
+- Canvas in Tor Browser and others that block reading a canvas: the copy comes out blank or as noise. The person sees that in the large view before posting. From general knowledge; it needs a new text, so there is no item.
+- "Too many tries" for every failed request: 2.19. Photos hidden for the whole visit after one failed question: 2.18. The street lookup's missing time limit: 3.11. Loading the form later: 2.27 (it names `photoAccessFor` too).
+
+## For other areas (area 4)
+
+- Area 2: 4.4, 4.5, 4.8, 4.9 and 4.23 need changes in `map-app.tsx` (631-639, 950, 984-993, 1771-1777, 2638-2676), so do them before or with 2.42. 4.5 is the same as 2.45.
+- Area 5: the forms in `settings-dialog.tsx` (937-940, 1056-1085, 1242-1248, 1302-1305) and `account-recovery.tsx` (406-409, 502-505, 558-561) also use `disabled` while busy, against `docs/accessibility-checklist.md:226`, so focus is lost there as in 4.12. Their calls that are server actions (password recovery, alerts) wait in the same queue as a card's photos (4.6).
+- Area 7: `secretMatches`, `digest`, `readConfig` and `reply` exist in both `supabase/functions/purge-photos/index.ts:58-96` and `supabase/functions/push-sightings/index.ts` (101, 143, 182, 189). Each function is deployed alone, so sharing them may not be worth it. `app/actions/push.ts:39` has the third `UUID`.
+- Area 9: `sighting_photo` with gaps (4.10); `photo_uploaded` returns an empty row when the photo is gone. `docs/database-handoff.md`, from line 185, holds a whole copy of `app/actions/sightings.ts` that no longer matches it: it returns messages instead of codes, and has no demo flag and no check of the covered area. Shorten it to a pointer to the file.
+- Checks that don't exist: a lost connection while posting, voting, deleting, choosing a photo while another is open, Back on a card's photo.
+
+## Read (area 4)
+In full, by both agents:
+- app/_components/report-form.tsx, 637 lines
+- app/_components/sighting-card.tsx, 502
+- app/_components/sighting-photos.tsx, 131
+- app/_components/photo-cover.tsx, 464
+- app/_components/photo-picker.tsx, 375
+- app/_components/photo-viewer.tsx, 138
+- app/_components/post-check.tsx, 48
+- lib/photos.ts, 143
+- lib/jpeg.ts, 93
+- lib/card-motion.ts, 100
+- app/actions/photos.ts, 141
+- app/actions/sightings.ts, 187
+- supabase/functions/purge-photos/index.ts, 132
+- supabase/functions/purge-photos/deno.json, 3
+
+Also in full, for context: HANDOFF.md, lib/run-action.ts, lib/use-back-layers.ts, lib/use-my-activity.ts, lib/features.ts, lib/supabase/config.ts, admin.ts and server.ts and app/api/reverse/route.ts (both agents); lib/errors.ts, lib/sightings.ts and lib/geo.ts (the first agent; the check read parts); lib/use-live-sightings.ts, proxy.ts and lib/same-origin.ts (the check). In parts, by searching: map-app.tsx, globals.css, PLAN.md, docs/, the photo part of the database schema, photo-flows.mjs, mock-supabase.mjs, app-states.mjs, messages/en.json, and Next.js's and React's own code.
+
+Not opened: .env files and the files the brief says never to open whole. Nothing of this area was left unread.
+
+# Area 6: The setup and small parts
+
+## Bugs (area 6)
+
+### 6.1 Settings opened while the setup or a report waits behind the map looks in the wrong dialog
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: settings:146-152 (effect on `shownTab`), settings:217-233 (effect on `view`)
+- Problem: both effects take the first match in the whole page: `document.querySelector(".modal")`, `".modal-layer"`, `".split-pane"` and `".modal .settings h3"`. While a place is chosen on the map or "Show where I am" shows the person's location, the setup stays in the page, hidden (map:2684 `hidden={!setupShown}`), and it comes before Settings (map:2682 and 2724). Its root has the class `settings` too (setup:267, 289: `className="settings setup split"`). The rail is not inert then (map:414), so Settings can be opened. The same goes for a report whose pin is being moved (map:2638), except for the heading, because the report form has no `.settings`.
+- Steps: Settings, General, Open setup; go to Places; tap Set on map. With "Tap the map" showing, open Settings from your picture, then Log in. The code finds the hidden setup's heading, and `focus()` does nothing on a hidden element. The button that was tapped is gone, so keyboard and screen reader users are left on the page's body, although the comment at 184-186 says "Its heading takes focus". Scrolling back to the top goes to the hidden dialog too: a new view can open scrolled down, and another tab or section keeps the last one's scroll position.
+- Fix: look inside the dialog on screen, as `onDialogChange` already does (map:1049, `.modal-layer:not([hidden]) .modal`). With 6.11 this becomes one shared function.
+- Checks: none. `setup-flows.mjs` part "places" is the best place for a new one.
+
+### 6.2 With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key
+- Group: C. Stage: 2, with 5.1 (it changes no style and no text, and `map-app.tsx` is split in that stage). Risk: low. Effort: small. Recommend: yes.
+- Where: map:326-328 (`setupShowing = setupOpen ?? setupDone === false`); `lib/device-storage.ts:219-222` (`useSetupDone`), 62-69 (listens to `storage`)
+- Problem: a setup that opened by itself has `setupOpen === null`, so storage decides at every moment, and another tab's `icepik.setup = "done"` reaches this tab at once.
+- Steps: open ICEPik in two tabs on a new device and agree; the setup shows in both. In tab B go to Account and Create an account, until the recovery key shows. In tab A tap Close. In tab B the setup is gone in the middle of the step, and with it the key, which "shows only once" (map:749-750). The question that Close, Escape and Back ask first (map:780-783) is never asked. The same happens while the account is still being saved: the key is made, but nobody sees it.
+- What is lost: that key, not the account. The person is still logged in and can make a new key in Settings, Account with the password. But nothing tells them to: Settings says "Your recovery key lets you set a new password", as if they had it.
+- Fix: once the setup has opened by itself, remember that in this tab (set `setupOpen` to true when `setupDone` is first seen as false). Finishing still sets it to false. A setup nobody touched in the second tab then also stays open until it is closed there.
+- Checks: `setup-flows.mjs` part "first" covers one tab. Add a second page in the same context.
+
+### 6.3 "Still being set up. Try again in a moment" stays after the account is ready
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: setup:485, 495-504 (`carryOn`), 515-517 (`AccountStep`)
+- Problem: `waiting` is worked out at each render (490), but the line is kept in state: `if (waiting) return setMessage({ key: "error.setupAccountNotReady" })`. It is only cleared by another tap on Continue or by another choice.
+- Steps: on a first visit, before the anonymous account exists (its security check still runs), choose Create an account and tap Continue to Save account. The line says "Your anonymous account is still being set up. Try again in a moment." When the account is ready it still says so. On phones, Back and Next show it again, because `AccountStep` stays mounted for both pages.
+- Fix: keep only "Continue was tapped" in state, clear it when another choice is made, and work the line out while rendering: not connected, or `waiting`, or nothing.
+- Checks: none for this line.
+
+### 6.4 After you tap Allow, the setup still says "Waiting for your answer in the browser's question…"
+- Group: C. Stage: 2 or 3. Risk: low. Effort: small. Recommend: yes. It touches `lib/use-my-position.ts`, so do it with 2.12 to 2.14.
+- Where: `lib/use-my-position.ts:51-58` (`locate`), 127-134 (`permission.onchange` in `begin`); shown at setup:616-617 (`LocationStep`) and map:1976-1978
+- Problem: the comment at 6-7 says `"asking"` means the browser is asking, and `"finding"` "it's allowed, and the first position hasn't come yet". When the person allows it, `onchange` sets `allowed.current = true` and calls `locate()`, but that stops in its first line, `if (watch.current !== null) return;`, before it sets the status, because the watch is what made the browser ask. So the status stays "asking" until the first position. "Finding where you are…" only shows to people who had allowed it before.
+- Steps: a new device; in the setup's Location step tap Show where I am, then Allow, where the position takes a few seconds (indoors). The line still asks for an answer already given. On the map, the line that explains the browser's question ("ICEPik asks for your location…") stays up in the same way.
+- Fix: in `onchange`, when it is granted, change "asking" to "finding" (`setStatus((current) => (current === "asking" ? "finding" : current))`) before `locate()`.
+- Checks: nothing covers it today. It fits part "preview" of `setup-flows.mjs`, but its stand-in for the permission (`pageStubs`, 128-134) always answers "prompt" and never calls `onchange`, so the stand-in has to learn to allow, and to send a late position.
+
+### 6.5 After Remove or Delete in the setup, the line keeps the place's name in the old language
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: only as part of 6.12, not alone.
+- Where: setup:714, 741-745 and 756, 773-777 (`PlacesStep`)
+- Problem: `setStatus({ key: "setup.placeRemoved", values: { place: label } })` keeps `label`, the finished word "Home". The comment at setup:84-85 says a line holds "its key and values, never the finished words, so it changes with the language". Settings keeps the code for Home and Work and says why (settings:484-490). For a place without a name both keep the finished words "Saved place" (setup:756, settings:635 and 662).
+- Nobody can see it today: only English is switched on (`lib/i18n/languages.ts:26-28`), and a change of language rebuilds the whole screen, so the line is gone anyway (1.11). It will show once another language is on and 1.11 is fixed: remove Home in the setup, then change the language in another tab. The sentence changes, "Home" doesn't.
+- Fix: keep the code, the typed name, or "no name", in both screens.
+- Checks: none.
+
+### 6.6 The setup's last page says "Location: Off" while the location is being found
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: setup:919 (`DoneStep`)
+- Problem: `location.status === "on" ? t("setup.doneLocationOn") : t("setup.doneLocationOff")`. "on" only comes with the first position (`lib/use-my-position.ts:61-70`), which can take many seconds indoors (the limit is 20, line 82). Someone who allowed it, on this visit or an earlier one, and moves on quickly reads "Off", though the browser is following the position.
+- Fix: count "finding" as on, after 6.4 (today a first permission never becomes "finding"). No text changes.
+- Checks: `setup-flows.mjs:818` checks only the summary's heading, not this line.
+
+### 6.7 The lamp's pause button is already faded when it first appears
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority. Devices with a mouse only.
+- Where: `app/_components/lava-lamp.tsx:33-36` (`LavaToggle`); map:2713-2719 and 2769-2776, where it is mounted; `globals.css:5573-5577` hides it until Log in, Save account or a recovery screen shows (5600), 5805 fades it
+- Problem: the comment at `lava-lamp.tsx:7` says "How long the pause button stays at full strength before it fades": 10 seconds. The timer starts when the button is mounted, and that is when the setup or Settings opens, not when the button shows.
+- Steps: with a mouse, open Settings, wait 10 seconds, choose Log in. The button comes up at half strength at once. In the setup this is likely, because the account step has a lot to read before Log in.
+- Fix: start the timer when the button is first on screen (an `IntersectionObserver` on the button, which a hidden element doesn't trigger).
+- Checks: none.
+
+### 6.8 If the phone's storage is full, a choice jumps back and nothing says why
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: no. Blocked storage can't get this far (the terms need it), so this is left to a full storage only, and the fix needs a new text in `messages/` and in every language.
+- Where: `app/_components/theme-choice.tsx:55`, `app/_components/units-choice.tsx:28`, settings:728 (moving background), settings:753 (keep messages), map:2370 (closing the Know Your Rights card)
+- Problem: the functions behind them return false when the choice couldn't be stored ("False when it couldn't be stored: storage is blocked or full", `lib/device-storage.ts:174, 202, 213`), and these five places don't read the answer. The radio button or switch then goes back to where it was, and the card stays. Saved places and alerts do say so.
+- Checks: none.
+
+### 6.9 VoiceOver doesn't treat most of the app's lists as lists
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, after one listen with VoiceOver on an iPhone. This comes from how Safari is known to work and couldn't be tried here.
+- Where: in this area setup:291 (`setup-steps`), 509 (`setup-risks`), 711 (`place-list`), `app/_components/rights-resources.tsx:414` (`resource-list`). Elsewhere: map:2232 (search results), 2385 (area numbers); settings:582, 778; `report-form.tsx:418`; `alerts-settings.tsx:350`; `photo-picker.tsx:273`; `sighting-photos.tsx:82`
+- Problem: Safari drops the list role from a `ul` or `ol` that has no markers, unless it is inside a `nav`. Tailwind's base styles take the markers from every list (`node_modules/tailwindcss/preflight.css`, `ol, ul, menu { list-style: none; }`), and only three rules put them back (`globals.css:1478` `.resource-more ul`, 1813 `.warning-list`, 2647 `.policy ul`). So VoiceOver doesn't say "list, 5 items" or where you are in it, and the names given to three of these lists (`setup-steps`, `resource-list`, `detail-photos`) may not be read. `docs/accessibility-checklist.md:107` says of the setup: "The steps are an ordered list named "Setup steps"". `split-view.tsx:94` and `profile-menu.tsx:165` are inside a `nav`, so they are fine. `a11y-audit.mjs` runs in Chrome and can't see this.
+- Fix: `role="list"` on these `ul` and `ol` elements.
+- Checks: none can cover it. By hand, with VoiceOver.
+
+### 6.10 A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on
+- Group: C. Stage: 3. Risk: medium (touches the setup's markup and layout). Effort: small to medium. Recommend: no, unless the setup's markup is changed anyway. An ordinary phone keeps the phone layout when turned, so few people meet it.
+- Where: setup:265-283 and 288-312 (`SetupScreen`), `rights-resources.tsx:316-334` and 337-355, settings:388-403 and 406-428 (`SettingsShell`)
+- Problem: the phone layout puts `{content}` straight into the root, the wide layout puts it into `.split-pane`. React sees two different trees, so it throws the page away and builds a new one.
+- Steps: a foldable whose open screen is at least 768 px wide (where the phone layout ends), or an iPad mini (744 px wide upright, 1133 px sideways). In the setup's Alerts warnings (on an iPad only in the app on the Home Screen, because Safari has no alerts there): tick the box, pass the security check, then unfold or turn the device. The tick and the check are gone (`understood` and `token` live in `AlertsSettings`), and focus is on the page's body. In Know Your Rights the opened "What you'll find" parts close. In Settings the same happens to the Alerts section and to a password typed under Delete my account. Log in and Save account are not affected.
+- Fix: keep the page at the same place in both trees, for example the same wrapper element in both layouts, with the phone's one styled to change nothing.
+- Checks: `capture-layout.mjs --compare` for the look; none for the state.
+
+### 6.19 "Open setup" does nothing while a spot is being chosen, and later covers the report form
+- Group: C. Stage: 2, with 2.44 (`map-app.tsx` only, no text, no style). Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: map:763-767 (`openSetup`), 388 (`setupShown`), 382 (`reportShown`), 1649-1669 (`pickPlace`), 2512-2523 ("Use this spot")
+- Problem: Settings can be opened while a spot is chosen on the map (nothing is inert then, map:414). `openSetup` closes Settings and sets `setupOpen`, but leaves `picking` as it is, and `setupShown` needs `!picking`. So nothing opens. As soon as the choosing ends, `setupShown` turns true. It doesn't look at the report form, so both can be on screen, the setup on top (map:2682 comes after 2637, same `z-index`). `dialog` is "report" then, so keyboard focus goes into the form underneath.
+- Steps: tap Submit a report. While the banner asks for a spot, open Settings from your picture, General, Open setup: Settings closes and no setup shows. Tap a spot, then Use this spot: the setup appears over the report form. Closing the setup shows the form again, nothing typed is lost.
+- The same cause, in Settings, Places, Set on map (`pickPlace`): with Move pin active, the report form comes back over the map at once, and when it closes, choosing the place has ended too. When a report's first spot had been tapped but not yet used, its pin "New sighting" stays on the map after the place is saved, until the next report.
+- Fix: at the start of `openSetup` and `pickPlace`, end what is being chosen: a place or a name by clearing it, a report with `cancelReport()`, after the question Escape already asks when something was typed (map:951, `report.discard`).
+- Checks: `setup-flows.mjs` part "settings" opens the setup only with nothing else going on. Add this case.
+
+## Duplicated code (area 6)
+
+### 6.11 "Start at the top and take focus" is written four times
+- Group: A. Stage: 3. Risk: medium (focus order). Effort: small. Recommend: yes. It is also the fix for 6.1.
+- Where: setup:149-159, `rights-resources.tsx:294-300`, settings:146-152, settings:217-233
+- Problem: each scrolls two or three of `.modal`, `.split-pane` and `.modal-layer` to the top, finds an element and focuses it. In three of them the element's selector waits in a ref that is cleared; the setup always takes its own heading. The setup and Know Your Rights name their own dialog in the selector (`[data-kind="setup"]`, `[data-kind='rights']`); Settings names none, which is 6.1. They differ for no reason too: only the setup and settings:217-233 scroll `.modal-layer`, and settings:225 focuses without `preventScroll`, the others with it.
+- Fix: one function in `lib/focus.ts` that takes the selector or element to focus, looks only in `.modal-layer:not([hidden])`, scrolls the three boxes up and focuses. Keep settings:225 as it is, since the button it goes back to may be further down.
+- Checks: `setup-flows.mjs` (headings take focus at each step), `recovery-flows.mjs`, `a11y-audit.mjs`.
+
+### 6.12 The list of saved places exists twice, in the setup and in Settings
+- Group: A. Stage: 3, after the translations. Risk: low. Effort: medium. Recommend: yes.
+- Where: setup:711-806 (`PlacesStep`), settings:582-688 (`TabPane`, tab "places")
+- Problem: about 100 lines each with the same rows, icon, name, line under it, Remove and Delete with `keepFocusInList`, an "add" button, the "full" line and the status line. They have already come apart once (6.5). What really differs: Settings has Show, says how many sightings are near, and has a hint about the search box (settings:684); the setup says "Saved on this device" and has Move for a saved Home or Work; the add button says "Add a place" in Settings and "Add another place" in the setup. Nine texts exist twice with the same English: `setup.placeNotSet`, `placeSetOnMap`, `placeSetOnMapAria`, `placeRemove`, `placeRemoveAria`, `placeRemoved`, `customDelete`, `customDeleteAria`, `customDeleted` are the same as `settings.placeNotSet`, …, `settings.placeDelete`, `placeDeleteAria`, `placeDeleted`.
+- Fix: one `PlacesList` component with the line under a saved place, the extra button (Show or Move) and the add button's text passed in. Both screens can then use the `settings.` keys. The nine `setup.` keys are left over and have to go from `messages/` in every language, so this waits for stage 3 and needs a look that no language uses two different words. Keep `data-setup-pick`: the map puts focus back with it (map:853) and `setup-flows.mjs` looks for it, as for `.place-row` and `.row-meta`.
+- Checks: `setup-flows.mjs` part "places"; `capture-layout.mjs --compare` (`setup-places-list`, `settings-places`).
+
+### 6.13 A mile is written in three places
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes for the first, leave the second.
+- Where: `lib/units.ts:32` (`160.9344`), `lib/geo.ts:1` (`ONE_MILE_M = 1609`), `lib/i18n/format.ts:9` (`METERS_PER_MILE = 1609.344`, handed on by `lib/alerts/strings.ts:15`). `public/sw.js:19` has its own, because a service worker file can't import them.
+- Problem: `const step = units === "mi" ? 160.9344 : 100` is a tenth of `METERS_PER_MILE`, which this file could import from the module it already uses. `ONE_MILE_M` decides which sightings count as near a place, and is 34 cm shorter; the database's `sightings_near` uses the same 1609.
+- Fix: `METERS_PER_MILE / 10` in `lib/units.ts` (exactly the same number). Changing `ONE_MILE_M` would change (by 34 cm) what is counted, for no gain.
+- Checks: none for this sum.
+
+## Smaller code (area 6)
+
+### 6.14 Two icons, a field, two options and a few small things nobody uses
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes. No gain in speed worth naming.
+- Where and what:
+  - `app/_components/icons.tsx:318-340`: `WarningIcon` and `InfoIcon` are used nowhere. Searched in every file of the repository except the very large ones. They came with commit bccc596 and nothing planned names them. Every other icon is used.
+  - `icons.tsx:13`: the class `close-icon` is in no style, no script and not in the layout baseline.
+  - `app/_components/morph.tsx:20, 31, 94` (`viewBox`) and 96, 101 (`cap`): options no icon ever passes, so they can be fixed values.
+  - `lib/units.ts:49-50`: `alertDistance` in what `useUnits()` returns is read nowhere; the map calls `formatAlertDistance` itself (map:567).
+  - `rights-resources.tsx:21` and the 15 `id: "…"` lines of the resources: `Resource.id` is never read; the list uses `resource.href` as its key (420). The groups' `id` is used.
+  - setup:102: `SetupLocation` is exported, but only this file uses it.
+  - `lib/units.ts:16`: the default for `language` in `languageUnits` is never used; both callers pass it.
+  - `units-choice.tsx:17`: `useUnits()` makes all the distance functions, and works out the vote limit's text, to read only `choice`. `useUnitsChoice()` from `lib/device-storage.ts` is enough, and then nothing reads `choice` from `useUnits()` (units.ts:44).
+  - `rights-resources.tsx:205, 218, 229` (no space after a comma) and 274-275 (two empty lines); setup:30 (a comment line of 131 signs, not wrapped again after a change).
+- Checks: `npm run lint`, `npx tsc --noEmit`.
+
+### 6.15 The setup's list of steps includes "done", and then takes it out again
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes, when the file is open anyway.
+- Where: setup:37, 128-130, 141-143, 166, 271, 292, 297, 300 (`SetupScreen`); 337-341 and 901-902
+- Problem: `steps` ends with "done", which "isn't counted as a step" (142), so the code writes `steps.length - 1`, `steps.slice(0, total)` twice and `name as Exclude<Step, "done">` twice to get rid of it. Separately, `DoneStep` counts the saved places by hand (901-902), while `savedPlaceIds(settings).length` in the same file gives the same number.
+- Fix: keep only the counted steps in `steps`; after the last one comes "done". Watch `at` (141): `steps.indexOf("done")` would become -1, and then Back on the last page would close the setup instead of going one page back (178 asks for `at > 0`). So write `step === "done" ? steps.length : steps.indexOf(step)`, and `steps[at + 1] ?? "done"` at 166. Use `savedPlaceIds` for the count.
+- Checks: `setup-flows.mjs`. Add: Back on the last page returns to the step before.
+
+### 6.16 Comments and documents that no longer match
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- `app/_components/split-view.tsx:6-10`, `README.md:97` and `docs/accessibility-checklist.md:84` ("all three share one component for it (`split-view.tsx`)") say the setup uses this file. It imports nothing from it. It shares only the styles `.split`, `.split-aside` and `.split-pane`.
+- `README.md:15` lists the setup's steps as "account, location, saved places and alerts". The first step is light or dark. `README.md:96` says General holds "the moving background and the setup"; it also holds light or dark, distances and "Keep messages".
+- `docs/TO-DO.md:31`: "Today it is three links to trusted legal resources." There are 15, in four groups.
+- `app/_components/icons.tsx:79`: "A map pin, for the empty report list." `PinOutlineIcon` is not used there; it stands for Places in Settings, the profile menu and the setup's sidebar.
+- Checks: none.
+
+## Speed and motion (area 6)
+
+### 6.17 Every icon on the map screen is described anew each time the screen renders
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: only if a measurement shows a gain, after 2.24.
+- Where: `app/_components/icons.tsx` (all icons without options), `app/_components/morph.tsx:25-89`; used in map:2053-2078, 2183, 2568-2621 and more
+- Problem: a `MorphIcon` with details is 21 or 22 SVG elements (two masks, a clip path, the body's path written five times). On a phone eight icons are always on the map screen (three tabs, search, the report button's plus, locate, zoom in and out), about 120 elements, and they never change. `MapApp` renders for every key in the search box, every map drag and every position (2.24), and React compares all of them each time. The setup, Know Your Rights and the report form already avoid this by keeping their icons as constants (setup:89, `rights-resources.tsx:52`, `report-form.tsx:69`).
+- Fix: in `icons.tsx`, keep each fixed drawing in a constant and return it (`const GEAR = <MorphIcon …/>; export const GearIcon = () => GEAR;`). React skips an element that is the same object. Each place on the page still gets its own mask ids, because `useId` runs per place. The drawing stays the same.
+- Gain: small: one part of what a key press in the search costs. Not measured.
+- Checks: `measure-speed.mjs` (typing in search); `capture-layout.mjs --compare`.
+
+### 6.18 Starting to scroll with a finger on a row plays its icon
+- Group: B (it changes an animation). Stage: 3. Risk: low. Effort: small. Recommend: yes, if the owner agrees.
+- Where: `lib/icon-tap.ts:15-31` (`mark` and its listeners)
+- Problem: the comment says "A quick tap still fills the icon completely". But `pointerdown` comes at the start of a scroll too, and the mark stays for 480 ms whatever follows. So scrolling the list of sections in Settings or Know Your Rights, the account choices or the resource cards fills an icon under the finger and empties it again. On a slow phone that is also a repaint of an SVG with two masks for about 0.6 seconds, right when the scroll starts.
+- Fix: also listen for `pointercancel`, which the browser sends when a touch becomes a scroll, and take the mark away then. The icon can still start to fill for a moment.
+- Gain: a little less to draw at the start of a scroll. Not measured.
+- Checks: none.
+
+## Checked and fine, so nobody looks twice (area 6)
+
+- **What the icons' motion costs.** Nothing runs at rest, and nothing runs while hidden: every icon movement is a CSS transition that starts only when `--icon-on` changes on a control on screen (`morph.css:37-69, 79-92`). It lasts 0.32 seconds. It changes `stroke-width` and `stroke-dashoffset`, so each frame is painted again on the main thread, for that icon only. A tap on a tab animates two icons. `lib/icon-tap.ts` adds two passive listeners for the whole page and one timer per tapped control, and removes them all.
+- **Reduced motion:** icons fade in place (`morph.css:96-119`). The setup's tick, the locate button's pulse and the lamp are all inside `(prefers-reduced-motion: no-preference)`.
+- **The lamp behind the setup** is in the page at every step, but `display: none` until Log in, Save account or a recovery screen shows (`globals.css:5573, 5585`), so its animation doesn't run before.
+- **Timers, listeners and location after the setup closes:** none of this area's seven components starts a timer, a listener or a location request itself. What stays behind is in `map-app.tsx`: 2.12 (the request that waits for the position). The position watch goes on after the setup on purpose: it draws the blue dot.
+- **Focus and Back in the setup:** each page's heading takes focus; Back goes one page back and passes over pages that would look the same; from the first step it closes; inside Log in it is Settings' own Back, registered for the setup's layer (settings:211-215); with a recovery key on screen it asks first. Know Your Rights on phones goes back to the list, with focus on the topic's row.
+- **Changing units, the theme or the language while open:** all texts here are worked out while rendering, except the line in 6.5. A change of language still rebuilds the whole screen today (1.11).
+- **Rights links:** `rel="noreferrer"` on every one, nothing added to an address, the phone numbers come from the code and not from the translated text. Every placeholder in the `rights.` texts has its value, and every `rights.`, `setup.`, `theme.`, `units.`, `preview.` and `place.` key is used (checked by script).
+- `data-page`, `data-setup-skip`, `data-setup-back`, `setup-status` and `data-theme-option` look unused in the styles, but the scripts need them (`scripts/lib/app-states.mjs`, `scripts/setup-flows.mjs`).
+- `theme-choice.tsx`: no problem found. `morph.tsx`: only the unused options in 6.14.
+
+## For other areas (area 6)
+
+- Area 2: 2.12 was found here too, from the setup's side: Next stays usable while the position is looked for (setup:613, 646). 6.2, 6.4 and 6.19 need changes in `map-app.tsx` or `lib/use-my-position.ts`. 6.4 also decides how long the map's own explanation (`map.locationAsk`, map:1978) stays up.
+- Area 2, to try on a real Android phone, not proven: the setup registers one Back step for all its pages (setup:178), so after each Back `useBackLayers` puts the entry back with `pushState` without a new tap (`lib/use-back-layers.ts:62-64`). Chrome's own Back button may skip entries a page adds without a tap, and it may start counting again after a Back. Playwright's `goBack()` doesn't do that, so the scripts can't show it. Go to the setup's fourth step and press Back four times without touching the page: each press should go back one step. If it skips or leaves ICEPik, give each page of the setup its own entry, added by the tap that opens it.
+- Area 5: 6.1, 6.11 and 6.12 are half in `settings-dialog.tsx`, and so is part of 6.10. 6.2 belongs with 5.1: 5.1 stops Close and Escape while a key is being made, but not another tab. `placeCount` (settings:371) is the same sum as setup:901-902 (6.15). `SettingsDialog` reads the account's totals again each time Log in opens inside the setup (settings:160-163).
+- Areas 1 and 2, loading: the setup and Know Your Rights are part of 2.27. Their texts belong to 1.4: compressed alone, the `rights.` texts are 4.8 KB and the `setup.` texts 2.2 KB. Know Your Rights is needed by nobody before a tap.
+- Area 7: `alerts-settings.tsx:350` shows the three steps for an iPhone in an `ol`, but no style gives them numbers, so they read as three plain lines.
+- Area 8: the icons sit on glass in the phone's tab bar and on the map buttons. Each frame of an icon's movement there may make the browser blur the map behind it again. Worth one measurement of a tap on a tab. Nothing in the code shows it either way.
+
+## Read (area 6)
+In full: app/_components/setup-screen.tsx 937, app/_components/rights-resources.tsx 459, app/_components/icons.tsx 383, app/_components/split-view.tsx 120, app/_components/morph.tsx 117, app/_components/theme-choice.tsx 63, app/_components/units-choice.tsx 42, lib/units.ts 59, lib/icon-tap.ts 41. Together 2,221 lines. Nothing of the area is left unread. The second reader read all nine in full again.
+
+Also in full, for context: HANDOFF.md, app/morph.css, app/_components/settings-tabs.tsx, app/_components/lava-lamp.tsx, lib/use-my-position.ts, lib/use-back-layers.ts, lib/focus.ts, lib/layout.ts. In parts, by searching: map-app.tsx, settings-dialog.tsx, alerts-settings.tsx, report-form.tsx, profile-menu.tsx, account-starter.tsx, account-recovery.tsx, sightings-map.tsx, lib/device-storage.ts, lib/geo.ts, lib/alerts/client.ts, lib/i18n/, globals.css, messages/en.json (by script), scripts/setup-flows.mjs, scripts/lib/app-states.mjs, README.md, PLAN.md, docs/TO-DO.md, docs/accessibility-checklist.md, and the notes of areas 1, 2 and 5.
