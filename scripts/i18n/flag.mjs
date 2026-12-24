@@ -8,9 +8,10 @@
 // For each key of messages/<code>.json, against messages/en.json and its notes
 // (messages/en.notes.json), it flags, by rule:
 //   missing       missing or empty
-//   same          identical to the English, unless what's left without ICEPik,
-//                 ICE, units, numbers, placeholders, tags, punctuation and the
-//                 names its note says stay as they are has no letters (or the
+//   same          identical to the English, unless the glossary chose the English
+//                 word for that language (“Checkpoint”), or what's left without
+//                 ICEPik, ICE, units, numbers, placeholders, tags, punctuation
+//                 and the names its note says stay as they are has no letters (or the
 //                 note says to keep the whole text as it is)
 //   placeholders  {placeholders} differ from the English
 //   tags          <tags> differ
@@ -102,6 +103,11 @@ function mayStaySame(english, note) {
   return !/\p{L}/u.test(rest.replace(NEUTRAL, " "));
 }
 
+// The glossary's form for this language is the English word itself: readers in
+// the US say it (“Checkpoint”).
+const chosenEnglish = (text) =>
+  Object.values(glossary ?? {}).some((entry) => typeof entry?.[lang] === "string" && entry[lang].toLowerCase() === text.toLowerCase());
+
 // Informal address. Spanish: tú forms; Indonesian: kamu and the -mu suffix
 // (words that merely end in "mu", such as ilmu or bertemu, are left alone).
 const ID_MU_OK = new Set(["ilmu", "temu", "bertemu", "ketemu", "jamu", "tamu", "semu", "ramu", "jemu", "kamu"]);
@@ -143,7 +149,7 @@ for (const key of keys) {
     flag(key, "missing", key in messages ? "empty" : `not in ${lang}.json`);
     continue;
   }
-  if (text === english && !mayStaySame(english, note)) flag(key, "same", "identical to the English");
+  if (text === english && !mayStaySame(english, note) && !chosenEnglish(text)) flag(key, "same", "identical to the English");
   if (!same(placeholders(text), placeholders(english))) {
     flag(key, "placeholders", `has ${list(placeholders(text))}; English has ${list(placeholders(english))}`);
   }
