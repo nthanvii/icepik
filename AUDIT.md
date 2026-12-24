@@ -8,7 +8,8 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 2. Create `refactor/audit` from `origin/main` and merge the approved layout baseline
 - [x] 3. Write `scripts/measure-speed.mjs` and record the baseline
 - [x] 4. Audit the code, one area at a time
-- [ ] 5. Checkpoint 1: the owner says which items to do
+- [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
+- [ ] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1
 - [ ] 6. Stage 1, loading, on `refactor/1-loading`
 - [ ] 7. Stage 2, the map, on `refactor/2-map`
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
@@ -79,6 +80,25 @@ Measured on 24 December 2026 with `scripts/measure-speed.mjs`, commit `0b2af95`,
 - Download sizes are the same as in the brief. Three times are higher, although the first pin is calibrated to the same moment: the terms, the wait after "I agree", and above all the blocked time. This machine is fast and needs a high slowdown (5.6, the brief had 4 and about 2), so work for the processor weighs more here. The targets stay as they are.
 - "From I agree to the first pin" is measured twice: with a tap as soon as the button reacts, which is the worst case and the one in the brief, and with a tap 5 seconds later, which is nearer to a person who reads. The setup counts as done, because on a true first visit it covers the map.
 
+## Checkpoint 1: the owner's answer
+
+Given on 24 December 2026: "Yes to all four." The questions and what the answer means:
+
+1. The photo covers (4.1, 4.2, 4.3, 4.31), with 4.26, are fixed on a branch of their own before stage 1: **yes**.
+2. Every group A and group C item marked "yes" or "if measured": **yes**. "Yes, low" counts as yes, and comes last in its stage. "If measured" is only done if a measurement shows a gain, and otherwise marked not done with the numbers.
+3. These group B items, each by its ID: **yes**.
+   - Stage 1: 1.10, 1.16, 1.20, 2.26, 3.4, 10.1
+   - Stage 2: 2.16, 2.18, 3.1, 3.13, 3.15, 4.6 (step 1 only), 7.1, 7.2, 7.3, 7.5, 7.9, 7.27
+   - Before the pitch: 9.2. Do it in stage 1, in a commit of its own. It touches no style and no translators' file, and the owner has to run the file on the demo project.
+4. Every other group B item waits until the end of stage 2: **yes**. Ask again at checkpoint 2. Until then none of them may be done.
+
+Not covered by the answer, so also asked at checkpoint 2: the optional group C items 5.26, 5.27 and 6.5, the database part of 4.10, the comments in `database/` of 9.11, and the texts of 7.24.
+Not done: 2.44, 2.46, 6.8 and 6.10, which are not recommended.
+
+The answer for each item is also in its row under "Overview".
+
+The owner also ran the query of 9.4 on the real project. The result is in that item.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -99,7 +119,7 @@ Areas 4 and 6 were checked in a second session. There, nearly every bug was also
 
 # Overview
 
-One line for each item. The details are under its ID further down. "First" means before stage 1, on a branch of its own, if the owner agrees at checkpoint 1.
+One line for each item. The details are under its ID further down. "First" means before stage 1, on a branch of its own.
 
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
@@ -108,254 +128,254 @@ One line for each item. The details are under its ID further down. "First" means
 | C, bugs | 4 | 4 | 39 | 40 | 87 |
 | All | 5 | 25 | 81 | 133 | 244 |
 
-"If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority.
+"If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. An empty status means not started.
 
-| ID | What | Group | Stage | Risk | Effort | Recommended |
-|---|---|---|---|---|---|---|
-| 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes |
-| 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes |
-| 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes |
-| 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes |
-| 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes |
-| 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes |
-| 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes |
-| 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured |
-| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured |
-| 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes |
-| 1.11 | A change of language throws away what is open | C | 1 | low | small | yes |
-| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes |
-| 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes |
-| 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes |
-| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes |
-| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes |
-| 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes |
-| 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes |
-| 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes |
-| 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes |
-| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes |
-| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes |
-| 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes |
-| 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes |
-| 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes |
-| 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes |
-| 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes |
-| 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes |
-| 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes |
-| 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes |
-| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes |
-| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes |
-| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes |
-| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes |
-| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes |
-| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes |
-| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes |
-| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes |
-| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low |
-| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes |
-| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes |
-| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes |
-| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes |
-| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes |
-| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes |
-| 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes |
-| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes |
-| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no |
-| 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides |
-| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes |
-| 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes |
-| 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes |
-| 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured |
-| 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes |
-| 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes |
-| 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes |
-| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured |
-| 2.29 | Three effects that measure the same way | A | 2 | low | small | yes |
-| 2.30 | State that repeats other state | A | 2 | medium | small | yes |
-| 2.31 | Effects that aren't needed | A | 2 | low | small | yes |
-| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes |
-| 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low |
-| 2.34 | Move the functions that use no state | A | 2 | low | small | yes |
-| 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes |
-| 2.36 | The panel: `<NearbyList>`, "Your places", the rights card and the area card | A | 2 | low | medium | yes |
-| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes |
-| 2.38 | The map's buttons and the report button | A | 2 | low | small | yes |
-| 2.39 | The notice for new sightings nearby | A | 2 | low | small | yes |
-| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes |
-| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes |
-| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes |
-| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes |
-| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no |
-| 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes |
-| 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes |
-| 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes |
-| 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes |
-| 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes |
-| 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes |
-| 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes |
-| 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes |
-| 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes |
-| 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes |
-| 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes |
-| 3.12 | "1200 block of ..." is probably never suggested | B | 3 | low | small | yes |
-| 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes |
-| 3.14 | Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts | C | 2 | medium | small | yes |
-| 3.15 | Tapping a cluster can put its pins under the panel | B | 2 | low | small | yes |
-| 3.16 | A focused pin can be completely hidden under the panel, or above the map's edge | C | 2 | low | small | yes |
-| 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes |
-| 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes |
-| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes |
-| 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes |
-| 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes |
-| 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes |
-| 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes |
-| 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes |
-| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes |
-| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes |
-| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes |
-| 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes |
-| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes |
-| 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes |
-| 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low |
-| 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes |
-| 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes |
-| 4.14 | Messages stay after the mistake is corrected | C | 3 | low | small | yes |
-| 4.15 | A count the browser can't read is posted as "Not sure" | C | 3 | low | small | yes |
-| 4.16 | After a refused photo the next ones are still uploaded, and the reason is dropped | B | 3 | low | small | yes |
-| 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes |
-| 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes |
-| 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no |
-| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low |
-| 4.21 | The same code in several places | A | 3 | low | small | yes |
-| 4.22 | Small leftovers | A | 3 | low | small | yes |
-| 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes |
-| 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes |
-| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes |
-| 4.26 | A double press on "Done" posts the report | B | first | low | small | yes |
-| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes |
-| 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes |
-| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low |
-| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes |
-| 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes |
-| 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low |
-| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes |
-| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes |
-| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes |
-| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes |
-| 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes |
-| 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes |
-| 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes |
-| 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes |
-| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes |
-| 5.9 | When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing | B | 3 | medium | medium | yes |
-| 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes |
-| 5.11 | After "Just view the map", the app keeps saying that the account "is still being set up" | B | 3 | low | small | yes |
-| 5.12 | "Clear this device" tells a person without an account to log back in with a password | C | 3 | low | small | yes |
-| 5.13 | If a new profile picture can't be stored, only screen readers hear it | B | 3 | low | small | no |
-| 5.14 | Without a connection, the account forms say "Something went wrong" | B | 3 | low | small | yes |
-| 5.15 | The security check pushes the buttons down when it arrives, and is too wide for small phones | B | 3 | low | small | yes |
-| 5.16 | If the security check's script hangs, forms stay off and the first account never gets a way out | C | 3 | low | small | yes |
-| 5.17 | The profile menu jumps to the corner when the phone is turned | C | 3 | low | small | yes |
-| 5.24 | Deleting the account leaves its emoji and a mark of the account on the phone | B | 3 | low | small | optional |
-| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | test first |
-| 5.26 | Two open tabs can each create an account | C | 3 | low | small | optional |
-| 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional |
-| 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional |
-| 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes |
-| 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes |
-| 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes |
-| 5.21 | settings-dialog.tsx: give each section its own component | A | 3 | low | medium | yes |
-| 5.22 | The switch row exists six times | A | 3 | low | small | yes |
-| 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes |
-| 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes |
-| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes |
-| 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes |
-| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes |
-| 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional |
-| 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes |
-| 6.7 | The lamp's pause button is already faded when it first appears | C | 3 | low | small | yes, low |
-| 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no |
-| 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes |
-| 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no |
-| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low |
-| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes |
-| 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes |
-| 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes |
-| 6.23 | The setup's Alerts step can't be passed when alerts only watch "where I last opened ICEPik" | C | 3 | low | small | yes |
-| 6.24 | When notifications are blocked, focus is lost and the setup's step counter jumps back | C | 3 | low | small | yes |
-| 6.25 | Turning alerts off in the setup never says that they are off | C | 3 | low | small | yes |
-| 6.26 | After alerts are turned on in the setup, Back and Next count wrongly | C | 3 | medium | small | yes, low |
-| 6.27 | With focus on the sidebar's tabs, the keyboard's Back switches tabs instead | C | 3 | low | small | yes |
-| 6.28 | The setup's last page says location can be changed in Settings | B | 3 | low | small | yes |
-| 6.29 | In the setup's Alerts step a screen reader finds two or three areas with the same name | B | 3 | low | small | yes, low |
-| 6.11 | "Start at the top and take focus" is written four times | A | 3 | medium | small | yes |
-| 6.12 | The list of saved places exists twice, in the setup and in Settings | A | 3 | low | medium | yes |
-| 6.13 | A mile is written in three places | A | 3 | low | small | yes |
-| 6.14 | Two icons, a field, two options and a few small things nobody uses | A | 3 | low | small | yes |
-| 6.15 | The setup's list of steps includes "done", and then takes it out again | A | 3 | low | small | yes |
-| 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes |
-| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured |
-| 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes |
-| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes |
-| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes |
-| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes |
-| 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes |
-| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes |
-| 7.6 | With location refused, the last-opened spot is still watched while the screen says there is none | B | 3 | low | small | yes |
-| 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides |
-| 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low |
-| 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes |
-| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes |
-| 7.11 | After a change of the VAPID key, phones say "Alerts are on" and get none | B | 3 | low | small | yes |
-| 7.12 | Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked" | B | 3 | low | small | yes |
-| 7.13 | When the browser drops the subscription, ICEPik says notifications were blocked | B | 3 | low | small | yes, low |
-| 7.14 | Focus is lost after three buttons | C | 3 | low | small | yes |
-| 7.15 | "Turning on…" has no end on a connection that hangs | B | 3 | low | small | yes |
-| 7.16 | The test alert isn't quite how an alert looks | C | 3 | low | small | yes |
-| 7.17 | An iPhone that is too old is sent through the installation first | B | 3 | low | small | yes, low |
-| 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes |
-| 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes |
-| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes |
-| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes |
-| 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low |
-| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured |
-| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes |
-| 7.22 | Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's | A | 3 | low | small | yes |
-| 7.23 | Small things written twice | A | 3 | low | small | yes |
-| 7.24 | Leftovers | A | 3 | low | small | yes |
-| 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low |
-| 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes |
-| 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes |
-| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured |
-| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes |
-| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes |
-| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes |
-| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides |
-| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes |
-| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low |
-| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low |
-| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low |
-| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes |
-| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes |
-| 8.13 | Names nobody uses | A | 3 | low | small | yes |
-| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes |
-| 8.15 | Comments that are no longer true | A | 3 | low | small | yes |
-| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes |
-| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 3 | low | small | yes |
-| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes |
-| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes |
-| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes |
-| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides |
-| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes |
-| 9.8 | After an account was deleted on another device, posting and voting only say "Something went wrong" | B | 3 | low | small | optional |
-| 9.9 | A signed-in person can write a sighting straight to the database, past the rules that only the server action has | B | 3 | medium | large | no |
-| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes |
-| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional |
-| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes |
-| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes |
-| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low |
-| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low |
-| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes |
+| ID | What | Group | Stage | Risk | Effort | Recommended | Owner's answer | Status |
+|---|---|---|---|---|---|---|---|---|
+| 1.1 | The terms screen downloads the whole app | A | 1 | high | large | yes | approved |  |
+| 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved |  |
+| 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
+| 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
+| 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved |  |
+| 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved |  |
+| 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved |  |
+| 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
+| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
+| 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved |  |
+| 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved |  |
+| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved |  |
+| 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
+| 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | after stage 2 |  |
+| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | after stage 2 |  |
+| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | approved |  |
+| 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved |  |
+| 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
+| 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
+| 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved |  |
+| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved |  |
+| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved |  |
+| 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
+| 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
+| 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
+| 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
+| 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
+| 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
+| 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved |  |
+| 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved |  |
+| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
+| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
+| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved |  |
+| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
+| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
+| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
+| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | approved |  |
+| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved |  |
+| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved |  |
+| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved |  |
+| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved |  |
+| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved |  |
+| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved |  |
+| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved |  |
+| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | after stage 2 |  |
+| 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
+| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
+| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
+| 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
+| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
+| 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
+| 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved |  |
+| 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
+| 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved |  |
+| 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved |  |
+| 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved |  |
+| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
+| 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
+| 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
+| 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved |  |
+| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved |  |
+| 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low | after stage 2 |  |
+| 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved |  |
+| 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes | approved |  |
+| 2.36 | The panel: `<NearbyList>`, "Your places", the rights card and the area card | A | 2 | low | medium | yes | approved |  |
+| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes | approved |  |
+| 2.38 | The map's buttons and the report button | A | 2 | low | small | yes | approved |  |
+| 2.39 | The notice for new sightings nearby | A | 2 | low | small | yes | approved |  |
+| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes | approved |  |
+| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved |  |
+| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved |  |
+| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved |  |
+| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done |  |
+| 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved |  |
+| 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved |  |
+| 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved |  |
+| 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved |  |
+| 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved |  |
+| 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved |  |
+| 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved |  |
+| 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved |  |
+| 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved |  |
+| 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved |  |
+| 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes | after stage 2 |  |
+| 3.12 | "1200 block of ..." is probably never suggested | B | 3 | low | small | yes | after stage 2 |  |
+| 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes | approved |  |
+| 3.14 | Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts | C | 2 | medium | small | yes | approved |  |
+| 3.15 | Tapping a cluster can put its pins under the panel | B | 2 | low | small | yes | approved |  |
+| 3.16 | A focused pin can be completely hidden under the panel, or above the map's edge | C | 2 | low | small | yes | approved |  |
+| 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes | approved |  |
+| 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes | approved |  |
+| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved |  |
+| 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
+| 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved |  |
+| 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved |  |
+| 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved |  |
+| 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved |  |
+| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved |  |
+| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved |  |
+| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved |  |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | after stage 2 |  |
+| 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | after stage 2 |  |
+| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved |  |
+| 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | server action approved, database part after stage 2 |  |
+| 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | after stage 2 |  |
+| 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved |  |
+| 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes | approved |  |
+| 4.14 | Messages stay after the mistake is corrected | C | 3 | low | small | yes | approved |  |
+| 4.15 | A count the browser can't read is posted as "Not sure" | C | 3 | low | small | yes | approved |  |
+| 4.16 | After a refused photo the next ones are still uploaded, and the reason is dropped | B | 3 | low | small | yes | after stage 2 |  |
+| 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | after stage 2 |  |
+| 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | after stage 2 |  |
+| 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | after stage 2 |  |
+| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved |  |
+| 4.21 | The same code in several places | A | 3 | low | small | yes | approved |  |
+| 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
+| 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | after stage 2 |  |
+| 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | after stage 2 |  |
+| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | approved |  |
+| 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved |  |
+| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
+| 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
+| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | approved |  |
+| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved |  |
+| 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved |  |
+| 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
+| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
+| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
+| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
+| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
+| 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
+| 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved |  |
+| 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes | approved |  |
+| 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes | approved |  |
+| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved |  |
+| 5.9 | When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing | B | 3 | medium | medium | yes | after stage 2 |  |
+| 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes | after stage 2 |  |
+| 5.11 | After "Just view the map", the app keeps saying that the account "is still being set up" | B | 3 | low | small | yes | after stage 2 |  |
+| 5.12 | "Clear this device" tells a person without an account to log back in with a password | C | 3 | low | small | yes | approved |  |
+| 5.13 | If a new profile picture can't be stored, only screen readers hear it | B | 3 | low | small | no | after stage 2 |  |
+| 5.14 | Without a connection, the account forms say "Something went wrong" | B | 3 | low | small | yes | after stage 2 |  |
+| 5.15 | The security check pushes the buttons down when it arrives, and is too wide for small phones | B | 3 | low | small | yes | after stage 2 |  |
+| 5.16 | If the security check's script hangs, forms stay off and the first account never gets a way out | C | 3 | low | small | yes | approved |  |
+| 5.17 | The profile menu jumps to the corner when the phone is turned | C | 3 | low | small | yes | approved |  |
+| 5.24 | Deleting the account leaves its emoji and a mark of the account on the phone | B | 3 | low | small | optional | after stage 2 |  |
+| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | test first | after stage 2 |  |
+| 5.26 | Two open tabs can each create an account | C | 3 | low | small | optional | after stage 2 |  |
+| 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
+| 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
+| 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
+| 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
+| 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
+| 5.21 | settings-dialog.tsx: give each section its own component | A | 3 | low | medium | yes | approved |  |
+| 5.22 | The switch row exists six times | A | 3 | low | small | yes | approved |  |
+| 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes | approved |  |
+| 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
+| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | approved |  |
+| 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
+| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved |  |
+| 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | after stage 2 |  |
+| 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes | approved |  |
+| 6.7 | The lamp's pause button is already faded when it first appears | C | 3 | low | small | yes, low | approved |  |
+| 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no | not done |  |
+| 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes | approved |  |
+| 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
+| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved |  |
+| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved |  |
+| 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved |  |
+| 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes | approved |  |
+| 6.23 | The setup's Alerts step can't be passed when alerts only watch "where I last opened ICEPik" | C | 3 | low | small | yes | approved |  |
+| 6.24 | When notifications are blocked, focus is lost and the setup's step counter jumps back | C | 3 | low | small | yes | approved |  |
+| 6.25 | Turning alerts off in the setup never says that they are off | C | 3 | low | small | yes | approved |  |
+| 6.26 | After alerts are turned on in the setup, Back and Next count wrongly | C | 3 | medium | small | yes, low | approved |  |
+| 6.27 | With focus on the sidebar's tabs, the keyboard's Back switches tabs instead | C | 3 | low | small | yes | approved |  |
+| 6.28 | The setup's last page says location can be changed in Settings | B | 3 | low | small | yes | after stage 2 |  |
+| 6.29 | In the setup's Alerts step a screen reader finds two or three areas with the same name | B | 3 | low | small | yes, low | after stage 2 |  |
+| 6.11 | "Start at the top and take focus" is written four times | A | 3 | medium | small | yes | approved |  |
+| 6.12 | The list of saved places exists twice, in the setup and in Settings | A | 3 | low | medium | yes | approved |  |
+| 6.13 | A mile is written in three places | A | 3 | low | small | yes | approved |  |
+| 6.14 | Two icons, a field, two options and a few small things nobody uses | A | 3 | low | small | yes | approved |  |
+| 6.15 | The setup's list of steps includes "done", and then takes it out again | A | 3 | low | small | yes | approved |  |
+| 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
+| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
+| 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
+| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved |  |
+| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
+| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
+| 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
+| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved |  |
+| 7.6 | With location refused, the last-opened spot is still watched while the screen says there is none | B | 3 | low | small | yes | after stage 2 |  |
+| 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides | after stage 2 |  |
+| 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low | after stage 2 |  |
+| 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes | approved |  |
+| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | approved |  |
+| 7.11 | After a change of the VAPID key, phones say "Alerts are on" and get none | B | 3 | low | small | yes | after stage 2 |  |
+| 7.12 | Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked" | B | 3 | low | small | yes | after stage 2 |  |
+| 7.13 | When the browser drops the subscription, ICEPik says notifications were blocked | B | 3 | low | small | yes, low | after stage 2 |  |
+| 7.14 | Focus is lost after three buttons | C | 3 | low | small | yes | approved |  |
+| 7.15 | "Turning on…" has no end on a connection that hangs | B | 3 | low | small | yes | after stage 2 |  |
+| 7.16 | The test alert isn't quite how an alert looks | C | 3 | low | small | yes | approved |  |
+| 7.17 | An iPhone that is too old is sent through the installation first | B | 3 | low | small | yes, low | after stage 2 |  |
+| 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes | after stage 2 |  |
+| 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes | after stage 2 |  |
+| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved |  |
+| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
+| 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
+| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
+| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved |  |
+| 7.22 | Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's | A | 3 | low | small | yes | approved |  |
+| 7.23 | Small things written twice | A | 3 | low | small | yes | approved |  |
+| 7.24 | Leftovers | A | 3 | low | small | yes | approved without the texts, those after stage 2 |  |
+| 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
+| 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
+| 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved |  |
+| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
+| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
+| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | after stage 2 |  |
+| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | after stage 2 |  |
+| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides | after stage 2 |  |
+| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes | after stage 2 |  |
+| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low | after stage 2 |  |
+| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low | after stage 2 |  |
+| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low | after stage 2 |  |
+| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes | approved |  |
+| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes | approved |  |
+| 8.13 | Names nobody uses | A | 3 | low | small | yes | approved |  |
+| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
+| 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
+| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | after stage 2 |  |
+| 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 3 | low | small | yes | approved |  |
+| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | after stage 2 |  |
+| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | after stage 2 |  |
+| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | after stage 2 |  |
+| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides | after stage 2 |  |
+| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes | after stage 2 |  |
+| 9.8 | After an account was deleted on another device, posting and voting only say "Something went wrong" | B | 3 | low | small | optional | after stage 2 |  |
+| 9.9 | A signed-in person can write a sighting straight to the database, past the rules that only the server action has | B | 3 | medium | large | no | after stage 2 |  |
+| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | after stage 2 |  |
+| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | after stage 2 |  |
+| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | `docs/` approved, `database/` after stage 2 |  |
+| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved |  |
+| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
+| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
+| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
 
 # Findings
 
@@ -2666,6 +2686,9 @@ Every fix in `database/` changes something under Must stay, so it is group B and
 
 ### 9.4 The files never grant the browser roles the right to read the tables, and the photos table may be missing it
 - Group: B (database). Stage: 3, but the owner should run the query below now, because it is quick and only reads. Risk: low. Effort: small. Recommend: yes.
+- Answer from the real project (the owner ran the query of this item on 24 December 2026): both roles have the right on all five tables. So photos can be read there, and nothing is urgent. The demo project was not asked.
+  - The rights also let visitors ask for the three private tables (`profiles`, `sighting_reporters`, `sighting_votes`). That is how Supabase sets up every new table, and row level security is what keeps them out. Tried on a local Postgres 16 with the same rights and the project's own schema: a visitor gets 0 rows from all three, and a signed-in person only their own.
+  - What is left of this item: the files still count on that default, so a new project may come without it. When the rights are written down, leave visitors out for the three private tables, as a second lock.
 - Where: schema:106-180 (profiles, sightings, sighting_reporters, sighting_votes), :1130-1150 (sighting_photos), :1389-1426 (policies); `database/migrations/20261217_sighting_photos.sql`.
 - Problem: a policy "for select to anon, authenticated" only works when the role also has the `select` right on the table. The files have many `revoke` lines but no `grant select` or `grant insert` on any table. They count on the project giving these rights to new tables by itself, which Supabase has done for years.
   - Unproven: as far as both readers remember, Supabase announced that in 2026 it stops doing so, for new projects first and in the autumn also for new tables in existing projects. Neither could look it up. Where the default is missing, a freshly made project (the demo, a scratch project) answers every read with code 42501 and the map stays empty.
