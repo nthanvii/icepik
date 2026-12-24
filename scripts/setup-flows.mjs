@@ -30,7 +30,8 @@
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
 //   - a pin check asks again for the outline of the covered places if it
-//     couldn't be downloaded;
+//     couldn't be downloaded, and the first position still moves a map that
+//     started after it;
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - no coordinates reach a request URL, the console or the server's output.
@@ -937,6 +938,7 @@ async function holdFile(context, holds, act) {
     await route.fulfill({ response, body }).catch(() => {});
   });
 }
+const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 
 if (wants("loading")) {
@@ -955,6 +957,31 @@ if (wants("loading")) {
     await page.keyboard.press("Escape");
     broken = false;
     check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
+    await context.close();
+  }
+
+  {
+    // The position is known before the map has started.
+    const context = await returning({ position: PHILADELPHIA });
+    let release;
+    const held = new Promise((done) => (release = done));
+    await holdFile(context, LEAFLET, () => held);
+    await context.addInitScript(() => {
+      navigator.permissions.query = (d) => Promise.resolve({ name: d.name, state: "granted", onchange: null });
+    });
+    const page = await openPage(context);
+    await page.waitForFunction(() => window.__geoCalls > 0);
+    await page.waitForTimeout(1500);
+    release();
+    await page.waitForSelector(".my-location-icon", { state: "attached" });
+    // On the whole country Philadelphia is far to the right; once the map has
+    // flown there, it is in the middle of the part beside the panel.
+    const flown = await page.waitForFunction(() => {
+      const map = document.querySelector(".leaflet-container").getBoundingClientRect();
+      const dot = document.querySelector(".my-location-icon").getBoundingClientRect();
+      return (dot.left - map.left) / map.width < 0.75;
+    }, null, { timeout: 6000 }).then(() => true, () => false);
+    check("A position found before the map has started still brings the map to it", flown);
     await context.close();
   }
 }

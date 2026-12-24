@@ -217,7 +217,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved |  |
-| 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved |  |
+| 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
 | 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved |  |
@@ -793,6 +793,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `mapApi.current` exists from the first render, so `if (!mapApi.current) return` at 1280 and 1285 does not mean the map is there. `onMyPosition` sets `centeredOnMe.current = true` and then calls a `centerOn` that does nothing: the map stays on the whole country, although 1297 says "from the whole country, fly to the person's city". Steps: a returning person with location allowed, whose position and covered area arrive before Leaflet. Today that is rare, because the covered area is the larger download (about 96 KB compressed against 43). It becomes likelier once stage 1 fetches more in parallel. In the same way an alert tapped to open ICEPik doesn't bring its pin into view if the sightings arrive before Leaflet, and a spot chosen that early never gets `aria-describedby`.
 - Fix: a yes or no, `mapReady = bounds !== null` (`bounds` is set by `reportView()` at `sightings-map.tsx:626`, after the map exists), in the conditions and the dependencies of the effects at 1127, 1274, 1304 and 1467. Not `bounds` itself, which changes with every move.
 - Checks: none looks for the missing flight. Add one to `setup-flows.mjs` that delays the Leaflet file.
+- Done in stage 1: `mapReady` in the four effects, as described. The new check in `setup-flows.mjs` (`loading`) holds Leaflet back until the position is known: before the fix the map stayed on the whole country, now it flies to the person.
 
 ### 2.5 A failed reload makes the app forget which reports and votes are yours
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
