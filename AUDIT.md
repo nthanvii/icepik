@@ -192,7 +192,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.2 | Load the map's code while the person reads the terms (already approved) | A | 1 | medium | small | yes | approved |  |
 | 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
 | 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
-| 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved |  |
+| 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved |  |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
@@ -523,6 +523,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   Take half size. The script scales only the path data, so everything else has to follow: the viewBox, the mask's box (0 0 1200 1200), the camera group's `translate(294.7 359.0)` and the two `stroke-width`s. Wrapping the drawing in `scale(2)` does this in one place. Keep the ids. A picture instead of a drawing (24.5 KB as WebP at 480 px, 720 px needed for a 3x phone at 240 px) is no smaller and not sharp when zoomed in, so stay with SVG. Do it with a script outside the repository and say so. design/logos/ keeps the originals; the table in design/logos/README.md says these files are copied from there, so change that.
 - Gain: 27 KB on the first visit, 0.13 s.
 - Checks: capture-layout.mjs measures the logo's box, not its picture. Compare the drawn pixels old and new at 160, 192 and 240 px, at 1x, 2x and 3x, in both modes, in a scratch folder.
+- Done in stage 1: half the drawing size in whole units: 81 KB, 24 KB compressed, each (the wide one was 147 and 53). The script also writes the camera in the same units as the rest, and rounds every point from its exact place, so nothing drifts. Compared with the old files at 96, 144, 160, 192 and 240 px, at 1x, 2x and 3x, all four logos: the average difference is about 1 step of 255 in each picture, at most 1.2% of the dots differ by more than 24 steps, all on edges, and enlarged side by side they look the same. A quarter of the size (19 KB) was left out: twice as many dots differ.
 
 ### 1.6 The tab icon is a 139 KB drawing, and it is downloaded on every visit
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
