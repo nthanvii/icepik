@@ -165,6 +165,54 @@ Branch `refactor/1-loading`, from `origin/main` = `c328fd0` (pull request 38 mer
 
 What each item changed and what was measured is written in the item itself, under "Done".
 
+### What the reviews found
+
+New agents that hadn't seen the reasons for the changes reviewed the stage on 24 December 2026. Every finding was tried again in a browser, or against the stand-ins, before it was called real, except where it says otherwise. "Open" means rare: the owner decides.
+
+First round: the data and the map, the screens, the styles and the checks, and how the parts fit together.
+
+| Found | What was done |
+|---|---|
+| "Submit a report" gives no sign while the account is being read, then starts by itself | fixed, 2.49 (caused by 2.26) |
+| A dialog opens over what the person went on to do | fixed, 2.50 (caused by 2.27) |
+| A language whose file failed once isn't asked for again | fixed, 1.28 (caused by 1.11; no second language is on yet) |
+| After a short loss of connection at the start, live updates come back late | fixed, 2.54 (caused by 2.26) |
+| The stand-in loses an account that Supabase keeps | fixed, 5.29 |
+| Other answers to a session's renewal | open, 1.29 |
+| A vote takes about 50 seconds while the sign-in service is down | open, 1.30 (old) |
+| An empty screen after "I agree" while the map's code stalls | open, 1.31 |
+| "Try again" while offline ends on the browser's error page | open, 1.32 |
+| A translation tool that changes the terms before the page's code runs | open, 1.33 |
+| The setup opens over what was started on a very slow first visit | open, 2.51 |
+| A saved account is called "Anonymous account" at first | open, 2.55 |
+| The list goes on saying "Loading" | open, 2.56 |
+| The tab's title while the setup is open; the simpler map in a background tab | old and small, for stage 2: 2.52, 3.22 |
+| The terms turn English while they are read, once there are other languages | for stage 3, with 1.13 (tried by the reviewer only) |
+| The same problem as 2.7 | already here, for stage 2 |
+| The check for 4.44 didn't try the photo itself, only "Add cover" | fixed: a tablet too. With only half of 4.44's fix the old check passed (tried by the reviewer) |
+| The check "no other service is contacted" missed a WebSocket opened by the page's first script, and "the browser keeps nothing" looked only at two kinds of storage | fixed (the app does neither) |
+| One condition of the check for the map's styles could never fail | fixed |
+| Comments that named the wrong file or old reasons | corrected |
+| `eslint-config-next` is still 16.2.4 beside Next.js 16.5.3 | a dependency: the owner is asked |
+
+Second round, on the fixes above:
+
+| Found | What was done |
+|---|---|
+| 2.50 missed Back, Ctrl+K and a double click | fixed, 2.50 |
+| Two ways to lose a press in the first moments | open, 2.53 |
+| Dragging the map with the mouse ends the wait, and pressing the same button again starts its second again | left: both are what one would expect |
+
+Third round, on the fixes of the second:
+
+| Found | What was done |
+|---|---|
+| The double press was only half fixed | fixed, 2.50 |
+| With everything loaded, a double press undoes itself | the owner's choice, 2.57 (old) |
+| The stand-in accepts tokens that Supabase would refuse | fixed, 5.29; two differences that no check depends on are left and written there |
+| Three checks could pass or fail by speed on a very busy machine | two now wait for code that is held back; the third (a report within a second) has room to spare |
+| Back while a dialog is on its way leaves ICEPik | left, see 2.50 |
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -262,6 +310,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | rare: open |  |
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: open |  |
+| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | open: the owner's choice |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -1050,6 +1099,8 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: one wait for all of them, for the account in 2.49 too. It ends with any click, any typing, Escape, Enter or Space. Until the dialog opens, focus stays on the button of the profile menu.
 - Checks: `setup-flows.mjs` (`waiting`), with the code held back. Four of them fail on the build before the fix.
 - Done in stage 1: as described. A second review found three ways of going on that the fix had missed: Back, Ctrl+K, and the second click of a double click, which ended the wait it belonged to. Fixed too, each with a check that failed before.
+  A third review found the double press only half fixed: the menu closes at the first press, so the second one opened the sighting under it, or started a report on a tablet, and on iPhones, where every tap counts as the first, it still ended the wait. Now a press in the half second after the first does nothing while the dialog is on its way. The checks for it, at 1280x800 and 820x1180, fail on the build before.
+- Left as it is: Back with nothing open leaves ICEPik, also while a dialog is on its way. Before 2.27 the dialog was already open then, and Back closed it.
 
 ### 2.51 On a very slow first visit the setup opens over what the person started
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 2.27.
@@ -1095,6 +1146,17 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `lib/use-live-sightings.ts` (`first`).
 - Problem: the second try waits for the client's code without a limit. "Try again" shows only once that has come.
 - Fix, if wanted: wait a few seconds at most.
+
+### 2.57 A double press on a button that opens something undoes itself
+- Group: B (a press is ignored for a moment, as in 4.26, 4.37 and 4.38). Stage: 2, if approved. Risk: low. Effort: small. Recommend: yes; the owner's choice. Found by the third review of stage 1, 24 December 2026. It was there before this work.
+- How often: at every double press on these buttons, also on a fast connection. Nobody needs to double-press them, but some people do it everywhere.
+- Where: `app/_components/map-app.tsx` (`beginReport`, the banner's "Cancel", the space around a dialog).
+- Problem: the second press lands on what has just opened. Tried in a browser with 120 ms between the presses, the same on 0b2af95 and today:
+  - "Submit a report" on a phone or tablet: the second tap lands on "Cancel", and the report is gone. On a computer it counts as the place of the sighting, or says that pins can't go there.
+  - "General" or Know Your Rights on a tablet or computer: the second press lands beside the dialog and closes it.
+  - "General" on a phone: the second tap lands on "Same as this device", so someone who chose Dark has the light theme again.
+- Fix: ignore a press on these for half a second after they opened (`pressedSoonAfter` in `lib/double-press.ts`), as the photo does since 4.37 and 4.44. Nothing on screen changes. A wanted press that quick would be ignored too.
+- Checks: none yet.
 
 ## Speed (area 2)
 
@@ -1926,10 +1988,10 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - How often: every time with a double tap on the first tile, on a phone. Nobody needs to double-tap there, but some people do it everywhere.
 - Where: `app/_components/photo-cover.tsx` (`onStageClick`, and "Add cover")
 - Problem: the first tap opens the photo, and the second lands on it and draws a black cover the person didn't ask for. It can be seen and undone, and nothing private is sent. If it isn't noticed, the photo is posted with a black square.
-  Seen in a browser at 390x844 with a wide and an ordinary photo: on the first tile every time, on the second and third not. At 820x1180 and 1280x800 not. By the styles it can also happen on a tablet after a double press on "Next photo", when the next photo has another shape (not run).
+  Seen in a browser at 390x844 with a wide and an ordinary photo: on the first tile every time, on the second and third not. At 820x1180 and 1280x800 not (with an upright photo it did there too, as the review of stage 1 found). By the styles it can also happen on a tablet after a double press on "Next photo", when the next photo has another shape (not run).
 - Fix: ignore a press on the photo and on "Add cover" for the same half second after it opened. A wanted tap that quick would be ignored too.
 - Checks: `photo-flows.mjs`: a double tap on a tile leaves the photo without a cover.
-- Done in stage 1: `onStageClick` and "Add cover" ignore a press that comes half a second or less after the photo opened, as the buttons that close it already did (`tooSoon` in `photo-cover.tsx`). New checks in `photo-flows.mjs` (`twice`): a double tap on a tile, at 1280x800 and 390x844, leaves the photo without a cover, and a press a moment later adds one. Before the fix both sizes ended with a cover: with an upright photo the second tap lands on "Add cover", also on the large screen. The checks that tap a photo (`tapPhoto` in `photo-flows.mjs`, `report-photo-cover` in `scripts/lib/app-states.mjs`) now wait 550 ms first.
+- Done in stage 1: `onStageClick` and "Add cover" ignore a press that comes half a second or less after the photo opened, as the buttons that close it already did (`tooSoon` in `photo-cover.tsx`). New checks in `photo-flows.mjs` (`twice`): a double tap on a tile, at 1280x800 and 390x844, leaves the photo without a cover, and a press a moment later adds one. Before the fix both sizes ended with a cover: with an upright photo the second tap lands on "Add cover", also on the large screen. The review of stage 1 added 820x1180, where it lands on the photo itself. The checks that tap a photo (`tapPhoto` in `photo-flows.mjs`, `report-photo-cover` in `scripts/lib/app-states.mjs`) now wait 550 ms first.
 
 ### 4.45 A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen
 - Group: B. Stage: none. Risk: low. Effort: small. Recommend: no. Found in the fourth review of the cover fixes, 24 December 2026. What is left of 4.37. It was so before.
@@ -2195,8 +2257,10 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Where: `scripts/mock-supabase.mjs` (`/auth/v1/token`).
 - Problem: a page that comes without a renewed session (1.10) lets the browser and a server action renew it at the same time. The stand-in refused the second one with a 400, and the app then deleted the session: the last check of `outage` failed in 5 of 12 runs. Supabase doesn't refuse it. The token right before the one in use still works, also later, and everyone gets the session in use (its documentation on sessions says so, and so does its public source). So nobody loses an account this way. It was not tried against a real project.
 - Fix: the stand-in follows the same rule.
-- Checks: `recovery-flows.mjs` (`outage`): a renewal whose answer came too late, and two at once, keep the account.
+- Checks: `recovery-flows.mjs` (`outage`): a renewal whose answer came too late, and two at once, keep the account, and after logging out no token of that login works.
 - Done in stage 1: as described. The part that failed by chance then passed 18 times out of 18, and the checks of 1.27 still fail on the code before it.
+  The next review found the new rule too kind in two cases, now fixed too: logging out ends every token of that login, not only the last one, and a token that is two or more renewals old ends the login after 10 seconds, as Supabase does.
+- Still different from Supabase, and no check depends on it: deleting an account leaves its session, and a new password leaves the account's other sessions.
 
 ## Speed and refactoring (area 5)
 
