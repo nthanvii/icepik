@@ -2126,6 +2126,7 @@ export function MapApp() {
         <SightingsMap
           ref={mapApi}
           sightings={sightings}
+          settled={!supabase || loadState !== "loading"}
           selectedId={selectedId}
           onSelect={selectSighting}
           onSelectGroup={(ids) => {

@@ -34,8 +34,8 @@
 //     location isn't asked for;
 //   - a returning person's map: if its code can't be downloaded the screen
 //     says so and "Try again" works, a pin check asks again for the outline of
-//     the covered places, and the first position moves the map however late
-//     Leaflet arrives;
+//     the covered places, the first position moves the map however late
+//     Leaflet arrives, and the map behind the pins starts after them;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -954,13 +954,15 @@ async function returning(options = {}) {
 
 // Holds back the app's own files with a certain text in them (Leaflet's code,
 // the outline of the covered places): act() answers "fail", or a promise to
-// wait for. Every other file goes through.
+// wait for, or nothing. Every other file goes through.
 async function holdFile(context, holds, act) {
   await context.route(/\/_next\/static\/.*\.(js|json)$/, async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
+    // Still under way when a check closes its page: nothing to answer.
+    const response = await route.fetch().catch(() => null);
+    const body = await response?.text().catch(() => null);
+    if (body == null) return;
     if (holds.test(body)) {
-      const answer = act();
+      const answer = act(body);
       if (answer === "fail") return route.abort();
       await answer;
     }
@@ -969,6 +971,7 @@ async function holdFile(context, holds, act) {
 }
 const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
+const MAPLIBRE = /maplibregl-canvas-container/;
 
 if (wants("loading")) {
   for (const size of ["1280x800", "390x844"]) {
@@ -1001,6 +1004,33 @@ if (wants("loading")) {
     await page.keyboard.press("Escape");
     broken = false;
     check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
+    await context.close();
+  }
+
+  for (const late of [true, false]) {
+    // The sightings arrive after a second and a half, or never.
+    const context = await returning();
+    const seen = {};
+    const saw = (name) => (seen[name] ??= Date.now());
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      saw("asked");
+      if (!late) return;
+      await new Promise((done) => setTimeout(done, 1500));
+      saw("answered");
+      await route.fallback();
+    });
+    await holdFile(context, /./, (body) => {
+      if (OUTLINE.test(body)) saw("outline");
+      if (MAPLIBRE.test(body)) saw("maplibre");
+    });
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    if (late) await page.waitForSelector(".pin-icon", { state: "attached" });
+    for (let i = 0; i < 70 && !(seen.maplibre && seen.outline); i++) await page.waitForTimeout(100);
+    const after = (name, since) => (seen[name] && seen[since] ? seen[name] - seen[since] : null);
+    if (late) check("The outline and MapLibre wait for the pins", after("outline", "answered") > 0 && after("maplibre", "answered") > 0, JSON.stringify([after("outline", "answered"), after("maplibre", "answered")]));
+    else check("...but for three seconds at most, if the sightings don't come", after("outline", "asked") > 1500 && after("maplibre", "asked") > 1500 && after("maplibre", "asked") < 5000, JSON.stringify([after("outline", "asked"), after("maplibre", "asked")]));
     await context.close();
   }
 

@@ -47,6 +47,9 @@ const LOWER_48: [[number, number], [number, number]] = [
   [49.4, -66.9],
 ];
 const MIN_ZOOM = 3;
+// The pins come first: the map behind them, a much larger download, starts
+// once they are drawn, or after this long if they are still on their way.
+const PINS_FIRST_MS = 3000;
 // The map stays on the places ICEPik covers: some of them must show in the
 // middle of the visible map (MIDDLE of its width and height). That middle is
 // sampled on a VIEW_SAMPLES grid, and coasts, borders and islands are found
@@ -104,6 +107,8 @@ export type MapApi = {
 type Props = {
   ref: Ref<MapApi>;
   sightings: Sighting[];
+  // The sightings are here, or couldn't be loaded.
+  settled: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onSelectGroup: (ids: string[]) => void;
@@ -134,6 +139,7 @@ type Props = {
 export function SightingsMap({
   ref,
   sightings,
+  settled,
   selectedId,
   onSelect,
   onSelectGroup,
@@ -161,6 +167,8 @@ export function SightingsMap({
   const meLabel = useRef<L.Marker | null>(null);
   const placeMarkers = useRef<L.LayerGroup | null>(null);
   const moved = useRef(false);
+  // Starts the map behind the pins. Asked again, it does nothing.
+  const drawMap = useRef<(() => void) | null>(null);
   // The MapLibre map drawing the vector map, while it does.
   const vectorMap = useRef<VectorMap | null>(null);
   // Set while centerOn moves the map, so that move doesn't count as moved.
@@ -321,13 +329,12 @@ export function SightingsMap({
 
     if (!node.current) return;
 
-    // MapLibre needs WebGL2. Without it, the map shows CARTO's map images.
-    const vector = hasWebGL2();
     const instance = L.map(node.current, {
       center: L.latLngBounds(latest.current.openOn ?? LOWER_48).getCenter(),
       zoom: 4,
       minZoom: MIN_ZOOM,
-      maxZoom: vector ? VECTOR_MAX_ZOOM : RASTER_MAX_ZOOM,
+      // Lower with CARTO's map images (showRasterMap).
+      maxZoom: VECTOR_MAX_ZOOM,
       zoomControl: false,
     });
     // Open on the lower 48 states (or openOn), as large as fits the part of
@@ -494,9 +501,6 @@ export function SightingsMap({
       }
     };
 
-    if (vector) showVectorMap();
-    else showRasterMap();
-
     // Leaflet only watches the window's size. On tablets the map also
     // changes size when the pane beside it opens or closes. Not on desktop,
     // where panels float over a map that only resizes with the window.
@@ -539,10 +543,16 @@ export function SightingsMap({
         () => {},
       );
     };
-    askForArea();
     instance.on("moveend", () => {
       if (!area) askForArea();
     });
+    drawMap.current = () => {
+      drawMap.current = null;
+      askForArea();
+      // MapLibre needs WebGL2. Without it, the map shows CARTO's map images.
+      if (hasWebGL2()) void showVectorMap();
+      else showRasterMap();
+    };
     let visible: Padding | null = null;
     instance.on("movestart zoomstart", () => (visible = null));
     const enoughOfArea = () => {
@@ -644,6 +654,7 @@ export function SightingsMap({
       cancelled = true;
       stopFollowingTheme();
       stopWatchingSize();
+      drawMap.current = null;
       vectorMap.current = null;
       map.current?.remove();
       map.current = null;
@@ -655,6 +666,23 @@ export function SightingsMap({
       placeMarkers.current = null;
     };
   }, []);
+
+  // The map behind the pins, once the browser has shown them (a frame, then
+  // whatever comes after it).
+  useEffect(() => {
+    const start = () => drawMap.current?.();
+    let timer = window.setTimeout(start, PINS_FIRST_MS);
+    const frame = settled
+      ? requestAnimationFrame(() => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(start);
+        })
+      : 0;
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [settled]);
 
   // Saved places. Nothing happens when they're tapped, so taps go through to
   // the map and a report can still be placed there.

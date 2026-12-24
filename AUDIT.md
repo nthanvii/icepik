@@ -264,7 +264,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved |  |
 | 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved |  |
 | 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved |  |
-| 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved |  |
+| 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved | done in stage 1 |
 | 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved | done in stage 1 |
 | 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved | done in stage 1 |
@@ -1191,6 +1191,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: start both once the first pins are drawn, or once loading the sightings has finished or failed, or after about 3 seconds. A boolean prop from `map-app.tsx` (`loadState !== "loading"`) is enough. Start the outline before MapLibre. (`map-app.tsx` asks for the outline itself as soon as a position arrives, so the flight to the person's city is not held up.) Move the WebGL2 test there too: create the map with the higher zoom limit, which `showRasterMap` already lowers (`:342`). CARTO gets the same requests, later than today and never earlier. On a slow database the person looks at an empty background for longer, up to the time limit, so choose the limit in the trial.
 - Gain: expected 0.1 to 0.3 seconds on the first pin and less blocking before it. Needs a trial, because it depends on whether the sightings are still on their way when Leaflet is ready.
 - Checks: `measure-speed.mjs` (`pin`, `pin-cached`, `blocked`), `setup-flows.mjs`, `capture-layout.mjs --compare`.
+- Done in stage 1: the map screen tells the map when the sightings are here or couldn't be loaded (`settled`). One frame later the map asks for the outline, tests WebGL2 and starts MapLibre (or the map images); after 3 seconds it does so without the pins. The new check in `setup-flows.mjs` (`loading`) holds the sightings back for 1.5 seconds and for good: before, both files were asked for 1.4 seconds ahead of the pins.
 
 ### 3.5 Leaflet is only requested after the whole app has been downloaded and has run
 - Group: A. Stage: 1. Risk: medium. Effort: small once the map screen's code is split off (1.1). Recommend: yes, together with that split and with 2.4.
