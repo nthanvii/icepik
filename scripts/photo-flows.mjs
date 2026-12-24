@@ -21,6 +21,7 @@
 //     held back and let go together to force it): a cover painted while
 //     another photo gets ready or is removed, or a photo that gets ready
 //     while one is open or just as it closes, or the report sent just then;
+//   - on a busy phone, the end of a drag just before Done is kept;
 //   - a double press on Done, which lies over Post, posts nothing;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
@@ -837,6 +838,50 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await pressPost(page);
         check(label(`...and Post works half a second after a photo closed (${size})`), await waitNotice(page, /posted/i).then(() => true, () => false));
       }
+      await page.context().close();
+    }
+
+    // The end of a drag and Done on a busy phone: the browser hands them over
+    // one after the other, and tells that the photo closed, before the drag
+    // is drawn. Held for longer each time until it comes in that order.
+    {
+      const page = await newPage(path);
+      await login(page, account);
+      await openReportForm(page);
+      await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
+      await tapPhoto(page, 0.3, 0.3);
+      let inTime = false;
+      for (const ms of [100, 250, 500, 1000]) {
+        const photo = await viewer(page).locator(".cover-stage img").boundingBox();
+        const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
+        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(photo.x + photo.width * 0.6, photo.y + photo.height * 0.6, { steps: 4 });
+        await settle(page);
+        await page.evaluate(([x, y, ms]) => {
+          const corner = document.querySelector('.cover-handle[data-corner="se"]');
+          const width = () => document.querySelector("dialog.photo-viewer .photo-cover")?.style.width;
+          const before = width();
+          window.__inTime = null;
+          document.addEventListener("close", () => (window.__inTime = width() === before), { capture: true, once: true });
+          for (const type of ["pointermove", "pointerup"]) {
+            corner.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y }));
+          }
+          document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
+          const until = performance.now() + ms;
+          while (performance.now() < until);
+        }, [photo.x + photo.width * 0.9, photo.y + photo.height * 0.8, ms]);
+        await page.mouse.up();
+        await page.waitForFunction(() => window.__inTime !== null);
+        inTime = await page.evaluate(() => window.__inTime);
+        await openTile(page, 0);
+        if (inTime) break;
+        await viewer(page).locator(".photo-cover").first().click();
+      }
+      check(label("Done comes just after a drag, before it is drawn (needed for the next check)"), inTime);
+      const [kept] = await coverBoxes(page);
+      const [right, bottom] = [percent(kept.left) + percent(kept.width), percent(kept.top) + percent(kept.height)];
+      check(label("...and the end of the drag is kept"), Math.abs(right - 90) < 1.5 && Math.abs(bottom - 80) < 1.5, `${right.toFixed(1)}% ${bottom.toFixed(1)}%`);
       await page.context().close();
     }
 
