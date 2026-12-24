@@ -91,7 +91,7 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | 4. Reports and photos | yes | yes |
 | 5. Accounts and Settings | yes | yes |
 | 6. The setup and small parts | yes | yes |
-| 7. Alerts | | |
+| 7. Alerts | yes | yes |
 | 8. Styles | | |
 | 9. The database | | |
 
@@ -1892,6 +1892,298 @@ Not opened: .env files, and the files the brief says never to open whole.
 In full: app/_components/setup-screen.tsx 937, app/_components/rights-resources.tsx 459, app/_components/icons.tsx 383, app/_components/split-view.tsx 120, app/_components/morph.tsx 117, app/_components/theme-choice.tsx 63, app/_components/units-choice.tsx 42, lib/units.ts 59, lib/icon-tap.ts 41. Together 2,221 lines. Nothing of the area is left unread. The second reader, the one who read it fresh, and I read all nine in full again (I left out part of the list of resources in `rights-resources.tsx`).
 
 Also in full, for context: HANDOFF.md, app/morph.css, app/_components/settings-tabs.tsx, app/_components/lava-lamp.tsx, lib/use-my-position.ts, lib/use-back-layers.ts, lib/focus.ts, lib/layout.ts. In parts, by searching: map-app.tsx, settings-dialog.tsx, alerts-settings.tsx, report-form.tsx, profile-menu.tsx, account-starter.tsx, account-recovery.tsx, sightings-map.tsx, lib/device-storage.ts, lib/geo.ts, lib/alerts/client.ts, lib/i18n/, globals.css, messages/en.json (by script), scripts/setup-flows.mjs, scripts/lib/app-states.mjs, README.md, PLAN.md, docs/TO-DO.md, docs/accessibility-checklist.md, and the notes of areas 1, 2 and 5.
+
+# Area 7: Alerts
+
+## How this area was checked (area 7)
+One reader read the code of commit 0b2af95, and a second opened every place named here and followed each bug step by step. I then opened the places of 7.1, 7.5, 7.9, 7.27 and 7.28 and tried all of these but 7.9 in Chromium, with the stand-ins that `alerts-flows.mjs` uses (the push subscription is a stand-in too). All four happen. The other bugs come from reading only, so reproduce each one before fixing it.
+
+"Run in Node" means: small scratch scripts ran the real `lib/alerts/client.ts`, `public/sw.js`, `lib/push-cells.ts` or `webpush.ts` with stand-ins for storage, IndexedDB, the browser and the server. That shows what the code does, not what a browser does. The second reader ran them again, the squares with a smaller sample, and got the same results.
+
+Short names: client = `lib/alerts/client.ts`, screen = `app/_components/alerts-settings.tsx`, upkeep = `lib/alerts/upkeep.ts`, sender = `supabase/functions/push-sightings/index.ts`.
+
+The most serious points: 7.27 (after "Clear this device" the exact place of home can come back on the phone), 7.1 (alerts go on while the app says they are off), 7.28 and 7.11 (the app says alerts are on, but none can come), 7.9 (one failed request and nobody is alerted), 7.2 and 7.3 (alerts for the wrong places, or to an old address). Several fixes are in group B only because they send the server something it doesn't get today, or sooner.
+
+6.22 to 6.25 and 6.29 are in this area's files too and are not repeated here. 6.22 was checked again in the code and is right.
+
+## Bugs (area 7)
+
+### 7.1 If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off
+- Group: B (the browser ends the subscription with its push service at an opening where nothing is sent today). Stage: 2 (serious, and it touches no style and no translators' file). Risk: low. Effort: small. Recommend: yes, first of this area with 7.27.
+- Seen in a browser: the app killed while it waited for the answer, then opened again. Alerts are off in the app, but the subscription, the worker and the server's row are still there. Reloading the page is harmless in Chromium: the page hears that its request was cut off and ends the subscription; only the row stays.
+- Where: client:317-388 (`enableAlerts`, `finishEnabling`), 238-251 (`prepareAlerts`), 254-262 (`releaseAlerts`); upkeep:69-82
+- Problem: turning on goes: browser subscription, row on the server (`createPushSubscription`, client:353), and only after the answer the phone's own copy and `on: true` (375-382). If the page goes away in between, the row and the subscription exist, but the phone has `on: false` and no id to delete the row with. Nothing repairs this at the next open: every job in upkeep needs `on`. Only opening the Alerts screen again, in Settings or the setup, does (client:245: `if (!device || !readAlertSettings().on) await subscription.unsubscribe()`), and so do Clear this device and deleting the account.
+  Steps: Settings, Alerts, tick the box, Turn on alerts, Allow; close the app or lose the page before "Alerts are on". From then on the phone gets "Patrol reported / Open ICEPik for details." for every sighting in the squares (`compose` in `public/sw.js:247-249`, because there is no copy), while ICEPik shows alerts as off, without a Turn off button. The server keeps the squares around home for 30 days, against what the person sees.
+  Run in Node: after the page is lost, `settings.on` is false, 1 row on the server, a subscription and a worker on the phone; `refreshAlerts()` at the next open answers "off" and does nothing.
+  Smaller, same cause: closing the tab (instead of leaving the screen) on the Alerts screen with alerts off leaves the worker registered, against `docs/database-handoff.md:826` ("leaving that screen with alerts off removes them again"). That worker does nothing by itself.
+- Fix: in `useAlertsUpkeep`, once per page load, when `enabled` and not `on`: look for a registration, and if it holds a subscription call `releaseAlerts()`. That exists already: unsubscribe, delete the copy, unregister. Only with a subscription, so that a second tab that merely shows the Alerts screen keeps its worker. A tab opened while another one is turning alerts on would still undo that; the check in 7.27 then turns it into a clean failure. The row on the server can't be deleted (its id is lost); it goes when the next push to it is answered with 404 or 410, or after 30 days.
+- Checks: none. Add to `alerts-flows.mjs` part "stop": hold back the answer to `push_create`, kill the page (`Page.crash`) and open it again, expect no worker and no subscription. Part "fresh" must still find nothing.
+
+### 7.2 A place or distance changed during "Turning on…" never reaches the server
+- Group: B (one more update is sent). Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: client:302 (`cells` worked out at the tap), 373-382 (`finishEnabling`), 613 (`updateAlertSettings`); screen:217-231, 282-293 (switches and slider stay usable while `busy`)
+- Problem: the squares and the places are fixed at the tap, but the settings are read again after the server's answer: `const settings = readAlertSettings()`, then `places: copyPlaces(places)` and `saveAlertSettings({ ...settings, on: true })`. A change in between ends at `if (!current.on) return { ok: true, status: null }`, so nothing is pending and nothing is sent.
+  Steps: on a slow connection tap Turn on alerts in Settings and, while it says "Turning on…", switch Work on (or Home off, or choose 5 miles). Alerts are on, the switch shows the new choice, the server has the old one. It stays so until another change or the next open (or a return to the page after more than an hour): no alerts for Work, or alerts for a place that is switched off.
+  Run in Node: settings watch home and work, the server has the 9 squares of home, the copy has 1 place, nothing pending, no further call.
+- Fix: after `on: true` is saved, compare `cells` with the squares of the settings as they are now and call `scheduleSync()` when they differ (`sameCells`, `alertCells` and `watchedPlaces` are there), and write the copy from the same settings. Making the switches unavailable while `busy` would send nothing new, but people see it.
+- Checks: none. Add to `alerts-flows.mjs` part "enable".
+
+### 7.3 When the network comes back, a changed subscription is not sent, only the squares
+- Group: B (the new address is sent sooner). Stage: 2. Risk: low. Effort: small (one line). Recommend: yes.
+- Where: client:545-549 (`retryPending`: `pending ? syncServer(null) : "ok"`), 439-440, 468-475, 497-498
+- Problem: the comment at 439 says "Sends the current squares (and a new endpoint, when the browser changed it or the worker couldn't hand it over)", but `syncServer` sends the endpoint only when it is given the subscription, and `retryPending` gives it `null`. Steps: the browser replaces the subscription and the worker can't tell the server (it sets `needsRenew`); ICEPik, still loaded, comes back to the front after more than an hour while the phone has no network yet (or the network goes just after ICEPik has loaded), so `refreshAlerts` fails and leaves `pending`; the network comes back. `retryPending` sends the squares and clears `pending`, but the new endpoint stays unsent for at least an hour (`msSinceRefresh() >= HOUR_MS`) or until the next open. Until then alerts go to an address that no longer exists. When its push service answers 404 or 410, the sender deletes the row, and the next open says "Alerts stopped because this phone's subscription ended."
+  Run in Node: calls after "back online": `update` without an endpoint, `pending` gone, `needsRenew` still true, the server has the old endpoint.
+- Fix: let `retryPending` call `refreshAlerts()` when something is pending. It checks permission and the subscription too.
+- Checks: `alerts-flows.mjs` parts "sync" (offline, lines 876-888) and "stop" (`needsRenew`, 966-978) test the two halves alone. Add both together.
+
+### 7.4 The Alerts screen checks only once whether alerts are possible and ready
+- Group: C. Stage: 3, together with 6.22 (same effect). Risk: low. Effort: small. Recommend: yes.
+- Where: screen:65 (`useState(alertSupport)`), 89-101 (effect with `[]`), 149 (the only `setSupport`); client:180-186, 238-251
+- Problem: three ways to get stuck until the screen is closed and opened again, each with a text that says otherwise:
+  1. Notifications are blocked. The screen says "… set Notifications to Allow, then come back here." If the page wasn't reloaded meanwhile, the same text is still there when the person comes back, because nothing looks at `Notification.permission` again.
+  2. The worker can't be registered when the screen opens (offline, or longer than the 15 seconds of `ACTIVATE_TIMEOUT_MS`). `ready` stays false: "Still needed: wait while alerts get ready", and the button answers "Alerts aren't ready yet. Wait a moment and try again." Nothing tries again.
+  3. The Alerts screen is open in two tabs with alerts off. Leaving it in one tab unregisters the worker for both (client:260), while the other still says "Ready to turn on." and holds the old `registration`. (What the browser answers to a tap there was not tried.)
+- Fix: put "look at support, then prepare" in one function and run it when the page becomes visible again, on `online`, and when a tap finds that alerts aren't ready. The tap itself must still subscribe without waiting (client:290-295), so a tap that wasn't ready only prepares the next one. It must not run while alerts are being turned on (7.28).
+- Checks: none. `alerts-flows.mjs` can take permission away and give it back (`__perm`, line 264).
+
+### 7.5 "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again
+- Group: B (what the server gets, and a stored setting). Stage: 2. Risk: low. Effort: small. Recommend: yes, it is a privacy point.
+- Seen in a browser: option on, alerts off, alerts on again. The option was on by itself and the server had 12 squares, those of home and those around the current position.
+- Where: client:417-420 (`disableAlerts`: `saveAlertSettings({ ...settings, on: false })`), 382 (`finishEnabling`: `{ ...settings, on: true }`); upkeep:109-122; screen:496-557 (the switch is drawn only while alerts are on)
+- Problem: the option has its own warning, "Each time you open ICEPik, the squares around where you are replace the last ones on the server", and its own Turn on. But `lastLocation` stays true when alerts go off, by hand or by themselves. Turn alerts on again, weeks later, and the squares around where the person is now go to the server at once when the map has a position, or with the first position in the next 30 seconds. Nothing on the way says so: the switch isn't on the screen while alerts are off, and the warning that must be ticked speaks only of "the places you choose". On a phone the setup shows the switch one page later, after it happened.
+  Run in Node: off, on again, `lastLocation` still true; after the first position the server's list went from 9 to 18 squares.
+- Fix: save `lastLocation: false` together with `on: false`. The person then sees its warning again. `showDetails` can stay: it changes nothing outside the phone.
+- Checks: none. `alerts-flows.mjs:1321-1327` covers switching it on and off. Add: on, alerts off, alerts on, expect it off.
+
+### 7.6 With location refused, the last-opened spot is still watched while the screen says there is none
+- Group: B. Stage: 3. Risk: low. Effort: small. Recommend: yes; the owner chooses between the two fixes.
+- Where: screen:534 (`alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")`); client:459 (`const last = settings.lastLocation ? (copy.last ?? null) : null`)
+- Problem: the hint says "Location isn't allowed for ICEPik, so there is no spot to watch yet." Steps: with the option on and a spot stored, block location for ICEPik in the browser and open ICEPik. The hint says there is no spot, but `last` is still in the phone's copy and its squares are sent and renewed at every open, so alerts for the old spot go on. The same sentence also shows when location is allowed but no first position was found, for example within 20 seconds (`"unavailable"`, `lib/use-my-position.ts:75-78`); then "isn't allowed" is wrong as well.
+- Fix, one of two. (1) When the answer is "denied", forget the spot (`writeCopy({ last: undefined })`) and sync, as switching the option off does (client:621). If nothing else is watched, the existing "no places are left" way then turns alerts off with its notice. This is what refusing location suggests. (2) Keep watching the spot and show "lastHintNoLocation" only while no spot is stored. In both, show the normal hint for "unavailable". No new text.
+- Checks: none.
+
+### 7.7 Coming back to an ICEPik that stayed open doesn't move the last-opened spot
+- Group: B (when something is sent). Stage: 3. Risk: low. Effort: small. Recommend: the owner's choice.
+- Where: upkeep:107-122; compare 69-82
+- Problem: the texts say "Each time you open ICEPik, the squares around where you are replace the last ones". The spot is taken once per page load, within 30 seconds (`stored.current`, `fixDeadline.current`; the comment at 106 says "once per open"). A phone can keep the app loaded for days, and coming back to it is opening it for the person, as it is for the refresh ("on coming back after an hour", line 3). So after a trip the alerts are still about the old place, and that refresh sends the old spot's squares again.
+- Fix: when coming back leads to a refresh, also set `stored.current` to false and a new deadline. Only a new position after that counts, because the effect runs when the position changes. Against it: the server learns more often where the person is, which is what the option's warning describes. Otherwise change the texts (translators).
+- Checks: `alerts-flows.mjs` part "sync" covers one page load only.
+
+### 7.8 Nobody is told when the server didn't take a change
+- Group: B (a new text; when something is sent). Stage: 3, after the translations. Risk: low. Effort: small to medium. Recommend: yes, low priority.
+- Where: client:436 (`void syncServer(null)`), 489-492, 507 (`return "failed"`); upkeep:71, 73, 75, 103, 121 (each `void`); screen:121-125 (`change` gets `{ ok: true, status: null }` before anything is sent)
+- Problem: every caller throws the outcome away. Steps: with alerts on, switch Work off while offline, or while the server answers with an error. The switch goes off and nothing is said, but alerts for Work go on until the change gets through. That it waits is decided (`docs/database-handoff.md:831`); that the person isn't told is not mentioned there. One case never ends: squares that the server refuses (3.14). (The other refusal in the code, more than 1,000 squares, can't happen in the covered area: five places and the last spot at 5 miles need 906 at most, in northern Alaska.) And with an error while the phone stays online there is no "online" event, so the next try comes with the next change, on coming back after an hour, or at the next open.
+- Fix: while `pending` is set, one line on the Alerts screen that the change isn't on the server yet. Try once more after about a minute when the answer was "failed" and the phone is online.
+- Checks: `alerts-flows.mjs:876-899` has the offline case.
+
+### 7.9 One failed question to the database, and nobody is alerted about a sighting
+- Group: B (the Edge Function; the owner has to deploy it). Stage: 2 or any time: it is separate from the app. Risk: low. Effort: small. Recommend: yes.
+- Where: sender:250-251 (`const targets = await fetchTargets(config, job); if (!targets) throw new Error("targets")`), 133-134, 295-298, 542-563 (`rpc`)
+- Problem: the function answers the webhook "ok" first and then asks the database whom to alert. If that one request fails or takes more than 10 seconds, the job ends with the log line "unexpected". The webhook has its "ok" and doesn't come again, so everybody near that sighting gets nothing (or, on a later page, the rest of them). Each single push is tried up to three times; this read, on which all of them depend, once. `docs/database-handoff.md:1005` ("No second chances") explains why pushes and follow-on calls aren't repeated freely: a phone could get an alert twice. That reason doesn't hold here: nothing of this page has been sent yet, and `push_targets` only reads.
+- Fix: in `runJob`, call `fetchTargets` up to two more times after `RETRY_WAITS_MS`, not after `GIVE_UP_MS`.
+- Checks: none, see 7.22.
+
+### 7.10 A late answer creates the alerts' database again after "Clear this device"
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/alerts/idb.ts:105-120` (`writeCopy` always opens with `open(true)`); client:477, 494-500, 569, 616, 638
+- Problem: `disableAlerts` waits at most 10 seconds for the server and then removes everything, on purpose. An update that was already under way isn't stopped. When its answer comes, `syncServer` goes on to `writeCopy({ … })` without looking whether alerts are still on, and that creates the database again. Steps: alerts on, open ICEPik and lose the connection to a hang before the renewal is answered, Settings, Clear this device; the terms show; then the connection recovers while the page is still open. The cleared phone has a database "icepik-alerts" again: empty, or with the id, secret and push address of the row (deleted right after) if the address was new. No places; for those see 7.27.
+  Run in Node: after Clear no database and no keys; after the late answer the database exists, empty.
+  The comments at client:631-633 ("a write would create the copy otherwise") and `idb.ts:5-9` show that each caller has to think of this. The worker's own `writeCopy` (`public/sw.js:152-155`, "Writes only into a copy that exists: after "turn off" there is none") already does it right.
+- Fix: the same rule in `idb.ts`: `writeCopy` opens with `open(false)` and does nothing without a database; only `finishEnabling` (client:375) creates it.
+- Checks: `alerts-flows.mjs` part "teardown" checks that nothing is left right after the clearing. Add a held-back answer.
+
+### 7.11 After a change of the VAPID key, phones say "Alerts are on" and get none
+- Group: B (a delete is sent instead of a renewal). Stage: 3, or earlier if the key has to change. Risk: low. Effort: small. Recommend: yes, before the key is ever changed.
+- Where: client:514-538 (`refreshAlerts`), 366 (`vapidKey` is stored); `public/sw.js:357-361`
+- Problem: `docs/database-handoff.md:1006` says that a new key "makes every saved subscription useless" and that phones "have to subscribe again". Nothing tells them. The key a phone subscribed with is in its copy (`device.vapidKey`), but the page never compares it with `VAPID_PUBLIC_KEY`. Every open renews the useless row, the screen says "Alerts are on", the push service refuses every push (counted as "failed", and only 404 and 410 delete a row), and the phone stays silent. For someone who relies on alerts that is a false all-clear. It takes the owner to change the key, for example after a leak.
+- Fix: in `syncServer`, where `device` is read, when `VAPID_PUBLIC_KEY` is not empty and `device.vapidKey` is another key: `disableAlerts("expired")`. The existing text says what to do: "Alerts stopped because this phone's subscription ended. You can turn them on again in Settings." Without "not empty", one deployment that lacks the key would turn everybody's alerts off.
+- Checks: none. Add to part "stop": change `device.vapidKey` in the copy, open, expect off with the notice.
+
+### 7.12 Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked"
+- Group: B (the row is deleted sooner). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: upkeep:72-74 (`msSinceRefresh() >= HOUR_MS`); screen:367-371, 452 (`support === "ok" && settings.on`); `app/_components/settings-dialog.tsx:493-495`, 376
+- Problem: permission is looked at only at an open, or on coming back an hour or more after the last look. Steps: alerts on, leave ICEPik open, block its notifications in the phone's settings, come back, Settings, Alerts. The line under the heading says "Alerts are on.", below it "Notifications are blocked for ICEPik…", and there is no Turn off alerts, because that part needs `support === "ok"`. The squares stay on the server although no alert can be shown.
+- Fix: in `onVisible` also refresh when `Notification.permission !== "granted"`: reading it costs nothing. `refreshAlerts` then turns alerts off with the existing notice.
+- Checks: `alerts-flows.mjs:948-957` covers it only with a reload.
+
+### 7.13 When the browser drops the subscription, ICEPik says notifications were blocked
+- Group: B (which text shows; it is written down this way). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: client:533-536 (`if (!subscription) { await disableAlerts("blocked")`); `docs/database-handoff.md:834`; the note of `alerts.stoppedBlocked` in `messages/en.notes.json` ("or the browser dropped the subscription")
+- Problem: the documents decide this, but the text is wrong for it: permission is granted at this point (checked at 521). "Alerts are off because notifications for ICEPik were blocked." sends the person to the phone's settings, where notifications are allowed, and doesn't say that alerts can be turned on again. The text for "expired" fits: "Alerts stopped because this phone's subscription ended. You can turn them on again in Settings." It is also true for someone who blocked notifications and allowed them again.
+- Fix: "expired" instead of "blocked" at 534-535. Update the line in the docs. The note belongs to the translators.
+- Checks: `alerts-flows.mjs:959-964` looks only at "off".
+
+### 7.14 Focus is lost after three buttons
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes. The same cause as 5.7 and 4.12.
+- Where: screen:505-514 (Turn on, in the warning of the last-opened option), 463 (Turn off alerts, `disabled={busy}`), 566 (Send a test alert, `disabled={testing}`)
+- Problem:
+  - Turn on in that warning removes the group it is in, and nothing takes the focus. Cancel right beside it does: `requestAnimationFrame(() => lastSwitch.current?.focus())`.
+  - The other two are `disabled` while they work, against the project's rule, written for the sighting card in `docs/accessibility-checklist.md:226` ("While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus"). Turn off can take up to 10 seconds before focus goes to the next heading. After a test alert focus never comes back. The Turn on alerts button in the same file does it right (439).
+- Fix: the same line as in Cancel; `aria-disabled` for the other two (`turnOff` and `test` already return when busy). The look stays: `globals.css:1570-1575` styles both for `.secondary-button`.
+- Checks: `alerts-flows.mjs:1307-1324` checks Cancel only; add Turn on. The others: none.
+
+### 7.15 "Turning on…" has no end on a connection that hangs
+- Group: B (when it counts as failed, and one delete more). Stage: 3. Risk: low. Effort: small. Recommend: yes, with 7.27.
+- Where: client:351-357 (`await createPushSubscription(…)`), 255 (`releaseAlerts` waits for it); compare 404-411 (`DELETE_TIMEOUT_MS`)
+- Problem: turning off has a limit of 10 seconds, because Clear this device "must finish on a stalled network too" (51-52); turning on has none. The button stays on "Turning on…" until the browser gives up, which can take minutes, and leaving the screen cleans nothing up in that time, because `releaseAlerts` first waits for the same promise.
+- Fix: the same race with about 30 seconds, then the existing way for a failed request (unsubscribe, "ICEPik couldn't reach its server. Check your connection and try again."). If the answer arrives later after all with an id, delete that row with `deletePushSubscription`; id and secret are both known then.
+- Checks: none.
+
+### 7.16 The test alert isn't quite how an alert looks
+- Group: C. Stage: 3. Risk: low. Effort: small (one line). Recommend: yes.
+- Where: client:273-279 (`showTestAlert`); `public/sw.js:20-22, 242-243`
+- Problem: "See how an alert looks on this phone", but the test leaves out `badge: "/icons/badge-96.png"`, which every real alert has. `sw.js:21` says what it is for: "Android draws the status-bar icon from this". On Android the test shows a generic sign there instead (`docs/accessibility-checklist.md:359`).
+- Fix: add the badge.
+- Checks: `alerts-flows.mjs:719` checks the badge of a push. `setup-flows.mjs:747-756` checks the test alert, but not its badge; it allows files from `/icons/`.
+
+### 7.17 An iPhone that is too old is sent through the installation first
+- Group: B (which text shows). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: client:76 (`return isStandalone() ? "ios-too-old" : "install-ios"`)
+- Problem: in Safari on iOS 15 (an iPhone 7 can't go further) the screen gives the three steps for the Home Screen. Only after them does it say "Alerts need iOS 16.4 or later."
+- Fix: read the version from the browser's name (`OS 15_8`) and answer "ios-too-old" at once when it is below 16.4. An iPad that says it is a Mac has no such number: keep today's way there.
+- Checks: the state `alerts-ios` in `scripts/lib/app-states.mjs` pretends to be an iPhone on iOS 17.0 (around line 965), so it still shows the steps. Nothing covers the old one.
+
+### 7.18 The three steps for an iPhone have no numbers
+- Group: B (what people see). Stage: 3. Risk: low. Effort: small. Recommend: yes; the owner decides on the look.
+- Where: screen:350-354 (`<ol>`); `app/globals.css:1` (`@import "tailwindcss"`, whose reset sets `list-style: none` on every `ol`); no rule gives the numbers back
+- Problem: "To set that up:" is followed by three plain lines. The order matters: the last one ("then come back to Settings and Alerts") only works after the other two. VoiceOver may not read such a list as a list either (6.9). Found by area 6 too.
+- Fix: numbers and an indent for this list. It changes the state `alerts-ios`, so `scripts/layout-baseline.json` would show a difference that the owner has to accept.
+- Checks: `capture-layout.mjs --compare`, state `alerts-ios`.
+
+### 7.19 Settings, Alerts starts with an empty area
+- Group: B (a line and a gap go away). Stage: 3, with 6.29. Risk: low. Effort: small. Recommend: yes, together with 6.29.
+- Where: screen:312-328; `app/globals.css:3015-3025`
+- Problem: in Settings `shows("ask")` is always true, but what is inside shows only after alerts went off by themselves (314) or in the setup (`page === "ask"`, 325-326). So the first section is normally empty. A screen reader finds an area "Alerts" with nothing in it, followed by a second one with the same name (267). It also keeps the padding of 1.25rem and the bottom line of `.settings-section`: a line under nothing. (In the setup, line and padding are off, `globals.css:6413`; 6.29 names the empty area there.)
+- Fix: draw the section only when it has something in it.
+- Checks: `capture-layout.mjs --compare` will show the difference (states `alerts` and `alerts-…`), so the owner has to accept it.
+
+### 7.27 "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone
+- Group: B (a delete is sent that isn't sent today). Stage: 2 (privacy; it touches no style and no translators' file). Risk: low. Effort: small. Recommend: yes, first of this area with 7.1.
+- Seen in a browser: with the terms on screen nothing was left. After the answer came, the database was back with the exact point of home in it, alerts were saved as on, and the server had one row.
+- Where: client:325-390 (`finishEnabling`), 397-422 (`disableAlerts`), 254-256 (`releaseAlerts`); `app/_components/settings-dialog.tsx:1268-1277` (`clearDevice`), 1164 (deleting the account)
+- Problem: `disableAlerts` doesn't know that alerts are being turned on. No `device` is stored yet, so it deletes nothing on the server, ends the subscription, removes the copy and saves nothing; `clearDeviceStorage()` then forgets the places and the terms show. When the server's answer to `createPushSubscription` arrives after that, `finishEnabling` goes on as if nothing had happened: it writes the copy with `places` from the tap (name, latitude and longitude of home) and saves `on: true`.
+  Steps: on a connection that hangs, Settings, Alerts, Turn on alerts, Allow; while it says "Turning on…", go to Privacy, Clear this device, hold for 5 seconds, confirm. The terms show. The connection recovers while the page is still open (turning on has no time limit, 7.15). The same from a second tab, also on /demo.
+  Run in Node: after Clear no database and no keys. After the answer: `icepik.alerts` with `on: true`, the exact point of home in the database "icepik-alerts", and one row with its squares on the server.
+  It stays until somebody agrees to the terms on this phone and loads ICEPik once more; then alerts go off ("blocked", because the subscription is gone) and row and copy are deleted. If nobody does, the point stays on the phone, although the person was told that the device is cleared, and the squares stay on the server for 30 days or until a push to them is answered with 404 or 410. Deleting the account in that moment ends the same way, with alerts shown as on and none coming.
+- Fix: in `finishEnabling`, after the server's answer and before anything is stored, ask whether the subscription still exists (`getSubscription()` on the same registration, same endpoint). If not, call the existing `undo()`, which deletes the row, and answer as a failed request does. This works across tabs too. 7.10's fix alone doesn't help, because this write is the one that may create the database.
+- Checks: none. Add to `alerts-flows.mjs` part "teardown": hold back the answer to `push_create`, clear the device, let the answer through, expect no database, no `icepik.alerts` and no row.
+
+### 7.28 Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts
+- Group: C. Stage: 2 (a false "on"; it touches no style and no translators' file). Risk: low. Effort: small (one line). Recommend: yes.
+- Seen in a browser: General and back to Alerts during "Turning on…". The screen says "Alerts are on", and the browser has no subscription.
+- Where: client:238-251 (`prepareAlerts`, 243-246), 232 (`enabling`), 325-390 (`finishEnabling`)
+- Problem: `prepareAlerts` removes a subscription "left by an earlier attempt": `if (!device || !readAlertSettings().on) await subscription.unsubscribe()`. It doesn't look at `enabling`, though `releaseAlerts` does (255). Steps: on a slow connection tap Turn on alerts, Allow, and while it says "Turning on…" choose General and then Alerts again (or close Settings and open Alerts again, or open the Alerts screen in a second tab). The new screen's `prepareAlerts` ends the subscription that is just being saved. The server then answers, the copy is written and "Alerts are on" shows, but no alert can arrive. It stays so until the next open or a return after an hour; then alerts go off with "notifications for ICEPik were blocked", which isn't true either. In this app that is a false all-clear.
+  Run in Node: on, one row on the server, no subscription; the next refresh answers "blocked".
+- Fix: at the start of `prepareAlerts`, wait for `enabling` as `releaseAlerts` does. The second tab is covered by the check in 7.27.
+- Checks: none. Add to `alerts-flows.mjs` part "screen": hold back the answer to `push_create`, change the section and come back, expect the subscription to exist while alerts are on.
+
+### 7.29 Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended"
+- Group: B (one update and one delete less are sent). Stage: 3, with 7.10. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: client:397-422 (`disableAlerts` saves `on: false` only at the end), 441-457, 503-505 (`syncServer`)
+- Problem: while the delete waits for the server, up to 10 seconds, the settings still say `on: true`. An update that was waiting behind another one (`serialize`) starts in that time, finds alerts on, and is sent after the delete. The server answers "not_found", `syncServer` calls `disableAlerts("expired")`, and the person who has just turned alerts off reads that they stopped by themselves and can be turned on again. Steps: on a slow connection change the distance twice, a good second apart, and tap Turn off alerts about a second later. Nothing is lost: alerts are off in the end.
+  Run in Node, with an answer time of 1.5 seconds and one call at a time as Next.js sends them: calls `update`, `delete`, `update`; reason "expired".
+- Fix: a flag in the module that is set while `disableAlerts` runs for a reason of the person's own, and `syncServer` answers "off" while it is set, before it sends and after the answer. Don't save `on: false` earlier: if the page closes in between, that would make 7.1 more frequent.
+- Checks: none.
+
+## Speed (area 7)
+
+### 7.20 The code for alerts loads for everyone, also with alerts off
+- Group: A, as long as the code still loads at once when alerts are on. (Waiting for the first pins would send the renewal later: that is B.) Stage: 2, after 2.27. Risk: medium. Effort: medium. Recommend: only if 2.5 seconds isn't reached without it.
+- Where: `app/_components/map-app.tsx:25-32`, `setup-screen.tsx:5`, `settings-dialog.tsx:16`; client, `lib/alerts/idb.ts`, upkeep, `lib/alerts/strings.ts`, `lib/push-cells.ts`, screen
+- Problem: compressed, each file alone: client and idb 4.1 KB, upkeep 0.9, strings 0.5, push-cells 0.4, the screen 3.1. Together 8.2 KB when packed as one (an estimate from the sources, not cut from a build). The screen goes with Settings in 2.27. The other five files stay with the map, though without alerts the map uses only `useAlertSettings`, `alertCategory` and a constant (the setup also `alertSupport`, Settings also `disableAlerts`). The worker itself (`public/sw.js`, 4.9 KB) loads only on the Alerts screen or with alerts on, as it should. The 99 texts under `alerts.` are 2.4 of the 21 KB of `en.json`: they belong to 1.4.
+- Fix: keep `useAlertSettings`, the reason and its listeners in a small file, and `import()` client and upkeep's work at once when alerts are on, and with Settings or the setup when they are off. `enableAlerts` must run without waiting in the tap: that holds, because the Alerts screen brings the file along.
+- Gain: about 4.5 KB compressed (11 KB of code to run) before the first pin for people without alerts, about 0.02 seconds at 1.6 Mbps. Small, for a change in the order of effects.
+- Checks: `alerts-flows.mjs`, all parts. It waits for `window.__icepikAlerts` (client:644-664) after every load, also with alerts off, so in `next dev` the file must still load then, or the script has to change.
+
+### 7.21 All saved places are turned into text at every render of the map screen
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, mostly because it is simpler.
+- Where: upkeep:97-104 (`const signature = JSON.stringify([places, customPlaces])`)
+- Problem: this runs at every render of `MapApp` (after every move of the map, for example), for up to 27 places and with alerts off too. It isn't needed: `useSavedPlaces` and `useCustomPlaces` (`lib/device-storage.ts:125-128, 258-261`), whose results are passed in unchanged (`map-app.tsx:316-317`), give the same object until the stored text changes.
+- Fix: compare the two objects themselves (`[enabled, on, places, customPlaces]`), and keep the rule "not on the first render".
+- Gain: too small to measure with a few places.
+- Checks: `alerts-flows.mjs` part "sync" (moving and removing a place).
+
+## Checks that are missing (area 7)
+
+### 7.22 Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's
+- Group: A (a new script in `scripts/`). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `supabase/functions/push-sightings/`: left out of `tsconfig.json:33` and `eslint.config.mjs:16` (`supabase/functions/**`), and no script opens it. `alerts-flows.mjs:681-685` hands the worker messages it wrote itself.
+- Problem: a slip in the message's names, the padding, the encryption or the list of push services shows only on real phones, and the docs say alerts haven't been tried on any (`docs/database-handoff.md:1085`). `webpush.ts` still has the openings for the RFC's worked example (`salt`, `ephemeral`, lines 64-67), but that check isn't in the repository. The distances in `sw.js` and `format.ts` say "Keep in step", and only the texts are compared (`scripts/i18n/check.mjs:236-265`).
+- Today everything agrees (run in Node, and again by the second reader, the squares with a smaller sample):
+  - A message built by the sender's own `buildPayload`, encrypted by `encrypt` and decrypted as a phone would: 1,126 octets, and `parseMessage` in sw.js reads it. A token from `signVapid` passes `vapidHeaderUsable`.
+  - `formatDistance` in sw.js against the sums of `formatAlertDistance` in format.ts: 360,000 cases (0 to 30 km in steps of 0.5 m, miles and kilometers, en-US, es-US and id): no difference. The same without a stored locale, as in old copies.
+  - Beyond the alert distance sw.js rounds up, format.ts doesn't, which is meant (the page shows no notice there): just past 1, 2 and 5 miles it reads 1.1, 2.1, 5.1 mi and 1.7, 3.3, 8.1 km against limits of 1, 2, 5 mi and 1.6, 3.2, 8 km. Never the same number twice.
+  - `distanceMeters` in `sw.js:205-211` and `lib/geo.ts:13-18`: the same formula.
+  - `cellOf` and `push_cell`: the same for points rounded to 0.001°, which is all the server gets (compared by reading). `cellsAround`: 7.5 million sightings within the distance of a place at the corners of its square, from 17.6° to 71.6° north, at 1, 2 and 5 miles: none outside the squares.
+  - The pattern for push services is letter for letter the same in `push.ts:47-48` and sender:49-50; the table's check names the same hosts.
+- Fix: one Node script (no browser, no network) with these comparisons and the RFC 8291 example. Node 22 reads `webpush.ts` directly or through the TypeScript package that is there. `index.ts` calls `Deno.serve` when it loads, so the script has to cut `buildPayload` and the list out of its text, as `check.mjs` does with sw.js.
+- Checks: this is one.
+
+## Simpler code (area 7)
+
+### 7.23 Small things written twice
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes for the first four.
+- Where and fix:
+  - screen:25 `const MAX_PLACES = 5` is `MAX_ALERT_PLACES` in `lib/push-cells.ts:8`, a file it already imports from.
+  - `app/actions/push.ts:50-54` (`ROW`, `LAST_ROW`, `LAST_COL`) repeats the grid of `lib/push-cells.ts:10-13`, from which it imports `MAX_ALERT_CELLS`. A check "is this a square of the grid" belongs beside `cellOf`. `cellsAround` lets columns up to 19999 through (`c < ROW`, line 40), the server only up to 13846: no place in the covered area reaches that, apart from 3.14.
+  - client:257-261 and 412-416: unsubscribe, delete the copy, unregister, `registration = null`. One function.
+  - client:567 rounds to 0.001° itself: `roundCoord` in `lib/geo.ts:24`.
+  - `UUID` in `push.ts:39`: with 4.21.
+  - Leave as they are: `base64UrlToBytes` in client:193 and sw.js:335 (the worker can't import), the same work in `webpush.ts:23-36`, and `secretMatches`, `digest`, `readConfig`, `reply` in both Edge Functions (each is deployed alone, and changing them means a new deployment for no gain).
+- Checks: tsc, lint, `alerts-flows.mjs`.
+
+### 7.24 Leftovers
+- Group: A, the texts are B and wait for the translators. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where:
+  - screen:83, 574: `statusId` is made and set as an id, and nothing refers to it.
+  - screen:270 and 306: `shows("distance")` inside a block that already asked it (264). 314: `shows("ask") &&` inside `shows("ask")` (312). 470-494 and 497-556: fragments around a single element.
+  - `messages/en.json`: `alerts.screenTitle`, `alerts.back` and `error.pushEndpointTaken` are used nowhere (searched for the full names and their last parts, twice; `PUSH_ERROR_STATUS` uses `alerts.tapAgain` for that error).
+  - `webpush.ts:52, 70`: `RECORD_SIZE` needn't be exported and `bodyBytes` is never called, unless 7.22 uses it. Not worth a deployment of its own: do it with 7.9.
+  - Exported but used only in their own file: `watchedPlaces`, `WatchedPlace`, `SyncOutcome`, `AlertSupport` (client), `ALERTS_DB`, `AlertsKey` (`idb.ts`), `PushResult`, `PushKeys` (`push.ts`).
+  - Leave: the message is padded twice, with spaces to 512 characters (`buildPayload`, sender:314-318) and by the encryption to 1,024 (`PADDED_BYTES`). The second alone makes every body the same length, but taking the first out needs a deployment for no gain.
+- Checks: tsc, lint, `npm run i18n:check`.
+
+### 7.25 What IndexedDB returns is believed, not checked
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: `lib/alerts/idb.ts:89` (`out[key] = request.result`, which is `any`), 133; client:403-404, 451, 466, 579
+- Problem: the types say `device` has an id and a secret, and that `pendingOpen` is a point, but nothing looks. `public/sw.js` does (`typeof device.id !== "string"`, 354; `isPoint`, 213), and so does `parseAlertSettings` for localStorage. Only ICEPik's own code writes there, so today nothing goes wrong. With a damaged or newer record the server would answer "invalid", `syncServer` returns "failed" at every open (507), and alerts stay "on" for good without being renewed.
+- Fix: in `syncServer` treat a `device` without a text id and secret like a missing one (452-457): alerts then end as "expired", with a notice.
+- Checks: `alerts-flows.mjs` part "stop".
+
+### 7.26 Comments and documents that no longer match
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where:
+  - `docs/database-handoff.md:818`: `lib/push-cells.ts` is "shared by the pages and the service worker". The worker doesn't use squares and can't import; the pages and the server action share it.
+  - `docs/database-handoff.md:820`: the push actions return `{ ok: false, error, message }`. There is no `message` any more (`push.ts:36`).
+  - `docs/database-handoff.md:825`: the in-app notice is in `lib/alerts/upkeep.ts`. It is in `map-app.tsx:538-574`. With 2.39 it would move to `lib/alerts/`; then correct the line to the new place.
+  - `docs/database-handoff.md:766`: "the phone's side comes in later handoffs", and 776: "The setting's wording will tell people…". Both exist now.
+  - `lib/push-cells.ts:1-5`: the comment about the squares runs on into the one about the distances, above the distances; `cellOf` has none. Move the first three lines down.
+- Checks: none needed.
+
+## Looked at, no problem (area 7)
+
+- Who may call: `push.ts` checks every field before use (type, length, pattern, number of squares), creating needs a Turnstile token for the action "alerts" (every Vercel deployment checks or refuses), updating and deleting need the id and the 43-character secret, and the database checks the secret again by its SHA-256. The renew route refuses requests that the browser marks as coming from another site, query strings, more than 4,096 bytes and anything but five texts, and calls the same action. The sender refuses calls without its secret before reading the body, and checks each push address against the list before contacting it.
+- Logs: nothing in this area logs except the sender's two fixed lines (`logSummary`, `logError`), without ids, addresses or coordinates. The renew route answers with an empty body.
+- Old workers: `/sw.js` is never cached (`next.config.ts:58-67`), `updateViaCache: "none"`, `skipWaiting` and `claim`. Copies from before kilometers and before the locale are handled (`sw.js:27-40, 48, 217-221`). They are rewritten at each open, and a row not renewed for 30 days is gone, so this handling can go 30 days after the version of 23 December 2026 is live. Harmless until then.
+- Two tabs with alerts on: both send the current squares, and turning off in one is seen in the other through localStorage. Only the tab that noticed shows why alerts went off by themselves.
+- A push repeated after a network error can show twice on an iPhone. The docs accept that for pushes and avoid it for the follow-on call (`docs/database-handoff.md:828, 961, 965`).
+- A tap on an alert: 2.1 and 2.2.
+- Turning alerts off without a connection leaves the squares on the server for up to 30 days. The warning and the policy say so, and the subscription is ended anyway.
+
+## For other areas (area 7)
+
+- Area 4, 4.6: with alerts on, each open sends one server action for the renewal (upkeep:71), and a second when the last-opened option is on (121). They wait in the same queue in Next.js as votes, reports and photos, and nothing limits how long one may take (client:488). On a connection that hangs, a vote right after opening waits for it.
+- Area 1, 1.4: the 99 `alerts.` texts are 2.4 KB of the 21 KB of `en.json`, compressed. The terms need none of them.
+- Area 5: `disableAlerts` can take 10 seconds, so "Clearing…" and "Deleting…" can too, before the session ends. 7.27 belongs beside 5.2: both leave something on a cleared device. The captcha's token, reset and "broken" state exist here once more (screen:69-71, 137-155, 423-434), and four switch rows (206-231, 239-261, 471-493, 528-554), for 5.22.
+- Area 5: with alerts on but notifications blocked, `settings-dialog.tsx:376, 495` say that alerts are on (7.12).
+- Area 6: three places work out which places are set or watched: setup-screen.tsx:336-341 (`savedPlaceIds`), screen:111-117 and client:108-122 (`watchedPlaces`).
+- Area 9: when the answer to `push_create` is lost, the phone knows the secret but not the id, so it can't delete the row (client:354-356; 7.1 and 7.15). It stays until a push gets a 404 or 410, or for 30 days. Letting `push_delete` find a row by the secret alone would close this, but it is a change to the database, so the owner's decision.
+- Area 9: `/api/push/renew` carries no `Next-Action` header, so the one rate limit planned in Vercel's firewall (`docs/database-handoff.md:735`) doesn't count it. Without the right id and secret a call changes nothing, but a well-formed one costs a request to the database.
+
+## Read (area 7)
+In full, by both readers: app/_components/alerts-settings.tsx 579, lib/alerts/client.ts 665, lib/alerts/idb.ts 152, lib/alerts/strings.ts 96, lib/alerts/upkeep.ts 149, public/sw.js 397, app/actions/push.ts 181, app/api/push/renew/route.ts 74, lib/push-cells.ts 44, supabase/functions/push-sightings/index.ts 563, supabase/functions/push-sightings/webpush.ts 227, supabase/functions/push-sightings/deno.json 3. Together 3,130 lines. Nothing of the area is left unread.
+
+Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, lib/geo.ts, lib/units.ts, lib/device-storage.ts, lib/use-my-position.ts, lib/same-origin.ts, lib/turnstile.ts, lib/supabase/admin.ts, lib/run-action.ts, next.config.ts. The second reader read HANDOFF.md, lib/geo.ts, lib/device-storage.ts, lib/use-my-position.ts and lib/same-origin.ts again. In parts, by searching: map-app.tsx, settings-dialog.tsx, setup-screen.tsx, globals.css, messages/en.json (by script), database/icepik_schema.sql (838-1106), docs/database-handoff.md, docs/accessibility-checklist.md, PLAN.md, README.md, scripts/alerts-flows.mjs, scripts/setup-flows.mjs, scripts/i18n/check.mjs, scripts/lib/app-states.mjs, AUDIT.md (areas 1 to 6), node_modules/next's action queue.
 
 # Area 10: Outside one area
 
