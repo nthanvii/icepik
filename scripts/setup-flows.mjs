@@ -1143,6 +1143,23 @@ if (wants("loading")) {
   }
 
   {
+    // The outline also keeps the map on the covered places.
+    const context = await returning();
+    let asked = 0;
+    await holdFile(context, OUTLINE, () => (asked++, "fail"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    for (let i = 0; i < 40 && !asked; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(1000);
+    const before = asked;
+    await page.focus(".leaflet-container");
+    await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 30 && asked === before; i++) await page.waitForTimeout(100);
+    check("Without the outline, the map's next move asks for it again", before > 0 && asked > before, `${before}, then ${asked}`);
+    await context.close();
+  }
+
+  {
     // The map's code takes two seconds; the first request for the sightings
     // fails, or the Supabase client's code does.
     for (const broken of [null, "sightings", "client"]) {
