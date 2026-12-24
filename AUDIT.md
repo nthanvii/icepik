@@ -441,7 +441,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | after stage 2 |  |
 | 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | after stage 2 |  |
 | 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | `docs/` approved, `database/` after stage 2 |  |
-| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved |  |
+| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1 |
 | 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
 | 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
 | 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
@@ -3011,6 +3011,7 @@ Not read: nothing of this area. The real database was not looked at.
 - Fix: update `next` to the newest 16.x (16.5.3 on that day), which fixes all 39 and is not a new major version. Keep `eslint-config-next` at 16.2.4 for now: 16.5.3 brings a stricter rule that reports 5 places (`map-app.tsx` 497, 1162, 1305, 1358; `lib/use-my-position.ts` 143). Fix those with the split in stage 2, then update it too.
 - Gain: tried in a scratch copy without changing any code: 306 KB of JavaScript for the terms screen instead of 316 KB.
 - Checks: in that copy the build, `tsc`, `setup-flows` (three parts), `recovery-flows` (47), `photo-flows` (92), `alerts-flows` (131) and the layout at 390x844 and 1280x800 all pass with no difference. The other sizes and the accessibility script still have to be run with it.
+- Done in stage 1: `next` 16.5.3; `eslint-config-next` stays at 16.2.4. In the lock file only Next.js and what it brings changed (its compiler, `sharp`, `postcss`, `nanoid`, `@swc/helpers`). `npm audit --omit=dev` went from Next.js and two others to two small build tools (`source-map-js`, `baseline-browser-mapping`), which no item covers. One difference for local work: `next dev` now allows only one server per folder.
 
 ### 10.2 The profile menu's shadow makes the map's credits hard to read on a small phone
 - Group: C. Stage: 3 (style). Risk: low. Effort: small. Recommend: yes, low priority.
