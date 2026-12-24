@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { onDemoPage, readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
@@ -37,18 +37,31 @@ export function IcepikApp({ demo = false, language }: { demo?: boolean; language
   // Light or dark: set before the page showed; kept right from here on.
   useThemeSetup();
 
-  // Unknown until the browser's storage can be read.
+  // Unknown until the browser's storage can be read. Until then, as on the
+  // server, the terms are in the page; the inline script keeps them out of
+  // sight where they aren't wanted (lib/start-script.ts).
+  const decided = accepted !== undefined && languageReady;
+  useStartMarks(decided);
+
   let screen = <div className="splash" aria-busy="true" />;
-  if (accepted !== undefined && languageReady) {
-    if (!agreed) screen = <ConsentScreen updated={accepted !== null} />;
-    else if (map) screen = map.screen;
-    else if (mapFailed) screen = <MapFailed />;
-  }
+  if (!decided) screen = <ConsentScreen />;
+  else if (!agreed) screen = <ConsentScreen updated={accepted !== null} />;
+  else if (map) screen = map.screen;
+  else if (mapFailed) screen = <MapFailed />;
   return (
     <PageLanguageContext value={pageLanguage}>
       <DemoContext value={demo}>{screen}</DemoContext>
     </PageLanguageContext>
   );
+}
+
+// Takes the inline script's marks away in the same frame as the right screen
+// comes. Left there, they would hide the terms from someone who clears this
+// device in Settings.
+function useStartMarks(decided: boolean) {
+  useLayoutEffect(() => {
+    if (decided) document.documentElement.removeAttribute("data-start");
+  }, [decided]);
 }
 
 // The map's code couldn't be downloaded: a lost connection, or a newer version

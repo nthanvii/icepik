@@ -317,6 +317,52 @@ async function mapPoint(page) {
 // --- The flows -------------------------------------------------------------
 
 // Only ICEPik's own site, and only reading from it, until "I agree".
+// The terms, as each frame of a visit shows them. code "none": none of the
+// app's code ever comes.
+async function visit({ code = "comes", stored = {}, blocked = false, colorScheme = "dark", path = "/", size } = {}) {
+  const context = await newContext({ position: PHILADELPHIA, size });
+  const logos = [];
+  context.on("request", (request) => /icepik-logo/.test(request.url()) && logos.push(/dark-text/.test(request.url()) ? "dark" : "light"));
+  if (code === "none") await context.route(/\/_next\/static\/.*\.js$/, (route) => route.abort());
+  await context.addInitScript(
+    ({ stored, blocked }) => {
+      if (blocked) Object.defineProperty(window, "localStorage", { get: () => { throw new DOMException("no", "SecurityError"); } });
+      else if (!sessionStorage.getItem("seeded")) {
+        sessionStorage.setItem("seeded", "yes");
+        for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+      }
+      window.__frames = [];
+      requestAnimationFrame(function frame() {
+        const seen = (selector) => Boolean(document.querySelector(selector)?.checkVisibility());
+        if (document.body) {
+          window.__frames.push(
+            JSON.stringify({
+              terms: seen(".consent-text"),
+              title: seen("#consent-title") ? document.querySelector("#consent-title").innerText : null,
+              pause: seen(".lava-toggle"),
+              moves: seen(".lava") && getComputedStyle(document.querySelector(".lava__blob")).animationPlayState === "running",
+            }),
+          );
+        }
+        requestAnimationFrame(frame);
+      });
+    },
+    { stored, blocked },
+  );
+  const page = await context.newPage();
+  await page.emulateMedia({ colorScheme });
+  page.on("pageerror", (error) => code === "none" || console.error(`      page error: ${firstLine(error)}`));
+  page.on("console", (message) => consoleLines.push(message.text()));
+  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  if (code === "none") await page.waitForTimeout(1500);
+  else await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start") && document.querySelector(".consent, .leaflet-container"), null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  const frames = await page.evaluate(() => [...new Set(window.__frames)].map((frame) => JSON.parse(frame)));
+  return { context, page, frames, logos, last: frames.at(-1) };
+}
+
+const ENGLISH = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
+
 // The file with all the app's texts, among ICEPik's own (holdFile).
 const ALL_TEXTS = /"alerts\.privateTitle"\s*:\s*"/;
 
@@ -349,11 +395,10 @@ if (wants("terms")) {
   const shown = await terms.waitForSelector(".consent-text", { timeout: 8000 }).then(() => true, () => false);
   check("The terms show without the file with all the app's texts", shown);
   if (shown) {
-    const english = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
     const plain = (text) => text.replace(/<\/?\w+>/g, "").replace(/\s+/g, " ").trim();
     const page = plain(await terms.locator(".consent").innerText());
-    const wanted = Object.keys(english).filter((key) => /^(policy\.|consent\.(titleFirst|intro|agree)$)/.test(key));
-    const missing = wanted.filter((key) => !page.includes(plain(english[key])));
+    const wanted = Object.keys(ENGLISH).filter((key) => /^(policy\.|consent\.(titleFirst|intro|agree)$)/.test(key));
+    const missing = wanted.filter((key) => !page.includes(plain(ENGLISH[key])));
     check("...with every word of them", wanted.length > 25 && !missing.length, missing.join(", "));
     await pressAgree(terms);
     const failed = await terms.waitForSelector(".map-failed button", { timeout: 15000 }).then(() => true, () => false);
@@ -363,6 +408,56 @@ if (wants("terms")) {
     check('...until "Try again"', await terms.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
   }
   await alone.close();
+
+  // The server draws the terms: they are there before any of the app's code.
+  const { agreedTo, policyKey } = await (async () => {
+    const context = await returning();
+    const probe = await openPage(context);
+    const stored = await probe.evaluate(() => Object.entries(localStorage).find(([key]) => /policy/.test(key)));
+    await context.close();
+    return { policyKey: stored[0], agreedTo: stored[1] };
+  })();
+  const EARLIER = { [policyKey]: "2020-01-01" };
+
+  for (const colorScheme of ["light", "dark"]) {
+    const { context, page, last, logos } = await visit({ code: "none", colorScheme });
+    const lettering = colorScheme === "light" ? "dark" : "light";
+    check(`The terms are there before any of the app's code (${colorScheme})`, last.terms && last.title === ENGLISH["consent.titleFirst"] && (await page.locator(".consent-text li").count()) > 20, JSON.stringify(last));
+    check("...with one logo, in this mode's lettering", logos.length === 1 && logos[0] === lettering && (await page.locator(".consent-logo img:visible").count()) === 1, logos.join(", "));
+    check('...and "I agree" says that it can\'t be pressed yet', (await page.getAttribute(".consent-agree", "aria-disabled")) === "true");
+    await context.close();
+  }
+  {
+    const { context, last } = await visit({ code: "none", path: "/demo" });
+    check("The demo's terms come with its own paragraph", last.terms && (await context.pages()[0].locator(".consent-intro").count()) === 2);
+    await context.close();
+  }
+  for (const code of ["none", "comes"]) {
+    const when = code === "none" ? "before the code" : "with the code";
+    const agreed = await visit({ code, stored: { [policyKey]: agreedTo } });
+    check(`Someone who agreed never sees the terms (${when})`, agreed.frames.length && agreed.frames.every((frame) => !frame.terms), JSON.stringify(agreed.frames));
+    if (code === "comes") {
+      // Everything is cleared, here from another tab.
+      const other = await agreed.context.newPage();
+      await other.goto(`${url}/icon.png`);
+      await other.evaluate(() => localStorage.clear());
+      const back = await agreed.page.waitForFunction(() => document.querySelector(".consent-text")?.checkVisibility(), null, { timeout: 5000 }).then(() => true, () => false);
+      check("...until this device is cleared: then they are there again", back);
+    }
+    await agreed.context.close();
+    const again = await visit({ code, stored: { ...EARLIER, "icepik.background-motion": "off" } });
+    const shown = again.frames.filter((frame) => frame.title);
+    check(`Someone who agreed to an earlier version reads that they changed, from the first frame (${when})`, shown.length && shown.every((frame) => frame.title === ENGLISH["consent.titleUpdated"]), JSON.stringify(shown));
+    check("...and the background they turned off doesn't move, and has no pause button", shown.length && shown.every((frame) => !frame.moves && !frame.pause), JSON.stringify(shown));
+    await again.context.close();
+    const first = await visit({ code, blocked: true });
+    check(`With the browser's storage blocked, the terms show (${when})`, first.last.terms && first.last.title === ENGLISH["consent.titleFirst"], JSON.stringify(first.last));
+    if (code === "comes") {
+      await pressAgree(first.page);
+      check('...and "I agree" says that site data is blocked', (await first.page.locator(".consent .form-error").innerText()).length > 20);
+    }
+    await first.context.close();
+  }
 }
 
 if (wants("first")) {
@@ -799,8 +894,7 @@ if (wants("alerts")) {
       const button = document.querySelector(".setup .button-row .primary-button");
       return [...document.querySelectorAll(".setup .setup-warning")].every((box) => box.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING);
     }));
-    const english = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
-    const warnings = [1, 2, 3, 4, 5, 6].map((n) => english[`alerts.warning${n}`]);
+    const warnings = [1, 2, 3, 4, 5, 6].map((n) => ENGLISH[`alerts.warning${n}`]);
     check("The Alerts step gives all six warnings before alerts can be turned on", warned.join("\n") === warnings.join("\n"), `${warned.length} paragraphs`);
     check("No test alert before alerts are on", !(await page.locator("#alerts-test-title").count()));
     await shot(page, "setup-alerts-turn-on");
@@ -1206,6 +1300,10 @@ if (wants("language")) {
       search: document.querySelector(".search input")?.value === "Market Street",
       words: /^\[/.test(document.querySelector(".modal h2")?.textContent ?? ""),
     }));
+    const terms = await visit({ stored: { "icepik.language": "en-XA" } });
+    const titles = terms.frames.map((frame) => frame.title).filter(Boolean);
+    check("The terms never show in another language than this phone's", titles.length && titles.every((title) => title.startsWith("[")), JSON.stringify(titles));
+    await terms.context.close();
     check("A change of language keeps the map, the open dialog and what was typed", kept.map && kept.dialog && kept.search, JSON.stringify(kept));
     check("...and changes the words, the dialog's and the map's", kept.words && (await page.locator(".report-button").innerText()).startsWith("["), JSON.stringify(kept));
   }

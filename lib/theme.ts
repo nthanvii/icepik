@@ -40,8 +40,9 @@ export function onThemeChange(listener: (theme: Theme) => void) {
   };
 }
 
-// The mode, for components. "dark" while rendering on the server, where the
-// app shows nothing but its empty splash.
+// The mode, for components. "dark" while rendering on the server, which can't
+// know it: nothing that the server draws may depend on this (BothLogos in
+// brand-logo.tsx).
 export function useTheme(): Theme {
   return useSyncExternalStore(onThemeChange, currentTheme, () => "dark");
 }

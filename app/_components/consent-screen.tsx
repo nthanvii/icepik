@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 import { useT } from "@/lib/i18n/react";
-import { BrandLogo } from "./brand-logo";
+import { BothLogos } from "./brand-logo";
 import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import { loadAhead } from "./map-code";
@@ -14,7 +14,11 @@ import { POLICY_VERSION } from "./policy-version";
 // Shown first: no sign-in, map tiles or CAPTCHA until the person agrees. Only
 // the app's own code loads behind it (loadAhead). Agreeing is remembered in
 // this browser only; nothing about it is sent to the server.
-export function ConsentScreen({ updated }: { updated: boolean }) {
+//
+// The server draws it, so the words are there before the code. updated: the
+// person agreed to an earlier version; undefined while nobody has looked (on
+// the server), and then both titles are in the page and globals.css shows one.
+export function ConsentScreen({ updated }: { updated?: boolean }) {
   const { t } = useT();
   const [blocked, setBlocked] = useState(false);
   // "I agree" works once the end of the terms has been on screen. When the
@@ -60,8 +64,11 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
   return (
     <main className="consent">
       <section className="consent-card" aria-labelledby="consent-title">
-        <BrandLogo className="consent-logo" />
-        <h1 id="consent-title">{updated ? t("consent.titleUpdated") : t("consent.titleFirst")}</h1>
+        <BothLogos className="consent-logo" />
+        <h1 id="consent-title">
+          {updated !== true ? <span className="consent-title-first">{t("consent.titleFirst")}</span> : null}
+          {updated !== false ? <span className="consent-title-updated">{t("consent.titleUpdated")}</span> : null}
+        </h1>
         <p className="consent-intro">{t("consent.intro")}</p>
         {demo ? <p className="consent-intro">{t("demo.about")}</p> : null}
         {/* A region, so its name is read when it takes focus (it takes

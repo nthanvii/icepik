@@ -611,7 +611,7 @@ async function auditSize(browser, size, scheme) {
   page.on("pageerror", (error) => console.error(`  ${size} ${scheme}: page error: ${firstLine(error)}`));
 
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  if (lang) await waitForLanguage(page);
+  await waitForLanguage(page);
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await audit(page, `${size} ${scheme} consent`, sizeLayout);
   await passConsent(page);

@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { translate } from "@/lib/i18n/core";
 import { serverLang, serverLanguage } from "@/lib/i18n/server";
-import { THEME_SCRIPT } from "@/lib/theme-script";
+import { startScript } from "@/lib/start-script";
+import { POLICY_VERSION } from "./_components/policy-version";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import "./morph.css";
@@ -72,11 +73,16 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    // The script adds data-theme before React starts, and browsers hide a
-    // script's nonce from the page: neither is a mistake to warn about.
+    // The script adds data-theme and data-start before React starts, and
+    // browsers hide a script's nonce from the page: neither is a mistake to
+    // warn about.
     <html lang={lang} className={outfit.variable} suppressHydrationWarning>
       <head>
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: startScript(lang, POLICY_VERSION) }}
+        />
       </head>
       <body>{children}</body>
     </html>

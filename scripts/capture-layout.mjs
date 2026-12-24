@@ -502,6 +502,7 @@ async function captureSize(browser, size, scheme) {
   );
 
   await page.goto(url, { waitUntil: "domcontentloaded" });
+  await waitForLanguage(page);
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await record(page, "consent");
   await passConsent(page);

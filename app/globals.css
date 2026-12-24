@@ -2583,6 +2583,31 @@ input:placeholder-shown {
   width: 10rem;
 }
 
+.consent-logo picture {
+  display: block;
+}
+
+[data-theme="light"] .for-dark,
+[data-theme="dark"] .for-light {
+  display: none;
+}
+
+/* The server draws the terms before anyone knows who they are for. Until the
+   app has started, the marks of the inline script (lib/start-script.ts) say
+   what to show. */
+[data-start~="hold"] .consent {
+  display: none;
+}
+
+.consent-title-updated:not(:only-child),
+[data-start~="updated"] .consent-title-first:not(:only-child) {
+  display: none;
+}
+
+[data-start~="updated"] .consent-title-updated {
+  display: inline;
+}
+
 .consent-card h1 {
   font-size: 1.75rem;
   font-weight: 700;
@@ -5532,7 +5557,8 @@ input:placeholder-shown {
     animation: lava-d 47s ease-in-out infinite alternate-reverse;
   }
 
-  .lava[data-paused] .lava__blob {
+  .lava[data-paused] .lava__blob,
+  [data-start~="still"] .lava__blob {
     animation-play-state: paused;
   }
 }
@@ -5781,6 +5807,10 @@ input:placeholder-shown {
   box-shadow:
     inset 0 0 0 0.0625rem var(--lamp-button-edge),
     var(--glass-shadow);
+}
+
+[data-start~="still"] .lava-toggle {
+  display: none;
 }
 
 .lava-toggle:hover {
