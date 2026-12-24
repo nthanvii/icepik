@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
-import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
+import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { PreparedPhoto } from "@/lib/photos";
@@ -95,6 +96,7 @@ export function ReportForm({
   photoAccess,
 }: Props) {
   const { t, tr } = useT();
+  const units = useUnits();
   const [category, setCategory] = useState<Category | null>(null);
   const [agents, setAgents] = useState("");
   const [vehicles, setVehicles] = useState("");
@@ -393,7 +395,7 @@ export function ReportForm({
               </button>
             ) : null}
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
-            <span>{t("report.pinPlaced")}</span>
+            <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
           <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
             {t("report.movePin")}
@@ -425,7 +427,7 @@ export function ReportForm({
                     <span className="row-meta facts">
                       <span>{statusLabel(statusOf(sighting))}</span>{" "}
                       <span>{timeAgo(sighting.created_at, now)}</span>{" "}
-                      <span>{t("distance.away", { distance: formatDistance(distance) })}</span>
+                      <span>{t("distance.away", { distance: units.distance(distance) })}</span>
                       {myPosts.has(sighting.id) ? <> <span>{t("sighting.yourPost")}</span></> : null}
                     </span>
                   </span>

@@ -12,6 +12,9 @@ export type LanguageInfo = {
   // Its name in its own language, for the language picker.
   name: string;
   formatLocale: string;
+  // Miles or kilometers until the person picks one (lib/units.ts). Spanish is
+  // for readers in the U.S. (es-US), where the road signs are in miles.
+  units: "mi" | "km";
   // Only enabled languages are picked from the phone's or browser's settings.
   enabled: boolean;
   // English is bundled with the app (lib/i18n/core.ts); other languages load
@@ -20,9 +23,9 @@ export type LanguageInfo = {
 };
 
 const BASE = {
-  en: { name: "English", formatLocale: "en-US", enabled: true },
-  es: { name: "Español", formatLocale: "es-US", enabled: false },
-  id: { name: "Bahasa Indonesia", formatLocale: "id", enabled: false },
+  en: { name: "English", formatLocale: "en-US", units: "mi", enabled: true },
+  es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false },
+  id: { name: "Bahasa Indonesia", formatLocale: "id", units: "km", enabled: false },
 } satisfies Record<string, LanguageInfo>;
 
 export type LangCode = keyof typeof BASE;

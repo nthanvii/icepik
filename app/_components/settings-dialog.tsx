@@ -31,7 +31,8 @@ import {
   type SavedPlace,
   type SavedPlaces,
 } from "@/lib/device-storage";
-import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
+import { ALERT_SQUARE_M, ONE_MILE_M, distanceMeters } from "@/lib/geo";
+import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
 import { projectFor } from "@/lib/supabase/config";
 import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
@@ -63,6 +64,7 @@ import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
 import { ThemeChoice } from "./theme-choice";
+import { UnitsChoice } from "./units-choice";
 
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
@@ -475,6 +477,7 @@ function TabPane({
   onList: () => void;
 }) {
   const { t, tp, tr } = useT();
+  const units = useUnits();
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
   const keepNotices = useKeepNotices();
@@ -490,12 +493,12 @@ function TabPane({
   const { on: alertsOn } = useAlertSettings();
   const leadKey: MessageKey | null =
     tab === "alerts" ? (alertsOn ? "alerts.entryOn" : "alerts.whatAlertsDo") : meta.lead;
-  const lead = leadKey ? t(leadKey) : "";
+  const lead = leadKey ? t(leadKey, { size: units.within(ALERT_SQUARE_M) }) : "";
   const nearby = (place: SavedPlace) => {
     const near = sightings.filter(
       (s) => distanceMeters(place.lat, place.lng, s.lat, s.lng) <= ONE_MILE_M,
     ).length;
-    return tp("settings.placeNearby", near);
+    return tp("settings.placeNearby", near, { distance: units.within(ONE_MILE_M) });
   };
 
   return (
@@ -699,6 +702,12 @@ function TabPane({
                 {t("theme.label")}
               </p>
               <ThemeChoice labelledBy="theme-label" />
+            </div>
+            <div className="info-card theme-card">
+              <p id="units-label" className="switch-label">
+                {t("units.label")}
+              </p>
+              <UnitsChoice labelledBy="units-label" />
             </div>
             <label className="switch-row info-card">
               <span className="switch-text">

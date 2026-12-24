@@ -23,15 +23,17 @@ import {
   type PlaceName,
 } from "@/lib/device-storage";
 import { useAlertSettings } from "@/lib/alerts/client";
-import { alertCategory, formatMiles, METERS_PER_MILE } from "@/lib/alerts/strings";
+import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { formatAlertDistance } from "@/lib/i18n/format";
+import { currentUnits, useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { readLayout, useLayout } from "@/lib/layout";
-import { anySpotIn, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
+import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
   clockTime,
   sightingSummary,
@@ -277,6 +279,7 @@ function inBounds(point: Point, bounds: Bounds) {
 
 export function MapApp() {
   const { t, tp, tr } = useT();
+  const units = useUnits();
   const sightingCount = (count: number) => tp("map.sightingCount", count);
   const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
@@ -561,7 +564,7 @@ export function MapApp() {
         const meters = distanceMeters(position.lat, position.lng, sighting.lat, sighting.lng);
         if (meters > distanceMiles * METERS_PER_MILE) return;
         showNotice(
-          msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatMiles(meters) }),
+          msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatAlertDistance(meters, currentUnits()) }),
         );
       }, 1500);
     };
@@ -1547,7 +1550,7 @@ export function MapApp() {
     setCheckingSpot(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    showNotice(msg(errorKey(SNAP_FAILED[result.reason])));
+    showNotice(msg(errorKey(SNAP_FAILED[result.reason]), { distance: units.distance(ROAD_RANGE_M) }));
     return "refused";
   }
 
@@ -1782,7 +1785,7 @@ export function MapApp() {
   function gone(id: string, code: ErrorCode) {
     remove(id);
     setSelectedId(null);
-    showNotice(msg(errorKey(code)));
+    showNotice(msg(errorKey(code), { limit: units.voteLimit }));
   }
 
   function deleted(id: string) {
@@ -2316,7 +2319,7 @@ export function MapApp() {
               <section className="card" aria-labelledby="places-card-title">
                 <header className="card-head">
                   <h2 id="places-card-title">{t("map.places.title")}</h2>
-                  <span>{t("map.places.within")}</span>
+                  <span>{t("map.places.within", { distance: units.within(ONE_MILE_M) })}</span>
                 </header>
                 {placeRows.map((row) => {
                   const near = nearPlace(row.spot).length;

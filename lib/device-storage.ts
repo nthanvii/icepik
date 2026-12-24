@@ -18,6 +18,8 @@ const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.cu
 const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 // "on": messages (the app's notices) stay until closed, with no time limit.
 const KEEP_NOTICES_KEY = "icepik.keep-notices";
+// "mi" or "km" (Settings, "Distances"). No key: as the language does.
+const UNITS_KEY = "icepik.units";
 // "closed": the Know Your Rights card in the desktop panel was closed for good.
 const RIGHTS_CARD_KEY = "icepik.rights-card";
 // Push alerts' settings (lib/alerts/client.ts). Real map only: /demo has no
@@ -181,6 +183,25 @@ export function useKeepNotices(): boolean {
 
 export function rememberKeepNotices(on: boolean) {
   return write(KEEP_NOTICES_KEY, on ? "on" : null);
+}
+
+export type UnitsChoice = "language" | "mi" | "km";
+
+function parseUnits(raw: string | null | undefined): UnitsChoice {
+  return raw === "mi" || raw === "km" ? raw : "language";
+}
+
+export function readUnitsChoice(): UnitsChoice {
+  return parseUnits(read(UNITS_KEY));
+}
+
+export function useUnitsChoice(): UnitsChoice {
+  return parseUnits(useStored(UNITS_KEY));
+}
+
+// False when it couldn't be stored: storage is blocked or full.
+export function rememberUnitsChoice(choice: UnitsChoice) {
+  return write(UNITS_KEY, choice === "language" ? null : choice);
 }
 
 // Shown until it's closed on this device. Not shown before storage can be
@@ -361,6 +382,7 @@ export function clearDeviceStorage() {
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
   write(KEEP_NOTICES_KEY, null);
+  write(UNITS_KEY, null);
   write(RIGHTS_CARD_KEY, null);
   write(ALERTS_KEY, null);
   write(LANGUAGE_KEY, null);
