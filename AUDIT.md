@@ -89,7 +89,7 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | 2. The map screen | yes | yes |
 | 3. The map itself | yes | yes |
 | 4. Reports and photos | yes | yes |
-| 5. Accounts and Settings | | |
+| 5. Accounts and Settings | yes | yes |
 | 6. The setup and small parts | yes | yes |
 | 7. Alerts | | |
 | 8. Styles | | |
@@ -1342,6 +1342,283 @@ Also in full, for context: HANDOFF.md, lib/run-action.ts, lib/use-back-layers.ts
 
 Not opened: .env files and the files the brief says never to open whole. Nothing of this area was left unread.
 
+# Area 5: Accounts and Settings
+
+## How this area was checked (area 5)
+How this was checked: one reader read the code at commit 0b2af95, and a second opened every place named here and followed each bug step by step. I then opened the places of 5.1, 5.2, 5.3, 5.8 and 5.17 myself and tried these and 5.7 in Chromium against the stand-in database. All six happen. The other bugs come from reading only, so reproduce each one before fixing it. "Measured" means one small Node script against the installed `@supabase/auth-js` with a stubbed `fetch` (scratchpad `a5/verifier.cjs`), run by both readers with the same result. Where a point was seen in a browser, that was in area 6, and it says so.
+
+`settings` = `app/_components/settings-dialog.tsx`, `recovery` = `app/_components/account-recovery.tsx`, `map` = `app/_components/map-app.tsx`, `setup` = `app/_components/setup-screen.tsx`.
+
+The most serious points: 5.1 (a new recovery key can be lost without a word) and 5.2 with 5.3 ("Clear this device" can leave an account signed in). After them come 5.9, 5.10 and 5.8.
+
+## Bugs, privacy and behavior (area 5)
+
+### 5.1 Closing Settings while a recovery key is being made loses that key without a word
+- Group: C. Stage: 2 (no style, no translators' files), with 6.2 and 6.20, where the same key is lost in two other ways. Risk: medium. Effort: small. Recommend: yes, first in this area.
+- Seen in a browser: Escape 0.8 seconds after pressing Save account, with an answer that takes 2.5 seconds. Settings closed, the server made the key, and neither the key nor a notice appeared.
+- Where:
+  - settings:177-182: `onCloseGuard(view === "key" ? t("settings.closeWithKey") : null)`. The question is only asked once the key is on screen, not while it is being made.
+  - map:756-760 `closeModal` (Close, Escape, a tap outside), 780-784 `closeSetup` (Close, Escape).
+  - The work that is running then: settings:834-875 (`SaveAccount.save`), recovery:280-327 (`ForgotPassword.reset`), recovery:444-473 (`MakeRecoveryKey.make`), recovery:535-544 (`AskForRecoveryKey.make`).
+- Problem: the form's own Back button is off while it works, but Close, Escape and a tap outside Settings are not. They unmount the form, the work carries on, and `onKey`/`onSaved` has nowhere to show the key, which exists only in that answer.
+  - The phone's or browser's Back loses the key in two cases. In the setup, from Save account (6.20, seen in a browser). In Settings, on the question "make a recovery key?" after a log-in, because that view (`nokey`) has no Back step of its own (settings:213), so Back closes Settings. From the other views in Settings, Back only changes the view: Settings stays open and the key still appears when it is ready.
+  - What is lost is that key, not the account: someone who knows the password can make another in Settings. But nothing tells them to. The key they wrote down no longer works, and Settings says "Your recovery key lets you set a new password if you forget yours". If they forget the password later, the account can't be reached any more.
+- Steps: Settings > Log in > Forgot password, fill it in, press Reset password, and press Close or Escape while it works. The password is changed, the used key no longer works, the new key was never shown, and there is no message. The same with Make a new recovery key (the written-down key stops working) and Save account (saved, key never seen).
+- Fix: do what the report form does (map:746-747, "While the report is being posted, Close, Escape and Back don't close it"; 950; 2648 `disabled={reportBusy}`): these forms report that they are busy, and `closeModal`, `closeSetup`, the setup's Back and the Back of `nokey` do nothing until they finish.
+  - Give the wait a limit (say 30 seconds), after which closing works again: neither Supabase requests nor server actions have a time limit, so a stalled connection would trap the person, as in 4.8.
+  - In `reset` the new key has already arrived when the sign-in starts (recovery:319), but it is shown only after that sign-in has ended. Give the sign-in a limit too, and show the key then with `signedIn: false`, as after a failed sign-in.
+  - The `beforeunload` question (recovery:139-143) should cover the busy time as well. No text changes.
+- Checks: `recovery-flows.mjs:300-308` tests closing only while the key shows. Add: Escape during a delayed reset, and during a delayed save in the setup.
+
+### 5.2 "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds
+- Group: C (privacy). Stage: 2, together with 5.3. Risk: low to medium. Effort: small. Recommend: yes.
+- Seen in a browser: the real map's account with a session that has run out, then Clear this device on /demo. The terms showed at once, and the real account's cookie was gone 25.5 seconds later.
+- Where: settings:1268-1290 (`clearDevice`), `lib/supabase/client.ts:9-19, 25-35`, `proxy.ts` (`connect-src`)
+- Problem: `clearDeviceStorage()` (1277) brings back the terms at once. The sessions are only removed after that: `await Promise.all([supabase.auth.signOut(…), other?.auth.signOut(…)])`, and `forgetSession` comes after both.
+  - The page's own account: its cookie goes only when the server has answered the sign-out, and before that a token that has run out is renewed first. Normally that is a moment. Offline with a token that has run out it is 25 s. On a stalled connection there is no limit, although `disableAlerts` has one for exactly this (`lib/alerts/client.ts:51-53`: "Clear this device must finish on a stalled network too").
+  - The other project's account (the demo's on the real map, or the reverse) can never be reached: the page's security policy allows only its own project's address. If that session's access token has run out (by default an hour after it was last renewed), auth-js tries to renew it again and again. Measured: 25.4 s, 8 tries, and the session is still stored until `forgetSession` runs. With a token that is still valid it is removed at once.
+- Steps: use the map, open /demo more than an hour later, Clear this device there, and close the tab when the terms appear. The real account's cookie (400 days) is still there. The next person to open ICEPik on this device and agree is in that account. The text promises that this "signs this device out of ICEPik and its demo", and the comment at 1278-1280 says this must not happen.
+- Fix: remove the cookies in the same step in which the terms come back:
+  1. after `disableAlerts()`, read the own session (`getSession()`, waiting at most about 3 seconds);
+  2. then, without an `await` in between: `clearDeviceStorage()`, `forgetSession(demo)`, and `forgetSession(!demo)` if `projectFor(!demo).configured` (`sessionCookieName` throws for a project without an address);
+  3. then, in the background, `supabase.auth.admin.signOut(token, "local")`, the request that `signOut` sends today (the same call is in recovery:112). If step 1 got no session in time, nothing is sent and the session's row stays on the server, as today when `signOut` fails.
+  A renewal that answers late can't bring the cookie back: auth-js drops it when the stored session has gone meanwhile. The other project needs no client any more, so the `shared` parameter of `createClient`, used only here, can go. Its session's row stays on the server, as it does today. This needs 5.3's fix in the same change, because auth-js's own removal of the "code-verifier" cookies no longer runs.
+- Checks: `setup-flows.mjs:414-419` and `alerts-flows.mjs:1048-1088` clear the device but don't look at cookies. Add: no `sb-` cookie is left at the moment the terms show, with an expired session of the other project, and with the sign-out request held back.
+
+### 5.3 Saving an account leaves three "code-verifier" cookies, and the clean-up misses two
+- Group: C. Stage: 2, with 5.2 (whose fix makes this one necessary). Risk: low. Effort: small. Recommend: yes.
+- Seen in a browser: one cookie before saving, four after.
+- Where: settings:851 (`updateUser({ email, … })`), `lib/supabase/client.ts:31`
+- Problem: `@supabase/ssr` always uses the PKCE flow, so `updateUser` with an email stores a verifier for a confirmation link that ICEPik never sends (confirming emails is off, `docs/database-handoff.md:27`). Measured: after a successful save these stay: `<name>-flow-<id>-code-verifier`, `<name>-flows-code-verifier`, `<name>-code-verifier`. They last up to 400 days and go along with every request to ICEPik. A normal sign-out removes them. `forgetSession`, for when signing out fails, deletes `name`, `name.N` and `` `${name}-code-verifier` `` only. The other two stay and show that an account was saved in this browser.
+- Fix: in `forgetSession` delete every cookie that is `name` or starts with `name.` or `name-`. The two projects' names (`sb-<ref>-auth-token`, `sb-icepik-demo-auth-token`) don't start alike. Removing them right after a save is optional.
+- Checks: none. The new check for 5.2 (no `sb-` cookie left) covers it.
+
+### 5.4 Log in and Forgot password leave the replaced session, with its IP address, on the server
+- Group: B (one more request to Supabase). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: settings:985-989 (`logIn`), recovery:319-323 (`reset`)
+- Problem: both call `signInWithPassword` directly. Save, Make a new key and Delete end the session they replace, "so its IP address and browser don't stay on the server" (recovery:96-100). `docs/database-handoff.md:1091` lists this among the known gaps and names those three as the flows that end it. The policy says it openly (`policy.privacy.providers` in `messages/en.json`: "Logging in to another account on this device can leave the earlier session behind."). So nothing is broken; it is a gap that can be closed.
+- Fix: use `signInWithPasswordAgain` (recovery:101-114) in both. In `reset`, don't let the new key wait for the extra request. The policy's "can leave" stays true (the sign-out can fail), so its text needs no change. The note in `docs/database-handoff.md` does.
+- Checks: `recovery-flows.mjs` covers both flows; it doesn't look for the sign-out.
+
+### 5.5 `recovery-flows.mjs` can type into the wrong field and then stop
+- Group: A (script only). Stage: 1, because the later stages rely on this check. Risk: low. Effort: small. Recommend: yes.
+- Where: `scripts/recovery-flows.mjs:161-175` (`formError`); every field filled in straight after it: 322-325, 341-353, 371-374, 429-436
+- Problem: the baseline run stopped once after "A key in the wrong form is caught before sending", with a 30 s timeout waiting for the new key; the second run passed 47 of 47. The likely cause is a race, **not reproduced**. That step is refused in the browser itself, where `focusInvalid` (`lib/focus.ts:26-37`) focuses and selects the key field one frame later. The message can be on the page before that, so the script starts filling in fields. Playwright's `fill` focuses a field and inserts the text in two separate steps, and the second goes to whatever has focus. If that frame falls between them, a password lands in the key field and the form is refused again. A person can't type within one frame, so the app is not at fault.
+- Fix: in `formError`, wait two animation frames after the message has been seen. (Waiting for a marked field to have focus is not safe: after an answer from the server that focus may never come, see 5.6.) Also print the form's message when waiting for the key times out, so the next failure explains itself.
+- Checks: is itself the check. Run it several times on a busy machine.
+
+### 5.6 After an answer from the server, focus may not move to the field with the mistake
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, together with 5.7. Possible from the code, not seen.
+- Where: `lib/focus.ts:26-37`, called after an `await` at settings:862, 995, 1147 and recovery:313, 462
+- Problem: `focusInvalid` waits one frame "so the error's aria-invalid is on the page first". That holds for a check inside the submit event. After an `await`, React renders in a later task, which can come after that frame. Then no field is marked yet and focus moves nowhere. `docs/accessibility-checklist.md:234` promises "Errors send the cursor to the field", also for a wrong login.
+- Fix: move focus from an effect that runs when the message has rendered.
+- Checks: `recovery-flows.mjs` could test focus after "That password is wrong."; today it doesn't.
+
+### 5.7 Buttons switched off while a form works drop the keyboard's focus
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes. The same as 4.12 in the report form.
+- Seen in a browser: Save account pressed with Enter on the button while the request fails: focus was on the page afterwards.
+- Where: settings:937, 940, 1056, 1079, 1085, 1242, 1248, 1302, 1305; recovery:406, 409, 502, 505, 558, 561
+- Problem: `disabled={busy …}`. When the button itself has focus (reached with Tab, or clicked), pressing it switches it off, and focus falls to the page. (Enter in the password field keeps focus there.) If the answer marks no field (offline, too many tries, security check failed, "Something went wrong"), nothing brings focus back. The project's rule, written for the sighting card in `docs/accessibility-checklist.md:226`: "While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus".
+- Fix: `aria-disabled` plus an early return in the handler, after `event.preventDefault()`, since a submit button that is only `aria-disabled` still submits. The styles exist (`globals.css:1570-1572, 2616-2621`). `!captcha.ready` has to change with it: the security check is reset after each try, which switches the button off again.
+- `scripts/recovery-flows.mjs:251, 485` and `scripts/photo-flows.mjs:358` wait for `button[type="submit"]:not([disabled])` and must change too.
+- Checks: `a11y-audit.mjs` can't see lost focus. Add it to `recovery-flows.mjs`.
+
+### 5.8 A log-in or deletion that ends late closes whatever dialog is open by then
+- Group: C. Stage: 2, with 5.1 and 6.20. Risk: low. Effort: small. Recommend: yes.
+- Seen in a browser: Know Your Rights closed by itself when the slow log-in ended.
+- Where: settings:1003-1004 (`logIn`), 1167-1168 (`DeleteAccount`), map:1961 `onClose: () => setModal(null)`; in the setup, setup:181-194 (`onExit`)
+- Problem: the form's function goes on after the form has gone, and `onClose()` closes any dialog.
+- Steps: press Log in, close Settings while it works, open Know Your Rights. It closes by itself when the log-in ends. In the setup: press Back while the log-in runs and go on; when it ends, the setup jumps to the Location step (6.20, seen in a browser).
+- Fix: in `logIn` and `deleteAccount`, call `onClose()` only if the form is still on screen (a ref that an effect sets and its clean-up clears). The notice "Logged in as …" or "Your account was deleted…" still shows. Blocking Close while busy, as in 5.1, would do it too, but isn't needed here, because nothing is lost.
+- Checks: none. Add: a held-back log-in, close, open another dialog, let it go.
+
+### 5.9 When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing
+- Group: B. Stage: 3. Risk: medium. Effort: medium. Recommend: yes. Related: 4.7 and 2.19.
+- Where: recovery:301-315 (`reset`), 466-470 (`make`), settings:851-864 (`save`), 1156-1161 (`deleteAccount`), `app/actions/recovery.ts:133-142`
+- Problem: each of these changes something on the server and then relies on the answer arriving.
+  - Reset: the password is changed and the key replaced, then the connection drops. `runAction` answers "offline" or "too many tries". Trying again with the same key says "That username and recovery key don't match.", because that key has been used. The new password does work, and nobody says so. The new key is lost.
+  - In the action: if the first `replace_recovery_key` worked but its answer was lost and the second fails, the message says "Reset again with the same key to get one." That key no longer works.
+  - Save: the account is saved but the answer was lost. Pressing Save again gets `current_password_required`, shown as "Your current password is wrong." in a form that has no such field.
+  - Make a new recovery key: the key is replaced, the form says "Something went wrong", and the key the person wrote down no longer works.
+  - Delete account: the account is gone but the form says "Something went wrong". For a saved account, trying again says "That password is wrong." Turning alerts off and signing out come after this point (1162-1166), so neither happens: alerts stay on for a deleted account.
+- Fix: treat "no answer from the server" as its own case. Reset and save: try signing in with the new password (this needs a fresh security check); if it works, go on and make a key. New key: say that the old one may no longer work and offer to make another (needs a text). Delete: ask the server whether the account still exists (`getUser`), and if not, finish as after a success.
+- Checks: none. `mock-supabase.mjs` would need a way to do the work and drop the answer.
+
+### 5.10 A phone signed out by a reset elsewhere quietly gets a new, empty account
+- Group: B (needs a text). Stage: 3. Risk: low. Effort: small to medium. Recommend: yes.
+- Where: map:445-449 (`onAuthStateChange`, `setUser(session?.user ?? null)`), `app/_components/account-starter.tsx:46-73`, `lib/supabase/proxy.ts`
+- Problem: a password reset ends every session. On the other phone the session's next renewal is refused, `user` becomes null, `AccountStarter` finds no session and creates an anonymous account. "Setting up your anonymous account…" shows for a moment; nothing says that the person was logged out, so they post and vote from another account. `docs/database-handoff.md:1096` counts on the opposite: "every session ends instead, so the owner notices".
+- Fix: when a saved account's session ends without the person having asked for it, show a notice with a way to Log in. This works while the page is open. When ICEPik is opened afresh, the server's renewal (`lib/supabase/proxy.ts`) has already removed the cookies, so the browser can't know that there was a saved account; covering that needs a mark kept on the device, and with it a change of the policy.
+- Checks: none.
+
+### 5.11 After "Just view the map", the app keeps saying that the account "is still being set up"
+- Group: B (the sign-up is sent at another moment than today). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: map:371, 1491, 2790-2796; settings:442, 532, 540, 797; profile-menu.tsx:128; sighting-card.tsx:228
+- Problem: "Just view the map" is offered only when setting up the account has failed. It sets `starterHidden`, which removes `AccountStarter`, so nothing is being set up any more. Settings, the profile menu and the sighting card still say "Your account is still being set up.", "Still being set up" or "Setting up…", with Save account and Delete account switched off. Only tapping Report (`setStarterHidden(false)`, map:1491) starts it again, and nothing tells the person that. Reloading the page does too.
+- Fix: show the starter again when Settings' Account section is opened without an account. No new text. Not on every card: the person chose to just look at the map.
+- Checks: none.
+
+### 5.12 "Clear this device" tells a person without an account to log back in with a password
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: settings:1295 `user?.is_anonymous ? t("settings.clearIntroAnonymous") : t("settings.clearIntroSaved")`
+- Problem: with `user` null (first visit offline, or the starter dismissed) it shows "You can log back in with your username and password."
+- Fix: choose by `usernameOf(user)`: the saved text if there is a username, otherwise the anonymous one. For `null` that text is still not exact ("Your account isn't saved, so you won't be able to get back to it or its posts."), but it promises nothing false. A text of its own would touch `messages/`.
+- Checks: none.
+
+### 5.13 If a new profile picture can't be stored, only screen readers hear it
+- Group: B (visible text). Stage: 3. Risk: low. Effort: small. Recommend: no: only a full storage gets here (blocked storage stops at the terms), and the button simply seems to do nothing. Same case as 6.8.
+- Where: profile-menu.tsx:138-159 (`setStatus("error.avatarChangeBlocked")` into a `visually-hidden` line)
+- Problem: the message is only in the line for screen readers; someone looking at the screen sees no change and no reason.
+- Fix, if wanted: show the line when it is the error.
+- Checks: none.
+
+### 5.14 Without a connection, the account forms say "Something went wrong"
+- Group: B. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/accounts.ts:116-118` (`default: return "generic"`), `lib/errors.ts:49-52` (`databaseErrorCode`); seen at settings:863, 996, 1148, 1160, recovery:463, 470, 541-543, account-starter.tsx:69
+- Problem: a request that failed on the way has no error code, so it becomes "Something went wrong. Please try again." Forgot password, one screen further, says "You're offline. Check your connection and try again." (`lib/run-action.ts`).
+- Fix: in the browser, answer `offline` when `navigator.onLine` is false and the error has no code. `authErrorCode` is called only in the browser and can do it itself. `databaseErrorCode` can't: the server actions use it as well (`app/actions/photos.ts:138`, `app/actions/sightings.ts:182`), so do it where the forms call it (settings:1160, recovery:470 and 541). The text exists.
+- Checks: none.
+
+### 5.15 The security check pushes the buttons down when it arrives, and is too wide for small phones
+- Group: B (visible layout; needs the owner's OK). Stage: 3. Risk: low. Effort: small. Recommend: yes, after a look at the real check on a phone.
+- Where: captcha.tsx:94-104 (`render` without `size`), globals.css:2548 (`.captcha:empty { display: none }`), 3773-3778 (the starter's box)
+- Problem: the check is 300 px wide and about 65 px high. Its place is empty until Cloudflare's script answers, then the buttons under it move, possibly under a finger. `scripts/recovery-flows.mjs:250` allows for this: a click can land "while the check's widget still moves the form". Worked out from the CSS, the account card has 300 px inside at a 360 px screen and 264 px at 320 px, and the box of the first account has 264 px at 320 px too. So below 360 px the check sticks out (WCAG 1.4.10 asks for 320 px). Every check runs with the CAPTCHA off, so none sees it. Not seen on a real widget.
+- Fix: keep the height free while it loads, and pass `size: "compact"` when the box is under 300 px.
+- Checks: none with the CAPTCHA on.
+
+### 5.16 If the security check's script hangs, forms stay off and the first account never gets a way out
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: captcha.tsx:44-61 (`loadTurnstile`), account-starter.tsx:87-110
+- Problem: only `onload` and `onerror` end the wait. While a request neither arrives nor fails, the submit button is off with no message, until the browser itself gives up, which can take minutes. The promise is kept in `loading`, so going back and opening the form again waits for the same request. On a first visit it is worse: the box says "Setting up your anonymous account…" with no button at all, because "Just view the map" and "Try again" come only with a message.
+- Fix: a time limit that calls `fail`. Both messages exist (`error.captchaLoadFailed`, `error.captchaLoadFailedStarter`).
+- Checks: none.
+
+### 5.17 The profile menu jumps to the corner when the phone is turned
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Seen in a browser: at 390x844 the menu is at 12, 68. Turned to 844x390 it is at 8, 8, and its button is hidden.
+- Where: profile-menu.tsx:22-43 (`placeBeside`), 69-73 (`resize`)
+- Problem: the menu hangs on the button that opened it. Upright that is `.panel-settings`, on its side `.rail-settings`; the other one is `display: none`. After turning, the button's box is all zeros and the menu goes to the top left corner. When it closes, focus can't return to a hidden button.
+- Fix: close the menu when its button has no box any more, and give focus to whichever of the two buttons is on screen.
+- Checks: none.
+
+### 5.24 Deleting the account leaves its emoji and a mark of the account on the phone
+- Group: B (it changes what the device keeps, and when). Stage: 3. Risk: low. Effort: small. Recommend: optional.
+- Where: settings:1162-1168 (`DeleteAccount`), `lib/avatar.ts:73-77` (the mark), 120-134 (saving and removing), `lib/device-storage.ts:254-256`
+- Problem: `icepik.avatar-emoji` holds the emoji and `for`, 8 bytes of the hash of the account's id. Deleting the account turns alerts off and signs out, but leaves this until "Clear this device". The mark can't be turned back into the id, and the policy promises to remove the emoji only for "Clear this device", so no promise is broken.
+- Fix: `saveAvatarEmoji(null)` when the account has been deleted. On /demo that touches only the demo's own key.
+- Checks: none.
+
+### 5.25 On iPhones, Safari may forget an unsaved account after 7 days
+- Group: B. Stage: 3. Risk: high for the obvious fix. Effort: medium. Recommend: test first on a real iPhone; don't change anything before that. Asked by area 1.
+- Where: `lib/supabase/client.ts:14` (`createBrowserClient`), account-starter.tsx:66, `lib/supabase/proxy.ts`
+- Problem: the browser writes the session with `document.cookie`, at sign-up and at each renewal in the page. Safari keeps cookies written by a page's script for at most 7 days, whatever date they carry (general knowledge of Safari, not tested here). The server sends the cookie itself only when it had to renew the session, that is, when a page loads more than about an hour after the last renewal; the next renewal inside the page writes it by script again. So a person who comes back after more than a week can get a new account without a word, and can no longer delete their posts. Safari also clears localStorage after 7 days of use without a visit, so the terms come back too.
+- Fix, if the test confirms it: the obvious one, sending the cookie again from the proxy at each page load, can overwrite a newer token written by another tab, and a reused token can end the session. It needs a design of its own. The fix for 1.10 must not drop the server's renewal.
+- Checks: none possible in Chromium.
+
+### 5.26 Two open tabs can each create an account
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: optional: the only harm is an empty account left in the database. Asked by area 1. Possible from the code, not run.
+- Where: account-starter.tsx:46-73
+- Problem: after agreeing (or deleting the account) with two tabs open, both ask for the session, find none and call `signInAnonymously`. The last cookie wins.
+- Fix: `navigator.locks` around "is there a session? if not, sign up".
+- Checks: none.
+
+### 5.27 A sign-up that answers late can replace the account someone just logged in to
+- Group: C. Stage: 3, with 5.26. Risk: low. Effort: small. Recommend: optional: rare, but confusing when it happens. Possible from the code, not run.
+- Where: account-starter.tsx:60-73, settings:536 (Log in is on while there is no account), 985-1004 (`logIn`), recovery:319-323
+- Problem: `signInAnonymously` stores its session when the answer comes, without looking at what is stored by then. Closing `AccountStarter` doesn't stop it.
+- Steps: a first visit on a poor connection. The sign-up has been sent but not answered. Log in from the setup or from Settings. If the log-in is answered first and the sign-up after it, the sign-up's session overwrites the log-in's. The notice says "Logged in as …", but the person is in a new, empty account and posts from it. The same after a reset with a recovery key.
+- Fix: let the log-in and the reset wait for a running sign-up, with the same lock as 5.26.
+- Checks: none. A check would hold back the answer to the sign-up.
+
+### 5.28 When asking about the recovery key fails, Settings speaks as if there were one
+- Group: B (visible text). Stage: 3. Risk: low. Effort: small. Recommend: optional.
+- Where: settings:157, 166-175 (`setHasKey(error || … ? null : data)`), 564, 572; 1000-1002 (`logIn`)
+- Problem: `hasKey` null means "not known", but the text is chosen with `hasKey === false ? recoveryNone : recoveryHave`. So a saved account without a key reads "Your recovery key lets you set a new password if you forget yours." whenever the question fails (offline, say), and for a moment each time Settings opens. The comment at 165 says that such an account "is told so in Settings". Log in has the same gap: if the question fails there, the offer to make a key doesn't come.
+- Fix: while it isn't known, show neither sentence, only the heading and the button. Ask again when the connection is back.
+- Checks: none.
+
+## Speed and refactoring (area 5)
+
+### 5.18 Settings works out the profile picture a second time and shows the grey one first
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: settings:435 (`useProfileAvatar(user)` in `ProfileCard`), map:719 (the same)
+- Problem: the pattern comes from an async SHA-256 of the account id and starts as `{ kind: "generic" }`. The map screen already has it. `ProfileCard` starts again each time it is mounted, so for a moment it shows the silhouette. On phones that is each time one goes back to the list of sections.
+- Fix: pass the avatar from map-app through Settings' props.
+- Gain: the flash goes away; the time saved is negligible.
+- Checks: `capture-layout.mjs --compare`.
+
+### 5.19 The security check, signing in and the form's frame are written out several times
+- Group: A. Stage: 3. Risk: low. Effort: small to medium. Recommend: yes, before 5.20.
+- Where:
+  - The check's token, reset and "broken" state: `useCaptcha` (recovery:51-75) exists, but `LogIn` (settings:962-966, 991, 1061-1072) and `DeleteAccount` (settings:1106-1110, 1143, 1218-1229) do it by hand. `account-starter.tsx` and `alerts-settings.tsx:423-434` have their own messages and can stay.
+  - settings:1134-1153 repeats `signInWithPasswordAgain` (recovery:101-114).
+  - settings:1003 `username.trim().toLowerCase()` is `normalizeUsername`.
+  - recovery:349 `maxLength={20}` is `USERNAME_MAX_LENGTH`.
+  - The logo with the `account-card` inside, in six places: settings:878-883, 1008-1013; recovery:173-175, 330-332, 476-478, 547-549. Four of them are a `form`, two are a `div` (the key on screen, 173, and the question after a log-in, 547).
+- Fix: use what exists; one small component for the logo and the card, with the `form` or `div` left where it is. In `DeleteAccount` keep `loginId !== null` in the button's condition: an anonymous account gets no security check there, so `useCaptcha`'s `ready` would stay false and the button off.
+- Checks: `recovery-flows.mjs`, `capture-layout.mjs --compare`.
+
+### 5.20 settings-dialog.tsx (1,321 lines): move the forms out
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `SaveAccount` 815-947, `LogIn` 949-1093, `DeleteAccount` 1095-1255, `ClearDevice` 1257-1321
+- Problem: four forms that share nothing with the sections but the file. They import `Msg`, `errorMsg`, `useCaptcha`, `useCaptchaMessage` and `signInWithPasswordAgain` from `account-recovery.tsx`, a file of screens.
+- Fix: one file for Save account and Log in, one for Delete account and Clear this device, and the shared pieces in a file of their own. No behavior changes.
+- Checks: `recovery-flows.mjs`, `alerts-flows.mjs`, `setup-flows.mjs`.
+
+### 5.21 settings-dialog.tsx: give each section its own component
+- Group: A. Stage: 3, after 5.20 and 6.12. Risk: low. Effort: medium. Recommend: yes.
+- Where: `TabPane` 457-813: account 516-578, places 580-690, alerts 692-694, general 696-773, privacy 775-810
+- Problem: one function of 357 lines holds five sections and everybody's state. Only the places section uses `placeStatus` and the nearby counts. Every child gets `{...props}` with 17 fields, most of them unused there. The indentation is off at 277-289 and 581-689.
+- Fix: `AccountSection`, `PlacesSection` (or 6.12's shared list), `GeneralSection`, `PrivacySection`, each with only the props it uses. Keep `placeStatus` in the parent: on tablets and desktop the line "Home removed from this device." survives a change of tab today, and it would vanish if the places section held it.
+- Checks: `capture-layout.mjs --compare`, `setup-flows.mjs`.
+
+### 5.22 The switch row exists six times
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: settings:712-734, 737-759; alerts-settings.tsx:222, 253, 485, 543 (each with `{...{ switch: "" }}`)
+- Problem: the same label, text, checkbox and the trick for the `switch` attribute.
+- Fix: one `SwitchRow` component. They are not quite alike: the two in Settings have the class `info-card`; the one at 222 can be `disabled` and has an optional hint; the one at 543 has a ref and its own `onChange`.
+- Checks: `capture-layout.mjs --compare`, `a11y-audit.mjs`, `alerts-flows.mjs`.
+
+### 5.23 Comments that no longer match, and exports nobody uses
+- Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where:
+  - `app/actions/recovery.ts:8` "This is the only action that uses a secret key": push and photos do too, as `lib/supabase/admin.ts:9-13` says.
+  - `lib/supabase/admin.ts:31` "for its demo-only reset": `app/actions/photos.ts` uses the demo client as well.
+  - `app/actions/recovery.ts:101-102` "The demo project holds few accounts": every first visit to /demo makes one, and the nightly reset clears only sightings. (Supabase may remove anonymous accounts after 30 days by itself; `docs/database-handoff.md:1094` says that isn't certain.) The list is read up to 50 pages of 1,000; after that a saved account is "no match". Far off, so correct the comment only.
+  - `lib/turnstile.ts:27` `turnstileCheckIsOn`: used nowhere, nor named in PLAN.md or docs/. Delete it.
+  - Exported but used only in their own file: `lib/avatar.ts` `PATTERN_TONES` 23, `AVATAR_EMOJI` 27, `patternFrom` 49; recovery:118 `KeyReason`.
+- Checks: `tsc`, `eslint`.
+
+## Checked, no problem (area 5)
+
+- Reset by recovery key: a wrong key and an unknown username take the same path, call the same function and get the same code. Checks that run first reveal nothing. The answer about a weak password comes only after the key has matched.
+- No limit on tries in the action, and the CAPTCHA not being checked by it, are written down as choices (`docs/database-handoff.md`: Vercel's firewall rule, 128-bit keys).
+- The demo's reset can't reach the real project, nor the reverse: only a literal `true` picks the demo, with its own address, key and a guard on the host.
+- Secret keys are only read in files marked `server-only`. Nothing in the area logs.
+- Signing out after deleting the account removes the session even when the server answers with an error.
+- `captcha.tsx` cleans up its widget, and tries the script again after a failed load (not after a hanging one, 5.16).
+- Two tabs with different accounts follow each other.
+- `hold-button.tsx`: timers and listeners are cleaned up. Escape in the profile menu doesn't also close a card.
+- `clearDeviceStorage` covers every `icepik.*` key a person can get (not `icepik.dev.i18n-override`, which only development uses).
+- Turnstile's language follows the browser. Passing ICEPik's choice would put it in a third party's address, which AGENTS.md forbids.
+- `settings-tabs.tsx`, `profile-avatar.tsx`, `lib/supabase/server.ts`: nothing found.
+
+## For other areas (area 5)
+
+- Area 2: 5.1 and 5.8 need changes in map-app.tsx:756-784 and 1961. "Sightings within a mile" is worked out twice: settings-dialog.tsx:496-502 and map-app.tsx:1478-1480 (see 6.13).
+- Area 4: `disabled` while busy in report-form.tsx:610, 613 (their 4.12, the same as 5.7). 4.7 and 5.9 have the same cause: `runAction` can't tell a lost answer from a request that never arrived.
+- Area 6: 6.2 and 6.20 lose the same recovery key as 5.1; do the three together. 6.1 changes the effects at settings:146-152 and 217-231.
+- Area 7: `disabled` while busy in alerts-settings.tsx:463; its own copy of the CAPTCHA state (67-69, 137-155, 423-434); four of the six switch rows (5.22).
+- Area 1: 5.2 and 5.3 change lib/supabase/client.ts:9-19, 25-35.
+- Area 9 (scripts, docs): docs/database-handoff.md:659 says "The server actions return only a message", and its samples at 209, 490, 505 and 604 use `result.message`; the actions return codes now. ICEPik itself never cleans up the demo project's anonymous accounts (Supabase may, after 30 days: docs/database-handoff.md:1094).
+
+## Read (area 5)
+In full, by both readers, all 14 files of the area: app/_components/settings-dialog.tsx 1321, settings-tabs.tsx 35, account-recovery.tsx 568, account-starter.tsx 125, captcha.tsx 132, profile-avatar.tsx 48, profile-menu.tsx 180, hold-button.tsx 152; lib/accounts.ts 129, lib/avatar.ts 136, lib/turnstile.ts 53, lib/supabase/admin.ts 42, lib/supabase/server.ts 38; app/actions/recovery.ts 143. Together 3,102 lines. Nothing in the area was left unread.
+
+Also in full: HANDOFF.md, lib/run-action.ts, lib/focus.ts, lib/errors.ts, lib/supabase/config.ts, client.ts, proxy.ts, proxy.ts, lib/use-back-layers.ts, lib/use-my-activity.ts, app/_components/icepik-app.tsx; by the first reader also scripts/recovery-flows.mjs. In parts: map-app.tsx, setup-screen.tsx, alerts-settings.tsx, lib/alerts/client.ts, lib/device-storage.ts, globals.css, messages/en.json (by key), database/icepik_schema.sql, database/icepik_demo_changes.sql, docs/database-handoff.md, docs/accessibility-checklist.md, scripts/mock-supabase.mjs, recovery-flows.mjs, setup-flows.mjs, alerts-flows.mjs, and the installed code of @supabase/auth-js, @supabase/ssr, Next.js and Playwright.
+
+Not opened: .env files, and the files the brief says never to open whole.
+
 # Area 6: The setup and small parts
 
 ## Bugs (area 6)
@@ -1356,7 +1633,7 @@ Not opened: .env files and the files the brief says never to open whole. Nothing
 - Checks: none. `setup-flows.mjs` part "places" is the best place for a new one.
 
 ### 6.2 With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error
-- Group: C. Stage: 2, with 6.20 and 5.1 (area 5's finding that Close and Escape work while a key is being made; area 5 isn't in this file yet). It changes no style and no text, and `map-app.tsx` is split in that stage. Risk: low. Effort: small. Recommend: yes.
+- Group: C. Stage: 2, with 6.20 and 5.1. It changes no style and no text, and `map-app.tsx` is split in that stage. Risk: low. Effort: small. Recommend: yes.
 - Where: map:326-328 (`setupShowing = setupOpen ?? setupDone === false`); `lib/device-storage.ts:219-222` (`useSetupDone`), 62-69 (listens to `storage`)
 - Problem: a setup that opened by itself has `setupOpen === null`, so storage decides at every moment, and another tab's `icepik.setup = "done"` reaches this tab at once.
 - Steps: open ICEPik in two tabs on a new device and agree; the setup shows in both. In tab B go to Account and Create an account, until the recovery key shows. In tab A tap Close. In tab B the setup is gone in the middle of the step, and with it the key, which "shows only once" (map:749-750). The question that Close, Escape and Back ask first (map:780-783) is never asked. The same happens while the account is still being saved: the key is made, but nobody sees it.
