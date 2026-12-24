@@ -46,6 +46,10 @@ type Props = {
   // Only this component changes the list, so it always hands over all of it.
   onChange: (photos: PreparedPhoto[]) => void;
   busy: boolean;
+  // "Move pin": the form is kept, but out of sight. A photo that gets ready
+  // then waits, and opens when the form is back. Opened out of sight it would
+  // block the map, and be closed without having been seen.
+  hidden: boolean;
   // Whether a photo is being made ready (chosen, or covered) or is open
   // large, where covers may be drawn on it: the report waits for it before
   // it's posted.
@@ -65,7 +69,7 @@ type Viewer = { original: Blob; queue: Blob[]; shown: string; start: Cover[]; se
 
 const sameCovers = (a: Cover[], b: Cover[]) => JSON.stringify(a) === JSON.stringify(b);
 
-export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen, onAttention }: Props) {
+export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking, onOpen, onAttention }: Props) {
   const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -117,8 +121,9 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen,
     (tile ?? addButton.current)?.focus();
   }, [photos, viewer]);
 
-  // The photo on screen large, if any. Not when photos can no longer be added
-  // (the account changed meanwhile): nothing is shown then.
+  // The photo open large, if any (it waits while the form is out of sight).
+  // Not when photos can no longer be added (the account changed meanwhile):
+  // nothing is shown then.
   const openIndex = viewer && access.kind === "allowed" ? photos.findIndex((other) => other.original === viewer.original) : -1;
   const open = openIndex >= 0 ? photos[openIndex] : null;
   const isOpen = open !== null;
@@ -130,10 +135,11 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen,
     onWorking?.(working || isOpen);
   }, [working, isOpen, onWorking]);
   useEffect(() => () => onWorking?.(false), [onWorking]);
+  const onScreen = isOpen && !hidden;
   useEffect(() => {
-    onOpen?.(isOpen);
+    onOpen?.(onScreen);
     return () => onOpen?.(false);
-  }, [isOpen, onOpen]);
+  }, [onScreen, onOpen]);
 
   if (access.kind === "unknown") return null;
 
@@ -391,7 +397,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onOpen,
           {t(errorKey(message))}
         </p>
       ) : null}
-      {viewer && open ? (
+      {viewer && open && !hidden ? (
         <PhotoCover
           key={viewer.seq}
           photo={open}

@@ -2669,6 +2669,7 @@ export function MapApp() {
               onTyped={setReportTyped}
               onBusy={setReportBusy}
               onPosted={posted}
+              hidden={picking === "report"}
               photoAccess={photoAccessFor(user, photoServer, now)}
               onShowSighting={(id) => {
                 endReport();

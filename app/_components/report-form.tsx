@@ -61,6 +61,8 @@ type Props = {
   // Whether the report is being posted: the form stays open until it's done.
   onBusy?: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
+  // "Move pin": the form is kept, but out of sight.
+  hidden: boolean;
   // Whether this account can add photos (photo-picker.tsx).
   photoAccess: PhotoAccess;
 };
@@ -97,6 +99,7 @@ export function ReportForm({
   onPosted,
   onBusy,
   onShowSighting,
+  hidden,
   photoAccess,
 }: Props) {
   const { t, tr } = useT();
@@ -616,6 +619,7 @@ export function ReportForm({
         photos={photos}
         onChange={setPhotos}
         busy={busy || waiting}
+        hidden={hidden}
         onWorking={setPhotoWork}
         onOpen={onPhotoOpen}
         onAttention={stopWaiting}

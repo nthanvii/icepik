@@ -24,6 +24,8 @@
 //   - on a busy phone, the end of a drag just before Done is kept;
 //   - covers being drawn stay when another tab changes the account; an
 //     account that can't add photos sends none;
+//   - a photo that gets ready while the pin is being moved opens large once
+//     the form is back, not out of sight;
 //   - a double press on Done, which lies over Post, posts nothing;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
@@ -788,6 +790,28 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         left === (button === "Previous" ? 2 : 1) && (await coveredTile(0)), `photos ${left}`);
       await emptyForm();
     }
+
+    // "Move pin" hides the form while a photo is being prepared: the photo
+    // waits, and opens once the form is back.
+    await hold(page);
+    await page.setInputFiles(input, [blue]);
+    await held(page, 1);
+    await page.locator(".modal .spot-row .text-button").click();
+    await page.waitForSelector(".pick-banner");
+    await release(page);
+    await page.waitForTimeout(500);
+    const hiddenPhoto = await page.locator("dialog.photo-viewer[open]").count();
+    await page.locator(".pick-banner button").first().click({ timeout: 3000 }).catch(() => {});
+    const returned = await page.waitForSelector(".modal .report-form", { timeout: 3000 }).then(() => true, () => false);
+    check(label("A photo that gets ready while the pin is being moved doesn't open out of sight; the map still works"), hiddenPhoto === 0 && returned, `open ${hiddenPhoto}, back ${returned}`);
+    if (!returned) {
+      await page.keyboard.press("Escape");
+      await page.locator(".pick-banner button").first().click();
+      await page.waitForSelector(".modal .report-form");
+    }
+    check(label("...and it opens large when the form is back"), await shows(page, "Photo 1 of 1"));
+    if (await viewer(page).count()) await closeViewer(page);
+    await emptyForm();
 
     // The report is sent in the moment between Done and the photo's end. A
     // press then is ignored (below), so the form is sent as its own code does.
