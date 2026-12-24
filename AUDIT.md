@@ -266,7 +266,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved |  |
 | 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved |  |
 | 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved |  |
-| 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved |  |
+| 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved | done in stage 1 |
 | 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved |  |
 | 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved |  |
 | 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved |  |
@@ -1201,6 +1201,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: write the address `https://{s}.basemaps.cartocdn.com/{variant}/{z}/{x}/{y}{r}.png?key={apikey}` with its options (`subdomains: "abcd"`, `maxZoom: 20`; variants `light_all`, `dark_nolabels`, `dark_only_labels`) and the credit text in `sightings-map.tsx`, and use `L.tileLayer`. The credit is `&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>`. Copy both exactly, so CARTO gets the same requests and the credit reads the same. Remove the dependencies `leaflet-providers` and `@types/leaflet-providers` (`package.json`, `package-lock.json`). Move `loadVectorMap` and `readableLabels` into a file of their own that is imported when MapLibre starts. Update the comment at the top of `leaflet.ts` and `docs/database-handoff.md:715`, which name the package.
 - Gain: about 7 KB less before the first pin (about 35 ms on the test connection) and 26 KB less code to run. Small but certain, and one dependency less.
 - Checks: `setup-flows.mjs:452-454` (light and dark images of the fallback map), `capture-layout.mjs --compare` (credit line).
+- Done in stage 1: the address, its options and the credit are written out in `sightings-map.tsx`, both packages are gone, and MapLibre, its bridge, its stylesheet and `readableLabels` are in `app/_components/vector-map.ts`, imported when MapLibre starts. Compared old and new in a browser, in light and dark, with and without WebGL2, tiles stubbed: the same set of requests (24 to 49 addresses each, the key included), the same layers and the same credit line.
 
 ### 3.7 For the approved background loading: `import()` alone misses MapLibre's worker
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes, as part of 1.2, the background loading the owner already approved.

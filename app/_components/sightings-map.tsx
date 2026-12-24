@@ -30,6 +30,13 @@ const CARTO_KEY = (process.env.NEXT_PUBLIC_CARTO_KEY ?? "").trim();
 // CARTO serves map images up to zoom 18 and refuses deeper ones, which
 // would leave the map blank. They're the fallback for browsers without WebGL.
 const RASTER_MAX_ZOOM = 18;
+// Where those images come from. {variant} is the style: light_all is
+// Positron, dark_nolabels and dark_only_labels are Dark Matter without and
+// with only its names.
+const RASTER_TILES = "https://{s}.basemaps.cartocdn.com/{variant}/{z}/{x}/{y}{r}.png?key={apikey}";
+// The credit both maps show, as OpenStreetMap and CARTO ask for it.
+const MAP_CREDIT =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 // The map opens on the contiguous United States, zoomed out to fit it (once
 // the person shares their location, it flies to their city), and can zoom out
 // as far as MIN_ZOOM.
@@ -315,7 +322,7 @@ export function SightingsMap({
     let stopFollowingTheme = () => {};
     let stopWatchingSize = () => {};
 
-    import("./leaflet").then(({ L, hasWebGL2, loadVectorMap, readableLabels }) => {
+    import("./leaflet").then(({ L, hasWebGL2 }) => {
       if (cancelled || !node.current) return;
 
       // MapLibre needs WebGL2. Without it, the map shows CARTO's map images.
@@ -340,7 +347,16 @@ export function SightingsMap({
       // asking for ones CARTO refuses.
       const showRasterMap = () => {
         instance.setMaxZoom(RASTER_MAX_ZOOM);
-        const tileOptions = { apikey: CARTO_KEY, maxNativeZoom: RASTER_MAX_ZOOM };
+        const tiles = (variant: string, options?: Leaflet.TileLayerOptions) =>
+          L.tileLayer(RASTER_TILES, {
+            variant,
+            apikey: CARTO_KEY,
+            subdomains: "abcd",
+            maxZoom: 20,
+            maxNativeZoom: RASTER_MAX_ZOOM,
+            attribution: MAP_CREDIT,
+            ...options,
+          } as Leaflet.TileLayerOptions);
         // Dark Matter draws street and place names dim grey on near-black, too
         // faint to read. So in dark the names come from their own tiles, in a
         // pane above the map (below every pin), where CSS lightens them.
@@ -350,14 +366,10 @@ export function SightingsMap({
         const styleLayers = (dark: boolean) =>
           dark
             ? [
-                L.tileLayer.provider("CartoDB.DarkMatterNoLabels", tileOptions),
-                L.tileLayer.provider("CartoDB.DarkMatterOnlyLabels", {
-                  ...tileOptions,
-                  pane: "labels",
-                  className: "map-labels",
-                }),
+                tiles("dark_nolabels"),
+                tiles("dark_only_labels", { pane: "labels", className: "map-labels" }),
               ]
-            : [L.tileLayer.provider("CartoDB.Positron", tileOptions)];
+            : [tiles("light_all")];
 
         // Switching live keeps the style on screen under the new one until
         // the new one has loaded, so the map doesn't flash empty. A switch
@@ -409,7 +421,7 @@ export function SightingsMap({
           showRasterMap();
         };
         try {
-          const { MaplibreGL } = await loadVectorMap();
+          const { MaplibreGL, readableLabels } = await import("./vector-map");
           if (cancelled) return;
           const style = () => VECTOR_STYLES[currentTheme()];
           const created = new MaplibreGL({
@@ -417,9 +429,7 @@ export function SightingsMap({
             // Dark Matter draws names too faint to read: make them readable.
             transformStyle: readableLabels,
             interactive: false,
-            attributionControl: {
-              customAttribution: L.tileLayer.provider("CartoDB.Positron").getAttribution?.() ?? "",
-            },
+            attributionControl: { customAttribution: MAP_CREDIT },
           });
           try {
             created.addTo(instance);
