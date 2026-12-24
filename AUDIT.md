@@ -127,6 +127,12 @@ So, for every problem, in every stage:
 | 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
 | 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
 | 2.48 | A new version of the site goes live in the few seconds between a page's arrival and the download of its dialogs. Or one of those downloads fails, and a new version goes live while that page stays open | "Submit a report", Settings or Know Your Rights says "Something went wrong" at every press, until the page is loaded again. The map goes on | leave | leave |
+| 1.29 | Given to the owner directly, together with 1.27 | The details follow once 1.27 is live | fix: a few lines | open |
+| 1.30 | The sign-in service is down (or, since 1.27, refuses for a while), and someone whose session has just run out votes or posts | The answer takes about 50 seconds. During an outage it was the same before | leave | open |
+| 1.31 | The connection stalls, without failing, right after "I agree" and before the map's code is here | The screen stays empty for as long as that lasts. Before 1.1 the same emptiness came before the terms | leave | open |
+| 1.32 | The connection drops between the terms and the map's code, and "Try again" is pressed while still offline | The browser's own error page shows instead of ICEPik's message. Loading the page again later works | fix: a few lines | open |
+| 1.33 | A translation tool or a browser extension changes the terms' text before the page's code runs: a slow connection | The page is built again: one dark frame in light mode, and the browser's toolbar loses ICEPik's colour for that visit. The terms and the map work | fix the colour: one line | open |
+| 2.51 | A first visit on a very slow connection (about 400 kbps), and the person starts something in the seconds between the map and the setup | The setup opens over it. What is typed into the search in that moment is lost | leave: the setup can be skipped, and the search keeps what was typed before | open |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -217,6 +223,11 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
+| 1.29 | Accounts: renewing a session, the other answers | C | 1 | low | small | yes | really rare: open |  |
+| 1.30 | While the sign-in service is down, a vote or a post takes about 50 seconds | C | 1 | low | small | no | rare: open |  |
+| 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: open |  |
+| 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | really rare: open |  |
+| 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | rare: open |  |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -242,6 +253,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave |  |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
+| 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: open |  |
+| 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -726,6 +739,39 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Checks: none in the repository. A development build takes another path, so the check could only fail on a normal build with a second language. Tried in a scratch copy with one: English stayed before, the language shows now.
 - Done in stage 1: as described.
 
+### 1.29 Accounts: renewing a session, the other answers
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. It was there before this work.
+- How often: really rare.
+- Problem and fix: given to the owner directly, because this file is public. Tried against the stand-in database.
+
+### 1.30 While the sign-in service is down, a vote or a post takes about 50 seconds
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. It was there before this work.
+- How often: only during an outage of the sign-in service, for someone whose session has just run out.
+- Where: `lib/supabase/proxy.ts`, `lib/supabase/server.ts`.
+- Problem: the page's request and then the action itself each try to renew the session for about 25 seconds, 16 tries together. Measured with a vote: 51 seconds, on 0b2af95 and today. Then it goes through. The web host may stop it earlier: not known.
+- Fix, if wanted: one short limit for both, as pages have since 1.10, and the action answers with an error. The session must stay.
+
+### 1.31 The screen is empty after "I agree" while the map's code stalls
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 1.1.
+- How often: rare. On an ordinary phone connection the code is there before anyone has read to the end of the terms. It needs a connection that stalls without failing.
+- Where: `app/_components/icepik-app.tsx`.
+- Problem: a download that fails shows a message with "Try again"; one that stalls shows nothing. Before 1.1 the same emptiness came before the terms.
+- Fix, if wanted: after some seconds, show the message that a failed download shows.
+
+### 1.32 "Try again" without a connection ends on the browser's error page
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. A side effect of 1.1.
+- How often: really rare: the connection has to drop between the terms and the map's code, a few seconds.
+- Where: `app/_components/icepik-app.tsx` (`MapFailed`).
+- Problem: the button loads the page again, which can't work offline.
+- Fix, if wanted: ask for the code first, and load the page again only if that fails with a connection.
+
+### 1.33 A translation tool that changes the terms before the page's code runs
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, the colour. Found by the review of stage 1, 24 December 2026. A side effect of 1.1.
+- How often: not known. It was only made to happen, not seen with a real browser's translation. It needs a slow connection.
+- Where: `lib/theme.ts` (`showTheme`), `app/_components/icepik-app.tsx`.
+- Problem: the server's page now has the terms in it. If their text isn't what React expects, React builds the whole page again. In light mode one dark frame shows, and the tag with the toolbar's colour is gone for that visit.
+- Fix, if wanted: add the tag again when it is missing.
+
 ## Looked at and left alone (area 1)
 
 - lib/device-storage.ts: every value read from localStorage is checked before use (types, known choices, JSON in try/catch); damaged values become the defaults. `clearDeviceStorage` covers every key defined in the file, for the map and the demo, and no other file of the app writes to localStorage or sessionStorage.
@@ -992,6 +1038,21 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: one wait for all of them, for the account in 2.49 too. It ends with any click, any typing, Escape, Enter or Space. Until the dialog opens, focus stays on the button of the profile menu.
 - Checks: `setup-flows.mjs` (`loading`), five new ones with the code held back. Four of them fail on the build before the fix.
 - Done in stage 1: as described.
+
+### 2.51 On a very slow first visit the setup opens over what the person started
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 2.27.
+- How often: rare. At 1.6 Mbps the setup is there at once for anyone who takes 5 seconds for the terms. At 400 kbps the map can be used for some seconds before the setup comes.
+- Where: `app/_components/map-app.tsx` (`setupShowing`).
+- Problem: the setup covers an open card or closes the profile menu, and letters typed in that moment are lost.
+- Fix, if wanted: don't open it over something the person started. It would then come at the next visit.
+
+### 2.52 The tab's title says "ICEPik" while the setup is open
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. It was there before this work.
+- How often: at every visit on 0b2af95 where the setup opens by itself, about one in six today.
+- Where: `app/_components/map-app.tsx` (the title's effect), the page's own title.
+- Problem: the title says "Set up · ICEPik" at first. When the first answer from a server action arrives, Next.js puts the page's own title back.
+- Fix: set it again when that happens.
+- Checks: `setup-flows.mjs`: the title a few seconds after the setup opened.
 
 ## Speed (area 2)
 
