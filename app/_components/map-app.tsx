@@ -22,6 +22,7 @@ import {
   useSetupDone,
   type PlaceName,
 } from "@/lib/device-storage";
+import { usePressUnderPhoto } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -637,6 +638,8 @@ export function MapApp() {
     setReportFormOpen(false);
     setReportSearch(null);
   }, []);
+
+  const { onPhotoOpen, isStrayPress } = usePressUnderPhoto();
 
   // Cancel, in any of its forms (the form's Cancel and close buttons, the
   // banner's Cancel, Escape): nothing is sent, and the map, the search and the
@@ -2649,7 +2652,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="report-title">{t("report.modalTitle")}</h2>
-              <button type="button" className="icon-button" onClick={cancelReport} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
+              <button type="button" className="icon-button" onClick={(event) => { if (!isStrayPress(event)) cancelReport(); }} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2675,6 +2678,8 @@ export function MapApp() {
               onPosted={posted}
               hidden={picking === "report"}
               photoAccess={photoAccessFor(user, photoServer, now)}
+              onPhotoOpen={onPhotoOpen}
+              isStrayPress={isStrayPress}
               onShowSighting={(id) => {
                 endReport();
                 showSighting(id);

@@ -927,7 +927,8 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const set = await testPhotos();
 
     // A double press on the other buttons that close a photo: the next photo
-    // stays open until it's seen.
+    // stays open until it's seen, and the report stays when the second press
+    // lands on the form's Cancel or Close.
     await Promise.all(["1280x800", "390x844"].map(async (size) => {
       const page = await newPage(path, { size });
       await login(page, account);
@@ -968,6 +969,11 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
           await page.waitForTimeout(300);
         }
       }
+      for (const [what, css, left] of [["Remove this photo", ".cover-actions .cover-quiet", 0], ["Close", ".photo-viewer-head .icon-button", 1]]) {
+        await fresh([two[0]]);
+        await twice(css);
+        check(label(`A double press on ${what} of the last photo keeps the report (${size})`), (await formOpen()) && (await viewer(page).count()) === 0 && (await previews(page)) === left, `form ${await formOpen()}`);
+      }
       if (size === "1280x800") {
         await fresh(two);
         await viewerButton(page, "Next photo").focus();
@@ -977,6 +983,14 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.waitForTimeout(700);
         check(label("Enter pressed twice on Next photo leaves the next photo open"), (await viewer(page).count()) === 1);
         if (await viewer(page).count()) await closeViewer(page);
+      }
+      // A moment later both work.
+      for (const button of [".modal-head .icon-button", ".form-actions .secondary-button"]) {
+        await fresh([two[0]]);
+        await closeViewer(page);
+        await page.waitForTimeout(550);
+        await page.locator(`.modal ${button}`).click();
+        check(label(`${button.startsWith(".modal") ? "Close" : "Cancel"} works half a second after a photo closed (${size})`), await page.waitForSelector(".modal .report-form", { state: "detached", timeout: 3000 }).then(() => true, () => false));
       }
       await page.context().close();
     }));

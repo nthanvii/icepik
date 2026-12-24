@@ -65,6 +65,12 @@ type Props = {
   hidden: boolean;
   // Whether this account can add photos (photo-picker.tsx).
   photoAccess: PhotoAccess;
+  // The large photo's "Done" lies over "Post sighting", and on phones its
+  // "Remove this photo" and Close over the form's Cancel and Close. The rest
+  // of a double press on them lands there, and does nothing
+  // (lib/double-press.ts).
+  onPhotoOpen: (open: boolean) => void;
+  isStrayPress: (event: { timeStamp: number }) => boolean;
 };
 
 // "What did you see?": each kind's icon, in its chip, as Settings' sections.
@@ -75,10 +81,6 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
   raid: <PlaceIcon name="home" />,
   other: <MoreIcon />,
 };
-
-// How long "Post sighting" ignores a press after a photo has closed, in ms: as
-// long as two presses count as a double click.
-const DOUBLE_PRESS_MS = 500;
 
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
@@ -101,6 +103,8 @@ export function ReportForm({
   onShowSighting,
   hidden,
   photoAccess,
+  onPhotoOpen,
+  isStrayPress,
 }: Props) {
   const { t, tr } = useT();
   const units = useUnits();
@@ -132,7 +136,7 @@ export function ReportForm({
   // A photo is being made ready, or is open large (photo-picker.tsx). A report
   // sent meanwhile waits for it, so no photo is left out or sent uncovered.
   // (A press on "Post sighting" just as a photo closes is ignored instead:
-  // ignoreDoublePress.) A newly chosen photo that opens large, or a message
+  // isStrayPress.) A newly chosen photo that opens large, or a message
   // about a photo, stops the wait: the person sees it first.
   const [photoWork, setPhotoWork] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -142,21 +146,6 @@ export function ReportForm({
   const [checking, setChecking] = useState(false);
   const checked = useRef(false);
   const stopWaiting = useCallback(() => setWaiting(false), []);
-  // The large photo's "Done" lies over "Post sighting", so the second press of
-  // a double press on it lands there. That press doesn't post the report.
-  const photoOpen = useRef(false);
-  const photoClosedAt = useRef(-Infinity);
-  const onPhotoOpen = useCallback((open: boolean) => {
-    if (photoOpen.current && !open) photoClosedAt.current = performance.now();
-    photoOpen.current = open;
-  }, []);
-  function ignoreDoublePress(event: React.MouseEvent) {
-    const now = performance.now();
-    // Counted from when it was pressed: a busy phone gets to it later. Only
-    // for a few seconds, in case a browser counts an event's time differently.
-    const pressed = now - photoClosedAt.current < 5000 ? event.timeStamp : now;
-    if (photoOpen.current || pressed - photoClosedAt.current < DOUBLE_PRESS_MS) event.preventDefault();
-  }
   useEffect(() => {
     if (photoWork || !waiting) return;
     // Not at once: when "Post sighting" is pressed at the very moment a photo
@@ -635,10 +624,10 @@ export function ReportForm({
           </p>
         ) : null}
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
+          <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={busy}>
             {t("report.cancel")}
           </button>
-          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={ignoreDoublePress}>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
             {sending
               ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
               : busy
