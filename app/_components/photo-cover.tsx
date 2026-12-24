@@ -160,8 +160,10 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   // A new square centred at (x, y), fractions of the photo.
   function add(x: number, y: number, focus: boolean) {
     const shorter = Math.min(photo.width, photo.height);
-    const w = (START * shorter) / photo.width;
-    const h = (START * shorter) / photo.height;
+    // At its real size first, or a small one would grow away from the point.
+    const min = smallest();
+    const w = Math.max(min.w, (START * shorter) / photo.width);
+    const h = Math.max(min.h, (START * shorter) / photo.height);
     moving.current = null;
     if (focus) focusAfter.current = covers.length;
     change(

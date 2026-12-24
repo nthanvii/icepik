@@ -9,7 +9,7 @@
 //   - a chosen photo opens large by itself, and closing it ("Next photo",
 //     Close, Escape or Back) shows the next new one; a press on it that ends
 //     outside doesn't close it, a tap outside does; it opens again from
-//     its tile; a tap puts a cover on it; dragging a
+//     its tile; a tap puts a cover on it, centred on the tap; dragging a
 //     corner (or tapping it, then the photo or a spot inside the cover)
 //     changes its width and height; focus stays on a tile when its covered
 //     copy replaces it; Escape after a click on the photo asks nothing;
@@ -34,7 +34,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,presses,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -61,7 +61,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, presses, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -424,7 +424,6 @@ const cardPixel = (page, n, x, y) =>
     return [...g.getImageData(Math.floor(x * picture.naturalWidth), Math.floor(y * picture.naturalHeight), 1, 1).data].slice(0, 3);
   }, [x, y]);
 const black = (rgb) => rgb.every((c) => c < 24);
-
 // "Post sighting", and on phones the question that comes first.
 async function pressPost(page) {
   await page.click(".modal .report-submit");
@@ -573,6 +572,42 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
     check(label("Post pressed at the moment a photo is ready posts the report"), posted, await notice(page));
     await page.context().close();
+  }
+
+  if (wants("presses")) {
+    const first = await newPage(path);
+    const account = await saveAccount(first);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await first.context().close();
+    const set = await testPhotos();
+
+    // A phone and a wide photo: the smallest cover, centred on the tap.
+    {
+      const page = await newPage(path, { size: "390x844" });
+      await login(page, account);
+      await openReportForm(page);
+      await choose(page, [file("wide.jpg", "image/jpeg", set.wide)], { keep: true });
+      // In CSS px, from the covers' own numbers: a new one grows as it comes.
+      const photo = await viewer(page).locator(".cover-stage img").boundingBox();
+      const boxes = async () =>
+        (await coverBoxes(page)).map((c) => ({
+          x: (percent(c.left) / 100) * photo.width,
+          y: (percent(c.top) / 100) * photo.height,
+          w: (percent(c.width) / 100) * photo.width,
+          h: (percent(c.height) / 100) * photo.height,
+        }));
+      await tapPhoto(page, 0.5, 0.5);
+      const [cover] = await boxes();
+      const off = [cover.x + cover.w / 2 - photo.width / 2, cover.y + cover.h / 2 - photo.height / 2];
+      check(label("A new cover is centred on the tap, also when it has the smallest size"),
+        off.every((far) => Math.abs(far) < 1.5) && Math.abs(cover.w - 44) < 0.5 && Math.abs(cover.h - 44) < 0.5,
+        `off by ${off.map((far) => far.toFixed(1)).join(" and ")} px, ${cover.w.toFixed(1)}x${cover.h.toFixed(1)}`);
+      await tapPhoto(page, 0.97, 0.04);
+      const edge = (await boxes())[1];
+      check(label("...and at the photo's edge it stays whole and inside the photo"),
+        edge.x + edge.w <= photo.width + 0.5 && edge.y >= -0.5 && Math.abs(edge.w - 44) < 0.5 && Math.abs(edge.h - 44) < 0.5, `${edge.w.toFixed(1)}x${edge.h.toFixed(1)}`);
+      await page.context().close();
+    }
   }
 
   if (wants("allowed")) {
