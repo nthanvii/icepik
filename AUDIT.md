@@ -41,7 +41,7 @@ Each area was read in full by a new agent, then a second agent opened every plac
 | Area | Read | Checked |
 |---|---|---|
 | 1. Loading and the app's shell | yes | yes |
-| 2. The map screen | | |
+| 2. The map screen | yes | yes |
 | 3. The map itself | | |
 | 4. Reports and photos | | |
 | 5. Accounts and Settings | | |
@@ -54,16 +54,17 @@ Each area was read in full by a new agent, then a second agent opened every plac
 
 Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 the map, 3 the rest.
 
-## Area 1: Loading and the app's shell
+# Area 1: Loading and the app's shell
 
-### Facts (area 1)
-
+## Facts, from the source and a build of 0b2af95 (area 1)
 
 - Files of the terms screen (measure-speed's own run, with headers): page 5.5 KB, font 32.5, CSS 3.5 + 25.1, JavaScript 316 in 9 files (Next.js and React about 150, the app's chunk `0-~w7n7l3mrvg.js` 166), the wide logo 53.6, `/icon.svg` 139.2 because the local server sends it uncompressed. Sum 575.5.
 - The app's chunk, compressed, cut into slices again for this check: Supabase about 60 KB (auth 29, realtime 16, storage with its Iceberg client 7.5, postgrest 5.5, functions 1.5, @supabase/ssr 2.4), a copy of Node's Buffer 7, messages/en.json 21, next/image about 5, everything else (map-app, Settings, setup, alerts, photos, report and so on) about 70.
 - Leaflet, MapLibre and lib/service-area.json are not in it: they are `import()`ed (sightings-map.tsx:318 and :527, map-app.tsx:164, leaflet.ts:27-31).
 - A returning visit downloads no logo on a phone: the rail's two logos are `loading="lazy"` and hidden there (map-app.tsx:2042-2043, brand-logo.tsx:13), and the measured return run lists no logo file. The brief's lead "the hidden logo (22 KB) can wait" is already solved.
 - The build's loader never asks twice for a file that failed (`turbopack-*.js`: `if(r.loadingStarted)return r.promise`, `onerror=()=>{r.reject()}`, and nothing removes the kept promise). After one failure, every later `import()` of that file fails at once, without a request, until the page is reloaded. This matters for 1.1, 1.2 and 1.13.
+
+## Items (area 1)
 
 ### 1.1 The terms screen downloads the whole app
 - Group: A. Stage: 1. Risk: high. Effort: large. Recommend: yes.
@@ -293,7 +294,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: add `secure: true` to `cookieOptions` in the three places, only on https, so that the checks against `http://127.0.0.1` keep signing in. The name and the content of the cookie stay, so nobody is signed out; existing cookies get the mark when they are next written. First check the live site's answer for `Strict-Transport-Security`: if it is there with a long time, this is a second lock and not urgent.
 - Checks: none. All flow scripts sign in through this cookie; add a look at the attribute to recovery-flows.mjs, which needs an https stand-in or a small Node check of the options.
 
-### Looked at and left alone (area 1)
+## Looked at and left alone (area 1)
 
 - lib/device-storage.ts: every value read from localStorage is checked before use (types, known choices, JSON in try/catch); damaged values become the defaults. `clearDeviceStorage` covers every key defined in the file, for the map and the demo, and no other file of the app writes to localStorage or sessionStorage.
 - Damaged session cookies do not break the page: @supabase/ssr 0.12.7 treats them as absent (the first auditor tried six kinds of damage; not repeated).
@@ -303,7 +304,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - next.config.ts, tsconfig.json, eslint.config.mjs, the workflow and its script, lib/features.ts, lib/supabase/config.ts, pick.ts, server.ts, dev.ts, lava-lamp.tsx, theme-script.ts, icon-tap.ts: no problem found beyond the items above. The pause button is rightly hidden with reduced motion (globals.css:5917-5922).
 - Secrets: the area's browser code reads only `NEXT_PUBLIC_` values. Nothing in the area's files logs.
 
-### For other areas (area 1)
+## For other areas (area 1)
 
 - Area 5 (accounts), please check first, because it can lose accounts: on a first visit the account's cookie is written by the browser (`document.cookie` in @supabase/ssr, through `createBrowserClient`, lib/supabase/client.ts:14, and `signInAnonymously`, account-starter.tsx:66). Safari limits cookies written by a page's own script to 7 days, whatever date they carry. If that holds here, an iPhone user in Safari who doesn't come back within a week loses an unsaved account, and with it the right to delete their reports. Only a renewal by lib/supabase/proxy.ts writes the cookie from the server, for 400 days, and a later renewal by the open page writes it from the browser again. The code path is confirmed; the limit is general knowledge of Safari, not tested, and no document in the repository mentions it.
 - Area 5: two tabs open on the terms. Agreeing in one shows the map in both (`storage` event), and both AccountStarters look for a session at the same moment, find none and sign up (account-starter.tsx:46-66). Possible result: two accounts, the last one kept. The code allows it; not run.
@@ -313,10 +314,433 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Area 7: public/sw.js:26-60 formats numbers and works out distances itself, "Keep in step" with lib/i18n/format.ts:58-67.
 - Area 8: the glass card over the moving background on the terms screen (globals.css:5421-5566): four layers of 110vmax with `will-change: transform` behind a `backdrop-filter`.
 
-### Read (area 1)
-
+## Read (area 1)
 By the first auditor, in full, and read again in full for this check unless marked: app/layout.tsx 84, app/page.tsx 5, app/demo/page.tsx 20, app/manifest.ts 33, app/_components/icepik-app.tsx 29, consent-screen.tsx 97, policy.tsx 71, brand-logo.tsx 41, demo-context.tsx 21, lava-lamp.tsx 52, lib/theme.ts 66, lib/theme-script.ts 24, lib/i18n/core.ts 97, dev.ts 51, en-xa.d.ts 7 (first auditor only), format.ts 93, index.ts 6, languages.ts 49, pick.ts 38, react.tsx 167, server.ts 26, lib/device-storage.ts 427, lib/features.ts 37, lib/supabase/config.ts 49, lib/supabase/proxy.ts 43, proxy.ts 84, next.config.ts 72, package.json 40, tsconfig.json 34, eslint.config.mjs 20, .github/workflows/update-modern-web-guidance.yml 71, .github/scripts/update-modern-web-guidance.sh 40. Also account-starter.tsx 125, lib/icon-tap.ts 41, lib/supabase/client.ts 35 and server.ts 38. For this check also postcss.config.mjs 7.
 
 By script only (size, compressed size, paths, decimals, dimensions): app/icon.svg, app/favicon.ico, app/apple-icon.png, public/brand/*.svg, public/icons/*.png.
 
 Not opened: .env files, and the files the brief says never to open whole.
+
+# Area 2: The map screen
+
+## State and effects of map-app.tsx (area 2)
+43 `useState`, 32 effects (2 of them `useLayoutEffect`), 9 `useEffectEvent`, 38 `useRef`.
+
+| Group, and what it would become | State (line) | Refs (line) | Effects (line) | Functions and markup |
+|---|---|---|---|---|
+| Notice: `useNotices` + `<NoticeBox>` | notice 374, noticeKind 376 | 377, 460, 466, 468, 469, 502, 577, 580, 596 | 461 keep setting, 496 demo notice, 503 connection lost | 470-492, 575-627, 1970-1978; 2000-2040, 2800-2802 |
+| Search: `useSearch` + `<SearchBox>` | query 430, results 431, searching 432, searchError 433, noResults 435, searchResult 436 | 437, 438, 439 | 1136 tap outside | 92-153, 1029, 1798-1911; 2158-2261 |
+| Panel and lists: `<Panel>`, `<NearbyList>` | panelOpen 367, bounds 373, sheetCovers 426, retrying 513 | 911 listScroll | 912 (layout) list position, 1121 inert map, 1198 desktop join, 1243 sheet measure | 514, 1185, 1376-1409, 1478-1486, 1913-1944; 2144-2405; SightingRow 2808-2839 |
+| Cards: `useCard` + `<GroupCard>` | selectedId 338, revealCount 341, groupIds 342, controlsCovered 322 | 423, 1171 | 1161 gone, 1179 (layout) grow, 1274 reveal, 1313 reveal on resize, 1324 covers the buttons | 894-907, 1146-1177, 1436-1457, 1771-1796; 2407-2448 |
+| Report and choosing a spot: `useReport` | picking 348, draft 352, reportFormOpen 353, reportSearch 356, checkingSpot 358, restoreTick 364, reportBusy 747 | 360, 361, 363, 679, 742 | 672 restore view, 680 latestScreen, 880 `--dock`, 1127 aria-describedby | 631-669, 1488-1643; 2484-2535, 2637-2680 |
+| Naming a place: `usePlaceNaming` + `<PlaceForm>` | naming 319, placeDraft 351 (picking is shared) | 320 | none | 1649-1747, mapPlaces 1750; 2450-2483 |
+| Setup preview and location: `useSetupPreview` | setupOpen 327, preview 387, setupLocationProblem 404, previewHeld 410 | 335, 336, 406, 407 | 825, 844 preview, 1304 position, 1357 status | 763-855, 1278-1303, 1348-1374; 2536-2558, 2682-2722 |
+| Dialogs, focus, Back, Escape: stays in MapApp | modal 343, lavaPaused 347, profileMenu 718, settingsTab 731, backSteps 977 | 378, 416, 418, 421, 751, 1040 | 400 title, 1009 keys, 1085 focus | 685-760, 941-1007, 1041-1084; 2724-2788 |
+| Account | supabase 287, user 291, starterHidden 371, starterCovers 1092 | none | 444 auth, 1093 starter measure | 2790-2796 |
+| Photos | photoServer 303 | none | 304 | none |
+| Map buttons and report button: `<MapControls>`, `<ReportButton>` | zoomShown 858, roaming 868, mapKeyboardFocus 428 | 859, 869 | 865, 875 cleanups | 860-874; 2559-2624 |
+| Alerts | openRequest 526 | 293, 540, 554, 1466 | 546, 555 in-app notice, 1467 open | 527-537, 1461-1465 |
+| Used by nearly all | none | 332 mapApi | none | none |
+
+Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `backPressed` and `backDepth` (941-1007) read nearly every group, so each move has to leave their order as it is.
+
+## The questions asked for this area (area 2)
+**What waits for the Supabase client before the first pins.** See 2.26.
+
+**What re-renders.** Everything is one component without `memo`, and React Compiler is off, so any state change renders all of MapApp, including every row of `nearby`, also while the phone's list is closed.
+
+| What happens | State that changes | What is redone |
+|---|---|---|
+| Clock, every 15 s | `now`, and a new `sightings` array | all of MapApp, every row, **every pin on the map** (2.22) |
+| A pin changes | `byId` | the same |
+| A reload with nothing new | `byId`, `now`, `lastSync` | the same (2.23) |
+| The person moves | `position`, a new object at each fix | all of MapApp and every row; the blue dot; the covered-area test (2.13). Not the pins |
+| A key in search | `query` | all of MapApp and every row. Not the pins |
+| A map drag | `roaming` on, `bounds`, `roaming` off | all of MapApp three times |
+| A tap on the map | `zoomShown` on and off | all of MapApp twice |
+| A key in "name this place" | `naming` | all of MapApp, and every saved place on the map (2.25) |
+
+**Dialogs imported statically.** See 2.27.
+
+## Bugs (area 2)
+
+### 2.1 A tapped alert says its sighting is gone when ICEPik was asleep in the background
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1461-1471 (`openRequested` and its effect); `lib/use-live-sightings.ts:78-103` (`reload`)
+- Problem: the effect waits only for the first load ever: `loadState !== "ready"`, and `loadState` never goes back to "loading". After that, `openRequested` decides on the list it has: `if (sightings.some((s) => s.id === request.id)) return showSighting(...)`, otherwise `showNotice(msg("alerts.sightingGone"))`. Steps: open ICEPik on a phone with alerts on; switch to another app long enough for the phone to freeze the page (Realtime events are missed); someone posts near a saved place; tap the alert. `public/sw.js:321-328` focuses the window and posts `open-sighting`. The reload for "visible again" (`use-live-sightings.ts:154`) has only just started and needs the network, while `takePendingOpen()` reads IndexedDB in milliseconds. The person sees "That sighting is no longer on the map." and no card; the pin appears a moment later. In this app that reads as an all-clear.
+- Fix: if the sighting is not in the list, wait for the reload that is already under way (keep its promise in the hook, so no extra request is sent), then look once more. Allow for the worker's message arriving just before the page's "visible" event, when no reload has started yet. If that reload fails, or the list isn't live, move the map there without saying the sighting is gone. No text changes.
+- Checks: `scripts/alerts-flows.mjs`, part "tap" (starts at `if (wants("tap"))`), covers only a page that is awake. Add a case where the sighting reaches the stand-in without a Realtime event.
+
+### 2.2 A tapped alert opens its card behind an open dialog
+- Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: yes.
+- Where: map:1453-1465 (`showSighting`, `openRequested`)
+- Problem: neither calls `setModal(null)` or `setProfileMenu(null)`, though the comment at 1459 says the alert opens "as tapping its pin does". Steps: leave ICEPik in the background with Settings or Know Your Rights open, tap an alert. The card opens in the map, which is `inert` behind the dialog (2104), so nothing seems to happen. With the report form open, the card also opens behind it, and Cancel then puts back the card from before (`cancelReport`, 657). While a spot is being chosen on a phone, `globals.css:3968` hides the card.
+- Fix: in `openRequested`, close Know Your Rights and the profile menu first. In every other case (setup, report form, choosing a spot, naming a place) keep the request in `openRequest` until they close, and do the same for Settings while one of its account forms is open. Settings on a plain section can close.
+- Watch out: `closeGuard` is not enough to protect Settings. It is set only once the recovery key is on screen (`settings-dialog.tsx:180`). Closing Settings while "Save account" is still working (`settings-dialog.tsx:847-874`) would drop the key it is about to show, which is shown once.
+- Checks: none. Same place as 2.1.
+
+### 2.3 If the map's code fails to load, the list says "Loading sightings…" for ever
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. The same problem as 3.10 (its first point): one fix.
+- Where: `app/_components/sightings-map.tsx:318` (`import("./leaflet").then(...)`, no `catch`); map:1935 (`loadState === "loading" || !bounds`)
+- Problem: `bounds` is only set once Leaflet runs (`sightings-map.tsx:626`), and the line for "still loading" comes before the one for errors. Steps: open the map on a connection that drops during that download, or from an old tab after a new deployment. The person sees an empty map and "Loading sightings…" with no "Try again", although the sightings themselves arrived.
+- Fix: catch the failed import, tell MapApp, and show the existing `error.listLoadFailedTitle` / `error.listLoadFailed` with its "Try again". In this case the button must reload the page. No new text.
+- Checks: none. Add one to `setup-flows.mjs` that aborts the Leaflet file.
+
+### 2.4 Asking the map to move before Leaflet has loaded does nothing, and is never repeated
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, before or together with 2.26.
+- Where: `sightings-map.tsx:175-177` (`showPoint`), `188` (`showPoints`), `197` (`centerOn`: `if (!L || !instance) return Promise.resolve()`), `225` (`focusSpot`); callers map:832, 1272, 1294, 1301, 1463; map:1127-1132 (looks for `.leaflet-container` once)
+- Problem: `mapApi.current` exists from the first render, so `if (!mapApi.current) return` at 1280 and 1285 does not mean the map is there. `onMyPosition` sets `centeredOnMe.current = true` and then calls a `centerOn` that does nothing: the map stays on the whole country, although 1297 says "from the whole country, fly to the person's city". Steps: a returning person with location allowed, whose position and covered area arrive before Leaflet. Today that is rare, because the covered area is the larger download (about 96 KB compressed against 43). It becomes likelier once stage 1 fetches more in parallel. In the same way an alert tapped to open ICEPik doesn't bring its pin into view if the sightings arrive before Leaflet, and a spot chosen that early never gets `aria-describedby`.
+- Fix: a yes or no, `mapReady = bounds !== null` (`bounds` is set by `reportView()` at `sightings-map.tsx:626`, after the map exists), in the conditions and the dependencies of the effects at 1127, 1274, 1304 and 1467. Not `bounds` itself, which changes with every move.
+- Checks: none looks for the missing flight. Add one to `setup-flows.mjs` that delays the Leaflet file.
+
+### 2.5 A failed reload makes the app forget which reports and votes are yours
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/use-my-activity.ts:24-34` (`reload`)
+- Problem: `error` is never looked at, and `new Set(posts.data?.map(...))` is an empty set when `data` is null. Steps: post a sighting, lose the connection, switch away and back (`visibilitychange` reloads). Once supabase-js has given up (it repeats a failed read up to three times), your own card shows Confirm and Dispute instead of Delete, "Your post" and your vote marks are gone, and Settings shows "–" for your totals, until a later reload works.
+- Fix: when a query failed, keep that part from before (for the same `userId`).
+- Checks: none.
+
+### 2.6 A slow reload can undo a vote or a post, and one account's answer can replace another's
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, together with 2.5.
+- Where: `lib/use-my-activity.ts:22-35` (`reload`), `53-59` (`update`)
+- Problem: `lib/use-live-sightings.ts:26-28` replays changes made during a reload "so a slow reload can't undo them"; this hook does not. Its three queries are used only when the slowest has answered (`Promise.all`). Steps: come back to the tab (a reload starts, and one of its queries is slow or repeated) and vote meanwhile; the answer from before the vote arrives after it and "your vote" disappears from the card until the next reload. The vote itself is saved. `update` also drops a post or vote made before the first load (`current && current.userId === userId ? … : current`). After logging in to another account, a late answer for the old one overwrites the new rows; line 83 then hides them, so the new account shows nothing of its own until the next reload.
+- Fix: replay the changes made during a reload, as the other hook does, start from an empty set when nothing has loaded yet, and ignore an answer whose `userId` is no longer the current one. This sends nothing extra.
+- Checks: none.
+
+### 2.7 An older sightings reload that answers late overwrites a newer one
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/use-live-sightings.ts:86-102` (`reload`)
+- Problem: only the health flags are guarded (`if (attempt === reloads.current)`); `setById(pins)` and `setLastSync(synced)` run for every answer. Two reloads at once are normal: at the start (`load()` at 151 and again at 142 on SUBSCRIBED), and when "online" and "visible" come together. If the first answers last, pins posted between the two disappear from the map until the next event or reload, and "updated 12:05" is too recent. Realtime events during both are replayed, so this needs a missed event, which is exactly the case reloads are for.
+- Fix: remember the number of the last reload applied and ignore an answer that is older. An older answer is still used when the newer one failed.
+- Checks: none.
+
+### 2.8 A late answer to a vote or a delete closes whichever card is open, and focus is lost
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1785-1796 (`gone`, `deleted`); called after unmount from `app/_components/sighting-card.tsx:324-326` and `457-464`
+- Problem: both call `setSelectedId(null)` without looking at which card is open. Steps: open your own report, Delete, confirm, and tap another pin before the server answers: the other card closes. Without tapping anything else: after Delete the card goes with focus inside it, and nothing moves focus, so a keyboard or screen reader user is back at the top of the page. `closeCard` (894) and `onSelectedGone` (1152) both take care of that; these two don't. If the live event of the deletion arrives before the server's answer, `onSelectedGone` first says "That sighting is no longer on the map." and then "Sighting deleted." follows.
+- Fix: `setSelectedId((open) => (open === id ? null : open))`, and the same focus step as `onSelectedGone` (opener, then the map). For a delete, the opener was the deleted row or pin, so focus lands on the map.
+- Checks: none; no script votes on or deletes a sighting.
+
+### 2.9 The card of a group vanishes when only one of its sightings is left
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1164-1170, 2420 (`group.length > 1`), 988, 1002 (`selectedId || groupIds`)
+- Problem: the card needs two sightings, but `groupIds` stays set. Steps: open a group of two (same spot), wait until one expires or is deleted. The card disappears without the notice that a single card gives ("A vanishing card is explained", `docs/accessibility-checklist.md:229`), focus falls to the page, and the next Back or Escape does nothing visible, because an invisible layer is still counted.
+- Fix: keep the group's card while one sighting is left (`> 0` instead of `> 1` at 1169, 1170 and 2420; the text for one, `map.group.title.one`, exists: "1 sighting here"). When none is left, clear `groupIds` and do what `onSelectedGone` does, with its notice.
+- Checks: none.
+
+### 2.10 Closing a group's card loses the list position and the place focus came from
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:2122-2125 (`onSelectGroup`) against 1436-1451 (`selectSighting`)
+- Problem: `selectSighting` stores `listScroll` and `cardOpener`; `onSelectGroup` only does `setSelectedId(null); setGroupIds(ids)`. Steps on a tablet: scroll the list down, tap a cluster whose pins share one spot, close the card: the list is back at the top (`globals.css:4661` hides the list while a card is open). `docs/accessibility-checklist.md:312` promises that "closing a card puts the list back where it was". With the keyboard, focus goes to the map, or to the opener of an earlier card, instead of the cluster.
+- Fix: move the lines that remember the opener and the list position into one function that both use. Focus on the cluster comes back only if its marker still exists, so that half needs 2.22 (or 3.2).
+- Checks: none.
+
+### 2.11 Cancel can fail to put the screen back
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1577-1580 (`reportAtSearchedPlace`)
+- Problem: a check that was overtaken clears the snapshot of the one that overtook it: `if (spot === "stale") { reportSnapshot.current = null; return; }`. Steps, on a slow connection: choose a searched place, tap Submit a report (the spot is being checked), tap it again or press Escape (stops it), tap it once more before the first check has ended. The first check then ends as "stale" and wipes the new tap's snapshot. The form opens; Cancel leaves the map, the card and the search as they are, although 641-643 promises they go back.
+- Fix: keep the snapshot this call was started with, and clear it only if `reportSnapshot.current` is still that one.
+- Checks: none; no script covers Cancel putting the screen back.
+
+### 2.12 "Show where I am" in the setup keeps waiting after the setup has moved on
+- Group: C. Stage: 2. Risk: medium (location, setup and preview meet here). Effort: small. Recommend: yes.
+- Where: map:788-813 (`showMyLocation`, `startPreview`), 771-776 (`finishSetup`), 1286-1290 (`onMyPosition`)
+- Problem: `previewWanted` is cleared only by a refusal or by the position itself. Four cases, all with a position (or the covered area) that takes a few seconds:
+  - Tap Show where I am, then close the setup. The position arrives and only `centeredOnMe.current = true` runs: the map stays on the whole country and will not fly to the city any more, which 1297 promises.
+  - Tap it, then Next (the button stays usable while it waits, `setup-screen.tsx:613, 646`). The setup disappears in the middle of the next step to show the map.
+  - Tap it, go on to Places and choose Home on the map. `setupShowing && !modal` (1290) is still true, so the map jumps to the person's position while they are choosing.
+  - Close the setup while `startPreview` waits for `await loadServiceArea()`: nothing looks again after the wait, so the "Back to setup" banner shows with no setup to go back to.
+- Fix: before the preview starts, and after the wait for the covered area, check that the setup's location step is on screen (`.modal-layer[data-kind="setup"]:not([hidden]) [data-setup-location]`; the code finds dialogs this way at 647 and 1049). If it isn't, drop the preview and go on to the city flight at 1296.
+- Checks: `scripts/setup-flows.mjs:578-637` covers the preview when nothing interrupts it. Add the first case.
+
+### 2.13 The first flight to the person's city can take a just-opened card's pin away
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, low priority.
+- Where: map:1278-1303 (`onMyPosition`)
+- Problem: `const busy = selectedId || groupIds || searchResult || picking || mapApi.current.moved()` is read after `await loadServiceArea()`, but all except `moved()` still hold the values from before that wait. Steps: on a slow connection, tap a pin while the covered area (about 96 KB) is still loading. The card opens, then the map flies to the person's city, away from the pin. It happens only if the pin needed no move to stay clear of the card; otherwise `moved()` is already true.
+- Fix: read these from `latestScreen` (add `selectedId` and `groupIds` to it). Also return before the wait when none of the three branches applies, so that later position fixes do nothing here.
+- Checks: none.
+
+### 2.14 After dismissing the location question, the locate button never asks again
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1370 (`if (me.status === "denied") return showNotice(msg("error.locationDenied"))`); `lib/use-my-position.ts:43-48, 73-74`
+- Problem: Chrome reports closing the question without an answer as PERMISSION_DENIED, while the permission itself stays "ask". `useMyPosition` then sets "denied", and the button only shows "allow location for this site in your browser's settings", where nothing is blocked. The setup's button (788-793) does ask again, and the hook's comments (123-124, 132) say this button may. It works again after a reload. Steps: Chrome, tap the locate button, close the question with its X, tap the button again.
+- In the same hook: where the browser has no `navigator.geolocation`, the second tap says nothing, because the status is already "unavailable" and the effect at 1357 does not run again. Rare.
+- Fix: before giving that notice, ask `locationPermission()` in the hook; if it says "prompt", call `me.locate()`. Simply deleting line 1370 also works, but shows the "why we ask" line for a moment to people who did block it.
+- Checks: `setup-flows.mjs` covers location in the setup only.
+
+### 2.15 A message can close while someone is reading or using it
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:470-492 (`startNoticeTimer`, `showNotice`), 575-576, 2004-2005, 2021-2025
+- Problem: `docs/accessibility-checklist.md:264` says that "Pointing at it, or focus in it, stops the time while it lasts". Three gaps: a different message that replaces one under the pointer keeps the same element, so no new `pointerenter` comes and its 20 seconds start at once; the pointer leaving starts the time although focus is still on its close button; and when the time is up with focus inside, focus falls to the page (`dismissNotice` puts it back, the timer does not).
+- Fix: keep one ref for "pointer over" and one for "focus in", and let `startNoticeTimer` do nothing while either is set. That also removes the third gap.
+- Checks: none for the timing.
+
+### 2.16 "Connection lost" stays on screen after the connection is back
+- Group: B (a message closes earlier than today). Stage: 2. Risk: low. Effort: small. Recommend: yes, because it is a wrong statement in a safety app.
+- Where: map:502-509
+- Problem: when `live` turns true again only `lostSaid.current = false` runs. The message "Connection lost. New sightings won't show until you're back online." stays for the rest of its 20 seconds, and with "Keep messages until I close them" until it is closed, while the list beside it is live again.
+- Fix: when `live` turns true and this is still the message showing, close it. `noticeKind` already exists for "which message is it"; add a second value.
+- Checks: none; no script takes the map offline.
+
+### 2.17 Late search results replace the Reports list on phones
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:1390 (`openReports` calls `closeResults()`, not `stopSearch()`); `app/globals.css:3801-3805`
+- Problem: comment 1384-1386 says the Reports tab "always opens the list". Steps on a phone: search something on a slow connection, press Enter, tap Reports. The list shows, then the results arrive and `.app[data-panel="open"] .panel:has(.search-results) .panel-cards { display: none }` takes the list away. `startReport` has the same gap on tablets and desktop, where the search box stays on the map: results that arrive while a spot is being chosen open over it. "Search: late results" is listed as not rechecked in the checklist (715); this part of it is still true.
+- Fix: call `stopSearch()` as well, in both places.
+- Checks: none for a search that is still waiting.
+
+### 2.18 One failed request hides photos for the whole visit, and it is sent when nobody needs it
+- Group: B (changes when a request is sent, and removes a server action). Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:303-315; `app/_components/photo-picker.tsx:32, 113` (`if (access.kind === "unknown") return null`); `app/actions/photos.ts:49` (`photosAvailable`)
+- Problem: `photosAvailable(demo)` is a server action called each time the map opens, and its failure is dropped: `.catch(() => {})`. `photoServer` then stays null, and the report form shows neither the photo button nor a reason. Steps: open ICEPik on a poor connection so that this one request fails, report ten minutes later on a good one. The answer depends only on whether the server has its key, so it is the same for everyone. Next.js also sends server actions one after the other, so a vote or a post pressed at the start waits behind it.
+- Fix: the page is rendered per request anyway: let `app/page.tsx` and `app/demo/page.tsx` work it out and pass it down as a boolean, and delete the action, the state and the effect. The alternative that touches less is to ask when the report form opens, and again after a failure.
+- Gain: one request less at the start of every visit.
+- Checks: `scripts/photo-flows.mjs` covers the form with and without photos.
+
+### 2.19 Every failed action is explained as "Too many tries"
+- Group: B (another message for some cases). Stage: 3. Risk: low. Effort: small. Recommend: yes.
+- Where: `lib/run-action.ts:9-11`
+- Problem: `catch { return { ok: false, code: navigator.onLine ? "rateLimited" : "offline" } }`. The comment says this is a guess ("most often Vercel's firewall rate limit"). It also catches an error thrown inside the action, a failed request while `navigator.onLine` still says true, and a tab that was open during a new deployment, whose actions no longer exist on the server: there, "Too many tries. Wait a minute." is wrong however long the person waits.
+- Fix: two cases can be told apart. An action the server doesn't know: Next.js 16.2.4 exports `unstable_isUnrecognizedActionError` from `next/navigation`. It needs a new text ("Reload the page and try again"; `error.sessionExpired` has that advice but the wrong reason), in `messages/` and its notes: that is why it is stage 3. An error thrown inside the action arrives with a `digest`: return `generic`, whose text exists. Everything else keeps today's message.
+- Checks: none.
+
+### 2.20 Map buttons can stay reachable under a card that has grown
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, but it is minor.
+- Where: map:1322-1346 (`controlsCovered`) against 1313-1320
+- Problem: whether the card covers the map buttons is measured when a card opens and when the window changes size. The card grows after that ("the vote buttons arrive once the person's position is known", 1310-1312), and only the pin is moved then. On a phone held sideways or a very short one, the buttons can then lie under the card and still take keyboard focus.
+- Fix: measure from the `ResizeObserver` that already watches the card at 1317. It runs only for a single card on phones and tablets, which is where this matters.
+- Checks: `scripts/a11y-audit.mjs` checks covered buttons only in the states it opens, not a card that grows afterwards.
+
+### 2.45 The app announces your own report as a new sighting near you
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where: map:557-570 (`newSightingRef`, `posts.has(sighting.id)`), 1771-1777 (`posted`); `app/_components/report-form.tsx:331-364` (`submit`)
+- Problem: comment 560 says the notice waits 1.5 seconds "so a pin this person just posted counts as theirs". But the pin counts as theirs only in `posted` (`activity.addPost`), and the form calls that after the last photo has been sent. Steps, on the real map with location on: post a report with a photo within a mile of where you are, on an ordinary phone connection. The live event of your own pin arrives while the photo is still being sent, and 1.5 seconds later the message "New sighting near you: Vehicle, 0.1 mi away." shows over the form. In the same moments the form's list "Already reported nearby? Confirm an existing sighting instead of posting it again." shows your own report without "Your post" (`report-form.tsx:230-235, 431`). Someone can take this for a second person seeing the same thing. `nearMeInApp` is on by default. Without a photo it needs a server answer that comes more than 1.5 seconds after the live event.
+- Fix: tell MapApp the new id as soon as `postSighting` has answered, before the photos (one more callback of `ReportForm`, to `activity.addPost`). `posted` can then stay as it is, because adding an id twice does nothing.
+- Checks: none. `alerts-flows.mjs`, part "realtime", plays live events and covers only other people's pins; `photo-flows.mjs` posts with photos but plays no live event.
+
+### 2.46 The answer to a vote can put back older counts
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no, unless 2.5 to 2.7 make it easy: it is rare and the next event or reload corrects it.
+- Where: map:1779-1783 (`voted`) and 1771-1772 (`posted`), both `upsert(sighting)`; `lib/use-live-sightings.ts:53-56`
+- Problem: `upsert` takes whatever arrives last. Steps: you vote; a second person votes right after; their live event reaches your phone before the server's answer to your vote. That answer holds the row as it was before the second vote, so the card and the pin go back to the older counts, and to the older status if the second vote changed it, until the next event or reload. The row has no "changed at" column to compare.
+- Fix: in `voted`, keep the row that is there if a live event for this id arrived after the vote was sent.
+- Checks: none.
+
+### 2.47 All sightings are read in one request without an order or a limit
+- Group: B (changes what is requested). Stage: 3. Risk: low. Effort: small. Recommend: the owner looks at one setting first.
+- Where: `lib/use-live-sightings.ts:84` (`supabase.from("sightings").select("*")`)
+- Problem: a hosted Supabase project answers with at most 1,000 rows by default (Settings, API, "Max rows"). Nothing in the repository says what this project uses. With more active sightings than that, the rest is missing from the map without any message, and which ones are missing is left to the database. Unproven: it needs over 1,000 sightings that are active at once.
+- Fix: check the setting. If it is 1,000, ask for the newest first (`.order("created_at", { ascending: false })`), so that at least the oldest are the ones left out, or read further pages.
+- Checks: none; `MOCK_COUNT` of `scripts/mock-supabase.mjs` can make many pins, but the stand-in has no such limit.
+
+## Speed (area 2)
+
+### 2.21 New Intl formatters are made for every row and pin, at every render
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, first of the speed items here. The same finding as 1.21: one fix.
+- Where: `lib/i18n/format.ts:21` (`new Intl.NumberFormat`), `:92` (`new Intl.ListFormat`); `lib/i18n/core.ts:78` (`new Intl.PluralRules`), `:85` (`new Intl.NumberFormat`). Used for each row by `sightingSummary` and `timeAgo` (`lib/sightings.ts:45-74`), and for each cluster by `clusterTitle` (`map-pins.ts:145`)
+- Problem: a row with an agent and a vehicle count makes seven formatters: one list, three plural rules, three numbers. All rows render at every change of state (2.24).
+- Fix: keep each formatter in a `Map`, by locale and options. Neither file belongs to the translators. Leave `formatTime` (`format.ts:13`) as it is: no row uses it, and a kept time formatter would go on using the time zone from when it was made.
+- Gain: in Node on this machine, 200 rows took 41 to 95 ms with new formatters (several runs by two agents) and 0.8 to 3.7 ms with kept ones. On the slowed phone this may be the largest part of a key press in search, and of starting and ending a map drag with 200 pins. Measure `key` and `move` before and after.
+- Checks: `measure-speed.mjs` (`taps`); `capture-layout.mjs --compare` for the texts.
+
+### 2.22 The 15-second clock redraws every pin, and takes keyboard focus off them
+- Group: C (known and open: P3 in `docs/accessibility-checklist.md:699`) and speed. Stage: 2. Risk: low. Effort: small. Recommend: yes. The same subject as 3.2, which fixes the map's half.
+- Where: `lib/use-live-sightings.ts:169`, `184-190`; effect at `sightings-map.tsx:747-818`
+- Problem: `useMemo(..., [byId, now])` makes a new array at each tick although the pins are the same. The map's effect depends on `sightings` and starts with `layer.clearLayers()`. Steps: Tab to a pin and wait up to 15 seconds: focus is gone. The checklist says this needs `sightings-map.tsx`; the clock's part can be fixed in the hook alone.
+- Fix: let the tick remove expired pins from `byId` (returning the same `Map` when none expired), leave out expired ones in `upsert` and in the answer of `reload` too, and sort with `[byId]` only. `now` keeps ticking for "5 min ago"; no pin's text depends on it.
+- Gain: no more redraw of up to 200 pins four times a minute. Focus still goes when a pin really changes, is selected, or the zoom changes: that part is 3.2.
+- Checks: none. Add one to `a11y-audit.mjs` or `setup-flows.mjs`: focus a pin, move the clock on, focus is still there.
+
+### 2.23 A reload redraws every pin and row even when nothing changed
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 2.22. If 3.2 keeps the markers of unchanged pins, this one only still helps the rows.
+- Where: `lib/use-live-sightings.ts:96-98`
+- Problem: `new Map(data.map(...))` always holds new objects. The start loads twice on purpose (151, 142), so all pins are drawn twice in the first seconds, and again at each return to the tab.
+- Fix: for each row, keep the object from before when its fields are equal, and keep the old `Map` when nothing differs.
+- Gain: one full pin redraw less at the start, in the busiest moment of the returning visit. Not measured.
+- Checks: `measure-speed.mjs` (returning visit).
+
+### 2.24 Every key press, map drag and position fix renders the whole screen with all rows
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.21 and 2.22, and only as far as the numbers still need it.
+- Where: map:280-2806; rows at 2304-2313 and 2436-2445; triggers at 2197 (`setQuery`), 868-874 (`setRoaming`), 858-864 (`setZoomShown`), 2135 (`setBounds`), `lib/use-my-position.ts:64` (`setPosition`), `lib/use-back-layers.ts:38, 46` (`setTick`)
+- Problem: see the table "What re-renders" above. On phones the rows are rendered while the list is hidden by `.app[data-panel="closed"] .panel-cards { display: none }` (`globals.css:3663`).
+- Fix, two steps that can be undone alone: (a) `nearby` in a `useMemo` on `[sightings, bounds]` and the list as a `memo` component with one stable callback that takes the id; (b) `roaming` and `zoomShown` inside small components for the report button and the zoom buttons, so that a drag doesn't touch the rest. The search text can stay where it is: Cancel, Back and the place buttons read it, and with (a) a key press no longer reaches the rows.
+- Gain: key press, drag and opening Settings no longer cost time per sighting.
+- Checks: `measure-speed.mjs` (`key`, `move`, `settings`); `setup-flows.mjs:943-978` for the zoom buttons and the shrinking report button.
+
+### 2.25 Typing a place's name redraws all saved places on the map at each letter
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes. The gain is small: there are only a few saved places.
+- Where: map:1750-1769 (`mapPlaces`, dependency `naming`), 2469; effect at `sightings-map.tsx:648-665`
+- Problem: `naming` holds the point and the name typed so far. The list for the map uses only the point (its label is `t("place.new")`), but a new `naming` object at each letter makes a new list, and the effect clears and draws every saved place again.
+- Fix: depend on `naming?.lat` and `naming?.lng`.
+- Checks: none for typing; `capture-layout.mjs` has the look of the naming form.
+
+### 2.26 The first pins wait for the Supabase client, which they don't need
+- Group: B as a request without the person's session, A if it must send exactly today's headers. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as B; decide together with area 1.
+- Where: map:48, 287-289; `lib/use-live-sightings.ts:78-103, 151`; `lib/supabase/client.ts`
+- Problem: the chain is: whole app chunk, mount, `createClient`, effect, `reload()`, inside supabase-js the saved session is read (and refreshed first if it is about to run out), then the request. For the first pins only the last step is needed: one GET of the sightings table. The database lets anyone read active sightings (policy "Anyone can read active sightings", `database/icepik_schema.sql:1407`). The client is about 60 KB compressed of the 165 KB app chunk.
+- What can wait until the first pins show: the Realtime channel, the auth listener, the three queries for your own posts and votes, `photosAvailable` (2.18), alert upkeep, the covered area.
+- Fix: send that first GET as a plain `fetch` with the public key as soon as consent is known, hand its answer to `useLiveSightings`, and load the client meanwhile. The reload after SUBSCRIBED closes the gap. Sent this way the request carries no account token, which is better for privacy, but it changes what is sent: hence B.
+- Watch out: today `supabase === null` means "not connected to a database" (map:1091, 1489, 1931-1934, 1948, 2765, 2790). "Not loaded yet" must become something else, or people read "not connected" at the start. Needs 2.4 first.
+- Gain: about 60 KB less to download and run before the first pin on a returning visit. The brief says that visit has about 460 KB before the first pin and needs about 300.
+- Checks: `measure-speed.mjs` (returning visit); all four flow scripts for the session.
+
+### 2.27 All dialogs are part of the first download
+- Group: A. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as the three separate steps below.
+- Where: map:73-76, 80 (static imports); `app/_components/setup-screen.tsx:23` imports `settings-dialog.tsx` statically too
+- Problem: none of these is needed for the map and the first pins. Compressed, cut from the built chunk: Settings with Save account, Log in, recovery and alerts about 12 KB; the report form with photos 9.5; the setup 4.5; Know Your Rights 4; together a little under 30 KB. The sighting card (3.5) and the profile menu (1.2) are small and wanted at the first tap: leave them.
+- Fix: `import()` them once the first pins show, in three steps: (a) Settings and the setup together, (b) the report form with the photo code, (c) Know Your Rights. On a first visit the setup opens right after "I agree", so there (a) must already be loaded with the map's code while the terms are read. For (b), `photoAccessFor` (map:73, 2672) has to move out of `photo-picker.tsx`, or be called inside the form, or the photo code stays in the first download.
+- Watch out: `onDialogChange` (1041-1084) moves focus into the dialog in the same commit, to things like `#settings-tab-…` or `[data-setup-pick=…]`. Open the dialog only when its code is there, never empty. If a dialog's code fails to load, say so and offer to reload the page: a second `import()` of a file that failed never asks for it again (see 2.3), so "try again at the next tap" can't work.
+- Gain: a little under 30 KB less code to download and run before the first pin.
+- Checks: `setup-flows.mjs`, `photo-flows.mjs`, `recovery-flows.mjs`, `alerts-flows.mjs`; `measure-speed.mjs` (`form`, `settings`) so that opening shows nothing new.
+
+### 2.28 The layout is read from computed style at every render
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: only if a measurement shows a gain.
+- Where: `lib/layout.ts:8-21`; `useLayout` in map-app (368), report-form (117), settings-dialog (129), setup-screen (125), rights-resources (282)
+- Problem: `useSyncExternalStore` calls `readLayout` once at each render of each component that uses it, and `getComputedStyle(...).getPropertyValue(...)` makes the browser bring styles up to date at that moment.
+- Fix: remember the value in the module and read it again only on `resize`. All media queries that set `--layout` (`globals.css:3246, 3564, 4539`) depend on the window's size only.
+- Checks: `capture-layout.mjs --compare` at all sizes.
+
+## Simpler code (area 2)
+
+### 2.29 Three effects that measure the same way
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, after 2.20.
+- Where: map:1093-1118 (`starterCovers`), 1243-1265 (`sheetCovers`), 1324-1346 (`controlsCovered`)
+- Problem: each measures two boxes in the next frame, again on `resize`, and stores a yes or no. Only the comparison differs.
+- Fix: one small hook in the same file that takes the measuring function, the elements to watch and the dependencies.
+- Checks: `a11y-audit.mjs`, `setup-flows.mjs`.
+
+### 2.30 State that repeats other state
+- Group: A. Stage: 2. Risk: medium for (a), low for the rest. Effort: small each. Recommend: yes.
+- Where and fix:
+  - (a) map:338, 342: `selectedId` and `groupIds` are never both set. Two places set one and clear the other (1448-1449, 2123-2124), five clear both (1393-1394, 1406-1407, 1511-1512, 1588-1589, 1901-1902), and Cancel puts both back (657-658). One `card` value: `{ id }`, `{ ids }` or null. Do it with 2.41.
+  - (b) map:431-435: `results`, `searchError` and `noResults` are the outcome of one search. Do it with 2.37. Keep one detail: when a new search starts (1808-1809), only the error and "no results" are cleared, and the old results stay on screen until the new ones arrive.
+  - (c) map:376: `noticeKind` belongs inside the notice; every `showNotice` sets both.
+  - (d) map:1377: `togglePanel` works out `panelOpen ?? !isPhone()` again; it is `panelShown` (1185).
+- Checks: none beyond those named for the groups.
+
+### 2.31 Effects that aren't needed
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where and fix:
+  - map:1121-1123 (`inert`) and 1127-1132 (`aria-describedby`): both change attributes on the map's own element from outside. `.map` and `.leaflet-container` are the same `<div>` (`sightings-map.tsx:880`), so as props of `SightingsMap` React writes them. This also removes the gap in 2.4 for the second one.
+  - map:293, 540-574: a new pin travels through `newSightingRef`, `alertsLatest` and two effects. `useLiveSightings` already keeps the latest callback itself, so a plain function passed to it is enough. A ref is still needed for the position, the settings and the person's own posts, because they are read 1.5 seconds later, and because they come from hooks that stand further down in the component.
+- Checks: `alerts-flows.mjs`, part "realtime", for the second.
+
+### 2.32 Small leftovers and repeated lines
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
+- Where:
+  - map:1308-1309: this comment ("The re-center button was used before…") belongs to `onLocationStatus` at 1348, not to the effect it stands above.
+  - map:798-800, 1282-1284, 1364-1366: the same "is this point covered, yes if unknown" three times. One function.
+  - map:2713-2720 and 2769-2776: the moving background and its button twice.
+  - map:457: `NOTICE_MS` is made inside the component; the other times are constants at the top (210-215).
+  - map:2271: `clockTime(new Date(lastSync).toISOString())`, and the same in `photo-picker.tsx:126`: `formatTime` takes a number. With that, `clockTime` (`lib/sightings.ts:76-79`) is only another name for `formatTime`.
+  - map:1266-1267: two blank lines.
+- Checks: `tsc`, eslint.
+
+### 2.33 Report rows are announced as toggle buttons that never switch off
+- Group: B (changes what screen readers say). Stage: 3 (the look hangs on the same attribute in `globals.css`). Risk: low. Effort: small. Recommend: yes, low priority. Known and open: P4 in `docs/accessibility-checklist.md:700`; rechecked, still true.
+- Where: map:2824 (`aria-pressed={pressed}`), 2442 (`pressed={false}`, always, in a group's card); `app/globals.css:798, 3443, 4972, 6033, 6167, 6171, 8054, 8058`; `app/morph.css:39`, whose `[aria-pressed="true"]` covers other buttons too
+- Problem: "pressed" promises that a second press switches it off; pressing a selected row opens the same card again. In a group's card each row says "not pressed" and opens another card. The pins on the map do the same on purpose (`sightings-map.tsx:805-808`: "Like the report list, it tells screen readers which pin is selected").
+- Fix: `aria-current="true"` on the selected row, nothing on the others, and the same change in the CSS selectors for rows. Decide the pins at the same time, so that list and map keep saying the same.
+- Checks: `a11y-audit.mjs`, `glass-contrast.mjs`, `capture-layout.mjs --compare`. `scripts/lib/app-states.mjs:775` waits for `.report-row[aria-pressed="true"]` and must change with it.
+
+## Splitting map-app.tsx (area 2)
+Each is one item, in this order. All are Group A, Stage 2, and change nothing people see.
+
+- Add no wrapper elements: the stylesheet and the scripts find these boxes by their place (`.map-shell > .detail-card`, `.map-shell:has(> .pick-banner)`, `.detail-card ~ .report-button`, `.pick-banner ~ .notice`, `.app > p.visually-hidden[role=status]`), so the new components have to return the same elements in the same order.
+- Docs name `map-app.tsx` in 30 lines (28 in `docs/accessibility-checklist.md`, 2 in `PLAN.md`). These describe past work, so only correct those that say where something is today.
+- Don't move `lib/errors.ts`: `scripts/i18n/check.mjs:269` reads it by path.
+
+### 2.34 Move the functions that use no state
+- Risk: low. Effort: small. Recommend: yes.
+- Where: map:92-153 (search types, `isLargeArea`), 222-278 (`compactPadding`, `inBounds`), 1413-1433 (`mapPadding`)
+- Problem and fix: about 140 lines that only read their arguments or the page. Two files: one for a searched place, one for the free part of the map.
+- Checks: `capture-layout.mjs --compare`; `setup-flows.mjs`, part "preview".
+
+### 2.35 The message at the top: `useNotices` and `<NoticeBox>`
+- Risk: low. Effort: medium. Recommend: yes, after 2.15 and 2.16.
+- Where: map:374-377, 452-509, 575-627, 1970-1978, 2000-2040
+- Problem and fix: about 200 lines that touch the rest only through `showNotice` and the location line. The box keeps timer, swipe and focus to itself. `keepNoticesRef` stays a ref (2.31). The copy for screen readers (2800-2802) stays where it is, outside the map and the dialogs.
+- Checks: `alerts-flows.mjs` and `photo-flows.mjs` read the notices; `setup-flows.mjs`.
+
+### 2.36 The panel: `<NearbyList>`, "Your places", the rights card and the area card
+- Risk: low. Effort: medium. Recommend: yes, as step (a) of 2.24.
+- Where: map:1913-1944, 2263-2404, 2808-2839
+- Checks: `measure-speed.mjs`; `capture-layout.mjs --compare`.
+
+### 2.37 Search: `useSearch` and `<SearchBox>`
+- Risk: medium (Cancel saves and restores its state, 1497-1507 and 660-664; Back closes its results). Effort: medium. Recommend: yes, after 2.17.
+- Where: map:430-440, 1029-1033, 1136-1144, 1798-1911, 2158-2261
+- Checks: `capture-layout.mjs` ("reports-search"); no script covers Escape, late results or Cancel, so test those by hand or add them first.
+
+### 2.38 The map's buttons and the report button
+- Risk: low. Effort: small. Recommend: yes, as step (b) of 2.24.
+- Where: map:857-875, 2559-2624
+- Checks: `setup-flows.mjs:943-978`, part "phone" (zoom buttons and the shrinking report button).
+
+### 2.39 The notice for new sightings nearby
+- Risk: low. Effort: small. Recommend: yes, with the second point of 2.31 and with 2.45.
+- Where: map:538-574. It fits in `lib/alerts/`, next to `upkeep.ts`.
+- Checks: `alerts-flows.mjs`, part "realtime".
+
+### 2.40 Naming a place and choosing Home or Work
+- Risk: medium (`picking` is shared with reports). Effort: medium. Recommend: yes.
+- Where: map:319-320, 351, 1645-1769, 2450-2483
+- Checks: `setup-flows.mjs`, part "places"; `capture-layout.mjs`.
+
+### 2.41 The cards: `useCard` and `<GroupCard>`
+- Risk: medium (focus, list position and the grow animation have an order between them). Effort: medium. Recommend: yes, after 2.8 to 2.10 and with 2.30 (a).
+- Where: map:338-342, 892-917, 1146-1181, 1268-1346, 1435-1457, 1771-1796, 2407-2448
+- Checks: `alerts-flows.mjs`, part "tap"; nothing covers the group card, voting or deleting.
+
+### 2.42 Reporting: `useReport`
+- Risk: high (Cancel, moving the pin, searched places, and checks that overtake each other). Effort: large. Recommend: yes, but second to last, and only after 2.11 has a check of its own.
+- Where: map:352-364, 629-682, 741-747, 877-890, 1488-1643, 2484-2535, 2637-2680
+- Checks: `photo-flows.mjs`, `capture-layout.mjs` and `a11y-audit.mjs` open the form at a searched place (Rittenhouse Square). Nothing covers Cancel, moving the pin, or checks that overtake each other.
+
+### 2.43 The setup's preview and centering on the person
+- Risk: medium. Effort: medium. Recommend: yes, last, after 2.12 to 2.14.
+- Where: map:323-336, 385-410, 762-855, 1278-1306, 1348-1374, 2536-2558
+- Checks: `setup-flows.mjs:578-669`, parts "preview", "motion" and "outside".
+
+### 2.44 Dialogs, focus, Back and Escape
+- Risk: high. Effort: medium. Recommend: no. After the moves above about 300 lines of this are left, they are what ties the groups together, and moving them would only pass every group's state to another file.
+- Where: map:684-760, 939-1087
+
+## Checked and fine, so nobody looks twice (area 2)
+
+- Privacy and security of this area's files: nothing found. The history entries hold only a depth number, the page's title never names a place, the search text travels in the body of a POST and not in a URL, and the files log nothing.
+- An account can't be replaced by a new one because of a bad connection: `account-starter.tsx` asks for the session first and creates an account only when there is none and no error.
+- `lib/use-back-layers.ts`: the order of layers, a dialog that asks first and stays, reload on an own entry. Back while a report is being posted: the post goes on and its answer still arrives.
+- StrictMode's second run, the first-visit location question and its cleanup in `lib/use-my-position.ts`.
+- `lib/focus.ts` and `lib/errors.ts`: every export is used. `lib/supabase/client.ts`: nothing to change apart from 2.26.
+- Changing language, theme or units while something is open: rows, pins, places and messages given as keys follow. Messages given as finished text keep their language until they close, which comment 188-190 says.
+- Two tabs: saved places, the setup and settings follow through `storage`; signing in or out follows through supabase-js.
+- MapApp goes away when the terms show again (after Clear this device). Its two notice timers and a waiting search are not stopped then, which is harmless: React ignores their late updates. The position watch, the Realtime channel and the listeners are stopped.
+
+## For other areas (area 2)
+
+- Area 3: `sightings-map.tsx:747-818` rebuilds every marker for a selection, a zoom and any single change; focus on a pin is lost each time (the rest of P3; 3.2). `:318` and `:527` have no `catch` (3.10). `:204-213` and `:230-238` wait for a move with the same lines. `:214-219` sets `centering` back to false before Leaflet's animated zoom has started: check whether `moved()` then counts the app's own move as the person's (not checked here).
+- Area 4 (cards and report form): `sighting-card.tsx:306-327, 457-464` go on after the card is closed (2.8). The card asks for the position itself instead of using the one MapApp has. In the report form, the rows of "Already reported nearby?" (`report-form.tsx:421`) stay usable while the report is being sent, unlike Cancel and Close; they can then show the person's own new report, and pressing one closes the form in the middle of sending (2.45).
+- Areas 5 and 6 (Settings, setup): `setup-screen.tsx:23` imports all of `settings-dialog.tsx` (2.27). "Sightings within a mile of a place" is worked out in map:1478-1480 and in `settings-dialog.tsx:496-502`.
+- Area 7 (alerts): its client code loads for everyone, also with alerts off. `lib/alerts/upkeep.ts` compares places with `JSON.stringify` at each render.
+- Whoever has `lib/geo.ts` and `lib/pinnable.ts`: `roundCoord` exists in both; `pinnable.ts:55` says why (no imports, "must equal").
+- Rounding places to 4 decimals (about 10 m) is written twice: map:1674-1677 and `lib/device-storage.ts:279-280`.
+- `METERS_PER_MILE` is defined in `lib/i18n/format.ts:9` and handed on by `lib/alerts/strings.ts:12-15`; map:26 takes it from the second. `public/sw.js:19` has its own copy, because a service worker file can't import from the app.
+- Area 1: there is no `error.tsx`, so a crash in any card or dialog takes the map with it (1.14).
+- Checks that don't exist: voting, deleting, Cancel putting the screen back, a group's card, the map going offline and coming back, the person's own report arriving through Realtime (2.45).
+
+## Read (area 2)
+The first auditor read every file of the area in full, and so did the check.
+
+- app/_components/map-app.tsx, 2,839 lines
+- lib/use-live-sightings.ts, 193
+- lib/use-my-position.ts, 175
+- lib/use-my-activity.ts, 97
+- lib/use-back-layers.ts, 95
+- lib/layout.ts, 21
+- lib/focus.ts, 62
+- lib/run-action.ts, 12
+- lib/errors.ts, 62
+- lib/sightings.ts, 79
+- lib/supabase/client.ts, 35
+
+Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card.tsx (first auditor only; the check read lines 1-480), lib/alerts/upkeep.ts and account-starter.tsx (the check). In parts, by searching: globals.css, setup-screen.tsx, settings-dialog.tsx, profile-menu.tsx, report-form.tsx, photo-picker.tsx, map-pins.ts, lib/i18n, lib/alerts, lib/device-storage.ts, app/actions, public/sw.js, database/icepik_schema.sql, the scripts, the checklist, and the code of Next, React and supabase-js in node_modules. The notes of areas 1 and 3 were compared for overlaps.
