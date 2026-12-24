@@ -6,7 +6,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 
 - [x] 1. Look at the other open work (below, "Open work")
 - [x] 2. Create `refactor/audit` from `origin/main` and merge the approved layout baseline
-- [ ] 3. Write `scripts/measure-speed.mjs` and record the baseline
+- [x] 3. Write `scripts/measure-speed.mjs` and record the baseline
 - [ ] 4. Audit the code, one area at a time
 - [ ] 5. Checkpoint 1: the owner says which items to do
 - [ ] 6. Stage 1, loading, on `refactor/1-loading`
@@ -51,6 +51,33 @@ Run on 24 December 2026 on the app's code of commit `0b2af95`, against the stand
 | The same in the made-up language `en-XA` | 286 screens recorded in a scratch copy, for later stages to compare with. The script can't reach `nokey` in this language, so I looked at that screen at 390x844, 360x667, 320x568 and 1280x800: long texts wrap and nothing is cut off. |
 | `scripts/a11y-audit.mjs`, English | 1280x800, 1024x768, 820x1180, 768x1024, 390x844 and 844x390: 0 failures, light and dark. 360x667: dark 0, light 3 (item 10.2). 320x568 and 320x200: 1 (item 10.3) |
 | `scripts/a11y-audit.mjs`, `en-XA` | 820x1180, 768x1024 and 390x844: 0 failures. 1280x800: light 31, dark 28. 1024x768: 1 each. 360x667: light 4, dark 1. 844x390: light 2, dark 0. 320x568 and 320x200: 8. The causes are in items 10.2 to 10.4 |
+
+## Speed at the baseline
+
+Measured on 24 December 2026 with `scripts/measure-speed.mjs`, commit `0b2af95`, 5 runs each, middle values, nothing else running. Processor slowdown 5.6, found by calibration: the first pin came after 3.73 s. Every run is in `docs/speed/baseline.json` and `docs/speed/baseline-languages.json`. Command: `node scripts/measure-speed.mjs --url <build of 0b2af95> --calibrate --out docs/speed/baseline.json`.
+
+| What | The brief | Baseline | Spanish | Indonesian | Target | |
+|---|---|---|---|---|---|---|
+| Terms screen visible, first visit | 2.6 s | 2.83 s | 3.32 s | 3.28 s | 1.5 s | required |
+| Downloaded to show the terms screen | 575 KB | 576 KB | 598 KB | 597 KB | 275 KB | required |
+| First pin, returning person, empty cache | 3.7 s | 3.75 s | 4.31 s | 4.34 s | 2.5 s | required |
+| "I agree" reacts to a tap | about 2.6 s | 2.85 s | 3.36 s | 3.33 s | not slower | limit |
+| From tapping "I agree" to the first pin, tapped at once | about 0.75 s | 1.26 s | 1.13 s | 1.14 s | not slower | limit |
+| The same, tapped 5 seconds after the terms showed |  | 0.94 s | 1.05 s | 1.04 s | not slower | limit |
+| JavaScript to show the terms screen | 316 KB | 316 KB | 338 KB | 338 KB | 185 KB | goal |
+| Main thread blocked while the map loads | 0.4 s | 1.27 s | 1.47 s | 1.56 s | 0.3 s | goal |
+| Typing in search |  | 304 ms | 328 ms | 272 ms | 200 ms | goal |
+| Moving the map with 200 pins |  | 339 ms | 273 ms | 240 ms | 200 ms | goal |
+| Opening the report form |  | 144 ms | 160 ms | 144 ms | 200 ms | goal |
+| Opening a pin |  | 576 ms | 624 ms | 712 ms | 200 ms | goal |
+| Opening the profile menu |  | 128 ms | 152 ms | 176 ms | 200 ms | goal |
+| Opening Settings |  | 264 ms | 312 ms | 368 ms | 200 ms | goal |
+| Downloaded before the first pin, returning person | about 460 KB in the trial | 987 KB | 1009 KB | 1009 KB |  | for information |
+| First pin, returning person, full cache |  | 2.70 s | 3.08 s | 3.06 s |  | for information |
+
+- Spanish and Indonesian were measured in the same sitting on a scratch build with stand-in texts of about 21 KB, because the translations don't exist yet. English in that build gave 2.86 s for the terms and 3.77 s for the first pin.
+- Download sizes are the same as in the brief. Three times are higher, although the first pin is calibrated to the same moment: the terms, the wait after "I agree", and above all the blocked time. This machine is fast and needs a high slowdown (5.6, the brief had 4 and about 2), so work for the processor weighs more here. The targets stay as they are.
+- "From I agree to the first pin" is measured twice: with a tap as soon as the button reacts, which is the worst case and the one in the brief, and with a tap 5 seconds later, which is nearer to a person who reads. The setup counts as done, because on a true first visit it covers the map.
 
 ## Areas read
 
