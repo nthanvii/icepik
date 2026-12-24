@@ -136,7 +136,7 @@ Branch `refactor/0-photo-covers`, from `origin/main` = `0b2af95`, 10 commits, la
 - Done: 4.1, 4.2, 4.3, 4.26 and 4.31 (approved), and 4.34, 4.35 and 4.36 (found by the review).
 - Every new check was run on the code before its fix, where it failed, and after it, where it passes. The five approved items were also built one commit at a time.
 - The checks at the end: `photo-flows.mjs` 122 of 122 (it had 92), `setup-flows.mjs` 141 of 141, `recovery-flows.mjs` 47 of 47, `alerts-flows.mjs` 135 of 135 (run in two halves; 4 checks are in both), `capture-layout.mjs --compare` 286 screens with 0 differences, `a11y-audit.mjs` 0 failures on the 98 photo screens, linter, type-check, build and `i18n:check` pass. The last commit changes only comments and the photo checks, so after it only the photo checks, the linter, the type-check and the build were run again.
-- Reviewed twice by new agents who had not seen the reasoning, each finding checked by a second one. The first round found 4.34 to 4.38 and weak spots in the new checks. The second found 4.39 to 4.43 and three more weak spots. The weak spots are corrected.
+- Reviewed three times by new agents who had not seen the reasoning. In the first two rounds a second agent checked each finding. The first round found 4.34 to 4.38 and weak spots in the new checks. The second found 4.39 to 4.43 and more weak spots. The weak spots are corrected. The third, by reading only, found no new bug: one more, really rare way into 4.37 (written there), and two protections in `aa70ce4` that no check covers, both for really rare moments: `photo-picker.tsx:331` (a tap on a tile in the moment a photo closes) and `:235-241` (painting fails while that photo is open again). No checks were added for them.
 - Asked of the owner: 4.37 and 4.38. They happen every time with an ordinary double tap.
 - Not checked: Safari, Firefox, real phones.
 
@@ -1671,6 +1671,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Where: `app/_components/photo-cover.tsx:436-462` (the buttons), `app/_components/photo-viewer.tsx:34`
 - Problem: two photos are chosen together. "Next photo" is pressed twice. The next photo opens within one or two frames, with "Done" in the same place, so the second press closes it after a flash. It then counts as seen, and is posted without covers. The same can happen when a photo opens just as the person presses "Post sighting", because "Done" lies over it.
   Seen in a browser, at 390x844 and 1280x800, with 120 and 250 ms between the presses: every time.
+  Another way in, really rare, from the third review (read in the code, not seen in a browser): "Move pin" while a photo is being prepared, then a double click on "Back to form" on a window of about 1280x800. The second click lands on "Done" of the photo that has just opened. New with 4.36; before it the photo opened out of sight. The same fix covers it.
 - Fix: ignore "Done", "Next photo", "Remove this photo", Close and a press outside for half a second after a photo has opened, as 4.26 does for "Post sighting". Nothing on screen changes.
 - Checks: `photo-flows.mjs`: a double press leaves the second photo open.
 
