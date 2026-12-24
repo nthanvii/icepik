@@ -1163,8 +1163,8 @@ if (wants("loading")) {
   {
     // Pressed in the first moments. The Supabase client's code, which the saved
     // account and Settings need, comes when the check says so; or the report
-    // form's (`holds`).
-    const press = async (then, holds = CLIENT, wait = 2500) => {
+    // form's (`holds`). first: what the person did before.
+    const press = async (then, holds = CLIENT, first = null) => {
       const context = await returning();
       let release;
       const held = new Promise((done) => (release = done));
@@ -1173,13 +1173,14 @@ if (wants("loading")) {
       await waitForMap(page);
       // The report form's code: the account has been read by then.
       if (holds !== CLIENT) await page.waitForTimeout(1500);
+      await first?.(page);
       await page.click(".report-button");
       await then(page);
       release();
-      const started = await page.waitForSelector(".pick-banner", { timeout: wait }).then(() => true, () => false);
+      const started = await page.waitForSelector(".pick-banner", { timeout: 2500 }).then(() => true, () => false);
       return { context, page, started };
     };
-    const soon = await press((page) => page.waitForTimeout(300));
+    const soon = await press((page) => page.waitForTimeout(100));
     check("A report asked for before the account could be read starts once it has been", soon.started, await notice(soon.page));
     await soon.context.close();
     let told = "";
@@ -1194,11 +1195,27 @@ if (wants("loading")) {
     await slow.context.close();
     const search = ".search input";
     const typing = await press(async (page) => {
-      await page.click(search);
+      await page.focus(search);
       await page.keyboard.type("Mark");
     });
-    check("...and nothing starts for a person who went on to something else", !typing.started && (await activeIs(typing.page, search)));
+    check("...and nothing starts for a person who went on to type something else", !typing.started && (await activeIs(typing.page, search)));
     await typing.context.close();
+    const shortcut = await press((page) => page.keyboard.press("Control+k"));
+    check("...or went to the search with Ctrl+K", !shortcut.started && (await activeIs(shortcut.page, search)));
+    await shortcut.context.close();
+    const back = await press(
+      async (page) => {
+        await page.goBack();
+        await page.waitForSelector(".detail-card", { state: "detached", timeout: 3000 }).catch(() => {});
+      },
+      REPORT_FORM,
+      async (page) => {
+        await page.click(".report-list .report-row");
+        await page.waitForSelector(".detail-card");
+      },
+    );
+    check("...or closed a card with Back", !back.started && !(await back.page.locator(".detail-card").count()));
+    await back.context.close();
     const late = await press(async (page) => {
       await page.click(search);
       await page.keyboard.type("Mark");
@@ -1214,6 +1231,12 @@ if (wants("loading")) {
     const settings = await press(toSettings);
     check("Settings pressed after it opens once its code is here, and only Settings", !settings.started && (await settings.page.locator(".modal .settings").count()) === 1);
     await settings.context.close();
+    const twice = await press(async (page) => {
+      await page.click(".rail-settings");
+      await page.dblclick('#profile-menu [data-tab="general"]');
+    });
+    check("...also after a double click", (await twice.page.locator(".modal .settings").count()) === 1);
+    await twice.context.close();
     let focus = false;
     const away = await press(async (page) => {
       await toSettings(page);

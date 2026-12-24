@@ -736,14 +736,17 @@ export function MapApp() {
 
   // In the first moments a press may have to wait: for a dialog's code, or for
   // the saved account. The last press counts, and only until the person presses
-  // or types something else, so that nothing opens over what they went on to do.
+  // or types something else, or goes Back (backPressed) or to the search with
+  // Ctrl+K, so that nothing opens over what they went on to do.
   const waiting = useRef<AbortController | null>(null);
   function startWaiting() {
     waiting.current?.abort();
     const wait = new AbortController();
     const goOn = (event: Event) => {
-      // Tab and the arrows only move about.
+      // Tab and the arrows only move about, and the second click of a double
+      // click belongs to the first.
       if (event instanceof KeyboardEvent && !["Escape", "Enter", " "].includes(event.key)) return;
+      if (event instanceof MouseEvent && event.detail > 1) return;
       wait.abort();
     };
     for (const type of ["click", "input", "keydown"]) {
@@ -1048,6 +1051,7 @@ export function MapApp() {
     if (!input?.getClientRects().length || input.closest("[inert]")) return;
     if (getComputedStyle(input).visibility === "hidden") return;
     event.preventDefault();
+    waiting.current?.abort();
     input.focus();
     input.select();
   });
@@ -1065,6 +1069,7 @@ export function MapApp() {
   // over it.
   const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === dialog);
   function backPressed() {
+    waiting.current?.abort();
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
     if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)

@@ -133,6 +133,7 @@ So, for every problem, in every stage:
 | 1.32 | The connection drops between the terms and the map's code, and "Try again" is pressed while still offline | The browser's own error page shows instead of ICEPik's message. Loading the page again later works | fix: a few lines | open |
 | 1.33 | A translation tool or a browser extension changes the terms' text before the page's code runs: a slow connection | The page is built again: one dark frame in light mode, and the browser's toolbar loses ICEPik's colour for that visit. The terms and the map work | fix the colour: one line | open |
 | 2.51 | A first visit on a very slow connection (about 400 kbps), and the person starts something in the seconds between the map and the setup | The setup opens over it. What is typed into the search in that moment is lost | leave: the setup can be skipped, and the search keeps what was typed before | open |
+| 2.53 | In the first second or two on a slow connection: Enter is held down for half a second on an entry of the profile menu, or a notice is closed right after "Submit a report" | The dialog or the report doesn't open. The next press works | leave | open |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -255,6 +256,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
 | 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: open |  |
 | 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
+| 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: open |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -738,6 +740,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem: the language counted as loaded even when its own file had failed, so English stayed until the page was loaded again.
 - Fix: it counts as loaded only with its own file.
 - Checks: none in the repository. A development build takes another path, so the check could only fail on a normal build with a second language. Tried in a scratch copy with one: English stayed before, the language shows now.
+- For whoever builds the choice of a language: `useLanguageSetup` asks again only when the wanted language changes. On a phone set to Spanish whose Spanish file failed, choosing Spanish changes nothing, so the choice itself has to call `loadLanguage()`.
 - Done in stage 1: as described.
 
 ### 1.29 Accounts: renewing a session, the other answers
@@ -1037,8 +1040,8 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `app/_components/map-app.tsx` (`whenHere`, `openModal`).
 - Problem: only another dialog ended the wait. Settings opened also after Escape, or while the person typed in the search. A report started late put focus on the map and forgot what was typed. While Settings waited, focus was on nothing, because the profile menu it was chosen in had closed.
 - Fix: one wait for all of them, for the account in 2.49 too. It ends with any click, any typing, Escape, Enter or Space. Until the dialog opens, focus stays on the button of the profile menu.
-- Checks: `setup-flows.mjs` (`loading`), five new ones with the code held back. Four of them fail on the build before the fix.
-- Done in stage 1: as described.
+- Checks: `setup-flows.mjs` (`loading`), with the code held back. Four of them fail on the build before the fix.
+- Done in stage 1: as described. A second review found three ways of going on that the fix had missed: Back, Ctrl+K, and the second click of a double click, which ended the wait it belonged to. Fixed too, each with a check that failed before.
 
 ### 2.51 On a very slow first visit the setup opens over what the person started
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 2.27.
@@ -1054,6 +1057,13 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the title says "Set up · ICEPik" at first. When the first answer from a server action arrives, Next.js puts the page's own title back.
 - Fix: set it again when that happens.
 - Checks: `setup-flows.mjs`: the title a few seconds after the setup opened.
+
+### 2.53 Two ways to lose a press in the first moments
+- Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the second review of stage 1, 24 December 2026. A side effect of 2.50.
+- How often: really rare. Both need a slow connection with an empty cache and the first second or two after the pins.
+- Where: `app/_components/map-app.tsx` (`startWaiting`, `openModal`).
+- Problem: (1) Enter held down for half a second on an entry of the profile menu opens and closes the menu, and the dialog doesn't open. (2) "Submit a report", then the X of a notice before the account could be read: the report doesn't start. The next press works in both.
+- Fix, if wanted: ignore repeated keys while waiting, and clicks inside a notice.
 
 ## Speed (area 2)
 
