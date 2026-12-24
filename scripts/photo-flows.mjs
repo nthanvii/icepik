@@ -1000,6 +1000,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
         await press();
         await page.waitForTimeout(120);
+        await viewer(page).waitFor();
         await press();
         await page.waitForTimeout(700);
         const covers = await viewer(page).locator(".photo-cover").count();
