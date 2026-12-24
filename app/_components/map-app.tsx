@@ -25,7 +25,7 @@ import {
   useSetupDone,
   type PlaceName,
 } from "@/lib/device-storage";
-import { usePressUnderPhoto } from "@/lib/double-press";
+import { pressedSoonAfter, usePressUnderPhoto } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -742,11 +742,16 @@ export function MapApp() {
   function startWaiting() {
     waiting.current?.abort();
     const wait = new AbortController();
+    const since = performance.now();
     const goOn = (event: Event) => {
-      // Tab and the arrows only move about, and the second click of a double
-      // click belongs to the first.
+      // The second press of a double press belongs to the first. The profile
+      // menu has closed, so it lands on whatever was under it.
+      if (event.type === "click" && pressedSoonAfter(since, event)) {
+        event.preventDefault();
+        return event.stopPropagation();
+      }
+      // Tab and the arrows only move about.
       if (event instanceof KeyboardEvent && !["Escape", "Enter", " "].includes(event.key)) return;
-      if (event instanceof MouseEvent && event.detail > 1) return;
       wait.abort();
     };
     for (const type of ["click", "input", "keydown"]) {

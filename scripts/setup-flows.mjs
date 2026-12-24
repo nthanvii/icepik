@@ -50,8 +50,8 @@
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,demo,phone,loading,waiting,
-//            language
+//            places,alerts,pages,finish,settings,demo,phone,loading,outline,
+//            waiting,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1130,41 +1130,6 @@ if (wants("loading")) {
   }
 
   {
-    const context = await returning();
-    let broken = true;
-    await holdFile(context, OUTLINE, () => broken && "fail");
-    const page = await context.newPage();
-    await guard(page);
-    await page.goto(url, { waitUntil: "domcontentloaded" });
-    await waitForMap(page);
-    const reportForm = () => STEPS["report-form"](page, { layout: "desktop" }).then(() => true, () => false);
-    page.setDefaultTimeout(6000);
-    const first = await reportForm();
-    check("Without the outline of the covered places, a pin can't be checked", !first && (await notice(page)) === "Couldn't check this spot. Try again.", await notice(page));
-    await page.keyboard.press("Escape");
-    broken = false;
-    check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
-    await context.close();
-  }
-
-  {
-    // The outline also keeps the map on the covered places.
-    const context = await returning();
-    let asked = 0;
-    await holdFile(context, OUTLINE, () => (asked++, "fail"));
-    const page = await openPage(context);
-    await waitForMap(page);
-    for (let i = 0; i < 40 && !asked; i++) await page.waitForTimeout(100);
-    await page.waitForTimeout(1000);
-    const before = asked;
-    await page.focus(".leaflet-container");
-    await page.keyboard.press("ArrowRight");
-    for (let i = 0; i < 30 && asked === before; i++) await page.waitForTimeout(100);
-    check("Without the outline, the map's next move asks for it again", before > 0 && asked > before, `${before}, then ${asked}`);
-    await context.close();
-  }
-
-  {
     // The map's code takes two seconds; the first request for the sightings
     // fails, or the Supabase client's code does.
     for (const broken of [null, "sightings", "client"]) {
@@ -1317,6 +1282,43 @@ if (wants("loading")) {
   }
 }
 
+if (wants("outline")) {
+  {
+    const context = await returning();
+    let broken = true;
+    await holdFile(context, OUTLINE, () => broken && "fail");
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await waitForMap(page);
+    const reportForm = () => STEPS["report-form"](page, { layout: "desktop" }).then(() => true, () => false);
+    page.setDefaultTimeout(6000);
+    const first = await reportForm();
+    check("Without the outline of the covered places, a pin can't be checked", !first && (await notice(page)) === "Couldn't check this spot. Try again.", await notice(page));
+    await page.keyboard.press("Escape");
+    broken = false;
+    check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
+    await context.close();
+  }
+
+  {
+    // The outline also keeps the map on the covered places.
+    const context = await returning();
+    let asked = 0;
+    await holdFile(context, OUTLINE, () => (asked++, "fail"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    for (let i = 0; i < 40 && !asked; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(1000);
+    const before = asked;
+    await page.focus(".leaflet-container");
+    await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 30 && asked === before; i++) await page.waitForTimeout(100);
+    check("Without the outline, the map's next move asks for it again", before > 0 && asked > before, `${before}, then ${asked}`);
+    await context.close();
+  }
+}
+
 if (wants("waiting")) {
   {
     // The Supabase client's code fails, as with a lost connection.
@@ -1345,8 +1347,8 @@ if (wants("waiting")) {
     // Pressed in the first moments. The Supabase client's code, which the saved
     // account and Settings need, comes when the check says so; or the report
     // form's (`holds`). first: what the person did before.
-    const press = async (then, holds = CLIENT, first = null) => {
-      const context = await returning();
+    const press = async (then, holds = CLIENT, first = null, size = "1280x800") => {
+      const context = await returning({ size });
       let release;
       const held = new Promise((done) => (release = done));
       await holdFile(context, holds, () => held);
@@ -1378,10 +1380,10 @@ if (wants("waiting")) {
     const typing = await press(async (page) => {
       await page.focus(search);
       await page.keyboard.type("Mark");
-    });
+    }, REPORT_FORM);
     check("...and nothing starts for a person who went on to type something else", !typing.started && (await activeIs(typing.page, search)));
     await typing.context.close();
-    const shortcut = await press((page) => page.keyboard.press("Control+k"));
+    const shortcut = await press((page) => page.keyboard.press("Control+k"), REPORT_FORM);
     check("...or went to the search with Ctrl+K", !shortcut.started && (await activeIs(shortcut.page, search)));
     await shortcut.context.close();
     const back = await press(
@@ -1397,7 +1399,9 @@ if (wants("waiting")) {
     );
     check("...or closed a card with Back", !back.started && !(await back.page.locator(".detail-card").count()));
     await back.context.close();
+    // A press within half a second counts as the rest of a double press.
     const late = await press(async (page) => {
+      await page.waitForTimeout(550);
       await page.click(search);
       await page.keyboard.type("Mark");
     }, REPORT_FORM);
@@ -1405,19 +1409,31 @@ if (wants("waiting")) {
     check("...nor when the report form's code comes late", !late.started && typed === "Mark" && (await activeIs(late.page, search)), typed);
     await late.context.close();
     const toSettings = async (page) => {
+      await page.waitForTimeout(550);
       await page.click(".rail-settings");
       await page.click('#profile-menu [data-tab="general"]');
-      await page.waitForTimeout(200);
+      await page.waitForTimeout(550);
     };
     const settings = await press(toSettings);
     check("Settings pressed after it opens once its code is here, and only Settings", !settings.started && (await settings.page.locator(".modal .settings").count()) === 1);
     await settings.context.close();
-    const twice = await press(async (page) => {
-      await page.click(".rail-settings");
-      await page.dblclick('#profile-menu [data-tab="general"]');
-    });
-    check("...also after a double click", (await twice.page.locator(".modal .settings").count()) === 1);
-    await twice.context.close();
+    // The menu closes at the first press, so the second lands on what was under
+    // it: a sighting's row, or "Submit a report" on a tablet. Each press counts
+    // as the first, as on iPhones.
+    for (const size of ["1280x800", "820x1180"]) {
+      const twice = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".rail-settings");
+        const box = await page.locator('#profile-menu [data-tab="general"]').boundingBox();
+        for (let i = 0; i < 2; i++) {
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          await page.waitForTimeout(120);
+        }
+      }, CLIENT, null, size);
+      const cards = await twice.page.locator(".detail-card").count();
+      check(`${size}: ...and nothing else with it after a double press`, (await twice.page.locator(".modal .settings").count()) === 1 && !twice.started && !cards, `report ${twice.started}, ${cards} cards`);
+      await twice.context.close();
+    }
     let focus = false;
     const away = await press(async (page) => {
       await toSettings(page);
