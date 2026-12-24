@@ -532,7 +532,14 @@ if (wants("outage") && !liveRun) {
     const session = { ...(await mock("/auth/v1/signup", {})), expires_at: Math.floor(Date.now() / 1000) - 60 };
     return { id: session.user.id, cookie: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
   }
-  const sessionIn = (value) => JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
+  // The session in a cookie, or null: a deleted one is empty.
+  const sessionIn = (value) => {
+    try {
+      return JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
+    } catch {
+      return null;
+    }
+  };
   async function visit(renewals) {
     const { id, cookie } = await account();
     await mock("/__mock/renewals", renewals);
@@ -551,7 +558,7 @@ if (wants("outage") && !liveRun) {
   check("The server renews the session before it answers the page", usual.ok && usual.renewed && usual.tries === 1, told(usual));
   const slow = await visit({ wait: 1500 });
   check("...also when that takes a moment", slow.ok && slow.renewed, told(slow));
-  for (const [answer, name, limit] of [["503", "is down", 2], ["none", "doesn't answer", 6]]) {
+  for (const [answer, name, limit] of [["503", "is down", 2], ["429", "is busy", 2], ["none", "doesn't answer", 6]]) {
     const out = await visit({ answer });
     check(`While the sign-in service ${name}, the page comes within ${limit} seconds`, out.ok && out.seconds < limit, told(out));
     check("...with the session's cookie left as it was", out.ok && out.set.length === 0, told(out));
@@ -559,34 +566,48 @@ if (wants("outage") && !liveRun) {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     check("...and the server doesn't try again behind it", (await requests("/auth/v1/token")) === 1, `${await requests("/auth/v1/token")} tries`);
   }
+  // A server action waits for its session. The account outlives that too: the
+  // answer comes after the service has recovered, with the session renewed.
+  {
+    const { id, cookie } = await account();
+    await mock("/__mock/renewals", { answer: "429" });
+    const answer = fetch(url, { method: "POST", body: "", headers: { cookie: `${COOKIE}=${cookie}` }, signal: AbortSignal.timeout(30000) });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await mock("/__mock/renewals", {});
+    const set = await answer.then((response) => response.headers.getSetCookie().filter((line) => line.startsWith(COOKIE)), () => []);
+    const value = set.length === 1 && set[0].split(";")[0].slice(COOKIE.length + 1);
+    check("A server action that comes while the service is busy keeps the account", sessionIn(value)?.user.id === id, `${set.length} cookies`);
+  }
   // The same in the browser: the map works during it, and the account is the same after it.
-  await mock("/__mock/renewals", {});
-  const page = await newPage("/");
-  const context = page.context();
-  const { id, cookie } = await account();
-  await page.close();
-  await context.clearCookies();
-  await context.addCookies([{ name: COOKIE, value: cookie, url }]);
-  await mock("/__mock/renewals", { answer: "503" });
-  await mock("/__mock/requests", {});
-  const again = await context.newPage();
-  const start = performance.now();
-  await again.goto(url, { waitUntil: "domcontentloaded" });
-  const pins = await again.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
-  const seconds = (performance.now() - start) / 1000;
-  check("During it, a browser shows the pins within 8 seconds", pins && seconds < 8, `${seconds.toFixed(1)} s`);
-  await mock("/__mock/renewals", {});
-  const same = await (async () => {
-    for (let i = 0; i < 90; i++) {
-      const value = (await context.cookies(url)).find((c) => c.name === COOKIE)?.value;
-      const session = value && sessionIn(value);
-      if (session && session.expires_at * 1000 > Date.now()) return session.user.id === id;
-      await again.waitForTimeout(1000);
-    }
-    return false;
-  })();
-  check("...and after it, the person still has their account", same && (await requests("/auth/v1/signup")) === 0, `${await requests("/auth/v1/signup")} new accounts`);
-  await context.close();
+  for (const [answer, name] of [["503", "is down"], ["429", "is busy"]]) {
+    await mock("/__mock/renewals", {});
+    const page = await newPage("/");
+    const context = page.context();
+    const { id, cookie } = await account();
+    await page.close();
+    await context.clearCookies();
+    await context.addCookies([{ name: COOKIE, value: cookie, url }]);
+    await mock("/__mock/renewals", { answer });
+    await mock("/__mock/requests", {});
+    const again = await context.newPage();
+    const start = performance.now();
+    await again.goto(url, { waitUntil: "domcontentloaded" });
+    const pins = await again.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    const seconds = (performance.now() - start) / 1000;
+    check(`While the service ${name}, a browser shows the pins within 8 seconds`, pins && seconds < 8, `${seconds.toFixed(1)} s`);
+    await mock("/__mock/renewals", {});
+    const same = await (async () => {
+      for (let i = 0; i < 90; i++) {
+        const value = (await context.cookies(url)).find((c) => c.name === COOKIE)?.value;
+        const session = value && sessionIn(value);
+        if (session && session.expires_at * 1000 > Date.now()) return session.user.id === id;
+        await again.waitForTimeout(1000);
+      }
+      return false;
+    })();
+    check("...and after it, the person still has their account", same && (await requests("/auth/v1/signup")) === 0, `${await requests("/auth/v1/signup")} new accounts`);
+    await context.close();
+  }
 }
 
 await browser.close();

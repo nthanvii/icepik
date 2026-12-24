@@ -70,7 +70,8 @@
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
 // POST /__mock/renewals says how the next session renewals are answered:
-// { answer: "503" } as while Supabase Auth is down, { answer: "none" } never,
+// { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
+// it has too much to do, { answer: "none" } never,
 // { wait: 1500 } that many milliseconds late, {} as usual again.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
@@ -247,6 +248,7 @@ async function accounts(req, url) {
     if (url.searchParams.get("grant_type") === "refresh_token") {
       if (renewals.answer === "none") return new Promise(() => {});
       if (renewals.answer === "503") return authError(503, "unexpected_failure", "Service unavailable");
+      if (renewals.answer === "429") return authError(429, "over_request_rate_limit", "Request rate limit reached");
       if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
       if (!s || s.ended) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");

@@ -215,7 +215,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
-| 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved |  |
+| 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -710,7 +710,8 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - How often: not seen in normal use with few people, but not practically impossible either.
 - Where: `lib/supabase/`.
 - Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
-- Checks: none yet.
+- Checks: `recovery-flows.mjs` (`outage`).
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. The details follow here once it is live.
 
 ## Looked at and left alone (area 1)
 

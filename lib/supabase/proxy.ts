@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { projectFor } from "./config";
+import { sessionFetch } from "./renewals";
 
 // The longest a page waits for Supabase Auth. A renewal takes a fraction of a
 // second; during an outage the client would go on trying for half a minute,
@@ -29,7 +30,7 @@ function patience() {
     async fetch(input: RequestInfo | URL, init?: RequestInit) {
       if (over) throw new TypeError("The page has gone out");
       try {
-        const response = await fetch(input, { ...init, signal: connection.signal });
+        const response = await sessionFetch(input, { ...init, signal: connection.signal });
         if (response.status >= 500) giveUp();
         return response;
       } catch (error) {
@@ -62,7 +63,7 @@ export async function updateSession(request: NextRequest) {
   // A server action needs the session: it waits as long as it takes.
   const limit = request.method === "GET" ? patience() : null;
   const supabase = createServerClient(url!, key!, {
-    ...(limit ? { global: { fetch: limit.fetch } } : {}),
+    global: { fetch: limit ? limit.fetch : sessionFetch },
     ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
     cookies: {
       getAll() {
