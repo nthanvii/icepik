@@ -197,7 +197,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
-| 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved |  |
+| 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
@@ -572,6 +572,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   2. Don't answer a try with a made-up error of another kind: auth-js deletes an expired session on any error that isn't a failed connection (`_callRefreshToken`).
   3. Don't drop the renewal itself: it is what sets the account's cookie from the server (see "For other areas" on Safari).
 - Checks: none. scripts/mock-supabase.mjs would need two switches: a session whose access token has expired, and `/auth/v1/token` not answering (its POST /__mock/expire ends sightings, not sessions). Then check in recovery-flows.mjs that the page answers within a few seconds and the account is still there afterwards.
+- Done in stage 1: for page views (GET) the server gives up after the first try that fails, or after 4 seconds without an answer, and answers with the session as it was; the browser's own client renews it later (`patience()` in `lib/supabase/proxy.ts`). After that no request of that client leaves the server any more: to the client it looks like a lost connection, the one error after which it never deletes a session (points 1 and 2). A renewal that works still sets the cookie from the server (point 3), and server actions wait as before. New switch in `mock-supabase.mjs` (POST /__mock/renewals) and new checks in `recovery-flows.mjs` (`outage`): on the build before it the page didn't come within 15 seconds.
 
 ### 1.11 A change of language throws away what is open
 - Group: C. Stage: 1, because react.tsx is changed there anyway; it must be done before Spanish or Indonesian is switched on. Risk: low. Effort: small. Recommend: yes.

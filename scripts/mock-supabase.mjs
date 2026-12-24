@@ -69,6 +69,9 @@
 // Authorization: never a body or a header), so a check can prove the demo's
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
+// POST /__mock/renewals says how the next session renewals are answered:
+// { answer: "503" } as while Supabase Auth is down, { answer: "none" } never,
+// { wait: 1500 } that many milliseconds late, {} as usual again.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
 // the server would alert for; POST /__mock/push deletes them all, as the
@@ -228,6 +231,9 @@ const replaceKey = (u) => {
   return key;
 };
 
+// How a session renewal is answered (POST /__mock/renewals).
+let renewals = {};
+
 // Auth and the recovery-key functions. Returns [status, body] or null.
 async function accounts(req, url) {
   const path = url.pathname;
@@ -239,6 +245,9 @@ async function accounts(req, url) {
   if (path === "/auth/v1/token" && req.method === "POST") {
     const input = await readBody(req);
     if (url.searchParams.get("grant_type") === "refresh_token") {
+      if (renewals.answer === "none") return new Promise(() => {});
+      if (renewals.answer === "503") return authError(503, "unexpected_failure", "Service unavailable");
+      if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
       if (!s || s.ended) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
       s.ended = true;
@@ -794,6 +803,11 @@ http
       if (req.method === "POST") requests = [];
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
+    }
+    if (url.pathname === "/__mock/renewals" && req.method === "POST") {
+      renewals = await readBody(req);
+      res.writeHead(200, h);
+      return res.end("{}");
     }
     if (url.pathname === "/__mock/age" && req.method === "POST") {
       const input = await readBody(req);
