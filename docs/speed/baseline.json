@@ -1,0 +1,65 @@
+{
+  "started": "2026-12-24T15:42:07.659Z",
+  "finished": "2026-12-24T15:49:49.160Z",
+  "builds": [
+    "0b2af95"
+  ],
+  "cpu": 5.6,
+  "network": "1.6 Mbps down, 750 Kbps up, 150 ms",
+  "screen": "390x844",
+  "chrome": "159.0.8154.112",
+  "warmUp": 3520.5,
+  "calibration": [
+    {
+      "cpu": 2,
+      "pins": [
+        3325,
+        3262.9,
+        3279.5
+      ],
+      "middle": 3279.5
+    },
+    {
+      "cpu": 5,
+      "pins": [
+        3631.8,
+        3568.1,
+        3752
+      ],
+      "middle": 3631.8
+    },
+    {
+      "cpu": 5.6,
+      "pins": [
+        3724.2,
+        3731.1,
+        3683,
+        3817.2,
+        3751.5
+      ],
+      "middle": 3731.1
+    }
+  ],
+  "runs": [
+    {"build":"0b2af95","lang":"en","group":"first","run":1,"terms":2850.3,"reacts":2886.7,"agree":1293.1,"kb":575.5,"js":316,"later":0,"files":[["Document","/",5518],["Font","/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",32528],["Stylesheet","/_next/static/chunks/08u-uhct4n7x~.css",3475],["Stylesheet","/_next/static/chunks/0r_54hbe6mr2l.css",25149],["Script","/_next/static/chunks/045g~0~zva_mv.js",6535],["Script","/_next/static/chunks/01mczl_~bdrp-.js",10617],["Script","/_next/static/chunks/10~x95jhs6ns3.js",71421],["Script","/_next/static/chunks/0solucylyacqm.js",41060],["Script","/_next/static/chunks/turbopack-0cl-z_a1vb297.js",4546],["Script","/_next/static/chunks/0fsi8lw5utejl.js",629],["Script","/_next/static/chunks/0d3tkj33oycf2.js",14210],["Script","/_next/static/chunks/0.8yeqe4or5v_.js",997],["Script","/_next/static/chunks/0-~w7n7l3mrvg.js",166029],["Image","/_next/static/media/icepik-logo.0vm28j004idup.svg",53595],["Other","/icon.svg",139226]]},
+    {"build":"0b2af95","lang":"en","group":"read","run":1,"agree-read":1013},
+    {"build":"0b2af95","lang":"en","group":"return","run":1,"pin":3748.8,"blocked":1351,"pin-kb":987.4,"blockedToPin":805,"allKb":1136,"files":[["Document","/",5514],["Font","/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",32528],["Stylesheet","/_next/static/chunks/08u-uhct4n7x~.css",3475],["Stylesheet","/_next/static/chunks/0r_54hbe6mr2l.css",25149],["Script","/_next/static/chunks/045g~0~zva_mv.js",6535],["Script","/_next/static/chunks/01mczl_~bdrp-.js",10617],["Script","/_next/static/chunks/10~x95jhs6ns3.js",71421],["Script","/_next/static/chunks/0solucylyacqm.js",41060],["Script","/_next/static/chunks/turbopack-0cl-z_a1vb297.js",4546],["Script","/_next/static/chunks/0fsi8lw5utejl.js",629],["Script","/_next/static/chunks/0d3tkj33oycf2.js",14210],["Script","/_next/static/chunks/0.8yeqe4or5v_.js",997],["Script","/_next/static/chunks/0-~w7n7l3mrvg.js",166029],["Other","/rest/v1/sightings",0],["Script","/_next/static/chunks/0478txmvdt.s0.js",8705],["Script","/_next/static/chunks/06r9_3ub2r-4z.js",43141],["Fetch","/",1282],["Fetch","/rest/v1/sightings",3477],["Other","/icon.svg",139226],["Other","/rest/v1/sighting_reporters",0],["Other","/rest/v1/sighting_votes",0],["Other","/rest/v1/profiles",0],["Fetch","/rest/v1/sighting_reporters",365],["Fetch","/rest/v1/sighting_votes",365],["Fetch","/rest/v1/profiles",365],["Script","/_next/static/chunks/0ker6ssdsc7gb.js",834],["Script","/_next/static/chunks/0wvz07y3o-igh.js",296995],["Script","/_next/static/chunks/0bdoytovv5_nd.js",2331],["Stylesheet","/_next/static/chunks/0rinnwxnclnyq.css",10503],["Script","/_next/static/chunks/0pwz1q3b5_xho.js",97090]],"pin-cached":2836.1,"blocked-cached":1409,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"taps","run":1,"key":304,"move":227,"moveMiddle":68.4,"form":144,"form-shown":700.4,"card":600,"card-shown":670.4,"menu":128,"settings":328,"settings-shown":429.9},
+    {"build":"0b2af95","lang":"en","group":"first","run":2,"terms":2843.9,"reacts":2873.6,"agree":1214.2,"kb":575.5,"js":316,"later":0},
+    {"build":"0b2af95","lang":"en","group":"read","run":2,"agree-read":892.7},
+    {"build":"0b2af95","lang":"en","group":"return","run":2,"pin":3715.8,"blocked":1174,"pin-kb":987.4,"blockedToPin":665,"allKb":1136,"pin-cached":2700.9,"blocked-cached":1308,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"taps","run":2,"key":280,"move":339.4,"moveMiddle":67,"form":144,"form-shown":656.9,"card":576,"card-shown":623.5,"menu":128,"settings":264,"settings-shown":393.7},
+    {"build":"0b2af95","lang":"en","group":"first","run":3,"terms":2825.5,"reacts":2848.7,"agree":1291.3,"kb":575.5,"js":316,"later":0},
+    {"build":"0b2af95","lang":"en","group":"read","run":3,"agree-read":941.8},
+    {"build":"0b2af95","lang":"en","group":"return","run":3,"pin":3760.6,"blocked":1272,"pin-kb":987.4,"blockedToPin":781,"allKb":1136,"pin-cached":2722.7,"blocked-cached":1315,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"taps","run":3,"key":320,"move":360,"moveMiddle":69,"form":136,"form-shown":684.1,"card":496,"card-shown":545.1,"menu":144,"settings":224,"settings-shown":322.5},
+    {"build":"0b2af95","lang":"en","group":"first","run":4,"terms":2754.8,"reacts":2783.7,"agree":1257.5,"kb":575.5,"js":316,"later":0},
+    {"build":"0b2af95","lang":"en","group":"read","run":4,"agree-read":942.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":4,"pin":3682.5,"blocked":1070,"pin-kb":987.4,"blockedToPin":644,"allKb":1136,"pin-cached":2332.8,"blocked-cached":1031,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"taps","run":4,"key":288,"move":363,"moveMiddle":70.9,"form":144,"form-shown":653,"card":536,"card-shown":588.1,"menu":112,"settings":232,"settings-shown":324.4},
+    {"build":"0b2af95","lang":"en","group":"first","run":5,"terms":2797,"reacts":2830.1,"agree":1180.5,"kb":575.5,"js":316,"later":0},
+    {"build":"0b2af95","lang":"en","group":"read","run":5,"agree-read":1011.5},
+    {"build":"0b2af95","lang":"en","group":"return","run":5,"pin":3788.6,"blocked":1348,"pin-kb":987.4,"blockedToPin":812,"allKb":1136,"pin-cached":2690.6,"blocked-cached":1289,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"taps","run":5,"key":312,"move":262,"moveMiddle":71.2,"form":152,"form-shown":770.3,"card":592,"card-shown":688.5,"menu":144,"settings":288,"settings-shown":416.1}
+  ]
+}
