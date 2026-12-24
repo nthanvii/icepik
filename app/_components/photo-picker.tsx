@@ -43,7 +43,8 @@ export function photoAccessFor(user: User | null | undefined, available: boolean
 type Props = {
   access: PhotoAccess;
   photos: PreparedPhoto[];
-  onChange: React.Dispatch<React.SetStateAction<PreparedPhoto[]>>;
+  // Only this component changes the list, so it always hands over all of it.
+  onChange: (photos: PreparedPhoto[]) => void;
   busy: boolean;
   // Whether a photo is being made ready (chosen, or covered): the report
   // waits for it before it's posted.
@@ -73,11 +74,16 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   const seq = useRef(0);
   // Covers chosen but not yet painted into the photo sent, by photo.
   const pending = useRef(new Map<Blob, Cover[]>());
+  // The report's photos as they are now. `photos` is the list of the last
+  // draw: when two things end in the same moment (a cover painted, a photo
+  // ready, one removed), the second must build on what the first one did, or
+  // a photo loses its covers. So every change goes through update.
   const latest = useRef(photos);
+  function update(change: (list: PreparedPhoto[]) => PreparedPhoto[]) {
+    latest.current = change(latest.current);
+    onChange(latest.current);
+  }
   const mounted = useRef(true);
-  useEffect(() => {
-    latest.current = photos;
-  }, [photos]);
   // The uncovered copy shown large is let go if the form closes under it.
   const shownUrl = useRef<string | null>(null);
   useEffect(() => {
@@ -131,11 +137,11 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   }
 
   // Shows the first of these photos still in the list, or none.
-  function show(queue: Blob[], list = photos) {
+  function show(queue: Blob[]) {
     const [original, ...rest] = queue;
     if (!original) return setViewer(null);
-    const photo = list.find((other) => other.original === original);
-    if (!photo) return show(rest, list);
+    const photo = latest.current.find((other) => other.original === original);
+    if (!photo) return show(rest);
     onAttention?.();
     setViewer({
       original,
@@ -152,7 +158,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   // then opens large, to cover what shouldn't be seen, then the next.
   async function choose(files: File[]) {
     setMessage(null);
-    const room = PHOTO_LIMITS.count - photos.length;
+    const room = PHOTO_LIMITS.count - latest.current.length;
     let problem: ErrorCode | null = files.length > room ? "photoTooMany" : null;
     const added: PreparedPhoto[] = [];
     setPreparing(true);
@@ -171,12 +177,8 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     setMessage(problem);
     if (problem) onAttention?.();
     if (!added.length) return;
-    const list = [...latest.current, ...added];
-    onChange(list);
-    show(
-      added.map((photo) => photo.original),
-      list,
-    );
+    update((list) => [...list, ...added]);
+    show(added.map((photo) => photo.original));
   }
 
   // The covers chosen for a photo are painted into a new copy of it, from
@@ -200,7 +202,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
       if (!result.ok && now && pending.current.get(original) === covers) {
         pending.current.delete(original);
         URL.revokeObjectURL(now.url);
-        onChange((list) => list.filter((other) => other.original !== original));
+        update((list) => list.filter((other) => other.original !== original));
         // Shown large again meanwhile: it closes, as it isn't there any more.
         setViewer((open) => {
           if (open?.original !== original) return open;
@@ -215,7 +217,7 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
     }
     pending.current.delete(original);
     URL.revokeObjectURL(now.url);
-    onChange((list) => list.map((other) => (other.original === original ? result.photo : other)));
+    update((list) => list.map((other) => (other.original === original ? result.photo : other)));
   }
 
   // The photo shown large closed, however it was (Done or Next photo,
@@ -226,9 +228,10 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   function closed(covers: Cover[], step: -1 | 0 | 1) {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
-    const index = photos.findIndex((other) => other.original === viewer.original);
-    if (index >= 0) void cover(photos[index], covers);
-    const target = step && index >= 0 ? photos[index + step] : null;
+    const list = latest.current;
+    const index = list.findIndex((other) => other.original === viewer.original);
+    if (index >= 0) void cover(list[index], covers);
+    const target = step && index >= 0 ? list[index + step] : null;
     if (target) return show([target.original, ...viewer.queue.filter((original) => original !== target.original)]);
     if (viewer.queue.length) return show(viewer.queue);
     focusAfter.current = index >= 0 ? index : "add";
@@ -238,15 +241,14 @@ export function PhotoPicker({ access, photos, onChange, busy, onWorking, onAtten
   function remove() {
     if (!viewer) return;
     URL.revokeObjectURL(viewer.shown);
-    const photo = photos.find((other) => other.original === viewer.original);
-    const list = photos.filter((other) => other !== photo);
+    const photo = latest.current.find((other) => other.original === viewer.original);
     if (photo) {
       URL.revokeObjectURL(photo.url);
       pending.current.delete(photo.original);
+      update((list) => list.filter((other) => other !== photo));
     }
-    onChange(list);
     setMessage(null);
-    if (viewer.queue.length) return show(viewer.queue, list);
+    if (viewer.queue.length) return show(viewer.queue);
     // Its tile is gone: focus goes to "Add".
     focusAfter.current = "add";
     setViewer(null);

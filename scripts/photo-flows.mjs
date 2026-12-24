@@ -17,6 +17,9 @@
 //     Remove this photo work; Escape and Back close only the photo, and focus
 //     goes back to its tile; the stored photo has its covered parts black,
 //     even when Post is pressed straight after Done;
+//   - no cover is lost when two things end at the same moment (the photos are
+//     held back and let go together to force it): a cover painted while
+//     another photo gets ready or is removed;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -34,7 +37,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,presses,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,presses,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -61,7 +64,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, presses, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, presses, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -424,6 +427,52 @@ const cardPixel = (page, n, x, y) =>
     return [...g.getImageData(Math.floor(x * picture.naturalWidth), Math.floor(y * picture.naturalHeight), 1, 1).data].slice(0, 3);
   }, [x, y]);
 const black = (rgb) => rgb.every((c) => c < 24);
+// The same for the form's tile n: what would be sent. Null when the tile
+// shows a photo that was already let go.
+const tilePixel = (page, n, x, y) =>
+  page.locator(".modal .photo-tile img").nth(n).evaluate(async (img, [x, y]) => {
+    const picture = new Image();
+    picture.src = img.src;
+    if (!(await picture.decode().then(() => true, () => false))) return null;
+    const canvas = new OffscreenCanvas(picture.naturalWidth, picture.naturalHeight);
+    const g = canvas.getContext("2d");
+    g.drawImage(picture, 0, 0);
+    return [...g.getImageData(Math.floor(x * picture.naturalWidth), Math.floor(y * picture.naturalHeight), 1, 1).data].slice(0, 3);
+  }, [x, y]);
+
+// Two things that end at the same moment, on purpose: from hold() on, every
+// photo that is made (chosen, or covered) is finished but not handed over,
+// until window.__photos.release() lets them all go, oldest first. With
+// "newest", the newest first.
+const canHold = (page) =>
+  page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    const held = [];
+    let holding = false;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) {
+      real.call(this, (blob) => (holding ? held.push(() => callback(blob)) : callback(blob)), ...rest);
+    };
+    window.__photos = {
+      hold: () => (holding = true),
+      held: () => held.length,
+      release: (order) => {
+        holding = false;
+        const all = held.splice(0);
+        (order === "newest" ? all.reverse() : all).forEach((go) => go());
+      },
+    };
+  });
+const hold = (page) => page.evaluate(() => void window.__photos.hold());
+const release = (page) => page.evaluate(() => window.__photos.release());
+const held = (page, count) => page.waitForFunction((count) => window.__photos.held() === count, count, { timeout: 30000 });
+const idle = (page) => page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+const openTile = async (page, n) => {
+  await page.locator(".modal .photo-tile").nth(n).click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+};
+const shows = (page, text) =>
+  page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
+
 // "Post sighting", and on phones the question that comes first.
 async function pressPost(page) {
   await page.click(".modal .report-submit");
@@ -571,6 +620,89 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await Promise.all([page.mouse.move(x, y), page.mouse.down(), page.mouse.up()]);
     const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
     check(label("Post pressed at the moment a photo is ready posts the report"), posted, await notice(page));
+    await page.context().close();
+  }
+
+  if (wants("covers")) {
+    // A photo is never sent without the covers drawn on it, whatever ends at
+    // the same moment. The covered place is light in the photo itself.
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    await openReportForm(page);
+    await canHold(page);
+    await page.locator(".modal .choice").first().click();
+    const set = await testPhotos();
+    const blue = file("blue.jpg", "image/jpeg", set.blue);
+    const green = file("green.webp", "image/webp", set.webp);
+    const input = '.modal .photo-section input[type="file"]';
+    const spot = [0.8, 0.3];
+    const coveredTile = async (n) => {
+      const pixel = await tilePixel(page, n, ...spot);
+      return pixel !== null && black(pixel);
+    };
+    const emptyForm = async () => {
+      while (await previews(page)) {
+        await openTile(page, 0);
+        await viewerButton(page, "Remove this photo").click();
+        await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+      }
+    };
+
+    // A cover is painted at the moment another photo is ready.
+    for (const order of ["oldest", "newest"]) {
+      await choose(page, [blue]);
+      await hold(page);
+      await page.setInputFiles(input, [green]);
+      await held(page, 1);
+      await openTile(page, 0);
+      await tapPhoto(page, ...spot);
+      await viewerButton(page, "Done").click();
+      await held(page, 2);
+      await page.evaluate((order) => window.__photos.release(order), order);
+      const seen = await shows(page, "Photo 2 of 2");
+      if (await viewer(page).count()) await closeViewer(page);
+      await idle(page);
+      check(label(`A cover painted just ${order === "oldest" ? "after" : "before"} another photo is ready stays`),
+        seen && (await previews(page)) === 2 && (await coveredTile(0)), `shown ${seen}, photos ${await previews(page)}`);
+      await emptyForm();
+    }
+
+    // Two photos chosen together: the first is covered, and while the cover is
+    // painted the second is removed, or "Previous" goes back to the first.
+    for (const button of ["Remove this photo", "Previous"]) {
+      await choose(page, [blue, green], { keep: true });
+      await viewer(page).locator(".cover-stage img").waitFor();
+      await tapPhoto(page, ...spot);
+      await hold(page);
+      await viewerButton(page, "Next photo").click();
+      await shows(page, "Photo 2 of 2");
+      await held(page, 1);
+      const name = button === "Previous" ? ".photo-nav-button" : ".cover-quiet";
+      // The browser reports that a photo closed at its next frame. The page is
+      // held until that is due, so the cover ends just before it.
+      await page.evaluate((name) => {
+        document.querySelector(`dialog.photo-viewer[open] ${name}`).click();
+        const until = performance.now() + 100;
+        while (performance.now() < until);
+        window.__photos.release();
+      }, name);
+      if (button === "Previous") {
+        await shows(page, "Photo 1 of 2");
+        await viewer(page).locator(".cover-stage img").waitFor();
+        check(label("Previous, just as the photo before it is covered, shows its covers"), (await coverBoxes(page)).length === 1);
+        await closeViewer(page);
+      } else {
+        await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+      }
+      await idle(page);
+      const left = await previews(page);
+      check(label(`${button}, just as the other photo is covered: it stays covered`),
+        left === (button === "Previous" ? 2 : 1) && (await coveredTile(0)), `photos ${left}`);
+      await emptyForm();
+    }
+
     await page.context().close();
   }
 
