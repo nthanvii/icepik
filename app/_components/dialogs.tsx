@@ -4,9 +4,14 @@
 // code is here (whenHere), so none ever shows empty.
 import type { ComponentProps } from "react";
 import { later } from "@/lib/later";
+import { clientCode } from "@/lib/supabase/client-code";
 
-// Settings and the setup share most of their code.
-export const settingsCode = later(() => import("./settings-and-setup"));
+// Settings and the setup share most of their code. Both work with the account,
+// so the Supabase client has to be here too.
+export const settingsCode = later(async () => {
+  const [code] = await Promise.all([import("./settings-and-setup"), clientCode.load()]);
+  return code;
+});
 export const reportCode = later(() => import("./report-form"));
 export const rightsCode = later(() => import("./rights-resources"));
 

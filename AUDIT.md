@@ -242,7 +242,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved |  |
 | 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved |  |
-| 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved |  |
+| 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
@@ -989,6 +989,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Watch out: today `supabase === null` means "not connected to a database" (map:1091, 1489, 1931-1934, 1948, 2765, 2790). "Not loaded yet" must become something else, or people read "not connected" at the start. Needs 2.4 first.
 - Gain: about 60 KB less to download and run before the first pin on a returning visit. The brief says that visit has about 460 KB before the first pin and needs about 300.
 - Checks: `measure-speed.mjs` (returning visit); all four flow scripts for the session.
+- Done in stage 1: `lib/first-sightings.ts` asks for the sightings with the project's public key alone, as soon as the shell runs for someone who agreed before, else at "I agree". `useLiveSightings` puts that answer on the map; if it failed, the client asks. The client's code (`lib/supabase/client-code.ts`, 68 KB compressed) comes after the map screen's, and is asked for again if its download fails. `connected` (the project is set up) replaces `supabase === null` where the app says "not connected"; "Submit a report" pressed before the account could be read goes on by itself once it has been. Settings and the setup wait for the client as part of their own code. Measured with 1.1 to 3.4 and 2.27 against 0b2af95 (three runs each, the final numbers come at the end of the stage): first pin 4.0 s instead of 4.6 with an empty cache and 3.0 instead of 4.4 with a full one; 1.2 s instead of 1.9 after "I agree" for someone who read the terms. New checks in `setup-flows.mjs` (`loading`).
 
 ### 2.27 All dialogs are part of the first download
 - Group: A. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as the three separate steps below.

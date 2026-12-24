@@ -33,7 +33,7 @@ import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
-import type { Later } from "@/lib/later";
+import { useLater, type Later } from "@/lib/later";
 import { readLayout, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
@@ -48,7 +48,7 @@ import {
   type Status,
   type VoteType,
 } from "@/lib/sightings";
-import { createClient, type Client } from "@/lib/supabase/client";
+import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -294,14 +294,14 @@ export function MapApp() {
   const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
-  const [supabase] = useState<Client | null>(() =>
-    projectFor(demo).configured ? createClient(demo) : null,
-  );
+  const connected = projectFor(demo).configured;
+  const supabase = useClient(demo);
   // undefined until the saved session (if any) has been read.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   // New pins from Realtime, for the in-app notice (set further down).
   const newSightingRef = useRef<((sighting: Sighting) => void) | null>(null);
   const { sightings, loadState, now, upsert, remove, reload, live, lastSync } = useLiveSightings(
+    demo,
     supabase,
     (sighting) => newSightingRef.current?.(sighting),
   );
@@ -338,17 +338,14 @@ export function MapApp() {
   const setupDue = setupOpen ?? setupDone === false;
   // It shows once its code is here (dialogs.tsx). On a first visit that is
   // there already, unless the terms took no time.
-  const [setupHere, setSetupHere] = useState(() => settingsCode.get() !== null);
+  const setupHere = useLater(settingsCode) !== null;
   const setupShowing = setupDue && setupHere;
   useEffect(() => {
     if (!setupDue || setupHere) return;
     let cancelled = false;
-    settingsCode.load().then(
-      () => !cancelled && setSetupHere(true),
-      // Couldn't be downloaded: the map goes on without it, and it opens at
-      // the next visit.
-      () => !cancelled && setSetupOpen(false),
-    );
+    // Couldn't be downloaded: the map goes on without it, and it opens at the
+    // next visit.
+    settingsCode.load().catch(() => !cancelled && setSetupOpen(false));
     return () => {
       cancelled = true;
     };
@@ -735,6 +732,7 @@ export function MapApp() {
   // Runs `open` once a dialog's code is here (dialogs.tsx): at once, unless it
   // is pressed in the first moments. The last press counts.
   const openings = useRef(0);
+  const sayNotLoaded = () => showNotice(msg(navigator.onLine ? "error.generic" : "error.offline"));
   function whenHere(code: Later<unknown>, open: () => void) {
     const turn = ++openings.current;
     if (code.get()) return open();
@@ -742,7 +740,7 @@ export function MapApp() {
       () => {
         if (turn === openings.current) open();
       },
-      () => showNotice(msg(navigator.onLine ? "error.generic" : "error.offline")),
+      sayNotLoaded,
     );
   }
 
@@ -1532,8 +1530,27 @@ export function MapApp() {
     showPoints([place, ...nearPlace(place)]);
   }
 
+  const reportWanted = useRef(false);
+  const onAccountRead = useEffectEvent(() => {
+    if (reportWanted.current) startReport();
+    reportWanted.current = false;
+  });
+  const accountRead = user !== undefined;
+  useEffect(() => {
+    if (accountRead) onAccountRead();
+  }, [accountRead]);
+
   function startReport() {
-    if (!supabase) return showNotice(msg("error.notConnected"));
+    if (!connected) return showNotice(msg("error.notConnected"));
+    // Pressed in the first moments, before the saved account could be read:
+    // it goes on by itself.
+    if (user === undefined) {
+      reportWanted.current = true;
+      return void clientCode.load().catch(() => {
+        reportWanted.current = false;
+        sayNotLoaded();
+      });
+    }
     if (!user) {
       setStarterHidden(false);
       return showNotice(msg("error.accountNotReady"));
@@ -1979,9 +1996,9 @@ export function MapApp() {
 
   // Counts only once there's something to count: "0 sightings" while
   // loading would read like an all-clear.
-  const listReady = Boolean(supabase) && loadState === "ready" && Boolean(bounds);
+  const listReady = connected && loadState === "ready" && Boolean(bounds);
   let listMessage: { title: string; text?: string; retry?: boolean } | null = null;
-  if (!supabase) {
+  if (!connected) {
     listMessage = { title: t("error.listNotConnectedTitle"), text: t("error.notConnected") };
   } else if (loadState === "loading" || !bounds) {
     listMessage = { title: t("map.list.loading") };
@@ -2168,7 +2185,7 @@ export function MapApp() {
         <SightingsMap
           ref={mapApi}
           sightings={sightings}
-          settled={!supabase || loadState !== "loading"}
+          settled={!connected || loadState !== "loading"}
           selectedId={selectedId}
           onSelect={selectSighting}
           onSelectGroup={(ids) => {
@@ -2816,7 +2833,7 @@ export function MapApp() {
               <RightsResources />
             ) : settingsProps ? (
               <SettingsDialog {...settingsProps} />
-            ) : (
+            ) : connected ? null : (
               <p>{t("error.notConnected")}</p>
             )}
           </section>

@@ -1,26 +1,32 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { onDemoPage, readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { askForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
 import { useLanguageSetup, useT } from "@/lib/i18n/react";
+import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
-import { loadMapApp, useMapScreen } from "./map-code";
+import { mapCode } from "./map-code";
 import { POLICY_VERSION } from "./policy-version";
 
-// Someone who agreed before goes straight to the map: ask for its code as
-// soon as this file runs, not once the page is ready.
-if (typeof window !== "undefined" && readAcceptedPolicyVersion() === POLICY_VERSION) void loadMapApp();
+// Someone who agreed before goes straight to the map: ask for its code and the
+// sightings as soon as this file runs, not once the page is ready.
+if (typeof window !== "undefined" && readAcceptedPolicyVersion() === POLICY_VERSION) {
+  mapCode.load().catch(() => {});
+  askForSightings(onDemoPage());
+}
 
 // demo: the demo at /demo (see demo-context.tsx).
 export function IcepikApp({ demo = false }: { demo?: boolean }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
-  const mapScreen = useMapScreen();
+  const map = useLater(mapCode);
+  const [mapFailed, setMapFailed] = useState(false);
   useEffect(() => {
-    if (agreed) void loadMapApp();
+    if (agreed) mapCode.load().catch(() => setMapFailed(true));
   }, [agreed]);
   // The language: chosen on the phone, its texts loaded while the splash
   // shows (at once for English).
@@ -34,8 +40,8 @@ export function IcepikApp({ demo = false }: { demo?: boolean }) {
   let screen = <div className="splash" aria-busy="true" />;
   if (accepted !== undefined && languageReady) {
     if (!agreed) screen = <ConsentScreen updated={accepted !== null} />;
-    else if (mapScreen === "failed") screen = <MapFailed />;
-    else if (mapScreen) screen = mapScreen;
+    else if (map) screen = map.screen;
+    else if (mapFailed) screen = <MapFailed />;
   }
   return <DemoContext value={demo}>{screen}</DemoContext>;
 }

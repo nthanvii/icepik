@@ -35,7 +35,8 @@
 //   - a returning person's map: if its code can't be downloaded the screen
 //     says so and "Try again" works, a pin check asks again for the outline of
 //     the covered places, the first position moves the map however late
-//     Leaflet arrives, the map behind the pins starts after them, and a dialog opens only
+//     Leaflet arrives, the sightings are asked for before the map's code
+//     is here, the map behind the pins starts after them, and a dialog opens only
 //     with its code, or says that it couldn't be downloaded;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
@@ -963,9 +964,7 @@ async function holdFile(context, holds, act) {
     const body = await response?.text().catch(() => null);
     if (body == null) return;
     if (holds.test(body)) {
-      const answer = act(body);
-      if (answer === "fail") return route.abort();
-      await answer;
+      if ((await act(body)) === "fail") return route.abort();
     }
     await route.fulfill({ response, body }).catch(() => {});
   });
@@ -973,6 +972,16 @@ async function holdFile(context, holds, act) {
 const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
+const CLIENT = /GoTrueClient/;
+
+// (These pages count as offline where the checks run without a network.)
+async function saidNotLoaded(page) {
+  for (let i = 0; i < 50; i++) {
+    if (/^(Something went wrong|You're offline)/.test(await notice(page))) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+}
 
 if (wants("loading")) {
   for (const size of ["1280x800", "390x844"]) {
@@ -1006,6 +1015,44 @@ if (wants("loading")) {
     broken = false;
     check("The next pin asks for the outline again, and the form opens", await reportForm(), await notice(page));
     await context.close();
+  }
+
+  {
+    // The map's code takes two seconds; the first request for the sightings
+    // fails, or the Supabase client's code does.
+    for (const broken of [null, "sightings", "client"]) {
+      const context = await returning();
+      const asked = [];
+      let codeAt = 0;
+      let fails = broken;
+      await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+        if (route.request().method() === "GET") asked.push({ at: Date.now(), headers: await route.request().allHeaders() });
+        if (fails === "sightings" && asked.length === 1) return route.fulfill({ status: 500, body: "" });
+        await route.fallback();
+      });
+      await holdFile(context, /./, async (body) => {
+        if (CLIENT.test(body) && fails === "client") return "fail";
+        if (!LEAFLET.test(body)) return;
+        await new Promise((done) => setTimeout(done, 2000));
+        codeAt = Date.now();
+      });
+      const page = await openPage(context);
+      const pins = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+      if (!broken) {
+        check("The sightings are asked for before the map's code is here", pins && asked[0]?.at < codeAt, JSON.stringify({ pins, before: codeAt - asked[0]?.at }));
+        const { cookie, authorization } = asked[0]?.headers ?? {};
+        check("...with the public key alone, not the person's account", !cookie && authorization === "Bearer test-anon-key", `cookie ${Boolean(cookie)}, account ${authorization?.length > 30}`);
+      } else if (broken === "sightings") check("If that request fails, the client asks again", pins && asked.length > 1);
+      else {
+        check("Without the Supabase client's code, the pins show all the same", pins && !(await page.locator(".list-empty").count()));
+        await page.click(".report-button");
+        check("...a report can't start, and a message says so", await saidNotLoaded(page), await notice(page));
+        fails = null;
+        await page.click(".report-button");
+        check("...the next press waits for the account, then a report starts", await page.waitForSelector(".pick-banner", { timeout: 10000 }).then(() => true, () => false), await notice(page));
+      }
+      await context.close();
+    }
   }
 
   for (const late of [true, false]) {
@@ -1068,8 +1115,7 @@ if (wants("loading")) {
     await waitForMap(page);
     await page.waitForTimeout(1500);
     await press(page);
-    for (let i = 0; i < 50 && !(await notice(page)); i++) await page.waitForTimeout(100);
-    const told = /^(Something went wrong|You're offline)/.test(await notice(page));
+    const told = await saidNotLoaded(page);
     check(`${name}: if its code can't be downloaded, a message says so`, told && asked > 0, `${asked} requests, "${await notice(page)}"`);
     answer = "late";
     await press(page);

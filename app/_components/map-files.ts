@@ -13,20 +13,17 @@ export const loadVectorMap = () => import("./vector-map");
 // Nothing here starts the map or contacts anyone else. A file that fails is
 // asked for again by the map.
 export async function loadMapFilesAhead(signal: AbortSignal) {
-  try {
+  for (const load of [loadDialogs, loadOutline]) {
     await idle();
     if (signal.aborted) return;
-    await loadDialogs();
-    await loadOutline();
-    await idle();
-    if (signal.aborted || !hasWebGL2()) return;
-    const { WORKER_URL } = await loadVectorMap();
-    await idle();
-    // MapLibre asks for its worker only when a map starts. Read to the end,
-    // so that the browser keeps it.
-    const worker = await fetch(WORKER_URL, { priority: "low", signal });
-    await worker.arrayBuffer();
-  } catch {
-    // Offline, or stopped because the map is starting.
+    await load();
   }
+  await idle();
+  if (signal.aborted || !hasWebGL2()) return;
+  const { WORKER_URL } = await loadVectorMap();
+  await idle();
+  // MapLibre asks for its worker only when a map starts. Read to the end, so
+  // that the browser keeps it.
+  const worker = await fetch(WORKER_URL, { priority: "low", signal });
+  await worker.arrayBuffer();
 }

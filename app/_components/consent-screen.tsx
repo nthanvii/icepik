@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
+import { askForSightings } from "@/lib/first-sightings";
 import { useT } from "@/lib/i18n/react";
 import { BrandLogo } from "./brand-logo";
 import { useDemo } from "./demo-context";
@@ -50,7 +51,10 @@ export function ConsentScreen({ updated }: { updated: boolean }) {
     // Still focusable and announced while it can't be used, so keyboard and
     // screen reader users can find it and hear why.
     if (!readToEnd) return;
-    setBlocked(!acceptPolicy(POLICY_VERSION));
+    const kept = acceptPolicy(POLICY_VERSION);
+    // The map screen comes next: the sightings are on their way before it.
+    if (kept) askForSightings(demo);
+    setBlocked(!kept);
   }
 
   return (

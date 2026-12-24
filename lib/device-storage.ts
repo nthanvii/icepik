@@ -38,7 +38,7 @@ const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avat
 // browser: a language can hint at where someone is from.
 const LANGUAGE_KEY = "icepik.language";
 
-function onDemoPage() {
+export function onDemoPage() {
   if (typeof window === "undefined") return false;
   const path = window.location.pathname;
   return path === "/demo" || path.startsWith("/demo/");
