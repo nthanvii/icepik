@@ -124,8 +124,8 @@ So, for every problem, in every stage:
 | 1.16 | The terms change while ICEPik is open in two tabs | The tabs ask to agree in turns | leave, but look at it again when the terms change | leave |
 | 7.1 | ICEPik is closed in the second or so in which alerts are being turned on | Alerts keep coming, and the app says that they are off | fix: private, and the person can't stop it | yes, in stage 2 |
 | 7.27 | "Clear this device" in the second or so in which alerts are being turned on | The exact place of home comes back on a phone that was cleared | fix: private | yes, in stage 2 |
-| 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | open |
-| 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | open |
+| 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
+| 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -214,7 +214,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
-| 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | asked at checkpoint 2 |  |
+| 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved |  |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -327,8 +327,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.42 | Escape out of "Move pin" also closes the photo that was waiting | C | first | low | small | yes | approved | done, `403a902`, in pull request 38 |
 | 4.43 | Focus on "Next" is lost when another photo gets ready | C | first | low | small | yes | approved | done, `1dfd600`, in pull request 38 |
 | 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved | done in stage 1 |
-| 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: open |  |
-| 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: open |  |
+| 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave |  |
+| 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave |  |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
