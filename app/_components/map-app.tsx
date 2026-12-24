@@ -1,5 +1,8 @@
 "use client";
 
+// Leaflet's styles first: globals.css changes some of them.
+import "leaflet/dist/leaflet.css";
+import "@/app/globals.css";
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { photosAvailable } from "@/app/actions/photos";

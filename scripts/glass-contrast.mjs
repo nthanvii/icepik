@@ -36,7 +36,7 @@
 //     see-through stop of --lava-fade.
 // --glass-tint-lamp goes over that; the blur is not counted.
 //
-// Every value comes from those two blocks of app/globals.css; the script
+// Every value comes from those two blocks of app/base.css; the script
 // fails if a token it needs is missing, or if a colour is written in a way
 // it can't read.
 import { readFileSync } from "node:fs";
@@ -55,7 +55,8 @@ cli({
 });
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, "..", "app", "globals.css"), "utf8");
+// The colours are in the first, the glass and the account views in the second.
+const css = ["base.css", "globals.css"].map((name) => readFileSync(join(here, "..", "app", name), "utf8")).join("\n");
 
 const NEEDED = [
   "--surface",
@@ -93,7 +94,7 @@ const NEEDED = [
 
 function rootTokens(source, selector) {
   const start = source.search(selector);
-  if (start < 0) throw new Error(`No ${selector} block in app/globals.css`);
+  if (start < 0) throw new Error(`No ${selector} block in app/base.css`);
   const open = source.indexOf("{", start);
   let depth = 0;
   let end = open;
@@ -127,7 +128,7 @@ const MODES = {
 let tokens = DARK;
 const missing = NEEDED.filter((name) => !(name in tokens));
 if (missing.length) {
-  console.error(`Missing from :root in app/globals.css: ${missing.join(", ")}`);
+  console.error(`Missing from :root in app/base.css: ${missing.join(", ")}`);
   process.exit(2);
 }
 

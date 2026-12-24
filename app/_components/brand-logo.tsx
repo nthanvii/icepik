@@ -26,7 +26,7 @@ export function BrandLogo({
 }
 
 // For what the server draws, which can't know the mode: both logos are in the
-// page, and globals.css shows the one for data-theme on <html>. The other
+// page, and base.css shows the one for data-theme on <html>. The other
 // isn't downloaded.
 export function BothLogos({ className }: { className: string }) {
   return (

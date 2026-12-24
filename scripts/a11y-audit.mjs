@@ -498,7 +498,7 @@ function clippedText() {
   return out;
 }
 
-// Phones: text a person reads is at least 16px (the rule in app/globals.css).
+// Phones: text a person reads is at least 16px (the rule in app/base.css and app/globals.css).
 // Its exceptions there: the tab labels and the map's credits.
 function smallText() {
   const out = [];

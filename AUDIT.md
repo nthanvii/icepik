@@ -417,7 +417,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.24 | Leftovers | A | 3 | low | small | yes | approved without the texts, those after stage 2 |  |
 | 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
 | 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
-| 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved |  |
+| 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
 | 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | after stage 2 |  |
@@ -2716,6 +2716,7 @@ Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, 
   - `scripts/glass-contrast.mjs` reads the colours (58) and one rule of the lamp (`lavaBackdrop()`, 114-119) from `app/globals.css`. It must read both files and check the same things.
 - Gain: about 18 KB less on the terms screen (about 1 KB less than that until 1.23 is done, because Tailwind's unused classes move along with its import), plus about 2.5 KB if `leaflet.css` moves too. That is 0.1 s at 1.6 Mbps, all of it before the first paint, and less to parse. A returning person downloads the same amount in two files, so ask for `globals.css` as early as the map's code, and measure the first pin as well.
 - Checks: `capture-layout.mjs --compare` (its states include the terms but no page of the setup), `a11y-audit.mjs`, `glass-contrast.mjs`. No script checks every colour: compare pictures of every state before and after. Add a check that "I agree" never shows the map without its styles.
+- Done in stage 1: as described. `app/base.css` (1,094 lines) holds the first screen's styles, `app/globals.css` (7,075) the rest; the rules were cut and moved by a script, and none was lost or changed but the three icon sizes of 8.12, which had no effect. Moved as well: what the screen without the map's code needs (`.map-failed`, `.list-empty`, `.link-button`) and the rules of 1.3. `.primary-button` is written twice in one rule for high contrast, so that it weighs as much as the list it came from. Compared before and after: every style of every element on 70 to 73 screens in each of eight forms (computer, tablet, phone upright and on its side; light, dark, high contrast, more contrast, less motion): no difference but positions, random names and pictures, and a control caught in the middle of a transition. Of the 4,372 pairs of rules that changed places, only the four named above ever meet. Measured against the build before it (five runs each, not calibrated; the final numbers come at the end of the stage): terms after 0.73 s instead of 0.88, 238.8 KB instead of 259.6; the first pin is the same (3.72 s and 3.77). New checks in `setup-flows.mjs` (`loading`): the map never shows without its styles, and says so if they don't come. For the translators: rules that moved out of `globals.css` are now in `base.css`.
 
 ### Tailwind: numbers for item 1.23 (no item of its own)
 
@@ -2822,7 +2823,7 @@ Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, 
 - Checks: no script looks at where the message stands: the flow scripts read the hidden copy for screen readers, and `capture-layout.mjs` has no state with a message. So compare pictures with a notice at each size, also over the banner and the naming form.
 
 ### 8.12 Rules that a later rule always replaces
-- Group: A. Stage: 3 (the three icon sizes with 8.1). Risk: low. Effort: small. Recommend: yes.
+- Group: A. Stage: 3 (the three icon sizes with 8.1). Risk: low. Effort: small. Recommend: yes. The three icon sizes went in stage 1, with 8.1.
 - Where and why, all in css. What is shown today stays:
   - Icon sizes: `.search-clear svg` 601-604, `.search-save svg` 611-614, `.rights-card-close svg` 879-882, by `.icon-button svg` 1199 (1.5rem is shown, 1.125 and 1.25 are written). `.search-icon` 559-562, by `.icon-button svg`, 1977 and 2001; then the class in `icons.tsx:31` is unused as well.
   - Shadows from before the glass: 1012 and 1028 (by 3158), 1165 (by 4823, 4918, 5045), 1273 (by 3988 and 5036), 2446 and 2544 (by 4814), 2572 (by 5556), 3373 (by 3382), 4643 (by 5045); `.card` at 526-530 (by 3397, 4823; `.search` still needs it).

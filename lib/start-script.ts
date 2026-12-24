@@ -4,7 +4,7 @@
 //
 // The server draws the terms (consent-screen.tsx) for everyone, because it
 // can't know who agreed already. The script leaves marks on <html>, and
-// app/globals.css follows them until the app shell has read the same things
+// app/base.css follows them until the app shell has read the same things
 // and takes the marks away (useStartMarks in icepik-app.tsx). data-start is a
 // list of words, or empty:
 //   hold      don't show the terms: the person agreed to this version, or

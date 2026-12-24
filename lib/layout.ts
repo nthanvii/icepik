@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-// Which layout the stylesheet is showing. globals.css sets --layout on the
-// root element inside the media queries that lay the page out, so the
-// breakpoints are written once, there. Desktop is anything it doesn't name.
+// Which layout the stylesheets are showing. base.css and globals.css set
+// --layout on the root element inside the media queries that lay the page
+// out, so the breakpoints are written once, there. Desktop is anything it doesn't name.
 export type Layout = "phone" | "tablet" | "desktop";
 
 export function readLayout(): Layout {

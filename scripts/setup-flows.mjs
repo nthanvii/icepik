@@ -1080,9 +1080,10 @@ async function returning(options = {}) {
 
 // Holds back the app's own files with a certain text in them (Leaflet's code,
 // the outline of the covered places): act() answers "fail", or a promise to
-// wait for, or nothing. Every other file goes through.
-async function holdFile(context, holds, act) {
-  await context.route(/\/_next\/static\/.*\.(js|json)$/, async (route) => {
+// wait for, or nothing. Every other file goes through. Style files name much of
+// what the code does too, so they are looked at only where `files` says so.
+async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|json)$/) {
+  await context.route(files, async (route) => {
     // Still under way when a check closes its page: nothing to answer.
     const response = await route.fetch().catch(() => null);
     const body = await response?.text().catch(() => null);
@@ -1247,6 +1248,24 @@ if (wants("loading")) {
     const early = await page.locator(".modal").count();
     const open = await page.waitForSelector(dialog, { timeout: 5000 }).then(() => true, () => false);
     check(`...the next press asks again, and it opens once it is all there, with focus in it`, !early && open && (await activeIs(page, focus)), JSON.stringify({ early, open }));
+    await context.close();
+  }
+
+  for (const broken of [false, true]) {
+    // The map screen's styles come late, or not at all.
+    const context = await returning();
+    let there = false;
+    await holdFile(context, /\.report-row\b[^{}]*\{/, async () => {
+      await new Promise((done) => setTimeout(done, 1500));
+      there = true;
+      return broken && "fail";
+    }, /\/_next\/static\/.*\.css$/);
+    const page = await openPage(context);
+    const shown = await page.waitForSelector(broken ? ".map-failed button" : ".app", { timeout: 8000 }).then(() => true, () => false);
+    if (broken) {
+      const look = shown && (await page.locator(".map-failed button").evaluate((el) => [getComputedStyle(el).display, el.getBoundingClientRect().left > 200]));
+      check("Without the map's styles, the screen says it couldn't load, and looks as it should", shown && there && look[0] === "flex" && look[1], JSON.stringify(look));
+    } else check("The map never shows without its styles", shown && there && (await page.locator(".app").evaluate((el) => getComputedStyle(el).position !== "static" || getComputedStyle(el).display !== "block")));
     await context.close();
   }
 

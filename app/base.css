@@ -1,0 +1,1094 @@
+@import "tailwindcss";
+
+/* The styles that the first screen needs: the colours, the page's basics, the
+   buttons and the terms. app/layout.tsx loads this file for every page. The
+   rest, app/globals.css, comes with the map screen's code (map-app.tsx) and
+   after this file, so its rules win where both weigh the same. */
+
+:root {
+  --surface: #1a1e22;
+  --rail: #1c2029;
+  --card: #333438;
+  --line: #30343c;
+  --field: #242a31;
+  --field-line: #3e4448;
+  --text: #ffffff;
+  /* Secondary text. At least 4.5:1 on every surface it's used on: 6.8:1 on
+     --surface, 5.1:1 on --card, 4.6:1 on a hovered card (#3a3b40). */
+  --muted: #a3a6ae;
+  --subtle: #a9aebb;
+  --link: #5ba7ee;
+  --red: #ff1d25;
+  /* Behind small white text, where --red is too light (4.8:1 instead of 3.9:1). */
+  --red-strong: #e3101b;
+  --yellow: #ffc800;
+  /* Behind dark text (6.2:1). It stays lighter than --red-strong, so the two
+     vote buttons differ for colour-blind people too. */
+  --green: #33b56b;
+  --blue: #4f93c8;
+  /* Behind white text on buttons, where --blue is too light (5.4:1 instead of 3.3:1). */
+  --blue-strong: #2f6f9f;
+  /* Card glass: floating cards that hold text. The tint alone must pass
+     over a white map, with the blur not counted and the glow at its
+     brightest. scripts/glass-contrast.mjs proves it; the ratios below are
+     its worst cases (over white, glow included). */
+  /* #0d0f11. Only mixed into the tint and the shadow. */
+  --glass-ink: color-mix(in srgb, var(--surface) 50%, black);
+  /* The lowest tint that passes with 0.1 to spare (87% passes with less).
+     #2a2c2e over white. Text 4.78:1 (.status-text-verified #ff6b70; --muted
+     5.44:1), status icons on their chips 3.11:1 (verified), focus ring
+     4.0:1 (5.66:1 over a black map). */
+  --glass-tint: color-mix(in srgb, var(--glass-ink) 88%, transparent);
+  /* The light inside the glass, in the top of a card. Counted under all
+     text, so the worst cases above include it (#2e3032 at its brightest). */
+  --glass-glow: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--text) 2%, transparent),
+    transparent 5rem
+  );
+  /* Decorative lines and shadow: no contrast role. 1px all round. */
+  --glass-line: color-mix(in srgb, var(--text) 9%, transparent);
+  /* 1px on the top edge. */
+  --glass-shine: color-mix(in srgb, var(--text) 16%, transparent);
+  --glass-shadow: 0 0.625rem 1.875rem color-mix(in srgb, var(--glass-ink) 40%, transparent);
+  /* Rows on glass darken instead of lighten. Hovered: text 5.39:1
+     (#ff6b70), icons 3.44:1 (verified). Pressed: text 5.85:1, icons 3.71:1. */
+  --glass-hover: color-mix(in srgb, black 18%, transparent);
+  --glass-pressed: color-mix(in srgb, black 32%, transparent);
+  /* Overlay glass: the layer behind dialogs. No text sits on it, and the
+     dialog on it is opaque, so it has no contrast role: a hint of what is
+     behind, no more. */
+  --overlay-tint: rgb(5 7 10 / 0.6);
+  /* Where the device asks for less transparency. */
+  --overlay-solid: rgb(5 7 10 / 0.92);
+  /* Edge of text boxes and choice cards: 4.56:1 on --surface, 3.6:1 on
+     card glass, 3.68:1 where the search field sits on a white map. */
+  --control-line: color-mix(in srgb, var(--text) 46%, var(--surface));
+  /* Lava lamp: the moving background of the consent screen and of Log in
+     and Save account. Blues only: red, yellow and green carry status
+     meaning. scripts/glass-contrast.mjs reads all of these. */
+  /* #1f303e. The lamp's base, and where the fade on the account views ends. */
+  --lava-base: color-mix(in srgb, var(--blue-strong) 22%, var(--surface));
+  --lava-1: color-mix(in srgb, var(--blue-strong) 70%, var(--surface));
+  --lava-2: var(--blue-strong);
+  --lava-3: color-mix(in srgb, var(--blue) 55%, var(--surface));
+  --lava-4: color-mix(in srgb, var(--link) 35%, var(--surface));
+  /* How strongly the blobs show over the base: 1 on tablets and desktop,
+     --lava-strength-phone on phones (set in the Lava lamp section). The
+     lamp's brightest point is #376f9f: the logo's words 4.72:1 on it, the
+     pause button's edge 3.14:1, its white focus ring 5.33:1. */
+  --lava-strength: 1;
+  --lamp-button-edge: var(--control-line);
+  /* The owner's choice, not a contrast limit: up to 1 passes, since the top
+     of the fade is the harder case for the phone card. */
+  --lava-strength-phone: 0.6;
+  /* Account views: the map shows at the top and fades into the base. The
+     contrast proof counts the brightness() (it must come last) and the most
+     see-through stop of the fade. */
+  --lava-fade: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--lava-base) 45%, transparent) 0,
+    color-mix(in srgb, var(--lava-base) 62%, transparent) 7%,
+    color-mix(in srgb, var(--lava-base) 80%, transparent) 14%,
+    color-mix(in srgb, var(--lava-base) 92%, transparent) 22%,
+    var(--lava-base) 30%
+  );
+  /* Glass over the lamp: the consent card, the account dialog (tablets,
+     desktop) and the account card (phones). No backdrop-filter: what is
+     behind it is ours. 66% is the lowest that passes with 0.1 to spare.
+     Worst cases: consent card text 5.08:1 (--muted), edges 3.36:1
+     (--control-line); account dialog text 4.93:1, edges 3.26:1, focus ring
+     3.62:1; phone card text 5.11:1, edges 3.38:1 (over the fade's top). */
+  --glass-tint-lamp: color-mix(in srgb, var(--surface) 70%, transparent);
+  /* More text tones: --soft is nearly --text, --note is for longer notes,
+     --quiet for the quietest lines. */
+  --soft: #d6dbe7;
+  --note: #c6c8ce;
+  --quiet: #b5b8bf;
+  /* On coloured buttons: white on red and blue, dark on green and yellow. */
+  --on-fill: #ffffff;
+  --on-bright: #1d1f26;
+  --red-press: #c90e18;
+  --danger-press: #b82626;
+  --blue-press: #255a82;
+  /* Hovered and pressed rows and buttons. */
+  --wash: rgb(255 255 255 / 0.08);
+  --wash-soft: rgb(255 255 255 / 0.055);
+  --card-hover: #3a3b40;
+  --card-selected: #44464c;
+  /* Pressed: darker in both modes, so the words on it only get clearer (dark)
+     or stay above 4.5:1 (light). */
+  --card-press: #25262a;
+  --card-edge: #5a5f69;
+  --hairline: #4a4f57;
+  --scroll-thumb: #5a5c63;
+  --knob-off: #c6c8ce;
+  --knob-on: #ffffff;
+  /* Blue chips, links and the open tab. */
+  --blue-ink: #8ec3ee;
+  --blue-wash: rgb(79 147 200 / 0.2);
+  --blue-wash-soft: rgb(79 147 200 / 0.12);
+  --chip: #243548;
+  --chip-ink: #7fb6ee;
+  --tab-on: #39587b;
+  --tab-on-ink: #7caee6;
+  /* Under the list of places found, which hangs over the reports. */
+  --results-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.45);
+  --bar-line: var(--glass-line);
+  --bar-shadow: var(--glass-shadow);
+  /* The small maps beside the light and dark choices: the same in both modes. */
+  --mini-light: #fafaf8;
+  --mini-light-road: #c5ccd4;
+  --mini-light-bar: #ffffff;
+  --mini-dark: #1a1a1a;
+  --mini-dark-road: #4a4f57;
+  --mini-dark-bar: #39404a;
+  /* The three statuses: the word, the icon and the chip behind the icon. In
+     light mode the words are dark and only the icon and chip carry colour. */
+  --verified-word: #ff6b70;
+  --verified-word-row: #ff8085;
+  --verified-word-selected: #ff9a9e;
+  --verified-icon: var(--red);
+  --verified-icon-strong: #ff5f65;
+  --verified-dot: #ff6b70;
+  --verified-wash: rgb(255 29 37 / 0.16);
+  --unverified-word: var(--yellow);
+  --unverified-icon: var(--yellow);
+  /* Round the yellow icon and dot, where the yellow is too faint. */
+  --unverified-edge: transparent;
+  --unverified-wash: rgb(255 200 0 / 0.16);
+  --disputed-word: #b5b8bf;
+  --disputed-icon: #b5b8bf;
+  --disputed-edge: #8d9099;
+  --disputed-wash: rgb(141 144 153 / 0.18);
+  /* Warnings and errors. */
+  --warn-ink: #ffe08a;
+  --warn-icon: var(--yellow);
+  --warn-wash: rgb(255 200 0 / 0.1);
+  --error-ink: #ffb4b4;
+  --error-wash: rgb(244 59 59 / 0.15);
+  /* Messages, the consent card without the lamp, and the photo viewer, which
+     is dark in both modes, so photos are judged on the same ground. */
+  --notice: #f2f3f5;
+  --notice-ink: #1d1f26;
+  --notice-wash: rgb(0 0 0 / 0.08);
+  --consent-solid: #262830;
+  --photo-mat: #111416;
+  --shadow: #000000;
+  /* Behind the iPhone's white clock in the installed app, light mode only. */
+  --status-bar: #1a1e22;
+  /* On the map. Pins keep their colours in both modes; what changes is what
+     has to stand out from the map behind it. */
+  --map-ground: #1a1a1a;
+  --pin-edge: #ffffff;
+  --pin-dark: #1a1e22;
+  --pin-disputed: #646872;
+  --pin-yellow-edge: #8a6a00;
+  --my-dot: #1a73e8;
+  --ring-outer: #ffffff;
+  --ring-gap: #1d1f26;
+  --searched: #f2f3f5;
+  --searched-ink: #1d1f26;
+  --searched-edge: #1d1f26;
+  --control-hover: #262b31;
+  --map-control-shadow: 0 0 0 0.0625rem rgb(255 255 255 / 0.25), 0 0.25rem 0.75rem rgb(0 0 0 / 0.5);
+  --credit: rgb(29 31 38 / 0.85);
+  --credit-ink: #c6c8ce;
+  --credit-link: #8ec3ee;
+  --rail-width: 7.375rem;
+  --panel-width: min(26.75rem, calc(100vw - var(--rail-width) - 26rem));
+  --font-sans: var(--font-outfit), "Glacial Indifference", Arial, sans-serif;
+  --font-serif: "Cooper BT", Georgia, "Times New Roman", serif;
+  /* Motion (see "Motion"): a quick settle, and a small overshoot for icons
+     that confirm a choice. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-fast: 0.15s;
+  --motion-medium: 0.25s;
+  /* Native scrollbars, checkboxes and the first paint follow the mode. */
+  color-scheme: dark;
+}
+
+/* Light mode. lib/theme.ts puts data-theme on <html> before the page first
+   shows: the choice from the setup or Settings, or else the device's. Every
+   colour the two modes don't share is set here and above, nowhere else. */
+:root[data-theme="light"] {
+  --surface: #ffffff;
+  --rail: #f1f4f7;
+  --card: #f0f3f6;
+  --line: #d9dee4;
+  --field: #f5f7f9;
+  --field-line: #c5ccd4;
+  --text: #15191e;
+  --muted: #545c67;
+  --subtle: #545c67;
+  --link: #1763ad;
+  --red: #cc0c17;
+  --blue: #2f6f9f;
+  --glass-ink: #ffffff;
+  --glass-tint: color-mix(in srgb, var(--glass-ink) 90%, transparent);
+  --glass-glow: linear-gradient(to bottom, transparent, transparent 5rem);
+  --glass-line: rgb(21 25 30 / 0.12);
+  --glass-shine: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 0.625rem 1.875rem rgb(21 25 30 / 0.18);
+  --glass-hover: rgb(21 25 30 / 0.05);
+  --glass-pressed: rgb(21 25 30 / 0.09);
+  --overlay-tint: rgb(21 25 30 / 0.4);
+  --overlay-solid: rgb(200 206 213 / 0.96);
+  --control-line: color-mix(in srgb, var(--text) 59%, var(--surface));
+  --lamp-button-edge: var(--quiet);
+  --lava-base: #d5e3ee;
+  --lava-1: #b9d3e6;
+  --lava-2: #b4d0e4;
+  --lava-3: #c3daea;
+  --lava-4: #e4eef6;
+  --lava-fade: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--lava-base) 62%, transparent) 0,
+    color-mix(in srgb, var(--lava-base) 80%, transparent) 14%,
+    color-mix(in srgb, var(--lava-base) 92%, transparent) 22%,
+    var(--lava-base) 30%
+  );
+  --glass-tint-lamp: color-mix(in srgb, var(--surface) 82%, transparent);
+  --soft: #2b323b;
+  --note: #424a55;
+  --quiet: #545c67;
+  --wash: rgb(21 25 30 / 0.07);
+  --wash-soft: rgb(21 25 30 / 0.05);
+  --card-hover: #e6eaef;
+  --card-selected: #dbe1e8;
+  --card-press: #d3dae2;
+  --card-edge: #7f8894;
+  --hairline: #c5ccd4;
+  --scroll-thumb: #9aa3ae;
+  --knob-off: #545c67;
+  --knob-on: #ffffff;
+  --blue-ink: #1b5c93;
+  --blue-wash: rgb(47 111 159 / 0.14);
+  --blue-wash-soft: rgb(47 111 159 / 0.09);
+  --chip: #dbe8f3;
+  --chip-ink: #1b5c93;
+  /* The floating tab bar, white like the pages it floats over: a clearer edge
+     and shadow than other glass. */
+  --bar-line: rgb(21 25 30 / 0.2);
+  --results-shadow: 0 0.75rem 2rem rgb(21 25 30 / 0.16);
+  --bar-shadow: 0 0.5rem 1.5rem rgb(21 25 30 / 0.24), 0 0.0625rem 0.1875rem rgb(21 25 30 / 0.16);
+  --tab-on: #c6dcee;
+  --tab-on-ink: #1b5c93;
+  --verified-word: #15191e;
+  --verified-word-row: #15191e;
+  --verified-word-selected: #15191e;
+  --verified-icon-strong: #cc0c17;
+  --verified-dot: #cc0c17;
+  --verified-wash: rgb(217 15 26 / 0.1);
+  --unverified-word: #15191e;
+  --unverified-edge: #6b5200;
+  --unverified-wash: rgb(255 200 0 / 0.28);
+  --disputed-word: #15191e;
+  --disputed-icon: #5b626d;
+  --disputed-edge: #6f7884;
+  --disputed-wash: rgb(91 98 109 / 0.14);
+  --warn-ink: #15191e;
+  --warn-icon: #6b5200;
+  --warn-wash: rgb(255 200 0 / 0.22);
+  --error-ink: #9c0d14;
+  --error-wash: rgb(217 15 26 / 0.09);
+  --notice: #15191e;
+  --notice-ink: #ffffff;
+  --notice-wash: rgb(255 255 255 / 0.16);
+  --consent-solid: #ffffff;
+  --shadow: #15191e;
+  --map-ground: #fafaf8;
+  --ring-outer: #1d1f26;
+  --ring-gap: #ffffff;
+  --searched: #1a1e22;
+  --searched-ink: #ffffff;
+  --searched-edge: #ffffff;
+  --control-hover: #f0f3f6;
+  --map-control-shadow: 0 0 0 0.0625rem rgb(21 25 30 / 0.12), 0 0.25rem 0.75rem rgb(21 25 30 / 0.25);
+  --credit: rgb(255 255 255 / 0.88);
+  --credit-ink: #333333;
+  --credit-link: #00567a;
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* Every size below is in rem, so the whole layout scales with this one
+   value. It is 16px on a 1920x1080 window (the mockup's size), shrinks on
+   smaller or shorter windows and grows on larger ones. */
+html {
+  /* In rem (the browser's default font size, 16px unless the person changed
+     it), so the browser's font size setting works. At 16px this is the same
+     as clamp(12px, min(6px + 0.52vw, 4px + 1.1vh), 22px). */
+  font-size: clamp(0.75rem, min(calc(0.375rem + 0.52vw), calc(0.25rem + 1.1vh)), 1.375rem);
+}
+
+body {
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Small things nobody should notice:
+   - Turning a phone on its side doesn't blow the text up (iOS and Android
+     enlarge it on their own otherwise). Pinch zoom and the browser's text
+     size setting still work.
+   - Pulling down at the top of a list or a dialog doesn't reload the page
+     (Chrome on Android), which would lose a half-written report. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+/* A scroll that reaches the end of a list or dialog stops there, instead of
+   moving the page or the map behind it. */
+.panel-cards,
+.report-list,
+.detail-card,
+.modal,
+.modal-layer,
+.consent-text,
+.split-aside,
+.split-pane,
+.search-results,
+.profile-menu,
+.photo-viewer {
+  overscroll-behavior: contain;
+}
+
+/* No single word left alone on a paragraph's last line, where the browser
+   can avoid it. */
+:where(.modal, .consent-text, .detail-card) :where(p, li) {
+  text-wrap: pretty;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* No grey flash over a tapped control: each shows its own pressed, checked
+   or open state instead. (Links keep it: they have no pressed style.) */
+button,
+label,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Every scrolling surface is dark, and so is its scrollbar: --muted, 3:1 or
+   more on --surface and --rail. */
+.detail-card,
+.modal,
+.modal-layer,
+.consent-text,
+.split-aside,
+.split-pane,
+.search-results,
+.profile-menu,
+.rail {
+  scrollbar-color: var(--muted) transparent;
+}
+
+/* Selected text stays readable: white on the darker blue (5.4:1). */
+::selection {
+  background: var(--blue-strong);
+  color: var(--text);
+}
+
+/* Two quick taps on a control are two taps, never a zoom (pinch zoom still
+   works everywhere). The map keeps its own gestures. */
+button,
+a,
+label,
+input,
+textarea,
+select,
+summary {
+  touch-action: manipulation;
+}
+
+/* A field the browser scrolls into view (focus, an error) keeps its label
+   and a little room above it, instead of stopping at the very edge, under a
+   dialog's heading. */
+.modal :is(input, textarea, select) {
+  scroll-margin-block: 3.5rem 1.5rem;
+}
+
+:focus-visible {
+  outline: 0.1875rem solid var(--blue);
+  outline-offset: 0.125rem;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: var(--rail-width) 1fr;
+  height: 100dvh;
+}
+
+/* Left icon rail, like Google Maps'. */
+.rail {
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.75rem 0.5rem 2rem;
+  background: var(--rail);
+  border-right: 0.0625rem solid var(--line);
+}
+
+.brand-logo {
+  /* The SVG lockup is wider than the old PNG (bigger letters beside the
+     cube); this keeps the cube the same size. */
+  display: block;
+  width: 5.25rem;
+  flex: none;
+}
+
+/* The rail has both logos; the wide one only shows in the upright-tablet bar. */
+.brand-logo-wide {
+  display: none;
+}
+
+.brand-logo img,
+.consent-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.list-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 1.25rem 1.375rem 1.5rem;
+  color: var(--subtle);
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.list-empty-title {
+  color: var(--text);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.list-empty p:not(.list-empty-title) {
+  max-width: 16rem;
+}
+
+.list-empty .link-button {
+  margin-top: 0.5rem;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--link);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.link-button .arrow {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: 50%;
+}
+
+.icon-button:hover {
+  background: var(--wash);
+}
+
+.icon-button svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Buttons */
+.primary-button,
+.secondary-button,
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 62.4375rem;
+  color: var(--on-fill);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  transition: background 0.15s;
+}
+
+.primary-button {
+  background: var(--blue-strong);
+}
+
+.primary-button:hover {
+  background: var(--blue-press);
+}
+
+.secondary-button {
+  background: var(--card);
+  color: var(--text);
+}
+
+.secondary-button:hover {
+  background: var(--card-hover);
+}
+
+.danger-button {
+  background: var(--red-strong);
+}
+
+.danger-button:hover {
+  background: var(--danger-press);
+}
+
+.primary-button:disabled,
+.secondary-button:is(:disabled, [aria-disabled="true"]),
+.danger-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-error {
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--error-wash);
+  color: var(--error-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* First visit: the terms and privacy, before the map. */
+.splash,
+.consent {
+  min-height: 100dvh;
+  background: var(--surface);
+}
+
+.map-failed {
+  display: grid;
+  place-content: center;
+}
+
+.consent {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+}
+
+.consent-card {
+  display: grid;
+  gap: 1rem;
+  width: min(40rem, 100%);
+  padding: 2rem;
+  border-radius: 2rem;
+  background: var(--consent-solid);
+  box-shadow: 0 1.875rem 5rem color-mix(in srgb, var(--shadow) 35%, transparent);
+}
+
+.consent-logo {
+  display: block;
+  justify-self: center;
+  width: 10rem;
+}
+
+.consent-logo picture {
+  display: block;
+}
+
+[data-theme="light"] .for-dark,
+[data-theme="dark"] .for-light {
+  display: none;
+}
+
+/* The server draws the terms before anyone knows who they are for. Until the
+   app has started, the marks of the inline script (lib/start-script.ts) say
+   what to show. */
+[data-start~="hold"] .consent {
+  display: none;
+}
+
+.consent-title-updated:not(:only-child),
+[data-start~="updated"] .consent-title-first:not(:only-child) {
+  display: none;
+}
+
+[data-start~="updated"] .consent-title-updated {
+  display: inline;
+}
+
+.consent-card h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.consent-intro {
+  color: var(--note);
+  line-height: 1.5;
+}
+
+.consent-text {
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+/* Marks the end of the terms: "I agree" works once it has been seen. */
+.consent-text-end {
+  display: block;
+  height: 1px;
+}
+
+.consent-actions {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.consent-agree {
+  padding: 0.875rem;
+  font-size: 1.0625rem;
+}
+
+/* Not "disabled", so it stays a Tab stop and screen readers can read why. */
+.primary-button[aria-disabled="true"],
+.primary-button[aria-disabled="true"]:hover {
+  background: var(--blue-strong);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.consent-why {
+  color: var(--note);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.policy h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.policy h3:first-child {
+  margin-top: 0;
+}
+
+.policy ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  color: var(--note);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  list-style: disc;
+}
+
+.policy strong {
+  color: var(--text);
+}
+
+@media (width < 1280px) {
+  :root {
+    --layout: tablet;
+    --gutter: 0.75rem;
+    /* The notch, the rounded corners and the home indicator. */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  /* One fixed size instead of desktop's scaling one: text stays readable,
+     and text boxes are 16px, below which iOS zooms in when one is tapped. */
+  html {
+    font-size: 1rem;
+  }
+
+  /* Everything that can be tapped is at least 44px in both directions. */
+  .icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* Everything that can be tapped is at least 44px in both directions. */
+  .primary-button,
+  .link-button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  /* Text: nothing a person reads on a phone is smaller than 16px. */
+  .primary-button,
+  .form-error,
+  .consent-why,
+  .policy ul {
+    font-size: 1rem;
+  }
+
+  /* Consent: the card nearly fills the screen, clear of the notch and the
+     home indicator. */
+  .consent {
+    padding: calc(1rem + var(--safe-top)) calc(0.75rem + var(--safe-right))
+      calc(1rem + var(--safe-bottom)) calc(0.75rem + var(--safe-left));
+  }
+
+  .consent-card {
+    padding: 1.5rem 1.25rem;
+    border-radius: 1.5rem;
+  }
+
+  .consent-agree {
+    min-height: 3.25rem;
+  }
+}
+
+@media (480px <= width < 1280px) and (height < 500px) {
+  /* On its side there's little height: the terms get most of it. */
+  .consent-logo {
+    width: 6rem;
+  }
+
+  .consent-text {
+    max-height: 40dvh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .primary-button {
+    transition:
+      background 0.15s,
+      scale 0.15s;
+  }
+
+  .primary-button:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.98;
+  }
+}
+
+/* While light and dark change places (lib/theme.ts). Not the map's own parts:
+   Leaflet waits for the end of its transitions. */
+:root[data-theme-switch] :not(.leaflet-container, .leaflet-container *) {
+  transition: none !important;
+}
+
+/* No motion. */
+@media (prefers-reduced-motion: reduce) {
+  .primary-button {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Lava lamp
+
+   A slow field of soft blue behind the consent screen and behind Log in and
+   Save account, and nowhere else. Four blobs larger than the screen overlap
+   on a blue base; each turns and drifts over 37 to 53 seconds. The soft
+   edge is a radial gradient in each blob: no filter, no blend mode, and
+   only transform moves. The pause button (bottom left) stops it for now;
+   "Moving background" in Settings stops it on this device.
+   --------------------------------------------------------------------------- */
+
+.lava {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.lava__blob {
+  position: absolute;
+  width: 110vmax;
+  height: 110vmax;
+  border-radius: 50%;
+  /* A wide solid core, then a long soft edge in small steps (no bands).
+     The core is off centre, so turning the blob moves its colour. */
+  background: radial-gradient(
+    closest-side at 42% 46%,
+    var(--blob-color) 0%,
+    var(--blob-color) 30%,
+    color-mix(in srgb, var(--blob-color) 82%, transparent) 40%,
+    color-mix(in srgb, var(--blob-color) 62%, transparent) 50%,
+    color-mix(in srgb, var(--blob-color) 42%, transparent) 60%,
+    color-mix(in srgb, var(--blob-color) 25%, transparent) 70%,
+    color-mix(in srgb, var(--blob-color) 12%, transparent) 80%,
+    color-mix(in srgb, var(--blob-color) 4%, transparent) 90%,
+    transparent 100%
+  );
+  opacity: var(--lava-strength);
+  will-change: transform;
+}
+
+.lava__blob--a {
+  --blob-color: var(--lava-1);
+  top: -30vmax;
+  left: -45vmax;
+}
+
+.lava__blob--b {
+  --blob-color: var(--lava-2);
+  top: -10vmax;
+  right: -50vmax;
+}
+
+.lava__blob--c {
+  --blob-color: var(--lava-3);
+  bottom: -55vmax;
+  left: -35vmax;
+}
+
+.lava__blob--d {
+  --blob-color: var(--lava-4);
+  right: -40vmax;
+  bottom: -45vmax;
+}
+
+/* Every path only drifts sideways and down (y >= 0), so on the account
+   views no blob's core climbs into the map at the top (see below). */
+@keyframes lava-a {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  to {
+    transform: translate3d(14vmax, 10vmax, 0) rotate(160deg) scale(1.25);
+  }
+}
+
+@keyframes lava-b {
+  from {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.1);
+  }
+  to {
+    transform: translate3d(-16vmax, 8vmax, 0) rotate(-140deg) scale(0.95);
+  }
+}
+
+@keyframes lava-c {
+  from {
+    transform: translate3d(0, 0, 0) rotate(20deg) scale(1.2);
+  }
+  to {
+    transform: translate3d(12vmax, 4vmax, 0) rotate(200deg) scale(1);
+  }
+}
+
+@keyframes lava-d {
+  from {
+    transform: translate3d(0, 6vmax, 0) rotate(0deg) scale(1);
+  }
+  to {
+    transform: translate3d(-12vmax, 0, 0) rotate(-180deg) scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lava__blob--a {
+    animation: lava-a 41s ease-in-out infinite alternate;
+  }
+
+  .lava__blob--b {
+    animation: lava-b 53s ease-in-out infinite alternate-reverse;
+  }
+
+  .lava__blob--c {
+    animation: lava-c 37s ease-in-out infinite alternate;
+  }
+
+  .lava__blob--d {
+    animation: lava-d 47s ease-in-out infinite alternate-reverse;
+  }
+
+  .lava[data-paused] .lava__blob,
+  [data-start~="still"] .lava__blob {
+    animation-play-state: paused;
+  }
+}
+
+/* Phones: a dimmer lamp. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  :root {
+    --lava-strength: var(--lava-strength-phone);
+  }
+}
+
+/* Consent: the lamp fills the page, under the card. */
+.consent {
+  position: relative;
+  isolation: isolate;
+  background: var(--lava-base);
+}
+
+.consent > .lava {
+  position: fixed;
+  z-index: -1;
+}
+
+/* Solid where there's no backdrop-filter, or with reduced transparency (at
+   the end of this section). */
+.consent-card {
+  box-shadow:
+    inset 0 0.0625rem 0 var(--glass-shine),
+    inset 0 0 0 0.0625rem var(--glass-line),
+    0 1.875rem 5rem color-mix(in srgb, var(--shadow) 35%, transparent);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .consent-card {
+    background: var(--glass-tint-lamp);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Pause button: bottom left, with a solid round background that reads on
+   any backdrop. On phones it sits at the end of the page instead of over
+   it, so it never covers the form or the terms.
+   --------------------------------------------------------------------------- */
+
+.lava-toggle {
+  position: fixed;
+  inset-block-end: calc(1rem + var(--safe-bottom, 0px));
+  inset-inline-start: calc(1rem + var(--safe-left, 0px));
+  z-index: 2;
+  background: var(--surface);
+  color: var(--text);
+  /* An edge that shows on every colour of the lamp, in both modes. */
+  box-shadow:
+    inset 0 0 0 0.0625rem var(--lamp-button-edge),
+    var(--glass-shadow);
+}
+
+[data-start~="still"] .lava-toggle {
+  display: none;
+}
+
+.lava-toggle:hover {
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+
+/* White on the lamp: --blue is too close to its blues. */
+.lava-toggle:focus-visible {
+  outline-color: var(--text);
+}
+
+/* After 10 seconds the button fades to half strength where there is a mouse:
+   hovering it (its ::before makes the spot a little bigger) or tabbing to it
+   brings it back to full. It stays in the tab order and the page. Devices
+   that can't hover keep it at full strength. */
+@media (hover: hover) and (pointer: fine) {
+  .lava-toggle {
+    transition: opacity 0.4s;
+  }
+
+  .lava-toggle::before {
+    content: "";
+    position: absolute;
+    inset: -1rem;
+  }
+
+  .lava-toggle[data-idle]:not(:hover, :focus-visible, :focus-within) {
+    opacity: 0.5;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .lava-toggle {
+    transition: none;
+  }
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .consent {
+    padding-bottom: calc(1rem + 2.75rem + 1rem + var(--safe-bottom));
+  }
+
+  .consent > .lava-toggle {
+    position: absolute;
+    inset-inline-start: calc(0.75rem + var(--safe-left));
+  }
+}
+
+/* The lamp stands still: no pause button, since nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .lava-toggle {
+    display: none;
+  }
+}
+
+/* A solid card. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .consent-card {
+    background: var(--consent-solid);
+  }
+}
+
+/* No lamp and no pause button; the card is solid. */
+@media (forced-colors: active) {
+  .lava,
+  .lava-toggle {
+    display: none;
+  }
+
+  .consent-card {
+    background: Canvas;
+  }
+}
+
+/* High contrast: edges in the device's own colours (more in globals.css). */
+@media (forced-colors: active) {
+  /* Twice, so that it weighs as much as the list it was taken from. */
+  .primary-button.primary-button:not(:focus-visible) {
+    outline: 0.0625rem solid ButtonText;
+    outline-offset: -0.0625rem;
+  }
+
+  .primary-button:is(:disabled, [aria-disabled="true"]) {
+    color: GrayText;
+    outline-color: GrayText;
+  }
+
+  .consent-card,
+  .consent-text:not(:focus-visible),
+  .form-error {
+    outline: 0.0625rem solid CanvasText;
+    outline-offset: -0.0625rem;
+  }
+}
+
+/* Installed on an iPhone, the page reaches under the clock and battery, which
+   are always white there (layout.tsx, "black-translucent"). In light mode a
+   dark strip sits behind them on every screen, above every dialog and page.
+   It is as high as the status bar, so it's zero high everywhere else. */
+@media (display-mode: standalone) {
+  :root[data-theme="light"] body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 3000;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--status-bar);
+    pointer-events: none;
+  }
+}

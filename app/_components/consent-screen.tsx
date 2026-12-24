@@ -17,7 +17,7 @@ import { POLICY_VERSION } from "./policy-version";
 //
 // The server draws it, so the words are there before the code. updated: the
 // person agreed to an earlier version; undefined while nobody has looked (on
-// the server), and then both titles are in the page and globals.css shows one.
+// the server), and then both titles are in the page and base.css shows one.
 export function ConsentScreen({ updated }: { updated?: boolean }) {
   const { t } = useT();
   const [blocked, setBlocked] = useState(false);
