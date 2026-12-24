@@ -1215,10 +1215,8 @@ if (wants("phone")) {
 
     // + and − come with a tap on the map and go again, but never for the
     // keyboard or a screen reader.
-    await page.goto(url);
-    await page.waitForSelector(".pin-icon", { state: "attached" });
     await page.evaluate(() => localStorage.setItem("icepik.setup", "done"));
-    await page.reload();
+    await page.goto(url);
     await page.waitForSelector(".pin-icon", { state: "attached" });
     await page.waitForTimeout(1500);
     const zoomShown = () => page.evaluate(() => getComputedStyle(document.querySelector(".map-control-group")).opacity === "1");
