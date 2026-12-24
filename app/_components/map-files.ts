@@ -1,8 +1,9 @@
-// What the map downloads after its own code, each once: the outline of the
-// places ICEPik covers, and MapLibre where the browser can use it. All of it
-// comes from ICEPik's own site.
+// What the map downloads after its own code: the dialogs (dialogs.tsx), the
+// outline of the places ICEPik covers, and MapLibre where the browser can use
+// it. All of it comes from ICEPik's own site.
 import { idle } from "@/lib/idle";
 import { hasWebGL2 } from "@/lib/webgl";
+import { loadDialogs } from "./dialogs";
 
 export const loadOutline = () => import("@/lib/service-area");
 export const loadVectorMap = () => import("./vector-map");
@@ -15,6 +16,7 @@ export async function loadMapFilesAhead(signal: AbortSignal) {
   try {
     await idle();
     if (signal.aborted) return;
+    await loadDialogs();
     await loadOutline();
     await idle();
     if (signal.aborted || !hasWebGL2()) return;

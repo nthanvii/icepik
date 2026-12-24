@@ -33,7 +33,9 @@ import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
+import type { Later } from "@/lib/later";
 import { readLayout, useLayout } from "@/lib/layout";
+import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
   clockTime,
@@ -55,6 +57,15 @@ import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_AREA, useDemo } from "./demo-context";
+import {
+  ReportForm,
+  RightsResources,
+  SettingsDialog,
+  SetupScreen,
+  reportCode,
+  rightsCode,
+  settingsCode,
+} from "./dialogs";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import {
   ArrowIcon,
@@ -72,14 +83,10 @@ import {
 } from "./icons";
 import { loadOutline } from "./map-files";
 import { shortPlaceName } from "./map-pins";
-import { photoAccessFor } from "./photo-picker";
-import { ReportForm } from "./report-form";
-import { RightsResources } from "./rights-resources";
-import { SettingsDialog, type SettingsProps } from "./settings-dialog";
+import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
-import { SetupScreen } from "./setup-screen";
 import { SightingCard } from "./sighting-card";
 import {
   SightingsMap,
@@ -328,9 +335,26 @@ export function MapApp() {
   // closed in this visit, so storage decides.
   const setupDone = useSetupDone();
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
-  const setupShowing = setupOpen ?? setupDone === false;
+  const setupDue = setupOpen ?? setupDone === false;
+  // It shows once its code is here (dialogs.tsx). On a first visit that is
+  // there already, unless the terms took no time.
+  const [setupHere, setSetupHere] = useState(() => settingsCode.get() !== null);
+  const setupShowing = setupDue && setupHere;
+  useEffect(() => {
+    if (!setupDue || setupHere) return;
+    let cancelled = false;
+    settingsCode.load().then(
+      () => !cancelled && setSetupHere(true),
+      // Couldn't be downloaded: the map goes on without it, and it opens at
+      // the next visit.
+      () => !cancelled && setSetupOpen(false),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [setupDue, setupHere]);
   // While it's open, its location step asks for location, not the map.
-  const me = useMyPosition(setupShowing);
+  const me = useMyPosition(setupDue);
   const locationAnswer = useLocationAnswer();
   const mapApi = useRef<MapApi>(null);
   // Center on the person's first position once, unless they're already
@@ -388,7 +412,7 @@ export function MapApp() {
   // The setup steps aside (its layer is hidden, its state kept) while a
   // place is chosen on the map and while it shows the person's location.
   const [preview, setPreview] = useState<"moving" | "shown" | null>(null);
-  const setupShown = setupShowing && !modal && !picking && !naming && preview === null;
+  const setupShown = setupShowing && !modal && !reportFormOpen && !picking && !naming && preview === null;
   const dialog = modal ?? (reportShown ? "report" : setupShown ? "setup" : null);
   // The tab's title names the dialog on screen, never a place or a sighting
   // (it shows in tabs and history).
@@ -708,6 +732,20 @@ export function MapApp() {
     window.requestAnimationFrame(() => focusFirst([".map-shell .leaflet-container"]));
   }
 
+  // Runs `open` once a dialog's code is here (dialogs.tsx): at once, unless it
+  // is pressed in the first moments. The last press counts.
+  const openings = useRef(0);
+  function whenHere(code: Later<unknown>, open: () => void) {
+    const turn = ++openings.current;
+    if (code.get()) return open();
+    code.load().then(
+      () => {
+        if (turn === openings.current) open();
+      },
+      () => showNotice(msg(navigator.onLine ? "error.generic" : "error.offline")),
+    );
+  }
+
   // Open a dialog, remembering the control that opened it.
   function openModal(kind: "rights" | "settings", opener?: HTMLElement) {
     setProfileMenu(null);
@@ -715,7 +753,7 @@ export function MapApp() {
       const active = opener ?? document.activeElement;
       dialogOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
-    setModal(kind);
+    whenHere(kind === "rights" ? rightsCode : settingsCode, () => setModal(kind));
   }
 
   // The profile menu: the Settings button's picture opens it, with the
@@ -1502,6 +1540,10 @@ export function MapApp() {
     }
     // Tapped again while it checks the spot near a searched place: stop.
     if (checkingSpot) return cancelReport();
+    whenHere(reportCode, beginReport);
+  }
+
+  function beginReport() {
     // Remember the screen as it is now, for Cancel.
     reportSnapshot.current = {
       view: mapApi.current?.view() ?? null,

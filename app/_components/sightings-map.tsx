@@ -10,6 +10,7 @@ import { type Sighting } from "@/lib/sightings";
 import { currentTheme, onThemeChange } from "@/lib/theme";
 import type { MyPosition } from "@/lib/use-my-position";
 import { hasWebGL2 } from "@/lib/webgl";
+import { loadDialogs } from "./dialogs";
 import { loadOutline, loadVectorMap } from "./map-files";
 import {
   DRAFT_PIN_MARKUP,
@@ -548,6 +549,9 @@ export function SightingsMap({
     });
     drawMap.current = () => {
       drawMap.current = null;
+      // The rest that waited for the pins, the smallest first. A press asks
+      // again for a dialog that didn't arrive.
+      loadDialogs().catch(() => {});
       askForArea();
       // MapLibre needs WebGL2. Without it, the map shows CARTO's map images.
       if (hasWebGL2()) void showVectorMap();

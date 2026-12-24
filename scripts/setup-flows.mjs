@@ -35,7 +35,8 @@
 //   - a returning person's map: if its code can't be downloaded the screen
 //     says so and "Try again" works, a pin check asks again for the outline of
 //     the covered places, the first position moves the map however late
-//     Leaflet arrives, and the map behind the pins starts after them;
+//     Leaflet arrives, the map behind the pins starts after them, and a dialog opens only
+//     with its code, or says that it couldn't be downloaded;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -1031,6 +1032,51 @@ if (wants("loading")) {
     const after = (name, since) => (seen[name] && seen[since] ? seen[name] - seen[since] : null);
     if (late) check("The outline and MapLibre wait for the pins", after("outline", "answered") > 0 && after("maplibre", "answered") > 0, JSON.stringify([after("outline", "answered"), after("maplibre", "answered")]));
     else check("...but for three seconds at most, if the sightings don't come", after("outline", "asked") > 1500 && after("maplibre", "asked") > 1500 && after("maplibre", "asked") < 5000, JSON.stringify([after("outline", "asked"), after("maplibre", "asked")]));
+    await context.close();
+  }
+
+  {
+    // The setup's own code can't be downloaded on a first visit.
+    const context = await newContext({ position: PHILADELPHIA });
+    let broken = true;
+    await holdFile(context, /create_recovery_key/, () => broken && "fail");
+    const page = await openPage(context);
+    await agree(page);
+    await waitForMap(page);
+    await page.waitForFunction(() => window.__geoCalls > 0, null, { timeout: 6000 }).catch(() => {});
+    check("Without the setup's code, the map goes on and asks for location itself", (await geoCalls(page)) > 0 && !(await page.locator(SETUP).count()) && (await stored(page, "icepik.setup")) === null);
+    broken = false;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    check("...and the setup opens at the next visit", await waitSetupShown(page).then(() => true, () => false));
+    await context.close();
+  }
+
+  for (const { name, file, press, dialog, focus } of [
+    { name: "Settings", file: /create_recovery_key/, press: async (page) => { await page.click(".rail-settings"); await page.click('#profile-menu [data-tab="general"]'); }, dialog: ".modal .settings", focus: "#settings-tab-general" },
+    { name: "Know Your Rights", file: /rights-checked/, press: (page) => page.click(".rail-rights"), dialog: '.modal-layer[data-kind="rights"] .modal', focus: '.modal-layer[data-kind="rights"] .modal' },
+  ]) {
+    // The dialog's own file fails, then takes a second and a half.
+    const context = await returning();
+    let answer = "fail";
+    let asked = 0;
+    await holdFile(context, file, (body) => {
+      if (LEAFLET.test(body)) return null;
+      asked++;
+      return answer === "fail" ? answer : new Promise((done) => setTimeout(done, 1500));
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1500);
+    await press(page);
+    for (let i = 0; i < 50 && !(await notice(page)); i++) await page.waitForTimeout(100);
+    const told = /^(Something went wrong|You're offline)/.test(await notice(page));
+    check(`${name}: if its code can't be downloaded, a message says so`, told && asked > 0, `${asked} requests, "${await notice(page)}"`);
+    answer = "late";
+    await press(page);
+    await page.waitForTimeout(400);
+    const early = await page.locator(".modal").count();
+    const open = await page.waitForSelector(dialog, { timeout: 5000 }).then(() => true, () => false);
+    check(`...the next press asks again, and it opens once it is all there, with focus in it`, !early && open && (await activeIs(page, focus)), JSON.stringify({ early, open }));
     await context.close();
   }
 

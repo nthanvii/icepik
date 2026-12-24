@@ -243,7 +243,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved |  |
 | 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved |  |
-| 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved |  |
+| 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
 | 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
@@ -998,6 +998,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Watch out: `onDialogChange` (1041-1084) moves focus into the dialog in the same commit, to things like `#settings-tab-…` or `[data-setup-pick=…]`. Open the dialog only when its code is there, never empty. If a dialog's code fails to load, say so and offer to reload the page: a second `import()` of a file that failed never asks for it again (see 2.3), so "try again at the next tap" can't work.
 - Gain: a little under 30 KB less code to download and run before the first pin.
 - Checks: `setup-flows.mjs`, `photo-flows.mjs`, `recovery-flows.mjs`, `alerts-flows.mjs`; `measure-speed.mjs` (`form`, `settings`) so that opening shows nothing new.
+- Done in stage 1: the three downloads are `settingsCode` (Settings and the setup), `reportCode` (the report form with the photo code) and `rightsCode` in `app/_components/dialogs.tsx`; they are asked for right after the first pins, or while the terms are read. `whenHere` in `map-app.tsx` opens a dialog only once its code is there (at once in practice). `photoAccessFor` moved to `lib/photo-access.ts`. The map screen's code went from 175 to 126 KB compressed. If a dialog's code can't be downloaded, the existing message "Something went wrong" or "You're offline" says so and the next press asks again (possible since 10.1, so no reload is offered); if it is the setup's, the map goes on without it and it opens at the next visit. New checks in `setup-flows.mjs` (`loading`).
 
 ### 2.28 The layout is read from computed style at every render
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: only if a measurement shows a gain.
