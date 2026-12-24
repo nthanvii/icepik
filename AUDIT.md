@@ -34,6 +34,24 @@ No unmerged branch changes the app's code, so no item overlaps with open work to
 
 **Translation** (`npm run i18n:status`): 945 English texts. Spanish (`es`) has 0 of 945 and Indonesian (`id`) 0 of 919. There is no glossary on `main` yet. Both languages are switched off and have no file. Stage 3 waits until both are complete.
 
+## The checks at the baseline
+
+Run on 24 December 2026 on the app's code of commit `0b2af95`, against the stand-in database, each in its own network where nothing outside the machine can be reached. A later stage may not be worse than this.
+
+| Check | Result |
+|---|---|
+| `npm ci`, `npx next build` | pass |
+| `npm run lint`, `npx tsc --noEmit` | pass |
+| `npm run i18n:check` | pass: 2,001 checks, 0 problems |
+| `scripts/setup-flows.mjs` with `--server-log` | 135 of 135 |
+| `scripts/recovery-flows.mjs` with `--server-log` | 47 of 47. An earlier run stopped once, waiting 30 seconds for a new recovery key while the machine was very busy. Six repeats of that part passed, 27 of 27 each. |
+| `scripts/alerts-flows.mjs` | 131 of 131 |
+| `scripts/photo-flows.mjs` | 92 of 92 |
+| `scripts/capture-layout.mjs --compare`, every size, light and dark, English | 286 screens, 0 differences |
+| The same in the made-up language `en-XA` | 286 screens recorded in a scratch copy, for later stages to compare with. The script can't reach `nokey` in this language, so I looked at that screen at 390x844, 360x667, 320x568 and 1280x800: long texts wrap and nothing is cut off. |
+| `scripts/a11y-audit.mjs`, English | 1280x800, 1024x768, 820x1180, 768x1024, 390x844 and 844x390: 0 failures, light and dark. 360x667: dark 0, light 3 (item 10.2). 320x568 and 320x200: 1 (item 10.3) |
+| `scripts/a11y-audit.mjs`, `en-XA` | 820x1180, 768x1024 and 390x844: 0 failures. 1280x800: light 31, dark 28. 1024x768: 1 each. 360x667: light 4, dark 1. 844x390: light 2, dark 0. 320x568 and 320x200: 8. The causes are in items 10.2 to 10.4 |
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
