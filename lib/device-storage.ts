@@ -14,7 +14,6 @@ const LOCATION_KEY = "icepik.location";
 // Places people add and name themselves. Names can say a lot ("Mom's
 // house"), so like home and work they never leave this browser.
 const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.custom-places" };
-// "on" or "off": the moving background (Settings, "Moving background").
 // "on": messages (the app's notices) stay until closed, with no time limit.
 const KEEP_NOTICES_KEY = "icepik.keep-notices";
 // "mi" or "km" (Settings, "Distances"). No key: as the language does.
@@ -32,9 +31,6 @@ const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
 // (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
 // for that account only. Kept apart for the demo, like saved places.
 const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
-// The language chosen in ICEPik: a code from lib/i18n/languages.ts. No key:
-// follow the phone's languages. Like everything here it never leaves this
-// browser: a language can hint at where someone is from.
 
 export function onDemoPage() {
   if (typeof window === "undefined") return false;

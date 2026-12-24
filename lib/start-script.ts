@@ -17,7 +17,11 @@ import { THEME_SCRIPT } from "./theme-script";
 
 // The localStorage keys that lib/device-storage.ts and this script share.
 export const POLICY_KEY = "icepik.policy-version";
+// The language chosen in ICEPik: a code from i18n/languages.ts. No key: follow
+// the phone's languages. It never leaves this browser: a language can hint at
+// where someone is from.
 export const LANGUAGE_KEY = "icepik.language";
+// "on" or "off": the moving background (Settings, "Moving background").
 export const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 
 // In development builds of the translations the phone may show a language
