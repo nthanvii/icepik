@@ -193,7 +193,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.3 | The terms are drawn only after all the code has run | A | 1 | high | medium | yes | approved |  |
 | 1.4 | Every text of the app is downloaded to show the terms | A | 1 | medium | medium | yes | approved |  |
 | 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved | done in stage 1 |
-| 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved |  |
+| 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain |  |
@@ -532,6 +532,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: replace app/icon.svg with app/icon.png made from the same drawing. Sizes from the first auditor's trial, not repeated: 64 px 5.1 KB as a plain PNG and 3.3 KB with a palette, 96 px 10.9 and 4.8 KB. Take 96 px with a palette, because browsers also show the icon larger, for example among shortcuts and bookmarks. Deletes app/icon.svg, adds app/icon.png. If scripts/render-icons.mjs should draw it, it needs more than an entry in `ICONS`: another source (`icepik_icon-faithful.svg`, without the white backing) and a transparent page, as its badge has. design/logos/README.md:38 and :44 name icon.svg. Nothing else in the code uses it; scripts/measure-speed.mjs already matches both names.
 - Gain: about 134 KB locally, about 45 KB where the host compresses it, on the first visit, and up to that again on later visits.
 - Checks: none. Look at the tab at 1x and 2x in light and dark browser windows.
+- Done in stage 1: `app/icon.png`, 96 px with 256 colours, 3.3 KB, instead of `app/icon.svg` (139 KB). Compared with the full-colour drawing at 96, 48, 32 and 16 px on white and on a dark tab: no visible difference. `scripts/render-icons.mjs` does not draw it.
 
 ### 1.7 next/image is downloaded to draw an SVG it does not touch
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.

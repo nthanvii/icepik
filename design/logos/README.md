@@ -35,7 +35,7 @@ Design tools that ignore SVG filters show the outline at its original thickness.
 | `public/brand/icepik-logo-dark-text.svg` | `icepik_01_stacked_text-right/icepik_01_stacked_text-right-faithful-dark-text.svg` |
 | `public/brand/icepik-logo-tall.svg` | `icepik_07_inline_text-bottom/icepik_07_inline_text-bottom-faithful.svg` |
 | `public/brand/icepik-logo-tall-dark-text.svg` | `icepik_07_inline_text-bottom/icepik_07_inline_text-bottom-faithful-dark-text.svg` |
-| `app/icon.svg` | `icepik_icon/icepik_icon-faithful.svg` |
+| `app/icon.png` (the browser tab) | `icepik_icon/icepik_icon-faithful.svg`, drawn at 96 px with 256 colours |
 | `public/icons/*.png` (install icons) and `app/apple-icon.png` | `icepik_icon/icepik_icon-faithful-white-backing.svg`, drawn on #1a1e22 by `scripts/render-icons.mjs` |
 | `public/icons/badge-96.png` (Android's notification badge) | `icepik_icon/icepik_icon-outline.svg`, white on transparent, by `scripts/render-icons.mjs --badge` |
 
@@ -43,7 +43,7 @@ The four files in `public/brand/` hold the same drawing in half the size and in 
 
 `app/_components/brand-logo.tsx` shows the dark-text logo only in high contrast mode with a light theme. Everywhere else the logo sits on a dark background.
 
-`app/favicon.ico` (16, 32 and 48 px) was rendered from `app/icon.svg`. `app/apple-icon.png` (180 px, on #1a1e22) and the install icons in `public/icons/` are drawn by `scripts/render-icons.mjs` from the white backing version.
+`app/favicon.ico` (16, 32 and 48 px) was rendered from `icepik_icon/icepik_icon-faithful.svg`. `app/apple-icon.png` (180 px, on #1a1e22) and the install icons in `public/icons/` are drawn by `scripts/render-icons.mjs` from the white backing version.
 
 ## Notes
 
