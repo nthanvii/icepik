@@ -55,7 +55,15 @@ function showTheme(theme: Theme) {
   root.setAttribute("data-theme", theme);
   void document.body.offsetHeight;
   root.removeAttribute("data-theme-switch");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+  // The inline script added this tag. It is gone when something changed the
+  // page before React started (a translation tool): React then builds it anew.
+  let bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!bar) {
+    bar = document.createElement("meta");
+    bar.name = "theme-color";
+    document.head.append(bar);
+  }
+  bar.content = THEME_COLOR[theme];
 }
 
 // For the app shell (icepik-app.tsx), once.

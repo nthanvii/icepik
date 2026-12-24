@@ -645,6 +645,30 @@ if (wants("theme")) {
     check("The vector map follows the choice, on the same canvas", styles.join(" ") === "dark light" && (await page.locator(".leaflet-gl-layer canvas").count()) === 1, styles.join(" "));
   } else check("The vector map follows the choice, on the same canvas", false, "no WebGL2 in this browser");
   await vector.close();
+
+  {
+    // A translation tool changes the terms before React starts, and React
+    // builds the page anew.
+    const context = await newContext();
+    let start;
+    const started = new Promise((done) => (start = done));
+    await context.route(/\/_next\/static\/.*\.js/, async (route) => {
+      await started;
+      await route.continue();
+    });
+    const page = await context.newPage();
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(url, { waitUntil: "commit" });
+    await page.waitForSelector("#consent-title");
+    await page.evaluate(() => (document.querySelector("#consent-title").innerHTML = "<font>Changed</font>"));
+    start();
+    await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start"), null, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const anew = await page.evaluate(() => !document.querySelector("#consent-title font"));
+    const bars = await bar(page);
+    check("The browser bar keeps the page's colour when a tool changes the terms early", anew && bars.length === 1 && bars[0] === (await surface(page)).surface, JSON.stringify({ anew, bars }));
+    await context.close();
+  }
 }
 
 if (wants("account")) {
