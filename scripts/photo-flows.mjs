@@ -813,6 +813,20 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("...and it opens large when the form is back"), await shows(page, "Photo 1 of 1"));
     if (await viewer(page).count()) await closeViewer(page);
     await emptyForm();
+    // Back to the form with Escape: that key press doesn't close the photo.
+    await hold(page);
+    await page.setInputFiles(input, [blue]);
+    await held(page, 1);
+    await page.locator(".modal .spot-row .text-button").click();
+    await page.waitForSelector(".pick-banner");
+    await release(page);
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+    check(label("...also after Escape, which doesn't close it too"), (await viewer(page).count()) === 1 && (await page.locator(".modal .report-form").isVisible()));
+    if (await viewer(page).count()) await closeViewer(page);
+    check(label("...until Escape is pressed again, which keeps the form"), (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
+    await emptyForm();
 
     // The report is sent in the moment between Done and the photo's end. A
     // press then is ignored (below), so the form is sent as its own code does.

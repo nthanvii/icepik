@@ -938,7 +938,7 @@ export function MapApp() {
 
   // Escape closes one thing at a time, the top one first: a dialog, the
   // report form, the place being named, choosing a spot, then a card.
-  function closeTop() {
+  function closeTop(event?: KeyboardEvent) {
     if (profileMenu) closeProfileMenu(true);
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
@@ -953,8 +953,12 @@ export function MapApp() {
     // A report starting at a searched place, still checking its spot.
     else if (lonelyCheck) cancelReport();
     else if (naming) closeNaming();
-    else if (picking) leavePicking();
-    else if (selectedId) closeCard(() => setSelectedId(null));
+    else if (picking) {
+      // A photo that waited for the form opens with it, at once. The browser
+      // would close it again with this same key press.
+      if (picking === "report") event?.preventDefault();
+      leavePicking();
+    } else if (selectedId) closeCard(() => setSelectedId(null));
     else if (groupIds) closeCard(() => setGroupIds(null));
   }
   const onEscape = useEffectEvent(closeTop);
@@ -1019,7 +1023,7 @@ export function MapApp() {
       // browser itself (its modal dialog), wherever focus is: only that, not
       // the report or card.
       if (document.querySelector("dialog[open]")) return;
-      onEscape();
+      onEscape(event);
     }
 
     window.addEventListener("keydown", onKeyDown);
