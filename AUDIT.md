@@ -107,6 +107,7 @@ So, for every problem, in every stage:
 
 - Say how often it happens in normal use. If it is really rare, or practically impossible in normal use, say so in its item, tell the owner, and don't fix it until the owner says so. This comes before the brief's rule that bugs found later may be fixed without asking.
 - It also holds for the items approved at checkpoint 1, because the owner wasn't told then which of them are rare. All approved items were read again for this on 24 December 2026.
+- The owner, later that day: from now on I follow my own advice on really rare problems, and list them in the report. Anything that affects privacy, accounts, visible texts or layout, packages or the database is still asked first.
 
 | ID | What has to happen | What goes wrong then | Advice | Owner's decision |
 |---|---|---|---|---|
@@ -127,15 +128,15 @@ So, for every problem, in every stage:
 | 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
 | 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
 | 2.48 | A new version of the site goes live in the few seconds between a page's arrival and the download of its dialogs. Or one of those downloads fails, and a new version goes live while that page stays open | "Submit a report", Settings or Know Your Rights says "Something went wrong" at every press, until the page is loaded again. The map goes on | leave | leave |
-| 1.29 | Given to the owner directly, together with 1.27 | The details follow once 1.27 is live | fix: a few lines | open |
-| 1.30 | The sign-in service is down (or, since 1.27, refuses for a while), and someone whose session has just run out votes or posts | The answer takes about 50 seconds. During an outage it was the same before | leave | open |
-| 1.31 | The connection stalls, without failing, right after "I agree" and before the map's code is here | The screen stays empty for as long as that lasts. Before 1.1 the same emptiness came before the terms | leave | open |
-| 1.32 | The connection drops between the terms and the map's code, and "Try again" is pressed while still offline | The browser's own error page shows instead of ICEPik's message. Loading the page again later works | fix: a few lines | open |
-| 1.33 | A translation tool or a browser extension changes the terms' text before the page's code runs: a slow connection | The page is built again: one dark frame in light mode, and the browser's toolbar loses ICEPik's colour for that visit. The terms and the map work | fix the colour: one line | open |
-| 2.51 | A first visit on a very slow connection (about 400 kbps), and the person starts something in the seconds between the map and the setup | The setup opens over it. What is typed into the search in that moment is lost | leave: the setup can be skipped, and the search keeps what was typed before | open |
-| 2.53 | In the first second or two on a slow connection: Enter is held down for half a second on an entry of the profile menu, or a notice is closed right after "Submit a report" | The dialog or the report doesn't open. The next press works | leave | open |
-| 2.55 | A press on the profile button in the first second or two, on a slow connection after a new version or with an empty cache | A saved account is called "Anonymous account" until it has been read | fix in stage 3, with the texts | open |
-| 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | open |
+| 1.29 | Given to the owner directly, together with 1.27 | The details follow once 1.27 is live | fix: a few lines | yes, now |
+| 1.30 | The sign-in service is down (or, since 1.27, refuses for a while), and someone whose session has just run out votes or posts | The answer takes about 50 seconds. During an outage it was the same before | leave | leave |
+| 1.31 | The connection stalls, without failing, right after "I agree" and before the map's code is here | The screen stays empty for as long as that lasts. Before 1.1 the same emptiness came before the terms | leave | leave |
+| 1.32 | The connection drops between the terms and the map's code, and "Try again" is pressed while still offline | The browser's own error page shows instead of ICEPik's message. Loading the page again later works | fix: a few lines | yes, now, with the texts that exist |
+| 1.33 | A translation tool or a browser extension changes the terms' text before the page's code runs: a slow connection | The page is built again: one dark frame in light mode, and the browser's toolbar loses ICEPik's colour for that visit. The terms and the map work | fix the colour: one line | yes, now: only the colour, not the dark frame |
+| 2.51 | A first visit on a very slow connection (about 400 kbps), and the person starts something in the seconds between the map and the setup | The setup opens over it. What is typed into the search in that moment is lost | leave: the setup can be skipped, and the search keeps what was typed before | leave |
+| 2.53 | In the first second or two on a slow connection: Enter is held down for half a second on an entry of the profile menu, or a notice is closed right after "Submit a report" | The dialog or the report doesn't open. The next press works | leave | leave |
+| 2.55 | A press on the profile button in the first second or two, on a slow connection after a new version or with an empty cache | A saved account is called "Anonymous account" until it has been read | fix in stage 3, with the texts | yes, in stage 3: first without new words, by showing nothing until the account is known |
+| 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | leave |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -167,7 +168,7 @@ What each item changed and what was measured is written in the item itself, unde
 
 ### What the reviews found
 
-New agents that hadn't seen the reasons for the changes reviewed the stage on 24 December 2026. Every finding was tried again in a browser, or against the stand-ins, before it was called real, except where it says otherwise. "Open" means rare: the owner decides.
+New agents that hadn't seen the reasons for the changes reviewed the stage on 24 December 2026. Every finding was tried again in a browser, or against the stand-ins, before it was called real, except where it says otherwise. The owner decided on the rare ones the same day: "left" means that.
 
 First round: the data and the map, the screens, the styles and the checks, and how the parts fit together.
 
@@ -178,14 +179,14 @@ First round: the data and the map, the screens, the styles and the checks, and h
 | A language whose file failed once isn't asked for again | fixed, 1.28 (caused by 1.11; no second language is on yet) |
 | After a short loss of connection at the start, live updates come back late | fixed, 2.54 (caused by 2.26) |
 | The stand-in loses an account that Supabase keeps | fixed, 5.29 |
-| Other answers to a session's renewal | open, 1.29 |
-| A vote takes about 50 seconds while the sign-in service is down | open, 1.30 (old) |
-| An empty screen after "I agree" while the map's code stalls | open, 1.31 |
-| "Try again" while offline ends on the browser's error page | open, 1.32 |
-| A translation tool that changes the terms before the page's code runs | open, 1.33 |
-| The setup opens over what was started on a very slow first visit | open, 2.51 |
-| A saved account is called "Anonymous account" at first | open, 2.55 |
-| The list goes on saying "Loading" | open, 2.56 |
+| Other answers to a session's renewal | fixed, 1.29 (approved) |
+| A vote takes about 50 seconds while the sign-in service is down | left, 1.30 (old) |
+| An empty screen after "I agree" while the map's code stalls | left, 1.31 |
+| "Try again" while offline ends on the browser's error page | fixed, 1.32 (approved) |
+| A translation tool that changes the terms before the page's code runs | the colour is fixed, 1.33 (approved) |
+| The setup opens over what was started on a very slow first visit | left, 2.51 |
+| A saved account is called "Anonymous account" at first | approved for stage 3, 2.55 |
+| The list goes on saying "Loading" | left, 2.56 |
 | The tab's title while the setup is open; the simpler map in a background tab | old and small, for stage 2: 2.52, 3.22 |
 | The terms turn English while they are read, once there are other languages | for stage 3, with 1.13 (tried by the reviewer only) |
 | The same problem as 2.7 | already here, for stage 2 |
@@ -193,14 +194,14 @@ First round: the data and the map, the screens, the styles and the checks, and h
 | The check "no other service is contacted" missed a WebSocket opened by the page's first script, and "the browser keeps nothing" looked only at two kinds of storage | fixed (the app does neither) |
 | One condition of the check for the map's styles could never fail | fixed |
 | Comments that named the wrong file or old reasons | corrected |
-| `eslint-config-next` is still 16.2.4 beside Next.js 16.5.3 | a dependency: the owner is asked |
+| `eslint-config-next` is still 16.2.4 beside Next.js 16.5.3 | approved for stage 2, see 10.1 |
 
 Second round, on the fixes above:
 
 | Found | What was done |
 |---|---|
 | 2.50 missed Back, Ctrl+K and a double click | fixed, 2.50 |
-| Two ways to lose a press in the first moments | open, 2.53 |
+| Two ways to lose a press in the first moments | left, 2.53 |
 | Dragging the map with the mouse ends the wait, and pressing the same button again starts its second again | left: both are what one would expect |
 
 Third round, on the fixes of the second:
@@ -208,7 +209,7 @@ Third round, on the fixes of the second:
 | Found | What was done |
 |---|---|
 | The double press was only half fixed | fixed, 2.50 |
-| With everything loaded, a double press undoes itself | the owner's choice, 2.57 (old) |
+| With everything loaded, a double press undoes itself | approved for stage 2, 2.57 (old) |
 | The stand-in accepts tokens that Supabase would refuse | fixed, 5.29; two differences that no check depends on are left and written there |
 | Three checks could pass or fail by speed on a very busy machine | two now wait for code that is held back; the third (a report within a second) has room to spare |
 | Back while a dialog is on its way leaves ICEPik | left, see 2.50 |
@@ -274,11 +275,11 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | after stage 2 |  |
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
-| 1.29 | Accounts: renewing a session, the other answers | C | 1 | low | small | yes | really rare: open |  |
-| 1.30 | While the sign-in service is down, a vote or a post takes about 50 seconds | C | 1 | low | small | no | rare: open |  |
-| 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: open |  |
-| 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | really rare: open |  |
-| 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | rare: open |  |
+| 1.29 | Accounts: renewing a session, the other answers | C | 1 | low | small | yes | approved | done in stage 1 |
+| 1.30 | While the sign-in service is down, a vote or a post takes about 50 seconds | C | 1 | low | small | no | rare: leave |  |
+| 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave |  |
+| 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | approved | done in stage 1 |
+| 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | approved: only the colour | done in stage 1 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -304,13 +305,13 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave |  |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
-| 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: open |  |
+| 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: leave |  |
 | 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
-| 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: open |  |
+| 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave |  |
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
-| 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | rare: open |  |
-| 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: open |  |
-| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | open: the owner's choice |  |
+| 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
+| 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave |  |
+| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -422,7 +423,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.16 | If the security check's script hangs, forms stay off and the first account never gets a way out | C | 3 | low | small | yes | approved |  |
 | 5.17 | The profile menu jumps to the corner when the phone is turned | C | 3 | low | small | yes | approved |  |
 | 5.24 | Deleting the account leaves its emoji and a mark of the account on the phone | B | 3 | low | small | optional | after stage 2 |  |
-| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | test first | after stage 2 |  |
+| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | no | leave |  |
 | 5.26 | Two open tabs can each create an account | C | 3 | low | small | optional | after stage 2 |  |
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
@@ -803,6 +804,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. It was there before this work.
 - How often: really rare.
 - Problem and fix: given to the owner directly, because this file is public. Tried against the stand-in database.
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`) for both sides: on the code before it five of them fail, with it all pass. The details follow here once it is live.
 
 ### 1.30 While the sign-in service is down, a vote or a post takes about 50 seconds
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. It was there before this work.
@@ -824,6 +826,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button loads the page again, which can't work offline.
 - Fix, if wanted: ask for the code first, and load the page again only if that fails with a connection.
+- Done in stage 1: "Try again" asks for the code again. If that fails too, one small request finds out whether the site answers: then the page is loaded again (a newer version is out), otherwise the message stays, with the texts it has. New checks in `setup-flows.mjs` (`loading`): without a connection, once it is back, and with this version's files gone. The first two fail on the code before it.
 
 ### 1.33 A translation tool that changes the terms before the page's code runs
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, the colour. Found by the review of stage 1, 24 December 2026. A side effect of 1.1.
@@ -831,6 +834,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `lib/theme.ts` (`showTheme`), `app/_components/icepik-app.tsx`.
 - Problem: the server's page now has the terms in it. If their text isn't what React expects, React builds the whole page again. In light mode one dark frame shows, and the tag with the toolbar's colour is gone for that visit.
 - Fix, if wanted: add the tag again when it is missing.
+- Done in stage 1: the tag is added again when it is missing. The dark frame stays, as the owner decided. New check in `setup-flows.mjs` (`theme`), which fails on the code before it.
 
 ## Looked at and left alone (area 1)
 
@@ -1139,6 +1143,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Where: `app/_components/profile-menu.tsx`.
 - Problem: "not read yet" shows as "Anonymous account, Still being set up". It corrects itself, but for a moment it looks as if the account were gone.
 - Fix: say nothing, or something neutral, until the account has been read.
+- The owner, 24 December 2026: first try it without new words, by showing nothing until the account is known. Ask only if that doesn't work.
 
 ### 2.56 If the first sightings fail while the client's code stalls, the list goes on saying "Loading"
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. A side effect of 2.26.
@@ -1157,6 +1162,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - "General" on a phone: the second tap lands on "Same as this device", so someone who chose Dark has the light theme again.
 - Fix: ignore a press on these for half a second after they opened (`pressedSoonAfter` in `lib/double-press.ts`), as the photo does since 4.37 and 4.44. Nothing on screen changes. A wanted press that quick would be ignored too.
 - Checks: none yet.
+- The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
 
 ## Speed (area 2)
 
@@ -2224,9 +2230,9 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Checks: none.
 
 ### 5.25 On iPhones, Safari may forget an unsaved account after 7 days
-- Group: B. Stage: 3. Risk: high for the obvious fix. Effort: medium. Recommend: test first on a real iPhone; don't change anything before that. Asked by area 1.
+- Group: B. Stage: 3. Risk: high for the obvious fix. Effort: medium. Recommend: no. The owner, 24 December 2026: leave it, no test on an iPhone needed. Asked by area 1.
 - Where: `lib/supabase/client.ts:14` (`createBrowserClient`), account-starter.tsx:66, `lib/supabase/proxy.ts`
-- Problem: the browser writes the session with `document.cookie`, at sign-up and at each renewal in the page. Safari keeps cookies written by a page's script for at most 7 days, whatever date they carry (general knowledge of Safari, not tested here). The server sends the cookie itself only when it had to renew the session, that is, when a page loads more than about an hour after the last renewal; the next renewal inside the page writes it by script again. So a person who comes back after more than a week can get a new account without a word, and can no longer delete their posts. Safari also clears localStorage after 7 days of use without a visit, so the terms come back too.
+- Problem: the browser writes the session with `document.cookie`, at sign-up and at each renewal in the page. Safari keeps cookies written by a page's script for at most 7 days, whatever date they carry (general knowledge of Safari, not tested here). The server sends the cookie itself only when it had to renew the session, that is, when a page loads more than about an hour after the last renewal; the next renewal inside the page writes it by script again. So a person who comes back after more than a week can get a new account without a word. They lose almost nothing by it: a report is on the map for 4 hours, or a little longer when people confirm it, so theirs are gone long before. Safari also clears localStorage after 7 days of use without a visit, so the terms come back too.
 - Fix, if the test confirms it: the obvious one, sending the cookie again from the proxy at each page load, can overwrite a newer token written by another tab, and a reused token can end the session. It needs a design of its own. The fix for 1.10 must not drop the server's renewal.
 - Checks: none possible in Chromium.
 
@@ -3266,6 +3272,7 @@ Not read: nothing of this area. The real database was not looked at.
 - Gain: tried in a scratch copy without changing any code: 306 KB of JavaScript for the terms screen instead of 316 KB.
 - Checks: in that copy the build, `tsc`, `setup-flows` (three parts), `recovery-flows` (47), `photo-flows` (92), `alerts-flows` (131) and the layout at 390x844 and 1280x800 all pass with no difference. The other sizes and the accessibility script still have to be run with it.
 - Done in stage 1: `next` 16.5.3; `eslint-config-next` stays at 16.2.4. In the lock file only Next.js and what it brings changed (its compiler, `sharp`, `postcss`, `nanoid`, `@swc/helpers`). `npm audit --omit=dev` went from Next.js and two others to two small build tools (`source-map-js`, `baseline-browser-mapping`), which no item covers. One difference for local work: `next dev` now allows only one server per folder.
+- `eslint-config-next`, the owner, 24 December 2026: in stage 2, to the same version as Next.js, after the 5 places it reports are fixed. The rule isn't switched off.
 
 ### 10.2 The profile menu's shadow makes the map's credits hard to read on a small phone
 - Group: C. Stage: 3 (style). Risk: low. Effort: small. Recommend: yes, low priority.
