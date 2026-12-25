@@ -855,8 +855,12 @@ export function MapApp() {
   const setCloseGuard = useCallback((question: string | null) => {
     closeGuard.current = question;
   }, []);
+  // While that key is being made, in Settings or the setup, Close, Escape and
+  // Back do nothing: it's only in the answer (account-recovery.tsx).
+  const [keyBusy, setKeyBusy] = useState(false);
   // Close, Escape and a click outside the dialog.
   function closeModal() {
+    if (keyBusy) return;
     if (closeGuard.current && !window.confirm(closeGuard.current)) return;
     closeGuard.current = null;
     setModal(null);
@@ -881,6 +885,7 @@ export function MapApp() {
   // Close and Escape. Like Settings, it asks first while a recovery key is on
   // screen (Save account, in the Account step).
   function closeSetup() {
+    if (keyBusy) return;
     if (closeGuard.current && !window.confirm(closeGuard.current)) return;
     closeGuard.current = null;
     finishSetup();
@@ -1092,6 +1097,7 @@ export function MapApp() {
   const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === dialog);
   function backPressed() {
     waiting.current?.abort();
+    if (keyBusy) return;
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
     if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)
@@ -2091,6 +2097,7 @@ export function MapApp() {
         onNotice: showNotice,
         onClose: () => setModal(null),
         onCloseGuard: setCloseGuard,
+        onBusy: setKeyBusy,
         onOpenSetup: openSetup,
         startTab: settingsTab,
       }
@@ -2832,7 +2839,7 @@ export function MapApp() {
           >
             <header className="modal-head">
               <h2 id="setup-title">{t("setup.title")}</h2>
-              <button type="button" className="icon-button" onClick={closeSetup} aria-label={t("setup.close")} title={t("setup.closeTitle")} aria-keyshortcuts="Escape">
+              <button type="button" className="icon-button" onClick={closeSetup} disabled={keyBusy} aria-label={t("setup.close")} title={t("setup.closeTitle")} aria-keyshortcuts="Escape">
                 <CloseIcon />
               </button>
             </header>
@@ -2884,6 +2891,7 @@ export function MapApp() {
                 type="button"
                 className="icon-button"
                 onClick={closeModal}
+                disabled={keyBusy}
                 aria-label={t("modal.close")}
                 title={t("modal.closeTitle")}
                 aria-keyshortcuts="Escape"

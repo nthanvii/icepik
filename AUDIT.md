@@ -479,7 +479,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved | done in stage 1 |
 | 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
-| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
+| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
 | 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
@@ -2219,6 +2219,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
   - In `reset` the new key has already arrived when the sign-in starts (recovery:319), but it is shown only after that sign-in has ended. Give the sign-in a limit too, and show the key then with `signedIn: false`, as after a failed sign-in.
   - The `beforeunload` question (recovery:139-143) should cover the busy time as well. No text changes.
 - Checks: `recovery-flows.mjs:300-308` tests closing only while the key shows. Add: Escape during a delayed reset, and during a delayed save in the setup.
+- Done in stage 2: while a recovery key is being made (Save account, Forgot password, Make a new recovery key, and the question after a log-in), Close, Escape, Back and a press outside do nothing, for 30 seconds at most, and the browser asks before the page is left. After a reset the new key waits 10 seconds for the log-in at most, then shows, and Done goes to Log in. Checks: `recovery-flows.mjs` (`closing`), 9 of them failed on the code before. What is left, really rare and only read in the code: the connection hangs for longer than those 30 seconds, the person then closes the form, and the answer still comes later.
 
 ### 5.2 "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds
 - Group: C (privacy). Stage: 2, together with 5.3. Risk: low to medium. Effort: small. Recommend: yes.

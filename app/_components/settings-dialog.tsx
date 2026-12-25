@@ -50,6 +50,7 @@ import {
   signInWithPasswordAgain,
   useCaptchaMessage,
   useCaptcha,
+  useKeepOpen,
   type Msg,
   type ShownKey,
 } from "./account-recovery";
@@ -103,6 +104,8 @@ export type SettingsProps = {
   // Sets what closing Settings (Close, Escape, a click outside) must ask
   // first, or null to close at once.
   onCloseGuard: (question: string | null) => void;
+  // Whether a recovery key is being made: nothing closes Settings then.
+  onBusy: (busy: boolean) => void;
   // Opens the setup (setup-screen.tsx) in place of Settings.
   onOpenSetup?: () => void;
   // Inside the setup's Account step: Settings starts at Log in or Save
@@ -320,17 +323,26 @@ export function SettingsDialog(outerProps: Props) {
           supabase={supabase}
           user={user}
           activePosts={props.activePosts}
+          onBusy={props.onBusy}
           onBack={() => go("login", '[data-opens="forgot"]')}
           onKey={showKey}
         />
       ) : null}
       {view === "newkey" ? (
-        <MakeRecoveryKey supabase={supabase} user={user} hasKey={hasKey} onBack={back} onKey={showKey} />
+        <MakeRecoveryKey
+          supabase={supabase}
+          user={user}
+          hasKey={hasKey}
+          onBusy={props.onBusy}
+          onBack={back}
+          onKey={showKey}
+        />
       ) : null}
       {view === "nokey" ? (
         <AskForRecoveryKey
           supabase={supabase}
           username={username ?? ""}
+          onBusy={props.onBusy}
           onLater={() => {
             onNotice({ key: "settings.noticeLoggedIn", values: { username: username ?? "" } });
             onClose();
@@ -814,6 +826,7 @@ function TabPane({
 
 function SaveAccount({
   supabase,
+  onBusy,
   onBack,
   onSaved,
 }: Props & { onBack: () => void; onSaved: (username: string, recoveryKey: string | null) => void }) {
@@ -822,6 +835,7 @@ function SaveAccount({
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
   // For the sign-in with the new password that comes after saving.
   const captcha = useCaptcha("save-account", setMessage);
