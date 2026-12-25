@@ -110,7 +110,7 @@ type Props = {
   // ICEPik isn't connected to its database.
   settings: SettingsProps | null;
   location: SetupLocation;
-  // Ask for location if needed, then show the dot on the map (map-app.tsx).
+  // Ask for location if needed, then show the dot on the map (my-location.tsx).
   onShowLocation: () => void;
   // "Not now": remembered, so the map doesn't ask by itself.
   onDeclineLocation: () => void;

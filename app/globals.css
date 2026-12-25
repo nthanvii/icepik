@@ -2457,7 +2457,7 @@ input:placeholder-shown {
 }
 
 /* The map is CARTO's Dark Matter style in dark mode and its Positron style in
-   light mode (sightings-map.tsx). What's drawn on it takes its colours from
+   light mode (base-map.ts). What's drawn on it takes its colours from
    the map's part of the two token blocks at the top of this file: the
    searched place, the selected pin's rings, the buttons' edge and the
    credits. The searched place keeps its colours in high contrast mode too. */
@@ -2635,7 +2635,7 @@ input:placeholder-shown {
   }
 
   /* Home: what floats over the map. --map-edge names the side of the map each
-     one takes up, so a pin being shown lands clear of them (map-app.tsx). */
+     one takes up, so a pin being shown lands clear of them (free-map.ts). */
   .report-button {
     --map-edge: bottom;
   }
@@ -4490,7 +4490,7 @@ input:placeholder-shown {
     animation: check-draw 0.3s var(--ease-out) 0.05s backwards;
   }
 
-  /* Messages ease in. A swipe let go early glides back (map-app.tsx marks
+  /* Messages ease in. A swipe let go early glides back (notice-box.tsx marks
      the notice while a finger moves it). */
   .app > .notice {
     animation: notice-enter 0.2s var(--ease-out);
@@ -5212,7 +5212,7 @@ input:placeholder-shown {
 /* A and B. Notices: on top of everything (only the skip link, while
    focused, is above them), at the top right on desktop and the top center on
    tablets and phones, with a close button. A swipe sideways also closes one
-   (map-app.tsx), so the page doesn't take sideways moves on it. They sit
+   (notice-box.tsx), so the page doesn't take sideways moves on it. They sit
    outside the map in the page, so fixed to the window. */
 .app > .notice {
   position: fixed;

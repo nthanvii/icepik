@@ -221,7 +221,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
   - An Escape that cancels a word being composed (Chinese, Japanese, Korean input) doesn't close the dialog.
 - **Naming a saved place:** the name filled in from the search is selected, so typing replaces it. Spellcheck is off, because the hint promises the name stays on the device.
 
-**Sighting card** (`sighting-card.tsx`, `map-app.tsx`, `lib/sightings.ts`, `app/actions/sightings.ts`):
+**Sighting card** (`sighting-card.tsx`, `open-card.tsx`, `lib/sightings.ts`, `app/actions/sightings.ts`):
 - **Focus stays in the card.** It no longer drops to the page when the card's buttons change (voting, Delete, confirming a delete, the location check). It goes to the button that took the old one's place.
   - While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus.
   - "Try again" says "Checking your location…" while it checks.
@@ -250,7 +250,7 @@ How it was checked, against a production build and the stand-ins, offline (tiles
 
 Asked for by the owner: people found the notice's pause button odd, and Escape could throw away a typed report.
 
-**Messages (notices)** (`map-app.tsx`, `settings-dialog.tsx`, `lib/device-storage.ts`, `globals.css`, `policy.tsx`):
+**Messages (notices)** (`notice-box.tsx`, `lib/use-notices.ts`, `settings-dialog.tsx`, `lib/device-storage.ts`, `globals.css`, `policy.tsx`):
 - **A close button replaces the pause button.** It's named "Close message", and is 28.5 px on desktop (2.25rem; 2.5.8 asks for 24) and 44 px on tablets and phones. The notice keeps its place and size.
 - **Faster ways to close it:**
   - the close button;
@@ -265,7 +265,7 @@ Asked for by the owner: people found the notice's pause button odd, and Escape c
   
   Screen readers hear every notice from the live region, whatever the timer does.
 
-**The report form** (`report-form.tsx`, `map-app.tsx`):
+**The report form** (`report-form.tsx`, `reporting.tsx`):
 - **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask.
 - **The details box's height is restored.** Since the "Small things" change, an empty details box on tablets and phones was one line high instead of three: a later touch-size rule won. On desktop it was 1.5 px taller. It is now the three rows it was, everywhere.
 
@@ -313,7 +313,7 @@ Asked for by the owner: small details that make the app nicer, including animate
 - **Copy feedback.** The recovery key's Copy button shows "✓ Copied" for 2 seconds. Its width doesn't change, and its name stays "Copy". The status under it is emptied and filled again, so a second press is heard too.
 - **Times.** Times on rows and cards are `<time>` elements. A no-break space keeps each number with its unit ("40 min", "1 hr", "100 m"). The card's "Posted …" shows the clock time as a tooltip.
 
-**The sightings list** (`map-app.tsx`, `lib/use-live-sightings.ts`):
+**The sightings list** (`panel-cards.tsx`, `sighting-rows.tsx`, `lib/use-live-sightings.ts`):
 - **"Sightings".** Counts and list messages say "sightings": "3 sightings", "Loading sightings…", "Couldn't load sightings", "No sightings in this area", "Show all N sightings". The Reports tab, "Nearby reports" and "Submit a report" stay as they are. The panel card's "Know your rights" is now "Know Your Rights", like everywhere else, and the Alerts text says "Places in Settings", the tab's name.
 - **Try again.** When the list can't load, it says "Check your connection, then try again." with a Try again button ("Trying again…" while it runs). When the list comes back, focus goes to its heading, not the page.
 - **No "0" while loading.** "0 sightings" and the area's 0/0/0 no longer show while the list loads or after a failed first load: in a safety app that read like an all-clear. The count is empty, and each stat shows a dash that screen readers hear as "not loaded".
@@ -455,9 +455,9 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | Choosing a spot with the keyboard: Submit a report, Set on map and Add a place move focus to the map; the arrow keys move it and Enter or Space puts the pin at its center. The banner's words describe the map while it waits (`aria-describedby`), with a hidden line on how to do it by keyboard. "Move pin" focuses the map, and coming back focuses "Move pin". | `map-app.tsx` | 2.2, 4.5 |
 | Enter or Space on a focused pin or cluster opens it (Leaflet marks them `role="button"` but only listens for clicks). This was P2. | `map-app.tsx` | 2.2 |
 | On upright phones, while the Reports sheet covers the map, the map, its pins, its credits, Submit and the map buttons leave the Tab order (P17). Submit also leaves it while the account set-up message covers it. | `map-app.tsx` | 2.2, 4.8 |
-| The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `map-app.tsx` | 2.2 |
-| Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `map-app.tsx` | 2.1 |
-| Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `map-app.tsx` | 2.1 |
+| The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `search-box.tsx` | 2.2 |
+| Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `search-box.tsx` | 2.1 |
+| Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `notice-box.tsx` | 2.1 |
 | Know Your Rights links say "(opens in a new tab)" to screen readers. | `map-app.tsx` | 2.4 |
 | Form errors are tied to their fields with `aria-invalid` and `aria-describedby`: the report form (what you saw, the counts), Save account (username, password, repeat), Log in (both fields). | `report-form.tsx`, `settings-dialog.tsx` | 2.4 |
 | Home and Work buttons in Settings have the place in their name ("Show Home", "Remove Home", "Set on map: Home"). | `settings-dialog.tsx` | 2.4 |
@@ -473,7 +473,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | **Approved D, as changed by the owner.** The alert card's heading keeps its one line on desktop (two on phones and tablets). When it is cut short, a chevron button ("Full address", `aria-expanded`) or a click on the heading shows all of it (problem 14). | `sighting-card.tsx`, `globals.css` | 2.4, 3.1, 4.4 |
 | **Approved E.** A report row's summary and status line wrap instead of being cut short. | `globals.css` | 3.1, 4.4 |
 | **Approved F.** Under 260 px tall (1280×800 at 400%) the + and − buttons, which sat under "Submit a report", are hidden. | `globals.css` | 3.2 |
-| **Approved G.** A search that finds nothing says "No places found." | `map-app.tsx` | 2.1 |
+| **Approved G.** A search that finds nothing says "No places found." | `search-box.tsx` | 2.1 |
 | **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `map-app.tsx`, `globals.css` | 2.2 |
 | **Approved I.** The root font size is in rem, so the browser's font size setting works; at the default 16 px nothing changes (problem 11). | `base.css` | 3.1 |
 

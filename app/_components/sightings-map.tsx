@@ -286,7 +286,7 @@ export function SightingsMap({
     // The part of it the panels and cards leave visible.
     const visible = () => latest.current.visibleArea?.() ?? { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
     // Open on the lower 48 states (or openOn), as large as fits the part of
-    // the map the panels leave visible (map-app.tsx flies to the person's
+    // the map the panels leave visible (my-location.tsx flies to the person's
     // city once they share their location, except in the demo).
     instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...visible(), animate: false });
 
@@ -505,8 +505,8 @@ export function SightingsMap({
   }, [myPosition, language]);
 
   // The label over the blue dot (the setup's "This is your location"). The
-  // dot pops each time the label appears. Decoration for the eye: map-app.tsx
-  // says the same in words to screen readers.
+  // dot pops each time the label appears. Decoration for the eye:
+  // my-location.tsx says the same in words to screen readers.
   const hasMe = Boolean(myPosition);
   useEffect(() => {
     const instance = map.current;
