@@ -5,10 +5,10 @@ import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
+import { formatTime } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
-  clockTime,
   sightingSummary,
   sightingTitle,
   statusLabel,
@@ -185,7 +185,7 @@ export function SightingCard({
                 posted: (chunks) => (
                   <time
                     dateTime={sighting.created_at}
-                    title={t("time.postedAt", { time: clockTime(sighting.created_at) })}
+                    title={t("time.postedAt", { time: formatTime(sighting.created_at) })}
                   >
                     {chunks}
                   </time>
@@ -196,7 +196,7 @@ export function SightingCard({
           <span>
             {tr(
               "time.onMapUntil",
-              { time: clockTime(sighting.expires_at) },
+              { time: formatTime(sighting.expires_at) },
               { until: (chunks) => <time dateTime={sighting.expires_at}>{chunks}</time> },
             )}
           </span>

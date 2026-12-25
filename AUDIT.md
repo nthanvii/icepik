@@ -398,7 +398,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
 | 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
 | 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved | done in stage 2 |
-| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved |  |
+| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low | after stage 2 |  |
 | 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved |  |
 | 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes | approved |  |
@@ -1403,6 +1403,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - map:2271: `clockTime(new Date(lastSync).toISOString())`, and the same in `photo-picker.tsx:126`: `formatTime` takes a number. With that, `clockTime` (`lib/sightings.ts:76-79`) is only another name for `formatTime`.
   - map:1266-1267: two blank lines.
 - Checks: `tsc`, eslint.
+- Done in stage 2. "Is this point covered" became one function already with 10.1. `clockTime` is gone: the cards, the photo picker and the list call `formatTime`.
 
 ### 2.33 Report rows are announced as toggle buttons that never switch off
 - Group: B (changes what screen readers say). Stage: 3 (the look hangs on the same attribute in `globals.css`). Risk: low. Effort: small. Recommend: yes, low priority. Known and open: P4 in `docs/accessibility-checklist.md:700`; rechecked, still true.

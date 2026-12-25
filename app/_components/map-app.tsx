@@ -39,7 +39,7 @@ import { pressedSoonAfter, usePressUnderPhoto } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import { formatAlertDistance } from "@/lib/i18n/format";
+import { formatAlertDistance, formatTime } from "@/lib/i18n/format";
 import { currentUnits, useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
@@ -51,7 +51,6 @@ import { readLayout, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
-  clockTime,
   sightingSummary,
   sightingTitle,
   statusLabel,
@@ -234,6 +233,9 @@ const CITY_ZOOM = 13;
 // the blue dot, and how long the map shows it before the setup comes back.
 const LOCATION_PREVIEW_MS = 6000;
 
+// How long a notice stays (it was 6 seconds: too short to read for many people).
+const NOTICE_MS = 20_000;
+
 // Phones: how long + and − stay after a tap on the map, or after their last use.
 const ZOOM_SHOWN_MS = 5000;
 // Phones: how long the map stands still before "Submit a report" opens up again.
@@ -390,8 +392,8 @@ export function MapApp() {
   const [revealCount, setRevealCount] = useState(0);
   const [groupIds, setGroupIds] = useState<string[] | null>(null);
   const [modal, setModal] = useState<"rights" | "settings" | null>(null);
-  // The moving background behind Log in and Save account: off for good from
-  // Settings, or paused for now with its button.
+  // The moving background: off for good from Settings, or paused for now with
+  // its button.
   const backgroundMotion = useBackgroundMotion();
   const [lavaPaused, setLavaPaused] = useState(false);
   const [picking, setPicking] = useState<Picking>(null);
@@ -498,12 +500,11 @@ export function MapApp() {
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  // A notice stays 20 seconds (it was 6: too short to read for many people).
+  // A notice stays NOTICE_MS.
   // WCAG 2.2.1, without a pause button: the time stops while the pointer is
   // over it or focus is in it, and for good once it's tapped or clicked.
   // Settings' "Keep messages until I close them" turns the time limit off.
   // Its close button, Escape in it, or a swipe sideways closes it at once.
-  const NOTICE_MS = 20000;
   const keepNotices = useKeepNotices();
   const rightsCard = useRightsCard();
   const keepNoticesRef = useRef(keepNotices);
@@ -1370,7 +1371,6 @@ export function MapApp() {
     };
   }, [panelState, layout]);
 
-
   // Move a chosen sighting's pin out from under its card. This waits until
   // the card has rendered, because the card's size decides where the pin
   // can show.
@@ -2096,6 +2096,14 @@ export function MapApp() {
       ? t("demo.aboutWithLocationAsk")
       : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
+  // Behind Log in and Save account, in Settings and in the setup.
+  const movingBackground = (
+    <>
+      <LavaLamp paused={!backgroundMotion || lavaPaused} />
+      {backgroundMotion ? <LavaToggle paused={lavaPaused} onToggle={() => setLavaPaused(!lavaPaused)} /> : null}
+    </>
+  );
+
   return (
     <BackSteps value={registerBackStep}>
     <div className="app" data-panel={panelState} data-modal={modal ?? undefined}>
@@ -2391,7 +2399,7 @@ export function MapApp() {
                 </h2>
                 <span>
                   {!live && lastSync
-                    ? t("time.notLiveUpdated", { time: clockTime(new Date(lastSync).toISOString()) })
+                    ? t("time.notLiveUpdated", { time: formatTime(lastSync) })
                     : listReady
                       ? sightingCount(nearby.length)
                       : ""}
@@ -2837,14 +2845,7 @@ export function MapApp() {
               onFinish={finishSetup}
             />
           </section>
-          {setupShown ? (
-            <>
-              <LavaLamp paused={!backgroundMotion || lavaPaused} />
-              {backgroundMotion ? (
-                <LavaToggle paused={lavaPaused} onToggle={() => setLavaPaused(!lavaPaused)} />
-              ) : null}
-            </>
-          ) : null}
+          {setupShown ? movingBackground : null}
         </div>
       ) : null}
 
@@ -2894,14 +2895,7 @@ export function MapApp() {
             )}
           </section>
           {/* Shown only with Log in or Save account (CSS :has). */}
-          {modal === "settings" ? (
-            <>
-              <LavaLamp paused={!backgroundMotion || lavaPaused} />
-              {backgroundMotion ? (
-                <LavaToggle paused={lavaPaused} onToggle={() => setLavaPaused(!lavaPaused)} />
-              ) : null}
-            </>
-          ) : null}
+          {modal === "settings" ? movingBackground : null}
         </div>
       ) : null}
 
