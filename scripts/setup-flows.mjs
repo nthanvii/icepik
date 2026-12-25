@@ -22,7 +22,8 @@
 //     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
 //     the demo away from its area, the setup stays and says why;
 //   - after "Allow", nothing asks for an answer any more while the position
-//     takes its time;
+//     takes its time, and when it comes after the person has left that step,
+//     the setup doesn't make way for the map;
 //   - places chosen on the map from the setup are saved on this device only,
 //     and the setup comes back with focus on the button that chose them;
 //   - the Alerts step warns first, and once alerts are on its test alert is
@@ -57,9 +58,9 @@
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
-//            output>  --only terms,first,theme,account,location,preview,position,motion,
-//            outside,places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,late,language
+//            output>  --only terms,first,theme,account,location,preview,motion,outside,
+//            places,alerts,pages,finish,settings,demo,phone,position,loading,
+//            outline,waiting,late,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -277,8 +278,9 @@ const activeIs = (page, selector) =>
     .then(() => true, () => false);
 const stored = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
 const geoCalls = (page) => page.evaluate(() => window.__geoCalls);
-// From here on the device finds no position.
-const holdPosition = (page) => page.evaluate(() => void (window.__positionHeld = new Promise(() => {})));
+// From here on the device finds no position until sendPosition.
+const holdPosition = (page) => page.evaluate(() => void (window.__positionHeld = new Promise((send) => (window.__sendPosition = send))));
+const sendPosition = (page) => page.evaluate(() => window.__sendPosition());
 // "Allow" in the browser's question: the browser tells the page at once.
 const allowLocation = (page) =>
   page.evaluate(() => {
@@ -845,32 +847,6 @@ if (wants("preview")) {
   await page.context().close();
 }
 
-if (wants("position")) {
-  // Allowed, and the position takes a few seconds: nothing asks any more.
-  const page = await firstVisit({ position: PHILADELPHIA });
-  await waitSetupShown(page);
-  await toStep(page, "Location");
-  await holdPosition(page);
-  await page.click("[data-setup-location]");
-  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent);
-  const asking = await setupStatus(page);
-  await allowLocation(page);
-  await page.waitForTimeout(300);
-  check("After Allow, the step says it is finding the person, not that it waits for an answer", asking.startsWith("Waiting for your answer") && (await setupStatus(page)) === "Finding where you are…", `"${asking}", then "${await setupStatus(page)}"`);
-  await page.context().close();
-
-  const onMap = await firstVisit({ position: PHILADELPHIA });
-  await waitSetupShown(onMap);
-  await holdPosition(onMap);
-  await onMap.keyboard.press("Escape");
-  const asks = await until(async () => (await notice(onMap)).includes("asks for your location"));
-  await until(async () => (await geoCalls(onMap)) === 1);
-  await allowLocation(onMap);
-  await onMap.waitForTimeout(300);
-  check("On the map, the line about the browser's question goes with the answer", asks && !(await notice(onMap)), asks ? `still "${await notice(onMap)}"` : "it never came");
-  await onMap.context().close();
-}
-
 if (wants("motion")) {
   const page = await firstVisit({ position: PHILADELPHIA, reducedMotion: "reduce" });
   await waitSetupShown(page);
@@ -1208,6 +1184,109 @@ async function saidNotLoaded(page) {
     await page.waitForTimeout(100);
   }
   return false;
+}
+
+if (wants("position")) {
+  // Allowed, and the position takes a few seconds: nothing asks any more.
+  const page = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await holdPosition(page);
+  await page.click("[data-setup-location]");
+  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent);
+  const asking = await setupStatus(page);
+  await allowLocation(page);
+  await page.waitForTimeout(300);
+  check("After Allow, the step says it is finding the person, not that it waits for an answer", asking.startsWith("Waiting for your answer") && (await setupStatus(page)) === "Finding where you are…", `"${asking}", then "${await setupStatus(page)}"`);
+  await page.context().close();
+
+  const onMap = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(onMap);
+  await holdPosition(onMap);
+  await onMap.keyboard.press("Escape");
+  const asks = await until(async () => (await notice(onMap)).includes("asks for your location"));
+  await until(async () => (await geoCalls(onMap)) === 1);
+  await allowLocation(onMap);
+  await onMap.waitForTimeout(300);
+  check("On the map, the line about the browser's question goes with the answer", asks && !(await notice(onMap)), asks ? `still "${await notice(onMap)}"` : "it never came");
+  await onMap.context().close();
+
+  // "Show where I am" pressed, and the person goes on before the position
+  // comes: the map isn't shown for the setup any more.
+  const waitingAtLocation = async () => {
+    const page = await firstVisit({ position: PHILADELPHIA });
+    await waitSetupShown(page);
+    await toStep(page, "Location");
+    await holdPosition(page);
+    await page.click("[data-setup-location]");
+    await allowLocation(page);
+    return page;
+  };
+  // On the whole country Philadelphia is far to the right; once the map has
+  // flown there, it is in the middle of the part beside the panel.
+  const atMe = (page) =>
+    page.evaluate(() => {
+      const map = document.querySelector(".leaflet-container").getBoundingClientRect();
+      const dot = document.querySelector(".my-location-icon")?.getBoundingClientRect();
+      return Boolean(dot) && (dot.left - map.left) / map.width < 0.75;
+    });
+  const banner = (page) => page.locator(".pick-banner").count();
+  {
+    const page = await waitingAtLocation();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(SETUP, { state: "detached" });
+    await sendPosition(page);
+    const flown = await until(() => atMe(page));
+    check("The setup closed before the position came: the map flies to the person's city", flown && !(await banner(page)));
+    await page.context().close();
+  }
+  {
+    const page = await waitingAtLocation();
+    await next(page);
+    await sendPosition(page);
+    let stayed = true;
+    for (let i = 0; i < 20; i++) {
+      stayed &&= (await setupOpen(page)) && !(await banner(page));
+      await page.waitForTimeout(100);
+    }
+    check("On the next step already: the setup stays, and doesn't make way for the map", stayed && either("Places").test(await progress(page)));
+    await page.context().close();
+  }
+  {
+    const page = await waitingAtLocation();
+    await toStep(page, "Places");
+    await page.click('[data-setup-pick="home"]');
+    await waitSetupAway(page);
+    const asked = await page.textContent(".pick-banner");
+    await sendPosition(page);
+    await page.waitForSelector(".my-location-icon", { state: "attached" });
+    await page.waitForTimeout(2000);
+    check("Choosing Home on the map already: the map stays where the person is looking", !(await atMe(page)) && (await page.textContent(".pick-banner")) === asked);
+    await page.context().close();
+  }
+  {
+    // The position is here at once, and the outline of the covered places
+    // isn't: the button can be pressed again while it waits for that.
+    const context = await newContext({ position: PHILADELPHIA });
+    let send;
+    const outline = new Promise((go) => (send = go));
+    await holdFile(context, OUTLINE, () => outline);
+    const page = await openPage(context);
+    await agree(page);
+    await waitSetupShown(page);
+    await toStep(page, "Location");
+    await page.click("[data-setup-location]");
+    await until(async () => (await setupStatus(page)).startsWith("Location is on"));
+    await page.click("[data-setup-location]");
+    const waits = await setupOpen(page);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(SETUP, { state: "detached" });
+    send();
+    const flown = await until(() => atMe(page));
+    await page.waitForTimeout(500);
+    check("Closed while the covered places were loading: no Back to setup without a setup, and the map flies to the city", waits && flown && !(await banner(page)), JSON.stringify([waits, flown, await banner(page)]));
+    await context.close();
+  }
 }
 
 if (wants("loading")) {
