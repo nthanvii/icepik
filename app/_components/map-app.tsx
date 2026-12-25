@@ -34,11 +34,11 @@ import {
 } from "@/lib/device-storage";
 import { usePressUnderPhoto, useSecondPress } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
-import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
+import { useNearbyNotice } from "@/lib/alerts/nearby";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { createFlag } from "@/lib/flag";
-import { formatAlertDistance, formatTime } from "@/lib/i18n/format";
-import { currentUnits, useUnits } from "@/lib/units";
+import { formatTime } from "@/lib/i18n/format";
+import { useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
@@ -399,40 +399,16 @@ export function MapApp() {
     onNotice: showNotice,
     onOpen: setOpenRequest,
   });
-  // What onNewSighting needs, a moment after the pin has come.
-  const alertsLatest = useRef({
+  const nearbyNotice = useNearbyNotice({
+    enabled: !demo,
     position: me.position,
-    nearMeInApp: alertSettings.nearMeInApp,
-    distanceMiles: alertSettings.distanceMiles,
     posts: activity.posts,
+    onNotice: showNotice,
   });
-  useEffect(() => {
-    alertsLatest.current = {
-      position: me.position,
-      nearMeInApp: alertSettings.nearMeInApp,
-      distanceMiles: alertSettings.distanceMiles,
-      posts: activity.posts,
-    };
-  });
-  const notifiedIds = useRef(new Set<string>());
-  // A new pin from Realtime: within the alert distance of the live position it
-  // shows a notice once, while ICEPik is open. Nothing is sent anywhere. Not on
-  // /demo.
   function onNewSighting(sighting: Sighting) {
-    if (demo || notifiedIds.current.has(sighting.id)) return;
-    notifiedIds.current.add(sighting.id);
-    // A moment later, so a pin this person just posted counts as theirs (the
-    // form's onSent).
-    window.setTimeout(() => {
-      const { position, nearMeInApp, distanceMiles, posts } = alertsLatest.current;
-      if (!nearMeInApp || !position || posts.has(sighting.id)) return;
-      const meters = distanceMeters(position.lat, position.lng, sighting.lat, sighting.lng);
-      if (meters > distanceMiles * METERS_PER_MILE) return;
-      showNotice(
-        msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatAlertDistance(meters, currentUnits()) }),
-      );
-    }, 1500);
+    nearbyNotice(sighting);
   }
+
   // The report is over (posted, or the person went to a sighting near it):
   // leave everything where it is now.
   const endReport = useCallback(() => {
