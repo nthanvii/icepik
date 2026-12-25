@@ -540,7 +540,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
 | 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved | done in stage 2 |
-| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
+| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
 | 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.6 | With location refused, the last-opened spot is still watched while the screen says there is none | B | 3 | low | small | yes | after stage 2 |  |
@@ -2813,6 +2813,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: calls after "back online": `update` without an endpoint, `pending` gone, `needsRenew` still true, the server has the old endpoint.
 - Fix: let `retryPending` call `refreshAlerts()` when something is pending. It checks permission and the subscription too.
 - Checks: `alerts-flows.mjs` parts "sync" (offline, lines 876-888) and "stop" (`needsRenew`, 966-978) test the two halves alone. Add both together.
+- Done in stage 2: back online, a waiting change is sent by a whole refresh, with the new address. Check: `alerts-flows.mjs` (`stop`), which failed on the code before.
 
 ### 7.4 The Alerts screen checks only once whether alerts are possible and ready
 - Group: C. Stage: 3, together with 6.22 (same effect). Risk: low. Effort: small. Recommend: yes.

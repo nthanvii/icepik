@@ -576,11 +576,12 @@ export function msSinceRefresh() {
   return Date.now() - lastRefreshAt;
 }
 
-// When the network is back: send a change the server hasn't confirmed.
+// When the network is back: send a change the server hasn't confirmed. As a
+// refresh, because a new endpoint may be waiting too.
 export async function retryPending(): Promise<SyncOutcome> {
   if (!readAlertSettings().on) return "off";
   const pending = await readOne("pending").catch(() => undefined);
-  return pending ? syncServer(null) : "ok";
+  return pending ? refreshAlerts() : "ok";
 }
 
 // Saved places were added, moved, renamed or removed (on /). Drops watched

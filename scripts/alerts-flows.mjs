@@ -1056,6 +1056,30 @@ if (wants("stop")) {
   const renewed = await readCopy(page, ["needsRenew", "device"]);
   check("needsRenew: the new endpoint reaches the server on open", renewed?.needsRenew === false && renewed.device.endpoint.endsWith("-renewed"));
 
+  // The same, but the phone has no network yet when ICEPik comes back to the
+  // front.
+  await writeCopyKey(page, "needsRenew", true);
+  await page.evaluate(() => {
+    const stub = JSON.parse(sessionStorage.getItem("__pushStub"));
+    stub.endpoint = `${stub.endpoint}-again`;
+    sessionStorage.setItem("__pushStub", JSON.stringify(stub));
+  });
+  await rememberDevice(page);
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  const refreshed = await alerts(page, "refreshAlerts");
+  await page.unroute(`${url}/`);
+  const waiting = await readCopy(page, ["pending", "needsRenew"]);
+  check("Without a network the refresh fails, and the new endpoint waits", refreshed === "failed" && Array.isArray(waiting?.pending) && waiting.needsRenew === true);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await waitFor(async () => (await readCopy(page, ["pending"]))?.pending === null, 10000, "the retry").catch(() => undefined);
+  await sleep(300);
+  const back = await readCopy(page, ["pending", "needsRenew", "device"]);
+  check(
+    "Back online: the server gets the new endpoint too, not only the squares",
+    back?.pending === null && back.needsRenew === false && back.device.endpoint.endsWith("-again"),
+    `pending: ${back?.pending !== null}, needsRenew: ${back?.needsRenew}, the new endpoint is ${back?.device.endpoint.endsWith("-again") ? "" : "not "}confirmed`,
+  );
+
   // The worker's own renewal (pushsubscriptionchange) through /api/push/renew.
   const worker = context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`);
   if (worker) {
