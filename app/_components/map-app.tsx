@@ -1883,6 +1883,8 @@ export function MapApp() {
   }
 
   // Home, work and named places as the map draws them, plus one being named.
+  // Not drawn again for each letter of the name.
+  const { lat: newLat, lng: newLng } = naming ?? {};
   const mapPlaces = useMemo<MapPlace[]>(() => {
     const list: MapPlace[] = [];
     // Home or work waiting at a searched place stands in for the saved one.
@@ -1897,12 +1899,12 @@ export function MapApp() {
     for (const spot of customPlaces) {
       list.push({ lat: spot.lat, lng: spot.lng, key: spot.id, kind: "custom", label: spot.name || t("place.custom") });
     }
-    if (naming) {
-      list.push({ lat: naming.lat, lng: naming.lng, key: "new", kind: "custom", label: t("place.new"), pending: true });
+    if (newLat !== undefined && newLng !== undefined) {
+      list.push({ lat: newLat, lng: newLng, key: "new", kind: "custom", label: t("place.new"), pending: true });
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- placeName only reads t
-  }, [places, customPlaces, naming, picking, placeDraft, t]);
+  }, [places, customPlaces, newLat, newLng, picking, placeDraft, t]);
 
   function posted(sighting: Sighting, photosFailed: boolean) {
     upsert(sighting);
