@@ -838,10 +838,14 @@ export function SightingsMap({
       return;
     }
 
+    const name = t("map.draftPin");
     if (!draftMarker.current) {
       draftMarker.current = L.marker([draft.lat, draft.lng], {
         draggable: true,
-        title: t("map.draftPin"),
+        // Only a pointer can drag it. With the keyboard, Enter on the map
+        // places it at the center (map-app.tsx).
+        keyboard: false,
+        title: name,
         zIndexOffset: 2000,
         icon: L.divIcon({ className: "pin-icon", html: DRAFT_PIN_MARKUP, iconSize: [0, 0] }),
       })
@@ -852,8 +856,11 @@ export function SightingsMap({
         .addTo(instance);
     } else {
       draftMarker.current.setLatLng([draft.lat, draft.lng]);
-      draftMarker.current.getElement()?.setAttribute("title", t("map.draftPin"));
     }
+    const element = draftMarker.current.getElement();
+    element?.setAttribute("title", name);
+    element?.setAttribute("role", "img");
+    element?.setAttribute("aria-label", name);
   }, [draft, placing, language]);
 
   useEffect(() => {
