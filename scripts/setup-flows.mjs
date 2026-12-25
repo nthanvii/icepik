@@ -1116,6 +1116,7 @@ if (wants("settings")) {
     const fromSettings = async (tab, button) => {
       await page.click(".rail-settings");
       await page.click(`#profile-menu [data-tab="${tab}"]`);
+      await opened(page);
       await page.click(`.settings button:text-is("${button}")`);
     };
     const setupComes = () => waitSetupShown(page, 3000).then(() => true, () => false);
@@ -1134,6 +1135,8 @@ if (wants("settings")) {
     const nothingLeft = async () => !(await form.count()) && !(await newPin.count()) && !(await page.locator(".pick-banner").count());
 
     await page.click(".report-button");
+
+    await opened(page);
     await tapSpot();
     await fromSettings("general", "Open setup");
     const came = await setupComes();
@@ -1144,6 +1147,7 @@ if (wants("settings")) {
     await page.goto(url);
     await waitForMap(page);
     await page.click(".report-button");
+    await opened(page);
     await tapSpot();
     await page.click(".pick-banner .primary-button");
     await form.locator("textarea").fill("Two cars by the corner");
@@ -1169,6 +1173,7 @@ if (wants("settings")) {
       await page.goto(url);
       await waitForMap(page);
       await page.click(".report-button");
+      await opened(page);
       await tapSpot();
       if (used) {
         await page.click(".pick-banner .primary-button");
