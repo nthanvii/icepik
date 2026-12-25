@@ -1220,6 +1220,9 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       if (response) await route.fulfill({ response }).catch(() => {});
     });
     await openReportForm(page);
+    // Other flows have posted at this spot too.
+    const listed = () => page.locator(".modal .nearby-row").count();
+    const others = await listed();
     await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
     await fillAndPost(page, "Photo check: live");
     let own;
@@ -1228,7 +1231,6 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const rows = await (await fetch(`${MOCKS[path]}/rest/v1/sightings`)).json();
       own = rows.find((row) => row.description === "Photo check: live");
     }
-    const listed = () => page.locator(".modal .nearby").count();
     feed.insert(own);
     await page.waitForTimeout(500);
     const early = await listed();
@@ -1236,7 +1238,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.waitForTimeout(3000);
     const sending = /Adding photo|Posting/.test(await page.locator(".modal .report-submit").textContent());
     const later = await listed();
-    check("While its photo is sent, the form doesn't list your own report as one nearby", sending && !early && !later, JSON.stringify({ sending, early, later }));
+    check("While its photo is sent, the form doesn't list your own report as one nearby", sending && early === others && later === others, JSON.stringify({ sending, others, early, later }));
     const near = () => page.evaluate(() => window.__near);
     check("...and no notice says there is a new sighting near you", !(await near()).length, (await near()).join(" | "));
     feed.insert({ ...own, id: "00000000-0000-4000-8000-000000000801", lat: 39.956, lng: -75.163, description: null });
