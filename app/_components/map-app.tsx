@@ -867,8 +867,19 @@ export function MapApp() {
     setModal(null);
   }
 
+  // Settings opens over a spot being chosen on the map too. What the person
+  // goes on to from there takes its place. false: they keep their report.
+  function endChoosing() {
+    if (reportFormOpen && reportTyped.current && !window.confirm(translateNow("report.discard"))) return false;
+    endReport();
+    setNaming(null);
+    setPlaceDraft(null);
+    return true;
+  }
+
   // The setup (setup-screen.tsx), from Settings: it takes Settings' place.
   function openSetup() {
+    if (!endChoosing()) return;
     setModal(null);
     setSetupLocationProblem(null);
     setSetupOpen(true);
@@ -1780,17 +1791,13 @@ export function MapApp() {
   const shownSearch = searchResult && query === searchResult.label ? searchResult : null;
 
   function pickPlace(name: PlaceName | "custom") {
+    if (!endChoosing()) return;
     // Settings closes and the map waits for the spot: it takes focus.
     focusAfterDialog.current = ".map-shell .leaflet-container";
     setModal(null);
-    setNaming(null);
-    setPlaceDraft(null);
     if (isPhone()) setPanelOpen(false);
-    if (shownSearch && name === "custom") {
-      // As the search box's star does: name the searched place.
-      setPicking(null);
-      return startNaming(shownSearch, null);
-    }
+    // As the search box's star does: name the searched place.
+    if (shownSearch && name === "custom") return startNaming(shownSearch, null);
     setPicking(name);
     if (!shownSearch || name === "custom") return;
     // Home or work: a whole city or area is too vague, so tap it instead.
