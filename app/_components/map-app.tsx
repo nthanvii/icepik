@@ -1553,10 +1553,9 @@ export function MapApp() {
     return { paddingTopLeft: [left + 48, 96], paddingBottomRight: [right + 48, 48] };
   }
 
-  // Open a sighting's card and bring its pin into view.
-  function selectSighting(id: string) {
-    // Tablets: the card takes the list's place, and the list forgets how far
-    // down it was. Keep that, to put back when the card closes.
+  // Before a card opens: where focus was, and how far down the list was. On
+  // tablets the card takes the list's place, and the list forgets it.
+  function rememberForClosing() {
     const list = document.getElementById("panel-cards");
     if (!selectedId && !groupIds && list?.getClientRects().length) listScroll.current = list.scrollTop;
     const active = document.activeElement;
@@ -1566,6 +1565,11 @@ export function MapApp() {
       !active.closest(".detail-card, .modal-layer")
         ? active
         : null;
+  }
+
+  // Open a sighting's card and bring its pin into view.
+  function selectSighting(id: string) {
+    rememberForClosing();
     setSelectedId(id);
     setGroupIds(null);
     setRevealCount((count) => count + 1);
@@ -2272,6 +2276,7 @@ export function MapApp() {
           selectedId={selectedId}
           onSelect={selectSighting}
           onSelectGroup={(ids) => {
+            rememberForClosing();
             setSelectedId(null);
             setGroupIds(ids);
           }}
