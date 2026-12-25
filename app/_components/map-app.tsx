@@ -515,12 +515,15 @@ export function MapApp() {
   }, [keepNotices]);
   // Tapped or clicked: this notice stays until it's closed or replaced.
   const noticeKept = useRef(false);
+  // Whether the pointer is over the notice's box, and whether focus is in it.
+  const noticeUse = useRef({ pointer: false, focus: false });
   // The message on screen, and a pending re-show of it (see showNotice).
   const noticeNow = useRef("");
   const noticeAgain = useRef<number | undefined>(undefined);
   const startNoticeTimer = useCallback(() => {
     window.clearTimeout(noticeTimer.current);
-    if (keepNoticesRef.current || noticeKept.current) return;
+    const { pointer, focus } = noticeUse.current;
+    if (keepNoticesRef.current || noticeKept.current || pointer || focus) return;
     noticeTimer.current = window.setTimeout(() => {
       noticeNow.current = "";
       setNotice(null);
@@ -622,9 +625,16 @@ export function MapApp() {
       );
     }, 1500);
   }
-  const holdNotice = () => window.clearTimeout(noticeTimer.current);
-  const releaseNotice = () => startNoticeTimer();
+  function noticeUsed(by: "pointer" | "focus", yes: boolean) {
+    noticeUse.current[by] = yes;
+    startNoticeTimer();
+  }
   const noticeBox = useRef<HTMLDivElement>(null);
+  // Nothing says "left" when the box goes from under the pointer.
+  const setNoticeBox = useCallback((box: HTMLDivElement | null) => {
+    noticeBox.current = box;
+    if (!box) noticeUse.current = { pointer: false, focus: false };
+  }, []);
   // Where focus was before it went into the notice: it goes back there when
   // the notice closes.
   const focusBeforeNotice = useRef<HTMLElement | null>(null);
@@ -672,7 +682,7 @@ export function MapApp() {
     if (far) return dismissNotice();
     if (Math.abs(swipe.dx) < 8) {
       noticeKept.current = true;
-      holdNotice();
+      window.clearTimeout(noticeTimer.current);
     }
   }
 
@@ -2131,10 +2141,10 @@ export function MapApp() {
           from the live copy at the end. */}
       {noticeText ? (
         <div
-          ref={noticeBox}
+          ref={setNoticeBox}
           className="notice"
-          onPointerEnter={holdNotice}
-          onPointerLeave={releaseNotice}
+          onPointerEnter={() => noticeUsed("pointer", true)}
+          onPointerLeave={() => noticeUsed("pointer", false)}
           onPointerDown={onNoticePointerDown}
           onPointerMove={onNoticePointerMove}
           onPointerUp={onNoticePointerUp}
@@ -2150,10 +2160,10 @@ export function MapApp() {
             if (from instanceof HTMLElement && !event.currentTarget.contains(from)) {
               focusBeforeNotice.current = from;
             }
-            holdNotice();
+            noticeUsed("focus", true);
           }}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) releaseNotice();
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) noticeUsed("focus", false);
           }}
         >
           <p>{noticeText}</p>
