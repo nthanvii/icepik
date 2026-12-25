@@ -46,7 +46,7 @@ import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { useLater, type Later } from "@/lib/later";
-import { readLayout, useLayout } from "@/lib/layout";
+import { isPhone, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
@@ -59,6 +59,7 @@ import {
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
+import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
 import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
 import { useProfileAvatar } from "@/lib/avatar";
@@ -87,9 +88,11 @@ import {
   ShieldIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
+import { inBounds, mapPadding } from "./free-map";
 import { loadOutline } from "./map-files";
 import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
+import { isLargeArea, type SearchedPlace, type SearchResult } from "./searched-place";
 import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
@@ -101,72 +104,8 @@ import type {
   MapApi,
   MapPlace,
   MapView,
-  Padding,
   Point,
 } from "./sightings-map";
-
-// What /api/search returns for each place (OpenStreetMap's own fields).
-type SearchResult = {
-  display_name: string;
-  lat: string;
-  lon: string;
-  category?: string | null;
-  type?: string | null;
-  addresstype?: string | null;
-  place_rank?: number | null;
-  // [south, north, west, east]
-  boundingbox?: string[] | null;
-};
-
-// The searched place on the map. `large`: a city, a region or a big park,
-// too big to put a pin at its center.
-type SearchedPlace = Point & { label: string; large: boolean };
-
-// Kinds of place that are areas, not spots: settlements and regions.
-const AREA_TYPES = new Set([
-  "administrative",
-  "archipelago",
-  "borough",
-  "city",
-  "city_district",
-  "country",
-  "county",
-  "district",
-  "hamlet",
-  "island",
-  "islet",
-  "locality",
-  "municipality",
-  "neighbourhood",
-  "province",
-  "quarter",
-  "region",
-  "state",
-  "suburb",
-  "town",
-  "village",
-]);
-// Longer than this on a side, a search result is an area (a big park, an
-// airport). Addresses, streets and buildings are far smaller; OpenStreetMap
-// can give a station or a campus about 1–2 km.
-const LARGE_AREA_M = 2000;
-
-// Judged from OpenStreetMap's type for the place and its bounding box.
-function isLargeArea(item: SearchResult) {
-  if (typeof item.place_rank === "number" && item.place_rank <= 16) return true;
-  if (
-    (item.category === "place" || item.category === "boundary") &&
-    (AREA_TYPES.has(item.type ?? "") || AREA_TYPES.has(item.addresstype ?? ""))
-  )
-    return true;
-  const box = item.boundingbox?.map(Number);
-  if (!box || box.length !== 4 || !box.every(Number.isFinite)) return false;
-  const [south, north, west, east] = box;
-  const middle = (south + north) / 2;
-  const tall = distanceMeters(south, west, north, west);
-  const wide = distanceMeters(middle, west, middle, east);
-  return Math.max(tall, wide) > LARGE_AREA_M;
-}
 
 const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCode> = {
   "none-nearby": "spotNone",
@@ -240,91 +179,6 @@ const ZOOM_SHOWN_MS = 5000;
 const ROAM_REST_MS = 500;
 // How long "Submit a report" waits for the account at most.
 const ACCOUNT_WAITS_MS = 1000;
-
-// The phone layout in globals.css: a tab bar, and sheets that cover the map.
-function isPhone() {
-  return readLayout() === "phone";
-}
-
-type Edge = "top" | "right" | "bottom" | "left";
-
-// Everything that can float over the map on phones and tablets. globals.css
-// gives each one a --map-edge: the side of the map it takes up there.
-const MAP_COVERS =
-  ".rail, .search, .map-shell > .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
-
-// Phones and tablets: a point is shown in the part of the map that nothing
-// floats over. Pins are drawn above their point, so this leaves room for
-// one: 88px above the point and 32px on either side.
-// A yes or no measured on the screen: in the next frame after "again" has
-// changed (what the answer depends on, as text), when the window changes size,
-// and when this element does.
-function useMeasured(measure: () => boolean, again: string, element?: string) {
-  const [measured, setMeasured] = useState(false);
-  const update = useEffectEvent(() => setMeasured(measure()));
-  useEffect(() => {
-    const onChange = () => update();
-    const frame = window.requestAnimationFrame(onChange);
-    const observer = new ResizeObserver(onChange);
-    const watched = element && document.querySelector(element);
-    if (watched) observer.observe(watched);
-    window.addEventListener("resize", onChange);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", onChange);
-    };
-  }, [again, element]);
-  return measured;
-}
-
-function compactPadding(): Padding {
-  const map = document.querySelector(".map")?.getBoundingClientRect();
-  if (!map) return { paddingTopLeft: [32, 96 + 88], paddingBottomRight: [32, 96] };
-
-  const taken: Record<Edge, number> = { top: 0, right: 0, bottom: 0, left: 0 };
-  for (const element of document.querySelectorAll<HTMLElement>(MAP_COVERS)) {
-    const style = getComputedStyle(element);
-    const edge = style.getPropertyValue("--map-edge").trim() as Edge;
-    if (!(edge in taken) || style.visibility === "hidden") continue;
-    // The card may still be growing out of its pin: what counts is its place.
-    const box = element.matches(CARD) ? cardBox(element) : element.getBoundingClientRect();
-    const overMap =
-      box.width > 0 &&
-      box.height > 0 &&
-      box.left < map.right &&
-      box.right > map.left &&
-      box.top < map.bottom &&
-      box.bottom > map.top;
-    if (!overMap) continue;
-    const depth = {
-      top: box.bottom - map.top,
-      right: map.right - box.left,
-      bottom: map.bottom - box.top,
-      left: box.right - map.left,
-    }[edge];
-    taken[edge] = Math.max(taken[edge], depth);
-  }
-
-  let left = taken.left + 32;
-  let right = taken.right + 32;
-  let top = taken.top + 88;
-  let bottom = taken.bottom + 8;
-  // A window too small to leave any room: Leaflet can't fit a point into
-  // nothing, so let it use the whole map.
-  if (map.width - left - right < 64) left = right = 16;
-  if (map.height - top - bottom < 64) top = bottom = 16;
-  return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
-}
-
-function inBounds(point: Point, bounds: Bounds) {
-  return (
-    point.lat >= bounds.south &&
-    point.lat <= bounds.north &&
-    point.lng >= bounds.west &&
-    point.lng <= bounds.east
-  );
-}
 
 // For the terms (map-code.tsx), which reach this screen's files through this one.
 export { loadMapFilesAhead } from "./map-files";
@@ -1099,7 +953,7 @@ export function MapApp() {
   // Ctrl+K (Cmd+K on a Mac) goes to the search box, with a keyboard, on
   // tablets and desktop. Not while a dialog or the profile menu is open.
   const onSearchShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (dialog || profileMenu || readLayout() === "phone") return;
+    if (dialog || profileMenu || isPhone()) return;
     const input = searchInput.current;
     if (!input?.getClientRects().length || input.closest("[inert]")) return;
     if (getComputedStyle(input).visibility === "hidden") return;
@@ -1504,30 +1358,6 @@ export function MapApp() {
       setSelectedId(null);
       setGroupIds(null);
     }
-  }
-
-  // Keep the floating panel and the detail card from covering a point the map
-  // is asked to show.
-  function mapPadding(): Padding {
-    if (readLayout() !== "desktop") return compactPadding();
-
-    const shell = document.querySelector(".map-shell")?.getBoundingClientRect();
-    const panel = document.querySelector(".panel-cards");
-    const card = document.querySelector<HTMLElement>(CARD);
-    const detail = card ? cardBox(card) : null;
-    if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
-
-    // The list's right edge: its cards plus 0.75rem, as before its scroll
-    // area grew to hold their shadow (globals.css). The margin pulls that
-    // area back to the cards' edge.
-    const style = panel ? getComputedStyle(panel) : null;
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const left =
-      panel && style && style.visibility !== "hidden"
-        ? panel.getBoundingClientRect().right + parseFloat(style.marginRight) + 0.75 * rem - shell.left
-        : 0;
-    const right = detail ? shell.right - detail.left : 0;
-    return { paddingTopLeft: [left + 48, 96], paddingBottomRight: [right + 48, 48] };
   }
 
   // Before a card opens: where focus was, and how far down the list was. On
