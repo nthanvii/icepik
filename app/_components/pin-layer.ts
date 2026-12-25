@@ -1,0 +1,91 @@
+import * as L from "leaflet";
+import type { Sighting } from "@/lib/sightings";
+import { clusterMarkup, clusterSightings, clusterTitle, pinMarkup, pinTitle } from "./map-pins";
+
+// The sightings on the map: pins, and numbered circles for those that would
+// lie on top of each other. A marker stays the same element for as long as its
+// sightings are on the map, and only what is different about it is drawn
+// again, so keyboard focus and a press that is under way survive.
+
+type Drawn = {
+  marker: L.Marker;
+  members: Sighting[];
+  // What it was last drawn as.
+  selected: boolean;
+  language: unknown;
+  html: string;
+};
+
+// A tap on a pin or a circle.
+type Actions = {
+  onPin: (sighting: Sighting) => void;
+  onCluster: (members: Sighting[]) => void;
+};
+
+export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
+  const layer = L.layerGroup().addTo(map);
+  let drawn = new Map<string, Drawn>();
+
+  function create(members: Sighting[], language: unknown): Drawn {
+    const marker = L.marker([members[0].lat, members[0].lng], { title: titleOf(members), icon: iconOf(members, false) });
+    const entry: Drawn = { marker, members, selected: false, language, html: htmlOf(members, false) };
+    const open = () => (entry.members.length > 1 ? onCluster(entry.members) : onPin(entry.members[0]));
+    marker.on("click", open);
+    marker.addTo(layer);
+    // Like the report list, a pin tells screen readers whether it is selected.
+    if (members.length === 1) marker.getElement()?.setAttribute("aria-pressed", "false");
+    return entry;
+  }
+
+  function update(entry: Drawn, members: Sighting[], selected: boolean, language: unknown) {
+    const same = entry.members.every((sighting, i) => sighting === members[i]);
+    if (same && entry.selected === selected && entry.language === language) return;
+    const { marker } = entry;
+    marker.setLatLng([members[0].lat, members[0].lng]);
+    const html = htmlOf(members, selected);
+    if (html !== entry.html) marker.setIcon(iconOf(members, selected));
+    if (selected !== entry.selected) {
+      marker.getElement()?.setAttribute("aria-pressed", String(selected));
+      marker.setZIndexOffset(selected ? 1000 : 0);
+    }
+    marker.getElement()?.setAttribute("title", titleOf(members));
+    Object.assign(entry, { members, selected, language, html });
+  }
+
+  // zoom: what they are grouped for. language: titles are texts, so they are
+  // made again when it changes.
+  function draw(sightings: Sighting[], selectedId: string | null, zoom: number, language: unknown) {
+    // The selected pin is always drawn on its own, on top.
+    const selected = sightings.find((s) => s.id === selectedId);
+    const groups = clusterSightings(
+      sightings.filter((s) => s !== selected),
+      (lat, lng) => map.project([lat, lng], zoom),
+    ).map(({ members }) => members);
+    if (selected) groups.push([selected]);
+
+    const before = drawn;
+    drawn = new Map();
+    for (const members of groups) {
+      const key = members.map((s) => s.id).join();
+      const entry = before.get(key) ?? create(members, language);
+      update(entry, members, members[0] === selected, language);
+      drawn.set(key, entry);
+      before.delete(key);
+    }
+
+    // These sightings are gone from the map, or are in another group now.
+    for (const { marker } of before.values()) layer.removeLayer(marker);
+  }
+
+  return { draw };
+}
+
+const titleOf = (members: Sighting[]) => (members.length > 1 ? clusterTitle(members) : pinTitle(members[0]));
+const htmlOf = (members: Sighting[], selected: boolean) =>
+  members.length > 1 ? clusterMarkup(members) : pinMarkup(members[0], selected);
+
+function iconOf(members: Sighting[], selected: boolean) {
+  const className = members.length > 1 ? "cluster-icon" : selected ? "pin-icon pin-active" : "pin-icon";
+  // The pin is drawn and sized in CSS (.pin), so it scales with the UI.
+  return L.divIcon({ className, html: htmlOf(members, selected), iconSize: [0, 0] });
+}

@@ -15,16 +15,12 @@ import { loadOutline, loadVectorMap } from "./map-files";
 import {
   DRAFT_PIN_MARKUP,
   myLocationMarkup,
-  clusterMarkup,
-  clusterSightings,
-  clusterTitle,
-  pinMarkup,
-  pinTitle,
   sameSpot,
   savedPlaceElement,
   searchedPlaceElement,
   type SavedPlaceKind,
 } from "./map-pins";
+import { createPinLayer } from "./pin-layer";
 
 // CARTO's free basemap key (https://carto.com/basemaps/apikey). Without it,
 // every tile reads "API KEY REQUIRED".
@@ -166,7 +162,7 @@ export function SightingsMap({
 }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const pins = useRef<L.LayerGroup | null>(null);
+  const pins = useRef<ReturnType<typeof createPinLayer> | null>(null);
   const draftMarker = useRef<L.Marker | null>(null);
   const searchMarker = useRef<L.Marker | null>(null);
   const meMarker = useRef<L.Marker | null>(null);
@@ -647,7 +643,25 @@ export function SightingsMap({
     });
 
     map.current = instance;
-    pins.current = L.layerGroup().addTo(instance);
+    // While placing a new pin, a tap on a pin or cluster places it there too.
+    pins.current = createPinLayer(instance, {
+      onPin: ({ id, lat, lng }) => {
+        if (latest.current.placing) latest.current.onPlace({ lat, lng });
+        else latest.current.onSelect(id);
+      },
+      onCluster: (members) => {
+        const [{ lat, lng }] = members;
+        if (latest.current.placing) latest.current.onPlace({ lat, lng });
+        else if (sameSpot(members) || instance.getZoom() >= instance.getMaxZoom()) {
+          latest.current.onSelectGroup(members.map((s) => s.id));
+        } else {
+          instance.fitBounds(
+            L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number])),
+            { padding: [80, 80], maxZoom: instance.getMaxZoom() },
+          );
+        }
+      },
+    });
     // Searched places get their own layer: above the map, below every pin
     // and cluster (Leaflet's marker pane is 600), so sightings stay on top.
     instance.createPane("search").style.zIndex = "550";
@@ -791,77 +805,10 @@ export function SightingsMap({
     };
   }, [hasMe, myPositionLabel]);
 
-  // Redraw pins and clusters when the pins, the selection or the zoom change.
+  // Pins and clusters: drawn again when the pins, the selection or the zoom
+  // change.
   useEffect(() => {
-    const instance = map.current;
-    const layer = pins.current;
-    if (!instance || !layer) return;
-
-    layer.clearLayers();
-    const toPixels = (lat: number, lng: number) => instance.project([lat, lng], zoom);
-
-    // The selected pin is always drawn on its own, on top.
-    const selected = sightings.find((s) => s.id === selectedId);
-    const others = sightings.filter((s) => s.id !== selectedId);
-
-    for (const cluster of clusterSightings(others, toPixels)) {
-      const { members } = cluster;
-
-      if (members.length === 1) {
-        layer.addLayer(pinMarker(members[0], false));
-        continue;
-      }
-
-      L.marker([cluster.lat, cluster.lng], {
-        title: clusterTitle(members),
-        icon: L.divIcon({
-          className: "cluster-icon",
-          html: clusterMarkup(members),
-          iconSize: [0, 0],
-        }),
-      })
-        .on("click", () => {
-          // While placing a new pin, a tap on a cluster places it there too.
-          if (latest.current.placing) {
-            latest.current.onPlace({ lat: cluster.lat, lng: cluster.lng });
-          } else if (sameSpot(members) || instance.getZoom() >= instance.getMaxZoom()) {
-            latest.current.onSelectGroup(members.map((s) => s.id));
-          } else {
-            instance.fitBounds(
-              L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number])),
-              { padding: [80, 80], maxZoom: instance.getMaxZoom() },
-            );
-          }
-        })
-        .addTo(layer);
-    }
-
-    if (selected) layer.addLayer(pinMarker(selected, true));
-
-    function pinMarker(sighting: Sighting, active: boolean) {
-      const marker = L.marker([sighting.lat, sighting.lng], {
-        title: pinTitle(sighting),
-        zIndexOffset: active ? 1000 : 0,
-        icon: L.divIcon({
-          className: active ? "pin-icon pin-active" : "pin-icon",
-          html: pinMarkup(sighting, active),
-          // The pin is drawn and sized in CSS (.pin) so it scales with the UI.
-          iconSize: [0, 0],
-        }),
-      });
-      // Leaflet has no option for this. Like the report list, it tells screen
-      // readers which pin is selected.
-      marker.on("add", () => {
-        marker.getElement()?.setAttribute("aria-pressed", String(active));
-      });
-      return marker.on("click", () => {
-        if (latest.current.placing) {
-          latest.current.onPlace({ lat: sighting.lat, lng: sighting.lng });
-        } else {
-          latest.current.onSelect(sighting.id);
-        }
-      });
-    }
+    pins.current?.draw(sightings, selectedId, zoom, language);
   }, [sightings, selectedId, zoom, language]);
 
   // The pin someone is placing for a new report. It can be dragged.
