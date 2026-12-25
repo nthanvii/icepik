@@ -81,9 +81,8 @@ export type MapApi = {
   showPoint(point: Point, padding: Padding): void;
   showPoints(points: Point[], padding: Padding): void;
   // Center the free part of the map (inside the padding) on a point, zoomed
-  // in to at least minZoom. Resolves once the map has stopped. animate:
-  // false jumps there (reduced motion).
-  centerOn(point: Point, padding: Padding, minZoom?: number, animate?: boolean): Promise<void>;
+  // in to at least minZoom. Resolves once the map has stopped.
+  centerOn(point: Point, padding: Padding, minZoom?: number): Promise<void>;
   // Show a point in detail before a pin goes near it: zoomed in to at least
   // minZoom with the point in view. Resolves once the map has stopped.
   focusSpot(point: Point, padding: Padding, minZoom: number): Promise<void>;
@@ -136,6 +135,9 @@ type Props = {
   // The id of the words that describe the map to screen readers.
   describedBy?: string;
 };
+
+// For the moves the map makes by itself: with reduced motion it jumps.
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function SightingsMap({
   ref,
@@ -192,7 +194,7 @@ export function SightingsMap({
     ref,
     () => ({
       showPoint(point, padding) {
-        map.current?.panInside([point.lat, point.lng], padding);
+        map.current?.panInside([point.lat, point.lng], { ...padding, animate: !still() });
       },
       pinInWindow(point) {
         const box = map.current?.getContainer().getBoundingClientRect();
@@ -206,10 +208,10 @@ export function SightingsMap({
         if (!map.current || !points.length) return;
         map.current.fitBounds(
           L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])),
-          { ...padding, maxZoom: 16 },
+          { ...padding, maxZoom: 16, ...(still() && { animate: false }) },
         );
       },
-      centerOn(point, padding, minZoom = 0, animate = true) {
+      centerOn(point, padding, minZoom = 0) {
         const instance = map.current;
         if (!instance) return Promise.resolve();
         const zoom = Math.max(instance.getZoom(), minZoom);
@@ -230,7 +232,7 @@ export function SightingsMap({
         });
         centering.current = true;
         // From far out (the whole country down to a city), fly there.
-        if (!animate) instance.setView(instance.unproject(middle, zoom), zoom, { animate: false });
+        if (still()) instance.setView(instance.unproject(middle, zoom), zoom, { animate: false });
         else if (zoom - instance.getZoom() > 2) instance.flyTo(instance.unproject(middle, zoom), zoom, { duration: 1.5 });
         else instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
         centering.current = false;
@@ -257,7 +259,7 @@ export function SightingsMap({
                 const [right, bottom] = padding.paddingBottomRight;
                 const shift = L.point((left - right) / 2, (top - bottom) / 2);
                 const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
-                instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
+                instance.setView(instance.unproject(middle, zoom), zoom, { animate: !still() });
               });
         // Then let the vector map load what it now shows, so the pin check
         // finds those tiles in the browser's cache instead of asking CARTO for
@@ -625,7 +627,7 @@ export function SightingsMap({
         return;
       }
       glidingBack = true;
-      instance.setView(lastGood.center, lastGood.zoom, { animate: true });
+      instance.setView(lastGood.center, lastGood.zoom, { animate: !still() });
     });
     // Only the person's own moves, not the app's (a pin shown, the buttons).
     let fingers = 0;
@@ -658,7 +660,7 @@ export function SightingsMap({
         } else {
           instance.fitBounds(
             L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number])),
-            { padding: [80, 80], maxZoom: instance.getMaxZoom() },
+            { padding: [80, 80], maxZoom: instance.getMaxZoom(), ...(still() && { animate: false }) },
           );
         }
       },
@@ -865,7 +867,7 @@ export function SightingsMap({
     // Only a new result moves the map, not a redraw for a new language.
     if (centred.current !== searchResult) {
       centred.current = searchResult;
-      instance.setView([searchResult.lat, searchResult.lng], 16, { animate: true });
+      instance.setView([searchResult.lat, searchResult.lng], 16, { animate: !still() });
     }
   }, [searchResult, language]);
 

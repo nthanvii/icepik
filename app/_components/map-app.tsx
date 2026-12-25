@@ -951,8 +951,7 @@ export function MapApp() {
     const frame = window.requestAnimationFrame(() => {
       const point = previewPoint.current;
       if (!point || !mapApi.current) return;
-      const animate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      void mapApi.current.centerOn(point, mapPadding(), 15, animate).then(() => {
+      void mapApi.current.centerOn(point, mapPadding(), 15).then(() => {
         if (!gone) setPreview("shown");
       });
     });
