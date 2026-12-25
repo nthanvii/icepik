@@ -2610,11 +2610,29 @@ if (wants("pins")) {
     await page.waitForTimeout(1500);
     const apart = await page.locator(PIN).count();
     check("Enter on it zooms in to its pins, and focus is on the map", apart > 1 && (await activeIs(page, ".leaflet-container")), `${apart} pins`);
-    const under = await page.evaluate(() => {
-      const list = document.querySelector("#panel-cards").getBoundingClientRect();
-      return [...document.querySelectorAll(".leaflet-marker-pane .pin, .leaflet-marker-pane .cluster")].filter((pin) => pin.getBoundingClientRect().left < list.right).length;
+    await page.context().close();
+  }
+  {
+    // Two sightings at the two ends of a city: as wide as the whole map, one
+    // of them would be under the list.
+    const page = await visit({
+      near: false,
+      before: (context) =>
+        context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+          const response = await route.fetch();
+          const rows = await response.json();
+          await route.fulfill({ response, json: rows.slice(0, 2).map((row, i) => ({ ...row, lat: 39.95, lng: i ? -75.0 : -75.3 })) });
+        }),
     });
-    check("...none of them under the list", !under, `${under} under it`);
+    await page.getByRole("button", { name: either("Zoom in") }).click();
+    await page.waitForTimeout(1000);
+    await page.locator(".cluster-icon .cluster").click();
+    await page.waitForTimeout(2500);
+    const at = await page.evaluate(() => {
+      const list = document.querySelector("#panel-cards").getBoundingClientRect().right;
+      return { list, pins: [...document.querySelectorAll(".pin-icon .pin")].map((pin) => pin.getBoundingClientRect()).map(({ left, right }) => [left, right].map(Math.round)) };
+    });
+    check("A tapped circle's pins come beside the list, not under it", at.pins.length === 2 && at.pins.every(([left, right]) => left >= at.list && right <= 1280), JSON.stringify(at));
     await page.context().close();
   }
   // Tab from pin to pin, with the pins moved under the list or over the top edge.
