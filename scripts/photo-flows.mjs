@@ -319,7 +319,7 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0, positio
     { polling: 250 },
   );
   await page.click(".consent-agree");
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
   await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
   return page;
 }

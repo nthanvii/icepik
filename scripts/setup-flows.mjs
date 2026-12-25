@@ -258,7 +258,7 @@ async function agree(page) {
 }
 
 async function waitForMap(page) {
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 120000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
 }
 
@@ -438,7 +438,7 @@ if (wants("terms")) {
     check("...and without it, the map's screen says it couldn't load", failed && !/[a-z]+\.[a-z]+[A-Z.]/.test(await terms.locator(".map-failed").innerText()));
     broken = false;
     if (failed) await terms.click(".map-failed button");
-    check('...until "Try again"', await terms.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
+    check('...until "Try again"', await terms.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
   }
   await alone.close();
 
@@ -1196,7 +1196,7 @@ if (wants("settings")) {
     const large = size === "1280x800";
     const context = await returning({ size });
     const page = await openPage(context);
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForTimeout(500);
     let logos = 0;
     page.on("request", (request) => /icepik-logo/.test(request.url()) && logos++);
@@ -1402,7 +1402,7 @@ if (wants("loading")) {
     await page.evaluate(() => (window.WebSocket = class extends EventTarget { close() {} send() {} }));
     await again.focus();
     await page.keyboard.press("Enter");
-    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(`${size}: "Try again" brings the map and its pins`, back);
     check("...with the sightings of now, not those from when the page was opened", (await page.locator(".pin-icon").count()) === 1, `${await page.locator(".pin-icon").count()} pins`);
     const focused = size === "390x844" ? "#main" : "#nearby-title";
@@ -1427,7 +1427,7 @@ if (wants("loading")) {
     await page.waitForTimeout(1000);
     const waiting = pages === 1 && (await again.getAttribute("aria-disabled")) === "true";
     await page.clock.fastForward(16000);
-    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check("A new try that stalls ends after 15 seconds, and the page is loaded again", waiting && back && pages === 2, JSON.stringify({ waiting, back, pages }));
     await context.close();
   }
@@ -1452,7 +1452,7 @@ if (wants("loading")) {
       broken = false;
     }
     if (await again.isVisible().catch(() => false)) await again.click();
-    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(gone === "the connection" ? "...and once it is back, the same button brings the map" : "If this version's files are gone, \"Try again\" loads the page again", back && pages === (gone === "the connection" ? 1 : 2), `${pages} pages`);
     await context.close();
   }
@@ -1481,7 +1481,7 @@ if (wants("loading")) {
     const early = names.filter((name) => asked.includes(name)).length;
     check(`${path}: the map's files are asked for while the page's own code is still arriving`, names.length > 3 && early === names.length, `${early} of ${names.length}`);
     release();
-    const pins = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+    const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
     const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
     const unused = names.filter((name) => !used.includes(name));
     const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
@@ -1499,8 +1499,8 @@ if (wants("loading")) {
       return { there: Boolean(app), seen: Boolean(app?.checkVisibility()), splash: Boolean(document.querySelector(".splash")?.checkVisibility()) };
     });
     check("While the map's own file is on its way, the screen is prepared out of sight", hidden.there && !hidden.seen && hidden.splash, JSON.stringify(hidden));
-    await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).catch(() => {});
-    check("...and then shows with its pins and its list", (await page.locator(".pin-icon").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).catch(() => {});
+    check("...and then shows with its pins and its list", (await page.locator(".pin-icon, .cluster-icon").count()) > 0 && (await page.locator(".report-row").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
     await context.close();
   }
 
@@ -1524,7 +1524,7 @@ if (wants("loading")) {
         codeAt = Date.now();
       });
       const page = await openPage(context);
-      const pins = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+      const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
       if (!broken) {
         check("The sightings are asked for before the map's code is here", pins && asked[0]?.at < codeAt, JSON.stringify({ pins, before: codeAt - asked[0]?.at }));
         const { cookie, authorization } = asked[0]?.headers ?? {};
@@ -1566,7 +1566,7 @@ if (wants("loading")) {
     const page = await context.newPage();
     await guard(page);
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    if (late) await page.waitForSelector(".pin-icon", { state: "attached" });
+    if (late) await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     for (let i = 0; i < 70 && !(seen.maplibre && seen.outline); i++) await page.waitForTimeout(100);
     const after = (name, since) => (seen[name] && seen[since] ? seen[name] - seen[since] : null);
     if (late) check("The outline and MapLibre wait for the pins", after("outline", "answered") > 0 && after("maplibre", "answered") > 0, JSON.stringify([after("outline", "answered"), after("maplibre", "answered")]));
@@ -2878,7 +2878,7 @@ if (wants("phone")) {
     // keyboard or a screen reader.
     await page.evaluate(() => localStorage.setItem("icepik.setup", "done"));
     await page.goto(url);
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForTimeout(1500);
     const zoomShown = () => page.evaluate(() => getComputedStyle(document.querySelector(".map-control-group")).opacity === "1");
     const buttons = page.getByRole("button", { name: /^Zoom (in|out)$/ });

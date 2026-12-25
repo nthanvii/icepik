@@ -151,7 +151,7 @@ async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
     { polling: 250 },
   );
   await page.click(".consent-agree");
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
   await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
   return page;
 }
@@ -830,7 +830,7 @@ if (wants("clear") && !liveRun) {
     const page = await newPage(first === "real" ? "/demo" : "/", size);
     for (let i = 0; i < 50 && !(await cookies(page)).length; i++) await page.waitForTimeout(100);
     await page.goto(first === "real" ? url : `${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
     for (let i = 0; i < 50 && (await cookies(page)).length < 2; i++) await page.waitForTimeout(100);
     return page;
   }
@@ -920,7 +920,7 @@ if (wants("clear") && !liveRun) {
     page.on("request", (request) => request.method() === "POST" && request.url() === `${url}/` && waiting.add(request));
     for (const event of ["requestfinished", "requestfailed"]) page.on(event, (request) => waiting.delete(request));
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     const cleared = await clear(page);
     const had = waiting.size;
     check("While the sign-in service is down, the terms come within 5 seconds, with no account left", inTime(cleared), told(cleared));
@@ -1078,7 +1078,7 @@ if (wants("outage") && !liveRun) {
     const again = await context.newPage();
     const start = performance.now();
     await again.goto(url, { waitUntil: "domcontentloaded" });
-    const pins = await again.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    const pins = await again.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
     const seconds = (performance.now() - start) / 1000;
     check(`While the service ${name}, a browser shows the pins within 8 seconds`, pins && seconds < 8, `${seconds.toFixed(1)} s`);
     await mock("/__mock/renewals", {});

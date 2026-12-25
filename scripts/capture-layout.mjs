@@ -241,7 +241,7 @@ async function passConsent(page) {
 
 async function openApp(page) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   // The anonymous account is ready: Submit a report works.
   await page.waitForFunction(() => !document.querySelector(".starter"));
   await settle(page);
@@ -338,7 +338,7 @@ const RECOVERY_STEPS = {
   },
   async "forgot-demo"(page) {
     await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForFunction(() => !document.querySelector(".starter"));
     await settle(page);
     await openForgot(page);
@@ -507,7 +507,7 @@ async function captureSize(browser, size, scheme) {
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await record(page, "consent");
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
 
   const layout = await page.evaluate(
     () =>

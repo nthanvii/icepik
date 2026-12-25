@@ -176,7 +176,8 @@ export function SightingsMap({
   const vectorMap = useRef<VectorMap | null>(null);
   // Set while centerOn moves the map, so that move doesn't count as moved.
   const centering = useRef(false);
-  const [zoom, setZoom] = useState(13);
+  // Where the last zoom ended. null: still where the map opened.
+  const [zoom, setZoom] = useState<number | null>(null);
 
   // Leaflet handlers are attached once; they call the latest props.
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
@@ -805,10 +806,9 @@ export function SightingsMap({
     };
   }, [hasMe, myPositionLabel]);
 
-  // Pins and clusters: drawn again when the pins, the selection or the zoom
-  // change.
+  // Pins and clusters. Zooming groups them differently.
   useEffect(() => {
-    pins.current?.draw(sightings, selectedId, zoom, language);
+    pins.current?.draw(sightings, selectedId, language);
   }, [sightings, selectedId, zoom, language]);
 
   // The pin someone is placing for a new report. It can be dragged.

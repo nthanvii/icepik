@@ -262,7 +262,7 @@ export async function holdToTheEnd(page) {
 
 export async function openApp(page) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   await page.waitForFunction(() => !document.querySelector(".starter"));
   await settle(page);
 }
@@ -479,7 +479,7 @@ const RECOVERY_STEPS = {
   },
   async "forgot-demo"(page) {
     await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForFunction(() => !document.querySelector(".starter"));
     await settle(page);
     await openForgot(page);
@@ -597,7 +597,7 @@ async function alertsState(page, flag) {
     { flag, places: ALERT_PLACES },
   );
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
 }
 
 async function openAlerts(page) {

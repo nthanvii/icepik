@@ -615,7 +615,7 @@ async function auditSize(browser, size, scheme) {
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await audit(page, `${size} ${scheme} consent`, sizeLayout);
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   const layout = await page.evaluate(
     () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim() || "desktop",
   );

@@ -327,7 +327,7 @@ async function agree(page) {
 }
 
 async function waitForMap(page) {
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 120000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 120000 });
   await page.waitForFunction(() => window.__icepikAlerts && !document.querySelector(".starter"), null, {
     timeout: 60000,
   });

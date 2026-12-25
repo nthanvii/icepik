@@ -59,14 +59,13 @@ export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
     Object.assign(entry, { members, selected, language, html });
   }
 
-  // zoom: what they are grouped for. language: titles are texts, so they are
-  // made again when it changes.
-  function draw(sightings: Sighting[], selectedId: string | null, zoom: number, language: unknown) {
+  // language: titles are texts, so they are made again when it changes.
+  function draw(sightings: Sighting[], selectedId: string | null, language: unknown) {
     // The selected pin is always drawn on its own, on top.
     const selected = sightings.find((s) => s.id === selectedId);
     const groups = clusterSightings(
       sightings.filter((s) => s !== selected),
-      (lat, lng) => map.project([lat, lng], zoom),
+      (lat, lng) => map.project([lat, lng]),
     ).map(({ members }) => members);
     if (selected) groups.push([selected]);
 
