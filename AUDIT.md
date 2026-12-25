@@ -141,7 +141,7 @@ So, for every problem, in every stage:
 | 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | leave |
 | 2.58 | In the first second or two on a slow connection, while a dialog is on its way: a double tap in the profile menu, a finger that moves the map, or a very busy phone | The map zooms in one level and doesn't fly to the person's city, the dialog opens while the finger is still moving, or a press on something else is lost | fix in stage 2, with 2.57: the same lines | my own advice, as the owner asked |
 | 1.34, 1.35, 1.36 | The map's code couldn't be downloaded, and the person presses "Try again" | If the connection stalls just then, the button stays on "Trying again…" until the page is loaded again. If it works only much later, the list first shows the sightings from when the app was opened. With a keyboard, the focus is on nothing afterwards | fix in stage 2: small, and the same few lines | my own advice, as the owner asked |
-| 5.30 | "Clear this device", pressed in the first 25 seconds while the sign-in service fails and the session has to be renewed | The first screen comes at once, but the session is forgotten only after up to 25 seconds. The details are with the owner | fix in stage 3 | asked at the end of stage 1 |
+| 5.30 | "Clear this device", pressed in the first 25 seconds while the sign-in service fails and the session has to be renewed | The first screen comes at once, but the session is forgotten only after up to 25 seconds. The details are with the owner | fix with 5.2 | covered by 5.2, which is approved for stage 2 |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -232,7 +232,7 @@ Fifth round: two new agents on the three fixes that the owner had approved (1.29
 | Found | What was done |
 |---|---|
 | "Try again": a stalled connection, old sightings, and the keyboard's focus | really rare: for stage 2, see 1.34, 1.35 and 1.36 |
-| "Clear this device" while the sign-in service fails | really rare, but about privacy: the owner is asked, see 5.30 |
+| "Clear this device" while the sign-in service fails | covered by 5.2, which is approved for stage 2, see 5.30 |
 | Two more really rare things about sessions, both older than this work | left. The details are with the owner and follow here once 1.29 is live |
 | The stand-in refused sessions only in Supabase's older format, so a mistake in reading the current one would have passed every check | fixed: with such a mistake put in on purpose, 10 of 41 checks fail |
 | No check covered a server action that has to renew the session itself | fixed, one new check: with that protection taken out on purpose, it fails |
@@ -500,7 +500,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
 | 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
-| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, in stage 3 | really rare, but about privacy: the owner is asked |  |
+| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 |  |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -2378,7 +2378,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - How often: really rare. The session has to be renewed, the sign-in service has to fail, and the person has to clear the device in the first 25 seconds after opening ICEPik.
 - Where: `app/_components/settings-dialog.tsx` (`clearDevice`).
 - Problem: the first screen comes at once, but the session is forgotten only when the renewal gives up. What that can mean is with the owner.
-- Fix: wait a few seconds at most, then forget the session anyway.
+- Fix: wait a few seconds at most, then forget the session anyway. That is what the fix of 5.2 does, so it is done there, in stage 2, with a check for this case too.
 
 ## Speed and refactoring (area 5)
 
