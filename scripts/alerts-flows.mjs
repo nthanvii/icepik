@@ -8,7 +8,9 @@
 //     click, before the server action (which checks Turnstile);
 //   - every push shows exactly one notification, with the right words,
 //     tagged with the sighting id, even when the message is broken or empty;
-//   - tapping one opens the sighting on /, never /demo, with nothing in the URL;
+//   - tapping one opens the sighting on /, never /demo, with nothing in the URL,
+//     and it is called gone only once an up-to-date list doesn't have it: not
+//     while ICEPik, back from the background, is still loading what it missed;
 //   - every change to what is watched reaches the server, and a failed one
 //     is sent again when the network is back or on the next open;
 //   - turning off, Clear this device and deleting the account delete on the
@@ -22,7 +24,8 @@
 //   - the Alerts screen: its warning, box and button, and what each state says;
 //
 //   node scripts/alerts-flows.mjs           starts the stand-ins and `next dev`
-//   Options: --only headers,fresh,enable,push,tap,sync,stop,teardown,realtime,screen
+//   Options: --only headers,fresh,enable,push,tap,asleep,sync,stop,teardown,
+//            realtime,screen
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
 //
 // It starts scripts/mock-supabase.mjs on ports 54321 (the real map) and
@@ -51,7 +54,7 @@ import { opened } from "./lib/opened.mjs";
 cli({
   name: "scripts/alerts-flows.mjs",
   about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
-  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
   example: "node scripts/alerts-flows.mjs --only push,tap",
 });
 
@@ -528,6 +531,12 @@ async function enableWith(page, patch = { placeIds: ["home"] }) {
   return result;
 }
 
+// A tap on an alert: handleClick is public/sw.js's notificationclick handler.
+const alertsWorker = async (context) =>
+  context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`) ?? (await context.waitForEvent("serviceworker"));
+const tapAlert = (worker, data) =>
+  worker.evaluate((data) => handleClick({ notification: { data, close() {} } }), data);
+
 // The app's notices as screen readers hear them (its status lines),
 // collected as they change.
 async function watchNotices(page) {
@@ -875,14 +884,8 @@ if (wants("enable") || wants("push") || wants("tap")) {
   // --- 5. Tapping a notification ------------------------------------------------
 
   if (wants("tap")) {
-    const worker = context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`) ?? (await context.waitForEvent("serviceworker"));
-    const tap = (data) =>
-      worker.evaluate(
-        (data) =>
-          // handleClick is public/sw.js's notificationclick handler.
-          handleClick({ notification: { data, close() {} } }),
-        data,
-      );
+    const worker = await alertsWorker(context);
+    const tap = (data) => tapAlert(worker, data);
     await page.evaluate(() => document.querySelector(".detail-card") === null);
     await tap({ id: FIXTURE_ID, lat: 39.953, lng: -75.165 });
     remember("39.953");
@@ -925,6 +928,131 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await alerts(page, "disableAlerts");
     await context.close();
   }
+}
+
+// --- 5b. An alert tapped while ICEPik slept in the background ---------------------
+
+if (wants("asleep")) {
+  await clearMockRows();
+  const GONE = "That sighting is no longer on the map.";
+  const context = await newContext();
+  // The page's own reads of the sightings, held back while reads.on.
+  const reads = { on: false, held: [] };
+  await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+    if (!reads.on || route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const rows = await response.json();
+    reads.held.push({ rows, answer: (json = rows) => route.fulfill({ response, json }), fail: () => route.fulfill({ response, status: 500, json: {} }) });
+  });
+  const page = await openPage(context, "/");
+  await savePlaces(page);
+  await enableWith(page);
+  const worker = await alertsWorker(context);
+  await watchNotices(page);
+  await sleep(1000);
+
+  // Each alert is far from the one before it, next to a pin that shows once
+  // the map is there.
+  const spots = [
+    { near: "Washington Avenue", lat: 39.9403, lng: -75.1753 },
+    { near: "Fairmount Avenue", lat: 39.9623, lng: -75.1723 },
+  ];
+  for (const { lat, lng } of spots) {
+    remember(String(lat));
+    remember(String(lng));
+  }
+  let n = 0;
+  let near;
+  const alert = () => {
+    const { lat, lng, near: street } = spots[++n % 2];
+    near = street;
+    return { id: `00000000-0000-4000-8000-${String(700 + n).padStart(12, "0")}`, lat, lng };
+  };
+  const setVisible = (visible) =>
+    page.evaluate((visible) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (visible ? "visible" : "hidden") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, visible);
+  const saysGone = async () => (await notices(page)).includes(GONE);
+  const mapIsThere = () =>
+    page
+      .waitForFunction(
+        (street) => {
+          const pin = document.querySelector(`.pin-icon[title*="${street}"]`);
+          const box = pin?.getBoundingClientRect();
+          return pin?.contains(document.elementFromPoint(box?.x + box?.width / 2, box?.y + box?.height / 3));
+        },
+        near,
+        { timeout: 5000 },
+      )
+      .then(() => true, () => false);
+  const cardSays = (text) =>
+    page.locator(".detail-card h2").filter({ hasText: text }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  // The notice from before goes first, so only a new one counts.
+  async function freshNotices() {
+    const close = page.locator(".notice-close");
+    if (await close.count()) await close.click();
+    await close.waitFor({ state: "detached" });
+    await page.evaluate(() => (window.__notices = []));
+  }
+  // Asleep, then tapped awake. The worker's message can come before the page
+  // hears that it shows again, or after.
+  async function tapAwake(data, order) {
+    await freshNotices();
+    reads.held.length = 0;
+    reads.on = true;
+    await setVisible(false);
+    if (order === "page first") {
+      await setVisible(true);
+      await waitFor(() => reads.held.length > 0, 5000, "the reload");
+    }
+    await tapAlert(worker, data);
+    await waitFor(async () => (await readCopy(page, ["pendingOpen"]))?.pendingOpen === null, 5000, "the page to read the alert");
+    await sleep(500);
+    if (order === "message first") await setVisible(true);
+    await waitFor(() => reads.held.length > 0, 5000, "the reload");
+    await sleep(500);
+    reads.on = false;
+  }
+
+  for (const order of ["message first", "page first"]) {
+    const data = alert();
+    await tapAwake(data, order);
+    const early = { gone: await saysGone(), there: await mapIsThere() };
+    const [read] = reads.held;
+    await read.answer([...read.rows, { ...read.rows[1], ...data, location_label: `Posted meanwhile ${n}` }]);
+    const card = await cardSays(`Posted meanwhile ${n}`);
+    check(
+      `Asleep, ${order}: the map goes to the spot, and the card opens once the reload brings the sighting`,
+      !early.gone && early.there && card && !(await saysGone()),
+      JSON.stringify({ ...early, card, goneLater: await saysGone() }),
+    );
+    check("...with no more than that one reload", reads.held.length === 1, `${reads.held.length} reloads`);
+    await page.keyboard.press("Escape");
+  }
+
+  await tapAwake(alert(), "page first");
+  const before = await saysGone();
+  await reads.held[0].answer();
+  await waitFor(saysGone, 5000, "the gone notice").catch(() => undefined);
+  check("A sighting that the reload doesn't bring is gone, and only then the app says so", !before && (await saysGone()) && (await mapIsThere()), JSON.stringify({ before }));
+
+  await tapAwake(alert(), "page first");
+  await reads.held[0].fail();
+  await sleep(1000);
+  let after = { there: await mapIsThere(), gone: await saysGone() };
+  check("If the reload fails, the map goes to the spot and nothing says that the sighting is gone", after.there && !after.gone, JSON.stringify(after));
+
+  await freshNotices();
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await tapAlert(worker, alert());
+  await sleep(1000);
+  after = { there: await mapIsThere(), gone: await saysGone() };
+  check("...nor while the list isn't live", after.there && !after.gone, JSON.stringify(after));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await alerts(page, "disableAlerts");
+  await context.close();
 }
 
 // --- 6. Keeping the server in step ----------------------------------------------
