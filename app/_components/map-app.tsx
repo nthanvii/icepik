@@ -556,11 +556,16 @@ export function MapApp() {
   // Said once each time the list stops being live, not again until it's
   // back. Only after a first load: before that there's nothing out of date.
   const lostSaid = useRef(false);
+  const onLive = useEffectEvent(() => {
+    lostSaid.current = false;
+    // It isn't true any more.
+    if (notice?.kind === "connection-lost") dismissNotice();
+  });
   useEffect(() => {
-    if (live) lostSaid.current = false;
+    if (live) onLive();
     else if (lastSync && !lostSaid.current) {
       lostSaid.current = true;
-      showNotice(msg("error.connectionLost"));
+      showNotice(msg("error.connectionLost"), "connection-lost");
     }
   }, [live, lastSync, showNotice]);
 
