@@ -35,7 +35,7 @@ import {
   useSetupDone,
   type PlaceName,
 } from "@/lib/device-storage";
-import { pressedSoonAfter, usePressUnderPhoto } from "@/lib/double-press";
+import { usePressUnderPhoto, useSecondPress } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -774,18 +774,14 @@ export function MapApp() {
   // the saved account. The last press counts, and only until the person presses
   // or types something else, or goes Back (backPressed) or to the search with
   // Ctrl+K, so that nothing opens over what they went on to do.
+  // (The second press of a double press belongs to the first.)
+  const { opened, willOpen } = useSecondPress();
   const waiting = useRef<AbortController | null>(null);
   function startWaiting() {
     waiting.current?.abort();
     const wait = new AbortController();
-    const since = performance.now();
+    willOpen();
     const goOn = (event: Event) => {
-      // The second press of a double press belongs to the first. The profile
-      // menu has closed, so it lands on whatever was under it.
-      if (event.type === "click" && pressedSoonAfter(since, event)) {
-        event.preventDefault();
-        return event.stopPropagation();
-      }
       // Tab and the arrows only move about.
       if (event instanceof KeyboardEvent && !["Escape", "Enter", " "].includes(event.key)) return;
       wait.abort();
@@ -806,13 +802,17 @@ export function MapApp() {
 
   // Runs `open` once a dialog's code is here (dialogs.tsx): mostly at once.
   function whenHere(code: Later<unknown>, open: () => void) {
+    const openNow = () => {
+      opened();
+      open();
+    };
     if (code.get()) {
       waiting.current?.abort();
-      return open();
+      return openNow();
     }
     const wait = startWaiting();
     code.load().then(
-      () => endWaiting(wait, open),
+      () => endWaiting(wait, openNow),
       () => endWaiting(wait, sayNotLoaded),
     );
   }
