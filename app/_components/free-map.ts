@@ -3,6 +3,10 @@ import { CARD, cardBox } from "@/lib/card-motion";
 import { readLayout } from "@/lib/layout";
 import type { Bounds, Padding, Point } from "./sightings-map";
 
+// Before a pin goes near a spot, the map shows it at least this close, so the
+// check reads the same map data the map is showing.
+export const DETAIL_ZOOM = 16;
+
 type Edge = "top" | "right" | "bottom" | "left";
 
 // Everything that can float over the map on phones and tablets. globals.css

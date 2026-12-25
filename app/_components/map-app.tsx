@@ -30,7 +30,7 @@ import { useNearbyNotice } from "@/lib/alerts/nearby";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { createFlag } from "@/lib/flag";
 import { useUnits } from "@/lib/units";
-import { t as translateNow, type MessageKey } from "@/lib/i18n/core";
+import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { CARD, cardBox } from "@/lib/card-motion";
@@ -38,7 +38,7 @@ import { focusFirst } from "@/lib/focus";
 import { useLater, type Later } from "@/lib/later";
 import { isPhone, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
-import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
+import { setTileTemplate } from "@/lib/pinnable";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
@@ -52,7 +52,6 @@ import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_AREA, PhotoServerContext, useDemo } from "./demo-context";
 import {
-  ReportForm,
   RightsResources,
   SettingsDialog,
   SetupScreen,
@@ -69,55 +68,33 @@ import {
   ReportsIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
-import { inBounds, mapPadding } from "./free-map";
-import { loadOutline } from "./map-files";
+import { DETAIL_ZOOM, inBounds, mapPadding } from "./free-map";
+import { loadServiceArea } from "./map-files";
 import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
 import { NoticeBox } from "./notice-box";
-import { SearchBox, useSearch, type SearchSnapshot } from "./search-box";
-import type { SearchedPlace } from "./searched-place";
+import { SearchBox, useSearch } from "./search-box";
 import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
-import { GroupCard, useCard, type OpenCard } from "./open-card";
+import { GroupCard, useCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
+import { PickBanner, ReportDialog, useReport } from "./reporting";
 import { SightingCard } from "./sighting-card";
 import type {
   Bounds,
   MapApi,
-  MapView,
   Point,
 } from "./sightings-map";
 
-const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCode> = {
-  "none-nearby": "spotNone",
-  unavailable: "spotCheckFailed",
-  outside: "outsideServiceArea",
-};
-
-// Where ICE works (lib/service-area.ts). Its outline is a download of its own
-// (map-files.ts); this waits for it.
-const loadServiceArea = () => loadOutline().then((outline) => outline.inServiceArea);
-// Whether the map goes there. Yes when that can't be found out.
+// Whether the map goes to a point (lib/service-area.ts). Yes when that can't be
+// found out.
 const isCovered = (point: Point) =>
   loadServiceArea()
     .then((inArea) => inArea(point))
     .catch(() => true);
-// Before a pin goes near a spot, the map shows it at least this close, so the
-// check reads the same map data the map is showing.
-const DETAIL_ZOOM = 16;
-
-// What the screen looked like when "Submit a report" was tapped. Cancel puts
-// it back. Kept in memory only.
-type ReportSnapshot = {
-  view: MapView | null;
-  card: OpenCard;
-  panelOpen: boolean | null;
-  search: SearchSnapshot;
-};
-
 // How close the map flies in when the person's location first arrives: a city.
 const CITY_ZOOM = 13;
 // The setup's location step shows the person where they are: the label over
@@ -169,7 +146,7 @@ export function MapApp() {
   const notices = useNotices(backSteps.some((step) => step.layer === "report" || step.layer === "card"));
   const { notice, show: showNotice, dismiss: dismissNotice } = notices;
   const search = useSearch();
-  const { stop: stopSearch, closeResults, restore: restoreSearch, place: searchResult, shownPlace: shownSearch } = search;
+  const { stop: stopSearch, closeResults, place: searchResult } = search;
   const [picking, setPicking] = useState<Picking>(null);
   const placeChoice = usePlaceChoice({
     places,
@@ -180,7 +157,7 @@ export function MapApp() {
     onNotice: showNotice,
     focusAfterBanner,
   });
-  const { naming, waiting: waitingAt } = placeChoice;
+  const { naming } = placeChoice;
   // The setup (setup-screen.tsx): it opens by itself until it's been finished
   // or skipped once on this device, and from Settings. null: not opened or
   // closed in this visit, so storage decides.
@@ -215,19 +192,6 @@ export function MapApp() {
   // its button.
   const backgroundMotion = useBackgroundMotion();
   const [lavaPaused, setLavaPaused] = useState(false);
-  const [draft, setDraft] = useState<Point | null>(null);
-  const [reportFormOpen, setReportFormOpen] = useState(false);
-  // A report started at a searched place: its name, and the pinnable spot
-  // nearest it (where the pin goes back to from the form's search icon).
-  const [reportSearch, setReportSearch] = useState<{ label: string; spot: Point } | null>(null);
-  // A spot is being checked before the pin goes there.
-  const [checkingSpot, setCheckingSpot] = useState(false);
-  // Counts placements: a check that a newer one (or Cancel) overtook is dropped.
-  const placeSeq = useRef(0);
-  const reportSnapshot = useRef<ReportSnapshot | null>(null);
-  // The map view Cancel puts back, once the restored state has rendered.
-  const viewToRestore = useRef<MapView | null>(null);
-  const [restoreTick, setRestoreTick] = useState(0);
   // null until the user toggles it: CSS then shows the panel on desktop and
   // hides it on phones, so neither layout flashes the wrong state on load.
   const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
@@ -236,21 +200,37 @@ export function MapApp() {
   const compact = layout !== "desktop";
   const card = useCard({ sightings, mapApi, docked: compact, onNotice: showNotice });
   const { selected, setOpen: setCard, select: selectSighting } = card;
+  // Where focus goes when the dialog closes, instead of its opener.
+  const focusAfterDialog = useRef<string | null>(null);
+  const focusAfter = useCallback((selector: string) => {
+    focusAfterDialog.current = selector;
+  }, []);
+  const report = useReport({
+    mapApi,
+    picking,
+    setPicking,
+    search,
+    openCard: card.open,
+    setCard,
+    panelOpen,
+    setPanelOpen,
+    otherOpen: modal !== null || naming !== null,
+    onNotice: showNotice,
+    focusMap,
+    focusAfter,
+  });
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
-  // The dialog on screen, if any. The report form's layer is hidden while its
-  // pin is moved on the map, and then it isn't one.
-  const reportShown = reportFormOpen && draft !== null && picking !== "report";
-  // A report starting at a searched place, still checking its spot.
-  const lonelyCheck = checkingSpot && !picking && !reportFormOpen;
   // The setup steps aside (its layer is hidden, its state kept) while a
   // place is chosen on the map and while it shows the person's location.
   const [preview, setPreview] = useState<"moving" | "shown" | null>(null);
-  const setupShown = setupShowing && !modal && !reportFormOpen && !picking && !naming && preview === null;
-  const dialog = modal ?? (reportShown ? "report" : setupShown ? "setup" : null);
+  // The dialog on screen, if any. The report form's layer is hidden while its
+  // pin is moved on the map, and then it isn't one.
+  const setupShown = setupShowing && !modal && !report.formOpen && !picking && !naming && preview === null;
+  const dialog = modal ?? (report.shown ? "report" : setupShown ? "setup" : null);
   // The tab's title names the dialog on screen, never a place or a sighting
   // (it shows in tabs and history).
   const pageTitleKey: MessageKey =
@@ -278,8 +258,6 @@ export function MapApp() {
   const railInert = dialog !== null && !(dialog === "rights" && layout === "phone");
   // The control that opened the dialog, to go back to when it closes.
   const dialogOpener = useRef<HTMLElement | null>(null);
-  // Where focus goes when the dialog closes, instead of its opener.
-  const focusAfterDialog = useRef<string | null>(null);
   // Where focus goes when a dialog shows again: the report form after moving
   // its pin, the setup after placing a place or showing the person's location.
   const focusInDialog = useRef<string | null>(null);
@@ -346,57 +324,7 @@ export function MapApp() {
     nearbyNotice(sighting);
   }
 
-  // The report is over (posted, or the person went to a sighting near it):
-  // leave everything where it is now.
-  const endReport = useCallback(() => {
-    placeSeq.current++;
-    reportSnapshot.current = null;
-    setCheckingSpot(false);
-    setPicking(null);
-    setDraft(null);
-    setReportFormOpen(false);
-    setReportSearch(null);
-  }, []);
-
   const { onPhotoOpen, isStrayPress } = usePressUnderPhoto();
-
-  // Cancel, in any of its forms (the form's Cancel and close buttons, the
-  // banner's Cancel, Escape): nothing is sent, and the map, the search and the
-  // pins go back to how they were before "Submit a report" was tapped.
-  const cancelReport = useCallback(() => {
-    const snapshot = reportSnapshot.current;
-    // Focus goes back to "Submit a report", not to a card Cancel brings back.
-    if (document.querySelector('.modal-layer[data-kind="report"]:not([hidden])')) {
-      focusAfterDialog.current = ".report-button";
-    } else if (document.activeElement?.closest(".pick-banner")) {
-      // The banner and its focused Cancel button go away.
-      window.requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>(".report-button:not([inert])")?.focus(),
-      );
-    }
-    endReport();
-    if (!snapshot) return;
-    setCard(snapshot.card);
-    setPanelOpen(snapshot.panelOpen);
-    restoreSearch(snapshot.search);
-    // The map moves back after this state has rendered, so nothing that
-    // reacts to it (a restored search moves the map) can move it again.
-    viewToRestore.current = snapshot.view;
-    setRestoreTick((tick) => tick + 1);
-  }, [endReport, setCard, restoreSearch]);
-
-  // React runs the map's own effects before this one, so the view is last.
-  useEffect(() => {
-    const view = viewToRestore.current;
-    viewToRestore.current = null;
-    if (view) mapApi.current?.restoreView(view);
-  }, [restoreTick]);
-
-  // The screen as it is now, for a spot check that finishes after it changed.
-  const latestScreen = useRef({ searchResult, modal, naming, picking, reportFormOpen });
-  useEffect(() => {
-    latestScreen.current = { searchResult, modal, naming, picking, reportFormOpen };
-  });
 
   // The map takes Enter to place a pin at its center (onMapKeyDown).
   function focusMap() {
@@ -493,14 +421,6 @@ export function MapApp() {
     openModal("settings", opener ?? profileMenu ?? undefined, tab);
   }
 
-  // Whether the report form has anything entered (report-form.tsx).
-  const reportTyped = useRef(false);
-  const setReportTyped = useCallback((typed: boolean) => {
-    reportTyped.current = typed;
-  }, []);
-  // While the report is being posted, Close, Escape and Back don't close it.
-  const [reportBusy, setReportBusy] = useState(false);
-
   // What closing Settings must ask first: set while a recovery key is on
   // screen (it's shown only once), otherwise null.
   const closeGuard = useRef<string | null>(null);
@@ -523,8 +443,8 @@ export function MapApp() {
   // Settings opens over a spot being chosen on the map too. What the person
   // goes on to from there takes its place. false: they keep their report.
   function endChoosing() {
-    if (reportFormOpen && reportTyped.current && !window.confirm(translateNow("report.discard"))) return false;
-    endReport();
+    if (report.formOpen && !report.mayDiscard()) return false;
+    report.end();
     placeChoice.drop();
     return true;
   }
@@ -685,15 +605,14 @@ export function MapApp() {
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
     else if (preview) endPreview();
-    else if (reportShown) {
+    else if (report.shown) {
       // Something entered isn't thrown away by one key press. The form's
       // Cancel and Close buttons are clear choices, so they don't ask.
       // Not while it's being posted: it closes by itself when it's done.
-      if (reportBusy) return;
-      if (!reportTyped.current || window.confirm(translateNow("report.discard"))) cancelReport();
+      if (!report.busy && report.mayDiscard()) report.cancel();
     }
     // A report starting at a searched place, still checking its spot.
-    else if (lonelyCheck) cancelReport();
+    else if (report.starting) report.cancel();
     else if (naming) placeChoice.closeNaming();
     else if (picking) {
       // A photo that waited for the form opens with it, at once. The browser
@@ -728,7 +647,7 @@ export function MapApp() {
     if (keyBusy) return;
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
-    if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || card.open)
+    if (profileMenu || modal || setupShowing || preview || report.shown || report.starting || naming || picking || card.open)
       return closeTop();
     if (search.resultsOpen) return closeResults();
     if (layout === "phone" && panelOpen) setPanelOpen(false);
@@ -739,7 +658,7 @@ export function MapApp() {
       modal,
       setupShowing,
       preview,
-      reportShown || lonelyCheck,
+      report.shown || report.starting,
       naming,
       picking,
       card.open,
@@ -791,7 +710,7 @@ export function MapApp() {
 
     // The report form hid to let its pin move: the map takes focus, so the
     // pin can be placed with the keyboard, and "Move pin" gets it back after.
-    if (before === "report" && reportFormOpen) {
+    if (before === "report" && report.formOpen) {
       focusInDialog.current = ".spot-row .text-button";
       focusMap();
       return;
@@ -821,7 +740,7 @@ export function MapApp() {
   });
   useEffect(() => {
     onDialogChange();
-  }, [dialog, reportFormOpen]);
+  }, [dialog, report.formOpen]);
 
   // Phones: the account set-up message can cover "Submit a report". While it
   // does, the button is out of the Tab order, like the map buttons under a card.
@@ -1048,7 +967,7 @@ export function MapApp() {
   });
   // What the person is in the middle of stays: the alert waits until it closes.
   const inTheMiddle =
-    setupDue || settingsForm || reportFormOpen || checkingSpot || picking !== null || naming !== null;
+    setupDue || settingsForm || report.formOpen || report.checking || picking !== null || naming !== null;
   const handledOpen = useRef<typeof openRequest>(null);
   useEffect(() => {
     if (!openRequest || openRequest === handledOpen.current || loadState !== "ready" || inTheMiddle) return;
@@ -1092,134 +1011,14 @@ export function MapApp() {
     if (user === undefined) return waitForAccount();
     if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
-    if (checkingSpot) return cancelReport();
-    whenHere(reportCode, beginReport);
+    if (report.checking) return report.cancel();
+    whenHere(reportCode, report.begin);
   }
 
-  function beginReport() {
-    stopSearch();
-    // Remember the screen as it is now, for Cancel.
-    reportSnapshot.current = {
-      view: mapApi.current?.view() ?? null,
-      card: card.open,
-      panelOpen,
-      search: search.snapshot(),
-    };
-    // A place was searched for, and the search box still shows it (text typed
-    // since then, without choosing a result, doesn't count): start there.
-    if (shownSearch) return void reportAtSearchedPlace(shownSearch);
-    setCard(null);
-    setDraft(null);
-    setReportFormOpen(false);
-    setPicking("report");
-    if (isPhone()) setPanelOpen(false);
-    // The button goes away: the map takes focus, ready for Enter.
-    focusMap();
-  }
-
-  // The pinnable spot nearest a point: on land, near a road or path, on the
-  // grid pins are rounded to. The map first shows the point in detail.
-  // "refused": there's no such spot (the notice says why). "stale": a newer
-  // placement or Cancel overtook this check.
-  // isCurrent: whether the screen is still the one the check was for, once it
-  // has finished (a check can take a few seconds on a slow connection).
-  async function checkSpot(
-    point: Point,
-    isCurrent: () => boolean,
-  ): Promise<Point | "refused" | "stale"> {
-    const seq = ++placeSeq.current;
-    setCheckingSpot(true);
-    let result: SnapResult;
-    try {
-      const inArea = await loadServiceArea();
-      if (seq !== placeSeq.current) return "stale";
-      // Outside the places ICE works: say so before showing the spot in
-      // detail or reading any map data for it.
-      if (!anySpotIn(point, inArea)) {
-        result = { ok: false, reason: "outside" };
-      } else {
-        await mapApi.current?.focusSpot(point, mapPadding(), DETAIL_ZOOM);
-        if (seq !== placeSeq.current) return "stale";
-        result = await snapToPinnable(point, { inArea });
-      }
-    } catch {
-      result = { ok: false, reason: "unavailable" };
-    }
-    if (seq !== placeSeq.current) return "stale";
-    setCheckingSpot(false);
-    if (!isCurrent()) return "stale";
-    if (result.ok) return result.spot;
-    showNotice(msg(errorKey(SNAP_FAILED[result.reason]), { distance: units.distance(ROAD_RANGE_M) }));
-    return "refused";
-  }
-
-  // "Submit a report" with a place searched for: the form opens at once, with
-  // the pin on the pinnable spot nearest that place, never on the place itself.
-  async function reportAtSearchedPlace(place: SearchedPlace) {
-    if (place.large) {
-      reportSnapshot.current = null;
-      // A whole country or region where ICE doesn't work: say that, not
-      // "search inside it".
-      const outside = await loadServiceArea()
-        .then((inArea) => !anySpotIn(place, inArea))
-        .catch(() => false);
-      return showNotice(msg(outside ? "error.outsideServiceArea" : "error.largeArea"));
-    }
-    // Dropped if, meanwhile, the search changed, a dialog opened or another
-    // spot is being chosen.
-    const spot = await checkSpot(place, () => {
-      const now = latestScreen.current;
-      return (
-        now.searchResult === place && !now.modal && !now.naming && !now.picking && !now.reportFormOpen
-      );
-    });
-    if (spot === "stale") {
-      reportSnapshot.current = null;
-      return;
-    }
-    if (spot === "refused") {
-      // Nothing was placed: the map goes back to how it was too.
-      const view = reportSnapshot.current?.view;
-      reportSnapshot.current = null;
-      if (view) mapApi.current?.restoreView(view);
-      return;
-    }
-    setCard(null);
-    if (isPhone()) setPanelOpen(false);
-    setReportSearch({ label: place.label, spot });
-    setDraft(spot);
-    setPicking(null);
-    setReportFormOpen(true);
-  }
-
-  // A tap, a drop or Enter while choosing the report's spot.
-  async function placeReportPin(point: Point) {
-    const spot = await checkSpot(point, () => latestScreen.current.picking === "report");
-    if (spot === "stale") return;
-    // No spot: a dragged pin goes back to where it was (a new object, so the
-    // map moves its marker back).
-    if (spot === "refused") return setDraft((current) => (current ? { ...current } : current));
-    setDraft(spot);
-  }
-
-  // The form's search icon: the pin goes back to the spot found for the
-  // searched place.
-  function returnToSearchedSpot() {
-    if (!reportSearch) return;
-    placeSeq.current++;
-    setCheckingSpot(false);
-    setDraft(reportSearch.spot);
-  }
-
-  // Moving the pin of an open report goes back to the form; otherwise stop.
+  // The banner's Cancel, and Escape.
   function leavePicking() {
-    if (picking === "report" && !reportFormOpen) cancelReport();
-    else if (picking === "report") backToForm();
-    else {
-      focusAfterBanner();
-      placeChoice.dropWaiting();
-      setPicking(null);
-    }
+    if (picking === "report") report.leaveMap();
+    else placeChoice.leaveMap();
   }
 
   // The banner or the naming form goes away with focus in it: focus the map,
@@ -1229,15 +1028,6 @@ export function MapApp() {
     window.requestAnimationFrame(() =>
       focusFirst([".map-shell .leaflet-container", ".report-button:not([inert])"]),
     );
-  }
-
-  // Back to the form without using a new spot: a check still running for a
-  // moved pin is dropped, and the pin goes back to where it was.
-  function backToForm() {
-    placeSeq.current++;
-    setCheckingSpot(false);
-    setDraft((current) => (current ? { ...current } : current));
-    setPicking(null);
   }
 
   function pickPlace(name: PlaceName | "custom") {
@@ -1254,14 +1044,14 @@ export function MapApp() {
 
   function place(point: Point) {
     // Snapped to the nearest pinnable spot: show where it will really go.
-    if (picking === "report" && !naming) void placeReportPin(point);
+    if (picking === "report" && !naming) void report.placePin(point);
     else placeChoice.take(point);
   }
 
   function posted(sighting: Sighting, photosFailed: boolean) {
     upsert(sighting);
     activity.addPost(sighting.id);
-    endReport();
+    report.end();
     selectSighting(sighting.id);
     showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
   }
@@ -1441,7 +1231,7 @@ export function MapApp() {
           onSelect={selectSighting}
           onSelectGroup={card.selectGroup}
           placing={picking !== null || naming !== null}
-          draft={draft}
+          draft={report.draft}
           onPlace={place}
           onTap={showZoom}
           onRoam={roam}
@@ -1541,57 +1331,13 @@ export function MapApp() {
         {naming ? (
           <NamingForm choice={placeChoice} />
         ) : picking ? (
-          <div className="pick-banner">
-            {/* Also the description of the map while it waits for a spot. */}
-            <p id="pick-help" role="status">
-              {picking === "report"
-                ? checkingSpot
-                  ? t("pick.hint.reportChecking")
-                  : draft
-                    ? t("pick.hint.reportDrag")
-                    : t("pick.hint.reportTap")
-                : picking === "custom"
-                  ? t("pick.hint.custom")
-                  : waitingAt
-                    ? t(picking === "home" ? "pick.hint.goesAtHome" : "pick.hint.goesAtWork", {
-                        name: shortPlaceName(waitingAt.label),
-                      })
-                    : t(picking === "home" ? "pick.hint.home" : "pick.hint.work")}
-              <span className="visually-hidden"> {t("pick.keyboardHelp")}</span>
-            </p>
-            {mapKeyboardFocus ? (
-              <p className="pick-key-hint" aria-hidden="true">
-                {picking === "report" ? t("pick.keyHintReport") : t("pick.keyHintPlace")}
-              </p>
-            ) : null}
-            <div className="form-actions">
-              <button type="button" className="secondary-button" onClick={leavePicking}>
-                {picking === "report" && reportFormOpen ? t("pick.backToForm") : t("pick.cancel")}
-              </button>
-              {picking === "report" && draft ? (
-                <button
-                  type="button"
-                  className="primary-button"
-                  disabled={checkingSpot}
-                  onClick={() => {
-                    setPicking(null);
-                    setReportFormOpen(true);
-                  }}
-                >
-                  {t("pick.useSpot")}
-                </button>
-              ) : null}
-              {(picking === "home" || picking === "work") && waitingAt ? (
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={() => placeChoice.saveHomeOrWork(picking, waitingAt)}
-                >
-                  {t(picking === "home" ? "pick.save.home" : "pick.save.work")}
-                </button>
-              ) : null}
-            </div>
-          </div>
+          <PickBanner
+            picking={picking}
+            report={report}
+            places={placeChoice}
+            keyHint={mapKeyboardFocus}
+            onLeave={leavePicking}
+          />
         ) : preview ? (
           // The setup's "Show where I am": the setup is away while the map
           // shows the person where they are.
@@ -1618,7 +1364,7 @@ export function MapApp() {
         ) : (
           <ReportButton
             roaming={roaming}
-            checking={checkingSpot}
+            checking={report.checking}
             inert={sheetCovers || starterCovers}
             onClick={startReport}
           />
@@ -1647,7 +1393,7 @@ export function MapApp() {
         {/* Tells screen readers the searched place is on the map, and when a
             report starting there is checking its spot. */}
         <p className="visually-hidden" role="status">
-          {searchResult && checkingSpot && !picking
+          {searchResult && report.checking && !picking
             ? t("map.searchedStatus.checking")
             : searchResult
               ? t("map.searchedStatus.marked", { name: shortPlaceName(searchResult.label) })
@@ -1655,54 +1401,22 @@ export function MapApp() {
         </p>
       </main>
 
-      {reportFormOpen && draft ? (
-        <div className="modal-layer" data-kind="report" role="presentation" hidden={picking === "report"}>
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="report-title"
-            tabIndex={-1}
-          >
-            <header className="modal-head">
-              <h2 id="report-title">{t("report.modalTitle")}</h2>
-              <button type="button" className="icon-button" onClick={(event) => { if (!isStrayPress(event)) cancelReport(); }} disabled={reportBusy} aria-label={t("report.close")} title={t("report.closeTitle")} aria-keyshortcuts="Escape">
-                <CloseIcon />
-              </button>
-            </header>
-            <ReportForm
-              point={draft}
-              searched={
-                reportSearch
-                  ? {
-                      label: reportSearch.label,
-                      moved:
-                        draft.lat !== reportSearch.spot.lat || draft.lng !== reportSearch.spot.lng,
-                      onReturn: returnToSearchedSpot,
-                    }
-                  : null
-              }
-              sightings={sightings}
-              myPosts={activity.posts}
-              now={now}
-              onMoveSpot={() => setPicking("report")}
-              onCancel={cancelReport}
-              onTyped={setReportTyped}
-              onBusy={setReportBusy}
-              onSent={activity.addPost}
-              onPosted={posted}
-              hidden={picking === "report"}
-              photoAccess={photoAccessFor(user, demo, photoServer, now)}
-              onPhotoOpen={onPhotoOpen}
-              isStrayPress={isStrayPress}
-              onShowSighting={(id) => {
-                endReport();
-                showSighting(id);
-              }}
-            />
-          </section>
-        </div>
-      ) : null}
+      <ReportDialog
+        report={report}
+        aside={picking === "report"}
+        sightings={sightings}
+        myPosts={activity.posts}
+        now={now}
+        onSent={activity.addPost}
+        onPosted={posted}
+        photoAccess={photoAccessFor(user, demo, photoServer, now)}
+        onPhotoOpen={onPhotoOpen}
+        isStrayPress={isStrayPress}
+        onShowSighting={(id) => {
+          report.end();
+          showSighting(id);
+        }}
+      />
 
       {setupShowing ? (
         // Hidden, its state kept, while it steps aside (setupShown).

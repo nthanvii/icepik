@@ -148,7 +148,13 @@ export function usePlaceChoice({
     startNaming(search.place, event.currentTarget);
   }
 
-  const dropWaiting = useCallback(() => setWaiting(null), []);
+  // The banner's Cancel, and Escape.
+  function leaveMap() {
+    focusAfterBanner();
+    setWaiting(null);
+    setPicking(null);
+  }
+
   const drop = useCallback(() => {
     setNaming(null);
     setWaiting(null);
@@ -177,7 +183,7 @@ export function usePlaceChoice({
     return list;
   }, [places, customPlaces, newLat, newLng, picking, waiting, t]);
 
-  return { naming, setNaming, waiting, start, take, saveHomeOrWork, saveNamed, closeNaming, nameSearched, dropWaiting, drop, onMap };
+  return { naming, setNaming, waiting, start, take, saveHomeOrWork, saveNamed, closeNaming, nameSearched, leaveMap, drop, onMap };
 }
 
 export function NamingForm({ choice }: { choice: PlaceChoice }) {

@@ -6,6 +6,8 @@ import { hasWebGL2 } from "@/lib/webgl";
 import { loadDialogs } from "./dialogs";
 
 export const loadOutline = () => import("@/lib/service-area");
+// Where ICE works (lib/service-area.ts).
+export const loadServiceArea = () => loadOutline().then((outline) => outline.inServiceArea);
 export const loadVectorMap = () => import("./vector-map");
 
 // The same files while the person still reads the terms, one after the other
