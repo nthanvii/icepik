@@ -259,6 +259,28 @@ const MAP_COVERS =
 // Phones and tablets: a point is shown in the part of the map that nothing
 // floats over. Pins are drawn above their point, so this leaves room for
 // one: 88px above the point and 32px on either side.
+// A yes or no measured on the screen: in the next frame after "again" has
+// changed (what the answer depends on, as text), when the window changes size,
+// and when this element does.
+function useMeasured(measure: () => boolean, again: string, element?: string) {
+  const [measured, setMeasured] = useState(false);
+  const update = useEffectEvent(() => setMeasured(measure()));
+  useEffect(() => {
+    const onChange = () => update();
+    const frame = window.requestAnimationFrame(onChange);
+    const observer = new ResizeObserver(onChange);
+    const watched = element && document.querySelector(element);
+    if (watched) observer.observe(watched);
+    window.addEventListener("resize", onChange);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", onChange);
+    };
+  }, [again, element]);
+  return measured;
+}
+
 function compactPadding(): Padding {
   const map = document.querySelector(".map")?.getBoundingClientRect();
   if (!map) return { paddingTopLeft: [32, 96 + 88], paddingBottomRight: [32, 96] };
@@ -340,8 +362,6 @@ export function MapApp() {
   // A new place being named before it's saved.
   const [naming, setNaming] = useState<(Point & { name: string }) | null>(null);
   const namingOpener = useRef<HTMLElement | null>(null);
-  // On phones a sighting card can cover the map buttons.
-  const [controlsCovered, setControlsCovered] = useState(false);
   // The setup (setup-screen.tsx): it opens by itself until it's been finished
   // or skipped once on this device, and from Settings. null: not opened or
   // closed in this visit, so storage decides.
@@ -455,9 +475,6 @@ export function MapApp() {
   const focusInDialog = useRef<string | null>(null);
   // The row or pin that opened the alert card, to go back to when it closes.
   const cardOpener = useRef<HTMLElement | null>(null);
-  // Upright phones: the Reports sheet covers the whole map. The map, its pins
-  // and buttons are then out of the Tab order, since nobody can see them.
-  const [sheetCovers, setSheetCovers] = useState(false);
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
@@ -1213,33 +1230,22 @@ export function MapApp() {
   // Phones: the account set-up message can cover "Submit a report". While it
   // does, the button is out of the Tab order, like the map buttons under a card.
   const starterShown = Boolean(supabase && user === null && !starterHidden);
-  const [starterCovers, setStarterCovers] = useState(false);
-  useEffect(() => {
-    const measure = () => {
+  const starterCovers = useMeasured(
+    () => {
       const starter = document.querySelector(".starter")?.getBoundingClientRect();
       const button = document.querySelector(".report-button")?.getBoundingClientRect();
-      setStarterCovers(
-        Boolean(
-          starter &&
-            button?.width &&
-            starter.left <= button.left &&
-            starter.right >= button.right &&
-            starter.top <= button.top &&
-            starter.bottom >= button.bottom,
-        ),
+      return Boolean(
+        starter &&
+          button?.width &&
+          starter.left <= button.left &&
+          starter.right >= button.right &&
+          starter.top <= button.top &&
+          starter.bottom >= button.bottom,
       );
-    };
-    const frame = window.requestAnimationFrame(measure);
-    const starter = document.querySelector(".starter");
-    const observer = new ResizeObserver(measure);
-    if (starter) observer.observe(starter);
-    window.addEventListener("resize", measure);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [starterShown, layout, picking, selectedId, groupIds]);
+    },
+    `${starterShown} ${layout} ${picking} ${selectedId} ${groupIds}`,
+    ".starter",
+  );
 
   // A click or tap anywhere outside the search box closes its results. Listen
   // in the capture phase so the map can't swallow the event first.
@@ -1357,31 +1363,22 @@ export function MapApp() {
     };
   }, [layout]);
 
-  // Upright phones: whether the Reports sheet covers the whole map.
-  // Measured after each render that can change it, and on resize.
-  useEffect(() => {
-    const measure = () => {
-      const panel = document.querySelector(".panel")?.getBoundingClientRect();
-      const map = document.querySelector(".map")?.getBoundingClientRect();
-      setSheetCovers(
-        Boolean(
-          panelState === "open" &&
-            panel &&
-            map &&
-            panel.left <= map.left + 1 &&
-            panel.right >= map.right - 1 &&
-            panel.top <= map.top + 1 &&
-            panel.bottom >= map.bottom - 1,
-        ),
-      );
-    };
-    const frame = window.requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-    };
-  }, [panelState, layout]);
+  // Upright phones: whether the Reports sheet covers the whole map. The map,
+  // its pins and buttons are then out of the Tab order, since nobody can see
+  // them.
+  const sheetCovers = useMeasured(() => {
+    const panel = document.querySelector(".panel")?.getBoundingClientRect();
+    const map = document.querySelector(".map")?.getBoundingClientRect();
+    return Boolean(
+      panelState === "open" &&
+        panel &&
+        map &&
+        panel.left <= map.left + 1 &&
+        panel.right >= map.right - 1 &&
+        panel.top <= map.top + 1 &&
+        panel.bottom >= map.bottom - 1,
+    );
+  }, `${panelState} ${layout}`);
 
   // Move a chosen sighting's pin out from under its card. This waits until
   // the card has rendered, because the card's size decides where the pin
@@ -1434,35 +1431,24 @@ export function MapApp() {
     return () => observer.disconnect();
   }, [selectedId, compact]);
 
-  // Whether the open card covers the map buttons (phones). Measured after the
-  // card has rendered, and again when it grows or the window changes size.
-  useEffect(() => {
-    const measure = () => {
+  // Whether the open card covers the map buttons (phones).
+  const controlsCovered = useMeasured(
+    () => {
       const open = document.querySelector<HTMLElement>(CARD);
       const card = open ? cardBox(open) : null;
       const controls = document.querySelector(".map-controls")?.getBoundingClientRect();
-      setControlsCovered(
-        Boolean(
-          card &&
-            controls &&
-            card.left < controls.right &&
-            card.right > controls.left &&
-            card.top < controls.bottom &&
-            card.bottom > controls.top,
-        ),
+      return Boolean(
+        card &&
+          controls &&
+          card.left < controls.right &&
+          card.right > controls.left &&
+          card.top < controls.bottom &&
+          card.bottom > controls.top,
       );
-    };
-    const frame = window.requestAnimationFrame(measure);
-    const observer = new ResizeObserver(measure);
-    const open = document.querySelector(CARD);
-    if (open) observer.observe(open);
-    window.addEventListener("resize", measure);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [selectedId, groupIds]);
+    },
+    `${selectedId} ${groupIds}`,
+    CARD,
+  );
 
   // The person's position can't be known. If the re-center button waits for
   // it: say why. The setup's Location step says it itself.
