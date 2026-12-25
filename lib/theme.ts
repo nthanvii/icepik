@@ -4,7 +4,7 @@
 // (lib/device-storage.ts).
 //
 // The mode is data-theme on <html>, which picks one of the two token blocks
-// at the top of app/globals.css. An inline script sets it before the page
+// at the top of app/base.css. An inline script sets it before the page
 // first shows (lib/theme-script.ts); useThemeSetup(), called once by the app
 // shell, keeps it right from there.
 import { useEffect, useSyncExternalStore } from "react";
@@ -40,8 +40,9 @@ export function onThemeChange(listener: (theme: Theme) => void) {
   };
 }
 
-// The mode, for components. "dark" while rendering on the server, where the
-// app shows nothing but its empty splash.
+// The mode, for components. "dark" while rendering on the server, which can't
+// know it: nothing that the server draws may depend on this (BothLogos in
+// brand-logo.tsx).
 export function useTheme(): Theme {
   return useSyncExternalStore(onThemeChange, currentTheme, () => "dark");
 }
@@ -54,7 +55,15 @@ function showTheme(theme: Theme) {
   root.setAttribute("data-theme", theme);
   void document.body.offsetHeight;
   root.removeAttribute("data-theme-switch");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+  // The inline script added this tag. It is gone when something changed the
+  // page before React started (a translation tool): React then builds it anew.
+  let bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!bar) {
+    bar = document.createElement("meta");
+    bar.name = "theme-color";
+    document.head.append(bar);
+  }
+  bar.content = THEME_COLOR[theme];
 }
 
 // For the app shell (icepik-app.tsx), once.

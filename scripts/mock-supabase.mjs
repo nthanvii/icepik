@@ -29,6 +29,7 @@
 // - has_recovery_key; and, with the secret key only, check_recovery_key
 //   (dashes, spaces and capitals in the key don't matter, as in the SQL) and
 //   replace_recovery_key;
+// - delete_my_account deletes the account and its sessions (not its posts);
 // - the admin API (secret key): list accounts, and set a password, which
 //   ends every session of that account.
 // Push alerts, as database/icepik_schema.sql, with the secret key only (any
@@ -69,6 +70,13 @@
 // Authorization: never a body or a header), so a check can prove the demo's
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
+// POST /__mock/renewals says how the next session renewals are answered:
+// { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
+// it has too much to do, { answer: "409" } as when several ask at once and wait
+// too long for each other, { answer: "403" } with a web page, as from something
+// between the browser and Supabase, { answer: "none" } never, any other answer
+// is the code of a refusal ({ answer: "session_expired" }),
+// { wait: 1500 } that many milliseconds late, {} as usual again.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
 // the server would alert for; POST /__mock/push deletes them all, as the
@@ -182,51 +190,61 @@ const userJson = (u) => ({
   email_confirmed_at: u.savedAt ?? null,
 });
 
-function newSession(u, password) {
-  const sessionId = randomUUID();
+// A login, and its renewals: over once it was logged out. passwordAt: when a
+// password was given. renewed: the last renewal.
+const newLogin = (password) => ({ id: randomUUID(), passwordAt: password ? Date.now() : null, over: false, latest: null, renewed: 0 });
+
+function newSession(u, password, login = newLogin(password)) {
   const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
-  const passwordAt = password ? Date.now() : null;
   const access = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({
     sub: u.id,
     role: "authenticated",
     aud: "authenticated",
     exp,
-    session_id: sessionId,
+    session_id: login.id,
     is_anonymous: u.email === null,
     amr: [{ method: password ? "password" : "anonymous", timestamp: Math.floor(Date.now() / 1000) }],
     iss: `http://127.0.0.1:${PORT}/auth/v1`,
   })}.sig`;
   const refresh = randomBytes(12).toString("hex");
-  const s = { userId: u.id, sessionId, passwordAt, ended: false, access, refresh };
+  const s = { userId: u.id, login, access, refresh, exp, before: login.latest };
+  login.latest = s;
   sessions.set(access, s);
   refreshTokens.set(refresh, s);
-  return {
-    access_token: access,
-    refresh_token: refresh,
-    expires_in: 86400,
-    expires_at: exp,
-    token_type: "bearer",
-    user: userJson(u),
-  };
+  return sessionJson(s);
 }
+
+const sessionJson = (s) => ({
+  access_token: s.access,
+  refresh_token: s.refresh,
+  expires_in: 86400,
+  expires_at: s.exp,
+  token_type: "bearer",
+  user: userJson(users.get(s.userId)),
+});
 
 const bearer = (req) => (req.headers.authorization ?? "").replace(/^Bearer /, "");
 const isAdmin = (req) => req.headers.apikey === SECRET_KEY && bearer(req) === SECRET_KEY;
 const live = (req) => {
   const s = sessions.get(bearer(req));
-  return s && !s.ended ? s : null;
+  return s && !s.login.over ? s : null;
 };
 const hash = (key) => createHash("sha256").update(key).digest("hex");
 const newKey = () => randomBytes(16).toString("hex").replace(/(.{4})(?!$)/g, "$1-");
 // The SQL's normalising: lower case, then only 0-9 and a-f.
 const keyHash = (typed) => hash(String(typed).toLowerCase().replace(/[^0-9a-f]/g, ""));
-const authError = (status, code, msg) => [status, { code: status, error_code: code, msg }];
+// In the format that supabase-js asks for (AUTH_VERSION below).
+const authError = (status, code, message) => [status, { code, message }];
 const dbError = (message, code = "P0001") => [400, { code, message, details: null, hint: null }];
 const replaceKey = (u) => {
   const key = newKey();
   u.keyHash = keyHash(key);
   return key;
 };
+
+// How a session renewal is answered (POST /__mock/renewals).
+let renewals = {};
+const AUTH_VERSION = { "X-Supabase-Api-Version": "2024-01-01", "Access-Control-Expose-Headers": "X-Supabase-Api-Version" };
 
 // Auth and the recovery-key functions. Returns [status, body] or null.
 async function accounts(req, url) {
@@ -239,13 +257,29 @@ async function accounts(req, url) {
   if (path === "/auth/v1/token" && req.method === "POST") {
     const input = await readBody(req);
     if (url.searchParams.get("grant_type") === "refresh_token") {
+      if (renewals.answer === "none") return new Promise(() => {});
+      if (renewals.answer === "503") return authError(503, "unexpected_failure", "Service unavailable");
+      if (renewals.answer === "429") return authError(429, "over_request_rate_limit", "Request rate limit reached");
+      if (renewals.answer === "409") return authError(409, "conflict", "Too many concurrent token refresh requests on the same session or refresh token");
+      if (renewals.answer === "403") return [403, null, "<!doctype html><title>403</title>", "text/html"];
+      if (renewals.answer) return authError(400, renewals.answer, "Invalid Refresh Token");
+      if (renewals.wait) await new Promise((resolve) => setTimeout(resolve, renewals.wait));
       const s = refreshTokens.get(input.refresh_token);
-      if (!s || s.ended) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
-      s.ended = true;
-      const next = newSession(users.get(s.userId), false);
-      // A refresh keeps the original sign-in time.
-      sessions.get(next.access_token).passwordAt = s.passwordAt;
-      return [200, next];
+      if (!s || s.login.over) return authError(400, "refresh_token_not_found", "Invalid Refresh Token");
+      const { login } = s;
+      if (s !== login.latest) {
+        // Used once already. As with Supabase, that is fine for the token right
+        // before the one in use, whose answer may have been lost, and for 10
+        // seconds after a renewal, when several ask at once (two tabs, or the
+        // browser and a server action): they get the session in use. An older
+        // one ends the login for everybody.
+        // (supabase.com/docs/guides/auth/sessions)
+        if (s === login.latest.before || Date.now() - login.renewed < 10_000) return [200, sessionJson(login.latest)];
+        login.over = true;
+        return authError(400, "refresh_token_already_used", "Invalid Refresh Token: Already Used");
+      }
+      login.renewed = Date.now();
+      return [200, newSession(users.get(s.userId), false, login)];
     }
     const u = [...users.values()].find((x) => x.email && x.email === input.email);
     if (!u || u.password !== input.password) {
@@ -255,7 +289,7 @@ async function accounts(req, url) {
   }
   if (path === "/auth/v1/logout" && req.method === "POST") {
     const s = sessions.get(bearer(req));
-    if (s) s.ended = true;
+    if (s) s.login.over = true;
     return [204, null];
   }
   if (path === "/auth/v1/user") {
@@ -309,11 +343,11 @@ async function accounts(req, url) {
     }
     u.password = input.password;
     // An admin password change ends every session of the account.
-    for (const s of sessions.values()) if (s.userId === u.id) s.ended = true;
+    for (const s of sessions.values()) if (s.userId === u.id) s.login.over = true;
     return [200, userJson(u)];
   }
 
-  const rpc = path.match(/^\/rest\/v1\/rpc\/(create_recovery_key|has_recovery_key|check_recovery_key|replace_recovery_key)$/);
+  const rpc = path.match(/^\/rest\/v1\/rpc\/(create_recovery_key|has_recovery_key|check_recovery_key|replace_recovery_key|delete_my_account)$/);
   if (!rpc || req.method !== "POST") return null;
   const input = await readBody(req);
   if (rpc[1] === "check_recovery_key" || rpc[1] === "replace_recovery_key") {
@@ -331,9 +365,18 @@ async function accounts(req, url) {
   const token = sessions.get(bearer(req));
   if (!token) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const u = users.get(token.userId);
+  if (rpc[1] === "delete_my_account") {
+    users.delete(u.id);
+    for (const s of sessions.values()) {
+      if (s.userId !== u.id) continue;
+      sessions.delete(s.access);
+      refreshTokens.delete(s.refresh);
+    }
+    return [204, null];
+  }
   if (rpc[1] === "has_recovery_key") return [200, Boolean(u.keyHash)];
   if (u.email === null) return dbError("Save your account with a username and password first.");
-  if (token.ended || !token.passwordAt || Date.now() - token.passwordAt > TEN_MINUTES) {
+  if (token.login.over || !token.login.passwordAt || Date.now() - token.login.passwordAt > TEN_MINUTES) {
     return dbError("Enter your password again to make a recovery key.");
   }
   return [200, replaceKey(u)];
@@ -795,6 +838,11 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
     }
+    if (url.pathname === "/__mock/renewals" && req.method === "POST") {
+      renewals = await readBody(req);
+      res.writeHead(200, h);
+      return res.end("{}");
+    }
     if (url.pathname === "/__mock/age" && req.method === "POST") {
       const input = await readBody(req);
       const email = input.username ? `${input.username}${LOGIN_DOMAIN}` : null;
@@ -835,8 +883,9 @@ http
     const answer =
       (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
-      const [code, json, raw] = answer;
-      res.writeHead(code, raw ? { ...h, "Content-Type": "image/jpeg" } : h);
+      const [code, json, raw, type = "image/jpeg"] = answer;
+      if (url.pathname.startsWith("/auth/") && !raw) Object.assign(h, AUTH_VERSION);
+      res.writeHead(code, raw ? { ...h, "Content-Type": type } : h);
       return res.end(raw ?? (json === null ? "" : JSON.stringify(json)));
     }
     if (url.pathname === "/rest/v1/sightings" && req.method === "GET") {

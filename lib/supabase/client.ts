@@ -1,6 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@/database.types";
 import { projectFor, sessionCookieName } from "./config";
+import { sessionFetch } from "./renewals";
 
 // Supabase client for Client Components. Call only when the project is
 // configured (projectFor(demo).configured). The browser only reads: posting,
@@ -13,6 +14,7 @@ export function createClient(demo = false, shared = true) {
   const { url, key, cookieName } = projectFor(demo);
   return createBrowserClient<Database>(url!, key!, {
     isSingleton: shared,
+    global: { fetch: sessionFetch },
     ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
   });
 }

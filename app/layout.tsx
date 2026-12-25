@@ -4,9 +4,9 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { translate } from "@/lib/i18n/core";
 import { serverLang, serverLanguage } from "@/lib/i18n/server";
-import { THEME_SCRIPT } from "@/lib/theme-script";
-import "leaflet/dist/leaflet.css";
-import "./globals.css";
+import { startScript } from "@/lib/start-script";
+import { POLICY_VERSION } from "./_components/policy-version";
+import "./base.css";
 import "./morph.css";
 
 const outfit = Outfit({
@@ -50,7 +50,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   // Both modes: the browser draws its own scrollbars, form controls and first
-  // paint in the page's (color-scheme in globals.css). There is no themeColor
+  // paint in the page's (color-scheme in base.css). There is no themeColor
   // here: lib/theme-script.ts adds that tag, because it has to follow the choice
   // made in ICEPik, and Next.js would add this one again after the page has
   // loaded.
@@ -72,11 +72,16 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    // The script adds data-theme before React starts, and browsers hide a
-    // script's nonce from the page: neither is a mistake to warn about.
+    // The script adds data-theme and data-start before React starts, and
+    // browsers hide a script's nonce from the page: neither is a mistake to
+    // warn about.
     <html lang={lang} className={outfit.variable} suppressHydrationWarning>
       <head>
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: startScript(lang, POLICY_VERSION) }}
+        />
       </head>
       <body>{children}</body>
     </html>

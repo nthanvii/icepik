@@ -9,7 +9,7 @@ export const THEME_KEY = "icepik.theme";
 
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-// The browser bar's colour in each mode: --surface in app/globals.css. Safari
+// The browser bar's colour in each mode: --surface in app/base.css. Safari
 // 26 and later ignores the tag and takes the page's background, which is
 // --surface too.
 export const THEME_COLOR: Record<Theme, string> = { dark: "#1a1e22", light: "#ffffff" };

@@ -26,7 +26,8 @@
 //     account that can't add photos sends none;
 //   - a photo that gets ready while the pin is being moved opens large once
 //     the form is back, not out of sight;
-//   - a double press on Done, which lies over Post, posts nothing;
+//   - a double press on Done, which lies over Post, posts nothing, and a double
+//     tap on a tile puts no cover on the photo it opens;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -410,8 +411,15 @@ async function closeViewer(page) {
   await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
   await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
 }
-// Tap the open photo at (x, y), fractions of its size.
+// Tap the open photo at (x, y), fractions of its size. Just after it opened, a
+// tap is taken for the second half of a double tap on its tile (lookAt()), so
+// the first one on each photo waits.
 async function tapPhoto(page, x, y) {
+  await page.waitForFunction(() => {
+    const photo = document.querySelector("dialog.photo-viewer[open]");
+    photo.__seen ??= performance.now();
+    return performance.now() - photo.__seen > 550;
+  });
   const photo = viewer(page).locator(".cover-stage img");
   const box = await photo.boundingBox();
   await photo.click({ position: { x: box.width * x, y: box.height * y } });
@@ -477,8 +485,9 @@ const openTile = async (page, n) => {
   await page.locator(".modal .photo-tile").nth(n).click();
   await viewer(page).locator(".cover-stage img").waitFor();
 };
-// Just after a photo opened, a press on a button that closes it is taken for
-// the second half of a double press (photo-cover.tsx): wait, as a person does.
+// Just after a photo opened, a press on a button that closes it, on the photo
+// or on "Add cover" is taken for the second half of a double press
+// (photo-cover.tsx): wait, as a person does.
 const lookAt = (page) => page.waitForTimeout(550);
 const shows = (page, text) =>
   page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
@@ -929,7 +938,10 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     // A double press on the other buttons that close a photo: the next photo
     // stays open until it's seen, and the report stays when the second press
     // lands on the form's Cancel or Close.
-    await Promise.all(["1280x800", "390x844"].map(async (size) => {
+    // On a tablet only the double tap on a tile: there the second tap lands on
+    // the photo itself, at the other sizes on "Add cover".
+    await Promise.all(["1280x800", "390x844", "820x1180"].map(async (size) => {
+      const tablet = size === "820x1180";
       const page = await newPage(path, { size });
       await login(page, account);
       const two = [file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)];
@@ -949,7 +961,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const twice = async (css) => {
         const box = await viewer(page).locator(css).first().boundingBox();
         const [x, y] = [box.x + box.width * 0.4, box.y + box.height / 2];
-        const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
         await press();
         await page.waitForTimeout(120);
         await press();
@@ -960,6 +972,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         ["Remove this photo", ".cover-actions .cover-quiet", "Photo 1 of 1"],
         ["Close", ".photo-viewer-head .icon-button", "Photo 2 of 2"],
       ]) {
+        if (tablet) break;
         await fresh(two);
         await twice(css);
         const now = await viewer(page).locator("h2").textContent({ timeout: 500 }).catch(() => "closed");
@@ -970,9 +983,33 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         }
       }
       for (const [what, css, left] of [["Remove this photo", ".cover-actions .cover-quiet", 0], ["Close", ".photo-viewer-head .icon-button", 1]]) {
+        if (tablet) break;
         await fresh([two[0]]);
         await twice(css);
         check(label(`A double press on ${what} of the last photo keeps the report (${size})`), (await formOpen()) && (await viewer(page).count()) === 0 && (await previews(page)) === left, `form ${await formOpen()}`);
+      }
+      // A double tap on a tile: the first opens the photo, and the second
+      // lands on it or on "Add cover".
+      {
+        await fresh([two[0]]);
+        await closeViewer(page);
+        await page.waitForTimeout(550);
+        const box = await page.locator(".modal .photo-tile").first().boundingBox();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
+        await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
+        await press();
+        await page.waitForTimeout(120);
+        await viewer(page).waitFor();
+        await press();
+        await page.waitForTimeout(700);
+        const covers = await viewer(page).locator(".photo-cover").count();
+        const hit = await page.evaluate(() => window.__hit);
+        check(label(`A double tap on a photo's tile opens it without a cover (${size})`), (await viewer(page).count()) === 1 && covers === 0 && hit === (tablet ? ".cover-stage" : ".cover-tool"), `${covers} covers, second tap on ${hit}`);
+        await page.waitForTimeout(550);
+        await viewerButton(page, "Add cover").click();
+        check(label(`...and a moment later a press adds one (${size})`), (await viewer(page).locator(".photo-cover").count()) === covers + 1);
+        await closeViewer(page);
       }
       if (size === "1280x800") {
         await fresh(two);
@@ -986,6 +1023,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       }
       // A moment later both work.
       for (const button of [".modal-head .icon-button", ".form-actions .secondary-button"]) {
+        if (tablet) break;
         await fresh([two[0]]);
         await closeViewer(page);
         await page.waitForTimeout(550);
@@ -1024,7 +1062,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
           if (event.target.closest?.(".report-submit")) window.__gap ??= Math.round(event.timeStamp - window.__closed);
         }, true);
       });
-      const press = () => (size === "390x844" ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
       await lookAt(page);
       await press();
       await page.waitForTimeout(120);
@@ -1287,6 +1325,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.locator(".modal .photo-tile").nth(1).focus();
     await page.keyboard.press("Enter");
     await viewer(page).locator(".cover-stage img").waitFor();
+    await lookAt(page);
     await viewerButton(page, "Add cover").focus();
     await page.keyboard.press("Enter");
     check(label("Add cover puts a cover on and focuses it"), await page.evaluate(() => document.activeElement?.matches(".photo-cover")));

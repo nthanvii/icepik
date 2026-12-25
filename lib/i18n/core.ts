@@ -4,13 +4,15 @@
 // text (messages/en.json), with {placeholders} and, for rich text, named
 // tags (<b>…</b>) that tr() in react.tsx turns into elements.
 //
-// English is bundled. A key missing from another language falls back to
-// English, so a half-translated file still shows every text.
+// A key missing from another language falls back to English, so a
+// half-translated file still shows every text. The English texts themselves
+// are not imported here: in the browser the terms show before they are
+// needed (english.ts).
 
-import en from "@/messages/en.json";
+import type en from "@/messages/en.json";
 import { DEFAULT_LANG, languageInfo, type LangCode, type Messages } from "./languages";
 
-export const EN: Messages = en;
+export type { Messages };
 
 // Every key of messages/en.json.
 export type MessageKey = keyof typeof en;
@@ -25,19 +27,28 @@ export type ActiveLanguage = {
   messages: Messages;
 };
 
-const ENGLISH: ActiveLanguage = { lang: DEFAULT_LANG, locale: languageInfo(DEFAULT_LANG).formatLocale, messages: EN };
+// No texts until english.ts registers them.
+let english = languageFor(DEFAULT_LANG, {});
 
-// The server always works in English here: it renders no visible text, and
-// what it does translate (metadata) names its language explicitly.
-let active: ActiveLanguage = ENGLISH;
-const listeners = new Set<() => void>();
-
-export function activeLanguage() {
-  return active;
+export function registerEnglish(messages: Messages) {
+  english = languageFor(DEFAULT_LANG, messages);
 }
 
-export function englishLanguage() {
-  return ENGLISH;
+// The browser's language. Never set on the server, which answers many people
+// at once: what it renders names its language (startLanguage, translate).
+let active: ActiveLanguage | null = null;
+const listeners = new Set<() => void>();
+
+export function activeLanguage(): ActiveLanguage {
+  return active ?? english;
+}
+
+// The language the page came in, with the texts it brought. In the browser it
+// is the current one until another is activated.
+export function startLanguage(lang: LangCode, messages: Messages): ActiveLanguage {
+  const language = languageFor(lang, messages);
+  if (typeof window !== "undefined") active ??= language;
+  return language;
 }
 
 export function subscribeLanguage(listener: () => void) {
@@ -50,7 +61,7 @@ export function subscribeLanguage(listener: () => void) {
 // Makes a language current. messages: its file, already loaded, with any
 // development override merged in.
 export function activate(lang: LangCode, messages: Messages) {
-  active = { lang, locale: languageInfo(lang).formatLocale, messages };
+  active = languageFor(lang, messages);
   listeners.forEach((listener) => listener());
 }
 
@@ -63,18 +74,19 @@ export function fill(text: string, values: Values = {}) {
   return text.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
 }
 
-function raw(language: ActiveLanguage, key: string) {
-  return language.messages[key] ?? EN[key] ?? key;
+// The text as it is in the file, in English if the language lacks it.
+export function rawText(language: ActiveLanguage, key: string) {
+  return language.messages[key] ?? english.messages[key] ?? key;
 }
 
 export function translate(language: ActiveLanguage, key: MessageKey, values?: Values) {
-  return fill(raw(language, key), values);
+  return fill(rawText(language, key), values);
 }
 
 // The plural form's key for count: the language's own category, else .other.
 // When the language lacks the key altogether, English and its rules.
 export function pluralText(language: ActiveLanguage, key: PluralKey, count: number) {
-  const own = `${key}.other` in language.messages ? language : ENGLISH;
+  const own = `${key}.other` in language.messages ? language : english;
   const category = new Intl.PluralRules(own.locale).select(count);
   return own.messages[`${key}.${category}`] ?? own.messages[`${key}.other`] ?? key;
 }
@@ -88,10 +100,10 @@ export function translatePlural(language: ActiveLanguage, key: PluralKey, count:
 
 // The text in the current language.
 export function t(key: MessageKey, values?: Values) {
-  return translate(active, key, values);
+  return translate(activeLanguage(), key, values);
 }
 
 // The plural text for count in the current language; {count} is formatted.
 export function tp(key: PluralKey, count: number, values?: Values) {
-  return translatePlural(active, key, count, values);
+  return translatePlural(activeLanguage(), key, count, values);
 }

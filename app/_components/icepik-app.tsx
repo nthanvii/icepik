@@ -1,29 +1,111 @@
 "use client";
 
-import { useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { onDemoPage, readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { askForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
-import { useLanguageSetup } from "@/lib/i18n/react";
+import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
+import type { PageLanguage } from "@/lib/i18n/server";
+import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
-import { MapApp } from "./map-app";
-import { POLICY_VERSION } from "./policy";
+import { mapCode } from "./map-code";
+import { POLICY_VERSION } from "./policy-version";
 
-// demo: the demo at /demo (see demo-context.tsx).
-export function IcepikApp({ demo = false }: { demo?: boolean }) {
+// Someone who agreed before goes straight to the map: ask for its code and the
+// sightings as soon as this file runs, not once the page is ready.
+if (typeof window !== "undefined" && readAcceptedPolicyVersion() === POLICY_VERSION) {
+  mapCode.load().catch(() => {});
+  askForSightings(onDemoPage());
+}
+
+// demo: the demo at /demo (see demo-context.tsx). language: what the server
+// picked, with the terms' texts.
+export function IcepikApp({ demo = false, language }: { demo?: boolean; language: PageLanguage }) {
   const accepted = useAcceptedPolicyVersion();
-  // The language: chosen on the phone, its texts loaded while the splash
-  // shows (at once for English).
-  const languageReady = useLanguageSetup();
+  const agreed = accepted === POLICY_VERSION;
+  const map = useLater(mapCode);
+  const [mapFailed, setMapFailed] = useState(false);
+  useEffect(() => {
+    if (agreed) mapCode.load().catch(() => setMapFailed(true));
+  }, [agreed]);
+  // The language: the phone's choice, when it isn't what the server picked.
+  const { language: pageLanguage, ready: languageReady } = useLanguageSetup(language);
   // A quick tap still fills a button's icon completely (morph.css).
   useIconTaps();
   // Light or dark: set before the page showed; kept right from here on.
   useThemeSetup();
 
-  // Unknown until the browser's storage can be read.
-  let screen;
-  if (accepted === undefined || !languageReady) screen = <div className="splash" aria-busy="true" />;
-  else if (accepted !== POLICY_VERSION) screen = <ConsentScreen updated={accepted !== null} />;
-  else screen = <MapApp />;
-  return <DemoContext value={demo}>{screen}</DemoContext>;
+  // Unknown until the browser's storage can be read. Until then, as on the
+  // server, the terms are in the page; the inline script keeps them out of
+  // sight where they aren't wanted (lib/start-script.ts).
+  const decided = accepted !== undefined && languageReady;
+  useStartMarks(decided);
+
+  let screen = <div className="splash" aria-busy="true" />;
+  if (!decided) screen = <ConsentScreen />;
+  else if (!agreed) screen = <ConsentScreen updated={accepted !== null} />;
+  else if (map) screen = map.screen;
+  else if (mapFailed) screen = <MapFailed />;
+  return (
+    <PageLanguageContext value={pageLanguage}>
+      <DemoContext value={demo}>{screen}</DemoContext>
+    </PageLanguageContext>
+  );
+}
+
+// Takes the inline script's marks away in the same frame as the right screen
+// comes. Left there, they would hide the terms from someone who clears this
+// device in Settings.
+function useStartMarks(decided: boolean) {
+  useLayoutEffect(() => {
+    if (decided) document.documentElement.removeAttribute("data-start");
+  }, [decided]);
+}
+
+// The map's code couldn't be downloaded: a lost connection, or a newer version
+// of the site that no longer has this page's files. "Try again" asks for the
+// code again. If that fails too although the site answers, the page is loaded
+// again, for the newer version; without a connection that would end on the
+// browser's own error page. It loses nothing: the agreement is stored already.
+function MapFailed() {
+  const { t } = useT();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await mapCode.load();
+    } catch {
+      if (await siteAnswers()) window.location.reload();
+      else setRetrying(false);
+    }
+  };
+  return (
+    <main className="splash map-failed">
+      <div className="list-empty" role="alert">
+        <p className="list-empty-title">{t("error.listLoadFailedTitle")}</p>
+        <p>{t("error.listLoadFailed")}</p>
+        <button
+          type="button"
+          className="link-button"
+          aria-disabled={retrying || undefined}
+          onClick={() => {
+            if (!retrying) void retry();
+          }}
+        >
+          {retrying ? t("map.list.retrying") : t("map.list.retry")}
+        </button>
+      </div>
+    </main>
+  );
+}
+
+// Whether ICEPik's own site can be reached, asked without downloading anything
+// (navigator.onLine only knows whether there is a network at all).
+function siteAnswers() {
+  return fetch("/icons/badge-96.png", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
+  );
 }

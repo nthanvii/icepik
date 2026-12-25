@@ -1,5 +1,8 @@
 "use client";
 
+// Leaflet's styles first: globals.css changes some of them.
+import "leaflet/dist/leaflet.css";
+import "@/app/globals.css";
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { photosAvailable } from "@/app/actions/photos";
@@ -22,7 +25,7 @@ import {
   useSetupDone,
   type PlaceName,
 } from "@/lib/device-storage";
-import { usePressUnderPhoto } from "@/lib/double-press";
+import { pressedSoonAfter, usePressUnderPhoto } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -33,7 +36,9 @@ import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
+import { useLater, type Later } from "@/lib/later";
 import { readLayout, useLayout } from "@/lib/layout";
+import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
   clockTime,
@@ -46,7 +51,7 @@ import {
   type Status,
   type VoteType,
 } from "@/lib/sightings";
-import { createClient, type Client } from "@/lib/supabase/client";
+import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -55,6 +60,15 @@ import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
 import { DEMO_AREA, useDemo } from "./demo-context";
+import {
+  ReportForm,
+  RightsResources,
+  SettingsDialog,
+  SetupScreen,
+  reportCode,
+  rightsCode,
+  settingsCode,
+} from "./dialogs";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import {
   ArrowIcon,
@@ -70,15 +84,12 @@ import {
   ShieldIcon,
   StatusIcon,
 } from "./icons";
+import { loadOutline } from "./map-files";
 import { shortPlaceName } from "./map-pins";
-import { photoAccessFor } from "./photo-picker";
-import { ReportForm } from "./report-form";
-import { RightsResources } from "./rights-resources";
-import { SettingsDialog, type SettingsProps } from "./settings-dialog";
+import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
-import { SetupScreen } from "./setup-screen";
 import { SightingCard } from "./sighting-card";
 import {
   SightingsMap,
@@ -159,11 +170,9 @@ const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCod
   outside: "outsideServiceArea",
 };
 
-// Where ICE works (lib/service-area.ts). The map loads it once it has started
-// (the outline isn't part of the page's first download); this waits for it.
-function loadServiceArea() {
-  return import("@/lib/service-area").then((module) => module.inServiceArea);
-}
+// Where ICE works (lib/service-area.ts). Its outline is a download of its own
+// (map-files.ts); this waits for it.
+const loadServiceArea = () => loadOutline().then((outline) => outline.inServiceArea);
 // Before a pin goes near a spot, the map shows it at least this close, so the
 // check reads the same map data the map is showing.
 const DETAIL_ZOOM = 16;
@@ -214,6 +223,8 @@ const LOCATION_PREVIEW_MS = 6000;
 const ZOOM_SHOWN_MS = 5000;
 // Phones: how long the map stands still before "Submit a report" opens up again.
 const ROAM_REST_MS = 500;
+// How long "Submit a report" waits for the account at most.
+const ACCOUNT_WAITS_MS = 1000;
 
 // The phone layout in globals.css: a tab bar, and sheets that cover the map.
 function isPhone() {
@@ -278,6 +289,9 @@ function inBounds(point: Point, bounds: Bounds) {
   );
 }
 
+// For the terms (map-code.tsx), which reach this screen's files through this one.
+export { loadMapFilesAhead } from "./map-files";
+
 export function MapApp() {
   const { t, tp, tr } = useT();
   const units = useUnits();
@@ -285,14 +299,14 @@ export function MapApp() {
   const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
-  const [supabase] = useState<Client | null>(() =>
-    projectFor(demo).configured ? createClient(demo) : null,
-  );
+  const connected = projectFor(demo).configured;
+  const supabase = useClient(demo);
   // undefined until the saved session (if any) has been read.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   // New pins from Realtime, for the in-app notice (set further down).
   const newSightingRef = useRef<((sighting: Sighting) => void) | null>(null);
   const { sightings, loadState, now, upsert, remove, reload, live, lastSync } = useLiveSightings(
+    demo,
     supabase,
     (sighting) => newSightingRef.current?.(sighting),
   );
@@ -326,9 +340,23 @@ export function MapApp() {
   // closed in this visit, so storage decides.
   const setupDone = useSetupDone();
   const [setupOpen, setSetupOpen] = useState<boolean | null>(null);
-  const setupShowing = setupOpen ?? setupDone === false;
+  const setupDue = setupOpen ?? setupDone === false;
+  // It shows once its code is here (dialogs.tsx). On a first visit that is
+  // there already, unless the terms took no time.
+  const setupHere = useLater(settingsCode) !== null;
+  const setupShowing = setupDue && setupHere;
+  useEffect(() => {
+    if (!setupDue || setupHere) return;
+    let cancelled = false;
+    // Couldn't be downloaded: the map goes on without it, and it opens at the
+    // next visit.
+    settingsCode.load().catch(() => !cancelled && setSetupOpen(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [setupDue, setupHere]);
   // While it's open, its location step asks for location, not the map.
-  const me = useMyPosition(setupShowing);
+  const me = useMyPosition(setupDue);
   const locationAnswer = useLocationAnswer();
   const mapApi = useRef<MapApi>(null);
   // Center on the person's first position once, unless they're already
@@ -386,7 +414,7 @@ export function MapApp() {
   // The setup steps aside (its layer is hidden, its state kept) while a
   // place is chosen on the map and while it shows the person's location.
   const [preview, setPreview] = useState<"moving" | "shown" | null>(null);
-  const setupShown = setupShowing && !modal && !picking && !naming && preview === null;
+  const setupShown = setupShowing && !modal && !reportFormOpen && !picking && !naming && preview === null;
   const dialog = modal ?? (reportShown ? "report" : setupShown ? "setup" : null);
   // The tab's title names the dialog on screen, never a place or a sighting
   // (it shows in tabs and history).
@@ -706,14 +734,72 @@ export function MapApp() {
     window.requestAnimationFrame(() => focusFirst([".map-shell .leaflet-container"]));
   }
 
-  // Open a dialog, remembering the control that opened it.
-  function openModal(kind: "rights" | "settings", opener?: HTMLElement) {
+  // In the first moments a press may have to wait: for a dialog's code, or for
+  // the saved account. The last press counts, and only until the person presses
+  // or types something else, or goes Back (backPressed) or to the search with
+  // Ctrl+K, so that nothing opens over what they went on to do.
+  const waiting = useRef<AbortController | null>(null);
+  function startWaiting() {
+    waiting.current?.abort();
+    const wait = new AbortController();
+    const since = performance.now();
+    const goOn = (event: Event) => {
+      // The second press of a double press belongs to the first. The profile
+      // menu has closed, so it lands on whatever was under it.
+      if (event.type === "click" && pressedSoonAfter(since, event)) {
+        event.preventDefault();
+        return event.stopPropagation();
+      }
+      // Tab and the arrows only move about.
+      if (event instanceof KeyboardEvent && !["Escape", "Enter", " "].includes(event.key)) return;
+      wait.abort();
+    };
+    for (const type of ["click", "input", "keydown"]) {
+      window.addEventListener(type, goOn, { capture: true, signal: wait.signal });
+    }
+    waiting.current = wait;
+    return wait;
+  }
+  // What a wait was for, or why it ends without it; nothing if it was over.
+  function endWaiting(wait: AbortController | null, then: () => void) {
+    if (!wait || wait.signal.aborted) return;
+    wait.abort();
+    then();
+  }
+  const sayNotLoaded = () => showNotice(msg(navigator.onLine ? "error.generic" : "error.offline"));
+
+  // Runs `open` once a dialog's code is here (dialogs.tsx): mostly at once.
+  function whenHere(code: Later<unknown>, open: () => void) {
+    if (code.get()) {
+      waiting.current?.abort();
+      return open();
+    }
+    const wait = startWaiting();
+    code.load().then(
+      () => endWaiting(wait, open),
+      () => endWaiting(wait, sayNotLoaded),
+    );
+  }
+
+  // Open a dialog, remembering the control that opened it. tab: the tab
+  // Settings opens on, focused.
+  function openModal(kind: "rights" | "settings", opener?: HTMLElement, tab?: SettingsTab) {
     setProfileMenu(null);
     if (!dialog) {
       const active = opener ?? document.activeElement;
       dialogOpener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
-    setModal(kind);
+    const code = kind === "rights" ? rightsCode : settingsCode;
+    // The profile menu closes at once: focus waits on its button.
+    if (!code.get()) opener?.focus();
+    whenHere(code, () => {
+      if (tab) {
+        setSettingsTab(tab);
+        // The tab on tablets and desktop; the section's heading on phones.
+        focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
+      }
+      setModal(kind);
+    });
   }
 
   // The profile menu: the Settings button's picture opens it, with the
@@ -735,10 +821,7 @@ export function MapApp() {
   // Settings at a tab, with the tab focused (from the profile menu, or "more
   // places" in the side panel).
   function openSettingsAt(tab: SettingsTab, opener?: HTMLElement) {
-    setSettingsTab(tab);
-    // The tab on tablets and desktop; the section's heading on phones.
-    focusInDialog.current = `#settings-tab-${tab}, #settings-pane-title`;
-    openModal("settings", opener ?? profileMenu ?? undefined);
+    openModal("settings", opener ?? profileMenu ?? undefined, tab);
   }
 
   // Whether the report form has anything entered (report-form.tsx).
@@ -973,6 +1056,7 @@ export function MapApp() {
     if (!input?.getClientRects().length || input.closest("[inert]")) return;
     if (getComputedStyle(input).visibility === "hidden") return;
     event.preventDefault();
+    waiting.current?.abort();
     input.focus();
     input.select();
   });
@@ -990,6 +1074,7 @@ export function MapApp() {
   // over it.
   const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === dialog);
   function backPressed() {
+    waiting.current?.abort();
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
     if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)
@@ -1492,14 +1577,36 @@ export function MapApp() {
     showPoints([place, ...nearPlace(place)]);
   }
 
+  // "Submit a report" pressed before the saved account could be read: it waits
+  // for a second at most.
+  const accountWait = useRef<AbortController | null>(null);
+  function waitForAccount() {
+    const wait = startWaiting();
+    accountWait.current = wait;
+    window.setTimeout(() => endWaiting(wait, sayAccountNotReady), ACCOUNT_WAITS_MS);
+    clientCode.load().catch(() => endWaiting(wait, sayNotLoaded));
+  }
+  const onAccountRead = useEffectEvent(() => endWaiting(accountWait.current, startReport));
+  const accountRead = user !== undefined;
+  useEffect(() => {
+    if (accountRead) onAccountRead();
+  }, [accountRead]);
+
+  function sayAccountNotReady() {
+    setStarterHidden(false);
+    showNotice(msg("error.accountNotReady"));
+  }
+
   function startReport() {
-    if (!supabase) return showNotice(msg("error.notConnected"));
-    if (!user) {
-      setStarterHidden(false);
-      return showNotice(msg("error.accountNotReady"));
-    }
+    if (!connected) return showNotice(msg("error.notConnected"));
+    if (user === undefined) return waitForAccount();
+    if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
     if (checkingSpot) return cancelReport();
+    whenHere(reportCode, beginReport);
+  }
+
+  function beginReport() {
     // Remember the screen as it is now, for Cancel.
     reportSnapshot.current = {
       view: mapApi.current?.view() ?? null,
@@ -1935,9 +2042,9 @@ export function MapApp() {
 
   // Counts only once there's something to count: "0 sightings" while
   // loading would read like an all-clear.
-  const listReady = Boolean(supabase) && loadState === "ready" && Boolean(bounds);
+  const listReady = connected && loadState === "ready" && Boolean(bounds);
   let listMessage: { title: string; text?: string; retry?: boolean } | null = null;
-  if (!supabase) {
+  if (!connected) {
     listMessage = { title: t("error.listNotConnectedTitle"), text: t("error.notConnected") };
   } else if (loadState === "loading" || !bounds) {
     listMessage = { title: t("map.list.loading") };
@@ -2124,6 +2231,7 @@ export function MapApp() {
         <SightingsMap
           ref={mapApi}
           sightings={sightings}
+          settled={!connected || loadState !== "loading"}
           selectedId={selectedId}
           onSelect={selectSighting}
           onSelectGroup={(ids) => {
@@ -2771,7 +2879,7 @@ export function MapApp() {
               <RightsResources />
             ) : settingsProps ? (
               <SettingsDialog {...settingsProps} />
-            ) : (
+            ) : connected ? null : (
               <p>{t("error.notConnected")}</p>
             )}
           </section>

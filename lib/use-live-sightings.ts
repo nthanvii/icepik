@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { firstSightings, readSightings } from "@/lib/first-sightings";
 import type { Client } from "@/lib/supabase/client";
+import { clientCode } from "@/lib/supabase/client-code";
+import { projectFor } from "@/lib/supabase/config";
 import { isActive, type Sighting } from "@/lib/sightings";
 
 export type LoadState = "loading" | "ready" | "error";
 
 type Change = (pins: Map<string, Sighting>) => void;
+
+const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
+
+// The first load. If it fails, the client asks: it tries more than once.
+async function first(demo: boolean) {
+  const sightings = await firstSightings(demo);
+  if (sightings) return sightings;
+  const code = await clientCode.load().catch(() => null);
+  return code && readWith(code.createClient(demo));
+}
 
 // How long the feed must stay down before it counts as not live, so a
 // backgrounded phone or a quick reconnect doesn't make the list flicker.
@@ -19,7 +32,9 @@ const LIVE_GRACE_MS = 3000;
 // live turns false once the feed has been down for a few seconds (the
 // channel dropped, the browser is offline or the last reload failed), and
 // lastSync is when the last reload worked, so the list can say how old it is.
-export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
+// The first load doesn't wait for the Supabase client (supabase is null until
+// its code is here); the reload once Realtime listens closes the gap.
+export function useLiveSightings(demo: boolean, supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
   const [byId, setById] = useState<ReadonlyMap<string, Sighting>>(() => new Map());
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [now, setNow] = useState(() => Date.now());
@@ -75,21 +90,21 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
     } else startDownTimer();
   }, [startDownTimer]);
 
-  const reload = useCallback(async () => {
-    if (!supabase) return;
+  // Puts the answer to a request for the sightings on the map (null: it
+  // failed). Only active pins come back: the database hides expired ones.
+  const load = useCallback(async (answer: Promise<Sighting[] | null>) => {
     const queue: Change[] = [];
     const attempt = ++reloads.current;
     inFlight.current.add(queue);
-    // Only active pins come back: the database hides expired ones.
-    const { data, error } = await supabase.from("sightings").select("*");
+    const data = await answer;
     inFlight.current.delete(queue);
     if (attempt === reloads.current) {
-      health.current.reload = !error;
+      health.current.reload = data !== null;
       // A reload that worked reached the server, whatever onLine says.
-      if (!error) health.current.online = true;
+      if (data) health.current.online = true;
       checkHealth();
     }
-    if (error) {
+    if (!data) {
       setLoadState((state) => (state === "ready" ? state : "error"));
       return;
     }
@@ -100,9 +115,62 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
     const synced = Date.now();
     setNow(synced);
     setLastSync(synced);
-  }, [supabase, checkHealth]);
+  }, [checkHealth]);
+
+  const client = useRef(supabase);
+  const reload = useCallback(
+    () => load(client.current ? readWith(client.current) : readSightings(demo)),
+    [demo, load],
+  );
+
+  const { configured } = projectFor(demo);
+  useEffect(() => {
+    if (!configured) return;
+    watching.current = true;
+    health.current.online = navigator.onLine;
+    const start = () => void load(first(demo));
+    start();
+    // Without the client's code nothing is live, until it comes (useClient
+    // goes on asking).
+    const onClientCode = (here: boolean) => {
+      health.current.channel = here;
+      checkHealth();
+    };
+    clientCode.load().catch(() => onClientCode(false));
+    const stopListening = clientCode.subscribe(() => onClientCode(true));
+    // Already offline when the map opens: counts down like any other drop.
+    if (!health.current.online) startDownTimer();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const onOffline = () => {
+      health.current.online = false;
+      checkHealth();
+    };
+    // Back online isn't live yet: that waits for the reload or the channel.
+    const onOnline = () => {
+      health.current.online = true;
+      void reload();
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+
+    return () => {
+      watching.current = false;
+      stopListening();
+      window.clearTimeout(downTimer.current);
+      downTimer.current = undefined;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(timer);
+    };
+  }, [configured, demo, load, reload, checkHealth, startDownTimer]);
 
   useEffect(() => {
+    client.current = supabase;
     if (!supabase) return;
     // Removing the channel in cleanup (and StrictMode's second run in
     // development) reports CLOSED, which isn't a lost connection.
@@ -111,10 +179,7 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
     // count: the list then works as it always has, reloading on focus and
     // when back online, and nothing says "lost".
     let connected = false;
-    watching.current = true;
     health.current.channel = true;
-    health.current.online = navigator.onLine;
-    const load = () => void reload();
 
     const channel = supabase
       .channel("map")
@@ -139,7 +204,7 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
           health.current.online = true;
           checkHealth();
           // Missed events aren't replayed, so reload after every (re)connect.
-          load();
+          void reload();
         } else {
           // CHANNEL_ERROR, TIMED_OUT or CLOSED. Nothing is logged.
           if (!connected) return;
@@ -148,38 +213,11 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
         }
       });
 
-    load();
-    // Already offline when the map opens: counts down like any other drop.
-    if (!health.current.online) startDownTimer();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") load();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    const onOffline = () => {
-      health.current.online = false;
-      checkHealth();
-    };
-    // Back online isn't live yet: that waits for the reload or the channel.
-    const onOnline = () => {
-      health.current.online = true;
-      load();
-    };
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("online", onOnline);
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
-
     return () => {
       active = false;
-      watching.current = false;
-      window.clearTimeout(downTimer.current);
-      downTimer.current = undefined;
       void supabase.removeChannel(channel);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("online", onOnline);
-      window.clearInterval(timer);
     };
-  }, [supabase, reload, upsert, remove, checkHealth, startDownTimer]);
+  }, [supabase, reload, upsert, remove, checkHealth]);
 
   const sightings = useMemo(
     () =>

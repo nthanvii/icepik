@@ -531,6 +531,12 @@ if (wants("headers")) {
     "/ can't be framed, and a site that opens it keeps no handle on it",
     home.headers.get("x-frame-options") === "DENY" && home.headers.get("cross-origin-opener-policy") === "same-origin-allow-popups",
   );
+  // A page a browser fetches ahead of time is the page it then shows.
+  const ahead = await fetch(`${url}/`, { headers: { Purpose: "prefetch" } });
+  const guards = ["x-frame-options", "x-content-type-options", "referrer-policy", "permissions-policy", "cross-origin-opener-policy"];
+  const lost = guards.filter((name) => !home.headers.has(name) || ahead.headers.get(name) !== home.headers.get(name));
+  if (!/script-src [^;]*'nonce-/.test(ahead.headers.get("content-security-policy") ?? "")) lost.push("content-security-policy");
+  check("/ has the same protection when a browser fetches it ahead of time", lost.length === 0, `not the same: ${lost.join(", ")}`);
   // Empty requests, so that nothing could go on to Nominatim even if let in.
   for (const path of ["/api/search", "/api/reverse", "/api/push/renew"]) {
     const from = (site) =>
@@ -597,10 +603,11 @@ if (wants("enable") || wants("push") || wants("tap")) {
     check("...and with the warning's box unticked", !unticked.ok && /Tick the box/.test(unticked.message), unticked.message);
     const calls = await page.evaluate(() => window.__alertLog.map((e) => e.name));
     check("...and then calls neither subscribe() nor the server", !calls.includes("subscribe") && !calls.includes("action") && !(await pushCalls()).includes("push_create"), calls.join(","));
-    await page.evaluate(() => (window.__alertLog.length = 0));
     await clearMockRequests();
   }
 
+  // Without what the page asked for as it opened (whether photos work).
+  await page.evaluate(() => (window.__alertLog.length = 0));
   const result = await enableWith(page, { placeIds: ["home", "test-place-clinic"] });
   check("Turning alerts on works", result.ok, result.message);
   const log = await page.evaluate(() => window.__alertLog);

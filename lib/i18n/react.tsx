@@ -1,18 +1,29 @@
 // The translation helper for components: useT(), tr(), and
 // useLanguageSetup(), which the app shell (icepik-app.tsx) calls once.
 //
-// The language is resolved only on the phone, in a store read with
-// useSyncExternalStore, as useAcceptedPolicyVersion() is: never while
-// rendering on the server, where there is no navigator or localStorage.
+// The page comes in the language the server picked from Accept-Language, with
+// the texts of the terms (server.ts). The phone has the last word: its choice
+// and its settings are read only here, never on the server. All the texts of
+// its language come with the map screen's code (loadLanguage).
 
-import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useStoredLanguage } from "@/lib/device-storage";
+import {
+  createContext,
+  Fragment,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import { readStoredLanguage, useStoredLanguage } from "@/lib/device-storage";
+import { later } from "@/lib/later";
 import {
   activate,
   activeLanguage,
-  EN,
-  englishLanguage,
   fill,
+  rawText,
+  startLanguage,
   subscribeLanguage,
   translate,
   translatePlural,
@@ -28,7 +39,7 @@ import { pickLang } from "./pick";
 // and the override). In every other build this is false when the app is
 // built, so that file is left out.
 const DEV = process.env.NEXT_PUBLIC_I18N_DEV === "1";
-type DevTools = typeof import("./dev");
+const dev = DEV ? later(() => import("./dev")) : null;
 
 // --- Rich text ---------------------------------------------------------------
 
@@ -53,10 +64,6 @@ export function richText(text: string, values: Values = {}, tags: Tags = {}): Re
   return out;
 }
 
-function rawText(language: ActiveLanguage, key: MessageKey) {
-  return language.messages[key] ?? EN[key] ?? key;
-}
-
 // Rich text in the current language, as React nodes.
 export function tr(key: MessageKey, values?: Values, tags?: Tags) {
   return richText(rawText(activeLanguage(), key), values, tags);
@@ -64,8 +71,13 @@ export function tr(key: MessageKey, values?: Values, tags?: Tags) {
 
 // --- useT ----------------------------------------------------------------------
 
+// The language the page came in: what the server renders, and what the
+// browser starts from. The app shell provides it.
+export const PageLanguageContext = createContext<ActiveLanguage | null>(null);
+
 export function useActiveLanguage() {
-  return useSyncExternalStore(subscribeLanguage, activeLanguage, englishLanguage);
+  const page = use(PageLanguageContext);
+  return useSyncExternalStore(subscribeLanguage, activeLanguage, () => page ?? activeLanguage());
 }
 
 // t, tp and tr in the current language; components re-render when it changes.
@@ -94,70 +106,72 @@ function subscribeNavigator(listener: () => void) {
 // A string, so the snapshot compares by value.
 const navigatorLanguages = () => (navigator.languages ?? [navigator.language]).join(",");
 
-const loaded = new Map<LangCode, Messages>([[DEFAULT_LANG, EN]]);
-
-async function loadMessages(lang: LangCode): Promise<Messages | null> {
-  const cached = loaded.get(lang);
-  if (cached) return cached;
-  const load = languageInfo(lang).load;
-  if (!load) return null;
-  try {
-    const messages = await load();
-    loaded.set(lang, messages);
-    return messages;
-  } catch {
-    // Offline, or the file couldn't load: English, which is bundled.
-    return null;
-  }
+// The language this phone should show: the stored choice when it is enabled,
+// else the first enabled match in navigator.languages, else English. In
+// development builds the override comes first (dev.ts, once it is here).
+function wantedLanguage(stored: string | null, preferred: string) {
+  const tools = dev?.get();
+  const raw = tools?.readDevOverrideRaw() ?? null;
+  const override = tools?.parseDevOverride(raw);
+  const lang =
+    override?.lang ?? pickLang(stored, preferred ? preferred.split(",") : [], enabledLanguages(), DEFAULT_LANG);
+  return { lang, texts: override?.texts, key: `${lang}|${raw ?? ""}` };
 }
 
-// What is applied: the language, and in development builds the override.
-let appliedKey: string | null = DEV ? null : DEFAULT_LANG;
+// The wanted language that is current with all its texts; null while the
+// page's own are all there is.
+let complete: string | null = null;
 
-// The language this phone should show: the stored choice when it is enabled,
-// else the first enabled match in navigator.languages, else English.
-// Returns true once its texts are in place; the shell shows the splash until
-// then. For English, at once.
-export function useLanguageSetup(): boolean {
+// Makes this phone's language current, with all its texts: its own file, and
+// English, which it falls back to. Fails if English can't be downloaded; if
+// only the language's own file can't, the app goes on in English.
+export async function loadLanguage(): Promise<void> {
+  if (dev) await dev.load();
+  const wanted = wantedLanguage(readStoredLanguage(), navigatorLanguages());
+  if (wanted.key === complete) return;
+  const [{ EN }, own] = await Promise.all([
+    import("./english"),
+    languageInfo(wanted.lang)
+      .load?.()
+      .catch(() => null),
+  ]);
+  // Another choice was made while the files were on their way.
+  if (wantedLanguage(readStoredLanguage(), navigatorLanguages()).key !== wanted.key) return loadLanguage();
+  if (wanted.key === complete) return;
+  // Without its own file the next call asks for it again.
+  complete = own === null ? null : wanted.key;
+  const lang = own ? wanted.lang : DEFAULT_LANG;
+  activate(lang, { ...(own ?? EN), ...wanted.texts });
+  syncHtmlLang(lang);
+}
+
+// For the app shell, once. language: for PageLanguageContext. ready: the texts
+// on screen are in this phone's language; at once if the server picked the
+// same. A later change keeps the old language on screen until the new one has
+// loaded, so nothing open is lost.
+export function useLanguageSetup(page: { lang: LangCode; messages: Messages }) {
+  const [language] = useState(() => startLanguage(page.lang, page.messages));
   const stored = useStoredLanguage();
   const preferred = useSyncExternalStore(subscribeNavigator, navigatorLanguages, () => undefined);
-  // Re-render when a language is applied.
-  useActiveLanguage();
-  const [dev, setDev] = useState<DevTools | null>(null);
-  useEffect(() => {
-    if (DEV) void import("./dev").then(setDev);
-  }, []);
-
-  // In development builds, read once dev.ts is in place.
-  const overrideRaw = DEV && dev ? dev.readDevOverrideRaw() : null;
-  let wanted: LangCode | undefined;
-  if (stored !== undefined && preferred !== undefined && (!DEV || dev)) {
-    const override = DEV && dev ? dev.parseDevOverride(overrideRaw) : null;
-    wanted = override?.lang ?? pickLang(stored, preferred ? preferred.split(",") : [], enabledLanguages(), DEFAULT_LANG);
-  }
-  const wantedKey = wanted === undefined ? undefined : DEV ? `${wanted}|${overrideRaw ?? ""}` : wanted;
+  const shown = useSyncExternalStore(
+    subscribeLanguage,
+    () => activeLanguage().lang,
+    () => page.lang,
+  );
+  const wanted = stored === undefined || preferred === undefined ? undefined : wantedLanguage(stored, preferred).lang;
+  const [ready, setReady] = useState(false);
+  if (!ready && !DEV && wanted === shown) setReady(true);
 
   useEffect(() => {
-    if (wanted === undefined || wantedKey === undefined) return;
-    if (wantedKey === appliedKey) {
-      syncHtmlLang(activeLanguage().lang);
-      return;
-    }
-    let cancelled = false;
-    void loadMessages(wanted).then((messages) => {
-      if (cancelled) return;
-      const override = DEV && dev ? dev.parseDevOverride(overrideRaw) : null;
-      const lang = messages ? wanted : DEFAULT_LANG;
-      appliedKey = wantedKey;
-      activate(lang, { ...(messages ?? EN), ...(override?.texts ?? {}) });
-      syncHtmlLang(lang);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [wanted, wantedKey, overrideRaw, dev]);
+    if (wanted === undefined) return;
+    if (!DEV && wanted === activeLanguage().lang) return syncHtmlLang(wanted);
+    void loadLanguage()
+      // Offline: the page's language stays.
+      .catch(() => {})
+      .then(() => setReady(true));
+  }, [wanted]);
 
-  return wantedKey !== undefined && wantedKey === appliedKey;
+  return { language, ready };
 }
 
 // The server set <html lang> from Accept-Language; correct it when the

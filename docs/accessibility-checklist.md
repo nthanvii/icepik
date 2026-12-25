@@ -206,7 +206,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
 - **The details box grows** with the text, up to about eight lines.
 - **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.
 
-**Phones and the page** (`layout.tsx`, `globals.css`, `map-app.tsx`):
+**Phones and the page** (`layout.tsx`, `base.css`, `globals.css`, `map-app.tsx`):
 - **Text size holds on rotation.** iOS no longer enlarges text when a phone turns sideways.
 - **No numbers become links.** Phone numbers, addresses and dates in sightings no longer turn into links.
 - **Scrolling stays put.** Scrolling a list, card or dialog to its end no longer scrolls or pull-to-refreshes the page behind it.
@@ -465,7 +465,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | The terms box on the consent screen is a named region (`role="region"`), so its label is read. | `consent-screen.tsx` | 2.1 |
 | `scroll-padding` keeps a focused control clear of the phone's title bar and the terms' Back bar. | `globals.css` | 2.2, 3.8 |
 | Contrast on solid report rows (phones and tablets): verified text `#ff8085` (was 4.49:1, now 5.14:1), the verified icon `#ff5f65` (was 2.94:1, now 3.82:1), and the selected row's grey line and red (were 3.87:1 and 3.41:1, now 4.75:1 and 4.66:1). | `globals.css` | 2.3 |
-| Light map: the credits' links `#00567a` (Leaflet's `#0078a8` was 3.1:1 where the map under the box is dark; now at least 5.0:1). | `globals.css` | 2.3 |
+| Light map: the credits' links `#00567a` (Leaflet's `#0078a8` was 3.1:1 where the map under the box is dark; now at least 5.0:1). | `base.css`, `globals.css` | 2.3 |
 | The search box's focus ring is 2 px outside its edge, like the other fields (it was two 1 px lines, under 2 px at desktop sizes). | `globals.css` | 2.2 |
 | `scripts/a11y-audit.mjs` (new). | `scripts/` | 1.5, 2.3, 3.2, 3.4 |
 | **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `map-app.tsx`, `globals.css` | 2.1, 2.2 |
@@ -475,7 +475,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | **Approved F.** Under 260 px tall (1280×800 at 400%) the + and − buttons, which sat under "Submit a report", are hidden. | `globals.css` | 3.2 |
 | **Approved G.** A search that finds nothing says "No places found." | `map-app.tsx` | 2.1 |
 | **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `map-app.tsx`, `globals.css` | 2.2 |
-| **Approved I.** The root font size is in rem, so the browser's font size setting works; at the default 16 px nothing changes (problem 11). | `globals.css` | 3.1 |
+| **Approved I.** The root font size is in rem, so the browser's font size setting works; at the default 16 px nothing changes (problem 11). | `base.css` | 3.1 |
 
 ## 1. Next.js and Vercel setup
 
@@ -546,7 +546,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 2.5 Respect `prefers-reduced-motion`.
 - **Status:** Pass.
 - **Evidence:** With `prefers-reduced-motion: reduce` the app's transitions are off and the lamp is still, with no pause button. Otherwise the lamp moves for more than 5 seconds, so WCAG 2.2.2 applies (decorative motion is not exempt): the pause button (on the consent screen and on Log in and Save account) stops it, and the "Moving background" switch in Settings turns it off on the device. The pause button is reachable by keyboard in both places, including while the Settings dialog is open.
-- **Where:** `globals.css` ("Motion", "Lava lamp"), `lava-lamp.tsx`, `settings-dialog.tsx`.
+- **Where:** `base.css` ("Lava lamp"), `globals.css` ("Motion"), `lava-lamp.tsx`, `settings-dialog.tsx`.
 
 ## 3. Mobile web
 
@@ -558,7 +558,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
   - No sideways scroll and no loss at either.
   - Browser zoom is enough for 1.4.4 (W3C technique G142), so this passed. But the root font size was set in pixels at every width (`clamp(12px, …, 22px)` on desktop, `16px` below 1280), so a browser's default-font-size setting was ignored; EN 301 549 11.7 asks software to follow it. Fixed with the owner's approval (I): the same sizes in rem. With the browser set to 20 px, the root goes from 12.66 to 15 px at 1280×800 and from 16 to 20 px at 390×844; at the default nothing changes.
   - Text spacing (1.4.12, checked by `scripts/a11y-audit.mjs`): the report rows' summary and status lines and the desktop card heading were cut off with the WCAG spacing. Fixed with the owner's approval: the rows' lines wrap (E); the card heading keeps its one line (two on phones and tablets) and, when cut short, has a button that shows all of it (D), so nothing is lost. The audit counts a heading with that button as not cut off.
-- **Where:** `globals.css` (`html` font size).
+- **Where:** `base.css` (`html` font size).
 
 ### 3.2 No horizontal scrolling at 320 CSS px (400% zoom).
 - **Status:** Fixed.

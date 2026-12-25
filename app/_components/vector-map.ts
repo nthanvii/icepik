@@ -1,43 +1,22 @@
-// Leaflet with the leaflet-providers plugin, so one dynamic import downloads
-// both at once. leaflet-providers extends the global L that Leaflet sets, so
-// Leaflet has to be imported first.
-import * as L from "leaflet";
-import "leaflet-providers";
-import type { StyleSpecification } from "maplibre-gl";
+// MapLibre GL, its stylesheet, the bridge that draws a MapLibre map as a
+// Leaflet layer, and the colours of the map's names. A download of its own,
+// asked for only when the browser has WebGL2 (lib/webgl.ts), so
+// the raster map never loads it.
+import { MaplibreGL } from "@maplibre/maplibre-gl-leaflet";
+import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 
-export { L };
+// MapLibre works out its worker's address from import.meta.url, which the
+// bundle turns into a file:// path, so its workers fail to load. Point it
+// at the worker file the build copies to this site's static files instead.
+// A worker from this site is allowed by the CSP (worker-src 'self').
+export const WORKER_URL = new URL(
+  "../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs",
+  import.meta.url,
+).href;
+setWorkerUrl(WORKER_URL);
 
-// Whether MapLibre can draw the map here: it needs WebGL2, which some
-// browsers turn off (privacy settings, old or blocked graphics drivers). The
-// test context is released at once.
-export function hasWebGL2() {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return gl !== null;
-  } catch {
-    return false;
-  }
-}
-
-// MapLibre GL, its stylesheet and the bridge that draws a MapLibre map as a
-// Leaflet layer, for the vector map. A separate download, fetched only when
-// the browser has WebGL2, so the raster fallback never loads it.
-export async function loadVectorMap() {
-  const [maplibre, bridge] = await Promise.all([
-    import("maplibre-gl"),
-    import("@maplibre/maplibre-gl-leaflet"),
-    import("maplibre-gl/dist/maplibre-gl.css"),
-  ]);
-  // MapLibre works out its worker's address from import.meta.url, which the
-  // bundle turns into a file:// path, so its workers fail to load. Point it
-  // at the worker file the build copies to this site's static files instead.
-  // A worker from this site is allowed by the CSP (worker-src 'self').
-  maplibre.setWorkerUrl(
-    new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
-  );
-  return { MaplibreGL: bridge.MaplibreGL };
-}
+export { MaplibreGL };
 
 // A MapLibre style transform (transformStyle) that makes every name on the
 // map readable against anything it can be drawn on: the land, streets and

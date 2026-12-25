@@ -14,8 +14,9 @@
 // gzipped). Data © OpenStreetMap contributors, ODbL. How to rebuild it:
 // README, section 6.
 //
-// The browser loads this module with import() once the map has started, so
-// the outline isn't part of the page's first download; the map uses it to stay
+// The browser loads this module with import(), while the terms are read or
+// once the map has started (app/_components/map-files.ts), so the outline
+// isn't part of the page's first download; the map uses it to stay
 // on these places (sightings-map.tsx), and pins to check their spot. The
 // search API and the server action that posts a sighting import it directly.
 

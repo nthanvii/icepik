@@ -8,6 +8,7 @@ import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import type { PhotoAccess } from "@/lib/photo-access";
 import type { PreparedPhoto } from "@/lib/photos";
 import { runAction } from "@/lib/run-action";
 import {
@@ -37,7 +38,7 @@ import {
   StatusIcon,
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
-import { PhotoPicker, type PhotoAccess } from "./photo-picker";
+import { PhotoPicker } from "./photo-picker";
 import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
 

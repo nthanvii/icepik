@@ -1,10 +1,11 @@
-// The language for what the server renders: <html lang> and the page's
-// metadata. Chosen from the Accept-Language header among the enabled
+// The language for what the server renders: <html lang>, the page's metadata
+// and the terms. Chosen from the Accept-Language header among the enabled
 // languages; nothing is stored, and the phone corrects <html lang> when its
 // own choice differs (lib/i18n/react.tsx).
 
 import { headers } from "next/headers";
-import { EN, languageFor, type ActiveLanguage } from "./core";
+import { languageFor, rawText, type ActiveLanguage, type MessageKey, type Messages } from "./core";
+import { EN } from "./english";
 import { DEFAULT_LANG, enabledLanguages, languageInfo, type LangCode } from "./languages";
 import { parseAcceptLanguage, pickLang } from "./pick";
 
@@ -23,4 +24,28 @@ export async function serverLanguage(): Promise<ActiveLanguage> {
   } catch {
     return languageFor(DEFAULT_LANG, EN);
   }
+}
+
+// The texts the page needs before the map screen's code is here: the terms,
+// and the screen for when that code can't be downloaded (icepik-app.tsx).
+const TERMS_TEXTS = /^(policy|consent|lava)\./;
+const MORE_TEXTS: string[] = [
+  "demo.about",
+  "error.consentScrollFirst",
+  "error.siteDataBlocked",
+  "error.listLoadFailedTitle",
+  "error.listLoadFailed",
+  "map.list.retry",
+  "map.list.retrying",
+] satisfies MessageKey[];
+
+export type PageLanguage = { lang: LangCode; messages: Messages };
+
+export async function pageLanguage(): Promise<PageLanguage> {
+  const language = await serverLanguage();
+  const keys = Object.keys(EN).filter((key) => TERMS_TEXTS.test(key) || MORE_TEXTS.includes(key));
+  return {
+    lang: language.lang,
+    messages: Object.fromEntries(keys.map((key) => [key, rawText(language, key)])),
+  };
 }

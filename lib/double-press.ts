@@ -3,7 +3,8 @@ import { useCallback, useRef } from "react";
 // A photo opens and closes at once, with its buttons over the form's. So the
 // second press of a double press can land on a button the person never meant:
 // "Done" of a photo that has just opened, or the form's Cancel under a photo
-// that has just closed. Such a press is ignored.
+// that has just closed. Such a press is ignored. (Not told apart by the click
+// count: on iPhones every tap counts as the first.)
 const DOUBLE_PRESS_MS = 500;
 
 // Whether a press came that soon after `since` (from performance.now()).

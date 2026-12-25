@@ -56,12 +56,17 @@ export async function showLanguage(context, code = lang, texts = {}) {
   );
 }
 
-// The screen is final once the splash is gone (the shell keeps it until
-// useLanguageSetup() has applied the language). Then <html lang> must be the
-// language asked for: a language that couldn't load falls back to English,
-// which must never pass as “no problems”.
+// The screen is final once the app shell has decided what to show: it takes
+// the inline script's marks off <html> (data-start, lib/start-script.ts), and
+// the splash is gone. Until then the terms are the server's, which don't
+// react yet. Then <html lang> must be the language asked for: a language that
+// couldn't load falls back to English, which must never pass as “no problems”.
 export async function waitForLanguage(page, code = lang) {
-  await page.waitForFunction(() => document.body && !document.querySelector(".splash"), null, { timeout: 30000 });
+  await page.waitForFunction(
+    () => document.body && !document.documentElement.hasAttribute("data-start") && !document.querySelector(".splash"),
+    null,
+    { timeout: 30000 },
+  );
   if (!code) return;
   const shown = await page.evaluate(() => document.documentElement.lang);
   if (shown !== code) {
@@ -552,6 +557,8 @@ const RECOVERY_STEPS = {
     if (!(await reportWithPhotos(page, layout))) return false;
     const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
     const box = await photo.boundingBox();
+    // Just after it opened, a tap is taken for the rest of a double tap.
+    await page.waitForTimeout(550);
     await photo.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
     await page.waitForSelector('dialog.photo-viewer[open] .photo-cover[aria-pressed="true"]');
   },
