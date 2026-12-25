@@ -287,7 +287,7 @@ New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `
 
 ### Where the code is now (stage 2)
 
-`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,379 now. `sightings-map.tsx` had 920 and has 610. What left them:
+`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,381 now. `sightings-map.tsx` had 920 and has 614. What left them:
 
 | Was in `app/_components/map-app.tsx` | Is now |
 |---|---|
@@ -312,7 +312,7 @@ New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `
 | `clockTime` in `lib/sightings.ts` | `formatTime` in `lib/i18n/format.ts`, which it only called |
 | The titles in the metadata of `app/page.tsx` and `app/demo/page.tsx` | `<title>` in the same files |
 
-New: `instrumentation-client.ts` and `app/api/map-files/route.ts` (the map's files are asked for sooner, 1.37 and 1.38), `lib/i18n/formatters.ts` (keeps the browser's number and plural rules), `lib/motion.ts` (`still`: less motion is asked for), `scripts/lib/opened.mjs`, `live-feed.mjs` and `sender.mjs` (for the checks).
+New: `instrumentation-client.ts` and `app/api/map-files/route.ts` (the map's files are asked for sooner, 1.37 and 1.38), `lib/pin-check.ts` (loads the check of a spot, `lib/pinnable.ts`, with the report form instead of before the pins, 1.45), `lib/leaflet-parts.js` (the parts of Leaflet that ICEPik uses; `next.config.ts` puts it in Leaflet's place, 1.46), `lib/i18n/formatters.ts` (keeps the browser's number and plural rules), `lib/motion.ts` (`still`: less motion is asked for), `scripts/lib/opened.mjs`, `live-feed.mjs` and `sender.mjs` (for the checks).
 
 ## Areas read
 

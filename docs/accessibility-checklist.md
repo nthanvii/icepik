@@ -206,7 +206,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
 - **The details box grows** with the text, up to about eight lines.
 - **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.
 
-**Phones and the page** (`layout.tsx`, `base.css`, `globals.css`, `map-app.tsx`):
+**Phones and the page** (`layout.tsx`, `base.css`, `globals.css`, `map-app.tsx`, `search-box.tsx`, `place-choice.tsx`):
 - **Text size holds on rotation.** iOS no longer enlarges text when a phone turns sideways.
 - **No numbers become links.** Phone numbers, addresses and dates in sightings no longer turn into links.
 - **Scrolling stays put.** Scrolling a list, card or dialog to its end no longer scrolls or pull-to-refreshes the page behind it.
@@ -452,9 +452,9 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | Escape also closes the report form and the alert card (F11). The order is unchanged: dialog, report form, place being named, choosing a spot, card. | `map-app.tsx` | 2.2 |
 | A "Skip to main content" link is the first Tab stop. It shows only while it has focus, is fixed (moves nothing), and focuses `<main>` without changing the URL. No ring is drawn round the map. | `map-app.tsx`, `globals.css` | 2.2 |
 | A hidden `<h1>` ("ICEPik map") on the map screens. | `map-app.tsx` | 1.2, 2.1 |
-| Choosing a spot with the keyboard: Submit a report, Set on map and Add a place move focus to the map; the arrow keys move it and Enter or Space puts the pin at its center. The banner's words describe the map while it waits (`aria-describedby`), with a hidden line on how to do it by keyboard. "Move pin" focuses the map, and coming back focuses "Move pin". | `map-app.tsx` | 2.2, 4.5 |
-| Enter or Space on a focused pin or cluster opens it (Leaflet marks them `role="button"` but only listens for clicks). This was P2. | `map-app.tsx` | 2.2 |
-| On upright phones, while the Reports sheet covers the map, the map, its pins, its credits, Submit and the map buttons leave the Tab order (P17). Submit also leaves it while the account set-up message covers it. | `map-app.tsx` | 2.2, 4.8 |
+| Choosing a spot with the keyboard: Submit a report, Set on map and Add a place move focus to the map; the arrow keys move it and Enter or Space puts the pin at its center. The banner's words describe the map while it waits (`aria-describedby`), with a hidden line on how to do it by keyboard. "Move pin" focuses the map, and coming back focuses "Move pin". | `map-app.tsx`, `reporting.tsx`, `place-choice.tsx`, `sightings-map.tsx` | 2.2, 4.5 |
+| Enter or Space on a focused pin or cluster opens it (Leaflet marks them `role="button"` but only listens for clicks). This was P2. | `pin-layer.ts` | 2.2 |
+| On upright phones, while the Reports sheet covers the map, the map, its pins, its credits, Submit and the map buttons leave the Tab order (P17). Submit also leaves it while the account set-up message covers it. | `map-app.tsx`, `map-buttons.tsx` | 2.2, 4.8 |
 | The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `search-box.tsx` | 2.2 |
 | Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `search-box.tsx` | 2.1 |
 | Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `notice-box.tsx` | 2.1 |
@@ -468,13 +468,13 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | Light map: the credits' links `#00567a` (Leaflet's `#0078a8` was 3.1:1 where the map under the box is dark; now at least 5.0:1). | `base.css`, `globals.css` | 2.3 |
 | The search box's focus ring is 2 px outside its edge, like the other fields (it was two 1 px lines, under 2 px at desktop sizes). | `globals.css` | 2.2 |
 | `scripts/a11y-audit.mjs` (new). | `scripts/` | 1.5, 2.3, 3.2, 3.4 |
-| **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `map-app.tsx`, `globals.css` | 2.1, 2.2 |
-| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. (15 December 2026: the pause button became a close button; see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026).) | `map-app.tsx`, `globals.css` | 2.2 |
+| **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `notice-box.tsx`, `globals.css` | 2.1, 2.2 |
+| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. (15 December 2026: the pause button became a close button; see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026).) | `notice-box.tsx`, `lib/use-notices.ts`, `globals.css` | 2.2 |
 | **Approved D, as changed by the owner.** The alert card's heading keeps its one line on desktop (two on phones and tablets). When it is cut short, a chevron button ("Full address", `aria-expanded`) or a click on the heading shows all of it (problem 14). | `sighting-card.tsx`, `globals.css` | 2.4, 3.1, 4.4 |
 | **Approved E.** A report row's summary and status line wrap instead of being cut short. | `globals.css` | 3.1, 4.4 |
 | **Approved F.** Under 260 px tall (1280×800 at 400%) the + and − buttons, which sat under "Submit a report", are hidden. | `globals.css` | 3.2 |
 | **Approved G.** A search that finds nothing says "No places found." | `search-box.tsx` | 2.1 |
-| **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `map-app.tsx`, `globals.css` | 2.2 |
+| **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `reporting.tsx`, `globals.css` | 2.2 |
 | **Approved I.** The root font size is in rem, so the browser's font size setting works; at the default 16 px nothing changes (problem 11). | `base.css` | 3.1 |
 
 ## 1. Next.js and Vercel setup
@@ -696,9 +696,9 @@ The codes come from the previous handoffs (branches `claude/handoff-icepik-map-1
 | F10 | Dialogs don't take or keep focus | Fixed (2.2) |
 | F11 | Escape doesn't close the report dialog or the cards | Fixed (2.2) |
 | F13 | Screen readers hear none of the search changes | Fixed (2.1) |
-| P2 | Enter/Space on a focused pin does nothing | Rechecked: still true; Fixed in `map-app.tsx` (2.2) |
+| P2 | Enter/Space on a focused pin does nothing | Rechecked: still true; Fixed in `pin-layer.ts` (2.2) |
 | P17 | Phone Tab reaches buttons behind the panel | Rechecked: still true; Fixed (2.2) |
-| P3 | Pin focus lost on the 15 s refresh | Not rechecked; needs `sightings-map.tsx` (Ask first, decision 6) |
+| P3 | Pin focus lost on the 15 s refresh | Fixed on 25 December 2026 in `pin-layer.ts` (3.2 in `AUDIT.md`); `scripts/setup-flows.mjs --only pins` checks it |
 | P4 | Report rows never toggle off | Not rechecked |
 | P5 | Credit links blocked at 280 px | Not rechecked (280 px is below the 320 px the checklist asks for) |
 | P9 | Panel padding blocks the map | Not rechecked |
