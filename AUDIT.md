@@ -137,6 +137,7 @@ So, for every problem, in every stage:
 | 2.53 | In the first second or two on a slow connection: Enter is held down for half a second on an entry of the profile menu, or a notice is closed right after "Submit a report" | The dialog or the report doesn't open. The next press works | leave | leave |
 | 2.55 | A press on the profile button in the first second or two, on a slow connection after a new version or with an empty cache | A saved account is called "Anonymous account" until it has been read | fix in stage 3, with the texts | yes, in stage 3: first without new words, by showing nothing until the account is known |
 | 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | leave |
+| 2.58 | In the first second or two on a slow connection, while a dialog is on its way: a double tap in the profile menu, a finger that moves the map, or a very busy phone | The map zooms in one level and doesn't fly to the person's city, the dialog opens while the finger is still moving, or a press on something else is lost | fix in stage 2, with 2.57: the same lines | my own advice, as the owner asked |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -213,6 +214,14 @@ Third round, on the fixes of the second:
 | The stand-in accepts tokens that Supabase would refuse | fixed, 5.29; two differences that no check depends on are left and written there |
 | Three checks could pass or fail by speed on a very busy machine | two now wait for code that is held back; the third (a report within a second) has room to spare |
 | Back while a dialog is on its way leaves ICEPik | left, see 2.50 |
+
+Fourth round, on the fixes of the third and once more on the whole stage. The reviewer also broke a copy on purpose in eleven ways, and each time the check meant for it failed:
+
+| Found | What was done |
+|---|---|
+| While a dialog is on its way: a double tap zooms the map, a finger on the map doesn't end the wait, and a very busy phone can lose a press | really rare: for stage 2 with 2.57, see 2.58 |
+| Enter pressed twice loses the press | left, added to 2.53 |
+| One sentence in 2.54 wasn't quite true | corrected |
 
 ## Areas read
 
@@ -312,6 +321,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave |  |
 | 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
+| 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -1125,7 +1135,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the second review of stage 1, 24 December 2026. A side effect of 2.50.
 - How often: really rare. Both need a slow connection with an empty cache and the first second or two after the pins.
 - Where: `app/_components/map-app.tsx` (`startWaiting`, `openModal`).
-- Problem: (1) Enter held down for half a second on an entry of the profile menu opens and closes the menu, and the dialog doesn't open. (2) "Submit a report", then the X of a notice before the account could be read: the report doesn't start. The next press works in both.
+- Problem: (1) Enter held down for half a second on an entry of the profile menu opens and closes the menu, and the dialog doesn't open. (2) "Submit a report", then the X of a notice before the account could be read: the report doesn't start. The next press works in both. Pressing Enter or the space bar twice quickly on an entry of the profile menu does the same as (1).
 - Fix, if wanted: ignore repeated keys while waiting, and clicks inside a notice.
 
 ### 2.54 After a short loss of connection at the start, live updates come back late while the list looks live
@@ -1133,7 +1143,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - How often: rare. The connection has to go in the seconds between the map's code and the Supabase client's, and the client's must not be in the browser's cache.
 - Where: `lib/supabase/client-code.ts` (`useClient`), `lib/use-live-sightings.ts`.
 - Problem: a client whose code failed was asked for again after 2 seconds, then 4, 8 and so on up to a minute, also when the connection was back long before. The sightings came back at once, so the list looked live, but no new sighting arrived by itself, and there was no account. If the file was gone for good (2.48), that lasted for the whole visit.
-- Fix: ask again as soon as the browser says that the connection is back. Until the code is here the list says "Not live", as with any other lost connection.
+- Fix: ask again as soon as the browser says that the connection is back. Once the download has failed, and until the code is here, the list says "Not live", as with any other lost connection. (When the code is only late, nothing is said, as on a network that blocks live updates.)
 - Checks: `setup-flows.mjs` (`waiting`), three new ones. Two fail on the build before the fix, and two on a build with only the second half of it.
 - Done in stage 1: as described.
 
@@ -1163,6 +1173,14 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: ignore a press on these for half a second after they opened (`pressedSoonAfter` in `lib/double-press.ts`), as the photo does since 4.37 and 4.44. Nothing on screen changes. A wanted press that quick would be ignored too.
 - Checks: none yet.
 - The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
+
+### 2.58 Presses and moves on the map while a dialog is on its way
+- Group: C. Stage: 2, with 2.57. Risk: low. Effort: small. Recommend: yes, then. Found by the fourth review of stage 1, 25 December 2026. Side effects of 2.27 and 2.50. Tried by me too.
+- How often: really rare. All three need the moment of 2.50: a slow connection with an empty cache, in the first second or two after the first pins.
+- Where: `app/_components/map-app.tsx` (`startWaiting`, `roam`).
+- Problem: (1) a double tap on an entry of the profile menu, on a phone or tablet: the second tap does nothing now, but the browser also reports a double click, and the map zooms in one level. That counts as "the person moved the map", so it doesn't fly to their city when their position comes. (2) Moving the map with a finger doesn't end the wait, so the dialog opens while the finger is still down. (3) On a phone that is busy for more than a second, a press on something else that was made in that time counts as the rest of a double press and is lost. It was only made to happen by blocking the page.
+- Fix: stop the double click in the same place; end the wait when the map is moved; count from when the first press was made, not from when it was handled. The first and the third were tried by the reviewer, in a copy: the checks of `waiting` still pass.
+- Checks: add one at 390x844 that the zoom stays the same.
 
 ## Speed (area 2)
 
