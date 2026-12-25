@@ -6,6 +6,7 @@
 //   disableAlerts(reason?)          turning off, Clear this device, deleting the account
 //   updateAlertSettings(patch)      every change on the Alerts screen
 //   refreshAlerts()                 each time ICEPik opens (lib/alerts/upkeep.ts)
+//   releaseLeftover()               the same, with alerts off
 //   useAlertSettings()              the settings, plus why alerts went off
 //
 // The server keeps only the ~2.2 km squares around the watched places
@@ -261,6 +262,18 @@ export async function releaseAlerts() {
   await quietly(() => deleteCopy());
   await quietly(() => reg?.unregister());
   registration = null;
+}
+
+// When ICEPik opens with alerts off (lib/alerts/upkeep.ts): it may have been
+// closed while they were being turned on, and the subscription it left would
+// go on bringing alerts. A worker without one stays: it belongs to a tab that
+// shows the Alerts screen.
+export async function releaseLeftover() {
+  if (readAlertSettings().on) return;
+  await quietly(async () => {
+    const reg = await currentRegistration();
+    if (await reg?.pushManager.getSubscription()) await releaseAlerts();
+  });
 }
 
 // --- The test alert (the setup's Alerts step) ---------------------------------

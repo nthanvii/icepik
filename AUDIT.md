@@ -538,7 +538,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
 | 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
-| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved |  |
+| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
 | 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
@@ -2794,6 +2794,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Smaller, same cause: closing the tab (instead of leaving the screen) on the Alerts screen with alerts off leaves the worker registered, against `docs/database-handoff.md:826` ("leaving that screen with alerts off removes them again"). That worker does nothing by itself.
 - Fix: in `useAlertsUpkeep`, once per page load, when `enabled` and not `on`: look for a registration, and if it holds a subscription call `releaseAlerts()`. That exists already: unsubscribe, delete the copy, unregister. Only with a subscription, so that a second tab that merely shows the Alerts screen keeps its worker. A tab opened while another one is turning alerts on would still undo that; the check in 7.27 then turns it into a clean failure. The row on the server can't be deleted (its id is lost); it goes when the next push to it is answered with 404 or 410, or after 30 days.
 - Checks: none. Add to `alerts-flows.mjs` part "stop": hold back the answer to `push_create`, kill the page (`Page.crash`) and open it again, expect no worker and no subscription. Part "fresh" must still find nothing.
+- Done in stage 2: the next open with alerts off ends a subscription that was left behind. A worker without one stays, because another tab may show the Alerts screen. The row on the server goes with the next push to it, or after 30 days. Checks: `alerts-flows.mjs` (`stop`), which failed on the code before.
 
 ### 7.2 A place or distance changed during "Turning on…" never reaches the server
 - Group: B (one more update is sent). Stage: 2. Risk: low. Effort: small. Recommend: yes.

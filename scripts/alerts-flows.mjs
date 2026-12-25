@@ -453,7 +453,7 @@ async function rememberDevice(page) {
 // The tap that turns alerts on, from a real click on a button of this
 // test's own (the Alerts screen comes in part B). Marks the click so the
 // stub can tell whether subscribe() ran inside it.
-async function tapEnable(page) {
+async function startEnabling(page) {
   await page.evaluate(() => {
     document.querySelector("#test-enable")?.remove();
     const button = document.createElement("button");
@@ -469,8 +469,12 @@ async function tapEnable(page) {
     document.body.append(button);
   });
   await page.click("#test-enable");
-  const result = await page.evaluate(() => window.__enabling);
   await page.evaluate(() => document.querySelector("#test-enable")?.remove());
+}
+
+async function tapEnable(page) {
+  await startEnabling(page);
+  const result = await page.evaluate(() => window.__enabling);
   await rememberDevice(page);
   return result;
 }
@@ -1052,6 +1056,50 @@ if (wants("stop")) {
   await alerts(page, "disableAlerts");
   seen = await footprint(page);
   check("disableAlerts() leaves nothing", !seen.workers && !seen.database);
+
+  // ICEPik is closed while alerts are being turned on, before the server's
+  // answer is here. The subscription belongs to the browser, so the next page
+  // gets the stand-in's too.
+  await clearMockRows();
+  await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+  await alerts(page, "prepareAlerts");
+  const held = await holdCreate(page);
+  await startEnabling(page);
+  await held.there();
+  await rememberDevice(page);
+  const stub = await page.evaluate(() => sessionStorage.getItem("__pushStub"));
+  const crash = await context.newCDPSession(page);
+  const crashed = page.waitForEvent("crash");
+  crash.send("Page.crash").catch(() => undefined);
+  await crashed;
+  await page.close();
+  const left = await openPage(context, "/demo", { consent: false });
+  seen = await footprint(left);
+  check("Closed while alerts are being turned on: the worker is still there", seen.workers === 1, JSON.stringify(seen));
+  await left.close();
+  await context.addInitScript((stub) => {
+    if (!sessionStorage.getItem("__stubGiven")) sessionStorage.setItem("__pushStub", stub);
+    sessionStorage.setItem("__stubGiven", "1");
+  }, stub);
+  const next = await openPage(context, "/", { consent: false });
+  await waitForMap(next);
+  await waitFor(async () => (await footprint(next)).workers === 0, 5000, "the worker to go").catch(() => undefined);
+  seen = await footprint(next);
+  const alive = await next.evaluate(() => sessionStorage.getItem("__pushStub") !== null);
+  check(
+    "...and the next open, with alerts off, ends the subscription and removes the worker",
+    !alive && !seen.workers && !seen.database && (await settings(next)).on === false,
+    `subscription: ${alive}, ${JSON.stringify(seen)}`,
+  );
+
+  // A worker without a subscription belongs to a tab that shows Alerts.
+  await alerts(next, "prepareAlerts");
+  const other = await openPage(context, "/demo", { consent: false });
+  await other.evaluate(() => sessionStorage.removeItem("__pushStub"));
+  await other.goto(`${url}/`, { waitUntil: "domcontentloaded" });
+  await waitForMap(other);
+  await sleep(1500);
+  check("A tab opened while another one shows Alerts leaves that one's worker alone", (await footprint(other)).workers === 1);
   await context.close();
 }
 
