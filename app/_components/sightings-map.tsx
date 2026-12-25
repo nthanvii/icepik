@@ -61,8 +61,8 @@ export type MapApi = {
   // Where the head of a point's pin is in the window now, also while the map
   // moves. null when it's outside the map.
   pinInWindow(point: Point): { x: number; y: number } | null;
-  // Whether the map has moved since it loaded, other than by centerOn: the
-  // person dragged or zoomed it, or the app showed them something.
+  // Whether the map has moved since it opened: the person dragged or zoomed
+  // it, or the app showed them something.
   moved(): boolean;
   zoomIn(): void;
   zoomOut(): void;
@@ -114,6 +114,20 @@ function middleFor(map: L.Map, at: L.Point, free: Padding, zoom: number) {
   return map.unproject(at.subtract([(left - right) / 2, (top - bottom) / 2]), zoom);
 }
 
+// Once the map has stopped moving. A move that changes nothing may not fire
+// moveend: not waited for longer than `atMost`.
+function whenStopped(map: L.Map, atMost: number) {
+  return new Promise<void>((resolve) => {
+    const timer = window.setTimeout(done, atMost);
+    function done() {
+      window.clearTimeout(timer);
+      map.off("moveend", done);
+      resolve();
+    }
+    map.on("moveend", done);
+  });
+}
+
 export function SightingsMap({
   ref,
   sightings,
@@ -151,15 +165,13 @@ export function SightingsMap({
   // Starts the map behind the pins. Asked again, it does nothing.
   const drawMap = useRef<(() => void) | null>(null);
   const baseMap = useRef<ReturnType<typeof createBaseMap> | null>(null);
-  // Set while centerOn moves the map, so that move doesn't count as moved.
-  const centering = useRef(false);
   // Where the last zoom ended. null: still where the map opened.
   const [zoom, setZoom] = useState<number | null>(null);
 
-  // Leaflet handlers are attached once; they call the latest props.
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
   const { language } = useT();
   const centred = useRef<unknown>(null);
+  // Leaflet handlers are attached once; they call the latest props.
   const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn });
   useEffect(() => {
     latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn };
@@ -191,48 +203,28 @@ export function SightingsMap({
         if (!instance) return Promise.resolve();
         const zoom = Math.max(instance.getZoom(), minZoom);
         const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
-        const stopped = new Promise<void>((resolve) => {
-          // A move that changes nothing may not fire moveend: don't wait forever.
-          const timer = window.setTimeout(done, 2500);
-          function done() {
-            window.clearTimeout(timer);
-            instance?.off("moveend", done);
-            resolve();
-          }
-          instance.on("moveend", done);
-        });
-        centering.current = true;
+        const stopped = whenStopped(instance, 2500);
         // From far out (the whole country down to a city), fly there.
         if (still()) instance.setView(middle, zoom, { animate: false });
         else if (zoom - instance.getZoom() > 2) instance.flyTo(middle, zoom, { duration: 1.5 });
         else instance.setView(middle, zoom, { animate: true });
-        centering.current = false;
         return stopped;
       },
       focusSpot(point, padding, minZoom) {
         const instance = map.current;
         if (!instance) return Promise.resolve();
         const inView = instance.getBounds().contains([point.lat, point.lng]);
-        const moving =
-          instance.getZoom() >= minZoom && inView
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                // A move that changes nothing may not fire moveend: don't wait forever.
-                const timer = window.setTimeout(done, 1500);
-                function done() {
-                  window.clearTimeout(timer);
-                  instance?.off("moveend", done);
-                  resolve();
-                }
-                instance.on("moveend", done);
-                const zoom = Math.max(instance.getZoom(), minZoom);
-                const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
-                instance.setView(middle, zoom, { animate: !still() });
-              });
+        let stopped = Promise.resolve();
+        if (instance.getZoom() < minZoom || !inView) {
+          const zoom = Math.max(instance.getZoom(), minZoom);
+          const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
+          stopped = whenStopped(instance, 1500);
+          instance.setView(middle, zoom, { animate: !still() });
+        }
         // Then let the vector map load what it now shows, so the pin check
         // finds those tiles in the browser's cache instead of asking CARTO for
         // them a second time (up to 4 seconds).
-        return moving
+        return stopped
           .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
           .then(() => baseMap.current?.loaded(4000));
       },
@@ -246,9 +238,7 @@ export function SightingsMap({
         const instance = map.current;
         if (!instance) return;
         const apply = () => {
-          centering.current = true;
           instance.setView([view.lat, view.lng], view.zoom, { animate: false });
-          centering.current = false;
           moved.current = view.moved;
         };
         apply();
@@ -331,9 +321,7 @@ export function SightingsMap({
       if (Math.abs(center.lng) > 180) instance.setView(center.wrap(), instance.getZoom(), { animate: false });
     });
     instance.on("zoomend", () => setZoom(instance.getZoom()));
-    instance.on("movestart zoomstart", () => {
-      if (!centering.current) moved.current = true;
-    });
+    instance.on("movestart zoomstart", () => (moved.current = true));
     // Also fires after zooms and resizes.
     instance.on("moveend", reportView);
 
