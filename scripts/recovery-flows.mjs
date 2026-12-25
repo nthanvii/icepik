@@ -9,6 +9,8 @@
 //     username all get the same answer;
 //   - a saved account without a key is asked once, after logging in;
 //   - closing Settings while a key shows asks first;
+//   - while a key is being made, Close, Escape, Back and a press outside don't
+//     close Settings or the setup, for 30 seconds at most, and the key shows;
 //   - on /demo any letters and numbers work as the key, and the screen says
 //     so; the real map never says so and needs the real key;
 //   - the demo's reset reaches only the demo project (stand-in only);
@@ -105,7 +107,7 @@ const newUsername = () => `rktest_${randomBytes(5).toString("hex")}`;
 const browser = await chromium.launch();
 const requestUrls = [];
 
-async function newPage(path = "/", size = "1280x800") {
+async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -115,12 +117,13 @@ async function newPage(path = "/", size = "1280x800") {
     locale: "en-US",
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
-  // No location prompt, and the setup (scripts/setup-flows.mjs) done.
-  await context.addInitScript(() => {
+  // No location prompt, and the setup (scripts/setup-flows.mjs) done, or not.
+  await context.addInitScript((setup) => {
     localStorage.setItem("icepik.location", "denied");
+    if (setup) return;
     localStorage.setItem("icepik.setup", "done");
     localStorage.setItem("icepik.demo.setup", "done");
-  });
+  }, setup);
   const page = await context.newPage();
   await page.route("**/*cartocdn.com/**", (route) => route.abort());
   await page.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
@@ -228,6 +231,10 @@ async function finishKey(page) {
 async function save(page, username, password) {
   await openSettings(page);
   await page.click('[data-opens="save"]');
+  await fillSave(page, username, password);
+}
+
+async function fillSave(page, username, password) {
   await page.waitForSelector(".account-form");
   await page.getByLabel(either("Username")).fill(username);
   await page.getByLabel(either("Password")).first().fill(password);
@@ -254,6 +261,10 @@ async function forgot(page, username, key, password) {
 async function login(page, username, password) {
   await openSettings(page);
   await page.click('[data-opens="login"]');
+  await fillLogin(page, username, password);
+}
+
+async function fillLogin(page, username, password) {
   await page.waitForSelector(".account-form");
   await page.getByLabel(either("Username")).fill(username);
   await page.locator('.account-form input[type="password"]').fill(password);
@@ -263,6 +274,36 @@ async function login(page, username, password) {
   await page.waitForTimeout(500);
   await page.press('.account-form input[type="password"]', "Enter");
 }
+
+// The setup's Log in or Save account form.
+async function setupForm(page, label) {
+  const NEXT = '.modal-layer[data-kind="setup"] [data-setup-next]';
+  await page.click(NEXT);
+  await page.locator(".setup-choice").filter({ hasText: either(label) }).click();
+  // Phones show the choice's warnings on a page of their own.
+  if (await page.locator(".setup-bar").count()) {
+    await page.click(NEXT);
+    await page.waitForSelector(".setup-risks");
+  }
+  await page.click(NEXT);
+}
+
+// Holds back the answer to a request the server has already done, until
+// letGo(). asked: once that request has been sent.
+async function holdAnswer(page, address, method = "POST") {
+  let letGo, askedNow;
+  const until = new Promise((resolve) => (letGo = resolve));
+  const asked = new Promise((resolve) => (askedNow = resolve));
+  await page.route(address, async (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    const response = await route.fetch();
+    askedNow();
+    await until;
+    await route.fulfill({ response }).catch(() => {});
+  });
+  return { asked, letGo };
+}
+const appears = (page, selector, timeout = 5000) => page.waitForSelector(selector, { timeout }).then(() => true, () => false);
 
 // Every place the browser keeps things, for one page.
 async function storedValues(page) {
@@ -422,6 +463,140 @@ if (wants("nokey")) {
   await again.waitForSelector(".modal", { state: "detached" });
   check("Logging in to an account with a key doesn't ask", (await notice(again)).includes("Logged in as"));
   await again.context().close();
+}
+
+if (wants("closing")) {
+  // The ways out of Settings and the setup while their form works.
+  const ways = {
+    Escape: (page) => page.keyboard.press("Escape"),
+    // Off while the form works, so not page.click(), which would wait.
+    Close: (page) => page.locator(".modal-layer:not([hidden]) .modal-head .icon-button").click({ force: true }),
+    Outside: (page) => page.mouse.click(5, 400),
+    Back: (page) => page.goBack(),
+  };
+  const formShows = (page) => page.locator(".modal-layer:not([hidden]) .account-form").count().then(Boolean);
+  // Tries each way out, then lets the answer through. Says which one closed it.
+  async function tryToLeave(page, name, names, held) {
+    await held.asked;
+    let left = null;
+    for (const way of names) {
+      if (left) break;
+      await ways[way](page);
+      await page.waitForTimeout(400);
+      if (!(await formShows(page))) left = way;
+    }
+    const asks = await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    held.letGo();
+    const shown = await appears(page, ".recovery-key");
+    check(`${name}: ${names.join(", ")} don't close it while the key is being made, and the key shows`, !left && shown, `${left ?? "nothing"} closed it; the key ${shown ? "shows" : "never shows"}`);
+    return { shown, asks };
+  }
+  const KEY = "**/rest/v1/rpc/create_recovery_key";
+  const submit = '.account-form button[type="submit"]';
+  // A new page, back in Settings, with an account that was just saved.
+  async function savedAccount() {
+    const page = await newPage("/");
+    const account = { username: newUsername(), password: newPassword() };
+    await save(page, account.username, account.password);
+    account.key = (await readKey(page)).key;
+    await finishKey(page);
+    return { page, account };
+  }
+
+  const page = await newPage("/");
+  const saving = await holdAnswer(page, KEY);
+  await save(page, newUsername(), newPassword());
+  const saved = await tryToLeave(page, "Save account", ["Escape", "Close", "Outside", "Back"], saving);
+  check("The browser asks before the page is left while the key is being made", saved.asks);
+  if (saved.shown) {
+    await readKey(page);
+    let asked = 0;
+    page.once("dialog", (dialog) => {
+      asked++;
+      void dialog.dismiss();
+    });
+    await page.click(".modal-head .icon-button");
+    check("Then Close asks first, as before", asked === 1 && (await page.locator(".recovery-key").isVisible()));
+  }
+  await page.context().close();
+
+  const { page: again, account: one } = await savedAccount();
+  await again.click('[data-opens="newkey"]');
+  await again.waitForSelector(".account-form");
+  const making = await holdAnswer(again, KEY);
+  await again.locator('.account-form input[type="password"]').fill(one.password);
+  await again.click(submit);
+  if ((await tryToLeave(again, "Make a new recovery key", ["Close", "Escape", "Outside", "Back"], making)).shown) await readKey(again);
+  await again.context().close();
+
+  // The question after a log-in to an account without a key.
+  const question = await newPage("/");
+  await question.route("**/rest/v1/rpc/has_recovery_key", (route) => route.fulfill({ json: false, headers: { "access-control-allow-origin": "*" } }));
+  await login(question, one.username, one.password);
+  await question.waitForSelector(".account-form .primary-button:text('Make my recovery key')");
+  const first = await holdAnswer(question, KEY);
+  await question.getByRole("button", { name: either("Make my recovery key") }).click();
+  if ((await tryToLeave(question, "Make my recovery key, after a log-in", ["Back", "Escape", "Close", "Outside"], first)).shown) await readKey(question);
+  await question.context().close();
+
+  // Forgot password: the server action, a POST to the page itself.
+  const { page: other, account: two } = await savedAccount();
+  await other.context().close();
+  const lost = await newPage("/", "390x844");
+  await openForgot(lost);
+  const resetting = await holdAnswer(lost, `${url}/`);
+  await forgot(lost, two.username, two.key, newPassword());
+  if ((await tryToLeave(lost, "Forgot password", ["Escape", "Close", "Back"], resetting)).shown) await readKey(lost);
+  await lost.context().close();
+
+  // The setup, on a phone and on desktop.
+  for (const [size, names] of [["390x844", ["Back", "Escape", "Close"]], ["1280x800", ["Escape", "Close", "Back"]]]) {
+    const setup = await newPage("/", size, { setup: true });
+    const held = await holdAnswer(setup, KEY);
+    await setupForm(setup, "Create an account");
+    await fillSave(setup, newUsername(), newPassword());
+    if ((await tryToLeave(setup, `Save account in the setup, ${size}`, names, held)).shown) await readKey(setup);
+    await setup.context().close();
+  }
+
+  // An answer that never comes holds nobody: 30 seconds, on a clock that the
+  // check moves on.
+  const stalled = await newPage("/");
+  await stalled.clock.install();
+  const never = await holdAnswer(stalled, KEY);
+  await save(stalled, newUsername(), newPassword());
+  await never.asked;
+  await stalled.clock.fastForward(25000);
+  await stalled.keyboard.press("Escape");
+  await stalled.waitForTimeout(400);
+  const held = await formShows(stalled);
+  await stalled.clock.fastForward(6000);
+  await stalled.keyboard.press("Escape");
+  await stalled.waitForTimeout(400);
+  check("When no answer comes, closing works again after 30 seconds", held && !(await formShows(stalled)), held ? "the form still shows" : "it closed before that");
+  never.letGo();
+  await stalled.context().close();
+
+  // The new key has arrived, and only the log-in that follows hangs.
+  const { page: before, account: three } = await savedAccount();
+  await before.context().close();
+  const slow = await newPage("/");
+  await openForgot(slow);
+  await slow.clock.install();
+  const signIn = await holdAnswer(slow, "**/auth/v1/token?grant_type=password*");
+  await forgot(slow, three.username, three.key, newPassword());
+  await signIn.asked;
+  await slow.clock.fastForward(11000);
+  const shown = await appears(slow, ".recovery-key");
+  check("After a reset the new key shows, also when logging in doesn't end", shown);
+  if (shown) {
+    await readKey(slow);
+    check("...and the screen doesn't say that this device is logged in", !(await slow.locator(".account-card p").first().textContent()).includes("logged in"));
+    await finishKey(slow);
+    check("Done goes to Log in then", (await heading(slow)) === "Log in to a saved account", await heading(slow));
+  }
+  signIn.letGo();
+  await slow.context().close();
 }
 
 if (wants("demo")) {
