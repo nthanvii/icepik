@@ -5,6 +5,7 @@ import type { Map as VectorMap } from "maplibre-gl";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { t } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
+import { idle } from "@/lib/idle";
 import { readLayout } from "@/lib/layout";
 import { type Sighting } from "@/lib/sightings";
 import { currentTheme, onThemeChange } from "@/lib/theme";
@@ -572,8 +573,12 @@ export function SightingsMap({
     let area: typeof import("@/lib/service-area") | null = null;
     const askForArea = () => {
       loadOutline().then(
-        (module) => {
-          if (!cancelled) area = module;
+        async (module) => {
+          if (cancelled) return;
+          area = module;
+          // Its first use takes long: not in the middle of the first drag.
+          await idle();
+          module.inServiceArea(instance.getCenter());
         },
         () => {},
       );
