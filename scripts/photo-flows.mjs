@@ -31,6 +31,9 @@
 //   - while its photos are being sent, the report that live updates bring to
 //     the map isn't shown as somebody else's: not in the form's list of
 //     sightings nearby, and not as a new sighting near you;
+//   - while a report is being posted, or waits for a photo, "Move pin" does
+//     nothing; while it is being posted, neither do the search icon and the
+//     sightings nearby;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -48,7 +51,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -77,7 +80,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -385,13 +388,13 @@ async function login(page, { username, password }) {
   await settle(page);
 }
 
-// The report form at Rittenhouse Square (no sightings near), as in
-// scripts/lib/app-states.mjs.
-async function openReportForm(page) {
-  await page.fill(".search input", "rittenhouse square");
+// The report form at Rittenhouse Square, where no sightings are near, as in
+// scripts/lib/app-states.mjs, or at City Hall, where there are.
+async function openReportForm(page, { nearby = false } = {}) {
+  await page.fill(".search input", nearby ? "city hall" : "rittenhouse square");
   await page.press(".search input", "Enter");
   await page.waitForSelector(".search-results button");
-  await page.locator(".search-results button").nth(1).click();
+  await page.locator(".search-results button").nth(nearby ? 0 : 1).click();
   await settle(page);
   await page.click(".report-button");
   await opened(page, ".modal .report-form");
@@ -519,6 +522,13 @@ async function fillAndPost(page, description) {
   if (await details.count()) await details.click();
   await page.locator(".modal textarea").fill(description);
   await pressPost(page);
+}
+
+// Holds an answer or a request back until open().
+function gate() {
+  let open;
+  const opened = new Promise((done) => (open = done));
+  return { open, opened };
 }
 
 // --- The flows -------------------------------------------------------------
@@ -1196,11 +1206,6 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     // The server has the report, but its answer waits, and then the photo does.
-    const gate = () => {
-      let open;
-      const opened = new Promise((done) => (open = done));
-      return { open, opened };
-    };
     const [answer, photo] = [gate(), gate()];
     await page.route(page.url(), async (route) => {
       const request = route.request();
@@ -1240,6 +1245,83 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     photo.open();
     await waitNotice(page, /posted/i);
     check("The report then opens as your own, with its photo", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1 && (await notice(page)) === "Sighting posted. Everyone can see it now.", await notice(page));
+    await page.context().close();
+  }
+
+  if (wants("posting")) {
+    // A report at a searched place, its pin moved, with sightings nearby.
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    await canHold(page);
+    const formShown = () => page.locator('.modal-layer[data-kind="report"]:not([hidden]) .report-form').isVisible();
+    const move = page.locator(".modal .spot-row .text-button");
+    const icon = page.locator(".modal .spot-searched-return");
+    const row = page.locator(".modal .nearby-row").first();
+    // Pressed where it is, whether it's switched off or not.
+    const press = async (button) => {
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(300);
+    };
+    const off = (button) => button.getAttribute("aria-disabled").then((value) => value === "true");
+    // If the form did step aside, it comes back, so the next check can run.
+    const formBack = async () => {
+      if (await formShown()) return;
+      await opened(page, ".pick-banner");
+      await page.locator(".pick-banner .secondary-button").click();
+    };
+    await openReportForm(page, { nearby: true });
+    await press(move);
+    await opened(page, ".pick-banner");
+    await page.locator(".map-shell .leaflet-container").focus();
+    await page.keyboard.press("ArrowLeft");
+    await settle(page);
+    await page.keyboard.press("Enter");
+    await page.locator(".pick-banner .primary-button:not([disabled])").click();
+    await icon.waitFor();
+    await row.waitFor();
+    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+
+    // "Post sighting" while a cover is being painted: the report waits for it.
+    await openTile(page, 0);
+    await tapPhoto(page, 0.8, 0.3);
+    await hold(page);
+    await lookAt(page);
+    await viewerButton(page, "Done").click();
+    await held(page, 1);
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    const waits = /Preparing photo/.test(await page.locator(".modal .report-submit").textContent());
+    const offWaiting = await off(move);
+    await press(move);
+    check(label("While a report waits for a photo, Move pin does nothing"), waits && offWaiting && (await formShown()), JSON.stringify({ waits, offWaiting, form: await formShown() }));
+    await formBack();
+
+    // The report is on its way, and its answer waits.
+    const answer = gate();
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const response = await route.fetch();
+      await answer.opened;
+      await route.fulfill({ response });
+    });
+    await release(page);
+    await page.waitForFunction(() => /Posting/.test(document.querySelector(".modal .report-submit")?.textContent ?? ""));
+    const offPosting = [await off(move), await off(icon), await off(row)];
+    await press(move);
+    check(label("While a report is being posted, Move pin does nothing"), offPosting[0] && (await formShown()), JSON.stringify({ off: offPosting[0], form: await formShown() }));
+    await formBack();
+    await press(icon);
+    check(label("...nor does the search icon, so the pin on screen is the one that was sent"), offPosting[1] && (await icon.count()) === 1, JSON.stringify({ off: offPosting[1], icon: await icon.count() }));
+    await press(row);
+    check(label("...nor do the sightings nearby"), offPosting[2] && (await formShown()) && (await page.locator(".detail-card").count()) === 0, JSON.stringify({ off: offPosting[2], form: await formShown() }));
+    answer.open();
+    await waitNotice(page, /posted/i);
+    await page.unrouteAll({ behavior: "wait" });
+    check(label("...and the report opens when it is posted"), (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1);
     await page.context().close();
   }
 
