@@ -63,7 +63,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            language
+//            pins,moves,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -2487,6 +2487,217 @@ if (wants("cards")) {
     const after = await list.evaluate((box) => box.scrollTop);
     check("The card of a group closes: focus goes back to the group on the map", await activeIs(page, ".cluster-icon"), await page.evaluate(() => document.activeElement.className));
     check("...and the list is where it was", before > 0 && after === before, `${before}, then ${after}`);
+    await context.close();
+  }
+}
+
+// The pins and circles on the map, with the keyboard.
+const PIN = ".leaflet-marker-pane .pin-icon";
+// The clock that takes expired sightings away ticks every second here.
+const fastClock = (context) =>
+  context.addInitScript(() => {
+    const real = window.setInterval;
+    window.setInterval = (run, ms, ...rest) => real(run, ms === 15000 ? 1000 : ms, ...rest);
+  });
+// Moves the map with the mouse.
+async function drag(page, dx, dy, from) {
+  const { x, y } = from ?? (await mapPoint(page));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 6 });
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+}
+if (wants("pins")) {
+  // In Philadelphia, the pins are apart.
+  const visit = async ({ size, near = true, before } = {}) => {
+    const context = await returning({ size, position: near ? PHILADELPHIA : null });
+    await fastClock(context);
+    await before?.(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(near ? 3500 : 1000);
+    return page;
+  };
+  const keep = (locator) => locator.evaluate((pin) => void (window.__pin = pin));
+  const onIt = (page) => page.evaluate(() => document.activeElement === window.__pin && window.__pin.isConnected);
+  const pressed = (page) => page.evaluate(() => window.__pin.getAttribute("aria-pressed"));
+  {
+    const context = await returning({ position: PHILADELPHIA });
+    await fastClock(context);
+    const feed = await liveFeed(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    await page.waitForTimeout(3500);
+    const pin = page.locator(PIN).nth(2);
+    await pin.focus();
+    await keep(pin);
+    await page.waitForTimeout(2500);
+    check("A pin keeps the keyboard's focus while the clock ticks", await onIt(page));
+    feed.insert({
+      id: pinId(900), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 36e5).toISOString(), lat: 39.99, lng: -75.12,
+      category: "other", description: null, agent_count: 1, vehicle_count: 0, location_label: "Just posted", confirm_count: 0, dispute_count: 0, photo_count: 0,
+    });
+    await page.locator(".report-row").filter({ hasText: "Just posted" }).waitFor();
+    check("...and when a new sighting comes", await onIt(page));
+    await comeBack(page);
+    await page.waitForTimeout(700);
+    check("...and when the list is loaded again", await onIt(page));
+    await page.evaluate(() => window.__pin.focus());
+    await page.keyboard.press("Enter");
+    const opens = await shows(page.locator(".detail-card"));
+    check("Enter opens its card, focus stays on it, and it says that it is chosen", opens && (await onIt(page)) && (await pressed(page)) === "true", `card ${opens}, ${await pressed(page)}`);
+    await page.locator(".detail-card .icon-button").first().focus({ timeout: 2000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    check("Closed from inside the card, focus is back on the pin", (await onIt(page)) && (await pressed(page)) === "false");
+    await drag(page, -60, 0);
+    await page.evaluate(() => window.__pin.focus());
+    await page.keyboard.press("Space");
+    check("Space opens it as well, also after the map was dragged", await shows(page.locator(".detail-card"), 2000));
+    await context.close();
+  }
+  {
+    const page = await visit({ near: false });
+    const circles = await page.locator(".cluster-icon .cluster").allTextContents();
+    check("The view of the whole country shows the sightings of one city as one circle", circles.join() === "8" && !(await page.locator(PIN).count()), `${circles.join()} and ${await page.locator(PIN).count()} pins`);
+    // The group two sightings share in one spot, or the first circle there is.
+    await page.locator(".cluster-icon").first().focus().catch(() => {});
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1500);
+    const apart = await page.locator(PIN).count();
+    check("Enter on it zooms in to its pins, and focus is on the map", apart > 1 && (await activeIs(page, ".leaflet-container")), `${apart} pins`);
+    const under = await page.evaluate(() => {
+      const list = document.querySelector("#panel-cards").getBoundingClientRect();
+      return [...document.querySelectorAll(".leaflet-marker-pane .pin, .leaflet-marker-pane .cluster")].filter((pin) => pin.getBoundingClientRect().left < list.right).length;
+    });
+    check("...none of them under the list", !under, `${under} under it`);
+    await page.context().close();
+  }
+  // Tab from pin to pin, with the pins moved under the list or over the top edge.
+  for (const [size, dx, dy, where] of [
+    ["1280x800", -430, 0, "under the list"],
+    ["390x844", 0, -330, "over the top edge"],
+  ]) {
+    const page = await visit({ size });
+    await drag(page, dx, dy, size === "390x844" ? { x: 60, y: 600 } : { x: 900, y: 650 });
+    await page.focus(".leaflet-container");
+    const hidden = [];
+    let seen = 0;
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(450);
+      const state = await page.evaluate(() => {
+        const at = document.activeElement;
+        const pin = at.closest(".leaflet-marker-pane")?.contains(at) && at.querySelector(".pin, .cluster");
+        if (!pin) return null;
+        const box = pin.getBoundingClientRect();
+        return Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 3)?.closest(".leaflet-marker-pane"));
+      });
+      if (state === null) continue;
+      seen++;
+      if (!state) hidden.push(i);
+    }
+    check(`${size}: no pin takes focus where nobody can see it (${where})`, seen >= 4 && !hidden.length, `${hidden.length} of ${seen} hidden`);
+    await page.context().close();
+  }
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    const map = await page.evaluate(() => {
+      const { role, ariaLabel } = document.querySelector(".map");
+      return { role, ariaLabel };
+    });
+    check("The map says what it is", map.role === "region" && map.ariaLabel === "ICEPik map", JSON.stringify(map));
+    await page.click(".report-button");
+    await opened(page);
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForSelector(".pick-banner .primary-button:not([disabled])");
+    const draft = await page.evaluate(() => {
+      const pin = document.querySelector(".pin-draft").closest(".leaflet-marker-icon");
+      return { stop: pin.tabIndex >= 0, role: pin.role, name: pin.ariaLabel ?? pin.title };
+    });
+    check("The pin being placed isn't a button nor a Tab stop", !draft.stop && draft.role === "img" && draft.name === "New sighting", JSON.stringify(draft));
+    await context.close();
+  }
+}
+
+// Where the map goes by itself, and how.
+if (wants("moves")) {
+  // How many different places the map was in while it moved: one after a jump,
+  // many during a flight.
+  const steps = async (page, act) => {
+    await page.evaluate(() => {
+      const seen = (window.__seen = new Set());
+      const look = () => {
+        seen.add([...document.querySelectorAll(".leaflet-map-pane, .leaflet-marker-icon")].map((el) => getComputedStyle(el).transform).join());
+        window.__look = requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(2200);
+    return page.evaluate(() => (cancelAnimationFrame(window.__look), window.__seen.size));
+  };
+  for (const reducedMotion of ["reduce", "no-preference"]) {
+    const still = reducedMotion === "reduce";
+    const context = await returning({ reducedMotion, home: true });
+    await device(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await asks(page, 1);
+    await page.waitForTimeout(500);
+    const counts = {
+      "to the person's city": await steps(page, () => page.evaluate((spot) => window.__fix(spot), PHILADELPHIA)),
+      "to the person, with the location button": await steps(page, () => page.click(LOCATE)),
+    };
+    for (let i = 0; i < 4; i++) {
+      await page.locator(".map-control-group .map-control").last().click();
+      await page.waitForTimeout(350);
+    }
+    counts["to the pins of a circle"] = await steps(page, () => page.locator(".cluster-icon .cluster").first().click());
+    for (const [what, count] of Object.entries(counts)) {
+      check(still ? `With reduced motion the map jumps ${what}` : `Without it, the map glides ${what}`, still ? count <= 4 : count > 5, `${count} steps`);
+    }
+    await context.close();
+  }
+  {
+    // Guam lies west of the date line: dragged there, the map must not end up
+    // in a second world, beside the sightings of the first.
+    const context = await returning({ size: "1040x800" });
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      await route.fulfill({ response, json: [...rows, { ...rows[1], lat: 13.45, lng: 144.78, id: pinId(810), location_label: "On Guam" }] });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    for (let i = 0; i < 3; i++) {
+      await page.locator(".map-control-group .map-control").last().click();
+      await page.waitForTimeout(400);
+    }
+    const map = await page.locator(".map").boundingBox();
+    const middle = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+    // 117 degrees of longitude and 24 of latitude, at the lowest zoom.
+    for (const [dx, dy] of [[330, 0], [330, -140]]) await drag(page, dx, dy, { x: middle.x - 200, y: middle.y + 60 });
+    const nearby = await page.locator(".report-list").textContent();
+    check("Dragged west to Guam, the list has the sightings there", nearby.includes("On Guam"), nearby.slice(0, 60));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    await page.click('.settings button:text-is("Set on map")');
+    await opened(page, ".pick-banner");
+    await page.focus(".leaflet-container");
+    await page.keyboard.press("Enter");
+    await until(async () => Boolean(await stored(page, "icepik.places")), 4000);
+    const { home } = JSON.parse((await stored(page, "icepik.places")) ?? "{}");
+    check("...and a place chosen there is stored where it is", home?.lng > 100 && home.lng < 180, home ? (home.lng < -180 ? "a turn too far west" : "somewhere else") : "not stored");
     await context.close();
   }
 }
