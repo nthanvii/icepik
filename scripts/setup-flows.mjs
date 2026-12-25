@@ -43,7 +43,8 @@
 //     the account are here, or a message does, and never over what the person
 //     went on to do; without live updates the list says so;
 //   - answers that come late: an older reload of the sightings never takes away
-//     what a newer one brought;
+//     what a newer one brought, nor does one of the person's own votes undo a
+//     vote made meanwhile, or another account's posts replace this one's;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -67,6 +68,7 @@
 //
 // It prints only what passed and failed: never a coordinate, an id or an
 // endpoint.
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -1532,6 +1534,29 @@ async function until(done, timeout = 8000) {
 }
 const row = (page, text) => page.locator(".report-list .report-row").filter({ hasText: text });
 const shows = (locator, timeout = 5000) => locator.first().waitFor({ timeout }).then(() => true, () => false);
+// Less than 1 km from PHILADELPHIA, so it can be voted on from there.
+const NEAR = "Spring Garden Street";
+const YOUR_VOTE = "Your vote: confirmed";
+async function confirmSighting(page, name = NEAR) {
+  await row(page, name).click();
+  await page.click(".detail-footer .secondary-button");
+  await page.click(".detail-footer .vote-up");
+}
+const cardSays = (page, text, timeout) => shows(page.locator(".detail-card .detail-body").filter({ hasText: text }), timeout);
+
+// A saved account with a report on the map, made straight on the stand-in.
+async function someoneElse(label) {
+  const ask = async (path, method, body, token = "test-anon-key") => {
+    const headers = { apikey: "test-anon-key", "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+    return (await fetch(`http://127.0.0.1:54321${path}`, { method, headers, body: JSON.stringify(body) })).json();
+  };
+  const { access_token } = await ask("/auth/v1/signup", "POST", {});
+  const username = `setup_${randomBytes(5).toString("hex")}`;
+  const password = `${randomBytes(9).toString("base64url")} setup check`;
+  await ask("/auth/v1/user", "PUT", { email: `${username}@icepik.invalid`, password }, access_token);
+  await ask("/rest/v1/sightings", "POST", { lat: 39.949, lng: -75.172, category: "patrol", location_label: label }, access_token);
+  return { username, password };
+}
 
 if (wants("late")) {
   for (const newer of ["answers", "fails"]) {
@@ -1561,6 +1586,59 @@ if (wants("late")) {
       await older.answer(between);
       check("...but it counts when the newer one failed", await shows(row(page, "Posted in between")));
     }
+    await context.close();
+  }
+
+  for (const first of [false, true]) {
+    // A vote while the person's own votes are being loaded: again, or for the
+    // first time. The answer is from before the vote.
+    const context = await returning({ position: PHILADELPHIA });
+    const reads = await holdReads(context, "sighting_votes");
+    if (first) reads.start();
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    if (!first) {
+      reads.start();
+      await comeBack(page);
+    }
+    await reads.waiting(1);
+    await confirmSighting(page);
+    const early = await cardSays(page, YOUR_VOTE);
+    for (const read of reads.held) await read.answer([]);
+    await page.waitForTimeout(500);
+    const kept = await cardSays(page, YOUR_VOTE, 500);
+    if (first) check("...nor one made before they were loaded at all", early && kept, JSON.stringify({ early, kept }));
+    else check("A slow reload doesn't undo a vote made meanwhile", early && kept, JSON.stringify({ early, kept }));
+    await context.close();
+  }
+
+  {
+    // Logged in to another account, while the last one's posts are still on
+    // their way.
+    const label = "Posted by the other account";
+    const other = await someoneElse(label);
+    const context = await returning();
+    const reads = await holdReads(context, "sighting_reporters");
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    reads.start();
+    await comeBack(page);
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    await page.click('[data-opens="login"]');
+    await page.fill(".account-form input[autocomplete='username']", other.username);
+    await page.fill('.account-form input[type="password"]', other.password);
+    await page.click('.account-form button[type="submit"]');
+    await until(() => reads.held.some((read) => read.rows.length));
+    for (const read of reads.held.filter((held) => held.rows.length)) await read.answer();
+    const mine = row(page, label).filter({ hasText: "Your post" });
+    const there = await shows(mine);
+    const last = reads.held.filter((held) => !held.rows.length);
+    for (const read of last) await read.answer();
+    await page.waitForTimeout(500);
+    check("The last account's posts, arriving late, don't replace this one's", there && last.length > 0 && (await mine.count()) === 1, JSON.stringify({ there, late: last.length }));
     await context.close();
   }
 }
