@@ -586,7 +586,8 @@ export function MapApp() {
     newSightingRef.current = (sighting) => {
       if (notifiedIds.current.has(sighting.id)) return;
       notifiedIds.current.add(sighting.id);
-      // A moment later, so a pin this person just posted counts as theirs.
+      // A moment later, so a pin this person just posted counts as theirs
+      // (the form's onSent).
       window.setTimeout(() => {
         const { position, nearMeInApp, distanceMiles, posts } = alertsLatest.current;
         if (!nearMeInApp || !position || posts.has(sighting.id)) return;
@@ -2787,6 +2788,7 @@ export function MapApp() {
               onCancel={cancelReport}
               onTyped={setReportTyped}
               onBusy={setReportBusy}
+              onSent={activity.addPost}
               onPosted={posted}
               hidden={picking === "report"}
               photoAccess={photoAccessFor(user, photoServer, now)}

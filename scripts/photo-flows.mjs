@@ -28,6 +28,9 @@
 //     the form is back, not out of sight;
 //   - a double press on Done, which lies over Post, posts nothing, and a double
 //     tap on a tile puts no cover on the photo it opens;
+//   - while its photos are being sent, the report that live updates bring to
+//     the map isn't shown as somebody else's: not in the form's list of
+//     sightings nearby, and not as a new sighting near you;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
@@ -45,7 +48,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -66,13 +69,14 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
 
 const args = cli({
   name: "scripts/photo-flows.mjs",
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -263,7 +267,7 @@ const refusedWith = (text, code) => text.includes(`"${code}"`) && !text.includes
 const browser = await chromium.launch();
 const pageErrors = [];
 
-async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) {
+async function newPage(path = "/", { size = "1280x800", clockOffset = 0, position = null, before = null } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -273,11 +277,16 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) 
     timezoneId: "America/New_York",
     locale: "en-US",
   });
-  await context.addInitScript(() => {
-    localStorage.setItem("icepik.location", "denied");
+  if (position) {
+    await context.grantPermissions(["geolocation"], { origin: url });
+    await context.setGeolocation(position);
+  }
+  await before?.(context);
+  await context.addInitScript((location) => {
+    localStorage.setItem("icepik.location", location);
     localStorage.setItem("icepik.setup", "done");
     localStorage.setItem("icepik.demo.setup", "done");
-  });
+  }, position ? "granted" : "denied");
   if (clockOffset) {
     // This browser's clock runs ahead; the server's doesn't.
     await context.addInitScript((offset) => {
@@ -1153,6 +1162,71 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         edge.x + edge.w <= photo.width + 0.5 && edge.y >= -0.5 && Math.abs(edge.w - 44) < 0.5 && Math.abs(edge.h - 44) < 0.5, `${edge.w.toFixed(1)}x${edge.h.toFixed(1)}`);
       await page.context().close();
     }
+  }
+
+  // (The demo has no notice of new sightings nearby.)
+  if (wants("live") && !demo) {
+    let feed;
+    const page = await newPage(path, {
+      position: { latitude: 39.9526, longitude: -75.1652 },
+      before: async (context) => (feed = await liveFeed(context)),
+    });
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    // Every notice about a new sighting nearby.
+    await page.evaluate(() => {
+      window.__near = [];
+      new MutationObserver(() => {
+        const text = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "";
+        if (text.startsWith("New sighting near you") && !window.__near.includes(text)) window.__near.push(text);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    // The server has the report, but its answer waits, and then the photo does.
+    const gate = () => {
+      let open;
+      const opened = new Promise((done) => (open = done));
+      return { open, opened };
+    };
+    const [answer, photo] = [gate(), gate()];
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.fallback();
+      if ((request.headers()["content-type"] ?? "").startsWith("multipart/")) {
+        await photo.opened;
+        return route.fallback();
+      }
+      const response = await route.fetch();
+      await answer.opened;
+      await route.fulfill({ response });
+    });
+    await openReportForm(page);
+    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+    await fillAndPost(page, "Photo check: live");
+    let own;
+    for (let i = 0; i < 50 && !own; i++) {
+      await page.waitForTimeout(100);
+      const rows = await (await fetch(`${MOCKS[path]}/rest/v1/sightings`)).json();
+      own = rows.find((row) => row.description === "Photo check: live");
+    }
+    const listed = () => page.locator(".modal .nearby").count();
+    feed.insert(own);
+    await page.waitForTimeout(500);
+    const early = await listed();
+    answer.open();
+    await page.waitForTimeout(3000);
+    const sending = /Adding photo|Posting/.test(await page.locator(".modal .report-submit").textContent());
+    const later = await listed();
+    check("While its photo is sent, the form doesn't list your own report as one nearby", sending && !early && !later, JSON.stringify({ sending, early, later }));
+    const near = () => page.evaluate(() => window.__near);
+    check("...and no notice says there is a new sighting near you", !(await near()).length, (await near()).join(" | "));
+    feed.insert({ ...own, id: "00000000-0000-4000-8000-000000000801", lat: 39.956, lng: -75.163, description: null });
+    await page.waitForTimeout(2500);
+    check("...but there still is one for somebody else's", (await near()).length === 1, (await near()).join(" | "));
+    photo.open();
+    await waitNotice(page, /posted/i);
+    check("The report then opens as your own, with its photo", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1 && (await notice(page)) === "Sighting posted. Everyone can see it now.", await notice(page));
+    await page.context().close();
   }
 
   if (wants("allowed")) {

@@ -45,6 +45,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
 
 cli({
   name: "scripts/alerts-flows.mjs",
@@ -1124,58 +1125,12 @@ if (wants("teardown")) {
 
 if (wants("realtime")) {
   const context = await newContext({ position: HERE });
-  const sockets = [];
-  await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
-    const state = { ws, joins: [] };
-    sockets.push(state);
-    ws.onMessage((raw) => {
-      let frame;
-      try {
-        frame = JSON.parse(String(raw));
-      } catch {
-        return;
-      }
-      const [joinRef, ref, topic, event, payload] = frame;
-      if (event === "phx_join") {
-        const changes = (payload?.config?.postgres_changes ?? []).map((filter, i) => ({ ...filter, id: 7000 + i }));
-        state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id) });
-        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]));
-      } else if (ref) {
-        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]));
-      }
-    });
-  });
+  const feed = await liveFeed(context);
   const page = await openPage(context, "/");
-  await waitFor(() => sockets.some((s) => s.joins.length > 0), 15000, "the Realtime join");
+  await waitFor(() => feed.listening(), 15000, "the Realtime join");
   // Time for the first position.
   await sleep(3000);
   await watchNotices(page);
-  const insert = (record) => {
-    for (const { ws, joins } of sockets) {
-      for (const join of joins) {
-        ws.send(
-          JSON.stringify([
-            join.joinRef,
-            null,
-            join.topic,
-            "postgres_changes",
-            {
-              ids: join.ids,
-              data: {
-                type: "INSERT",
-                schema: "public",
-                table: "sightings",
-                commit_timestamp: new Date().toISOString(),
-                columns: [],
-                record,
-                errors: null,
-              },
-            },
-          ]),
-        );
-      }
-    }
-  };
   const sighting = (n, lat, lng) => ({
     id: `00000000-0000-4000-8000-${String(800 + n).padStart(12, "0")}`,
     agent_count: 1,
@@ -1193,12 +1148,12 @@ if (wants("realtime")) {
     verification_status: "unverified",
   });
   const nearby = sighting(1, 39.956, -75.163); // ~0.27 mi away
-  insert(nearby);
-  insert(nearby);
+  feed.insert(nearby);
+  feed.insert(nearby);
   await sleep(3500);
   let seenNotices = (await notices(page)).filter((t) => t.startsWith("New sighting near you"));
   check("A new Realtime sighting within the distance shows the in-app notice once", seenNotices.length === 1 && seenNotices[0] === "New sighting near you: Raid, 0.3 mi away.", JSON.stringify(seenNotices));
-  insert(sighting(2, 39.99, -75.21)); // ~3.6 mi away
+  feed.insert(sighting(2, 39.99, -75.21)); // ~3.6 mi away
   await sleep(3500);
   seenNotices = (await notices(page)).filter((t) => t.startsWith("New sighting near you"));
   check("One beyond the distance shows nothing", seenNotices.length === 1);

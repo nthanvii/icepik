@@ -1,0 +1,57 @@
+// A stand-in for Supabase Realtime, inside a check's browser: it answers the
+// app's WebSocket and sends it live events. Nothing leaves the machine.
+//
+//   const feed = await liveFeed(context);   before the page opens
+//   feed.listening()                        whether the app listens by now
+//   feed.insert(sighting)                   a new sighting, as the database sends it
+
+export async function liveFeed(context) {
+  const sockets = [];
+  await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    const state = { ws, joins: [] };
+    sockets.push(state);
+    ws.onMessage((raw) => {
+      let frame;
+      try {
+        frame = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      const [joinRef, ref, topic, event, payload] = frame;
+      if (event === "phx_join") {
+        const changes = (payload?.config?.postgres_changes ?? []).map((filter, i) => ({ ...filter, id: 7000 + i }));
+        state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id) });
+        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]));
+      } else if (ref) {
+        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]));
+      }
+    });
+  });
+  const insert = (record) => {
+    for (const { ws, joins } of sockets) {
+      for (const join of joins) {
+        ws.send(
+          JSON.stringify([
+            join.joinRef,
+            null,
+            join.topic,
+            "postgres_changes",
+            {
+              ids: join.ids,
+              data: {
+                type: "INSERT",
+                schema: "public",
+                table: "sightings",
+                commit_timestamp: new Date().toISOString(),
+                columns: [],
+                record,
+                errors: null,
+              },
+            },
+          ]),
+        );
+      }
+    }
+  };
+  return { listening: () => sockets.some((s) => s.joins.length > 0), insert };
+}
