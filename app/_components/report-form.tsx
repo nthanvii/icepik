@@ -57,6 +57,8 @@ type Props = {
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
   onTyped?: (typed: boolean) => void;
+  // The report is posted, and its photos are still to be sent.
+  onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
   // Whether the report is being posted: the form stays open until it's done.
@@ -99,6 +101,7 @@ export function ReportForm({
   onMoveSpot,
   onCancel,
   onTyped,
+  onSent,
   onPosted,
   onBusy,
   onShowSighting,
@@ -130,6 +133,9 @@ export function ReportForm({
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
   const [busy, setBusy] = useState(false);
+  // The sightings when "Post sighting" was pressed: live updates bring this
+  // report too, while it's being posted, and it isn't one to confirm instead.
+  const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -240,7 +246,7 @@ export function ReportForm({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [point.lat, point.lng]);
 
-  const nearby = sightings
+  const nearby = (sightingsBefore ?? sightings)
     .map((sighting) => ({
       sighting,
       distance: distanceMeters(point.lat, point.lng, sighting.lat, sighting.lng),
@@ -339,6 +345,7 @@ export function ReportForm({
     }
 
     setBusy(true);
+    setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
     const result = await runAction(() =>
@@ -355,9 +362,11 @@ export function ReportForm({
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
       setBusy(false);
+      setSightingsBefore(null);
       return setMessage(result.code);
     }
 
+    onSent(result.data.id);
     // The report is posted. Then each photo, one request each; one that
     // fails leaves the report as it is. None goes when the account changed
     // (in another tab) to one that can't add photos: it would be refused, and

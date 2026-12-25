@@ -373,7 +373,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved |  |
 | 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | after stage 2 |  |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
-| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
+| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
@@ -437,7 +437,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, in pull request 38 |
 | 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, in pull request 38 |
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved |  |
-| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved |  |
+| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved |  |
 | 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | after stage 2 |  |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | after stage 2 |  |
@@ -1186,6 +1186,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: comment 560 says the notice waits 1.5 seconds "so a pin this person just posted counts as theirs". But the pin counts as theirs only in `posted` (`activity.addPost`), and the form calls that after the last photo has been sent. Steps, on the real map with location on: post a report with a photo within a mile of where you are, on an ordinary phone connection. The live event of your own pin arrives while the photo is still being sent, and 1.5 seconds later the message "New sighting near you: Vehicle, 0.1 mi away." shows over the form. In the same moments the form's list "Already reported nearby? Confirm an existing sighting instead of posting it again." shows your own report without "Your post" (`report-form.tsx:230-235, 431`). Someone can take this for a second person seeing the same thing. `nearMeInApp` is on by default. Without a photo it needs a server answer that comes more than 1.5 seconds after the live event.
 - Fix: tell MapApp the new id as soon as `postSighting` has answered, before the photos (one more callback of `ReportForm`, to `activity.addPost`). `posted` can then stay as it is, because adding an id twice does nothing.
 - Checks: none. `alerts-flows.mjs`, part "realtime", plays live events and covers only other people's pins; `photo-flows.mjs` posts with photos but plays no live event.
+- Done in stage 2: the form tells the map screen the new report's id before the first photo is sent, and while it is sending, its own list shows the sightings from the moment "Post sighting" was pressed. Checks: `photo-flows.mjs` (`live`), which failed on the code before: the notice said "New sighting near you" about the person's own report.
 
 ### 2.46 The answer to a vote can put back older counts
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no, unless 2.5 to 2.7 make it easy: it is rare and the next event or reload corrects it.
@@ -1799,6 +1800,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the same as 2.45. The report is on the map as soon as `postSighting` answers, but the form tells the map screen only after the last photo, and photos of up to 900 KB each take many seconds on a phone connection. Meanwhile Realtime brings the new pin. The form, still open, then shows "Already reported nearby? Confirm an existing sighting instead of posting it again." with your own report in it, without "Your post", and with location on, a notice announces a new sighting near you. Seen in a browser at both sizes, with a stand-in for the live event: the row had no "Your post", and "New sighting near you: Vehicle, 0.1 mi away." came 1.5 seconds later, while the photo was still being sent. The list is at the top of the form, so someone who has scrolled down to Post sees the notice only.
 - Fix: as in 2.45 (tell the map screen the new id before the first photo). One thing 2.45 doesn't have: leave that id out of `nearby` in the form as well, because otherwise the form still asks you to confirm your own report, now marked "Your post".
 - Checks: none. `alerts-flows.mjs`, part "realtime", has a stand-in for live events: use it while the first photo is held. An `online` event won't do, because it also loads the person's own posts again, so the row then says "Your post" and the check would pass without the fix.
+- Done in stage 2, with 2.45.
 
 ### 4.6 A card's photos hold up votes, deleting and posting, and go on loading after the card is closed
 - Group: B (when and how photos are asked for; step 2 also replaces a server action by a new address, `/api/photo`). Stage: 2. Risk: low for step 1, medium for step 2. Effort: small for step 1, medium for step 2. Recommend: step 1 yes. Step 2 only if votes still wait on the live site after that.
