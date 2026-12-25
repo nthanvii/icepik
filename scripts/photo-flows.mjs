@@ -854,10 +854,11 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.locator(".modal .spot-row .text-button").click();
     await page.waitForSelector(".pick-banner");
     await release(page);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
     const hiddenPhoto = await page.locator("dialog.photo-viewer[open]").count();
     await page.locator(".pick-banner button").first().click({ timeout: 3000 }).catch(() => {});
-    const returned = await page.waitForSelector(".modal .report-form", { timeout: 3000 }).then(() => true, () => false);
+    // The form takes presses half a second after it came back.
+    const returned = await opened(page, ".modal .report-form").then(() => true, () => false);
     check(label("A photo that gets ready while the pin is being moved doesn't open out of sight; the map still works"), hiddenPhoto === 0 && returned, `open ${hiddenPhoto}, back ${returned}`);
     if (!returned) {
       await page.keyboard.press("Escape");
@@ -876,7 +877,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await release(page);
     await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
     check(label("...also after Escape, which doesn't close it too"), (await viewer(page).count()) === 1 && (await page.locator(".modal .report-form").isVisible()));
     if (await viewer(page).count()) await closeViewer(page);
     check(label("...until Escape is pressed again, which keeps the form"), (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
@@ -1035,7 +1036,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
         await press();
         await page.waitForTimeout(120);
-        await viewer(page).waitFor();
+        await viewer(page).locator(".cover-stage img").waitFor();
         await press();
         await page.waitForTimeout(700);
         const covers = await viewer(page).locator(".photo-cover").count();

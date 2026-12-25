@@ -427,6 +427,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
+| 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
+| 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -1411,6 +1413,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Checks: none yet.
 - The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
 - Done in stage 2 as you said, for everything that opens a dialog or starts a report from the map screen (`useSecondPress` in `lib/double-press.ts`). Enter and Space count as typing and are never held back. New checks: `setup-flows.mjs` (`twice`), 20 of them: the three cases, on a phone, a tablet and a computer; Escape, Back and Enter right after; and a normal press after the half second. The checks that press something just after opening it now wait for it (`scripts/lib/opened.mjs`). Buttons that switch something on and off (the profile menu's, and Reports on a computer) still count every press, as before.
+- More cases, found by the stage's review and fixed too: what a press brings back wasn't covered. After "Move pin", a double press on "Use this spot" posted the report on a computer, and one on "Back to the form" threw it away without asking. "Set on map" pressed twice saved Home where the second press landed. After a double tap on the map for Home, the setup came back and the second tap pressed one of its buttons. All were there before stage 2. Now the half second holds for every dialog, banner and naming form that comes on screen, also when it comes back. New checks: `setup-flows.mjs` (`twice`), 6 more; 5 of them failed before.
 
 ### 2.58 Presses and moves on the map while a dialog is on its way
 - Group: C. Stage: 2, with 2.57. Risk: low. Effort: small. Recommend: yes, then. Found by the fourth review of stage 1, 25 December 2026. Side effects of 2.27 and 2.50. Tried by me too.
@@ -1420,6 +1423,18 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: stop the double click in the same place; end the wait when the map is moved; count from when the first press was made, not from when it was handled. The first and the third were tried by the reviewer, in a copy: the checks of `waiting` still pass.
 - Checks: add one at 390x844 that the zoom stays the same.
 - Done in stage 2, all three points. New checks: `setup-flows.mjs` (`waiting`, 390x844, and one with a page kept busy); all three failed on the code before.
+
+### 2.59 After a message was closed while the browser asks for the location, the next one stays
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, it is one line. Found by the stage's review, 25 December 2026, and tried by me too. Caused by 2.15.
+- How often: really rare. A message is on screen, the person presses "Show where I am", closes the message while the browser's question is open, and then refuses.
+- Problem: the message about the refusal doesn't go after its 20 seconds. It goes when it is closed.
+- Done in stage 2. New check: `setup-flows.mjs` (`messages`), which failed on the code before.
+
+### 2.60 The search's star, pressed while a report's spot is being chosen, drops the report
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the stage's review, 25 December 2026. It was there before this work.
+- How often: really rare. It takes a search and the star in the middle of placing a report.
+- Problem: the report ends without a word, and its "New sighting" pin stays on the map until the next report is begun. Nothing is posted. With a filled-in form behind, the form comes back on top of the naming form, with everything in it.
+- If it should be fixed: `nameSearched` in `app/_components/place-choice.tsx` does first what `pickPlace` does, as 6.19 did for "Set on map".
 
 ## Speed (area 2)
 

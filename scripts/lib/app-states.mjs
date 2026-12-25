@@ -661,7 +661,7 @@ const ALERT_STEPS = {
 async function openSetup(page, target = "theme") {
   await openSettings(page, "general");
   await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
-  await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
+  await opened(page, '.modal-layer[data-kind="setup"]:not([hidden]) .setup');
   await setupTo(page, target);
   await page.waitForTimeout(300);
 }
@@ -802,7 +802,7 @@ export const STEPS = {
   async name(page) {
     await openSettings(page, "places");
     await page.getByRole("button", { name: either("Add a place") }).click();
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");

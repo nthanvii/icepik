@@ -284,6 +284,7 @@ async function fillLogin(page, username, password) {
 // The setup's Log in or Save account form.
 async function setupForm(page, label) {
   const NEXT = '.modal-layer[data-kind="setup"] [data-setup-next]';
+  await opened(page, NEXT);
   await page.click(NEXT);
   await page.locator(".setup-choice").filter({ hasText: either(label) }).click();
   // Phones show the choice's warnings on a page of their own.

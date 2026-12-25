@@ -115,6 +115,9 @@ export function useNotices(covered: boolean) {
     onScreen.current = "";
     setNotice(null);
     if (hadFocus) {
+      // The box can stay, for the line about the location. No blur event says
+      // that focus has left the button in it, and time would stand still.
+      use.current.focus = false;
       const back = cameFrom.current;
       window.requestAnimationFrame(() => focusFirst([back, "#main"]));
     }

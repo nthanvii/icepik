@@ -407,7 +407,7 @@ const STEPS = {
   async name(page) {
     await openSettings(page, "places");
     await page.getByRole("button", { name: lang ? either("Add a place") : "Add a place" }).click();
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");

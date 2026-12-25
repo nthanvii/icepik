@@ -282,7 +282,13 @@ async function firstVisit(options = {}, path = "/") {
 
 const SETUP = '.modal-layer[data-kind="setup"]';
 const setupOpen = (page) => page.locator(`${SETUP}:not([hidden])`).count().then(Boolean);
-const waitSetupShown = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
+const setupIsThere = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
+// ...and takes presses: for half a second after it came, or came back, it
+// ignores them (lib/double-press.ts).
+async function waitSetupShown(page, timeout) {
+  await setupIsThere(page, timeout);
+  await page.waitForTimeout(550);
+}
 const waitSetupAway = (page) => page.waitForSelector(`${SETUP}[hidden]`, { state: "attached", timeout: 15000 });
 const heading = (page) => page.evaluate(() => document.querySelector("#setup-step-title")?.textContent ?? "");
 // "Step 2 of 5: Account": read by screen readers with the heading that takes focus.
@@ -930,6 +936,7 @@ if (wants("places")) {
   await setupTo(page, "places-list");
   await page.click('[data-setup-pick="home"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   check("Set on map: the setup steps aside for the map", await page.locator(".pick-banner").isVisible());
   const point = await mapPoint(page);
   await page.mouse.click(point.x, point.y);
@@ -941,9 +948,10 @@ if (wants("places")) {
   // Another place, named.
   await page.click('[data-setup-pick="custom"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   const other = await mapPoint(page);
   await page.mouse.click(other.x, other.y);
-  await page.waitForSelector(".place-form input");
+  await opened(page, ".place-form input");
   await page.fill(".place-form input", "Clinic");
   await page.click(".place-form .primary-button");
   await waitSetupShown(page);
@@ -953,6 +961,7 @@ if (wants("places")) {
   // Cancel while choosing: back to the setup, nothing saved.
   await page.click('[data-setup-pick="work"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   await page.keyboard.press("Escape");
   await waitSetupShown(page);
   check("Escape while choosing returns to the setup, with nothing saved", !JSON.parse((await stored(page, "icepik.places")) ?? "{}").work);
@@ -1186,8 +1195,10 @@ if (wants("settings")) {
     await opened(page);
     await tapSpot();
     await page.click(".pick-banner .primary-button");
+    await opened(page, ".modal .report-form");
     await form.locator("textarea").fill("Two cars by the corner");
     await form.locator('button:text-is("Move pin")').click();
+    await opened(page, ".pick-banner");
     const asked = [];
     let answer = "dismiss";
     page.on("dialog", (dialog) => {
@@ -1213,7 +1224,9 @@ if (wants("settings")) {
       await tapSpot();
       if (used) {
         await page.click(".pick-banner .primary-button");
+        await opened(page, ".modal .report-form");
         await form.locator('button:text-is("Move pin")').click();
+        await opened(page, ".pick-banner");
       }
       await fromSettings("places", "Set on map");
       await page.waitForTimeout(500);
@@ -1288,7 +1301,7 @@ if (wants("demo")) {
 // A visit by someone who agreed and finished the setup before.
 async function returning(options = {}) {
   const page = await firstVisit(options);
-  await waitSetupShown(page);
+  await setupIsThere(page);
   await page.keyboard.press("Escape");
   await page.waitForSelector(SETUP, { state: "detached" });
   await page.close();
@@ -2491,6 +2504,17 @@ if (wants("messages")) {
     check("It goes once neither is on it", !(await stays(page)));
     await say(page, 2, NOT_FOUND);
     check("...and so does the next one", !(await stays(page)));
+    // The browser asks for the location while a message is on screen. The
+    // message is closed, and the answer brings the next one.
+    await say(page, 2, NOT_FOUND);
+    await page.focus(LOCATE);
+    await page.keyboard.press("Enter");
+    await asks(page, ++asked);
+    await page.click(".notice-close");
+    await page.mouse.move(640, 700);
+    await page.evaluate(() => window.__noFix(1));
+    const denied = await says(page, DENIED);
+    check("...and the one after a message that was closed", denied && !(await stays(page)), `${denied}, ${await notice(page)}`);
     await page.context().close();
   }
   {
@@ -3456,6 +3480,81 @@ if (wants("twice")) {
     await page.waitForTimeout(300);
     check("390x844: ...and the choice under it works after half a second", (await theme()) !== "dark", String(await theme()));
     await context.close();
+  }
+  // What comes back is held back too: the form after its pin was moved, and the
+  // setup after a place was chosen.
+  {
+    const page = await openPage(await returning({ size: "1280x800", position: PHILADELPHIA }));
+    await blockCarto(page);
+    await waitForMap(page);
+    await page.waitForTimeout(3500);
+    const posts = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && (request.postData() ?? "").includes('"category"')) posts.push(1);
+    });
+    const spot = await mapPoint(page);
+    await page.click(".report-button");
+    await opened(page);
+    const ready = () => page.waitForFunction(() => document.querySelector(".pick-banner .primary-button:not([disabled])") && document.querySelector("#pick-help").textContent.startsWith("Drag"), null, { timeout: 20000 });
+    await page.mouse.click(spot.x, spot.y);
+    await ready();
+    await page.click(".pick-banner .primary-button");
+    await opened(page, ".modal .report-form");
+    await page.locator(".modal .choice").first().click();
+    const form = () => page.locator(".modal .report-form").count().then(Boolean);
+    const chosen = () => page.locator(".modal .choice input:checked").count();
+    for (const [name, selector] of [["Back to the form", ".secondary-button"], ["Use this spot", ".primary-button"]]) {
+      await page.getByRole("button", { name: "Move pin" }).click();
+      await opened(page, ".pick-banner");
+      await ready();
+      // Over all of the button: the form's own buttons are under a part of it.
+      const box = await page.locator(`.pick-banner ${selector}`).boundingBox();
+      await twice(page, box.x + box.width * 0.6, box.y + box.height / 2);
+      await page.waitForTimeout(1500);
+      check(`"${name}" pressed twice neither posts the report nor throws it away`, (await form()) && !posts.length && (await chosen()) === 1, `form ${await form()}, ${posts.length} posted`);
+      if (!(await form())) break;
+    }
+    await page.context().close();
+  }
+  for (const size of ["390x844", "1280x800"]) {
+    const page = await visit(size);
+    await page.click(size === "390x844" ? ".panel-settings" : ".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    const set = page.locator('.settings button:text-is("Set on map")').first();
+    await set.scrollIntoViewIfNeeded();
+    const box = await set.boundingBox();
+    await twice(page, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    const saved = Boolean(await stored(page, "icepik.places"));
+    check(`${size}: "Set on map" pressed twice waits for the spot, and saves none`, (await picking(page)) && !saved, `${await picking(page)}, ${saved ? "saved" : "not saved"}`);
+    await page.context().close();
+  }
+  for (const size of ["390x844", "1280x800"]) {
+    const page = await firstVisit({ size });
+    await waitSetupShown(page);
+    await toStep(page, "Places");
+    await setupTo(page, "places-list");
+    await page.click('[data-setup-pick="home"]');
+    await waitSetupAway(page);
+    await page.waitForTimeout(600);
+    // A place on the map where one of the setup's buttons is when it is back.
+    const spot = await page.evaluate(() => {
+      const layer = document.querySelector('.modal-layer[data-kind="setup"]');
+      layer.hidden = false;
+      const middles = [...layer.querySelectorAll("button")].map((button) => button.getBoundingClientRect()).filter(({ width }) => width).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }));
+      layer.hidden = true;
+      return middles.find(({ x, y }) => {
+        const there = document.elementFromPoint(x, y);
+        return there?.closest(".leaflet-container") && !there.closest(".leaflet-marker-icon, .leaflet-control");
+      });
+    });
+    const step = await progress(page);
+    await twice(page, spot.x, spot.y);
+    await page.waitForTimeout(1500);
+    const now = await page.evaluate(() => ({ shown: !document.querySelector('.modal-layer[data-kind="setup"]')?.hidden, list: Boolean(document.querySelector('[data-setup-pick="home"]')) }));
+    check(`${size}: a place chosen with two taps: the setup is back where it was, and nothing in it was pressed`, now.shown && now.list && (await progress(page)) === step, JSON.stringify(now));
+    await page.context().close();
   }
   {
     // The keyboard is never held back: Enter right after places the pin.
