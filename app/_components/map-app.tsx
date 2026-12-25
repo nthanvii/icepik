@@ -4,7 +4,17 @@
 import "leaflet/dist/leaflet.css";
 import "@/app/globals.css";
 import type { User } from "@supabase/supabase-js";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { photosAvailable } from "@/app/actions/photos";
 import { photosOn } from "@/lib/features";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
@@ -84,6 +94,7 @@ import {
   ShieldIcon,
   StatusIcon,
 } from "./icons";
+import { LeafletContext, type LeafletCode } from "./map-code";
 import { loadOutline } from "./map-files";
 import { shortPlaceName } from "./map-pins";
 import type { SettingsProps } from "./settings-dialog";
@@ -91,14 +102,13 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { SightingCard } from "./sighting-card";
-import {
-  SightingsMap,
-  type Bounds,
-  type MapApi,
-  type MapPlace,
-  type MapView,
-  type Padding,
-  type Point,
+import type {
+  Bounds,
+  MapApi,
+  MapPlace,
+  MapView,
+  Padding,
+  Point,
 } from "./sightings-map";
 
 // What /api/search returns for each place (OpenStreetMap's own fields).
@@ -291,6 +301,13 @@ function inBounds(point: Point, bounds: Bounds) {
 
 // For the terms (map-code.tsx), which reach this screen's files through this one.
 export { loadMapFilesAhead } from "./map-files";
+
+// The map. Its code may still be on its way while React prepares this screen
+// out of sight (icepik-app.tsx); it is here before the screen is shown.
+function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
+  const code = use(LeafletContext);
+  return code && <code.SightingsMap {...props} />;
+}
 
 export function MapApp() {
   const { t, tp, tr } = useT();
@@ -2228,7 +2245,7 @@ export function MapApp() {
         }}
       >
         <h1 className="visually-hidden">{t(demo ? "map.headingDemo" : "map.heading")}</h1>
-        <SightingsMap
+        <MapWhenHere
           ref={mapApi}
           sightings={sightings}
           settled={!connected || loadState !== "loading"}

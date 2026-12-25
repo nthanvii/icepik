@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
-import { onDemoPage, readAcceptedPolicyVersion, useAcceptedPolicyVersion } from "@/lib/device-storage";
-import { askForSightings } from "@/lib/first-sightings";
+import { Activity, useEffect, useLayoutEffect, useState } from "react";
+import { useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
 import type { PageLanguage } from "@/lib/i18n/server";
@@ -10,25 +9,21 @@ import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext } from "./demo-context";
-import { mapCode } from "./map-code";
+import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
 import { POLICY_VERSION } from "./policy-version";
-
-// Someone who agreed before goes straight to the map: ask for its code and the
-// sightings as soon as this file runs, not once the page is ready.
-if (typeof window !== "undefined" && readAcceptedPolicyVersion() === POLICY_VERSION) {
-  mapCode.load().catch(() => {});
-  askForSightings(onDemoPage());
-}
 
 // demo: the demo at /demo (see demo-context.tsx). language: what the server
 // picked, with the terms' texts.
 export function IcepikApp({ demo = false, language }: { demo?: boolean; language: PageLanguage }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
+  // Someone who agreed before has them on their way already
+  // (instrumentation-client.ts).
   const map = useLater(mapCode);
+  const leafletCode = useLater(leaflet);
   const [mapFailed, setMapFailed] = useState(false);
   useEffect(() => {
-    if (agreed) mapCode.load().catch(() => setMapFailed(true));
+    if (agreed) loadMap().catch(() => setMapFailed(true));
   }, [agreed]);
   // The language: the phone's choice, when it isn't what the server picked.
   const { language: pageLanguage, ready: languageReady } = useLanguageSetup(language);
@@ -43,11 +38,25 @@ export function IcepikApp({ demo = false, language }: { demo?: boolean; language
   const decided = accepted !== undefined && languageReady;
   useStartMarks(decided);
 
-  let screen = <div className="splash" aria-busy="true" />;
+  let screen;
   if (!decided) screen = <ConsentScreen />;
   else if (!agreed) screen = <ConsentScreen updated={accepted !== null} />;
-  else if (map) screen = map.screen;
-  else if (mapFailed) screen = <MapFailed />;
+  else {
+    const ready = map !== null && leafletCode !== null;
+    screen = (
+      <>
+        {!ready && (mapFailed ? <MapFailed /> : <div className="splash" aria-busy="true" />)}
+        {/* While Leaflet is on its way, React prepares the map screen out of
+            sight: its pins show sooner. None of its effects run before it is
+            shown, so it never has to do without its map. */}
+        {map && (ready || !mapFailed) && (
+          <LeafletContext value={leafletCode}>
+            <Activity mode={ready ? "visible" : "hidden"}>{map.screen}</Activity>
+          </LeafletContext>
+        )}
+      </>
+    );
+  }
   return (
     <PageLanguageContext value={pageLanguage}>
       <DemoContext value={demo}>{screen}</DemoContext>
@@ -75,7 +84,7 @@ function MapFailed() {
   const retry = async () => {
     setRetrying(true);
     try {
-      await mapCode.load();
+      await loadMap();
     } catch {
       if (await siteAnswers()) window.location.reload();
       else setRetrying(false);

@@ -351,6 +351,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
 | 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
 | 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
+| 1.37 | React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -933,6 +934,13 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button goes away when the map comes. The next Tab goes to "Skip to main content", so nobody is stuck, but a screen reader isn't told that the map is there. After "I agree" to changed terms it is the same, and always was.
 - Fix: as the list's own "Try again" does: move the focus to the heading "Nearby reports".
+
+### 1.37 React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/icepik-app.tsx`, `app/_components/map-code.tsx`, `app/_components/map-app.tsx`, `lib/first-sightings.ts`, `lib/use-live-sightings.ts`.
+- Problem: for someone who agreed before, three things waited for each other although they needn't. The map's code and the sightings were asked for only when React had started. The map screen was drawn only when all of its code was here, with Leaflet, the largest file, as the last. Then it was drawn a second time for the sightings, which had arrived long before.
+- Fix: `instrumentation-client.ts`, which Next.js runs before React starts, asks for the code and the sightings, only when today's terms were agreed to on this phone. Leaflet and the map in it are a download of their own, and React prepares the rest of the screen out of sight meanwhile (`<Activity>`: nothing of it runs or shows before the map is there). Sightings that are here already are in the first drawing.
+- Done in stage 2, as described. New checks in `setup-flows.mjs` (`loading`).
 
 ## Looked at and left alone (area 1)
 

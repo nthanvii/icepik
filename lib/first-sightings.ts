@@ -25,11 +25,25 @@ export async function readSightings(demo: boolean): Promise<Sighting[] | null> {
 }
 
 // The first ones, asked for before the map screen's code is here
-// (icepik-app.tsx, consent-screen.tsx), and only once the person has agreed.
-let first: { demo: boolean; answer: Promise<Sighting[] | null> } | null = null;
+// (instrumentation-client.ts, consent-screen.tsx), and only once the person
+// has agreed.
+type First = { demo: boolean; answer: Promise<Sighting[] | null>; arrived: Arrived | null };
+export type Arrived = { sightings: Sighting[]; at: number };
+let first: First | null = null;
 
 export function askForSightings(demo: boolean) {
-  first ??= { demo, answer: readSightings(demo) };
+  if (first) return;
+  const asked: First = { demo, answer: readSightings(demo), arrived: null };
+  first = asked;
+  void asked.answer.then((sightings) => {
+    if (sightings) asked.arrived = { sightings, at: Date.now() };
+  });
+}
+
+// Those that are here already, so that the screen can be drawn with them the
+// first time. They stay until firstSightings() hands them over.
+export function arrivedSightings(demo: boolean) {
+  return first?.demo === demo ? first.arrived : null;
 }
 
 export function firstSightings(demo: boolean) {

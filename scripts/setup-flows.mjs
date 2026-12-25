@@ -1205,6 +1205,22 @@ if (wants("loading")) {
   }
 
   {
+    // The map's own file takes two seconds longer than the screen's code.
+    const context = await returning();
+    await holdFile(context, LEAFLET, () => new Promise((done) => setTimeout(done, 2000)));
+    const page = await openPage(context);
+    await page.waitForSelector(".app", { state: "attached", timeout: 8000 }).catch(() => {});
+    const hidden = await page.evaluate(() => {
+      const app = document.querySelector(".app");
+      return { there: Boolean(app), seen: Boolean(app?.checkVisibility()), splash: Boolean(document.querySelector(".splash")?.checkVisibility()) };
+    });
+    check("While the map's own file is on its way, the screen is prepared out of sight", hidden.there && !hidden.seen && hidden.splash, JSON.stringify(hidden));
+    await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).catch(() => {});
+    check("...and then shows with its pins and its list", (await page.locator(".pin-icon").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
+    await context.close();
+  }
+
+  {
     // The map's code takes two seconds; the first request for the sightings
     // fails, or the Supabase client's code does.
     for (const broken of [null, "sightings", "client"]) {

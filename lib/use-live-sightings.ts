@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { firstSightings, readSightings } from "@/lib/first-sightings";
+import { arrivedSightings, firstSightings, readSightings } from "@/lib/first-sightings";
 import type { Client } from "@/lib/supabase/client";
 import { clientCode } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
@@ -8,6 +8,8 @@ import { isActive, type Sighting } from "@/lib/sightings";
 export type LoadState = "loading" | "ready" | "error";
 
 type Change = (pins: Map<string, Sighting>) => void;
+
+const pinsById = (sightings: Sighting[]) => new Map(sightings.map((sighting) => [sighting.id, sighting]));
 
 const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
 
@@ -35,14 +37,16 @@ const LIVE_GRACE_MS = 3000;
 // The first load doesn't wait for the Supabase client (supabase is null until
 // its code is here); the reload once Realtime listens closes the gap.
 export function useLiveSightings(demo: boolean, supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
-  const [byId, setById] = useState<ReadonlyMap<string, Sighting>>(() => new Map());
-  const [loadState, setLoadState] = useState<LoadState>("loading");
+  // Often here before the screen is: then it is drawn with them at once.
+  const [arrived] = useState(() => arrivedSightings(demo));
+  const [byId, setById] = useState<ReadonlyMap<string, Sighting>>(() => pinsById(arrived?.sightings ?? []));
+  const [loadState, setLoadState] = useState<LoadState>(arrived ? "ready" : "loading");
   const [now, setNow] = useState(() => Date.now());
   // Changes that arrive while a reload is in flight, replayed on top of its
   // result so a slow reload can't undo them.
   const inFlight = useRef(new Set<Change[]>());
   const [live, setLive] = useState(true);
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [lastSync, setLastSync] = useState(arrived?.at ?? null);
   // What live is made of. The channel counts as up until it says otherwise.
   const health = useRef({ channel: true, online: true, reload: true });
   const downTimer = useRef<number | undefined>(undefined);
@@ -108,7 +112,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
       setLoadState((state) => (state === "ready" ? state : "error"));
       return;
     }
-    const pins = new Map(data.map((sighting) => [sighting.id, sighting]));
+    const pins = pinsById(data);
     queue.forEach((change) => change(pins));
     setById(pins);
     setLoadState("ready");
@@ -127,9 +131,13 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
   useEffect(() => {
     if (!configured) return;
     watching.current = true;
-    health.current.online = navigator.onLine;
-    const start = () => void load(first(demo));
-    start();
+    // Sightings that came reached the server, whatever onLine says.
+    health.current.online = navigator.onLine || arrived !== null;
+    const start = async () => {
+      const answer = first(demo);
+      if (!arrived) await load(answer);
+    };
+    void start();
     // Without the client's code nothing is live, until it comes (useClient
     // goes on asking).
     const onClientCode = (here: boolean) => {
@@ -167,7 +175,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
       window.removeEventListener("online", onOnline);
       window.clearInterval(timer);
     };
-  }, [configured, demo, load, reload, checkHealth, startDownTimer]);
+  }, [arrived, configured, demo, load, reload, checkHealth, startDownTimer]);
 
   useEffect(() => {
     client.current = supabase;
