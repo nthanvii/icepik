@@ -49,11 +49,8 @@ import { readLayout, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
 import {
-  sightingSummary,
-  sightingTitle,
   statusLabel,
   statusOf,
-  timeAgo,
   type Sighting,
   type Status,
   type VoteType,
@@ -89,7 +86,6 @@ import {
   ReportsIcon,
   SearchIcon,
   ShieldIcon,
-  StatusIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
 import { loadOutline } from "./map-files";
@@ -99,6 +95,7 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { SightingCard } from "./sighting-card";
+import { SightingRows } from "./sighting-rows";
 import type {
   Bounds,
   MapApi,
@@ -1535,7 +1532,7 @@ export function MapApp() {
 
   // Before a card opens: where focus was, and how far down the list was. On
   // tablets the card takes the list's place, and the list forgets it.
-  function rememberForClosing() {
+  const rememberForClosing = useCallback(() => {
     const list = document.getElementById("panel-cards");
     if (!selectedId && !groupIds && list?.getClientRects().length) listScroll.current = list.scrollTop;
     const active = document.activeElement;
@@ -1545,21 +1542,27 @@ export function MapApp() {
       !active.closest(".detail-card, .modal-layer")
         ? active
         : null;
-  }
+  }, [selectedId, groupIds]);
 
   // Open a sighting's card and bring its pin into view.
-  function selectSighting(id: string) {
-    rememberForClosing();
-    setSelectedId(id);
-    setGroupIds(null);
-    setRevealCount((count) => count + 1);
-  }
+  const selectSighting = useCallback(
+    (id: string) => {
+      rememberForClosing();
+      setSelectedId(id);
+      setGroupIds(null);
+      setRevealCount((count) => count + 1);
+    },
+    [rememberForClosing],
+  );
 
-  function showSighting(id: string) {
-    selectSighting(id);
-    // On phones the panel covers the map, so get it out of the way.
-    if (isPhone()) setPanelOpen(false);
-  }
+  const showSighting = useCallback(
+    (id: string) => {
+      selectSighting(id);
+      // On phones the panel covers the map, so get it out of the way.
+      if (isPhone()) setPanelOpen(false);
+    },
+    [selectSighting],
+  );
 
   // A tapped alert: once the pins have loaded, open its sighting as tapping
   // its pin does. If it isn't there, show where it was, and look once more when
@@ -2054,7 +2057,10 @@ export function MapApp() {
     if (event.detail === 0) searchInput.current?.focus();
   }
 
-  const nearby = bounds ? sightings.filter((s) => inBounds(s, bounds)) : [];
+  const nearby = useMemo(
+    () => (bounds ? sightings.filter((s) => inBounds(s, bounds)) : []),
+    [sightings, bounds],
+  );
   const counts: Record<Status, number> = { verified: 0, unverified: 0, disputed: 0 };
   nearby.forEach((s) => counts[statusOf(s)]++);
   // The side panel's "Your places": home, work, then named places.
@@ -2458,16 +2464,13 @@ export function MapApp() {
                     ) : null}
                   </div>
                 ) : (
-                  nearby.map((sighting) => (
-                    <SightingRow
-                      key={sighting.id}
-                      sighting={sighting}
-                      now={now}
-                      mine={activity.posts.has(sighting.id)}
-                      pressed={sighting.id === selectedId}
-                      onClick={() => showSighting(sighting.id)}
-                    />
-                  ))
+                  <SightingRows
+                    sightings={nearby}
+                    now={now}
+                    posts={activity.posts}
+                    selectedId={selectedId}
+                    onOpen={showSighting}
+                  />
                 )}
               </div>
             </section>
@@ -2590,16 +2593,13 @@ export function MapApp() {
               </button>
             </header>
             <div className="group-list">
-              {group.map((sighting) => (
-                <SightingRow
-                  key={sighting.id}
-                  sighting={sighting}
-                  now={now}
-                  mine={activity.posts.has(sighting.id)}
-                  pressed={false}
-                  onClick={() => showSighting(sighting.id)}
-                />
-              ))}
+              <SightingRows
+                sightings={group}
+                now={now}
+                posts={activity.posts}
+                selectedId={null}
+                onOpen={showSighting}
+              />
             </div>
           </section>
         ) : null}
@@ -2950,38 +2950,5 @@ export function MapApp() {
       </p>
     </div>
     </BackSteps>
-  );
-}
-
-function SightingRow({
-  sighting,
-  now,
-  mine,
-  pressed,
-  onClick,
-}: {
-  sighting: Sighting;
-  now: number;
-  mine: boolean;
-  pressed: boolean;
-  onClick: () => void;
-}) {
-  const { t } = useT();
-  const status = statusOf(sighting);
-  return (
-    <button type="button" className="report-row" aria-pressed={pressed} onClick={onClick}>
-      <span className={`row-icon status-${status}`}>
-        <StatusIcon status={status} />
-      </span>
-      <span className="row-text">
-        <span className="row-address">{sightingTitle(sighting)}</span>
-        <span className="row-title">{sightingSummary(sighting)}</span>
-        <span className="row-meta facts">
-          <span className={`status-text-${status}`}>{statusLabel(status)}</span>{" "}
-          <time dateTime={sighting.created_at}>{timeAgo(sighting.created_at, now)}</time>
-          {mine ? <> <span>{t("sighting.yourPost")}</span></> : null}
-        </span>
-      </span>
-    </button>
   );
 }
