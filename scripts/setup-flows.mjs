@@ -3,7 +3,8 @@
 // what the browser keeps:
 //
 //   - it opens by itself after the terms, once: finishing or closing it is
-//     remembered on this device, the demo's apart from the real map's;
+//     remembered on this device, the demo's apart from the real map's; the
+//     tab's title names it as long as it is open;
 //   - it never asks for location by itself: the Location step asks, "Not
 //     now" is remembered and nothing asks after it, and closing the setup
 //     early leaves the map's own first-visit ask as it was;
@@ -199,7 +200,7 @@ function pageStubs() {
   }
 }
 
-async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false } = {}) {
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state } = {}) {
   const [width, height] = size.split("x").map(Number);
   if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
   const context = await (notifications ? fullBrowser : browser).newContext({
@@ -209,6 +210,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
     timezoneId: "UTC",
     locale: "en-US",
     reducedMotion,
+    storageState: state,
   });
   const allowed = [...(position ? ["geolocation"] : []), ...(notifications ? ["notifications"] : [])];
   if (allowed.length) await context.grantPermissions(allowed, { origin: url });
@@ -518,6 +520,44 @@ if (wants("first")) {
   await page.waitForTimeout(1000);
   check("It doesn't open again on this device", !(await page.locator(SETUP).count()));
   await page.context().close();
+
+  // Back on a slow phone, the terms agreed to and the setup not finished: it
+  // opens while React is still taking over the page. What is left of that
+  // waits for the first answer of a server action, and then writes the page's
+  // own title.
+  const before = await firstVisit({ size: "390x844" });
+  await waitSetupShown(before);
+  const state = await before.context().storageState();
+  await before.context().close();
+  let slow;
+  const titles = [];
+  for (let i = 0; i < 3; i++) {
+    await slow?.context().close();
+    const context = await newContext({ size: "390x844", state });
+    let answer;
+    const held = new Promise((go) => (answer = go));
+    await context.route(`${url}/`, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await held;
+      await route.continue().catch(() => {});
+    });
+    slow = await context.newPage();
+    await (await context.newCDPSession(slow)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+    await slow.goto(url, { waitUntil: "domcontentloaded" });
+    await waitSetupShown(slow, 30000);
+    await slow.waitForTimeout(500);
+    answer();
+    await slow.waitForTimeout(1500);
+    titles.push(await slow.title());
+  }
+  check("The tab's title still names the setup after the first answer of a server action", titles.every((title) => title === "Set up · ICEPik"), titles.join(", "));
+  await slow.evaluate(() => (document.querySelector("title").firstChild.nodeValue = "ICEPik"));
+  check("...also when the page's own title is written again", (await slow.title()) === "Set up · ICEPik", await slow.title());
+  await slow.click(`${SETUP} .modal-head .icon-button`);
+  await slow.waitForSelector(SETUP, { state: "detached" });
+  await slow.waitForTimeout(500);
+  check("...and is the page's own again once the setup is closed", (await slow.title()) === "ICEPik", await slow.title());
+  await slow.context().close();
 }
 
 // Light or dark: the setup's first step, Settings, the device's own setting,

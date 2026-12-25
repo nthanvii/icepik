@@ -444,7 +444,19 @@ export function MapApp() {
           ? demo ? "page.titleSetupDemo" : "page.titleSetup"
           : demo ? "page.titleDemo" : "page.title";
   useEffect(() => {
-    document.title = t(pageTitleKey);
+    const title = t(pageTitleKey);
+    // React writes the page's own title once more when it has taken over the
+    // whole page, which can be after a dialog opened: put this one back.
+    const observer = new MutationObserver(() => {
+      if (document.title !== title) setTitle();
+    });
+    const setTitle = () => {
+      document.title = title;
+      observer.takeRecords(); // Not its own change.
+    };
+    setTitle();
+    observer.observe(document.head, { childList: true, characterData: true, subtree: true });
+    return () => observer.disconnect();
   }, [pageTitleKey, t]);
   // Why the setup's "Show where I am" couldn't show the dot on the map.
   const [setupLocationProblem, setSetupLocationProblem] = useState<"outside" | "demo" | null>(null);
