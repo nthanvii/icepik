@@ -37,6 +37,7 @@ import { usePressUnderPhoto, useSecondPress } from "@/lib/double-press";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { alertCategory, METERS_PER_MILE } from "@/lib/alerts/strings";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { createFlag } from "@/lib/flag";
 import { formatAlertDistance, formatTime } from "@/lib/i18n/format";
 import { currentUnits, useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core";
@@ -80,15 +81,14 @@ import {
   CloseIcon,
   DocumentIcon,
   LocateIcon,
-  MinusIcon,
   PlaceIcon,
-  PlusIcon,
   ReportsIcon,
   SearchIcon,
   ShieldIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
 import { loadOutline } from "./map-files";
+import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
 import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
@@ -994,24 +994,24 @@ export function MapApp() {
   }
 
   // Phones: + and − after a tap on the map, and while they're in use.
-  const [zoomShown, setZoomShown] = useState(false);
+  const [zoomShown] = useState(createFlag);
   const zoomTimer = useRef<number | undefined>(undefined);
   function showZoom() {
-    setZoomShown(true);
+    zoomShown.set(true);
     window.clearTimeout(zoomTimer.current);
-    zoomTimer.current = window.setTimeout(() => setZoomShown(false), ZOOM_SHOWN_MS);
+    zoomTimer.current = window.setTimeout(() => zoomShown.set(false), ZOOM_SHOWN_MS);
   }
   useEffect(() => () => window.clearTimeout(zoomTimer.current), []);
 
   // Phones: "Submit a report" is only its + while the person moves the map.
-  const [roaming, setRoaming] = useState(false);
+  const [roaming] = useState(createFlag);
   const roamTimer = useRef<number | undefined>(undefined);
   function roam(moving: boolean) {
     window.clearTimeout(roamTimer.current);
     if (moving) {
       waiting.current?.abort();
-      setRoaming(true);
-    } else roamTimer.current = window.setTimeout(() => setRoaming(false), ROAM_REST_MS);
+      roaming.set(true);
+    } else roamTimer.current = window.setTimeout(() => roaming.set(false), ROAM_REST_MS);
   }
   useEffect(() => () => window.clearTimeout(roamTimer.current), []);
 
@@ -2714,25 +2714,12 @@ export function MapApp() {
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            className="report-button"
-            data-small={(roaming && !checkingSpot) || undefined}
-            onClick={startReport}
-            aria-busy={checkingSpot || undefined}
+          <ReportButton
+            roaming={roaming}
+            checking={checkingSpot}
             inert={sheetCovers || starterCovers}
-          >
-            <PlusIcon />
-            {/* Starting at a searched place: the spot near it is being checked
-                (Escape stops it). */}
-            <span className="report-label">
-              <span>
-                {checkingSpot
-                  ? tr("map.report.checking", {}, { sr: (chunks) => <span className="visually-hidden">{chunks}</span> })
-                  : t("map.report.start")}
-              </span>
-            </span>
-          </button>
+            onClick={startReport}
+          />
         )}
 
         {/* Hidden, and out of the Tab order, while a card covers them. Out of
@@ -2752,32 +2739,7 @@ export function MapApp() {
           >
             <LocateIcon />
           </button>
-          {/* On phones + and − stay out of the way until they're needed: a tap on
-              the map shows them for a while (showZoom, globals.css). A pinch
-              does the same, but not everyone can make one (WCAG 2.5.1). */}
-          <div
-            className="map-control-group"
-            data-shown={zoomShown || picking !== null || undefined}
-            onPointerDown={showZoom}>
-            <button
-              type="button"
-              className="map-control"
-              aria-label={t("map.controls.zoomIn")}
-              title={t("map.controls.zoomIn")}
-              onClick={() => mapApi.current?.zoomIn()}
-            >
-              <PlusIcon />
-            </button>
-            <button
-              type="button"
-              className="map-control"
-              aria-label={t("map.controls.zoomOut")}
-              title={t("map.controls.zoomOut")}
-              onClick={() => mapApi.current?.zoomOut()}
-            >
-              <MinusIcon />
-            </button>
-          </div>
+          <ZoomButtons shown={zoomShown} keepShown={picking !== null} onUse={showZoom} mapApi={mapApi} />
         </div>
 
         {/* Tells screen readers the searched place is on the map, and when a
