@@ -39,6 +39,8 @@
 //     photo carries a camera model and GPS position);
 //   - the card shows the photos and opens them large; Escape closes the
 //     photo, not the card;
+//   - a card asks for its photos one after the other: a vote waits for one of
+//     them at most, and a card that is closed asks for no more;
 //   - when the database refuses (an account the browser thinks is old
 //     enough but isn't), the report is still posted and the notice says the
 //     photos weren't added;
@@ -51,7 +53,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -80,7 +82,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, card, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -1325,6 +1327,63 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.unrouteAll({ behavior: "wait" });
     check(label("...and the report opens when it is posted"), (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1);
     await page.context().close();
+  }
+
+  if (wants("card")) {
+    // The card of somebody else's sighting, which has two photos.
+    const nearIt = { latitude: 39.958, longitude: -75.158 };
+    const openCard = async (page) => {
+      await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+      await opened(page, ".detail-card");
+    };
+    const loaded = (page, count) =>
+      page.waitForFunction((count) => document.querySelectorAll(".detail-photo img").length === count, count, { timeout: 5000 }).then(() => true, () => false);
+    // The photos and votes the server is asked for, in order. Each photo's
+    // answer waits for its gate.
+    const holdPhotos = async (page) => {
+      const asked = [];
+      const answers = [gate(), gate()];
+      await page.route(page.url(), async (route) => {
+        const request = route.request();
+        const body = request.method() === "POST" ? (request.postData() ?? "") : "";
+        const position = Number(body.match(/"position":(\d)/)?.[1]);
+        if (position) asked.push(`photo ${position}`);
+        else if (body.includes('"vote"')) asked.push("vote");
+        if (!position) return route.fallback();
+        const response = await route.fetch().catch(() => null);
+        await answers[position - 1].opened;
+        if (response) await route.fulfill({ response }).catch(() => {});
+      });
+      return { asked, answers };
+    };
+    {
+      const page = await newPage(path, { position: nearIt });
+      const { asked, answers } = await holdPhotos(page);
+      await openCard(page);
+      await page.locator(".vote-up").click();
+      await page.waitForTimeout(500);
+      answers[0].open();
+      const thanked = await page.waitForFunction(() => document.querySelector(".notice")?.textContent.startsWith("Thanks for confirming"), null, { timeout: 5000 }).then(() => true, () => false);
+      check(label("A vote on a card that is loading its photos waits for one photo, not for all"), thanked, asked.join(", "));
+      answers[1].open();
+      check(label("...and then both photos show"), await loaded(page, 2), asked.join(", "));
+      await page.context().close();
+    }
+    {
+      const page = await newPage(path);
+      const { asked, answers } = await holdPhotos(page);
+      await openCard(page);
+      await page.locator(".detail-card .icon-button").first().click();
+      await page.waitForSelector(".detail-card", { state: "detached" });
+      await page.waitForTimeout(500);
+      answers[0].open();
+      await page.waitForTimeout(1500);
+      check(label("A card that is closed asks for no more photos"), asked.join(", ") === "photo 1", asked.join(", "));
+      answers[1].open();
+      await openCard(page);
+      check(label("...and opened again it shows them all"), await loaded(page, 2), asked.join(", "));
+      await page.context().close();
+    }
   }
 
   if (wants("allowed")) {
