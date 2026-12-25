@@ -361,16 +361,16 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved | done in stage 2 |
-| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
-| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
+| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave |  |
 | 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved | done in stage 2 |
-| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved |  |
-| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved |  |
-| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved |  |
-| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved |  |
-| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved |  |
-| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved |  |
+| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved | done in stage 2 |
+| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved | done in stage 2 |
+| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | after stage 2 |  |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -384,8 +384,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
-| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
-| 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice |  |
+| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved | done in stage 2 |
+| 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
@@ -519,7 +519,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no | not done |  |
 | 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes | approved |  |
 | 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
-| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved |  |
+| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved | done in stage 2 |
 | 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved |  |
 | 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes | approved |  |
@@ -1095,6 +1095,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the card needs two sightings, but `groupIds` stays set. Steps: open a group of two (same spot), wait until one expires or is deleted. The card disappears without the notice that a single card gives ("A vanishing card is explained", `docs/accessibility-checklist.md:229`), focus falls to the page, and the next Back or Escape does nothing visible, because an invisible layer is still counted. Seen in a browser: when one of two expired, the card was gone, no message came and focus was on the page.
 - Fix: keep the group's card while one sighting is left (`> 0` instead of `> 1` at 1169, 1170 and 2420; the text for one, `map.group.title.one`, exists: "1 sighting here"). When none is left, clear `groupIds` and do what `onSelectedGone` does, with its notice.
 - Checks: none.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`cards`), which failed on the code before.
 
 ### 2.10 Closing a group's card loses the list position and the place focus came from
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1102,6 +1103,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `selectSighting` stores `listScroll` and `cardOpener`; `onSelectGroup` only does `setSelectedId(null); setGroupIds(ids)`. Steps on a tablet: scroll the list down, tap a cluster whose pins share one spot, close the card: the list is back at the top (`globals.css:4661` hides the list while a card is open). `docs/accessibility-checklist.md:312` promises that "closing a card puts the list back where it was". With the keyboard, focus goes to the map, or to the opener of an earlier card, instead of the cluster. Seen in a browser: the focus half, at 768x1024 and 1024x768. The list half did not happen in Chrome at these sizes, because Chrome gives a hidden list its place back by itself, so check it in Safari first.
 - Fix: move the lines that remember the opener and the list position into one function that both use. Focus on the cluster comes back only if its marker still exists, so that half needs 2.22 (or 3.2).
 - Checks: none.
+- Done in stage 2: both kinds of card remember the list and where focus was in one function. The group on the map is still there when its card closes, so focus goes back to it. New check: `setup-flows.mjs` (`cards`, 1024x768). The list half could not be made to fail in Chrome.
 
 ### 2.11 Cancel can fail to put the screen back
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1129,6 +1131,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `const busy = selectedId || groupIds || searchResult || picking || mapApi.current.moved()` is read after `await loadServiceArea()`, but all except `moved()` still hold the values from before that wait. Steps: on a slow connection, tap a pin while the covered area (about 96 KB) is still loading. The card opens, then the map flies to the person's city, away from the pin. It happens only if the pin needed no move to stay clear of the card; otherwise `moved()` is already true.
 - Fix: read these from `latestScreen` (add `selectedId` and `groupIds` to it). Also return before the wait when none of the three branches applies, so that later position fixes do nothing here.
 - Checks: none.
+- Done in stage 2, with 10.1 and 2.12: what is on screen is looked at after the waiting, not before it. New check: `setup-flows.mjs` (`position`), with a group's card opened while the outline of the covered places was held back; it failed on the code before.
 
 ### 2.14 After dismissing the location question, the locate button never asks again
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1137,6 +1140,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - In the same hook: where the browser has no `navigator.geolocation`, the second tap says nothing, because the status is already "unavailable" and the effect at 1357 does not run again. Rare.
 - Fix: before giving that notice, ask `locationPermission()` in the hook; if it says "prompt", call `me.locate()`. Simply deleting line 1370 also works, but shows the "why we ask" line for a moment to people who did block it.
 - Checks: `setup-flows.mjs` covers location in the setup only.
+- Done in stage 2, as written. The second point (no `navigator.geolocation`) went with 10.1. New check: `setup-flows.mjs` (`position`).
 
 ### 2.15 A message can close while someone is reading or using it
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1144,6 +1148,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `docs/accessibility-checklist.md:264` says that "Pointing at it, or focus in it, stops the time while it lasts". Three gaps: a different message that replaces one under the pointer keeps the same element, so no new `pointerenter` comes and its 20 seconds start at once; the pointer leaving starts the time although focus is still on its close button; and when the time is up with focus inside, focus falls to the page (`dismissNotice` puts it back, the timer does not).
 - Fix: keep one ref for "pointer over" and one for "focus in", and let `startNoticeTimer` do nothing while either is set. That also removes the third gap.
 - Checks: none for the timing.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`messages`), with the 20 seconds shortened in the check; two of them failed on the code before.
 
 ### 2.16 "Connection lost" stays on screen after the connection is back
 - Group: B (a message closes earlier than today). Stage: 2. Risk: low. Effort: small. Recommend: yes, because it is a wrong statement in a safety app.
@@ -1151,6 +1156,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: when `live` turns true again only `lostSaid.current = false` runs. The message "Connection lost. New sightings won't show until you're back online." stays for the rest of its 20 seconds, and with "Keep messages until I close them" until it is closed, while the list beside it is live again.
 - Fix: when `live` turns true and this is still the message showing, close it. `noticeKind` already exists for "which message is it"; add a second value.
 - Checks: none; no script takes the map offline.
+- Done in stage 2, as written; only this message closes, not another one that came meanwhile. New checks: `setup-flows.mjs` (`messages`).
 
 ### 2.17 Late search results replace the Reports list on phones
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1158,6 +1164,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: comment 1384-1386 says the Reports tab "always opens the list". Steps on a phone: search something on a slow connection, press Enter, tap Reports. The list shows, then the results arrive and `.app[data-panel="open"] .panel:has(.search-results) .panel-cards { display: none }` takes the list away (seen in a browser). `startReport` has the same gap on tablets and desktop, where the search box stays on the map: results that arrive while a spot is being chosen open over it. "Search: late results" is listed as not rechecked in the checklist (715); this part of it is still true.
 - Fix: call `stopSearch()` as well, in both places.
 - Checks: none for a search that is still waiting.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`map`) on a phone, a tablet and a computer; all three failed on the code before.
 
 ### 2.18 One failed request hides photos for the whole visit, and it is sent when nobody needs it
 - Group: B (changes when a request is sent, and removes a server action). Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1166,6 +1173,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: the page is rendered per request anyway: let `app/page.tsx` and `app/demo/page.tsx` work it out and pass it down as a boolean, and delete the action, the state and the effect. The alternative that touches less is to ask when the report form opens, and again after a failure.
 - Gain: one request less at the start of every visit.
 - Checks: `scripts/photo-flows.mjs` covers the form with and without photos.
+- Done in stage 2, the first way: `lib/photo-server.ts` works it out when the page is made, and the server action is gone. A visit starts with one request less. New check: `photo-flows.mjs` (`anonymous`), which failed on the code before.
 
 ### 2.19 Every failed action is explained as "Too many tries"
 - Group: B (another message for some cases). Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -1289,6 +1297,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: ignore a press on these for half a second after they opened (`pressedSoonAfter` in `lib/double-press.ts`), as the photo does since 4.37 and 4.44. Nothing on screen changes. A wanted press that quick would be ignored too.
 - Checks: none yet.
 - The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
+- Done in stage 2 as you said, for everything that opens a dialog or starts a report from the map screen (`useSecondPress` in `lib/double-press.ts`). Enter and Space count as typing and are never held back. New checks: `setup-flows.mjs` (`twice`), 20 of them: the three cases, on a phone, a tablet and a computer; Escape, Back and Enter right after; and a normal press after the half second. The checks that press something just after opening it now wait for it (`scripts/lib/opened.mjs`). Buttons that switch something on and off (the profile menu's, and Reports on a computer) still count every press, as before.
 
 ### 2.58 Presses and moves on the map while a dialog is on its way
 - Group: C. Stage: 2, with 2.57. Risk: low. Effort: small. Recommend: yes, then. Found by the fourth review of stage 1, 25 December 2026. Side effects of 2.27 and 2.50. Tried by me too.
@@ -1297,6 +1306,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: (1) a double tap on an entry of the profile menu, on a phone or tablet: the second tap does nothing now, but the browser also reports a double click, and the map zooms in one level. That counts as "the person moved the map", so it doesn't fly to their city when their position comes. (2) Moving the map with a finger doesn't end the wait, so the dialog opens while the finger is still down. (3) On a phone that is busy for more than a second, a press on something else that was made in that time counts as the rest of a double press and is lost. It was only made to happen by blocking the page.
 - Fix: stop the double click in the same place; end the wait when the map is moved; count from when the first press was made, not from when it was handled. The first and the third were tried by the reviewer, in a copy: the checks of `waiting` still pass.
 - Checks: add one at 390x844 that the zoom stays the same.
+- Done in stage 2, all three points. New checks: `setup-flows.mjs` (`waiting`, 390x844, and one with a page kept busy); all three failed on the code before.
 
 ## Speed (area 2)
 
@@ -2595,6 +2605,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - The same cause, in Settings, Places, Set on map (`pickPlace`): with Move pin active, the report form comes back over the map at once, and when it closes, choosing the place has ended too. When a report's first spot had been tapped but not yet used, its pin "New sighting" stays on the map after the place is saved, until the next report; Escape doesn't remove it. All three seen in a browser.
 - Fix: at the start of `openSetup` and `pickPlace`, end what is being chosen: a place or a name by clearing it, a report with `cancelReport()`, after the question Escape already asks when something was typed (map:951, `report.discard`).
 - Checks: `setup-flows.mjs` part "settings" opens the setup only with nothing else going on. Add this case.
+- Done in stage 2: "Open setup", and choosing a place on the map from Settings, now first end the report or place that was being chosen on the map. If something was typed in the report, the question that Escape asks comes first, and No keeps Settings and the report. It uses `endReport()` and not `cancelReport()` as the item said: Cancel moves the map and the search back to before the report, which would take away a place just searched for. Checks: `setup-flows.mjs`, part `settings` (5 new checks). All five failed on the code before.
 
 ### 6.20 Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person
 - Group: C. Stage: 2, with 5.1, 5.8 and 6.2 (the same key is lost in three ways). Risk: medium (accounts). Effort: small. Recommend: yes, high priority.

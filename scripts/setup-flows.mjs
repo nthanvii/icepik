@@ -2520,11 +2520,13 @@ if (wants("twice")) {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
     check(`${size}: Escape right after it stops it at once`, !(await picking(page)));
+    await page.waitForTimeout(550);
     await page.click(".report-button");
     await page.waitForSelector(".pick-banner");
     await page.goBack({ waitUntil: "commit" }).catch(() => {});
     await page.waitForTimeout(200);
     check(`${size}: ...and so does Back`, !(await picking(page)) && (await page.locator(".report-button").count()) === 1);
+    await page.waitForTimeout(550);
     await page.click(".report-button");
     await page.waitForSelector(".pick-banner");
     await page.waitForTimeout(600);
