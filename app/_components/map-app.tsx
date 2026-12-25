@@ -1046,13 +1046,6 @@ export function MapApp() {
   function onMapKeyDown(event: React.KeyboardEvent) {
     if (event.key !== "Enter" && event.key !== " ") return;
     const target = event.target as HTMLElement;
-    // Pins and clusters are Tab stops with role="button", but Leaflet only
-    // listens for clicks on them: Enter and Space click them, as on a button.
-    if (target.classList?.contains("leaflet-marker-icon") && target.getAttribute("role") === "button") {
-      event.preventDefault();
-      target.click();
-      return;
-    }
     if (!target.classList?.contains("leaflet-container")) return;
     if (!picking && !naming) return;
     const center = mapApi.current?.center();

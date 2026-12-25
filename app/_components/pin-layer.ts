@@ -16,7 +16,7 @@ type Drawn = {
   html: string;
 };
 
-// A tap on a pin or a circle.
+// A tap, Enter or Space on a pin or a circle.
 type Actions = {
   onPin: (sighting: Sighting) => void;
   onCluster: (members: Sighting[]) => void;
@@ -31,6 +31,13 @@ export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
     const entry: Drawn = { marker, members, selected: false, language, html: htmlOf(members, false) };
     const open = () => (entry.members.length > 1 ? onCluster(entry.members) : onPin(entry.members[0]));
     marker.on("click", open);
+    // Not by way of a click: once the map was dragged, Leaflet drops a click
+    // that didn't start with a press.
+    marker.on("keydown", ({ originalEvent }) => {
+      if (originalEvent.key !== "Enter" && originalEvent.key !== " ") return;
+      originalEvent.preventDefault();
+      open();
+    });
     marker.addTo(layer);
     // Like the report list, a pin tells screen readers whether it is selected.
     if (members.length === 1) marker.getElement()?.setAttribute("aria-pressed", "false");
