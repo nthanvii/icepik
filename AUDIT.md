@@ -379,7 +379,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
 | 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
-| 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
+| 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  | done in stage 2 |
 | 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
@@ -396,20 +396,20 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved | done in stage 2 |
-| 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
+| 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low | after stage 2 |  |
 | 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes | approved | done in stage 2 |
 | 2.36 | The panel: `<NearbyList>`, "Your places", the rights card and the area card | A | 2 | low | medium | yes | approved | done in stage 2 |
-| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes | approved |  |
+| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes | approved | done in stage 2 |
 | 2.38 | The map's buttons and the report button | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.39 | The notice for new sightings nearby | A | 2 | low | small | yes | approved | done in stage 2 |
-| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes | approved |  |
-| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved |  |
-| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved |  |
-| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved |  |
+| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved | done in stage 2 |
+| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved | done in stage 2 |
 | 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done |  |
 | 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved | done in stage 2 |
 | 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved | done in stage 2 |
@@ -429,19 +429,19 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.16 | A focused pin can be completely hidden under the panel, or above the map's edge | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes | approved | done in stage 2 |
-| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved |  |
+| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved | done in stage 2 |
 | 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
 | 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  | done in stage 2 |
 | 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved | done, `aa70ce4`, in pull request 38 |
 | 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, in pull request 38 |
 | 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, in pull request 38 |
-| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved |  |
+| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
-| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved |  |
+| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
 | 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | after stage 2 |  |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | after stage 2 |  |
-| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved |  |
+| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | really rare: leave |  |
 | 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | after stage 2 |  |
 | 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved |  |
@@ -462,7 +462,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
 | 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave |  |
-| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved |  |
+| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
 | 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
@@ -1258,6 +1258,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the title says "Set up · ICEPik" at first. When the first answer from a server action arrives, Next.js puts the page's own title back.
 - Fix: set it again when that happens.
 - Checks: `setup-flows.mjs`: the title a few seconds after the setup opened.
+- Done in stage 2. The title is now a `<title>` in the two pages instead of a line in their metadata: React wrote the metadata's title once more after everything else, on a slow phone after the setup had opened. So nothing writes over the open dialog's title any more, and nothing has to watch for it and put it back, as the item had suggested. Checks: `setup-flows.mjs`, part `first` (3 new checks). "On a slow phone the tab's title still names the setup a while after it opened" failed on the code before in all three of its page loads.
 
 ### 2.53 Two ways to lose a press in the first moments
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the second review of stage 1, 24 December 2026. A side effect of 2.50.
@@ -1404,6 +1405,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - (c) map:376: `noticeKind` belongs inside the notice; every `showNotice` sets both.
   - (d) map:1377: `togglePanel` works out `panelOpen ?? !isPhone()` again; it is `panelShown` (1185).
 - Checks: none beyond those named for the groups.
+- Done in stage 2. (a) `useCard` keeps one value for the open card, (b) `useSearch` one for what a search came to, (c) `useNotices` keeps a notice and its kind together, (d) `togglePanel` uses `panelShown`.
 
 ### 2.31 Effects that aren't needed
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1463,6 +1465,7 @@ Each is one item, in this order. All are Group A, Stage 2, and change nothing pe
 - Risk: medium (Cancel saves and restores its state, 1497-1507 and 660-664; Back closes its results). Effort: medium. Recommend: yes, after 2.17.
 - Where: map:430-440, 1029-1033, 1136-1144, 1798-1911, 2158-2261
 - Checks: `capture-layout.mjs` ("reports-search"); no script covers Escape, late results or Cancel, so test those by hand or add them first.
+- Done in stage 2, with 2.30 (b): `useSearch` and `SearchBox` in `app/_components/search-box.tsx`. New checks, written first and passed on the code before too: `setup-flows.mjs` (`search`), with Escape step by step, answers that come late, what closes the results, and what a cancelled report puts back.
 
 ### 2.38 The map's buttons and the report button
 - Risk: low. Effort: small. Recommend: yes, as step (b) of 2.24.
@@ -1480,21 +1483,25 @@ Each is one item, in this order. All are Group A, Stage 2, and change nothing pe
 - Risk: medium (`picking` is shared with reports). Effort: medium. Recommend: yes.
 - Where: map:319-320, 351, 1645-1769, 2450-2483
 - Checks: `setup-flows.mjs`, part "places"; `capture-layout.mjs`.
+- Done in stage 2: `usePlaceChoice` and `NamingForm` in `app/_components/place-choice.tsx`.
 
 ### 2.41 The cards: `useCard` and `<GroupCard>`
 - Risk: medium (focus, list position and the grow animation have an order between them). Effort: medium. Recommend: yes, after 2.8 to 2.10 and with 2.30 (a).
 - Where: map:338-342, 892-917, 1146-1181, 1268-1346, 1435-1457, 1771-1796, 2407-2448
 - Checks: `alerts-flows.mjs`, part "tap"; nothing covers the group card, voting or deleting.
+- Done in stage 2, with 2.30 (a): `useCard` and `GroupCard` in `app/_components/open-card.tsx`. `setup-flows.mjs` (`cards`) covers the card of a group since 2.8 to 2.10.
 
 ### 2.42 Reporting: `useReport`
 - Risk: high (Cancel, moving the pin, searched places, and checks that overtake each other). Effort: large. Recommend: yes, but second to last, and only after 2.11 has a check of its own.
 - Where: map:352-364, 629-682, 741-747, 877-890, 1488-1643, 2484-2535, 2637-2680
 - Checks: `photo-flows.mjs`, `capture-layout.mjs` and `a11y-audit.mjs` open the form at a searched place (Rittenhouse Square). Nothing covers Cancel, moving the pin, or checks that overtake each other.
+- Done in stage 2: `useReport`, `PickBanner` and `ReportDialog` in `app/_components/reporting.tsx`. New checks, written first and passed on the code before too: `setup-flows.mjs` (`spot`), 38 at 1280x800 and 390x844: a second tap that overtakes the first, a spot that can't be checked, moving the pin, going back to the form or to the searched place, another search meanwhile, and Cancel. The case of 2.11 is left as it was.
 
 ### 2.43 The setup's preview and centering on the person
 - Risk: medium. Effort: medium. Recommend: yes, last, after 2.12 to 2.14.
 - Where: map:323-336, 385-410, 762-855, 1278-1306, 1348-1374, 2536-2558
 - Checks: `setup-flows.mjs:578-669`, parts "preview", "motion" and "outside".
+- Done in stage 2: `useMyLocation` and `LocationBanner` in `app/_components/my-location.tsx`.
 
 ### 2.44 Dialogs, focus, Back and Escape
 - Risk: high. Effort: medium. Recommend: no. After the moves above about 300 lines of this are left, they are what ties the groups together, and moving them would only pass every group's state to another file.
@@ -1720,6 +1727,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
   - The two comments at 163-164 describe different things and are stuck together.
 - Fix: move the image and vector map into one file (`base-map.ts`) and the covered-area rule into another (`stay-in-area.ts`), each a function that takes the map and returns its clean-up. Two commits, no change in behavior. Keep the order in which the three `moveend` listeners are added (518, 581, 606). Then remove the leftovers. This should leave about 600 lines in `sightings-map.tsx`.
 - Checks: `setup-flows.mjs` (theme switch, preview, drag), `capture-layout.mjs --compare`. Nothing covers the rule that keeps the map on the covered area: add a drag out to sea first.
+- Done in stage 2: `app/_components/base-map.ts` (the map behind the pins, vector and images) and `app/_components/stay-in-area.ts` (the covered places), and the leftovers are gone. `sightings-map.tsx` went from 940 lines to 610. New check, written first: `setup-flows.mjs` (`sea`): out at sea the map glides back, over land it stays.
 
 ### 3.20 Two exported functions of the pin check are never used
 - Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -1833,6 +1841,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser, all four, at 390x844 and 1280x800. The second report's form, with what had been typed in it, was gone 70 to 100 ms after the first report's photo was let go. The dead screen of result 4 also came with nothing held back (processor slowed 6 times).
 - Fix: "Move pin" does nothing and is `aria-disabled` while `busy || waiting || photoWork`; the search icon and the nearby rows while `busy`. (During the wait for a photo a nearby row closes the form cleanly, as Cancel does.) With 4.3 done, `photoWork` also covers an open photo.
 - Checks: none. Add to `photo-flows.mjs`: hold the upload, press "Move pin", then a nearby row.
+- Done in stage 2. While a report is being posted, "Move pin", the search icon and the sightings under "Already reported nearby?" do nothing, as Cancel and Close; "Move pin" also while the report waits for a photo, because it would be sent from behind the map. They are `aria-disabled` and look as before. Unlike the item says, "Move pin" still works while a photo is only being prepared: since stage 1 such a photo waits until the form is back, so result 4 can't happen any more (the part `covers` checks it). Checks: `photo-flows.mjs`, new part `posting` (5 checks); 4 of them failed on the code before.
 
 ### 4.5 While its photos are being sent, your own report is shown to you as somebody else's
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, as part of 2.45.
@@ -1859,6 +1868,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Also for the launch, if photos stay server actions: each photo counts towards that same limit, together with votes and reports, and again each time a card is opened. Ten openings of a card with three photos within a minute reach 30, and several people can share one address. After that a vote or report fails with "Too many tries. Wait a minute." The rule isn't set yet (`README.md:110`): choose the number with photos in mind.
 - Gain: step 1: a vote or post right after opening a card waits for one photo's answer instead of three, and a closed card's photos no longer use the connection (up to 1.8 MB).
 - Checks: `photo-flows.mjs` catches and replays the card's request by its `next-action` header and `"position"` (`:787-797`, `848-850`, `900-901`, `918-946`). Step 2 must change those parts, and they must still prove the same: a photo only while the pin is on the map, refused for the demo. Step 1 changes no script. Add for both: vote while a photo's answer is held back, and close the card while one is held.
+- Done in stage 2. Step 1 only. A card asks for its next photo when the one before has arrived, and for nothing more once it is closed. So a vote waits for one photo's answer at most. Checks: `photo-flows.mjs`, new part `card`: a vote while the first photo's answer is held back, and a card closed while it is held back. Both failed on the code before. Step 2 (a route of its own for photos) is not done: it is only wanted if votes still wait on the live site.
 
 ### 4.7 When the answer gets lost, the report can be posted twice
 - Group: B (one more question to the server after a failed request). Stage: 3. Risk: medium. Effort: medium. Recommend: yes.
@@ -1881,6 +1891,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser (Chromium on a computer) at 1280x800, 390x844 and 800x1100: one Back closed both. The photo lay over the shrinking copy of the card for about a quarter of a second. And someone who presses Back twice, once for the photo and once for the card, leaves ICEPik with the second press.
 - Fix: add the layer "card", live when no dialog is open and a card is, and `useBackStep("card", open !== null, close)` in `sighting-photos.tsx`, closing through the dialog (`PhotoViewer` already takes a `ref`) so that focus returns to the thumbnail.
 - Checks: none; `photo-flows.mjs:832-838` checks Escape on the card's photo only. Add Back next to it, as `:763` does for the form.
+- Done in stage 2. Back closes a card's large photo, focus goes back to its button, and only the next Back closes the card. The photo's dialog itself (`photo-viewer.tsx`) now says that Back closes it, for the card and the report form alike, instead of a line in each of the two: so Back is never caught by a photo that has gone in another way. Checks: `photo-flows.mjs`, part `card`, at 1280x800 and 390x844 (6 checks); all failed on the code before, where the second Back left ICEPik.
 
 ### 4.10 A photo that fails half-way hides the next one, and its answer is not checked
 - Group: C for the server action, B for the database part. Stage: 3. Risk: low. Effort: small. Recommend: yes for the server action; the SQL line with the next migration.
@@ -2053,6 +2064,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser, by two of us: photo open, connection lost, photo closed 25 seconds later: the notice was gone and had never been visible at 390x844, and at both sizes it was not in the accessibility tree while the photo was open.
 - Fix: don't start the time limit while such a dialog is open (`document.querySelector("dialog[open]")`); start it when the dialog has closed, and show the message again then, as `showNotice` already does for a repeated one (`:483-488`), so that it is also announced. Making the notice a popover would not help, because a modal dialog makes those unusable too.
 - Checks: none. Add to `photo-flows.mjs`: offline while a card's photo is open, close it after 25 seconds, the notice shows.
+- Done in stage 2. While a photo is shown large, or the question before posting, a notice's 20 seconds don't run. One that came meanwhile is shown again when that closes, so screen readers hear it too, and then has all of its time. Checks: `photo-flows.mjs`, part `card`: without a connection while a card's photo is open (3 checks, with the 20 seconds shortened to 1.5); 2 of them failed on the code before: the notice was gone, and not read out.
 
 ### 4.31 A new cover isn't centred on the tap when the photo is small on screen
 - Group: C (privacy: part of a face can stay uncovered until the person moves the square). Stage: 1 or 2, with 4.1. Risk: low. Effort: small. Recommend: yes.
