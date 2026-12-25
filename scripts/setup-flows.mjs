@@ -44,7 +44,8 @@
 //     went on to do; without live updates the list says so;
 //   - answers that come late: an older reload of the sightings never takes away
 //     what a newer one brought, nor does one of the person's own votes undo a
-//     vote made meanwhile, or another account's posts replace this one's;
+//     vote made meanwhile, or another account's posts replace this one's, and
+//     after a reload that failed they are still theirs;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -1534,7 +1535,9 @@ async function until(done, timeout = 8000) {
 }
 const row = (page, text) => page.locator(".report-list .report-row").filter({ hasText: text });
 const shows = (locator, timeout = 5000) => locator.first().waitFor({ timeout }).then(() => true, () => false);
-// Less than 1 km from PHILADELPHIA, so it can be voted on from there.
+// The stand-in's sightings are numbered from 1.
+const pinId = (number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+// The second, less than 1 km from PHILADELPHIA, so it can be voted on from there.
 const NEAR = "Spring Garden Street";
 const YOUR_VOTE = "Your vote: confirmed";
 async function confirmSighting(page, name = NEAR) {
@@ -1573,7 +1576,7 @@ if (wants("late")) {
     await comeBack(page);
     await reloads.waiting(2);
     const [older, latest] = reloads.held;
-    const between = [...latest.rows, { ...latest.rows[1], id: "00000000-0000-4000-8000-000000000900", location_label: "Posted in between" }];
+    const between = [...latest.rows, { ...latest.rows[1], id: pinId(900), location_label: "Posted in between" }];
     if (newer === "answers") {
       await latest.answer(between);
       const there = await shows(row(page, "Posted in between"));
@@ -1610,6 +1613,38 @@ if (wants("late")) {
     const kept = await cardSays(page, YOUR_VOTE, 500);
     if (first) check("...nor one made before they were loaded at all", early && kept, JSON.stringify({ early, kept }));
     else check("A slow reload doesn't undo a vote made meanwhile", early && kept, JSON.stringify({ early, kept }));
+    await context.close();
+  }
+
+  {
+    // Back in the app without a connection: the client gives up after about
+    // seven seconds.
+    const context = await returning();
+    let lost = false;
+    let gone = 0;
+    const own = (table, body) =>
+      context.route(new RegExp(`/rest/v1/${table}\\?`), async (route) => {
+        if (lost) gone++;
+        return lost ? route.abort() : route.fulfill({ json: body, headers: { "Access-Control-Allow-Origin": "*" } });
+      });
+    await own("sighting_votes", [{ sighting_id: pinId(2), vote: "confirm" }]);
+    await own("sighting_reporters", [{ sighting_id: pinId(3) }]);
+    await own("profiles", { sightings_posted: 41, votes_cast: 52 });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await row(page, NEAR).click();
+    const both = async (timeout) => [await cardSays(page, YOUR_VOTE, timeout), await shows(row(page, "South 9th Street").filter({ hasText: "Your post" }), timeout)];
+    const before = await both();
+    lost = true;
+    await comeBack(page);
+    await until(() => gone >= 12, 15000);
+    await page.waitForTimeout(500);
+    const after = await both(500);
+    check("After a reload that failed, your own report and votes are still yours", [...before, ...after].every(Boolean), JSON.stringify({ before, after, gone }));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    const totals = await page.locator(".modal .settings dl dd").allTextContents();
+    check("...and Settings still shows your totals", totals.join().includes("41") && totals.join().includes("52"), totals.join());
     await context.close();
   }
 

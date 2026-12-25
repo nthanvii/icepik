@@ -16,6 +16,11 @@ type Change = (current: Activity) => Partial<Activity>;
 const EMPTY_POSTS: ReadonlySet<string> = new Set();
 const EMPTY_VOTES: ReadonlyMap<string, VoteType> = new Map();
 
+// The rows as far as they are known: none yet for an account that was just
+// logged in to.
+const rowsOf = (userId: string, activity: Activity | null): Activity =>
+  activity?.userId === userId ? activity : { userId, posts: EMPTY_POSTS, votes: EMPTY_VOTES, profile: null };
+
 // The signed-in user's own rows. The database returns only these, so the
 // requests carry no user id: it comes from the session.
 export function useMyActivity(supabase: Client | null, userId: string | null) {
@@ -40,13 +45,17 @@ export function useMyActivity(supabase: Client | null, userId: string | null) {
     ]);
     inFlight.current.delete(queue);
     if (account.current !== userId) return;
-    const loaded: Activity = {
-      userId,
-      posts: new Set(posts.data?.map((row) => row.sighting_id)),
-      votes: new Map(votes.data?.map((row) => [row.sighting_id, row.vote])),
-      profile: profile.data,
-    };
-    setActivity(queue.reduce((current, change) => ({ ...current, ...change(current) }), loaded));
+    setActivity((activity) => {
+      // What couldn't be read stays as it was.
+      const before = rowsOf(userId, activity);
+      const loaded: Activity = {
+        userId,
+        posts: posts.data ? new Set(posts.data.map((row) => row.sighting_id)) : before.posts,
+        votes: votes.data ? new Map(votes.data.map((row) => [row.sighting_id, row.vote])) : before.votes,
+        profile: profile.error ? before.profile : profile.data,
+      };
+      return queue.reduce((current, change) => ({ ...current, ...change(current) }), loaded);
+    });
   }, [supabase, userId]);
 
   useEffect(() => {
@@ -70,10 +79,9 @@ export function useMyActivity(supabase: Client | null, userId: string | null) {
     (change: Change) => {
       if (!userId || account.current !== userId) return;
       inFlight.current.forEach((queue) => queue.push(change));
-      setActivity((current) => {
-        const mine =
-          current?.userId === userId ? current : { userId, posts: EMPTY_POSTS, votes: EMPTY_VOTES, profile: null };
-        return { ...mine, ...change(mine) };
+      setActivity((activity) => {
+        const current = rowsOf(userId, activity);
+        return { ...current, ...change(current) };
       });
     },
     [userId],
