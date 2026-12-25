@@ -17,12 +17,7 @@ import {
 } from "react";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
-  CUSTOM_PLACES_MAX,
-  PLACE_NAME_MAX,
-  addCustomPlace,
   rememberSetupDone,
-  shorten,
-  savePlace,
   useBackgroundMotion,
   useCustomPlaces,
   useLocationAnswer,
@@ -87,12 +82,12 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
+import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
 import { SightingCard } from "./sighting-card";
 import { SightingRows } from "./sighting-rows";
 import type {
   Bounds,
   MapApi,
-  MapPlace,
   MapView,
   Point,
 } from "./sightings-map";
@@ -125,15 +120,6 @@ type ReportSnapshot = {
   search: SearchSnapshot;
 };
 
-// Choosing a spot on the map: for a new report, or for a saved place (home,
-// work, or a new place to name).
-type Picking = "report" | PlaceName | "custom" | null;
-
-// Home or work from a search for a whole city or area: tap it instead.
-const largeAreaFor = (name: PlaceName): MessageKey =>
-  name === "home" ? "error.largeAreaHome" : "error.largeAreaWork";
-
-const placesFull = () => msg("error.placesFull", { max: CUSTOM_PLACES_MAX });
 // How close the map flies in when the person's location first arrives: a city.
 const CITY_ZOOM = 13;
 // The setup's location step shows the person where they are: the label over
@@ -160,7 +146,6 @@ function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
 export function MapApp() {
   const { t, tp } = useT();
   const units = useUnits();
-  const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
   const connected = projectFor(demo).configured;
@@ -176,9 +161,28 @@ export function MapApp() {
   const photoServer = use(PhotoServerContext);
   const places = useSavedPlaces();
   const customPlaces = useCustomPlaces();
-  // A new place being named before it's saved.
-  const [naming, setNaming] = useState<(Point & { name: string }) | null>(null);
-  const namingOpener = useRef<HTMLElement | null>(null);
+  // The ways back inside the dialogs and the card (BackSteps).
+  const [backSteps, setBackSteps] = useState<BackStep[]>([]);
+  const registerBackStep = useCallback((step: BackStep) => {
+    setBackSteps((steps) => [...steps, step]);
+    return () => setBackSteps((steps) => steps.filter((other) => other !== step));
+  }, []);
+  // A photo shown large and the question before posting are such steps.
+  const notices = useNotices(backSteps.some((step) => step.layer === "report" || step.layer === "card"));
+  const { notice, show: showNotice, dismiss: dismissNotice } = notices;
+  const search = useSearch();
+  const { stop: stopSearch, closeResults, restore: restoreSearch, place: searchResult, shownPlace: shownSearch } = search;
+  const [picking, setPicking] = useState<Picking>(null);
+  const placeChoice = usePlaceChoice({
+    places,
+    customPlaces,
+    search,
+    picking,
+    setPicking,
+    onNotice: showNotice,
+    focusAfterBanner,
+  });
+  const { naming, waiting: waitingAt } = placeChoice;
   // The setup (setup-screen.tsx): it opens by itself until it's been finished
   // or skipped once on this device, and from Settings. null: not opened or
   // closed in this visit, so storage decides.
@@ -218,10 +222,6 @@ export function MapApp() {
   // its button.
   const backgroundMotion = useBackgroundMotion();
   const [lavaPaused, setLavaPaused] = useState(false);
-  const [picking, setPicking] = useState<Picking>(null);
-  // Home or work started at a searched place: where it goes until "Save"
-  // (a tap moves it), and the place's name. Kept in memory only.
-  const [placeDraft, setPlaceDraft] = useState<(Point & { label: string }) | null>(null);
   const [draft, setDraft] = useState<Point | null>(null);
   const [reportFormOpen, setReportFormOpen] = useState(false);
   // A report started at a searched place: its name, and the pinnable spot
@@ -293,8 +293,6 @@ export function MapApp() {
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
-  const search = useSearch();
-  const { stop: stopSearch, closeResults, restore: restoreSearch, place: searchResult, shownPlace: shownSearch } = search;
 
   // The saved session is this device's account. Keep up with sign-ins,
   // sign-outs and token refreshes.
@@ -306,15 +304,6 @@ export function MapApp() {
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  // The ways back inside the dialogs and the card (BackSteps).
-  const [backSteps, setBackSteps] = useState<BackStep[]>([]);
-  const registerBackStep = useCallback((step: BackStep) => {
-    setBackSteps((steps) => [...steps, step]);
-    return () => setBackSteps((steps) => steps.filter((other) => other !== step));
-  }, []);
-  // A photo shown large and the question before posting are such steps.
-  const notices = useNotices(backSteps.some((step) => step.layer === "report" || step.layer === "card"));
-  const { notice, show: showNotice, dismiss: dismissNotice } = notices;
   // The demo says what it is when it opens: a frame later, because screen
   // readers announce only what changes in a line that was there before.
   useEffect(() => {
@@ -544,8 +533,7 @@ export function MapApp() {
   function endChoosing() {
     if (reportFormOpen && reportTyped.current && !window.confirm(translateNow("report.discard"))) return false;
     endReport();
-    setNaming(null);
-    setPlaceDraft(null);
+    placeChoice.drop();
     return true;
   }
 
@@ -741,7 +729,7 @@ export function MapApp() {
     }
     // A report starting at a searched place, still checking its spot.
     else if (lonelyCheck) cancelReport();
-    else if (naming) closeNaming();
+    else if (naming) placeChoice.closeNaming();
     else if (picking) {
       // A photo that waited for the form opens with it, at once. The browser
       // would close it again with this same key press.
@@ -1366,7 +1354,7 @@ export function MapApp() {
     else if (picking === "report") backToForm();
     else {
       focusAfterBanner();
-      setPlaceDraft(null);
+      placeChoice.dropWaiting();
       setPicking(null);
     }
   }
@@ -1389,128 +1377,23 @@ export function MapApp() {
     setPicking(null);
   }
 
-  // A place was searched for, and the search box still shows it (text typed
-  // since then, without choosing a result, doesn't count).
-
   function pickPlace(name: PlaceName | "custom") {
     if (!endChoosing()) return;
     // Settings closes and the map waits for the spot: it takes focus.
     focusAfterDialog.current = ".map-shell .leaflet-container";
     setModal(null);
     if (isPhone()) setPanelOpen(false);
-    // As the search box's star does: name the searched place.
-    if (shownSearch && name === "custom") return startNaming(shownSearch, null);
-    setPicking(name);
-    if (!shownSearch || name === "custom") return;
-    // Home or work: a whole city or area is too vague, so tap it instead.
-    if (shownSearch.large) return showNotice(msg(largeAreaFor(name)));
-    // The pin waits at the searched place for "Save"; a tap moves it.
-    setPlaceDraft({ lat: shownSearch.lat, lng: shownSearch.lng, label: shownSearch.label });
-    void mapApi.current?.focusSpot(shownSearch, mapPadding(), DETAIL_ZOOM);
+    const waiting = placeChoice.start(name);
+    if (!waiting) return;
+    void mapApi.current?.focusSpot(waiting, mapPadding(), DETAIL_ZOOM);
     focusAfterDialog.current = ".pick-banner .primary-button";
   }
 
-  // Home and work are kept to about 10 m, on this device only.
-  function saveHomeOrWork(name: PlaceName, point: Point) {
-    focusAfterBanner();
-    const saved = savePlace(name, {
-      lat: Math.round(point.lat * 1e4) / 1e4,
-      lng: Math.round(point.lng * 1e4) / 1e4,
-    });
-    showNotice(
-      saved ? msg(name === "home" ? "place.savedHome" : "place.savedWork") : msg("error.placeNotSaved"),
-    );
-    setPlaceDraft(null);
-    setPicking(null);
-  }
-
   function place(point: Point) {
-    if (naming) {
-      // Naming a place: a tap moves it.
-      setNaming({ ...naming, lat: point.lat, lng: point.lng });
-    } else if (picking === "report") {
-      // Snapped to the nearest pinnable spot: show where it will really go.
-      void placeReportPin(point);
-    } else if (picking === "custom") {
-      namingOpener.current = null;
-      setNaming({ ...point, name: "" });
-      setPicking(null);
-    } else if (picking && placeDraft) {
-      // Started at a searched place: the tap moves the pin, "Save" saves it.
-      setPlaceDraft({ ...placeDraft, lat: point.lat, lng: point.lng });
-    } else if (picking) {
-      saveHomeOrWork(picking, point);
-    }
+    // Snapped to the nearest pinnable spot: show where it will really go.
+    if (picking === "report" && !naming) void placeReportPin(point);
+    else placeChoice.take(point);
   }
-
-  // Name and save a place chosen on the map or from the search results.
-  function saveNamedPlace(event: React.FormEvent) {
-    event.preventDefault();
-    if (!naming) return;
-    const { status, name } = addCustomPlace(naming.name, naming);
-    // A place saved without a name has none stored: it is called by its kind.
-    if (status === "saved") showNotice(msg("place.savedCustom", { name: name || t("place.custom") }));
-    else if (status === "limit") showNotice(placesFull());
-    else showNotice(msg("error.placeNotSaved"));
-    closeNaming();
-  }
-
-  // Back to where the form was opened from, so keyboard users keep their place.
-  function closeNaming() {
-    setNaming(null);
-    const opener = namingOpener.current;
-    namingOpener.current = null;
-    if (!opener) return focusAfterBanner();
-    // The star hides while the form is open: focus the one shown again.
-    window.requestAnimationFrame(() =>
-      (opener.isConnected
-        ? opener
-        : (document.querySelector<HTMLElement>(".search-save") ?? search.input.current)
-      )?.focus(),
-    );
-  }
-
-  function nameSearchedPlace(event: React.MouseEvent<HTMLButtonElement>) {
-    if (!searchResult) return;
-    if (customPlaces.length >= CUSTOM_PLACES_MAX) return showNotice(placesFull());
-    setPicking(null);
-    setPlaceDraft(null);
-    startNaming(searchResult, event.currentTarget);
-  }
-
-  // The naming form, at a searched place, with its short name filled in.
-  function startNaming(place: SearchedPlace, opener: HTMLElement | null) {
-    namingOpener.current = opener;
-    setNaming({
-      lat: place.lat,
-      lng: place.lng,
-      name: shorten(shortPlaceName(place.label), PLACE_NAME_MAX),
-    });
-  }
-
-  // Home, work and named places as the map draws them, plus one being named.
-  // Not drawn again for each letter of the name.
-  const { lat: newLat, lng: newLng } = naming ?? {};
-  const mapPlaces = useMemo<MapPlace[]>(() => {
-    const list: MapPlace[] = [];
-    // Home or work waiting at a searched place stands in for the saved one.
-    const homeOrWorkDraft = picking === "home" || picking === "work" ? picking : null;
-    for (const name of ["home", "work"] as const) {
-      const spot = places[name];
-      if (homeOrWorkDraft === name && placeDraft) {
-        const { lat, lng } = placeDraft;
-        list.push({ lat, lng, key: `new-${name}`, kind: name, label: placeName(name), pending: true });
-      } else if (spot) list.push({ ...spot, key: name, kind: name, label: placeName(name) });
-    }
-    for (const spot of customPlaces) {
-      list.push({ lat: spot.lat, lng: spot.lng, key: spot.id, kind: "custom", label: spot.name || t("place.custom") });
-    }
-    if (newLat !== undefined && newLng !== undefined) {
-      list.push({ lat: newLat, lng: newLng, key: "new", kind: "custom", label: t("place.new"), pending: true });
-    }
-    return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeName only reads t
-  }, [places, customPlaces, newLat, newLng, picking, placeDraft, t]);
 
   function posted(sighting: Sighting, photosFailed: boolean) {
     upsert(sighting);
@@ -1706,7 +1589,7 @@ export function MapApp() {
           searchResult={searchResult}
           myPosition={me.position}
           myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
-          savedPlaces={mapPlaces}
+          savedPlaces={placeChoice.onMap}
           onViewChange={setBounds}
           // The pin check reads the very tiles the map draws with, so the
           // browser answers it from its cache.
@@ -1738,7 +1621,7 @@ export function MapApp() {
             search={search}
             inSheet={layout === "phone" && panelShown}
             canSave={!naming}
-            onSave={nameSearchedPlace}
+            onSave={placeChoice.nameSearched}
             onChosen={() => {
               // On phones the detail card would cover the place. Searched from
               // the map, the place shows on the map. Searched from the Reports
@@ -1816,39 +1699,7 @@ export function MapApp() {
         ) : null}
 
         {naming ? (
-          <form className="pick-banner place-form" onSubmit={saveNamedPlace}>
-            <label className="place-form-field">
-              {t("map.naming.label")}
-              <input
-                value={naming.name}
-                maxLength={PLACE_NAME_MAX}
-                aria-describedby="place-form-tip"
-                autoComplete="off"
-                enterKeyHint="done"
-                // An example only: the label above stays when it goes.
-                placeholder={t("map.naming.placeholder")}
-                // Never sent to a browser's online spellcheck: the hint
-                // promises it's saved on this device only.
-                spellCheck={false}
-                autoFocus
-                // A name filled in from the search is selected, so typing
-                // replaces it instead of adding to its end.
-                onFocus={(event) => event.currentTarget.select()}
-                onChange={(event) => setNaming({ ...naming, name: event.target.value })}
-              />
-            </label>
-            <div className="place-form-tips">
-              <p id="place-form-tip">{t("map.naming.tip")}</p>
-            </div>
-            <div className="form-actions">
-              <button type="button" className="secondary-button" onClick={closeNaming}>
-                {t("map.naming.cancel")}
-              </button>
-              <button type="submit" className="primary-button">
-                {t("map.naming.save")}
-              </button>
-            </div>
-          </form>
+          <NamingForm choice={placeChoice} />
         ) : picking ? (
           <div className="pick-banner">
             {/* Also the description of the map while it waits for a spot. */}
@@ -1861,9 +1712,9 @@ export function MapApp() {
                     : t("pick.hint.reportTap")
                 : picking === "custom"
                   ? t("pick.hint.custom")
-                  : placeDraft
+                  : waitingAt
                     ? t(picking === "home" ? "pick.hint.goesAtHome" : "pick.hint.goesAtWork", {
-                        name: shortPlaceName(placeDraft.label),
+                        name: shortPlaceName(waitingAt.label),
                       })
                     : t(picking === "home" ? "pick.hint.home" : "pick.hint.work")}
               <span className="visually-hidden"> {t("pick.keyboardHelp")}</span>
@@ -1890,11 +1741,11 @@ export function MapApp() {
                   {t("pick.useSpot")}
                 </button>
               ) : null}
-              {(picking === "home" || picking === "work") && placeDraft ? (
+              {(picking === "home" || picking === "work") && waitingAt ? (
                 <button
                   type="button"
                   className="primary-button"
-                  onClick={() => saveHomeOrWork(picking, placeDraft)}
+                  onClick={() => placeChoice.saveHomeOrWork(picking, waitingAt)}
                 >
                   {t(picking === "home" ? "pick.save.home" : "pick.save.work")}
                 </button>
