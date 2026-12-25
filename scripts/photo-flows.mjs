@@ -37,8 +37,8 @@
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
-//   - the card shows the photos and opens them large; Escape closes the
-//     photo, not the card;
+//   - the card shows the photos and opens them large; Escape and Back close
+//     the photo, not the card, and a second Back closes the card;
 //   - a card asks for its photos one after the other: a vote waits for one of
 //     them at most, and a card that is closed asks for no more;
 //   - when the database refuses (an account the browser thinks is old
@@ -1382,6 +1382,24 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       answers[1].open();
       await openCard(page);
       check(label("...and opened again it shows them all"), await loaded(page, 2), asked.join(", "));
+      await page.context().close();
+    }
+    for (const size of ["1280x800", "390x844"]) {
+      const page = await newPage(path, { size });
+      if (size === "390x844") await page.click(".rail-reports");
+      await openCard(page);
+      await loaded(page, 2);
+      await page.locator(".detail-photo").nth(1).click();
+      await viewer(page).waitFor();
+      const start = page.url();
+      await page.goBack();
+      await page.waitForTimeout(700);
+      const [photo, card] = [await viewer(page).count(), await page.locator(".detail-card").count()];
+      check(label(`Back closes the photo and keeps the card (${size})`), !photo && card === 1, JSON.stringify({ photo, card }));
+      check(label("...with focus on that photo's button"), await page.evaluate(() => document.activeElement === document.querySelectorAll(".detail-photo")[1]));
+      await page.goBack();
+      await page.waitForTimeout(700);
+      check(label("...and a second Back closes the card, not ICEPik"), page.url() === start && (await page.locator(".detail-card").count()) === 0 && (await page.locator(".report-button").count()) === 1, JSON.stringify({ same: page.url() === start }));
       await page.context().close();
     }
   }

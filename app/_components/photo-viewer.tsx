@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useRef } from "react";
+import { useBackStep, type BackLayer } from "@/lib/use-back-layers";
 import { ChevronIcon, CloseIcon } from "./icons";
 
 // A photo shown large: the browser's own modal dialog over a dark backdrop,
 // "Photo 1 of 2" and Close at the top. The card (sighting-photos.tsx) shows
 // just the photo; the report form (photo-cover.tsx) adds its cover tools.
 // It is on screen while mounted; whatever closes it (Close, Escape, a tap
-// on the backdrop, or the dialog's close() through ref) calls onClose, and
-// the browser puts focus back where it was when the photo opened.
+// on the backdrop, Back, or the dialog's close() through ref) calls onClose,
+// and the browser puts focus back where it was when the photo opened.
 
 type Props = {
+  // What it was opened from, which stays when Back closes the photo.
+  layer: BackLayer;
   title: string;
   closeLabel: string;
   closeTitle: string;
@@ -29,11 +32,12 @@ function isOutside(event: React.MouseEvent<HTMLDialogElement>) {
   return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
 }
 
-export function PhotoViewer({ title, closeLabel, closeTitle, onClose, ignorePress, className, children, ref }: Props) {
+export function PhotoViewer({ layer, title, closeLabel, closeTitle, onClose, ignorePress, className, children, ref }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   useImperativeHandle(ref, () => dialog.current as HTMLDialogElement, []);
   const titleId = useId();
   const close = () => dialog.current?.close();
+  useBackStep(layer, true, close);
   const closeByPress = (event: React.MouseEvent) => {
     if (!ignorePress?.(event)) close();
   };

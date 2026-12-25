@@ -972,9 +972,9 @@ export function MapApp() {
     setBackSteps((steps) => [...steps, step]);
     return () => setBackSteps((steps) => steps.filter((other) => other !== step));
   }, []);
-  // Only the steps of the dialog on screen; none while the profile menu is
-  // over it.
-  const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === dialog);
+  // Only the steps of the dialog on screen, or else the card's; none while the
+  // profile menu is over it.
+  const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === (dialog ?? "card"));
   function backPressed() {
     waiting.current?.abort();
     if (keyBusy) return;

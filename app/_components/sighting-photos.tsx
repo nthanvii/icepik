@@ -99,6 +99,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
       </ul>
       {open !== null && opened?.state === "ready" ? (
         <PhotoViewer
+          layer="card"
           title={t("card.photoViewerTitle", values(open))}
           closeLabel={t("card.photoClose")}
           closeTitle={t("card.photoCloseTitle")}
