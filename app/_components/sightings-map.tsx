@@ -328,6 +328,8 @@ export function SightingsMap({
     const area = stayInArea(instance, visible);
     drawMap.current = () => {
       drawMap.current = null;
+      // Now that the pins show, the list of what is in view.
+      reportView();
       // The rest that waited for the pins, the smallest first. A press asks
       // again for a dialog that didn't arrive.
       loadDialogs().catch(() => {});
@@ -400,7 +402,6 @@ export function SightingsMap({
     // Saved places: on the map, under everything else drawn on it.
     instance.createPane("saved").style.zIndex = "540";
     placeMarkers.current = L.layerGroup().addTo(instance);
-    reportView();
 
     return () => {
       area.remove();

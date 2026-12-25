@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import "@/app/globals.css";
 import type { User } from "@supabase/supabase-js";
 import {
+  startTransition,
   use,
   useCallback,
   useEffect,
@@ -1106,7 +1107,9 @@ export function MapApp() {
           myPosition={me.position}
           myPositionLabel={me.preview === "shown" ? t("map.myLocationLabel") : null}
           savedPlaces={placeChoice.onMap}
-          onViewChange={setBounds}
+          // The list of what is in view can wait for the map's own picture:
+          // the first pins, and every move.
+          onViewChange={(view) => startTransition(() => setBounds(view))}
           // The pin check reads the very tiles the map draws with, so the
           // browser answers it from its cache.
           onVectorTiles={setTileTemplate}
