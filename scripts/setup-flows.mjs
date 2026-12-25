@@ -63,7 +63,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            pins,moves,drawing,language
+//            pins,moves,drawing,search,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -2808,6 +2808,139 @@ if (wants("drawing")) {
     const same = await page.evaluate(() => ({ count: window.__places.length, same: window.__places.every((place) => place.isConnected) }));
     check("Typing a place's name leaves the places on the map alone", same.count === 2 && same.same, JSON.stringify(same));
     await context.close();
+  }
+}
+
+// The search: Escape, answers that come late, and what a cancelled report puts
+// back.
+if (wants("search")) {
+  const place = (name, lat, lon) => ({ place_id: name.length, display_name: `${name}, Philadelphia, Pennsylvania`, lat, lon });
+  const SQUARES = [place("Rittenhouse Square", "39.9496", "-75.1718"), place("Rittenhouse Square Drive", "39.9490", "-75.1710")];
+  // What is typed says what comes back, and when: a promise is waited for.
+  const visit = async (size, answers) => {
+    const context = await returning({ size });
+    await context.route("**/api/search**", async (route) => {
+      const answer = await answers[route.request().postDataJSON().q];
+      await route.fulfill(answer ? { contentType: "application/json", body: JSON.stringify(answer) } : { status: 503, body: "" }).catch(() => {});
+    });
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    return page;
+  };
+  const type = async (page, words) => {
+    await page.fill(".search input", words);
+    await page.press(".search input", "Enter");
+  };
+  const state = (page) =>
+    page.evaluate(() => ({
+      words: document.querySelector(".search input").value,
+      results: [...document.querySelectorAll(".search-results button")].map((button) => button.textContent.split(",")[0]).join("+"),
+      line: document.querySelector(".search-empty")?.textContent ?? "",
+      waiting: Boolean(document.querySelector(".search-status")),
+      place: document.querySelectorAll(".searched-place").length,
+      inBox: document.activeElement === document.querySelector(".search input"),
+    }));
+  const is = async (page, what, wanted) => {
+    const now = await state(page);
+    check(what, Object.entries(wanted).every(([key, value]) => now[key] === value), JSON.stringify(now));
+  };
+  const BOTH = "Rittenhouse Square+Rittenhouse Square Drive";
+  const later = () => {
+    let send;
+    const answer = new Promise((done) => (send = done));
+    return { answer, send };
+  };
+  {
+    const slow = later();
+    const page = await visit("1280x800", { slow: slow.answer, square: SQUARES, market: [place("Market Street", "39.9516", "-75.1650")], nothing: [], broken: null });
+    await type(page, "slow");
+    await page.waitForSelector(".search-status");
+    await page.keyboard.press("Escape");
+    await is(page, "Escape while a search is under way ends it, and keeps the words", { words: "slow", waiting: false, inBox: true });
+    await type(page, "slow");
+    await page.waitForSelector(".search-status");
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    slow.send([place("Too late", "39.95", "-75.16")]);
+    await page.waitForTimeout(600);
+    await is(page, "Answers that come late don't show", { words: "square", results: BOTH, waiting: false });
+    const held = later();
+    await page.route("**/api/search**", async (route) => {
+      await held.answer;
+      await route.fallback();
+    });
+    await type(page, "market");
+    await page.waitForSelector(".search-status");
+    await is(page, "The results from before stay until the new ones are there", { results: BOTH, waiting: true });
+    held.send();
+    await page.waitForFunction(() => document.querySelectorAll(".search-results button").length === 1);
+    await is(page, "...and then make room", { results: "Market Street", waiting: false });
+    await type(page, "nothing");
+    await page.waitForFunction(() => !document.querySelector(".search-status") && !document.querySelector(".search-results button"));
+    await is(page, "A search that finds nothing says so", { line: "No places found.", results: "" });
+    await type(page, "broken");
+    await page.waitForFunction((line) => ![line, undefined].includes(document.querySelector(".search-empty")?.textContent), "No places found.");
+    check("...and one that fails says that", (await state(page)).line.length > 20, (await state(page)).line);
+    await page.keyboard.press("Escape");
+    await is(page, "Escape closes that line, and keeps the words", { line: "", words: "broken", inBox: true });
+    await type(page, "square");
+    await page.locator(".search-results button").first().focus();
+    await page.keyboard.press("Escape");
+    await is(page, "Escape in the results closes them, with focus back in the box", { results: "", words: "square", inBox: true });
+    await type(page, "square");
+    await page.locator(".search-results button").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    await is(page, "A result chosen with the keyboard: the place is on the map, and focus in the box", { results: "", words: SQUARES[0].display_name, place: 1, inBox: true });
+    await page.keyboard.press("Escape");
+    await is(page, "The next Escape ends the search", { words: "", place: 0, inBox: true });
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    const { x, y } = await mapPoint(page);
+    await page.mouse.click(x, y);
+    await is(page, "A click elsewhere closes the results, and keeps the words", { results: "", words: "square" });
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    await is(page, "...as does the Tab key, once it is out of them", { results: "", inBox: false });
+    await type(page, "square");
+    await page.locator(".search-results button").first().click();
+    await page.fill(".search input", "");
+    await page.waitForTimeout(300);
+    await is(page, "With the box emptied, the place leaves the map", { words: "", place: 0 });
+    await page.context().close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    const phone = size === "390x844";
+    const page = await visit(size, { square: SQUARES });
+    if (phone) {
+      await page.click('[data-tab-bar="reports"], .rail-reports');
+      await page.waitForTimeout(600);
+    }
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    if (phone) {
+      for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+      await is(page, `${size}: in the Reports sheet, the results stay when focus goes on`, { results: BOTH });
+    }
+    await page.locator(".search-results button").first().click();
+    if (phone) await page.click(".rail-home");
+    await page.waitForTimeout(1200);
+    const where = () => page.evaluate(() => [...document.querySelectorAll(".searched-place")].map((mark) => mark.getBoundingClientRect()).map(({ left, top }) => `${Math.round(left)},${Math.round(top)}`).join());
+    const before = await where();
+    await page.click(".report-button");
+    const form = await page.waitForSelector(".modal .report-form", { timeout: 15000 }).then(() => true, () => false);
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached", timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    await is(page, `${size}: a cancelled report puts the search back`, { words: SQUARES[0].display_name, place: 1, results: "" });
+    const [ax, ay] = before.split(",").map(Number);
+    const after = await where();
+    const [bx, by] = after.split(",").map(Number);
+    check(`${size}: ...and the map where it was`, form && Math.abs(ax - bx) < 3 && Math.abs(ay - by) < 3, `form ${form}, ${ax - bx} and ${ay - by} px off`);
+    await page.context().close();
   }
 }
 
