@@ -612,6 +612,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
 | 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
 | 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
+| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | after stage 2 |  |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
@@ -2431,6 +2432,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
   A renewal that answers late can't bring the cookie back: auth-js drops it when the stored session has gone meanwhile. The other project needs no client any more, so the `shared` parameter of `createClient`, used only here, can go. Its session's row stays on the server, as it does today. This needs 5.3's fix in the same change, because auth-js's own removal of the "code-verifier" cookies no longer runs.
 - Checks: `setup-flows.mjs:414-419` and `alerts-flows.mjs:1048-1088` clear the device but don't look at cookies. Add: no `sb-` cookie is left at the moment the terms show, with an expired session of the other project, and with the sign-out request held back.
 - Done in stage 2, as described. The cookies of both accounts go in the same step in which the terms come, after waiting 3 seconds at most. Requests that are still open are dropped then (`window.stop()`), so no late answer brings a cookie back. Checks: `recovery-flows.mjs` (`clear`): 6 of its 13 failed on the code before.
+- Found by the stage's review and fixed: signing out also told the connection for live updates that nobody is signed in, and dropping the cookies directly doesn't. So whoever agreed next on the same page connected with the old account's token first, until their own was there. Nobody was signed in to the old account, and nothing showed it. This never was on the live site. Now every tab looks again who is signed in when its map goes away (`lib/use-live-sightings.ts`). Checks: `recovery-flows.mjs` (`clear`), for one tab and for two; both failed on the build before.
 
 ### 5.3 Saving an account leaves three "code-verifier" cookies, and the clean-up misses two
 - Group: C. Stage: 2, with 5.2 (whose fix makes this one necessary). Risk: low. Effort: small. Recommend: yes.
@@ -3158,6 +3160,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Checks: none. Add to `alerts-flows.mjs` part "teardown": hold back the answer to `push_create`, clear the device, let the answer through, expect no database, no `icepik.alerts` and no row.
 - Done in stage 2: after the server's answer the phone asks whether the subscription is still there. If not, nothing is stored and the row is deleted. Check: `alerts-flows.mjs` (`teardown`), which failed on the code before: the database was back, alerts were on, and the server had a row.
 - With 5.2 in the same build, the check failed: 5.2 drops every open request before the terms come, and with it the answer that names the row, so the row stayed on the server (the phone was clean). Turning alerts off now waits for a start that is under way, as long as it waits for its own delete (10 seconds at most). If the answer takes longer, the row can't be reached: it goes with the next push to it, or after 30 days, as in 7.1. Checks: `alerts-flows.mjs` (`teardown`), for both.
+- What is still possible after this, all really rare, is 7.31.
 
 ### 7.28 Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts
 - Group: C. Stage: 2 (a false "on"; it touches no style and no translators' file). Risk: low. Effort: small (one line). Recommend: yes.
@@ -3182,6 +3185,15 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - How often: really rare. A second tab has to be opened while the first one is turning alerts on, and look for leftovers in the few hundredths of a second in which the server's answer comes.
 - Problem: the second tab sees alerts that are off and a subscription, takes it for a leftover (`releaseLeftover`, `lib/alerts/client.ts`) and ends it. The first tab then says "Alerts are on" without any. The next time ICEPik opens, alerts are off, and the person has to turn them on again. It comes from 7.9.
 - If it should be fixed: let only one tab at a time turn alerts on or look for leftovers (`navigator.locks`).
+
+### 7.31 "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server
+- Group: B (a delete is sent that isn't sent today). Stage: 3, if you want it. Risk: medium. Effort: small to medium. Recommend: yes, low, because it is about privacy. Found by the stage's review, 25 December 2026, and tried by the reviewer in a browser.
+- How often: really rare, all three.
+  1. Two tabs: alerts are being turned on in one, and the device is cleared in the other in those few seconds. Before the stage this was worse: the phone's copy with the place came back too.
+  2. One tab: the server's answer to "Turn on alerts" comes in the fraction of a second in which the browser ends the subscription, because the device is being cleared. Before the stage it happened more easily.
+  3. Alerts are on, the connection hangs for more than 10 seconds while the device is cleared, and comes back while the page is still open. Before the stage the delete then still got through, so this one is a step back: 5.2 drops every open request.
+- Problem: nothing is left on the phone, and the terms show. But the row with the squares around home stays on the server, and no device knows its id any more. It goes with the next push to it, or after 30 days, as in 7.1.
+- If it should be fixed: hold a lock that all tabs share (`navigator.locks`) while alerts are being turned on, and wait for it before the row's id is read for the last time; and send a delete that got no answer once more after everything is cleared. The reviewer tried all of this together in a copy: the three cases were clean, and the checks `teardown` and `stop` passed.
 
 ## Speed (area 7)
 

@@ -280,6 +280,10 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     return () => {
       active = false;
       void supabase.removeChannel(channel);
+      // The connection keeps the account's token in memory. "Clear this
+      // device" takes the map away, in every tab: it looks again who is
+      // signed in, so that the next person's doesn't start with the old one's.
+      void supabase.realtime.setAuth().catch(() => undefined);
     };
   }, [supabase, reload, upsert, remove, checkHealth]);
 

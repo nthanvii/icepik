@@ -47,6 +47,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
 import { opened } from "./lib/opened.mjs";
 
 cli({
@@ -838,6 +839,14 @@ if (wants("clear") && !liveRun) {
     return page;
   }
 
+  const secondTab = async (page, path = "/") => {
+    const other = await page.context().newPage();
+    await other.route("**/*cartocdn.com/**", (route) => route.abort());
+    await other.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+    await other.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    return other;
+  };
+
   // Saving an account leaves cookies beside the session's own (auth-js, for a
   // confirmation link ICEPik never sends).
   {
@@ -935,14 +944,39 @@ if (wants("clear") && !liveRun) {
     await page.context().close();
   }
 
+  // The live updates of whoever agrees next, without loading the page again.
+  // Their connection must not show the server the account that was cleared.
+  for (const tabs of [1, 2]) {
+    const page = await newPage("/");
+    const feed = await liveFeed(page.context());
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    for (let i = 0; i < 50 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
+    const other = tabs === 2 ? await secondTab(page) : page;
+    const old = (await sessionOf(page, "real")).access_token;
+    for (let i = 0; i < 50 && !feed.listening(); i++) await page.waitForTimeout(100);
+    await page.bringToFront();
+    await clear(page);
+    await page.waitForTimeout(1000);
+    const before = feed.tokens().length;
+    await other.bringToFront();
+    await other.evaluate(() => (document.querySelector(".consent-text").scrollTop = 1e6));
+    await other.click('.consent-agree[aria-disabled="false"]');
+    let next;
+    for (let i = 0; i < 100 && !(next && feed.tokens().includes(next)); i++) {
+      await other.waitForTimeout(100);
+      next = (await sessionOf(page, "real"))?.access_token;
+    }
+    const after = feed.tokens().slice(before);
+    check(
+      `Live updates after Clear this device${tabs === 2 ? ", in the other tab" : ""}: the next account's, never the old one's`,
+      after.includes(next) && !after.includes(old),
+      `the old one ${after.filter((token) => token === old).length} times, the next one ${after.includes(next) ? "" : "not "}sent`,
+    );
+    await page.context().close();
+  }
+
   // Cleared in one tab, while another one is about to get an account.
-  const secondTab = async (page, path = "/") => {
-    const other = await page.context().newPage();
-    await other.route("**/*cartocdn.com/**", (route) => route.abort());
-    await other.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
-    await other.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
-    return other;
-  };
   {
     const username = newUsername();
     const password = newPassword();

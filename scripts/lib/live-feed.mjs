@@ -3,11 +3,13 @@
 //
 //   const feed = await liveFeed(context);   before the page opens
 //   feed.listening()                        whether the app listens by now
+//   feed.tokens()                           whose access tokens it sent, in order
 //   feed.insert(sighting)                   a new sighting, as the database sends it
 //   feed.remove(id)                         a sighting that was taken down
 
 export async function liveFeed(context) {
   const sockets = [];
+  const tokens = [];
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
     const state = { ws, joins: [] };
     sockets.push(state);
@@ -19,6 +21,7 @@ export async function liveFeed(context) {
         return;
       }
       const [joinRef, ref, topic, event, payload] = frame;
+      if (payload?.access_token) tokens.push(payload.access_token);
       if (event === "phx_join") {
         const changes = (payload?.config?.postgres_changes ?? []).map((filter, i) => ({ ...filter, id: 7000 + i }));
         state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id) });
@@ -54,6 +57,7 @@ export async function liveFeed(context) {
     }
   };
   return {
+    tokens: () => [...tokens],
     listening: () => sockets.some((s) => s.joins.length > 0),
     insert: (record) => send({ type: "INSERT", record }),
     // As the database sends it: only the id, with the type of its column.
