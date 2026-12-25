@@ -428,7 +428,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved | done in stage 1 |
-| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
+| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain | not done: no proven difference |
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved | done in stage 2 |
@@ -1441,6 +1441,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Checks: `capture-layout.mjs --compare` at all sizes.
 
 ## Simpler code (area 2)
+- Not done: no proven difference. Tried as described, on two builds of stage 2 (5 runs each, then 8 runs each, at a slowdown of 5.6). In milliseconds, before and with it, the second time: a key in the search 72 (48 to 88) and 56 (48 to 72), moving the map 230 (159 to 467) and 277 (154 to 416), the report form 152 (136 to 192) and 140 (120 to 176), a card 396 (360 to 448) and 376 (304 to 472), the profile menu 160 (128 to 168) and 140 (112 to 176), Settings 296 (272 to 328) and 292 (256 to 336). All ranges overlap.
 
 ### 2.29 Three effects that measure the same way
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, after 2.20.
