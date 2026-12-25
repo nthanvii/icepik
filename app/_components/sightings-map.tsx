@@ -165,7 +165,7 @@ export function SightingsMap({
   // Starts the map behind the pins. Asked again, it does nothing.
   const drawMap = useRef<(() => void) | null>(null);
   const baseMap = useRef<ReturnType<typeof createBaseMap> | null>(null);
-  // Where the last zoom ended. null: still where the map opened.
+  // The zoom the map last came to rest at. null: still where it opened.
   const [zoom, setZoom] = useState<number | null>(null);
 
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
@@ -320,7 +320,9 @@ export function SightingsMap({
       // Only then: wrapping rounds, so it moves other places a little too.
       if (Math.abs(center.lng) > 180) instance.setView(center.wrap(), instance.getZoom(), { animate: false });
     });
-    instance.on("zoomend", () => setZoom(instance.getZoom()));
+    // A drag that ends a flight ends it at the zoom it has reached by then,
+    // and Leaflet reports only the end of the drag.
+    instance.on("zoomend moveend", () => setZoom(instance.getZoom()));
     instance.on("movestart zoomstart", () => (moved.current = true));
     // Also fires after zooms and resizes.
     instance.on("moveend", reportView);
@@ -380,9 +382,14 @@ export function SightingsMap({
       // Reached with the keyboard, a pin must not lie under a panel or outside
       // the map. Not with a press: the map would move away under it.
       onFocus: (element) => {
+        if (!element.matches(":focus-visible")) return;
+        // To show the pin, the browser has scrolled what the map lies in, and
+        // Leaflet is about to scroll it back.
+        const container = instance.getContainer();
+        container.scrollTo(0, 0);
         const pin = element.firstElementChild?.getBoundingClientRect();
-        if (!pin || !element.matches(":focus-visible")) return;
-        const box = instance.getContainer().getBoundingClientRect();
+        if (!pin) return;
+        const box = container.getBoundingClientRect();
         const free = visible();
         const [left, top] = free.paddingTopLeft;
         const [right, bottom] = free.paddingBottomRight;
@@ -539,7 +546,7 @@ export function SightingsMap({
 
   // Pins and clusters. Zooming groups them differently.
   useEffect(() => {
-    pins.current?.draw(sightings, selectedId, language);
+    pins.current?.draw(sightings, selectedId, zoom, language);
   }, [sightings, selectedId, zoom, language]);
 
   // The pin someone is placing for a new report. It can be dragged.

@@ -5,7 +5,8 @@ import { clusterMarkup, clusterSightings, clusterTitle, pinMarkup, pinTitle } fr
 // The sightings on the map: pins, and numbered circles for those that would
 // lie on top of each other. A marker stays the same element for as long as its
 // sightings are on the map, and only what is different about it is drawn
-// again, so keyboard focus and a press that is under way survive.
+// again, so keyboard focus stays on it, and other sightings that come or go
+// don't end a press on it.
 
 type Drawn = {
   marker: L.Marker;
@@ -26,6 +27,7 @@ type Actions = {
 
 export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Actions) {
   const layer = L.layerGroup().addTo(map);
+  const openedAt = map.getZoom();
   let drawn = new Map<string, Drawn>();
   // Whether the markers have their names yet (nameAll).
   let named = false;
@@ -76,13 +78,16 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
     name(entry);
   }
 
+  // zoom: where the map last came to rest, null while it is where it opened.
+  // Not where it is now: in the middle of a flight or with two fingers on it,
+  // that would group them for a zoom it is about to leave.
   // language: titles are texts, so they are made again when it changes.
-  function draw(sightings: Sighting[], selectedId: string | null, language: unknown) {
+  function draw(sightings: Sighting[], selectedId: string | null, zoom: number | null, language: unknown) {
     // The selected pin is always drawn on its own, on top.
     const selected = sightings.find((s) => s.id === selectedId);
     const groups = clusterSightings(
       sightings.filter((s) => s !== selected),
-      (lat, lng) => map.project([lat, lng]),
+      (lat, lng) => map.project([lat, lng], zoom ?? openedAt),
     ).map(({ members }) => members);
     if (selected) groups.push([selected]);
 

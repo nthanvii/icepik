@@ -2608,6 +2608,9 @@ if (wants("pins")) {
     await waitForMap(page);
     await until(() => feed.listening());
     await page.waitForTimeout(3500);
+    // The names come a moment after the pins (1.42).
+    const nameless = () => page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane :is(.pin-icon, .cluster-icon)")].filter((pin) => !pin.title).length);
+    check("Every pin has its name", (await nameless()) === 0, `${await nameless()} without`);
     const pin = page.locator(PIN).nth(2);
     await pin.focus();
     await keep(pin);
@@ -2619,6 +2622,7 @@ if (wants("pins")) {
     });
     await page.locator(".report-row").filter({ hasText: "Just posted" }).waitFor();
     check("...and when a new sighting comes", await onIt(page));
+    check("The new pin has a name too", (await nameless()) === 0 && (await page.locator('.pin-icon[title^="Just posted"]').count()) === 1, `${await nameless()} without`);
     await comeBack(page);
     await page.waitForTimeout(700);
     check("...and when the list is loaded again", await onIt(page));
@@ -2671,13 +2675,15 @@ if (wants("pins")) {
     check("A tapped circle's pins come beside the list, not under it", at.pins.length === 2 && at.pins.every(([left, right]) => left >= at.list && right <= 1280), JSON.stringify(at));
     await page.context().close();
   }
-  // Tab from pin to pin, with the pins moved under the list or over the top edge.
+  // Tab from pin to pin, with the pins moved under the list or over an edge.
   for (const [size, dx, dy, where] of [
     ["1280x800", -430, 0, "under the list"],
+    ["1280x800", 560, 0, "over the right edge"],
     ["390x844", 0, -330, "over the top edge"],
+    ["390x844", 0, 520, "over the bottom edge"],
   ]) {
     const page = await visit({ size });
-    await drag(page, dx, dy, size === "390x844" ? { x: 60, y: 600 } : { x: 900, y: 650 });
+    await drag(page, dx, dy, size === "390x844" ? { x: 60, y: dy < 0 ? 600 : 200 } : { x: dx < 0 ? 900 : 640, y: 650 });
     await page.focus(".leaflet-container");
     const hidden = [];
     let seen = 0;
@@ -2725,8 +2731,9 @@ if (wants("pins")) {
 // Every way a person moves the map. It is drawn as pictures here (no WebGL2),
 // because their addresses say how close it is.
 if (wants("gestures")) {
-  const pictures = async (size) => {
+  const pictures = async (size, before) => {
     const context = await returning({ size, position: PHILADELPHIA });
+    await before?.(context);
     await context.addInitScript(() => {
       const real = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
@@ -2797,17 +2804,33 @@ if (wants("gestures")) {
     await page.context().close();
   }
   {
-    const page = await pictures("390x844");
+    let feed;
+    const page = await pictures("390x844", async (context) => {
+      feed = await liveFeed(context);
+      // Three in a row, about 100 pixels apart where the map ends up.
+      await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        await route.fulfill({ response, json: rows.slice(0, 3).map((row, i) => ({ ...row, lat: 39.95, lng: -75.182 + i * 0.017 })) });
+      });
+    });
     const touch = await page.context().newCDPSession(page);
     const { x, y } = await mapPoint(page);
     const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([dx, dy], id) => ({ x: x + dx, y: y + dy, id })) });
-    // Two fingers from one distance to another.
-    const pinch = async (from, to) => {
+    // Two fingers from one distance to another, and on to further ones.
+    const pinch = async (from, to, during, back) => {
       await fingers("touchStart", [[-from, 0], [from, 0]]);
-      for (let i = 1; i <= 10; i++) {
-        const now = from + ((to - from) * i) / 10;
-        await fingers("touchMove", [[-now, 0], [now, 0]]);
-        await page.waitForTimeout(30);
+      const go = async (start, end) => {
+        for (let i = 1; i <= 10; i++) {
+          const now = start + ((end - start) * i) / 10;
+          await fingers("touchMove", [[-now, 0], [now, 0]]);
+          await page.waitForTimeout(30);
+        }
+      };
+      await go(from, to);
+      if (back) {
+        await during();
+        await go(to, back);
       }
       await fingers("touchEnd", []);
     };
@@ -2816,6 +2839,25 @@ if (wants("gestures")) {
       for (let i = 1; i <= 8; i++) await fingers("touchMove", [[-10 * i, 6 * i]]);
       await fingers("touchEnd", []);
     });
+    // Fingers together and back again: as close as before, so in the same groups.
+    const markers = () => page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane :is(.pin-icon, .cluster-icon)")].map((marker) => marker.title).sort());
+    const apart = await markers();
+    await until(() => feed.listening());
+    await pinch(
+      90,
+      30,
+      async () => {
+        feed.insert({
+          id: pinId(901), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 36e5).toISOString(), lat: 41.88, lng: -87.63,
+          category: "other", description: null, agent_count: 1, vehicle_count: 0, location_label: "Far away", confirm_count: 0, dispute_count: 0, photo_count: 0,
+        });
+        await page.waitForTimeout(400);
+      },
+      88,
+    );
+    await page.waitForTimeout(1200);
+    const later = await markers();
+    check("A sighting that comes while two fingers are on the map leaves the other pins apart", later.length === apart.length + 1 && apart.every((title) => later.includes(title)), `${apart.length} pins and circles, then ${later.length}`);
     await expect(page, "Two fingers moved apart bring it closer", "closer", () => pinch(20, 80));
     await expect(page, "...and together farther away", "farther", () => pinch(80, 20));
     await expect(page, "A double tap brings it closer", "closer", async () => {
@@ -2862,6 +2904,30 @@ if (wants("moves")) {
     for (const [what, count] of Object.entries(counts)) {
       check(still ? `With reduced motion the map jumps ${what}` : `Without it, the map glides ${what}`, still ? count <= 4 : count > 5, `${count} steps`);
     }
+    await context.close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    // A drag ends the flight to the person's city in the middle, at a zoom of
+    // its own: the pins must be apart as they are at that zoom.
+    const context = await returning({ size });
+    await device(context);
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      const cities = [[39.95, -75.17], [40.71, -74.01], [40.22, -74.76], [39.74, -75.54], [39.29, -76.61], [38.91, -77.04]];
+      await route.fulfill({ response, json: rows.slice(0, 6).map((row, i) => ({ ...row, lat: cities[i][0], lng: cities[i][1] })) });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await asks(page, 1);
+    await page.waitForTimeout(500);
+    const from = await mapPoint(page);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    await page.waitForTimeout(900);
+    await drag(page, -30, 25, from);
+    await page.waitForTimeout(1000);
+    const [pins, circles] = [await page.locator(".pin-icon").count(), await page.locator(".cluster-icon").count()];
+    check(`${size}: a drag that ends the flight to the person's city leaves the sightings of six cities apart`, pins === 6 && !circles, `${pins} pins, ${circles} circles`);
     await context.close();
   }
   {
@@ -3156,7 +3222,7 @@ if (wants("spot")) {
     const came = await page
       .waitForFunction((text) => document.querySelector("#pick-help")?.textContent.startsWith(text), start, { timeout: 8000 })
       .then(() => true, () => false);
-    // Presses right after something opened are ignored (lib/stray-press.ts).
+    // Presses right after something opened are ignored (lib/double-press.ts).
     await page.waitForTimeout(550);
     return came;
   };

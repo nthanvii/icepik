@@ -1026,6 +1026,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Tried first: making the formats while the browser is idle (there is no idle moment before the pins), and doing without formats for small numbers and lists of one (the next format then took the 90 ms). No gain, both undone.
 - Done in stage 2: the first names come right after the first picture of the pins (`nameAll`). Later pins have theirs at once.
 - The numbers are under 1.47.
+- The part `pins` checks since the stage's review that every pin has its name, also a new one: with the call taken out, both checks fail.
 
 ### 1.43 The list of what is in view is drawn before the first pins, and before every move of the map
 - Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
@@ -1045,15 +1046,15 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
 - Where: `lib/pin-check.ts` (new), `lib/pinnable.ts`, `app/_components/reporting.tsx`, `app/_components/dialogs.tsx`.
 - Problem: `lib/pinnable.ts` (5 KB), which finds where a pin may go, came with the map screen, but nothing needs it before the report form.
-- Done in stage 2: it is downloaded with the report form, right after the first pins. The map keeps the address of its tiles for it until then (`setTileTemplate`). If the download fails, the check says that it couldn't look, as when the map of the service area doesn't arrive.
+- Done in stage 2: it is downloaded with the report form, right after the first pins. The map keeps the address of its tiles for it until then (`setTileTemplate`). If the download fails, "Submit a report" says so, and the next press tries again.
 - The numbers are under 1.47.
 
 ### 1.46 Leaflet is downloaded whole, with the parts ICEPik never uses
 - Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
 - Where: `lib/leaflet-parts.js` (new), `next.config.ts` (`turbopack.resolveAlias`).
 - Problem: `import "leaflet"` always brings the whole library: 43 KB with the map in it, the largest file before the first pins. ICEPik uses neither its popups, tooltips, zoom and scale controls, nor its shapes other than the circle.
-- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part is missing in that list, the build stops and names it (tried).
-- When Leaflet gets a new major version, this list must be looked at.
+- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part that ICEPik itself uses is missing in that list, the build stops and names it (tried). It says nothing about a part that only MapLibre's plugin uses: then the map stays on its simple pictures, and `setup-flows.mjs --only drawing` fails (2 of its 6 checks, tried by the stage's review).
+- When Leaflet gets a new major version, or the plugin is updated, this list must be looked at and that check run.
 - The numbers are under 1.47.
 
 ### 1.47 The map's largest file is asked for among the first
@@ -1503,7 +1504,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: each measures two boxes in the next frame, again on `resize`, and stores a yes or no. Only the comparison differs.
 - Fix: one small hook in the same file that takes the measuring function, the elements to watch and the dependencies.
 - Checks: `a11y-audit.mjs`, `setup-flows.mjs`.
-- Done in stage 2, as written: `useMeasured` in `map-app.tsx`.
+- Done in stage 2, as written: `useMeasured`, now in `lib/use-measured.ts`.
 
 ### 2.30 State that repeats other state
 - Group: A. Stage: 2. Risk: medium for (a), low for the rest. Effort: small each. Recommend: yes.
@@ -1666,6 +1667,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Gain: fewer markers to build for the first pin (1 instead of 63 with 200 pins in one city). Small with 8 pins.
 - Checks: none looks at the grouping. Add to `setup-flows.mjs`: without a location, the stand-in pins in the opening view are one `.cluster-icon` that says 8.
 - Done in stage 2, as written. The view of the whole country now opens with one circle per city instead of a heap of pins. New check: `setup-flows.mjs` (`pins`), which failed on the code before.
+- Corrected after the stage's review: a drag that ended the flight to the person's city left all pins in one circle until the next zoom, and a sighting that came while two fingers were on the map could group the others for the wrong zoom. Pins are now grouped for the zoom the map last came to rest at, also when only a drag says so. New checks, which failed before: `setup-flows.mjs`, parts `moves` (1280x800 and 390x844) and `gestures`.
 
 ### 3.2 Every change throws away and rebuilds every pin, and takes keyboard focus with it
 - Group: C (focus), and a speed gain. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.22 and 2.23.
@@ -1789,6 +1791,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: at `moveend`, when the center's longitude is outside -180 to 180, set the same view at `instance.wrapLatLng(center)` without animation. Also wrap every chosen point (`event.latlng.wrap()` at `:609`, and `center()`), because near longitude 180 a view can still show the other side. Leaflet's option `worldCopyJump: true` does the first part for drags and arrow keys, but not for every move. Test either with the vector map. Places already stored with such a longitude should be wrapped when they are read (`parsePlaces`, `parseCustomPlaces` in `lib/device-storage.ts`); their format stays the same.
 - Checks: none. Add to `setup-flows.mjs`: drag west to Guam and expect the center's longitude to be between -180 and 180.
 - Done in stage 2, as written: the view goes back to -180 to 180 when a move ends, chosen points are wrapped, and places already stored beyond it are wrapped when they are read. Their format is the same. New checks: `setup-flows.mjs` (`moves`), dragged west to Guam; both failed on the code before.
+- Left, really rare, found by the stage's review: with the whole country and more in view, dragged so far west that the middle passes the date line, Hawaii, American Samoa and the Aleutians can still be in view without their pins, and the list leaves them out. Before this item it was the other way round, for Guam. To fix it, each sighting would have to be drawn in the copy of the world that is nearest to the middle of the map.
 
 ### 3.15 Tapping a cluster can put its pins under the panel
 - Group: B. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1808,6 +1811,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: `autoPanOnFocus: false`, and on focus `instance.panInside(position, padding)` with the padding of `visibleArea()` plus the pin's height at the top, only when the element matches `:focus-visible`. Otherwise a mouse press would move the map under the pointer.
 - Checks: none.
 - Done in stage 2, as written. New checks: `setup-flows.mjs` (`pins`), all pins with the Tab key at 1280x800 and 390x844; both failed on the code before.
+- Corrected after the stage's review: it worked only for pins to the left of the map and above it. For one to the right or below, the browser had already scrolled what the map lies in, so the pin counted as visible, and then Leaflet scrolled back. The part `pins` now tries all four sides; the two new ones failed before.
 
 ### 3.17 The map takes keyboard focus but has no name and no role
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
