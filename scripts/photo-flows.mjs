@@ -1196,9 +1196,10 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await photo.opened;
         return route.fallback();
       }
-      const response = await route.fetch();
+      // Still under way when the check closes its page: nothing to answer.
+      const response = await route.fetch().catch(() => null);
       await answer.opened;
-      await route.fulfill({ response });
+      if (response) await route.fulfill({ response }).catch(() => {});
     });
     await openReportForm(page);
     await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);

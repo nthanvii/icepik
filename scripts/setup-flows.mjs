@@ -1551,7 +1551,8 @@ if (wants("waiting")) {
     await shortcut.context.close();
     const back = await press(
       async (page) => {
-        await page.goBack();
+        // The held file can keep the page from ever counting as loaded.
+        await page.goBack({ waitUntil: "commit" });
         await page.waitForSelector(".detail-card", { state: "detached", timeout: 3000 }).catch(() => {});
       },
       REPORT_FORM,
