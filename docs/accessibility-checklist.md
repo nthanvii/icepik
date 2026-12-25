@@ -458,7 +458,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `search-box.tsx` | 2.2 |
 | Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `search-box.tsx` | 2.1 |
 | Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `notice-box.tsx` | 2.1 |
-| Know Your Rights links say "(opens in a new tab)" to screen readers. | `map-app.tsx` | 2.4 |
+| Know Your Rights links say "(opens in a new tab)" to screen readers. | `rights-resources.tsx` | 2.4 |
 | Form errors are tied to their fields with `aria-invalid` and `aria-describedby`: the report form (what you saw, the counts), Save account (username, password, repeat), Log in (both fields). | `report-form.tsx`, `settings-dialog.tsx` | 2.4 |
 | Home and Work buttons in Settings have the place in their name ("Show Home", "Remove Home", "Set on map: Home"). | `settings-dialog.tsx` | 2.4 |
 | The duplicate id `nearby-title` (report form and panel) is gone: the form uses `useId()`. | `report-form.tsx` | 2.1 |
@@ -514,7 +514,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 2.1 Semantic HTML first (`button`, `nav`, `main`, real headings). ARIA only when native elements cannot do the job.
 - **Status:** Fixed.
 - **Evidence:** Every control is a `<button>`, `<a>`, `<input>` or `<textarea>`; landmarks are `<nav aria-label="ICEPik">` and `<main>`; dialogs are `<section role="dialog" aria-modal="true">` with a labelled title. Fixed here: the map screens had no `<h1>` (problem 3, now a hidden one); the id `nearby-title` was used twice (problem 4); the terms box had an `aria-label` with no role (problem 5, now `role="region"`); notices and search changes are now in live regions screen readers hear (F13, part of problem 7). Left as they are: the terms' headings are `<h3>` under the consent screen's `<h1>` (they live in `policy.tsx`, which this pass doesn't edit); map pins come from Leaflet as `<div role="button">` with a `title` (the map files stay as they are).
-- **Where:** `map-app.tsx`, `report-form.tsx`, `consent-screen.tsx`; screens: map, consent, report form.
+- **Where:** `map-app.tsx`, `notice-box.tsx`, `search-box.tsx`, `report-form.tsx`, `consent-screen.tsx`; screens: map, consent, report form.
 
 ### 2.2 Everything works by keyboard: logical order, no traps, a skip link, and a visible `:focus-visible` outline. Modals move focus in and restore it on close.
 - **Status:** Fixed.
@@ -527,7 +527,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
   - **Focus ring:** a 3 px blue outline (`--blue`), 3.3:1 or more on every surface (glass-contrast.mjs); fields add a 2 px blue ring. The search box's ring was thinner and now matches. Focus put on the dialog, `<main>` or a Settings heading by the app shows no ring; the next Tab lands on a control that has one.
   - **Notices (2.2.1):** they stay 20 seconds. Settings' "Keep messages until I close them" turns the time limit off, and a tap or click on a notice keeps it; the time also stops while it's pointed at or focused. Its close button is the second Tab stop on the page, and one Shift+Tab from a dialog. (Until 15 December 2026 this was a pause button.)
   - **Focus not obscured (2.4.11):** `scroll-padding` keeps focus clear of the phone's title bar and the terms' Back bar (problem 6). Behind the phone's Reports sheet nothing is reachable any more (P17); search results close when focus leaves them. The keyboard pass found nothing fully hidden behind author content except the cases the W3C note allows: pins under the docked alert card and under the place-name form, which Escape now closes without moving focus. At 400% zoom the + and − buttons were hidden under "Submit a report"; they are now left out below 260 px of height (3.2).
-- **Where:** `map-app.tsx`, `settings-dialog.tsx`, `globals.css`; every screen.
+- **Where:** `map-app.tsx`, `reporting.tsx`, `place-choice.tsx`, `notice-box.tsx`, `sightings-map.tsx`, `settings-dialog.tsx`, `globals.css`; every screen.
 
 ### 2.3 Contrast: 4.5:1 for text and 3:1 for UI components. Never rely on colour alone.
 - **Status:** Fixed.
@@ -541,7 +541,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 2.4 Alt text on every image (`alt=""` if decorative), a label on every form field, and descriptive link text.
 - **Status:** Fixed.
 - **Evidence:** The logo `<img>` has `alt="ICEPik"`; every icon SVG is `aria-hidden`; the lava lamp is `aria-hidden`; map tiles get `alt=""` from Leaflet; pins are named by their `title` (address and status). Every field is inside its `<label>`; the search box has an `aria-label`; the switch has `aria-labelledby` and `aria-describedby`. Fixed: form errors now point at their field (problem 13); the three new-tab links say so (problem 9); Home/Work buttons name their place. Link text: "View resources", the three organisations' names, and the credits' names.
-- **Where:** `brand-logo.tsx`, `icons.tsx`, `report-form.tsx`, `settings-dialog.tsx`, `map-app.tsx`.
+- **Where:** `brand-logo.tsx`, `icons.tsx`, `report-form.tsx`, `settings-dialog.tsx`, `rights-resources.tsx`, `search-box.tsx`, `map-pins.ts`.
 
 ### 2.5 Respect `prefers-reduced-motion`.
 - **Status:** Pass.
@@ -605,7 +605,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 4.2 Translate hidden strings too (aria-labels, alt text, titles), and prefer visible labels.
 - **Status:** Not in this pass (English only, decision 3).
 - **Evidence:** Hidden strings in use: aria-labels on icon buttons (Settings, Search, Clear search, Save this place, Close, Close sighting, Show where I am, Zoom in, Zoom out, Pause/Play background motion, Show/Remove/Delete <place>), pin titles from `map-pins.ts`, the hidden `<h1>`, the skip link, the hidden status lines (search, notices, searched place, pick hint, "opens in a new tab"), `alt="ICEPik"`, `nav aria-label`. **What it would need:** all of these, and every visible string, moved into per-language message files; most icon buttons have no visible label (Ask first if visible labels are wanted).
-- **Where:** `map-app.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
+- **Where:** `map-app.tsx`, `map-buttons.tsx`, `search-box.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
 
 ### 4.3 Add a language switcher that names each language in itself (Deutsch, Français).
 - **Status:** Not in this pass (a new feature).
