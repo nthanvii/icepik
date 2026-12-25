@@ -19,6 +19,12 @@ async function locationPermission(): Promise<PermissionStatus | null> {
   }
 }
 
+// Whether the browser would ask again. It says "no" as well when its question
+// was closed without an answer, although nothing is blocked then.
+export async function canAskForLocation() {
+  return (await locationPermission())?.state === "prompt";
+}
+
 // The device's position, for the blue dot and for centering the map. It is
 // kept in memory only: never stored, sent to a server or logged. Only the
 // answer (allowed, refused, unavailable, or "Not now" in the setup) is

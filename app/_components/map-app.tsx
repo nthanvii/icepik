@@ -64,7 +64,7 @@ import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMyActivity } from "@/lib/use-my-activity";
-import { useMyPosition } from "@/lib/use-my-position";
+import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
@@ -1488,7 +1488,7 @@ export function MapApp() {
       if (!(await isCovered(position))) return showNotice(msg("error.locationOutside"));
       return mapApi.current?.centerOn(position, mapPadding(), 15);
     }
-    if (me.status === "denied") return showNotice(msg("error.locationDenied"));
+    if (me.status === "denied" && !(await canAskForLocation())) return showNotice(msg("error.locationDenied"));
     centerOnMeNext.current = true;
     // Asks first if the browser hasn't been allowed; the line says why.
     me.locate();
