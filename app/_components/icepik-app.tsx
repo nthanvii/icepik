@@ -9,13 +9,13 @@ import type { PageLanguage } from "@/lib/i18n/server";
 import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
-import { DemoContext, useDemo } from "./demo-context";
+import { DemoContext, PhotoServerContext, useDemo } from "./demo-context";
 import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
 import { POLICY_VERSION } from "./policy-version";
 
 // demo: the demo at /demo (see demo-context.tsx). language: what the server
-// picked, with the terms' texts.
-export function IcepikApp({ demo = false, language }: { demo?: boolean; language: PageLanguage }) {
+// picked, with the terms' texts. photos: whether it can store photos.
+export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; language: PageLanguage; photos: boolean }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   // Someone who agreed before has them on their way already
@@ -60,7 +60,9 @@ export function IcepikApp({ demo = false, language }: { demo?: boolean; language
   }
   return (
     <PageLanguageContext value={pageLanguage}>
-      <DemoContext value={demo}>{screen}</DemoContext>
+      <DemoContext value={demo}>
+        <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
+      </DemoContext>
     </PageLanguageContext>
   );
 }

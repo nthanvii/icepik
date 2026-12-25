@@ -585,6 +585,18 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("An anonymous account has no photo button or file input"), (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
     await shot(page, `${demo ? "demo-" : ""}report-anonymous`);
     await page.context().close();
+
+    // On a poor connection: whatever the page asks ICEPik's server for at the
+    // start fails.
+    let failed = 0;
+    const poor = await newPage(path, {
+      before: (context) => context.route((address) => address.origin === url && address.pathname === path, (route) => (route.request().method() === "POST" ? (failed++, route.abort()) : route.fallback())),
+    });
+    await poor.waitForTimeout(1000);
+    await openReportForm(poor);
+    await poor.waitForTimeout(500);
+    check(label("The report form knows about photos without asking at the start"), failed === 0 && (await poor.locator(".modal .photo-locked").count()) === 1, `${failed} requests`);
+    await poor.context().close();
   }
 
   if (wants("new")) {

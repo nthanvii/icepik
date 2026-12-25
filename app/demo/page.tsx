@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { translate } from "@/lib/i18n/core";
 import { pageLanguage, serverLanguage } from "@/lib/i18n/server";
+import { photosAvailable } from "@/lib/photo-server";
 import { IcepikApp } from "../_components/icepik-app";
 
 // The demo: the same app on a separate database with looser rules for
@@ -16,5 +17,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Demo() {
-  return <IcepikApp demo language={await pageLanguage()} />;
+  return <IcepikApp demo photos={photosAvailable(true)} language={await pageLanguage()} />;
 }

@@ -19,3 +19,7 @@ export const DEMO_AREA: [[number, number], [number, number]] = [
   [39.94, -75.176],
   [39.97, -75.154],
 ];
+
+// Whether this server can store and show photos, as the page said when it was
+// opened (lib/photo-server.ts).
+export const PhotoServerContext = createContext(false);

@@ -15,8 +15,6 @@ import {
   useState,
   type ComponentProps,
 } from "react";
-import { photosAvailable } from "@/app/actions/photos";
-import { photosOn } from "@/lib/features";
 import { BackSteps, useBackLayers, type BackStep } from "@/lib/use-back-layers";
 import {
   CUSTOM_PLACES_MAX,
@@ -68,7 +66,7 @@ import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_AREA, useDemo } from "./demo-context";
+import { DEMO_AREA, PhotoServerContext, useDemo } from "./demo-context";
 import {
   ReportForm,
   RightsResources,
@@ -336,23 +334,7 @@ export function MapApp() {
     onNewSighting,
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
-  // Whether this server can store and show photos (not on Vercel's preview
-  // deployments, which have no secret key). null until asked. Where photos
-  // are switched off (lib/features.ts; on /demo, "demoPhotos"), nothing is
-  // asked, and the report form shows no photo line or button.
-  const [photoServer, setPhotoServer] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!supabase || !photosOn(demo)) return;
-    let cancelled = false;
-    photosAvailable(demo)
-      .then((on) => {
-        if (!cancelled) setPhotoServer(on);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [supabase, demo]);
+  const photoServer = use(PhotoServerContext);
   const places = useSavedPlaces();
   const customPlaces = useCustomPlaces();
   // A new place being named before it's saved.
@@ -2835,7 +2817,7 @@ export function MapApp() {
               onSent={activity.addPost}
               onPosted={posted}
               hidden={picking === "report"}
-              photoAccess={photoAccessFor(user, photoServer, now)}
+              photoAccess={photoAccessFor(user, demo, photoServer, now)}
               onPhotoOpen={onPhotoOpen}
               isStrayPress={isStrayPress}
               onShowSighting={(id) => {

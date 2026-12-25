@@ -8,8 +8,8 @@ import { demoSupabaseUrl, supabaseUrl } from "./config";
  * are used in exactly three places: account recovery (the password reset in
  * app/actions/recovery.ts), push alerts (app/actions/push.ts, which
  * app/api/push/renew/route.ts calls) and photos on reports
- * (app/actions/photos.ts: the private photo bucket, only after the database
- * has said yes with the person's own session). Never import this file
+ * (lib/photo-server.ts, for app/actions/photos.ts: the private photo bucket,
+ * only after the database has said yes with the person's own session). Never import this file
  * anywhere else, and never give a secret key a NEXT_PUBLIC_ name.
  */
 
