@@ -20,6 +20,19 @@ function withoutExpired(pins: Pins, now: number): Pins {
   return active.length === pins.size ? pins : pinsById(active);
 }
 
+// What a reload brought, with the objects from before where nothing changed,
+// and the map from before when nothing changed at all.
+function keepingSame(before: Pins, pins: Pins): Pins {
+  let changed = before.size !== pins.size;
+  const kept = [...pins.values()].map((sighting) => {
+    const old = before.get(sighting.id);
+    if (old && (Object.keys(sighting) as (keyof Sighting)[]).every((key) => old[key] === sighting[key])) return old;
+    changed = true;
+    return sighting;
+  });
+  return changed ? pinsById(kept) : before;
+}
+
 const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
 
 // The first load. If it fails, the client asks: it tries more than once.
@@ -131,7 +144,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     const pins = pinsById(data);
     queue.forEach((change) => change(pins));
     const synced = Date.now();
-    setById(withoutExpired(pins, synced));
+    setById((before) => keepingSame(before, withoutExpired(pins, synced)));
     setLoadState("ready");
     setNow(synced);
     setLastSync(synced);
