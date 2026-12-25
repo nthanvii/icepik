@@ -45,7 +45,6 @@ import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
-import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
 import { modalOpen, msg, useNotices } from "@/lib/use-notices";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
@@ -69,9 +68,9 @@ import {
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
 import { DETAIL_ZOOM, inBounds, mapPadding } from "./free-map";
-import { loadServiceArea } from "./map-files";
 import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
+import { LocationBanner, useMyLocation } from "./my-location";
 import { NoticeBox } from "./notice-box";
 import { SearchBox, useSearch } from "./search-box";
 import type { SettingsProps } from "./settings-dialog";
@@ -88,18 +87,6 @@ import type {
   MapApi,
   Point,
 } from "./sightings-map";
-
-// Whether the map goes to a point (lib/service-area.ts). Yes when that can't be
-// found out.
-const isCovered = (point: Point) =>
-  loadServiceArea()
-    .then((inArea) => inArea(point))
-    .catch(() => true);
-// How close the map flies in when the person's location first arrives: a city.
-const CITY_ZOOM = 13;
-// The setup's location step shows the person where they are: the label over
-// the blue dot, and how long the map shows it before the setup comes back.
-const LOCATION_PREVIEW_MS = 6000;
 
 // Phones: how long + and − stay after a tap on the map, or after their last use.
 const ZOOM_SHOWN_MS = 5000;
@@ -178,14 +165,8 @@ export function MapApp() {
       cancelled = true;
     };
   }, [setupDue, setupHere]);
-  // While it's open, its location step asks for location, not the map.
-  const me = useMyPosition(setupDue, noPosition);
   const locationAnswer = useLocationAnswer();
   const mapApi = useRef<MapApi>(null);
-  // Center on the person's first position once, unless they're already
-  // looking at something else; and after the re-center button, once it's known.
-  const centeredOnMe = useRef(false);
-  const centerOnMeNext = useRef(false);
 
   const [modal, setModal] = useState<"rights" | "settings" | null>(null);
   // The moving background: off for good from Settings, or paused for now with
@@ -219,6 +200,21 @@ export function MapApp() {
     focusMap,
     focusAfter,
   });
+  // Where focus goes when a dialog shows again: the report form after moving
+  // its pin, the setup after placing a place or showing the person's location.
+  const focusInDialog = useRef<string | null>(null);
+  const focusInside = useCallback((selector: string) => {
+    focusInDialog.current = selector;
+  }, []);
+  const me = useMyLocation({
+    demo,
+    mapApi,
+    setupOpen: setupDue,
+    busy: Boolean(card.open || searchResult || picking || naming),
+    onNotice: showNotice,
+    focusAfter,
+    focusInside,
+  });
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
@@ -226,10 +222,9 @@ export function MapApp() {
 
   // The setup steps aside (its layer is hidden, its state kept) while a
   // place is chosen on the map and while it shows the person's location.
-  const [preview, setPreview] = useState<"moving" | "shown" | null>(null);
+  const setupShown = setupShowing && !modal && !report.formOpen && !picking && !naming && me.preview === null;
   // The dialog on screen, if any. The report form's layer is hidden while its
   // pin is moved on the map, and then it isn't one.
-  const setupShown = setupShowing && !modal && !report.formOpen && !picking && !naming && preview === null;
   const dialog = modal ?? (report.shown ? "report" : setupShown ? "setup" : null);
   // The tab's title names the dialog on screen, never a place or a sighting
   // (it shows in tabs and history).
@@ -244,23 +239,12 @@ export function MapApp() {
   useEffect(() => {
     document.title = t(pageTitleKey);
   }, [pageTitleKey, t]);
-  // Why the setup's "Show where I am" couldn't show the dot on the map.
-  const [setupLocationProblem, setSetupLocationProblem] = useState<"outside" | "demo" | null>(null);
-  // "Show where I am" in the setup is waiting for the position.
-  const previewWanted = useRef(false);
-  const previewPoint = useRef<Point | null>(null);
-  // The pointer is over the banner, or the keyboard is in it: the setup
-  // waits, so there's time to read and act.
-  const [previewHeld, setPreviewHeld] = useState(false);
   // While a dialog shows, everything behind it is inert: Tab stays in the
   // dialog layer (and the account set-up message, which sits above it). On
   // phones Know Your Rights is a tab, and the tab bar beside it stays in reach.
   const railInert = dialog !== null && !(dialog === "rights" && layout === "phone");
   // The control that opened the dialog, to go back to when it closes.
   const dialogOpener = useRef<HTMLElement | null>(null);
-  // Where focus goes when a dialog shows again: the report form after moving
-  // its pin, the setup after placing a place or showing the person's location.
-  const focusInDialog = useRef<string | null>(null);
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
@@ -453,7 +437,7 @@ export function MapApp() {
   function openSetup() {
     if (!endChoosing()) return;
     setModal(null);
-    setSetupLocationProblem(null);
+    me.forgetProblem();
     setSetupOpen(true);
   }
 
@@ -463,7 +447,7 @@ export function MapApp() {
     if (!dialogOpener.current) focusAfterDialog.current = "#main";
     rememberSetupDone();
     setSetupOpen(false);
-    setSetupLocationProblem(null);
+    me.forgetProblem();
   }
 
   // Close and Escape. Like Settings, it asks first while a recovery key is on
@@ -474,72 +458,6 @@ export function MapApp() {
     closeGuard.current = null;
     finishSetup();
   }
-
-  // The setup's "Show where I am": ask for the position if it isn't known yet,
-  // then show it on the map (startPreview).
-  function showMyLocation() {
-    setSetupLocationProblem(null);
-    if (me.position) return void startPreview(me.position);
-    previewWanted.current = true;
-    me.locate();
-  }
-
-  // Whether that button is still on screen. If not, the person went on while
-  // the position or the covered places were loading.
-  const setupAtLocation = () =>
-    document.querySelector('.modal-layer[data-kind="setup"]:not([hidden]) [data-setup-location]') !== null;
-
-  // The setup steps aside, the map centers on the person, and the blue dot
-  // pops out with "This is your location". Then the setup comes back.
-  async function startPreview(position: Point) {
-    if (!(await isCovered(position))) return setSetupLocationProblem("outside");
-    // The demo stays on its sample sightings (DEMO_AREA).
-    const [[south, west], [north, east]] = DEMO_AREA;
-    const inDemo =
-      position.lat >= south && position.lat <= north && position.lng >= west && position.lng <= east;
-    if (demo && !inDemo) return setSetupLocationProblem("demo");
-    if (!setupAtLocation()) return;
-    centeredOnMe.current = true;
-    previewPoint.current = position;
-    // The banner's button takes focus while the setup is away.
-    focusAfterDialog.current = ".pick-banner .primary-button";
-    setPreviewHeld(false);
-    setPreview("moving");
-  }
-
-  // Back to the setup, where "Show where I am" was.
-  const endPreview = useCallback(() => {
-    focusInDialog.current = "[data-setup-location]";
-    previewPoint.current = null;
-    setPreviewHeld(false);
-    setPreview(null);
-  }, []);
-
-  // Once the banner is on screen (the map is measured around it), center the
-  // map on the person, then show the label.
-  useEffect(() => {
-    if (preview !== "moving") return;
-    let gone = false;
-    const frame = window.requestAnimationFrame(() => {
-      const point = previewPoint.current;
-      if (!point || !mapApi.current) return;
-      void mapApi.current.centerOn(point, mapPadding(), 15).then(() => {
-        if (!gone) setPreview("shown");
-      });
-    });
-    return () => {
-      gone = true;
-      window.cancelAnimationFrame(frame);
-    };
-  }, [preview]);
-
-  // The setup comes back by itself a few seconds after the label shows,
-  // unless the pointer or the keyboard is in the banner.
-  useEffect(() => {
-    if (preview !== "shown" || previewHeld) return;
-    const timer = window.setTimeout(endPreview, LOCATION_PREVIEW_MS);
-    return () => window.clearTimeout(timer);
-  }, [preview, previewHeld, endPreview]);
 
   // A place chosen on the map from the setup: when it's saved (or not), the
   // setup comes back with focus on the button that chose it.
@@ -572,7 +490,7 @@ export function MapApp() {
 
   // Upright phones: a message docked at the bottom of the map (choosing a spot,
   // the setup's "Show where I am") lifts the map buttons above it.
-  const docked = picking !== null || preview !== null;
+  const docked = picking !== null || me.preview !== null;
   useEffect(() => {
     const shell = mainRef.current;
     const banner = docked ? document.querySelector<HTMLElement>(".pick-banner:not(.place-form)") : null;
@@ -604,7 +522,7 @@ export function MapApp() {
     if (profileMenu) closeProfileMenu(true);
     else if (modal) closeModal();
     else if (setupShown) closeSetup();
-    else if (preview) endPreview();
+    else if (me.preview) me.endPreview();
     else if (report.shown) {
       // Something entered isn't thrown away by one key press. The form's
       // Cancel and Close buttons are clear choices, so they don't ask.
@@ -647,7 +565,7 @@ export function MapApp() {
     if (keyBusy) return;
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
-    if (profileMenu || modal || setupShowing || preview || report.shown || report.starting || naming || picking || card.open)
+    if (profileMenu || modal || setupShowing || me.preview || report.shown || report.starting || naming || picking || card.open)
       return closeTop();
     if (search.resultsOpen) return closeResults();
     if (layout === "phone" && panelOpen) setPanelOpen(false);
@@ -657,7 +575,7 @@ export function MapApp() {
       profileMenu,
       modal,
       setupShowing,
-      preview,
+      me.preview,
       report.shown || report.starting,
       naming,
       picking,
@@ -838,35 +756,6 @@ export function MapApp() {
     );
   }, `${panelState} ${layout}`);
 
-  // covered: false somewhere the map doesn't go (lib/service-area.ts), where
-  // it stays put.
-  const onMyPosition = useEffectEvent((position: Point, covered: boolean) => {
-    if (!mapApi.current) return;
-    const forSetup = previewWanted.current;
-    previewWanted.current = false;
-    if (forSetup && setupAtLocation()) {
-      // Found for the setup's "Show where I am".
-      centeredOnMe.current = true;
-      void startPreview(position);
-    } else if (centerOnMeNext.current) {
-      centerOnMeNext.current = false;
-      centeredOnMe.current = true;
-      if (covered) mapApi.current.centerOn(position, mapPadding(), 15);
-      else showNotice(msg("error.locationOutside"));
-    } else if (!centeredOnMe.current) {
-      // The first position: from the whole country, fly to the person's city.
-      // Not in the demo, which stays on its sample sightings.
-      centeredOnMe.current = true;
-      const busy = card.open || searchResult || picking || naming || mapApi.current.moved();
-      if (!busy && covered && !demo) mapApi.current.centerOn(position, mapPadding(), CITY_ZOOM);
-    }
-  });
-  useEffect(() => {
-    const position = me.position;
-    // The screen can change while this waits, so it is looked at afterwards.
-    if (position) void isCovered(position).then((covered) => onMyPosition(position, covered));
-  }, [me.position]);
-
   // Whether the open card covers the map buttons (phones).
   const controlsCovered = useMeasured(
     () => {
@@ -884,27 +773,6 @@ export function MapApp() {
     },
     card.key,
   );
-
-  // The person's position can't be known. If the re-center button waits for
-  // it: say why. The setup's Location step says it itself.
-  function noPosition(why: "denied" | "unavailable") {
-    previewWanted.current = false;
-    if (!centerOnMeNext.current) return;
-    centerOnMeNext.current = false;
-    showNotice(msg(why === "denied" ? "error.locationDenied" : "error.locationUnavailable"));
-  }
-
-  async function centerOnMe() {
-    const position = me.position;
-    if (position) {
-      if (!(await isCovered(position))) return showNotice(msg("error.locationOutside"));
-      return mapApi.current?.centerOn(position, mapPadding(), 15);
-    }
-    if (me.status === "denied" && !(await canAskForLocation())) return showNotice(msg("error.locationDenied"));
-    centerOnMeNext.current = true;
-    // Asks first if the browser hasn't been allowed; the line says why.
-    me.locate();
-  }
 
   function togglePanel() {
     const opening = !panelShown;
@@ -1237,7 +1105,7 @@ export function MapApp() {
           onRoam={roam}
           searchResult={searchResult}
           myPosition={me.position}
-          myPositionLabel={preview === "shown" ? t("map.myLocationLabel") : null}
+          myPositionLabel={me.preview === "shown" ? t("map.myLocationLabel") : null}
           savedPlaces={placeChoice.onMap}
           onViewChange={setBounds}
           // The pin check reads the very tiles the map draws with, so the
@@ -1338,29 +1206,8 @@ export function MapApp() {
             keyHint={mapKeyboardFocus}
             onLeave={leavePicking}
           />
-        ) : preview ? (
-          // The setup's "Show where I am": the setup is away while the map
-          // shows the person where they are.
-          <div
-            className="pick-banner"
-            onPointerEnter={() => setPreviewHeld(true)}
-            onPointerLeave={() => setPreviewHeld(false)}
-            onFocus={(event) => {
-              if ((event.target as HTMLElement).matches(":focus-visible")) setPreviewHeld(true);
-            }}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPreviewHeld(false);
-            }}
-          >
-            <p role="status">
-              {preview === "moving" ? t("preview.moving") : t("preview.shown")}
-            </p>
-            <div className="form-actions">
-              <button type="button" className="primary-button" onClick={endPreview}>
-                {t("preview.back")}
-              </button>
-            </div>
-          </div>
+        ) : me.preview ? (
+          <LocationBanner me={me} />
         ) : (
           <ReportButton
             roaming={roaming}
@@ -1383,7 +1230,7 @@ export function MapApp() {
             aria-label={t("map.controls.locate")}
             title={t("map.controls.locate")}
             aria-busy={me.status === "asking" || me.status === "finding"}
-            onClick={centerOnMe}
+            onClick={me.center}
           >
             <LocateIcon />
           </button>
@@ -1442,8 +1289,8 @@ export function MapApp() {
             </header>
             <SetupScreen
               settings={settingsProps}
-              location={{ status: me.status, answer: locationAnswer, problem: setupLocationProblem }}
-              onShowLocation={showMyLocation}
+              location={{ status: me.status, answer: locationAnswer, problem: me.problem }}
+              onShowLocation={me.showForSetup}
               onDeclineLocation={me.decline}
               onPickPlace={pickPlaceFromSetup}
               onFinish={finishSetup}
