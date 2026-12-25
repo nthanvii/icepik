@@ -73,7 +73,6 @@ import {
   LocateIcon,
   PlaceIcon,
   ReportsIcon,
-  SearchIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
 import { inBounds, mapPadding } from "./free-map";
@@ -81,7 +80,8 @@ import { loadOutline } from "./map-files";
 import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
 import { NoticeBox } from "./notice-box";
-import { isLargeArea, type SearchedPlace, type SearchResult } from "./searched-place";
+import { SearchBox, useSearch, type SearchSnapshot } from "./search-box";
+import type { SearchedPlace } from "./searched-place";
 import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
@@ -122,11 +122,7 @@ type ReportSnapshot = {
   selectedId: string | null;
   groupIds: string[] | null;
   panelOpen: boolean | null;
-  query: string;
-  searchResult: SearchedPlace | null;
-  results: SearchResult[];
-  searchError: boolean;
-  noResults: boolean;
+  search: SearchSnapshot;
 };
 
 // Choosing a spot on the map: for a new report, or for a saved place (home,
@@ -297,17 +293,8 @@ export function MapApp() {
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState(false);
-  // A search that found nothing. Nothing shows for it; screen readers hear it.
-  const [noResults, setNoResults] = useState(false);
-  const [searchResult, setSearchResult] = useState<SearchedPlace | null>(null);
-  const searchForm = useRef<HTMLFormElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
-  const searchAbort = useRef<AbortController | null>(null);
-  const resultsOpen = results.length > 0 || searchError || noResults;
+  const search = useSearch();
+  const { stop: stopSearch, closeResults, restore: restoreSearch, place: searchResult, shownPlace: shownSearch } = search;
 
   // The saved session is this device's account. Keep up with sign-ins,
   // sign-outs and token refreshes.
@@ -410,16 +397,12 @@ export function MapApp() {
     setSelectedId(snapshot.selectedId);
     setGroupIds(snapshot.groupIds);
     setPanelOpen(snapshot.panelOpen);
-    setQuery(snapshot.query);
-    setSearchResult(snapshot.searchResult);
-    setResults(snapshot.results);
-    setSearchError(snapshot.searchError);
-    setNoResults(snapshot.noResults);
+    restoreSearch(snapshot.search);
     // The map moves back after this state has rendered, so nothing that
     // reacts to it (a restored search moves the map) can move it again.
     viewToRestore.current = snapshot.view;
     setRestoreTick((tick) => tick + 1);
-  }, [endReport]);
+  }, [endReport, restoreSearch]);
 
   // React runs the map's own effects before this one, so the view is last.
   useEffect(() => {
@@ -772,7 +755,7 @@ export function MapApp() {
   // tablets and desktop. Not while a dialog or the profile menu is open.
   const onSearchShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (dialog || profileMenu || isPhone()) return;
-    const input = searchInput.current;
+    const input = search.input.current;
     if (!input?.getClientRects().length || input.closest("[inert]")) return;
     if (getComputedStyle(input).visibility === "hidden") return;
     event.preventDefault();
@@ -795,7 +778,7 @@ export function MapApp() {
     if (step) return step.run();
     if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)
       return closeTop();
-    if (resultsOpen) return closeResults();
+    if (search.resultsOpen) return closeResults();
     if (layout === "phone" && panelOpen) setPanelOpen(false);
   }
   const backDepth =
@@ -808,7 +791,7 @@ export function MapApp() {
       naming,
       picking,
       selectedId || groupIds,
-      resultsOpen,
+      search.resultsOpen,
       // Phones only: on tablets the list is docked open, not a layer.
       layout === "phone" && panelOpen === true,
     ].filter(Boolean).length + liveSteps.length;
@@ -832,12 +815,6 @@ export function MapApp() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const closeResults = useCallback(() => {
-    setResults([]);
-    setSearchError(false);
-    setNoResults(false);
   }, []);
 
   // Focus follows the dialogs: into one when it opens, and back to the
@@ -914,18 +891,6 @@ export function MapApp() {
     ".starter",
   );
 
-  // A click or tap anywhere outside the search box closes its results. Listen
-  // in the capture phase so the map can't swallow the event first.
-  useEffect(() => {
-    if (!resultsOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!searchForm.current?.contains(event.target as Node)) closeResults();
-    }
-
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [resultsOpen, closeResults]);
-
   const selected = selectedId ? (sightings.find((s) => s.id === selectedId) ?? null) : null;
 
   // The open card's sighting left the map while it was open: it expired, or
@@ -990,7 +955,7 @@ export function MapApp() {
   useEffect(() => {
     if (layout !== "desktop") return;
     const panel = document.querySelector<HTMLElement>(".panel");
-    const search = searchForm.current;
+    const search = document.querySelector<HTMLElement>(".search");
     const list = document.getElementById("panel-cards");
     if (!panel || !search || !list) return;
     let frame = 0;
@@ -1285,15 +1250,11 @@ export function MapApp() {
       selectedId,
       groupIds,
       panelOpen,
-      query,
-      searchResult,
-      results,
-      searchError,
-      noResults,
+      search: search.snapshot(),
     };
     // A place was searched for, and the search box still shows it (text typed
     // since then, without choosing a result, doesn't count): start there.
-    if (searchResult && query === searchResult.label) return void reportAtSearchedPlace(searchResult);
+    if (shownSearch) return void reportAtSearchedPlace(shownSearch);
     setSelectedId(null);
     setGroupIds(null);
     setDraft(null);
@@ -1430,7 +1391,6 @@ export function MapApp() {
 
   // A place was searched for, and the search box still shows it (text typed
   // since then, without choosing a result, doesn't count).
-  const shownSearch = searchResult && query === searchResult.label ? searchResult : null;
 
   function pickPlace(name: PlaceName | "custom") {
     if (!endChoosing()) return;
@@ -1505,7 +1465,7 @@ export function MapApp() {
     window.requestAnimationFrame(() =>
       (opener.isConnected
         ? opener
-        : (document.querySelector<HTMLElement>(".search-save") ?? searchInput.current)
+        : (document.querySelector<HTMLElement>(".search-save") ?? search.input.current)
       )?.focus(),
     );
   }
@@ -1579,121 +1539,6 @@ export function MapApp() {
     remove(id);
     activity.removePost(id);
     showNotice(msg("notice.deleted"));
-  }
-
-  async function searchPlaces(event: React.FormEvent) {
-    event.preventDefault();
-    const q = query.trim();
-    if (!q) return;
-
-    // Only the latest search may show its results.
-    searchAbort.current?.abort();
-    const controller = new AbortController();
-    searchAbort.current = controller;
-    setSearching(true);
-    setSearchError(false);
-    setNoResults(false);
-
-    try {
-      // In the body, not the URL, so the search never lands in request logs.
-      const response = await fetch("/api/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q }),
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-      const found: SearchResult[] = await response.json();
-      if (!controller.signal.aborted) {
-        setResults(found);
-        setNoResults(found.length === 0);
-        // On a touch screen the keyboard goes down once there are results,
-        // so it doesn't cover them. With none, it stays up to try again.
-        if (
-          found.length &&
-          document.activeElement === searchInput.current &&
-          window.matchMedia("(pointer: coarse)").matches
-        ) {
-          searchInput.current?.blur();
-        }
-      }
-    } catch {
-      if (controller.signal.aborted) return;
-      setResults([]);
-      setSearchError(true);
-    } finally {
-      if (searchAbort.current === controller) {
-        searchAbort.current = null;
-        setSearching(false);
-      }
-    }
-  }
-
-  // Stop a search still waiting for its results, so they never show up late.
-  function stopSearch() {
-    searchAbort.current?.abort();
-    searchAbort.current = null;
-    setSearching(false);
-  }
-
-  // End the search: the box empties and the searched place leaves the map.
-  function endSearch() {
-    stopSearch();
-    setQuery("");
-    setSearchResult(null);
-    closeResults();
-  }
-
-  function clearSearch() {
-    endSearch();
-    searchInput.current?.focus();
-  }
-
-  // Escape undoes one thing at a time, the search box's first: a waiting
-  // search, then the results, then the search itself. Only an Escape in an
-  // empty box reaches the window's handler, which cancels placing a pin.
-  function onSearchKeyDown(event: React.KeyboardEvent) {
-    if (event.key !== "Escape" || event.repeat) return;
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    const inResults = (event.target as Element).closest(".search-results") !== null;
-
-    if (searching) {
-      // Keep the words, so the search can be sent again with Enter.
-      stopSearch();
-    } else if (resultsOpen) {
-      closeResults();
-      // The list is going away: don't drop focus with it.
-      if (inResults) searchInput.current?.focus();
-    } else if (query) {
-      // Browsers differ on whether Escape empties a search box. Always do,
-      // and keep focus in it when Escape came from its clear or save button.
-      clearSearch();
-    } else {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-  }
-
-  function chooseSearchResult(item: SearchResult, event: React.MouseEvent) {
-    const lat = Number(item.lat);
-    const lng = Number(item.lon);
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      setSearchResult({ lat, lng, label: item.display_name, large: isLargeArea(item) });
-      // On phones the detail card would cover the place. Searched from the
-      // map, the place shows on the map. Searched from the Reports sheet, the
-      // sheet stays, with its list now showing the reports around the place.
-      if (isPhone()) {
-        setSelectedId(null);
-        setGroupIds(null);
-      }
-    }
-    setQuery(item.display_name);
-    setResults([]);
-    // The list is going away. Chosen with the keyboard (no clicks counted),
-    // keep focus in the search box instead of losing it. Not on touch, where
-    // that would open the keyboard over the map.
-    if (event.detail === 0) searchInput.current?.focus();
   }
 
   const nearby = useMemo(
@@ -1889,110 +1734,21 @@ export function MapApp() {
             <ProfileAvatar avatar={avatar.avatar} />
           </button>
 
-          <form
-            ref={searchForm}
-            className="search"
-            role="search"
-            onSubmit={searchPlaces}
-            onKeyDown={onSearchKeyDown}
-            onBlur={(event) => {
-              // Where the results float over the map, they close when focus
-              // moves on, as they do on a click elsewhere, so they never hide
-              // the control that has focus. In the phone's Reports sheet
-              // they are the sheet's content and stay.
-              const next = event.relatedTarget as Node | null;
-              const inSheet = layout === "phone" && panelShown;
-              if (resultsOpen && next && !event.currentTarget.contains(next) && !inSheet)
-                closeResults();
+          <SearchBox
+            search={search}
+            inSheet={layout === "phone" && panelShown}
+            canSave={!naming}
+            onSave={nameSearchedPlace}
+            onChosen={() => {
+              // On phones the detail card would cover the place. Searched from
+              // the map, the place shows on the map. Searched from the Reports
+              // sheet, the sheet stays, with its list now showing the reports
+              // around the place.
+              if (!isPhone()) return;
+              setSelectedId(null);
+              setGroupIds(null);
             }}
-          >
-            <div className="search-field">
-              {/* Enter searches too, so keyboard users skip this button. */}
-              <button
-                type="submit"
-                className="icon-button search-submit"
-                aria-label={t("map.search.submit")}
-                tabIndex={-1}
-              >
-                <SearchIcon />
-              </button>
-              <input
-                ref={searchInput}
-                type="search"
-                // Searched addresses aren't kept in the browser's form
-                // history (a shared phone would offer them to the next
-                // person), and street names aren't "corrected".
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="search"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  // An emptied box ends the search, like
-                  // the clear button: the place leaves the map too.
-                  if (!event.target.value) endSearch();
-                }}
-                placeholder={t("map.search.placeholder")}
-                aria-label={t("map.search.placeholder")}
-                // Ctrl+K or Cmd+K comes here (onSearchShortcut).
-                aria-keyshortcuts="Control+K Meta+K"
-              />
-              {searching ? <span className="search-status">{t("map.search.searching")}</span> : null}
-              {searchResult && query === searchResult.label && !naming ? (
-                <button
-                  type="button"
-                  className="icon-button search-save"
-                  aria-label={t("map.search.saveThis")}
-                  title={t("map.search.saveThis")}
-                  onClick={nameSearchedPlace}
-                >
-                  <PlaceIcon name="custom" />
-                </button>
-              ) : null}
-              {query ? (
-                <button
-                  type="button"
-                  className="icon-button search-clear"
-                  aria-label={t("map.search.clear")}
-                  title={t("map.search.clear")}
-                  onClick={clearSearch}
-                >
-                  <CloseIcon />
-                </button>
-              ) : null}
-
-              {resultsOpen ? (
-                <ul className="search-results">
-                  {searchError ? (
-                    <li className="search-empty">{t("error.searchUnavailable")}</li>
-                  ) : noResults ? (
-                    <li className="search-empty">{t("map.search.noResults")}</li>
-                  ) : (
-                    results.map((item) => (
-                      <li key={`${item.lat},${item.lon}`}>
-                        <button type="button" onClick={(event) => chooseSearchResult(item, event)}>
-                          {item.display_name}
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              ) : null}
-            </div>
-          </form>
-          {/* Tells screen readers what the search is doing. */}
-          <p className="visually-hidden" role="status">
-            {searching
-              ? t("map.search.statusSearching")
-              : searchError
-                ? t("error.searchUnavailable")
-                : results.length
-                  ? tp("map.search.statusFound", results.length)
-                  : noResults
-                    ? t("map.search.statusNone")
-                    : ""}
-          </p>
+          />
 
           <div id="panel-cards" className="panel-cards" inert={panelState === "closed"}>
             <NearbyCard
