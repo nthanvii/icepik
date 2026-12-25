@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "../stand-in-tile.mjs";
 import { pseudo } from "../i18n/pseudo.mjs";
+import { opened } from "./opened.mjs";
 
 function option(name, fallback) {
   const at = process.argv.indexOf(`--${name}`);
@@ -282,7 +283,7 @@ async function openProfileMenu(page) {
 async function openSettings(page, tab = "account") {
   await openProfileMenu(page);
   await page.click(`#profile-menu [data-tab="${tab}"]`);
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 async function mapPoint(page) {
@@ -381,7 +382,7 @@ async function startReportAt(page, onPin, layout) {
   // Upright phones: the Reports sheet covers the map and its button.
   if (layout === "phone") await page.click(".rail-home");
   await page.click(".report-button");
-  await page.waitForSelector(".modal .report-form");
+  await opened(page, ".modal .report-form");
 }
 
 // --- Account recovery (as in scripts/capture-layout.mjs) --------------------
@@ -796,7 +797,7 @@ export const STEPS = {
   },
   async pick(page) {
     await page.click(".report-button");
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
   },
   async name(page) {
     await openSettings(page, "places");
@@ -895,7 +896,7 @@ export const STEPS = {
   // the list of groups (phones).
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .rights");
+    await opened(page, ".modal .rights");
   },
   // The first group, with every resource's "What you'll find and languages"
   // opened (on phones, opened from the list). It has a highlighted DHS or

@@ -46,6 +46,7 @@ import { join } from "node:path";
 import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
 
 cli({
   name: "scripts/alerts-flows.mjs",
@@ -509,6 +510,7 @@ async function holdCreate(page) {
 async function openAlertsScreen(page) {
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   await page.click('#profile-menu [data-tab="alerts"]');
+  await opened(page);
   await page.waitForSelector("#alerts-warning-title");
   await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
 }
@@ -1201,6 +1203,7 @@ if (wants("teardown")) {
   await page.click(rail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="clear"]');
   await holdToTheEnd(page);
   await page.click(".modal .danger-button");
@@ -1262,6 +1265,7 @@ if (wants("teardown")) {
   await demo.click(demoRail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await demo.click('#profile-menu [data-tab="privacy"]');
+  await opened(demo);
   await demo.click('[data-opens="clear"]');
   await holdToTheEnd(demo);
   await demo.click(".modal .danger-button");
@@ -1286,6 +1290,7 @@ if (wants("teardown")) {
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="delete"]');
   await holdToTheEnd(page);
   await page.click('.modal button[type="submit"].danger-button');
@@ -1350,7 +1355,7 @@ if (wants("screen")) {
     await page.click(rail ? ".rail-settings" : ".panel-settings");
     // The button opens the profile menu, with an entry for each of Settings' tabs.
     await page.click('#profile-menu [data-tab="account"]');
-    await page.waitForSelector(".modal .settings");
+    await opened(page, ".modal .settings");
   };
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
   const status = () => page.locator(".settings [role=status]").last().textContent();
@@ -1537,7 +1542,7 @@ if (wants("screen")) {
   await demo.click(rail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await demo.click('#profile-menu [data-tab="account"]');
-  await demo.waitForSelector(".modal .settings");
+  await opened(demo, ".modal .settings");
   check("On /demo Settings has no Alerts entry", (await demo.locator('[data-opens="alerts"], #settings-tab-alerts, #profile-menu [data-tab="alerts"]').count()) === 0);
   seen = await footprint(demo);
   check("...and no worker or database", !seen.workers && !seen.database, JSON.stringify(seen));

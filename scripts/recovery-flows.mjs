@@ -47,6 +47,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { opened } from "./lib/opened.mjs";
 
 cli({
   name: "scripts/recovery-flows.mjs",
@@ -160,7 +161,7 @@ async function openSettings(page) {
   await page.click(rail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu; its Account entry opens Settings there.
   await page.click('#profile-menu [data-tab="account"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 // The app's notice, as screen readers hear it (the last status line on the page).
@@ -620,7 +621,7 @@ if (wants("late")) {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".modal", { state: "detached" });
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .rights");
+    await opened(page, ".modal .rights");
     held.letGo();
   }
   // hasKey: whether the account has a recovery key; without one, Log in asks to make it.
@@ -808,6 +809,7 @@ if (wants("clear") && !liveRun) {
   async function clear(page) {
     await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
     await page.click('#profile-menu [data-tab="privacy"]');
+    await opened(page);
     await page.click('[data-opens="clear"]');
     await holdToTheEnd(page);
     await page.evaluate(() => {

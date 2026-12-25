@@ -81,6 +81,7 @@ import { join } from "node:path";
 import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
@@ -584,7 +585,7 @@ if (wants("theme")) {
 
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .theme-choice");
+  await opened(page, ".modal .theme-choice");
   check("Settings shows the same choice", (await picked(page)) === "light");
   await pick(page, "dark");
   bars = await bar(page);
@@ -600,6 +601,7 @@ if (wants("theme")) {
   await page.waitForSelector(".modal .settings", { state: "detached" });
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="clear"]');
   await holdToTheEnd(page);
   await page.click(".modal .form .danger-button");
@@ -1046,7 +1048,7 @@ if (wants("settings")) {
   await page.click(".rail-settings");
   // The button opens the profile menu; "Open setup" is on Settings' General tab.
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
   check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 5: Light or dark" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
@@ -1057,6 +1059,7 @@ if (wants("settings")) {
   await page.click(".rail-settings");
   // The button opens the profile menu; "Open setup" is on Settings' General tab.
   await page.click('#profile-menu [data-tab="general"]');
+  await opened(page);
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
   // Past the last control the browser's own buttons come next (the page's
@@ -1078,6 +1081,7 @@ if (wants("settings")) {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForFunction(() => document.querySelector(".rail-item.rail-home")?.getClientRects().length);
   await page.click(".rail-rights");
+  await opened(page);
   await page.waitForSelector('.modal-layer[data-kind="rights"]');
   await page.click(".rail-settings");
   await page.waitForSelector("#profile-menu");
@@ -1095,7 +1099,7 @@ if (wants("settings")) {
   check("Escape closes the menu and leaves the page", !(await page.locator("#profile-menu").count()) && (await page.locator('.modal-layer[data-kind="rights"]').count()) === 1);
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
   check("From there, Settings opens in the page's place", !(await page.locator('.modal-layer[data-kind="rights"]').count()));
   await context.close();
 
@@ -1110,7 +1114,7 @@ if (wants("settings")) {
     page.on("request", (request) => /icepik-logo/.test(request.url()) && logos++);
     await page.click(large ? ".rail-settings" : ".panel-settings");
     await page.click('#profile-menu [data-tab="account"]');
-    await page.waitForSelector(".modal .settings");
+    await opened(page, ".modal .settings");
     await page.waitForTimeout(500);
     if (!large) {
       check("On a phone, opening Settings doesn't download the logo nobody sees", logos === 0, `${logos} downloads`);
@@ -1922,6 +1926,7 @@ if (wants("late")) {
     check("After a reload that failed, your own report and votes are still yours", [...before, ...after].every(Boolean), JSON.stringify({ before, after, gone }));
     await page.click(".rail-settings");
     await page.click('#profile-menu [data-tab="account"]');
+    await opened(page);
     const totals = await page.locator(".modal .settings dl dd").allTextContents();
     check("...and Settings still shows your totals", totals.join().includes("41") && totals.join().includes("52"), totals.join());
     await context.close();
@@ -1941,6 +1946,7 @@ if (wants("late")) {
     await comeBack(page);
     await page.click(".rail-settings");
     await page.click('#profile-menu [data-tab="account"]');
+    await opened(page);
     await page.click('[data-opens="login"]');
     await page.fill(".account-form input[autocomplete='username']", other.username);
     await page.fill('.account-form input[type="password"]', other.password);
@@ -2515,7 +2521,7 @@ if (wants("language")) {
     await page.fill(".search input", "Market Street");
     await page.click(".rail-settings");
     await page.click('#profile-menu [data-tab="general"]');
-    await page.waitForSelector(".modal .settings");
+    await opened(page, ".modal .settings");
     await page.evaluate(() => (document.querySelector(".leaflet-container").dataset.kept = "yes"));
     await change("en-XA");
     await page.waitForFunction(() => document.documentElement.lang === "en-XA", null, { timeout: 10000 });

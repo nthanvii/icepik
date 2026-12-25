@@ -70,6 +70,7 @@ import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
 
 const args = cli({
   name: "scripts/photo-flows.mjs",
@@ -334,7 +335,7 @@ async function openSettings(page) {
   const rail = await page.locator(".rail-settings").isVisible();
   await page.click(rail ? ".rail-settings" : ".panel-settings");
   await page.click('#profile-menu [data-tab="account"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 async function closeModal(page) {
@@ -393,7 +394,7 @@ async function openReportForm(page) {
   await page.locator(".search-results button").nth(1).click();
   await settle(page);
   await page.click(".report-button");
-  await page.waitForSelector(".modal .report-form");
+  await opened(page, ".modal .report-form");
 }
 
 const notice = (page) =>
