@@ -539,7 +539,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
 | 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved | done in stage 2 |
-| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
+| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
 | 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved | done in stage 2 |
@@ -2804,6 +2804,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: settings watch home and work, the server has the 9 squares of home, the copy has 1 place, nothing pending, no further call.
 - Fix: after `on: true` is saved, compare `cells` with the squares of the settings as they are now and call `scheduleSync()` when they differ (`sameCells`, `alertCells` and `watchedPlaces` are there), and write the copy from the same settings. Making the switches unavailable while `busy` would send nothing new, but people see it.
 - Checks: none. Add to `alerts-flows.mjs` part "enable".
+- Done in stage 2: the phone's copy is written from the settings as they are when the answer comes, and the squares are sent again if they differ from those of the tap. Checks: `alerts-flows.mjs` (`enable`), which failed on the code before.
 
 ### 7.3 When the network comes back, a changed subscription is not sent, only the squares
 - Group: B (the new address is sent sooner). Stage: 2. Risk: low. Effort: small (one line). Recommend: yes.

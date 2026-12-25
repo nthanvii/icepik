@@ -333,7 +333,7 @@ export function enableAlerts(captchaToken: string | null, understood: boolean): 
   } catch {
     return refuse("subscribeFailed");
   }
-  const run = finishEnabling(reg, subscribing, cells, places, captchaToken ?? "");
+  const run = finishEnabling(reg, subscribing, cells, captchaToken ?? "");
   enabling = run;
   void run.finally(() => {
     if (enabling === run) enabling = null;
@@ -345,7 +345,6 @@ async function finishEnabling(
   reg: ServiceWorkerRegistration,
   subscribing: Promise<PushSubscription>,
   cells: number[],
-  places: WatchedPlace[],
   captchaToken: string,
 ): Promise<AlertResult> {
   let subscription: PushSubscription;
@@ -403,6 +402,7 @@ async function finishEnabling(
     // The last-opened option has its own warning, which only shows while alerts
     // are on: one left from the last time doesn't come back by itself.
     const settings = { ...readAlertSettings(), lastLocation: false };
+    const places = watchedPlaces(settings);
     await deleteCopy();
     await writeCopy({
       device,
@@ -412,6 +412,9 @@ async function finishEnabling(
       texts: serviceWorkerTexts(settings.distanceMiles),
     });
     if (!saveAlertSettings({ ...settings, on: true })) throw new Error("storage");
+    // A place or the distance was changed since the tap: the server has the
+    // squares of the tap.
+    if (!sameCells(cells, alertCells(places, null, settings.distanceMiles))) scheduleSync();
   } catch {
     await undo();
     return { ok: false, status: "alerts.saveFailed" };

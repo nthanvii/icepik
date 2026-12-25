@@ -715,6 +715,36 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await enableWith(page, { placeIds: ["home", "test-place-clinic"] });
     rows = await mockRows();
     check("...and a fresh tap turns alerts on again", rows.length === 1);
+
+    // The switches and the distance can be used while alerts are being turned on.
+    const changedMeanwhile = async (patch) => {
+      await alerts(page, "disableAlerts");
+      await alerts(page, "updateAlertSettings", { placeIds: ["home"], distanceMiles: 1 });
+      await alerts(page, "prepareAlerts");
+      const held = await holdCreate(page);
+      await startEnabling(page);
+      await held.there();
+      await rememberDevice(page);
+      const saved = await alerts(page, "updateAlertSettings", patch);
+      await held.letGo();
+      return saved.ok;
+    };
+    const cellsAgree = async () => JSON.stringify((await mockRows())[0]?.cells) === JSON.stringify(await expectedCells(page));
+    const accepted = await changedMeanwhile({ placeIds: ["home", "work"], distanceMiles: 2 });
+    const phone = (await readCopy(page, ["places", "settings"])) ?? {};
+    await waitFor(cellsAgree, 5000, "the server's squares").catch(() => undefined);
+    check(
+      "A place and a distance changed while alerts are being turned on reach the phone's copy and the server",
+      accepted && (await cellsAgree()) && phone.places?.map((p) => p.label).join() === "Home,Work" && phone.settings?.distanceMiles === 2,
+      `the server ${(await cellsAgree()) ? "has" : "doesn't have"} the squares, the copy has ${phone.places?.map((p) => p.label).join()} at ${phone.settings?.distanceMiles} mi`,
+    );
+    await changedMeanwhile({ placeIds: [] });
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "alerts off").catch(() => undefined);
+    check("The only place switched off meanwhile: alerts go off again, on the server too", (await mockRows()).length === 0 && (await settings(page)).on === false);
+    await clearMockRows();
+    await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
+    await alerts(page, "disableAlerts");
+    await enableWith(page, { placeIds: ["home", "test-place-clinic"], distanceMiles: 1 });
   }
 
   // --- 4. Pushes ---------------------------------------------------------------
