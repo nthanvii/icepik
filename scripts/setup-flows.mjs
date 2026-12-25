@@ -1503,8 +1503,14 @@ if (wants("loading")) {
     // The map's own file takes two seconds longer than the screen's code.
     const context = await returning();
     let come;
+    let answered;
     const leaflet = new Promise((done) => (come = done));
-    await holdFile(context, LEAFLET, () => leaflet);
+    const sightings = new Promise((done) => (answered = done));
+    // The screen's code comes when the sightings are here.
+    await holdFile(context, /./, async (body) => {
+      if (LEAFLET.test(body)) await leaflet;
+      else if (/report-row/.test(body)) await sightings.then(() => new Promise((done) => setTimeout(done, 300)));
+    });
     // One sighting is over by the time the map shows: the clock goes on by ten
     // minutes while it waits.
     const over = new Date(Date.now() + 5 * 60000).toISOString();
@@ -1512,6 +1518,7 @@ if (wants("loading")) {
       const response = await route.fetch();
       const rows = await response.json();
       await route.fulfill({ response, json: rows.map((row, i) => (i ? row : { ...row, expires_at: over, location_label: "Over by now" })) });
+      answered();
     });
     await context.route(/\/realtime\/v1\//, (route) => route.abort());
     const page = await openPage(context);
@@ -1521,18 +1528,18 @@ if (wants("loading")) {
       return { there: Boolean(app), seen: Boolean(app?.checkVisibility()), splash: Boolean(document.querySelector(".splash")?.checkVisibility()) };
     });
     check("While the map's own file is on its way, the screen is prepared out of sight", hidden.there && !hidden.seen && hidden.splash, JSON.stringify(hidden));
-    const ending = page.locator(".report-row").filter({ hasText: "Over by now" });
-    const waiting = await ending.waitFor({ state: "attached", timeout: 5000 }).then(() => 1, () => 0);
+    // Nothing is listed before the map knows what it shows.
+    await sightings;
+    await page.waitForTimeout(500);
     await page.evaluate(() => {
       const real = Date.now;
       Date.now = () => real() + 10 * 60000;
     });
-    await page.waitForTimeout(2000);
     come();
     await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).catch(() => {});
     check("...and then shows with its pins and its list", (await page.locator(".pin-icon, .cluster-icon").count()) > 0 && (await page.locator(".report-row").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
-    const late = await ending.count();
-    check("...without a sighting that ended meanwhile", waiting === 1 && !late, `${waiting} before, ${late} after`);
+    const late = await page.locator(".report-row").filter({ hasText: "Over by now" }).count();
+    check("...without a sighting that ended meanwhile", !late, `${late} in the list`);
     await context.close();
   }
 
@@ -1642,6 +1649,7 @@ if (wants("loading")) {
     const told = await saidNotLoaded(page);
     check(`${name}: if its code can't be downloaded, a message says so`, told && asked > 0, `${asked} requests, "${await notice(page)}"`);
     answer = "late";
+    await page.waitForTimeout(550); // Sooner, it would be the rest of a double press.
     await press(page);
     await page.waitForTimeout(400);
     const early = await page.locator(".modal").count();
