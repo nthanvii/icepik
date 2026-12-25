@@ -20,12 +20,10 @@ import {
   CUSTOM_PLACES_MAX,
   PLACE_NAME_MAX,
   addCustomPlace,
-  closeRightsCard,
   rememberSetupDone,
   shorten,
   savePlace,
   useBackgroundMotion,
-  useRightsCard,
   useCustomPlaces,
   useLocationAnswer,
   useSavedPlaces,
@@ -37,25 +35,17 @@ import { useAlertSettings } from "@/lib/alerts/client";
 import { useNearbyNotice } from "@/lib/alerts/nearby";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { createFlag } from "@/lib/flag";
-import { formatTime } from "@/lib/i18n/format";
 import { useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
-import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
 import { focusFirst } from "@/lib/focus";
 import { useLater, type Later } from "@/lib/later";
 import { isPhone, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
 import { anySpotIn, ROAD_RANGE_M, setTileTemplate, snapToPinnable, type SnapResult } from "@/lib/pinnable";
-import {
-  statusLabel,
-  statusOf,
-  type Sighting,
-  type Status,
-  type VoteType,
-} from "@/lib/sightings";
+import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
@@ -78,15 +68,12 @@ import {
 } from "./dialogs";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import {
-  ArrowIcon,
-  ChevronIcon,
   CloseIcon,
   DocumentIcon,
   LocateIcon,
   PlaceIcon,
   ReportsIcon,
   SearchIcon,
-  ShieldIcon,
 } from "./icons";
 import { LeafletContext, type LeafletCode } from "./map-code";
 import { inBounds, mapPadding } from "./free-map";
@@ -99,6 +86,7 @@ import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
+import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
 import { SightingCard } from "./sighting-card";
 import { SightingRows } from "./sighting-rows";
 import type {
@@ -150,11 +138,6 @@ const largeAreaFor = (name: PlaceName): MessageKey =>
   name === "home" ? "error.largeAreaHome" : "error.largeAreaWork";
 
 const placesFull = () => msg("error.placesFull", { max: CUSTOM_PLACES_MAX });
-// Named places listed in the side panel; the rest are in Settings.
-const PANEL_PLACES = 3;
-
-const STATUSES: Status[] = ["verified", "unverified", "disputed"];
-
 // How close the map flies in when the person's location first arrives: a city.
 const CITY_ZOOM = 13;
 // The setup's location step shows the person where they are: the label over
@@ -179,9 +162,8 @@ function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
 }
 
 export function MapApp() {
-  const { t, tp, tr } = useT();
+  const { t, tp } = useT();
   const units = useUnits();
-  const sightingCount = (count: number) => tp("map.sightingCount", count);
   const placeName = (name: PlaceName) => t(`place.${name}`);
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
@@ -337,7 +319,6 @@ export function MapApp() {
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  const rightsCard = useRightsCard();
   // The ways back inside the dialogs and the card (BackSteps).
   const [backSteps, setBackSteps] = useState<BackStep[]>([]);
   const registerBackStep = useCallback((step: BackStep) => {
@@ -370,19 +351,6 @@ export function MapApp() {
       showNotice(msg("error.connectionLost"), "connection-lost");
     }
   }, [live, lastSync, showNotice]);
-
-  // "Try again" after the list couldn't load. The button goes once the list
-  // shows, so focus moves to the list's heading instead of the page.
-  const [retrying, setRetrying] = useState(false);
-  async function retryLoad() {
-    if (retrying) return;
-    setRetrying(true);
-    await reload();
-    setRetrying(false);
-    window.requestAnimationFrame(() => {
-      if (document.activeElement === document.body) document.getElementById("nearby-title")?.focus();
-    });
-  }
 
   // Push alerts (lib/alerts): on the real map only, never on /demo.
   const alertSettings = useAlertSettings();
@@ -1274,14 +1242,10 @@ export function MapApp() {
     mapApi.current?.showPoints(points, mapPadding());
   }
 
-  function nearPlace(place: Point) {
-    return sightings.filter((s) => distanceMeters(place.lat, place.lng, s.lat, s.lng) <= ONE_MILE_M);
-  }
-
   // A saved place and the sightings within a mile of it.
   function showPlace(place: Point) {
     setModal(null);
-    showPoints([place, ...nearPlace(place)]);
+    showPoints([place, ...nearPlace(place, sightings)]);
   }
 
   // "Submit a report" pressed before the saved account could be read: it waits
@@ -1736,37 +1700,11 @@ export function MapApp() {
     () => (bounds ? sightings.filter((s) => inBounds(s, bounds)) : []),
     [sightings, bounds],
   );
-  const counts: Record<Status, number> = { verified: 0, unverified: 0, disputed: 0 };
-  nearby.forEach((s) => counts[statusOf(s)]++);
-  // The side panel's "Your places": home, work, then named places.
-  const placeRows: { key: string; kind: "home" | "work" | "custom"; label: string; spot: Point }[] = [];
-  for (const name of ["home", "work"] as const) {
-    const spot = places[name];
-    if (spot) placeRows.push({ key: name, kind: name, label: placeName(name), spot });
-  }
-  // A few named places here; the rest are in Settings, so the sightings
-  // list keeps its room.
-  for (const spot of customPlaces.slice(0, PANEL_PLACES)) {
-    placeRows.push({ key: spot.id, kind: "custom", label: spot.name || t("place.custom"), spot });
-  }
-  const morePlaces = customPlaces.length - PANEL_PLACES;
-
-  // Counts only once there's something to count: "0 sightings" while
-  // loading would read like an all-clear.
-  const listReady = connected && loadState === "ready" && Boolean(bounds);
-  let listMessage: { title: string; text?: string; retry?: boolean } | null = null;
-  if (!connected) {
-    listMessage = { title: t("error.listNotConnectedTitle"), text: t("error.notConnected") };
-  } else if (loadState === "loading" || !bounds) {
-    listMessage = { title: t("map.list.loading") };
-  } else if (loadState === "error") {
-    listMessage = { title: t("error.listLoadFailedTitle"), text: t("error.listLoadFailed"), retry: true };
-  } else if (!nearby.length) {
-    listMessage = {
-      title: t("map.list.emptyTitle"),
-      text: t("map.list.emptyText"),
-    };
-  }
+  const listState: ListState = !connected
+    ? "not-connected"
+    : loadState === "loading" || !bounds
+      ? "loading"
+      : loadState;
 
   // Settings, and the setup's Log in and Save account, which are Settings'
   // own views.
@@ -2057,143 +1995,27 @@ export function MapApp() {
           </p>
 
           <div id="panel-cards" className="panel-cards" inert={panelState === "closed"}>
-            <section className="card nearby-card" aria-labelledby="nearby-title">
-              <header className="card-head">
-                <h2 id="nearby-title" tabIndex={-1}>
-                  {t("map.nearby.title")}
-                </h2>
-                <span>
-                  {!live && lastSync
-                    ? t("time.notLiveUpdated", { time: formatTime(lastSync) })
-                    : listReady
-                      ? sightingCount(nearby.length)
-                      : ""}
-                </span>
-              </header>
-              <div className="report-list">
-                {listMessage ? (
-                  <div className="list-empty">
-                    <p className="list-empty-title">{listMessage.title}</p>
-                    {listMessage.text ? <p>{listMessage.text}</p> : null}
-                    {listMessage.retry ? (
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-disabled={retrying || undefined}
-                        onClick={() => void retryLoad()}
-                      >
-                        {retrying ? t("map.list.retrying") : t("map.list.retry")}
-                      </button>
-                    ) : null}
-                    {bounds && !nearby.length && sightings.length ? (
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => showPoints(sightings)}
-                      >
-                        {tp("map.list.showAll", sightings.length)}
-                        <ArrowIcon />
-                      </button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <SightingRows
-                    sightings={nearby}
-                    now={now}
-                    posts={activity.posts}
-                    selectedId={selectedId}
-                    onOpen={showSighting}
-                  />
-                )}
-              </div>
-            </section>
-
-            {placeRows.length ? (
-              <section className="card" aria-labelledby="places-card-title">
-                <header className="card-head">
-                  <h2 id="places-card-title">{t("map.places.title")}</h2>
-                  <span>{t("map.places.within", { distance: units.within(ONE_MILE_M) })}</span>
-                </header>
-                {placeRows.map((row) => {
-                  const near = nearPlace(row.spot).length;
-                  return (
-                    <button key={row.key} type="button" className="place-link" onClick={() => showPlace(row.spot)}>
-                      <span className="row-icon place-icon">
-                        <PlaceIcon name={row.kind} />
-                      </span>
-                      <span className="row-text">
-                        <span className="row-address">{row.label}</span>
-                        <span className="row-meta">
-                          {near ? tp("map.places.nearby", near) : t("map.places.none")}
-                        </span>
-                      </span>
-                      <ChevronIcon direction="right" />
-                    </button>
-                  );
-                })}
-                {morePlaces > 0 ? (
-                  <button type="button" className="link-button places-more" onClick={(event) => openSettingsAt("places", event.currentTarget)}>
-                    {tp("map.places.more", morePlaces)}
-                    <ArrowIcon />
-                  </button>
-                ) : null}
-              </section>
-            ) : null}
-
-            {/* Closed for good with its X. The navigation keeps the link. */}
-            {rightsCard ? (
-              <section className="card rights-card" aria-labelledby="rights-card-title">
-                <span className="rights-card-icon">
-                  <ShieldIcon />
-                </span>
-                <div>
-                  <h2 id="rights-card-title">{t("map.rights.title")}</h2>
-                  <p>{t("map.rights.text")}</p>
-                  <button type="button" className="link-button" onClick={() => openModal("rights")}>
-                    {t("map.rights.view")}
-                    <ArrowIcon />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className="icon-button rights-card-close"
-                  aria-label={t("map.rights.close")}
-                  title={t("map.rights.close")}
-                  onClick={() => {
-                    closeRightsCard();
-                    // The card is gone: focus goes to the link that stays.
-                    document.querySelector<HTMLElement>(".rail-rights")?.focus();
-                  }}
-                >
-                  <CloseIcon />
-                </button>
-              </section>
-            ) : null}
-
-            <section className="card" aria-labelledby="area-title">
-              <header className="card-head">
-                <h2 id="area-title">{t("map.area.title")}</h2>
-                <span>{listReady ? sightingCount(nearby.length) : ""}</span>
-              </header>
-              <ul className="area-stats">
-                {STATUSES.map((status) => (
-                  <li key={status}>
-                    <span className={`stat-dot status-text-${status}`} />
-                    {listReady ? (
-                      tr("map.area.stat", { count: counts[status], status: statusLabel(status) }, { b: (chunks) => <strong>{chunks}</strong> })
-                    ) : (
-                      <>
-                        <strong>
-                          <span aria-hidden="true">–</span>
-                          <span className="visually-hidden">{t("map.area.notLoaded")}</span>
-                        </strong>{" "}
-                        {statusLabel(status)}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <NearbyCard
+              state={listState}
+              sightings={nearby}
+              now={now}
+              posts={activity.posts}
+              selectedId={selectedId}
+              notLiveSince={live ? null : lastSync}
+              onOpen={showSighting}
+              onRetry={reload}
+              all={bounds ? sightings.length : 0}
+              onShowAll={() => showPoints(sightings)}
+            />
+            <PlacesCard
+              places={places}
+              customPlaces={customPlaces}
+              sightings={sightings}
+              onShow={showPlace}
+              onMore={(button) => openSettingsAt("places", button)}
+            />
+            <RightsCard onOpen={() => openModal("rights")} />
+            <AreaCard ready={listState === "ready"} sightings={nearby} />
           </div>
         </div>
 
