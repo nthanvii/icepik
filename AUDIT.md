@@ -481,7 +481,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
-| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
+| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
 | 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved | done in stage 1 |
 | 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes | approved |  |
@@ -2243,6 +2243,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: `@supabase/ssr` always uses the PKCE flow, so `updateUser` with an email stores a verifier for a confirmation link that ICEPik never sends (confirming emails is off, `docs/database-handoff.md:27`). Measured: after a successful save these stay: `<name>-flow-<id>-code-verifier`, `<name>-flows-code-verifier`, `<name>-code-verifier`. They last up to 400 days and go along with every request to ICEPik. A normal sign-out removes them. `forgetSession`, for when signing out fails, deletes `name`, `name.N` and `` `${name}-code-verifier` `` only. The other two stay and show that an account was saved in this browser.
 - Fix: in `forgetSession` delete every cookie that is `name` or starts with `name.` or `name-`. The two projects' names (`sb-<ref>-auth-token`, `sb-icepik-demo-auth-token`) don't start alike. Removing them right after a save is optional.
 - Checks: none. The new check for 5.2 (no `sb-` cookie left) covers it.
+- Done in stage 2: when an account can't be signed out, "Clear this device" deletes all of its cookies, also the two that stayed after Save account. Check: `recovery-flows.mjs` (`clear`), which failed on the code before. Since 5.2 the cookies are always deleted that way.
 
 ### 5.4 Log in and Forgot password leave the replaced session, with its IP address, on the server
 - Group: B (one more request to Supabase). Stage: 3. Risk: low. Effort: small. Recommend: yes.
