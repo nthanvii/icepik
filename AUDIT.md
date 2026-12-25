@@ -480,7 +480,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved | done in stage 2 |
-| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
+| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved | done in stage 2 |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
 | 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved | done in stage 1 |
@@ -502,7 +502,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
 | 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
-| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 |  |
+| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 | done in stage 2 |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -2235,6 +2235,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
   3. then, in the background, `supabase.auth.admin.signOut(token, "local")`, the request that `signOut` sends today (the same call is in recovery:112). If step 1 got no session in time, nothing is sent and the session's row stays on the server, as today when `signOut` fails.
   A renewal that answers late can't bring the cookie back: auth-js drops it when the stored session has gone meanwhile. The other project needs no client any more, so the `shared` parameter of `createClient`, used only here, can go. Its session's row stays on the server, as it does today. This needs 5.3's fix in the same change, because auth-js's own removal of the "code-verifier" cookies no longer runs.
 - Checks: `setup-flows.mjs:414-419` and `alerts-flows.mjs:1048-1088` clear the device but don't look at cookies. Add: no `sb-` cookie is left at the moment the terms show, with an expired session of the other project, and with the sign-out request held back.
+- Done in stage 2, as described. The cookies of both accounts go in the same step in which the terms come, after waiting 3 seconds at most. Requests that are still open are dropped then (`window.stop()`), so no late answer brings a cookie back. Checks: `recovery-flows.mjs` (`clear`): 6 of its 13 failed on the code before.
 
 ### 5.3 Saving an account leaves three "code-verifier" cookies, and the clean-up misses two
 - Group: C. Stage: 2, with 5.2 (whose fix makes this one necessary). Risk: low. Effort: small. Recommend: yes.
@@ -2407,6 +2408,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Where: `app/_components/settings-dialog.tsx` (`clearDevice`).
 - Problem: the first screen comes at once, but the session is forgotten only when the renewal gives up. What that can mean is with the owner.
 - Fix: wait a few seconds at most, then forget the session anyway. That is what the fix of 5.2 does, so it is done there, in stage 2, with a check for this case too.
+- Done in stage 2, with 5.2.
 
 ## Speed and refactoring (area 5)
 

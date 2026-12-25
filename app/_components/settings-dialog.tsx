@@ -35,7 +35,7 @@ import { ALERT_SQUARE_M, ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
 import { projectFor } from "@/lib/supabase/config";
-import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
+import { forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
 import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
@@ -70,6 +70,8 @@ import { UnitsChoice } from "./units-choice";
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
 const CLEAR_HOLD_SECONDS = 5;
+// How long Clear this device waits for the session, to end it on the server.
+const SESSION_WAIT_MS = 3000;
 
 const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
@@ -1300,22 +1302,24 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
     // the server's copy is deleted with the stored id and secret before
     // anything is cleared ("Keep the server in step").
     await disableAlerts();
-    // Then storage. Forgetting the accepted policy returns to the first
-    // screen, which unmounts the map and its auth listener. Signing out first
-    // would let AccountStarter create a new account before the terms show.
+    // The token that ends the session on the server. A session that has run
+    // out is renewed first, which can take long: no longer than this.
+    const token = await Promise.race([
+      supabase.auth.getSession().then(({ data }) => data.session?.access_token),
+      new Promise<undefined>((resolve) => window.setTimeout(resolve, SESSION_WAIT_MS)),
+    ]).catch(() => undefined);
+    // Then everything on this device, in one step without waiting: forgetting
+    // the accepted policy brings back the terms, and people put the phone away
+    // or hand it over when they see them. Both sessions live in this browser,
+    // the map's and the demo's, and this page can't reach the other one's
+    // server, so that session only ends here. An answer from ICEPik's server
+    // that is still on its way can hold the renewed session (lib/supabase/
+    // proxy.ts) and would put it back: stop() drops every open request.
+    window.stop();
     clearDeviceStorage();
-    // Sign out of the other project as well (the real map's account on /demo,
-    // the demo's on the real map): both sessions live in this browser, and the
-    // next person to open the other page would otherwise get that account.
-    const other = projectFor(!demo).configured ? createClient(!demo, false) : null;
-    const [own, others] = await Promise.all([
-      supabase.auth.signOut({ scope: "local" }),
-      other?.auth.signOut({ scope: "local" }),
-    ]);
-    // When signOut() can't remove a session (offline with an expired token),
-    // delete it here, so the next person who agrees doesn't get that account.
-    if (own.error) forgetSession(demo);
-    if (other && others?.error) forgetSession(!demo);
+    forgetSession(demo);
+    if (projectFor(!demo).configured) forgetSession(!demo);
+    if (token) void supabase.auth.admin.signOut(token, "local").catch(() => undefined);
   }
 
   return (
