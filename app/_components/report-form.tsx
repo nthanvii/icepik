@@ -164,7 +164,9 @@ export function ReportForm({
     });
     return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
-  // Only while posting: waiting for a photo, Cancel still closes the form.
+  // Only while posting: waiting for a photo, Cancel still closes the form. The
+  // other ways out of the form, and its pin, are held in the same way: what
+  // was sent can't be changed any more, and the form closes by itself.
   useEffect(() => {
     onBusy?.(busy);
   }, [busy, onBusy]);
@@ -310,6 +312,7 @@ export function ReportForm({
   // The search icon replaces the "Searched" notice once the pin has moved.
   // It goes away when used, so focus moves on to "Move pin".
   function returnToSearch() {
+    if (busy) return;
     searched?.onReturn();
     setPinReturned(false);
     window.requestAnimationFrame(() => {
@@ -414,6 +417,7 @@ export function ReportForm({
                 className="spot-searched-return"
                 aria-label={t("report.returnPin", { name: searchedName })}
                 title={t("report.returnPin", { name: searchedName })}
+                aria-disabled={busy || undefined}
                 onClick={returnToSearch}
               >
                 <SearchIcon />
@@ -422,7 +426,17 @@ export function ReportForm({
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
             <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
-          <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
+          {/* Not while a report waits for a photo either: it would be sent
+              from behind the map. */}
+          <button
+            ref={moveButton}
+            type="button"
+            className="text-button"
+            aria-disabled={busy || waiting || undefined}
+            onClick={() => {
+              if (!busy && !waiting) onMoveSpot();
+            }}
+          >
             {t("report.movePin")}
           </button>
         </div>
@@ -443,7 +457,14 @@ export function ReportForm({
           <ul>
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
-                <button type="button" className="nearby-row" onClick={() => onShowSighting(sighting.id)}>
+                <button
+                  type="button"
+                  className="nearby-row"
+                  aria-disabled={busy || undefined}
+                  onClick={() => {
+                    if (!busy) onShowSighting(sighting.id);
+                  }}
+                >
                   <span className={`row-icon status-${statusOf(sighting)}`}>
                     <StatusIcon status={statusOf(sighting)} />
                   </span>
