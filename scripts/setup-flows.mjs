@@ -35,6 +35,9 @@
 //     after a question if something was typed;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
+//   - every way to move the map works: dragging, the wheel, a double press, a
+//     box drawn with Shift, the keyboard and two fingers; it names its sources,
+//     and a circle shows how exact the person's position is;
 //   - while the terms are read, the map's own files load in the background,
 //     and until "I agree" no other service is contacted, nothing is sent and
 //     location isn't asked for;
@@ -64,7 +67,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            pins,moves,drawing,search,spot,sea,language
+//            pins,moves,gestures,drawing,search,spot,sea,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -202,6 +205,9 @@ function pageStubs() {
     };
   }
 }
+
+// One grey dot, for the map's pictures.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state } = {}) {
   const [width, height] = size.split("x").map(Number);
@@ -645,7 +651,6 @@ if (wants("theme")) {
 
   // The map, drawn as pictures (no WebGL2) and from vectors. Every request is
   // answered here: nothing reaches CARTO.
-  const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   const raster = await newContext();
   await raster.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
@@ -2714,6 +2719,109 @@ if (wants("pins")) {
     });
     check("The pin being placed isn't a button nor a Tab stop", !draft.stop && draft.role === "img" && draft.name === "New sighting", JSON.stringify(draft));
     await context.close();
+  }
+}
+
+// Every way a person moves the map. It is drawn as pictures here (no WebGL2),
+// because their addresses say how close it is.
+if (wants("gestures")) {
+  const pictures = async (size) => {
+    const context = await returning({ size, position: PHILADELPHIA });
+    await context.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type === "webgl2" ? null : real.call(this, type, ...rest);
+      };
+    });
+    await context.route("**/*cartocdn.com/**", (route) => route.fulfill({ contentType: "image/png", body: PIXEL }));
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForSelector(".leaflet-tile-loaded", { timeout: 15000 });
+    // The flight to the person's city.
+    await page.waitForTimeout(2500);
+    return page;
+  };
+  // How close the map is (the largest level among its pictures), and where.
+  const state = (page) =>
+    page.evaluate(() => {
+      const levels = [...document.querySelectorAll(".leaflet-tile-loaded")].map((tile) => Number(new URL(tile.src).pathname.match(/\/(\d+)\/\d+\/\d+/)?.[1]));
+      return { level: levels.at(-1), place: getComputedStyle(document.querySelector(".leaflet-map-pane")).transform };
+    });
+  // What an action does: "closer", "farther", "moved" or "nothing".
+  const result = async (page, act) => {
+    const before = await state(page);
+    await act();
+    let after;
+    for (let i = 0; i < 25; i++) {
+      await page.waitForTimeout(100);
+      after = await state(page);
+      if (after.level !== before.level) break;
+    }
+    await page.waitForTimeout(400);
+    return after.level > before.level ? "closer" : after.level < before.level ? "farther" : after.place !== before.place ? "moved" : "nothing";
+  };
+  const expect = async (page, what, wanted, act) => {
+    const got = await result(page, act);
+    check(what, got === wanted, got);
+  };
+  {
+    const page = await pictures("1280x800");
+    const at = await mapPoint(page);
+    const { keyboard, mouse } = page;
+    await expect(page, "Dragging with the mouse moves the map", "moved", () => drag(page, -120, 60, at));
+    await expect(page, "The wheel brings it closer", "closer", async () => {
+      await mouse.move(at.x, at.y);
+      await mouse.wheel(0, -240);
+    });
+    await expect(page, "...and farther away", "farther", () => mouse.wheel(0, 240));
+    await expect(page, "A double click brings it closer", "closer", async () => {
+      const spot = await mapPoint(page);
+      await mouse.dblclick(spot.x, spot.y);
+    });
+    await expect(page, "A box drawn with Shift held brings it closer", "closer", async () => {
+      await keyboard.down("Shift");
+      await drag(page, -90, 60, await mapPoint(page));
+      await keyboard.up("Shift");
+    });
+    await page.focus(".leaflet-container");
+    await expect(page, "The arrow keys move it", "moved", () => keyboard.press("ArrowRight"));
+    await expect(page, "The − key takes it farther away", "farther", () => keyboard.press("-"));
+    await expect(page, "The + key brings it closer", "closer", () => keyboard.press("+"));
+    const drawn = await page.evaluate(() => ({
+      credit: document.querySelector(".leaflet-control-attribution")?.textContent ?? "",
+      circle: document.querySelectorAll(".leaflet-container .leaflet-pane svg path").length,
+      pictures: document.querySelectorAll(".leaflet-tile-loaded").length,
+    }));
+    check("The map names its sources", /OpenStreetMap/.test(drawn.credit) && /CARTO/.test(drawn.credit), drawn.credit.length ? "other words" : "nothing");
+    check("A circle shows how exact the person's position is", drawn.circle > 0, String(drawn.circle));
+    await page.context().close();
+  }
+  {
+    const page = await pictures("390x844");
+    const touch = await page.context().newCDPSession(page);
+    const { x, y } = await mapPoint(page);
+    const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([dx, dy], id) => ({ x: x + dx, y: y + dy, id })) });
+    // Two fingers from one distance to another.
+    const pinch = async (from, to) => {
+      await fingers("touchStart", [[-from, 0], [from, 0]]);
+      for (let i = 1; i <= 10; i++) {
+        const now = from + ((to - from) * i) / 10;
+        await fingers("touchMove", [[-now, 0], [now, 0]]);
+        await page.waitForTimeout(30);
+      }
+      await fingers("touchEnd", []);
+    };
+    await expect(page, "On a phone, dragging with a finger moves the map", "moved", async () => {
+      await fingers("touchStart", [[0, 0]]);
+      for (let i = 1; i <= 8; i++) await fingers("touchMove", [[-10 * i, 6 * i]]);
+      await fingers("touchEnd", []);
+    });
+    await expect(page, "Two fingers moved apart bring it closer", "closer", () => pinch(20, 80));
+    await expect(page, "...and together farther away", "farther", () => pinch(80, 20));
+    await expect(page, "A double tap brings it closer", "closer", async () => {
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(x, y);
+    });
+    await page.context().close();
   }
 }
 

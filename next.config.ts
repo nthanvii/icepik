@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_FEATURES_FOR_CHECKS:
       process.env.VERCEL_ENV === "production" ? "" : (process.env.NEXT_PUBLIC_FEATURES_FOR_CHECKS ?? ""),
   },
+  // Only the parts of Leaflet that the map uses.
+  turbopack: { resolveAlias: { leaflet: "./lib/leaflet-parts.js" } },
   // `next dev` logs every Server Function call with its arguments by default,
   // which would print places, push keys and device secrets to the terminal
   // (AGENTS.md: never log them). Production never logs them.
