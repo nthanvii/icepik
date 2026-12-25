@@ -4,6 +4,7 @@
 //   const feed = await liveFeed(context);   before the page opens
 //   feed.listening()                        whether the app listens by now
 //   feed.insert(sighting)                   a new sighting, as the database sends it
+//   feed.remove(id)                         a sighting that was taken down
 
 export async function liveFeed(context) {
   const sockets = [];
@@ -27,7 +28,7 @@ export async function liveFeed(context) {
       }
     });
   });
-  const insert = (record) => {
+  const send = (change) => {
     for (const { ws, joins } of sockets) {
       for (const join of joins) {
         ws.send(
@@ -39,13 +40,12 @@ export async function liveFeed(context) {
             {
               ids: join.ids,
               data: {
-                type: "INSERT",
                 schema: "public",
                 table: "sightings",
                 commit_timestamp: new Date().toISOString(),
                 columns: [],
-                record,
                 errors: null,
+                ...change,
               },
             },
           ]),
@@ -53,5 +53,10 @@ export async function liveFeed(context) {
       }
     }
   };
-  return { listening: () => sockets.some((s) => s.joins.length > 0), insert };
+  return {
+    listening: () => sockets.some((s) => s.joins.length > 0),
+    insert: (record) => send({ type: "INSERT", record }),
+    // As the database sends it: only the id, with the type of its column.
+    remove: (id) => send({ type: "DELETE", columns: [{ name: "id", type: "uuid" }], old_record: { id } }),
+  };
 }

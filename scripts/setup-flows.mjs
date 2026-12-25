@@ -57,7 +57,7 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,late,language
+//            waiting,late,position,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -76,6 +76,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
@@ -1830,6 +1831,160 @@ if (wants("late")) {
       else check(`After ${what}, the card closes and focus goes to the map`, told && !card.length && (await activeIs(page, ".leaflet-container")), JSON.stringify({ told, card, notice: await notice(page) }));
       await context.close();
     }
+  }
+}
+
+// The device's position, and what the map says and does about it; and an open
+// card whose sighting is taken down by somebody else.
+if (wants("position")) {
+  // The check decides what the device answers: __fix or __noFix.
+  const device = (context) =>
+    context.addInitScript(() => {
+      let asked = null;
+      navigator.geolocation.watchPosition = (found, failed) => {
+        window.__geoCalls++;
+        asked = { found, failed };
+        return window.__geoCalls;
+      };
+      navigator.geolocation.clearWatch = () => (asked = null);
+      window.__fix = ({ latitude, longitude }) => asked.found({ coords: { latitude, longitude, accuracy: 20 }, timestamp: Date.now() });
+      window.__noFix = (code) => asked.failed({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    });
+  // answered: what the browser remembers of the last visit.
+  const visit = async ({ answered = null, path = "/", size } = {}) => {
+    const context = await returning({ size, home: true });
+    await device(context);
+    await context.addInitScript((answer) => (answer ? localStorage.setItem("icepik.location", answer) : localStorage.removeItem("icepik.location")), answered);
+    const page = await openPage(context, path);
+    await waitForMap(page);
+    return page;
+  };
+  const LOCATE = ".map-controls > .map-control";
+  const asks = (page, times) => page.waitForFunction((n) => window.__geoCalls >= n, times, { timeout: 5000 }).then(() => true, () => false);
+  const says = (page, start) =>
+    page
+      .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.startsWith(text), start, { timeout: 3000 })
+      .then(() => true, () => false);
+  // How far home and the blue dot are apart on screen (some 500 m on the
+  // ground): what tells how close the map is. -1: not both on the map.
+  const apart = async (page) => {
+    await page.waitForTimeout(2500);
+    return page.evaluate(() => {
+      const middle = (selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+      };
+      const [dot, home] = [middle(".my-location"), middle(".leaflet-container .saved-place-home")];
+      return dot && home ? Math.round(Math.hypot(dot.x - home.x, dot.y - home.y)) : -1;
+    });
+  };
+  const DENIED = "ICEPik can't see your location.";
+  const NOT_FOUND = "Your device couldn't find your location.";
+
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(1));
+    check("The location button says why when the browser is told no", await says(page, DENIED), await notice(page));
+    await page.keyboard.press("Escape");
+    await page.click(".notice-close");
+    await page.click(LOCATE);
+    check("...and again at the next press, without asking the browser", (await says(page, DENIED)) && (await geoCalls(page)) === 1, await notice(page));
+    await page.context().close();
+  }
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(2));
+    check("It says so when the device finds no position", await says(page, NOT_FOUND), await notice(page));
+    await page.click(".notice-close");
+    await page.click(LOCATE);
+    check("...and the next press tries again", await asks(page, 2));
+    await page.evaluate(() => window.__noFix(3));
+    check("...and says so again", await says(page, NOT_FOUND), await notice(page));
+    await page.click(LOCATE);
+    await asks(page, 3);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const close = await apart(page);
+    check("...until there is one: then the map shows the streets around the person", close > 90 && close < 260, `${close} px`);
+    await page.context().close();
+  }
+  {
+    const page = await visit();
+    const asked = await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const close = await apart(page);
+    check("The first position by itself: the map shows the person's city", asked && close > 20 && close < 65, `${close} px`);
+    await page.context().close();
+  }
+  {
+    const page = await visit();
+    await asks(page, 1);
+    await page.click(".report-list .report-row");
+    await page.waitForSelector(".detail-card");
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const far = await apart(page);
+    check("...but not while a sighting is open", far < 20, `${far} px`);
+    await page.evaluate(() => window.__noFix(2));
+    check("...and a signal lost later says nothing", !(await says(page, NOT_FOUND)));
+    await page.context().close();
+  }
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), LONDON);
+    check("Outside the places ICEPik covers, the button says so", await says(page, "You're outside the places ICEPik covers"), await notice(page));
+    await page.context().close();
+  }
+  {
+    // A message counts as new for screen readers only when it changes a line
+    // that was there before.
+    const context = await returning();
+    await context.addInitScript(() => {
+      window.__told = [];
+      new MutationObserver(() => {
+        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
+        if (line && window.__told.at(-1) !== line.textContent) window.__told.push(line.textContent);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    const page = await openPage(context, "/demo");
+    await waitForMap(page);
+    const said = await says(page, "This is the ICEPik demo.");
+    const told = await page.evaluate(() => window.__told);
+    check("The demo says what it is when it opens, in a line that was empty before", said && told[0] === "" && told[1]?.startsWith("This is the ICEPik demo."), JSON.stringify(told.map((text) => text.slice(0, 30))));
+    await context.close();
+  }
+  for (const size of ["1280x800", "1024x768"]) {
+    const context = await returning({ size });
+    const feed = await liveFeed(context);
+    // Enough sightings to scroll through.
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      const more = Array.from({ length: 25 }, (_, i) => ({ ...rows[1], id: pinId(700 + i), location_label: `Taken down ${i}` }));
+      await route.fulfill({ response, json: [...rows, ...more] });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    const list = page.locator("#panel-cards");
+    await row(page, "Taken down 12").scrollIntoViewIfNeeded();
+    const before = await list.evaluate((box) => box.scrollTop);
+    await row(page, "Taken down 12").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card");
+    await page.locator(".detail-card .icon-button").first().focus();
+    feed.remove(pinId(712));
+    const gone = await says(page, "That sighting is no longer on the map.");
+    await page.waitForTimeout(300);
+    const after = await list.evaluate((box) => box.scrollTop);
+    const closed = !(await page.locator(".detail-card").count());
+    check(`An open sighting is taken down (${size}): the card closes and a message says so`, gone && closed, await notice(page));
+    check(`...focus goes to the map, and the list is where it was (${size})`, (await activeIs(page, ".leaflet-container")) && before > 100 && Math.abs(after - before) < 5, `${before}, then ${after}`);
+    await context.close();
   }
 }
 

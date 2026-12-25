@@ -183,6 +183,11 @@ const SNAP_FAILED: Record<Extract<SnapResult, { ok: false }>["reason"], ErrorCod
 // Where ICE works (lib/service-area.ts). Its outline is a download of its own
 // (map-files.ts); this waits for it.
 const loadServiceArea = () => loadOutline().then((outline) => outline.inServiceArea);
+// Whether the map goes there. Yes when that can't be found out.
+const isCovered = (point: Point) =>
+  loadServiceArea()
+    .then((inArea) => inArea(point))
+    .catch(() => true);
 // Before a pin goes near a spot, the map shows it at least this close, so the
 // check reads the same map data the map is showing.
 const DETAIL_ZOOM = 16;
@@ -373,7 +378,7 @@ export function MapApp() {
     };
   }, [setupDue, setupHere]);
   // While it's open, its location step asks for location, not the map.
-  const me = useMyPosition(setupDue);
+  const me = useMyPosition(setupDue, noPosition);
   const locationAnswer = useLocationAnswer();
   const mapApi = useRef<MapApi>(null);
   // Center on the person's first position once, unless they're already
@@ -538,9 +543,12 @@ export function MapApp() {
     },
     [startNoticeTimer],
   );
-  // The demo says what it is when it opens.
+  // The demo says what it is when it opens: a frame later, because screen
+  // readers announce only what changes in a line that was there before.
   useEffect(() => {
-    if (demo) showNotice(msg("demo.about"), "demo-about");
+    if (!demo) return;
+    const frame = window.requestAnimationFrame(() => showNotice(msg("demo.about"), "demo-about"));
+    return () => window.cancelAnimationFrame(frame);
   }, [demo, showNotice]);
 
   // Said once each time the list stops being live, not again until it's
@@ -904,10 +912,7 @@ export function MapApp() {
   // The setup steps aside, the map centers on the person, and the blue dot
   // pops out with "This is your location". Then the setup comes back.
   async function startPreview(position: Point) {
-    const covered = await loadServiceArea()
-      .then((inArea) => inArea(position))
-      .catch(() => true);
-    if (!covered) return setSetupLocationProblem("outside");
+    if (!(await isCovered(position))) return setSetupLocationProblem("outside");
     // The demo stays on its sample sightings (DEMO_AREA).
     const [[south, west], [north, east]] = DEMO_AREA;
     const inDemo =
@@ -1266,19 +1271,22 @@ export function MapApp() {
   // vanishing (gone() and deleted() have their own message), and if focus was
   // in it, take it back to the pin or row that opened it.
   const saidGone = useRef<string | null>(null);
-  const onSelectedGone = useEffectEvent(() => {
+  const [goneCard, setGoneCard] = useState<{ id: string } | null>(null);
+  // In the same render, so on tablets the list comes back where it was.
+  if (selectedId && !selected) {
+    setSelectedId(null);
+    setGoneCard({ id: selectedId });
+  }
+  useEffect(() => {
+    if (!goneCard) return;
     const opener = cardOpener.current;
     cardOpener.current = null;
-    setSelectedId(null);
-    if (saidGone.current !== selectedId) showNotice(msg("error.selectedSightingGone"));
-    if (document.activeElement === document.body) {
-      window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
-    }
-  });
-  // Before it's painted, so on tablets the list comes back where it was.
-  useLayoutEffect(() => {
-    if (selectedId && !selected) onSelectedGone();
-  }, [selectedId, selected]);
+    const frame = window.requestAnimationFrame(() => {
+      if (saidGone.current !== goneCard.id) showNotice(msg("error.selectedSightingGone"));
+      if (document.activeElement === document.body) focusFirst([opener, ".map-shell .leaflet-container"]);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [goneCard, showNotice]);
   const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
 
   // The alert card grows out of its pin, or out of the first of a group's, and
@@ -1393,13 +1401,9 @@ export function MapApp() {
     if (revealCount) revealSelected();
   }, [revealCount]);
 
-  const onMyPosition = useEffectEvent(async () => {
-    const position = me.position;
-    if (!position || !mapApi.current) return;
-    // Somewhere the map doesn't go (lib/service-area.ts): stay put.
-    const covered = await loadServiceArea()
-      .then((inArea) => inArea(position))
-      .catch(() => true);
+  // covered: false somewhere the map doesn't go (lib/service-area.ts). It
+  // stays put then.
+  const onMyPosition = useEffectEvent((position: Point, covered: boolean) => {
     if (!mapApi.current) return;
     if (previewWanted.current) {
       // Found for the setup's "Show where I am".
@@ -1420,11 +1424,10 @@ export function MapApp() {
     }
   });
   useEffect(() => {
-    onMyPosition();
+    const position = me.position;
+    if (position) void isCovered(position).then((covered) => onMyPosition(position, covered));
   }, [me.position]);
 
-  // The re-center button was used before the position was known, and it
-  // can't be: say why.
   // On phones and tablets the card is docked beside or under the map, and it
   // grows after it opens (the vote buttons arrive once the person's position
   // is known). Keep its pin in view when it does.
@@ -1463,26 +1466,19 @@ export function MapApp() {
     };
   }, [selectedId, groupIds]);
 
-  const onLocationStatus = useEffectEvent(() => {
-    // The setup's Location step says why itself.
-    if (me.status === "denied" || me.status === "unavailable") previewWanted.current = false;
+  // The person's position can't be known. If the re-center button waits for
+  // it: say why. The setup's Location step says it itself.
+  function noPosition(why: "denied" | "unavailable") {
+    previewWanted.current = false;
     if (!centerOnMeNext.current) return;
-    if (me.status === "denied") showNotice(msg("error.locationDenied"));
-    else if (me.status === "unavailable") showNotice(msg("error.locationUnavailable"));
-    else return;
     centerOnMeNext.current = false;
-  });
-  useEffect(() => {
-    onLocationStatus();
-  }, [me.status]);
+    showNotice(msg(why === "denied" ? "error.locationDenied" : "error.locationUnavailable"));
+  }
 
   async function centerOnMe() {
     const position = me.position;
     if (position) {
-      const covered = await loadServiceArea()
-        .then((inArea) => inArea(position))
-        .catch(() => true);
-      if (!covered) return showNotice(msg("error.locationOutside"));
+      if (!(await isCovered(position))) return showNotice(msg("error.locationOutside"));
       return mapApi.current?.centerOn(position, mapPadding(), 15);
     }
     if (me.status === "denied") return showNotice(msg("error.locationDenied"));
