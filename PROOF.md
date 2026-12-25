@@ -1,6 +1,6 @@
 # Proof: ICEPik loads faster
 
-**Being checked (25 December 2026).** The commands were all run on a clean build. Another agent is now running them again from a fresh checkout.
+**Checked on 25 December 2026.** Agents that had only the repository and this file ran the commands again, each from a fresh checkout. Every number of the bug fixes and the flow checks came out the same. Where the speed differed, it says so below. Of the accessibility check they repeated only the two sizes with failures, 360x667 and 320x200.
 
 Every claim here has a command that shows it. Claims that no command can show are left out, or are listed at the end as not shown. What each change does and why is in `AUDIT.md`, under the same item number.
 
@@ -101,28 +101,37 @@ largest() {
 
 The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. Both builds were measured in the same sitting, taking turns, at a slowdown of 3.65 found by calibration. Every run is in `docs/speed/stage-1.json`.
 
-| Name | What | `0b2af95` | `fd76638` | | Target |
-|---|---|---|---|---|---|
-| `terms` | The terms and "I agree" are painted | 2783 (2747 to 2866) ms | 638 (628 to 682) ms | faster | 1500: met |
-| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 KB | smaller | 275: met |
-| `pin` | First pin, returning person, empty cache | 3720 (3604 to 3790) ms | 3095 (3056 to 3218) ms | faster | **2500: missed**, due at the end of stage 2 |
-| `reacts` | "I agree" reacts to a tap | 2829 (2785 to 2908) ms | 2114 (2023 to 2158) ms | faster | not slower: met |
-| `agree` | From "I agree", tapped at once, to the first pin | 1290 (1246 to 1373) ms | 1151 (1106 to 1213) ms | faster | not slower: met |
-| `agree-read` | ...tapped after 5 seconds of reading | 1038 (942 to 1112) ms | 1076 (847 to 1127) ms | no proven difference | not slower: met |
-| `js` | Scripts among `kb` | 316.0 KB | 151.4 KB | smaller | 185: met |
-| `blocked` | Main thread blocked, returning person, empty cache | 1138 (961 to 1264) ms | 1086 (982 to 1353) ms | no proven difference | 300: missed |
-| `key` | A key in the search | 304 (256 to 328) ms | 312 (280 to 352) ms | no proven difference | 200: missed |
-| `move` | Moving the map with 200 pins | 217 (193 to 328) ms | 223 (193 to 281) ms | no proven difference | 200: missed |
-| `card` | Opening a pin | 520 (480 to 672) ms | 568 (528 to 624) ms | no proven difference | 200: missed |
-| `settings` | Opening Settings | 264 (216 to 304) ms | 272 (248 to 288) ms | no proven difference | 200: missed |
-| `form` | Opening the report form | 128 (120 to 168) ms | 144 (120 to 160) ms | no proven difference | 200: met |
-| `menu` | Opening the profile menu | 128 (120 to 160) ms | 136 (120 to 192) ms | no proven difference | 200: met |
-| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0 KB | 128.6 KB | more, on purpose: the map's own files (1.2) | |
-| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 KB | smaller | |
-| `pin-cached` | First pin, full cache | 2560 (2182 to 2996) ms | 1637 (1556 to 1916) ms | faster | |
+| Name | What | `0b2af95` | `fd76638` |  | The checker | Target |
+|---|---|---|---|---|---|---|
+| `terms` | The terms and "I agree" are painted | 2783 (2747 to 2866) ms | 638 (628 to 682) ms | faster | 2757 → 611 ms | 1500: met |
+| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 KB | smaller | 575.5 → 238.9 KB | 275: met |
+| `pin` | First pin, returning person, empty cache | 3720 (3604 to 3790) ms | 3095 (3056 to 3218) ms | faster | 3658 → 3047 ms | **2500: missed**, due at the end of stage 2 |
+| `reacts` | "I agree" reacts to a tap | 2829 (2785 to 2908) ms | 2114 (2023 to 2158) ms | faster | 2804 → 1976 ms | not slower: met |
+| `agree` | From "I agree", tapped at once, to the first pin | 1290 (1246 to 1373) ms | 1151 (1106 to 1213) ms | faster | 1230 → 1150 ms | not slower: met |
+| `agree-read` | ...tapped after 5 seconds of reading | 1038 (942 to 1112) ms | 1076 (847 to 1127) ms | no proven difference | 910 → 981 ms | not slower: met |
+| `js` | Scripts among `kb` | 316.0 KB | 151.4 KB | smaller | 316.0 → 151.3 KB | 185: met |
+| `blocked` | Main thread blocked, returning person, empty cache | 1138 (961 to 1264) ms | 1086 (982 to 1353) ms | no proven difference | 1018 → 1071 ms | 300: missed |
+| `key` | A key in the search | 304 (256 to 328) ms | 312 (280 to 352) ms | no proven difference | 240 → 256 ms | 200: missed |
+| `move` | Moving the map with 200 pins | 217 (193 to 328) ms | 223 (193 to 281) ms | no proven difference | 194 → 199 ms | 200: missed |
+| `card` | Opening a pin | 520 (480 to 672) ms | 568 (528 to 624) ms | no proven difference | 512 → 480 ms | 200: missed |
+| `settings` | Opening Settings | 264 (216 to 304) ms | 272 (248 to 288) ms | no proven difference | 248 → 256 ms | 200: missed |
+| `form` | Opening the report form | 128 (120 to 168) ms | 144 (120 to 160) ms | no proven difference | 128 → 128 ms | 200: met |
+| `menu` | Opening the profile menu | 128 (120 to 160) ms | 136 (120 to 192) ms | no proven difference | 128 → 112 ms | 200: met |
+| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0 KB | 128.6 KB | more, on purpose: the map's own files (1.2) | 0 → 128.6 KB | |
+| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 KB | smaller | 987.4 → 415.9 KB | |
+| `pin-cached` | First pin, full cache | 2560 (2182 to 2996) ms | 1637 (1556 to 1916) ms | faster | 2391 → 1620 ms | |
+
+"The checker" is an agent that built both versions from a fresh checkout and measured again, at a slowdown of 4.8 (`docs/speed/stage-1-checker.json`). All sizes agree, and so do `terms`, `reacts`, `pin` and `pin-cached`: each clearly faster in both sittings, and `pin` still over its target. What didn't come out the same:
+
+- `agree` was faster again, but the two ranges overlapped, so that sitting alone doesn't prove it. "Not slower" holds in both.
+- `agree-read` missed "not slower" by 21 ms. So it was measured once more on its own, 15 runs each at a slowdown of 4.35: 900 (881 to 947) ms before, 875 (790 to 967) ms now (`docs/speed/stage-1-agree-read.json`). It isn't slower.
+- `move` was 199 ms, just inside its target of 200. It is on the edge.
+- `agree-read` before, `blocked` before, `key`, `move`, and `card`, `form` and `menu` now were 11 to 21 percent lower than here. So the times of the taps are only good to about 20 percent. No claim of "faster" rests on them.
+- Another check ran for up to two minutes early in that sitting.
 
 ```bash
 speed --calibrate --runs 7
+speed --only read --runs 15 --cpu 4.35
 ```
 
 ## Every check, before and at the end of stage 1
@@ -139,7 +148,7 @@ Run on 25 December 2026 with these commands. The numbers are checks, passed, fai
 | Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | `alone fd76638 fd76638 "node scripts/glass-contrast.mjs"` |
 | Change of language, build with `en-XA` | new | 5, 5, 0 | `try fd76638dev fd76638 "node scripts/setup-flows.mjs --only language"` |
 | Layout, 7 sizes, light and dark | 0 differences in 286 screens | 0 differences in 286 screens | `try fd76638 fd76638 "node scripts/capture-layout.mjs --compare"` |
-| Accessibility, 9 sizes, light and dark | 4 failures: 3 are item 10.2 (360x667, light), 1 is item 10.3 (320x200) | the same 4 failures in 1,162 screens | `try fd76638 fd76638 "node scripts/a11y-audit.mjs"` |
+| Accessibility, 9 sizes, light and dark | 4 failures: 3 are item 10.2 (360x667, light, the links in the map's credit), 1 is item 10.3 (320x200, the edge of the search field) | the same 4 failures in 1,162 screens | `try fd76638 fd76638 "node scripts/a11y-audit.mjs"` |
 | The build | passes | passes | `build fd76638` |
 | Linter, types and texts | pass | pass | `(cd "$P/fd76638" && npm run -s lint && npx tsc --noEmit && npm run -s i18n:check; echo "exit $?")`, after the build |
 

@@ -255,6 +255,8 @@ Speed, both builds measured in the same sitting on 25 December 2026, 7 runs each
 | JavaScript to show the terms | 316 KB | 151 KB | 185 KB: met |
 | Main thread blocked while the map loads | 1.14 s | 1.09 s, no proven difference | 0.3 s: missed |
 
+An agent that had only the repository and `PROOF.md` built both versions again and measured 0.61 s, 239 KB and 3.05 s for the first three rows. Its run missed "not slower" for the tap after 5 seconds by 21 ms. Measured again with 15 runs each, it was 0.90 s before and 0.87 s now, so it isn't slower. "The checker" in `PROOF.md` has all its numbers. Three more such agents ran every bug fix and every flow check again. All their numbers were the same. They corrected some sentences, and the count of security reports for Next.js (38, not 40).
+
 Opening the report form and the profile menu stays under the goal of 200 ms. A key in the search, moving the map, opening a pin and opening Settings miss it, as before. Not measured: Spanish and Indonesian. On 25 December 2026 the owner asked to leave the translation alone until it is checked.
 
 Checks on the final build: see "Every check" in `PROOF.md`. In the made-up language `en-XA` the layout differs from the baseline at 36 places, all in the card of a sighting on computers and tablets. Pull request 33 caused that: it shortened "2 confirmations" to "2 yes". With those four texts put back in a scratch copy, all 286 screens show 0 differences. The accessibility check fails as often as at the baseline: 4 times in English and 76 times in `en-XA`, all for the reasons in items 10.2 to 10.4.
