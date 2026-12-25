@@ -904,6 +904,11 @@ export function MapApp() {
     me.locate();
   }
 
+  // Whether that button is still on screen. If not, the person went on while
+  // the position or the covered places were loading.
+  const setupAtLocation = () =>
+    document.querySelector('.modal-layer[data-kind="setup"]:not([hidden]) [data-setup-location]') !== null;
+
   // The setup steps aside, the map centers on the person, and the blue dot
   // pops out with "This is your location". Then the setup comes back.
   async function startPreview(position: Point) {
@@ -913,6 +918,7 @@ export function MapApp() {
     const inDemo =
       position.lat >= south && position.lat <= north && position.lng >= west && position.lng <= east;
     if (demo && !inDemo) return setSetupLocationProblem("demo");
+    if (!setupAtLocation()) return;
     centeredOnMe.current = true;
     previewPoint.current = position;
     // The banner's button takes focus while the setup is away.
@@ -1381,15 +1387,16 @@ export function MapApp() {
     if (revealCount) revealSelected();
   }, [revealCount]);
 
-  // covered: false somewhere the map doesn't go (lib/service-area.ts). It
-  // stays put then.
+  // covered: false somewhere the map doesn't go (lib/service-area.ts), where
+  // it stays put.
   const onMyPosition = useEffectEvent((position: Point, covered: boolean) => {
     if (!mapApi.current) return;
-    if (previewWanted.current) {
+    const forSetup = previewWanted.current;
+    previewWanted.current = false;
+    if (forSetup && setupAtLocation()) {
       // Found for the setup's "Show where I am".
-      previewWanted.current = false;
       centeredOnMe.current = true;
-      if (setupShowing && !modal) void startPreview(position);
+      void startPreview(position);
     } else if (centerOnMeNext.current) {
       centerOnMeNext.current = false;
       centeredOnMe.current = true;
@@ -1399,12 +1406,13 @@ export function MapApp() {
       // The first position: from the whole country, fly to the person's city.
       // Not in the demo, which stays on its sample sightings.
       centeredOnMe.current = true;
-      const busy = selectedId || groupIds || searchResult || picking || mapApi.current.moved();
+      const busy = selectedId || groupIds || searchResult || picking || naming || mapApi.current.moved();
       if (!busy && covered && !demo) mapApi.current.centerOn(position, mapPadding(), CITY_ZOOM);
     }
   });
   useEffect(() => {
     const position = me.position;
+    // The screen can change while this waits, so it is looked at afterwards.
     if (position) void isCovered(position).then((covered) => onMyPosition(position, covered));
   }, [me.position]);
 
