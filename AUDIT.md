@@ -335,7 +335,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
 | 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
-| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved |  |
+| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved |  |
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
@@ -385,7 +385,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
-| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
+| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
 | 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved |  |
 | 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
@@ -810,6 +810,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: keep them in a small Map per locale and options inside format.ts, with one function that both files use. core.ts can't import format.ts today without a circle (format.ts imports core.ts), so the Map goes into core.ts or a file of its own.
 - Gain: with 200 rows, 20 to 40 ms per redraw on this processor, several times that on a phone.
 - Checks: every script that reads the list; `npm run i18n:check` does not cover it.
+- Done in stage 2: `lib/i18n/formatters.ts` keeps each format, by locale and options. Times of day are still made anew: a kept one would go on using the old time zone. `voteLimit` in `lib/units.ts` is worked out only when it is asked for, because the first number format takes a slowed phone about 45 ms, and the first pins need none.
 
 ### 1.22 A hidden logo is downloaded when Settings or the setup opens
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1277,6 +1278,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: keep each formatter in a `Map`, by locale and options. Neither file belongs to the translators. Leave `formatTime` (`format.ts:13`) as it is: no row uses it, and a kept time formatter would go on using the time zone from when it was made.
 - Gain: in Node on this machine, 200 rows took 41 to 95 ms with new formatters (several runs by two agents) and 0.8 to 3.7 ms with kept ones. On the slowed phone this may be the largest part of a key press in search, and of starting and ending a map drag with 200 pins. Measure `key` and `move` before and after.
 - Checks: `measure-speed.mjs` (`taps`); `capture-layout.mjs --compare` for the texts.
+- Done in stage 2, together with 1.21.
 
 ### 2.22 The 15-second clock redraws every pin, and takes keyboard focus off them
 - Group: C (known and open: P3 in `docs/accessibility-checklist.md:699`) and speed. Stage: 2. Risk: low. Effort: small. Recommend: yes. The same subject as 3.2, which fixes the map's half.
