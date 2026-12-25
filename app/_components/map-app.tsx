@@ -1238,21 +1238,23 @@ export function MapApp() {
   const selected = selectedId ? (sightings.find((s) => s.id === selectedId) ?? null) : null;
 
   // The open card's sighting left the map while it was open: it expired, or
-  // was taken down somewhere else. Say so, instead of the card just
-  // vanishing, and if focus was in it, take it back to the pin or row that
-  // opened it.
+  // was taken down, here or somewhere else. Say so, instead of the card just
+  // vanishing (gone() and deleted() have their own message), and if focus was
+  // in it, take it back to the pin or row that opened it.
+  const saidGone = useRef<string | null>(null);
   const onSelectedGone = useEffectEvent(() => {
     const opener = cardOpener.current;
     cardOpener.current = null;
     setSelectedId(null);
-    showNotice(msg("error.selectedSightingGone"));
+    if (saidGone.current !== selectedId) showNotice(msg("error.selectedSightingGone"));
     if (document.activeElement === document.body) {
       window.requestAnimationFrame(() => focusFirst([opener, ".map-shell .leaflet-container"]));
     }
   });
-  useEffect(() => {
-    if (selectedId && !selected && loadState === "ready") onSelectedGone();
-  }, [selectedId, selected, loadState]);
+  // Before it's painted, so on tablets the list comes back where it was.
+  useLayoutEffect(() => {
+    if (selectedId && !selected) onSelectedGone();
+  }, [selectedId, selected]);
   const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
 
   // The alert card grows out of its pin, or out of the first of a group's, and
@@ -1896,16 +1898,18 @@ export function MapApp() {
     showNotice(msg(vote === "confirm" ? "notice.thanksConfirm" : "notice.thanksDispute"));
   }
 
+  // The server's answer can come late, when another card is open: only the
+  // card of the sighting that goes closes with it (onSelectedGone).
   function gone(id: string, code: ErrorCode) {
+    saidGone.current = id;
     remove(id);
-    setSelectedId(null);
     showNotice(msg(errorKey(code), { limit: units.voteLimit }));
   }
 
   function deleted(id: string) {
+    saidGone.current = id;
     remove(id);
     activity.removePost(id);
-    setSelectedId(null);
     showNotice(msg("notice.deleted"));
   }
 
