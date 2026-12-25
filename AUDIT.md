@@ -282,6 +282,37 @@ For whoever works on the app at the same time, the translators above all:
 
 New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `lib/idle.ts` (code that loads later), `lib/supabase/renewals.ts`, `scripts/measure-speed.mjs` and `scripts/demo-sql-check.mjs`.
 
+## Stage 2
+
+### Where the code is now (stage 2)
+
+`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,379 now. `sightings-map.tsx` had 920 and has 610. What left them:
+
+| Was in `app/_components/map-app.tsx` | Is now |
+|---|---|
+| Search: the box, its results, the searched place's pin | `search-box.tsx`; what a result is: `searched-place.ts` |
+| Reporting: the banner for choosing a spot, the check of the spot, the form's window | `reporting.tsx` (`useReport`, `PickBanner`, `ReportDialog`) |
+| Choosing Home or Work on the map, naming a place | `place-choice.tsx` |
+| The card of a sighting or a group | `open-card.tsx` |
+| Your location on the map, and the setup's look at it | `my-location.tsx` |
+| The panel's cards (the sightings in view, Your places, Know Your Rights, the counts) | `panel-cards.tsx`; the rows of sightings: `sighting-rows.tsx` |
+| The message at the top | `lib/use-notices.ts` and `notice-box.tsx` |
+| The notice for new sightings nearby | `lib/alerts/nearby.ts` |
+| "Submit a report", + and − | `map-buttons.tsx`; whether they show: `lib/flag.ts` |
+| The part of the map that nothing floats over | `free-map.ts` |
+| Measuring heights for the stylesheet | `lib/use-measured.ts` |
+
+| Was | Is now |
+|---|---|
+| The map behind the pins (vector, images, the ways back from a failure), in `sightings-map.tsx` | `base-map.ts` |
+| Staying on the covered places, in `sightings-map.tsx` | `stay-in-area.ts` |
+| The pins and circles, in `sightings-map.tsx` | `pin-layer.ts` |
+| `photosAvailable` in `app/actions/photos.ts` (asked for by the browser) | `lib/photo-server.ts` (comes with the page) |
+| `clockTime` in `lib/sightings.ts` | `formatTime` in `lib/i18n/format.ts`, which it only called |
+| The titles in the metadata of `app/page.tsx` and `app/demo/page.tsx` | `<title>` in the same files |
+
+New: `instrumentation-client.ts` and `app/api/map-files/route.ts` (the map's files are asked for sooner, 1.37 and 1.38), `lib/i18n/formatters.ts` (keeps the browser's number and plural rules), `lib/motion.ts` (`still`: less motion is asked for), `scripts/lib/opened.mjs`, `live-feed.mjs` and `sender.mjs` (for the checks).
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
