@@ -1435,7 +1435,7 @@ export function MapApp() {
   }, [selectedId, compact]);
 
   // Whether the open card covers the map buttons (phones). Measured after the
-  // card has rendered, and again when the window changes size.
+  // card has rendered, and again when it grows or the window changes size.
   useEffect(() => {
     const measure = () => {
       const open = document.querySelector<HTMLElement>(CARD);
@@ -1453,9 +1453,13 @@ export function MapApp() {
       );
     };
     const frame = window.requestAnimationFrame(measure);
+    const observer = new ResizeObserver(measure);
+    const open = document.querySelector(CARD);
+    if (open) observer.observe(open);
     window.addEventListener("resize", measure);
     return () => {
       window.cancelAnimationFrame(frame);
+      observer.disconnect();
       window.removeEventListener("resize", measure);
     };
   }, [selectedId, groupIds]);
