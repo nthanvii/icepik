@@ -307,7 +307,7 @@ export function SightingsMap({
         instance.on("zoomend", again);
       },
       center() {
-        const center = map.current?.getCenter();
+        const center = map.current?.getCenter().wrap();
         return center ? { lat: center.lat, lng: center.lng } : null;
       },
       moved() {
@@ -526,6 +526,14 @@ export function SightingsMap({
       });
     };
 
+    // The world repeats itself to the west and east, and people get to Guam
+    // that way. Pins are only in one of them, so the map goes on in that one.
+    // First of the listeners: the others then see where the map ends up.
+    instance.on("moveend", () => {
+      const center = instance.getCenter();
+      const here = instance.wrapLatLng(center);
+      if (here.lng !== center.lng) instance.setView(here, instance.getZoom(), { animate: false });
+    });
     instance.on("zoomend", () => setZoom(instance.getZoom()));
     instance.on("movestart zoomstart", () => {
       if (!centering.current) moved.current = true;
@@ -641,7 +649,8 @@ export function SightingsMap({
     instance.on("moveend", () => latest.current.onRoam?.(false));
     instance.on("click", (event) => {
       if (latest.current.placing) {
-        latest.current.onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });
+        const { lat, lng } = event.latlng.wrap();
+        latest.current.onPlace({ lat, lng });
       } else latest.current.onTap?.();
     });
 
@@ -834,7 +843,7 @@ export function SightingsMap({
         icon: L.divIcon({ className: "pin-icon", html: DRAFT_PIN_MARKUP, iconSize: [0, 0] }),
       })
         .on("dragend", (event) => {
-          const { lat, lng } = (event.target as L.Marker).getLatLng();
+          const { lat, lng } = (event.target as L.Marker).getLatLng().wrap();
           latest.current.onPlace({ lat, lng });
         })
         .addTo(instance);
