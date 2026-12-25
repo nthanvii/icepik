@@ -1450,7 +1450,6 @@ export function MapApp() {
       );
     },
     `${selectedId} ${groupIds}`,
-    CARD,
   );
 
   // The person's position can't be known. If the re-center button waits for
