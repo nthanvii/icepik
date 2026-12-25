@@ -357,7 +357,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
-| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
+| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
@@ -1063,6 +1063,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `error` is never looked at, and `new Set(posts.data?.map(...))` is an empty set when `data` is null. Steps: post a sighting, lose the connection, switch away and back (`visibilitychange` reloads). Once supabase-js has given up (it repeats a failed read up to three times), your own card shows Confirm and Dispute instead of Delete, "Your post" and your vote marks are gone, and Settings shows "–" for your totals, until a later reload works.
 - Fix: when a query failed, keep that part from before (for the same `userId`).
 - Checks: none.
+- Done in stage 2: what couldn't be read in a reload of the person's own rows (posts, votes, totals) stays as it was. Checks: `setup-flows.mjs` (`late`), with the connection cut and the page coming back; both failed on the code before.
 
 ### 2.6 A slow reload can undo a vote or a post, and one account's answer can replace another's
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, together with 2.5.
