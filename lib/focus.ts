@@ -60,3 +60,20 @@ export function keepFocusInList(button: HTMLElement) {
     target?.focus();
   });
 }
+
+/** Focus the first of these that is on screen and can take focus. */
+export function focusFirst(candidates: (HTMLElement | string | null)[]) {
+  for (const candidate of candidates) {
+    const element =
+      typeof candidate === "string" ? document.querySelector<HTMLElement>(candidate) : candidate;
+    if (
+      element?.isConnected &&
+      element.getClientRects().length &&
+      getComputedStyle(element).visibility !== "hidden" &&
+      !element.closest("[inert]")
+    ) {
+      element.focus({ preventScroll: true });
+      return;
+    }
+  }
+}

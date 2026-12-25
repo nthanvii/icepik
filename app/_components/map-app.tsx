@@ -25,7 +25,6 @@ import {
   shorten,
   savePlace,
   useBackgroundMotion,
-  useKeepNotices,
   useRightsCard,
   useCustomPlaces,
   useLocationAnswer,
@@ -40,11 +39,12 @@ import { errorKey, type ErrorCode } from "@/lib/errors";
 import { createFlag } from "@/lib/flag";
 import { formatAlertDistance, formatTime } from "@/lib/i18n/format";
 import { currentUnits, useUnits } from "@/lib/units";
-import { t as translateNow, type MessageKey, type Values } from "@/lib/i18n/core";
+import { t as translateNow, type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
+import { focusFirst } from "@/lib/focus";
 import { useLater, type Later } from "@/lib/later";
 import { isPhone, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
@@ -62,6 +62,7 @@ import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
 import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
+import { modalOpen, msg, useNotices } from "@/lib/use-notices";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
@@ -92,6 +93,7 @@ import { inBounds, mapPadding } from "./free-map";
 import { loadOutline } from "./map-files";
 import { ReportButton, ZoomButtons } from "./map-buttons";
 import { shortPlaceName } from "./map-pins";
+import { NoticeBox } from "./notice-box";
 import { isLargeArea, type SearchedPlace, type SearchResult } from "./searched-place";
 import type { SettingsProps } from "./settings-dialog";
 import type { SettingsTab } from "./settings-tabs";
@@ -143,17 +145,6 @@ type ReportSnapshot = {
 // work, or a new place to name).
 type Picking = "report" | PlaceName | "custom" | null;
 
-// A message at the top of the screen: the key of its text and the values to
-// fill in, so it follows a change of language while it shows. A string is a
-// finished text from elsewhere (the demo's opening notice, other files' notices).
-type NoticeMessage = { key: MessageKey; values?: Values };
-type Notice = string | NoticeMessage;
-const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
-// Which notice it is, where code needs to know: the demo's opening one, and
-// the one that says the connection is lost.
-type NoticeKind = "demo-about" | "connection-lost";
-const noticeSignature = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
-
 // Home or work from a search for a whole city or area: tap it instead.
 const largeAreaFor = (name: PlaceName): MessageKey =>
   name === "home" ? "error.largeAreaHome" : "error.largeAreaWork";
@@ -169,12 +160,6 @@ const CITY_ZOOM = 13;
 // The setup's location step shows the person where they are: the label over
 // the blue dot, and how long the map shows it before the setup comes back.
 const LOCATION_PREVIEW_MS = 6000;
-
-// How long a notice stays (it was 6 seconds: too short to read for many people).
-const NOTICE_MS = 20_000;
-// A photo shown large, or the question before posting, is on screen: the
-// browser's own modal dialogs, which lie over everything else in the page.
-const modalOpen = () => document.querySelector("dialog[open]") !== null;
 
 // Phones: how long + and − stay after a tap on the map, or after their last use.
 const ZOOM_SHOWN_MS = 5000;
@@ -281,8 +266,6 @@ export function MapApp() {
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  const [notice, setNotice] = useState<{ says: Notice; kind: NoticeKind | null } | null>(null);
-  const noticeTimer = useRef<number | undefined>(undefined);
   const mainRef = useRef<HTMLElement>(null);
 
   // The dialog on screen, if any. The report form's layer is hidden while its
@@ -354,56 +337,16 @@ export function MapApp() {
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  // A notice stays NOTICE_MS.
-  // WCAG 2.2.1, without a pause button: the time stops while the pointer is
-  // over it or focus is in it, and for good once it's tapped or clicked.
-  // Settings' "Keep messages until I close them" turns the time limit off.
-  // Its close button, Escape in it, or a swipe sideways closes it at once.
-  // Under a photo shown large, or the question before posting (modalOpen), the
-  // time waits: nobody can hear or close the notice then, and on phones nobody
-  // sees it. One that came meanwhile is shown again afterwards.
-  const keepNotices = useKeepNotices();
   const rightsCard = useRightsCard();
-  const keepNoticesRef = useRef(keepNotices);
-  useEffect(() => {
-    keepNoticesRef.current = keepNotices;
-    if (keepNotices) window.clearTimeout(noticeTimer.current);
-  }, [keepNotices]);
-  // Tapped or clicked: this notice stays until it's closed or replaced.
-  const noticeKept = useRef(false);
-  // Whether the pointer is over the notice's box, and whether focus is in it.
-  const noticeUse = useRef({ pointer: false, focus: false });
-  // Whether it came under a photo, or under that question.
-  const noticeMissed = useRef(false);
-  // The message on screen, and a pending re-show of it (see showNotice).
-  const noticeNow = useRef("");
-  const noticeAgain = useRef<number | undefined>(undefined);
-  const startNoticeTimer = useCallback(() => {
-    window.clearTimeout(noticeTimer.current);
-    const { pointer, focus } = noticeUse.current;
-    if (keepNoticesRef.current || noticeKept.current || pointer || focus || modalOpen()) return;
-    noticeTimer.current = window.setTimeout(() => {
-      noticeNow.current = "";
-      setNotice(null);
-    }, NOTICE_MS);
+  // The ways back inside the dialogs and the card (BackSteps).
+  const [backSteps, setBackSteps] = useState<BackStep[]>([]);
+  const registerBackStep = useCallback((step: BackStep) => {
+    setBackSteps((steps) => [...steps, step]);
+    return () => setBackSteps((steps) => steps.filter((other) => other !== step));
   }, []);
-  const showNotice = useCallback(
-    (says: Notice, kind: NoticeKind | null = null) => {
-      noticeKept.current = false;
-      noticeMissed.current = modalOpen();
-      window.clearTimeout(noticeAgain.current);
-      const signature = noticeSignature(says);
-      if (noticeNow.current === signature) {
-        // The same message again (a second pin refused in a row): screen
-        // readers only announce a change, so it goes away for a moment first.
-        setNotice(null);
-        noticeAgain.current = window.setTimeout(() => setNotice({ says, kind }), 150);
-      } else setNotice({ says, kind });
-      noticeNow.current = signature;
-      startNoticeTimer();
-    },
-    [startNoticeTimer],
-  );
+  // A photo shown large and the question before posting are such steps.
+  const notices = useNotices(backSteps.some((step) => step.layer === "report" || step.layer === "card"));
+  const { notice, show: showNotice, dismiss: dismissNotice } = notices;
   // The demo says what it is when it opens: a frame later, because screen
   // readers announce only what changes in a line that was there before.
   useEffect(() => {
@@ -490,67 +433,6 @@ export function MapApp() {
       );
     }, 1500);
   }
-  function noticeUsed(by: "pointer" | "focus", yes: boolean) {
-    noticeUse.current[by] = yes;
-    startNoticeTimer();
-  }
-  const noticeBox = useRef<HTMLDivElement>(null);
-  // Nothing says "left" when the box goes from under the pointer.
-  const setNoticeBox = useCallback((box: HTMLDivElement | null) => {
-    noticeBox.current = box;
-    if (!box) noticeUse.current = { pointer: false, focus: false };
-  }, []);
-  // Where focus was before it went into the notice: it goes back there when
-  // the notice closes.
-  const focusBeforeNotice = useRef<HTMLElement | null>(null);
-  function dismissNotice() {
-    window.clearTimeout(noticeTimer.current);
-    window.clearTimeout(noticeAgain.current);
-    const hadFocus = noticeBox.current?.contains(document.activeElement) ?? false;
-    noticeNow.current = "";
-    setNotice(null);
-    if (hadFocus) {
-      const back = focusBeforeNotice.current;
-      window.requestAnimationFrame(() => focusFirst([back, "#main"]));
-    }
-  }
-  // A finger or pen on the notice: a tap keeps it; a swipe sideways of more
-  // than 4rem closes it (the close button does the same in one tap, WCAG
-  // 2.5.1). The notice follows the finger and fades; let go short of that
-  // and it goes back.
-  const noticeSwipe = useRef<{ id: number; x: number; dx: number } | null>(null);
-  function resetNoticeSwipe() {
-    noticeSwipe.current = null;
-    // Without the mark, the notice glides back (globals.css).
-    noticeBox.current?.removeAttribute("data-swiping");
-    noticeBox.current?.style.removeProperty("translate");
-    noticeBox.current?.style.removeProperty("opacity");
-  }
-  function onNoticePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (!notice || (event.target as Element).closest("button")) return;
-    noticeSwipe.current = { id: event.pointerId, x: event.clientX, dx: 0 };
-  }
-  function onNoticePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    const swipe = noticeSwipe.current;
-    if (!swipe || swipe.id !== event.pointerId || event.pointerType === "mouse") return;
-    swipe.dx = event.clientX - swipe.x;
-    const box = event.currentTarget;
-    box.setAttribute("data-swiping", "");
-    box.style.translate = `${swipe.dx}px 0`;
-    box.style.opacity = String(Math.max(0.25, 1 - Math.abs(swipe.dx) / 240));
-  }
-  function onNoticePointerUp(event: React.PointerEvent<HTMLDivElement>) {
-    const swipe = noticeSwipe.current;
-    if (!swipe || swipe.id !== event.pointerId) return;
-    const far = Math.abs(swipe.dx) > 64;
-    resetNoticeSwipe();
-    if (far) return dismissNotice();
-    if (Math.abs(swipe.dx) < 8) {
-      noticeKept.current = true;
-      window.clearTimeout(noticeTimer.current);
-    }
-  }
-
   // The report is over (posted, or the person went to a sighting near it):
   // leave everything where it is now.
   const endReport = useCallback(() => {
@@ -607,23 +489,6 @@ export function MapApp() {
   useEffect(() => {
     latestScreen.current = { searchResult, modal, naming, picking, reportFormOpen };
   });
-
-  // Focus the first of these that is on screen and can take focus.
-  function focusFirst(candidates: (HTMLElement | string | null)[]) {
-    for (const candidate of candidates) {
-      const element =
-        typeof candidate === "string" ? document.querySelector<HTMLElement>(candidate) : candidate;
-      if (
-        element?.isConnected &&
-        element.getClientRects().length &&
-        getComputedStyle(element).visibility !== "hidden" &&
-        !element.closest("[inert]")
-      ) {
-        element.focus({ preventScroll: true });
-        return;
-      }
-    }
-  }
 
   // The map takes Enter to place a pin at its center (onMapKeyDown).
   function focusMap() {
@@ -976,11 +841,6 @@ export function MapApp() {
   // Escape does, but first goes one view back inside a dialog, and then also
   // closes search results and, on phones, the Reports sheet. Only
   // with nothing open does it leave ICEPik (lib/use-back-layers.ts).
-  const [backSteps, setBackSteps] = useState<BackStep[]>([]);
-  const registerBackStep = useCallback((step: BackStep) => {
-    setBackSteps((steps) => [...steps, step]);
-    return () => setBackSteps((steps) => steps.filter((other) => other !== step));
-  }, []);
   // Only the steps of the dialog on screen, or else the card's; none while the
   // profile menu is over it.
   const liveSteps = profileMenu ? [] : backSteps.filter((step) => step.layer === (dialog ?? "card"));
@@ -1009,18 +869,6 @@ export function MapApp() {
       layout === "phone" && panelOpen === true,
     ].filter(Boolean).length + liveSteps.length;
   useBackLayers(backDepth, backPressed);
-
-  // A photo shown large and the question before posting are such steps: when
-  // one opens, the notice's time stops; when it closes, the notice gets all of
-  // its time (modalOpen, startNoticeTimer).
-  const noticeCovered = backSteps.some((step) => step.layer === "report" || step.layer === "card");
-  const onNoticeCovered = useEffectEvent(() => {
-    if (notice && noticeMissed.current && !noticeCovered) showNotice(notice.says, notice.kind);
-    else if (noticeNow.current) startNoticeTimer();
-  });
-  useEffect(() => {
-    onNoticeCovered();
-  }, [noticeCovered]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -2001,51 +1849,9 @@ export function MapApp() {
       >
         {t("nav.skip")}
       </a>
-      {/* Notices sit on top of everything (desktop: top right; tablets and
-          phones: top center), outside the map and the dialogs, so their
-          close button works while a dialog is open. Screen readers hear them
-          from the live copy at the end. */}
-      {noticeText ? (
-        <div
-          ref={setNoticeBox}
-          className="notice"
-          onPointerEnter={() => noticeUsed("pointer", true)}
-          onPointerLeave={() => noticeUsed("pointer", false)}
-          onPointerDown={onNoticePointerDown}
-          onPointerMove={onNoticePointerMove}
-          onPointerUp={onNoticePointerUp}
-          onPointerCancel={resetNoticeSwipe}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.repeat || !notice) return;
-            // Only the notice closes, not the dialog or form under it.
-            event.stopPropagation();
-            dismissNotice();
-          }}
-          onFocus={(event) => {
-            const from = event.relatedTarget;
-            if (from instanceof HTMLElement && !event.currentTarget.contains(from)) {
-              focusBeforeNotice.current = from;
-            }
-            noticeUsed("focus", true);
-          }}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) noticeUsed("focus", false);
-          }}
-        >
-          <p>{noticeText}</p>
-          {notice ? (
-            <button
-              type="button"
-              className="icon-button notice-close"
-              aria-label={t("notice.close")}
-              title={t("notice.close")}
-              onClick={dismissNotice}
-            >
-              <CloseIcon />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {/* Outside the map and the dialogs, so its close button works while a
+          dialog is open. Screen readers hear it from the live copy at the end. */}
+      {noticeText ? <NoticeBox text={noticeText} notices={notices} /> : null}
       <nav className="rail" aria-label="ICEPik" inert={railInert}>
         <BrandLogo className="brand-logo brand-logo-tall" variant="tall" loading="lazy" />
         <BrandLogo className="brand-logo brand-logo-wide" loading="lazy" />
