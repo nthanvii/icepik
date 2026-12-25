@@ -21,6 +21,8 @@ The full record of this work. The owner reads this file instead of the code, so 
 
 ## Open work
 
+On 25 December 2026, at the end of stage 1: pull request 33 (the glossary) is on `main` and merged into `refactor/1-loading` (`86b6685`). `main` has nothing newer. The translation is still being checked (`i18n/es-id`), so nothing of it was used here. Pull request 35 is still open, and its file is already in this branch. What follows is how it was before stage 1.
+
 Looked at on 24 December 2026.
 
 | Branch | What it holds | The app's code |
@@ -256,14 +258,14 @@ Areas 4 and 6 were checked in a second session. There, nearly every bug was also
 
 # Overview
 
-One line for each item. The details are under its ID further down. "First" means before stage 1, on a branch of its own.
+One line for each item. The details are under its ID further down. "First" means before stage 1, on a branch of its own. Line numbers are those of `0b2af95`, unless an item says otherwise. Code that stage 1 moved is listed under "Where the code is now".
 
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
-| A, speed and refactors | 0 | 15 | 30 | 32 | 77 |
-| B, behavior changes | 4 | 8 | 12 | 60 | 84 |
-| C, bugs | 13 | 4 | 39 | 40 | 96 |
-| All | 17 | 27 | 81 | 132 | 257 |
+| A, speed and refactors | 0 | 16 | 30 | 32 | 78 |
+| B, behavior changes | 4 | 8 | 13 | 60 | 85 |
+| C, bugs | 13 | 18 | 45 | 42 | 118 |
+| All | 17 | 42 | 88 | 134 | 281 |
 
 "If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. "Leave": really rare, so the owner decided not to fix it (see "The owner's rule for rare problems"). An empty status means not started.
 
@@ -284,7 +286,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | after stage 2 |  |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | after stage 2 |  |
-| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave |  |
+| 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved |  |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
@@ -298,8 +300,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
 | 1.29 | Accounts: renewing a session, the other answers | C | 1 | low | small | yes | approved | done in stage 1 |
-| 1.30 | While the sign-in service is down, a vote or a post takes about 50 seconds | C | 1 | low | small | no | rare: leave |  |
-| 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave |  |
+| 1.30 | While the sign-in service is down, a vote or a post takes about 50 seconds | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
+| 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
 | 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | approved: only the colour | done in stage 1 |
 | 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
@@ -327,15 +329,15 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
-| 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave |  |
+| 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
-| 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: leave |  |
+| 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
 | 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
-| 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave |  |
+| 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
-| 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave |  |
+| 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
@@ -423,14 +425,14 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed | done, `ce49c72`, in pull request 38 |
 | 4.37 | A double press on "Next photo" closes the next photo before it was seen | B | first | low | small | yes | approved | done, `72bca80`, in pull request 38 |
 | 4.38 | On phones, a double tap on "Remove this photo" or on the photo's X throws the whole report away | B | first | low | small | yes | approved | done, `cc93c09`, in pull request 38 |
-| 4.39 | Deleting a cover while the mouse still holds it moves another cover | C | first | low | small | no | really rare: leave |  |
-| 4.40 | "Move pin" doesn't stop a report that waits for a cover to be painted | C | first | low | small | no | really rare: leave |  |
-| 4.41 | For a moment after the account is back, a report could be sent before the form knows of the open photo | C | first | low | small | no | really rare: leave |  |
+| 4.39 | Deleting a cover while the mouse still holds it moves another cover | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
+| 4.40 | "Move pin" doesn't stop a report that waits for a cover to be painted | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
+| 4.41 | For a moment after the account is back, a report could be sent before the form knows of the open photo | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 4.42 | Escape out of "Move pin" also closes the photo that was waiting | C | first | low | small | yes | approved | done, `403a902`, in pull request 38 |
 | 4.43 | Focus on "Next" is lost when another photo gets ready | C | first | low | small | yes | approved | done, `1dfd600`, in pull request 38 |
 | 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved | done in stage 1 |
-| 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave |  |
-| 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave |  |
+| 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave | not done: left, as the owner decided |
+| 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
 | 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
 | 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
@@ -546,7 +548,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | after stage 2 |  |
 | 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | after stage 2 |  |
 | 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | `docs/` approved, `database/` after stage 2 |  |
-| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1 |
+| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, except `eslint-config-next`: stage 2 |
 | 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
 | 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
 | 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
@@ -577,7 +579,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   A chunk that fails to load (weak connection, new deployment) needs an answer. Calling `import()` again can't help, because the build's loader keeps the failure (see "Facts"): only reloading the page asks again. That loses nothing here, since the agreement is already stored and nothing has been typed yet. So say what happened and give a button that reloads. Two existing texts fit: `error.listLoadFailed` ("Check your connection, then try again.") and `map.list.retry` ("Try again").
 - Gain: about 135 KB less JavaScript on the terms screen, 0.7 s at 1.6 Mbps, plus the time to parse and run it.
 - Checks: every flow script passes the terms first (`agree()` in setup-flows.mjs and alerts-flows.mjs, the same steps in photo-flows.mjs, recovery-flows.mjs and capture-layout.mjs, `passConsent()` in scripts/lib/app-states.mjs). None covers a chunk that fails to load: add one.
-- Done in stage 1: `app/_components/map-code.tsx` loads the map screen (`map-app.tsx`, Leaflet and Supabase with it) with `import()`: as soon as the shell runs for someone who agreed before, else at "I agree". `POLICY_VERSION` has a file of its own (`policy-version.ts`). If that download fails, the screen says so with the list's own words, and "Try again" loads the page again: a newer version of the site may no longer have the old files. The new checks in `setup-flows.mjs` (`loading`, on a computer and a phone) fail on the old code.
+- Done in stage 1: `app/_components/map-code.tsx` loads the map screen (`map-app.tsx`, Leaflet and Supabase with it) with `import()`: as soon as the shell runs for someone who agreed before, else at "I agree". `POLICY_VERSION` has a file of its own (`policy-version.ts`). If that download fails, the screen says so with the list's own words, and "Try again" loads the page again: a newer version of the site may no longer have the old files. Changed later: 1.2 loads the code while the terms are read, and since 1.32 "Try again" asks for the code first and loads the page again only if the site answers. The new checks in `setup-flows.mjs` (`loading`, on a computer and a phone) fail on the old code.
 
 ### 1.2 Load the map's code while the person reads the terms (already approved)
 - Group: A (approved by the owner). Stage: 1. Risk: medium. Effort: small, once 1.1 is done. Recommend: yes.
@@ -589,7 +591,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   - If one of these downloads fails while the person reads, the loader keeps the failure, and the map fails at once after "I agree". So this needs the reload answer of 1.1 too, and the same for Leaflet and the outline (area 3, 3.10).
 - Also change, because they say the terms show before anything loads: README.md:93; docs/database-handoff.md:755; the comments in consent-screen.tsx:11 ("Shown before anything else loads"), policy.tsx:9 ("shown before anything else loads"; a comment, not the policy's text) and globals.css:2552 ("terms and privacy before anything loads"). These say the outline loads once the map has started: README.md:151, lib/service-area.ts:17, map-app.tsx:161-162, sightings-map.tsx:524-525. What stays true: no sign-in, map tiles, CAPTCHA or other service.
 - Checks: none for this rule. alerts-flows.mjs:550 only checks that there is no service worker and no alerts database before consent. Add to scripts/setup-flows.mjs: before "I agree", every request goes to the app's own address, there is no `<link rel="preconnect">` or `dns-prefetch`, and no POST (`photosAvailable` would be one). The script already collects `requestUrls` (setup-flows.mjs:109 and :190).
-- Done in stage 1: `loadAhead` in `app/_components/map-code.tsx`, started by the terms screen once it is there: the map screen's code, then the outline, then MapLibre where WebGL2 works, one after the other and each when the browser is idle. It stops when the person agrees; the map takes over. The new part `terms` in `setup-flows.mjs` checks that before "I agree" every request goes to ICEPik's own address and is a GET, no connection is opened ahead of time, nothing is kept on the device and location isn't asked for. The sentences in README.md, docs/database-handoff.md and the comments say it as it is now; the terms' text is unchanged.
+- Done in stage 1: `loadAhead` in `app/_components/map-code.tsx`, started by the terms screen once it is there: the map screen's code, then (since 2.26 and 2.27) the dialogs with the Supabase client, the outline, and MapLibre with its worker where WebGL2 works, one after the other and each when the browser is idle. It stops when the person agrees; the map takes over. The new part `terms` in `setup-flows.mjs` checks that before "I agree" every request goes to ICEPik's own address and is a GET, no connection is opened ahead of time, nothing is kept on the device and location isn't asked for. The sentences in README.md, docs/database-handoff.md and the comments say it as it is now; the terms' text is unchanged.
 
 ### 1.3 The terms are drawn only after all the code has run
 - Group: A. Stage: 1. Risk: high. Effort: medium. Recommend: yes.
@@ -610,7 +612,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Scripts that change: `waitForLanguage` in scripts/lib/app-states.mjs:59-64 treats "no .splash" as "the screen is final", which would be true before the code has run. It needs another sign, for example an attribute the shell sets when it is ready. capture-layout.mjs:505-506 records the `consent` state as soon as `.consent-card` exists, so it has to wait for the same sign. The comment in scripts/i18n/visit.mjs:3 says the same, but that folder belongs to the translators until stage 3. Comments that change: core.ts:30-31, theme.ts:43-44, react.tsx:4-6.
 - Gain: in the brief's trial the terms were visible after 1.1 s instead of 2.6, together with 1.1 and smaller logos.
 - Checks: setup-flows.mjs "Light or dark" (first frame), capture-layout.mjs and a11y-audit.mjs state `consent`. Nothing covers items 2, 4, 5, 6 and 10: add checks to setup-flows.mjs.
-- Done in stage 1: the server draws the terms. `lib/start-script.ts` is the inline script: it leaves marks on `<html>` (`data-start`: hold, updated, still), `globals.css` follows them, and the app shell takes them away in the frame in which the right screen comes (points 2, 3, 5, 6, 10). The language and the terms' texts go down as context, and nothing on the server calls `activate()`; the same `pickLang()` decides in the inline script whether the page is in the phone's language (point 4; also tried on a scratch build with a second language switched on). Both logos are in the page and one is downloaded (point 1). Point 8 can't happen: the terms need 2,355 to 6,257 px and their box is 156 to 1,080 px high at nine sizes. Point 11: the return visit's first pin costs about 75 ms more at the measuring slowdown (3.47 s against 3.39, seven runs), still well under the baseline. Measured (three runs, the final numbers come at the end of the stage): terms after 0.87 s instead of 3.06, 259.6 KB. New checks in `setup-flows.mjs` (`terms`, `language`); `waitForLanguage`, `capture-layout.mjs` and `a11y-audit.mjs` wait for `data-start` to go. For stage 3: the comments in `lib/i18n/languages.ts` ("English is bundled", "while the splash shows") and `scripts/i18n/visit.mjs` ("the splash gone") are out of date.
+- Done in stage 1: the server draws the terms. `lib/start-script.ts` is the inline script: it leaves marks on `<html>` (`data-start`: hold, updated, still), `base.css` follows them, and the app shell takes them away in the frame in which the right screen comes (points 2, 3, 5, 6, 10). The language and the terms' texts go down as context, and nothing on the server calls `activate()`; the same `pickLang()` decides in the inline script whether the page is in the phone's language (point 4; also tried on a scratch build with a second language switched on). Both logos are in the page and one is downloaded (point 1). Point 8 can't happen: the terms need 2,355 to 6,257 px and their box is 156 to 1,080 px high at nine sizes. Point 11: the return visit's first pin costs about 75 ms more at the measuring slowdown (3.47 s against 3.39, seven runs), still well under the baseline. Measured (three runs, the final numbers are under "The end of stage 1"): terms after 0.87 s instead of 3.06, 259.6 KB. New checks in `setup-flows.mjs` (`terms`, `language`); `waitForLanguage`, `capture-layout.mjs` and `a11y-audit.mjs` wait for `data-start` to go. For stage 3: the comments in `lib/i18n/languages.ts` ("English is bundled", "while the splash shows") and `scripts/i18n/visit.mjs` ("the splash gone") are out of date.
 
 ### 1.4 Every text of the app is downloaded to show the terms
 - Group: A. Stage: 1 (no change to messages/). Risk: medium. Effort: medium. Recommend: yes.
@@ -619,7 +621,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: keep the `en.json` import out of what the consent screen imports. app/page.tsx and app/demo/page.tsx (server) pick the terms' texts out of the language's file and hand them to the shell; the map's bundle brings the full English file and registers it. Every fallback to `EN` has to move with it: core.ts:13, :28, :67 and :77, react.tsx:57 and :97. The type `MessageKey` stays as it is (`import type`). messages/ and languages.ts do not change.
 - Gain: about 17 KB, 0.08 s. It is needed: after 1.1 and 1.5 to 1.7, the estimate for the terms screen is 5 to 10 KB page, 32.5 font, 28.6 CSS, about 165 JavaScript, 27 logo and 3 to 5 icon, so 261 to 268 KB against the target of 275.
 - Checks: `npm run i18n:check` for the texts themselves; a11y-audit.mjs and capture-layout.mjs state `consent`.
-- Done in stage 1: the page brings the terms' texts (`pageLanguage()` in `lib/i18n/server.ts`), with the few for when the map's code can't be downloaded. The full English file is a download of its own (`lib/i18n/english.ts`), asked for with the map screen's code. If it can't be downloaded, the screen says that the map couldn't load, with "Try again", instead of an app without words. Measured (three runs, the final numbers come at the end of the stage): 254.8 KB instead of 271.6 until the terms show, and 2.4 s instead of 2.7. New checks in `setup-flows.mjs` (`terms`).
+- Done in stage 1: the page brings the terms' texts (`pageLanguage()` in `lib/i18n/server.ts`), with the few for when the map's code can't be downloaded. The full English file is a download of its own (`lib/i18n/english.ts`), asked for with the map screen's code. If it can't be downloaded, the screen says that the map couldn't load, with "Try again", instead of an app without words. Measured (three runs, the final numbers are under "The end of stage 1"): 254.8 KB instead of 271.6 until the terms show, and 2.4 s instead of 2.7. New checks in `setup-flows.mjs` (`terms`).
 
 ### 1.5 The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
@@ -641,7 +643,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: replace app/icon.svg with app/icon.png made from the same drawing. Sizes from the first auditor's trial, not repeated: 64 px 5.1 KB as a plain PNG and 3.3 KB with a palette, 96 px 10.9 and 4.8 KB. Take 96 px with a palette, because browsers also show the icon larger, for example among shortcuts and bookmarks. Deletes app/icon.svg, adds app/icon.png. If scripts/render-icons.mjs should draw it, it needs more than an entry in `ICONS`: another source (`icepik_icon-faithful.svg`, without the white backing) and a transparent page, as its badge has. design/logos/README.md:38 and :44 name icon.svg. Nothing else in the code uses it; scripts/measure-speed.mjs already matches both names.
 - Gain: about 134 KB locally, about 45 KB where the host compresses it, on the first visit, and up to that again on later visits.
 - Checks: none. Look at the tab at 1x and 2x in light and dark browser windows.
-- Done in stage 1: `app/icon.png`, 96 px with 256 colours, 3.3 KB, instead of `app/icon.svg` (139 KB). Compared with the full-colour drawing at 96, 48, 32 and 16 px on white and on a dark tab: no visible difference. `scripts/render-icons.mjs` does not draw it.
+- Done in stage 1: `app/icon.png`, 96 px with 256 colours, 3.3 KB, instead of `app/icon.svg` (139 KB). Compared with the full-colour drawing at 96, 48, 32 and 16 px on white and on a dark tab: no visible difference. `scripts/render-icons.mjs` does not draw it. In the final measurement Chrome took `app/favicon.ico` (8.9 KB) and not the PNG, so the saving there is 130 KB.
 
 ### 1.7 next/image is downloaded to draw an SVG it does not touch
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: yes.
@@ -801,6 +803,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
   - design/logos/README.md, under the table: "shows the dark-text logo only in high contrast mode with a light theme. Everywhere else the logo sits on a dark background." Since light mode came, brand-logo.tsx:31 shows it there too.
   - package.json:2: the project is still called "nextjs" (package-lock.json carries the name too).
 - Checks: none needed.
+- Found at the end of stage 1: `app/layout.tsx` (the comments at `appleWebApp` and `viewport`) says that `globals.css` pads the safe areas. Since 8.1 that is `base.css`.
 
 ### 1.26 The account's cookie may also travel over an unencrypted connection
 - Group: B (it changes a cookie). Stage: 3. Risk: medium. Effort: small. Recommend: yes, after a look at what the live host sends.
@@ -816,6 +819,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
 - Checks: `recovery-flows.mjs` (`outage`).
 - Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. The details follow here once it is live.
+- When the details come here: `docs/database-handoff.md` prints copies of `lib/supabase/client.ts` and `server.ts` that lack what this item and 1.29 added, and doesn't name `lib/supabase/renewals.ts`.
 
 ### 1.28 A language whose file failed once isn't asked for again
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 1.11, found by the review of stage 1, 24 December 2026.
@@ -1270,7 +1274,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Watch out: today `supabase === null` means "not connected to a database" (map:1091, 1489, 1931-1934, 1948, 2765, 2790). "Not loaded yet" must become something else, or people read "not connected" at the start. Needs 2.4 first.
 - Gain: about 60 KB less to download and run before the first pin on a returning visit. The brief says that visit has about 460 KB before the first pin and needs about 300.
 - Checks: `measure-speed.mjs` (returning visit); all four flow scripts for the session.
-- Done in stage 1: `lib/first-sightings.ts` asks for the sightings with the project's public key alone, as soon as the shell runs for someone who agreed before, else at "I agree". `useLiveSightings` puts that answer on the map; if it failed, the client asks. The client's code (`lib/supabase/client-code.ts`, 68 KB compressed) comes after the map screen's, and is asked for again if its download fails. `connected` (the project is set up) replaces `supabase === null` where the app says "not connected"; "Submit a report" pressed before the account could be read goes on by itself once it has been (within a second: 2.49). Settings and the setup wait for the client as part of their own code. Measured with 1.1 to 3.4 and 2.27 against 0b2af95 (three runs each, the final numbers come at the end of the stage): first pin 4.0 s instead of 4.6 with an empty cache and 3.0 instead of 4.4 with a full one; 1.2 s instead of 1.9 after "I agree" for someone who read the terms. New checks in `setup-flows.mjs` (`loading`).
+- Done in stage 1: `lib/first-sightings.ts` asks for the sightings with the project's public key alone, as soon as the shell runs for someone who agreed before, else at "I agree". `useLiveSightings` puts that answer on the map; if it failed, the client asks. The client's code (`lib/supabase/client-code.ts`, 68 KB compressed) comes after the map screen's, and is asked for again if its download fails. `connected` (the project is set up) replaces `supabase === null` where the app says "not connected"; "Submit a report" pressed before the account could be read goes on by itself once it has been (within a second: 2.49). Settings and the setup wait for the client as part of their own code. Measured with 1.1 to 3.4 and 2.27 against 0b2af95 (three runs each, the final numbers are under "The end of stage 1"): first pin 4.0 s instead of 4.6 with an empty cache and 3.0 instead of 4.4 with a full one; 1.2 s instead of 1.9 after "I agree" for someone who read the terms. New checks in `setup-flows.mjs` (`loading`).
 
 ### 2.27 All dialogs are part of the first download
 - Group: A. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as the three separate steps below.
@@ -1510,6 +1514,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: work out the brightness of the background colours once, keep each different value once, and compare numbers. Four lines change.
 - Gain: measured on a made-up style with 35 name layers and 30 street layers, first run: dark 106 to 137 ms before and 5 to 11 ms after, light 35 to 59 ms before and 3 to 6 ms after, with exactly the same resulting style. A phone at a quarter of this speed would save roughly 0.4 seconds in dark mode. CARTO's real style isn't in the repository, so the real number will differ.
 - Checks: none, because the scripts block CARTO. Compare old and new output in Node on a copy of a style, as above.
+- Since stage 1 this code is in `app/_components/vector-map.ts`.
 
 ### 3.9 The covered area is prepared during the first drag of the map
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -3000,7 +3005,7 @@ Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, 
   - `scripts/glass-contrast.mjs` reads the colours (58) and one rule of the lamp (`lavaBackdrop()`, 114-119) from `app/globals.css`. It must read both files and check the same things.
 - Gain: about 18 KB less on the terms screen (about 1 KB less than that until 1.23 is done, because Tailwind's unused classes move along with its import), plus about 2.5 KB if `leaflet.css` moves too. That is 0.1 s at 1.6 Mbps, all of it before the first paint, and less to parse. A returning person downloads the same amount in two files, so ask for `globals.css` as early as the map's code, and measure the first pin as well.
 - Checks: `capture-layout.mjs --compare` (its states include the terms but no page of the setup), `a11y-audit.mjs`, `glass-contrast.mjs`. No script checks every colour: compare pictures of every state before and after. Add a check that "I agree" never shows the map without its styles.
-- Done in stage 1: as described. `app/base.css` (1,094 lines) holds the first screen's styles, `app/globals.css` (7,075) the rest; the rules were cut and moved by a script, and none was lost or changed but the three icon sizes of 8.12, which had no effect. Moved as well: what the screen without the map's code needs (`.map-failed`, `.list-empty`, `.link-button`) and the rules of 1.3. `.primary-button` is written twice in one rule for high contrast, so that it weighs as much as the list it came from. Compared before and after: every style of every element on 70 to 73 screens in each of eight forms (computer, tablet, phone upright and on its side; light, dark, high contrast, more contrast, less motion): no difference but positions, random names and pictures, and a control caught in the middle of a transition. Of the 4,372 pairs of rules that changed places, only the four named above ever meet. Measured against the build before it (five runs each, not calibrated; the final numbers come at the end of the stage): terms after 0.73 s instead of 0.88, 238.8 KB instead of 259.6; the first pin is the same (3.72 s and 3.77). New checks in `setup-flows.mjs` (`loading`): the map never shows without its styles, and says so if they don't come. For the translators: rules that moved out of `globals.css` are now in `base.css`.
+- Done in stage 1: as described. `app/base.css` (1,094 lines) holds the first screen's styles, `app/globals.css` (7,075) the rest; the rules were cut and moved by a script, and none was lost or changed but the three icon sizes of 8.12, which had no effect. Moved as well: what the screen without the map's code needs (`.map-failed`, `.list-empty`, `.link-button`) and the rules of 1.3. `.primary-button` is written twice in one rule for high contrast, so that it weighs as much as the list it came from. Compared before and after: every style of every element on 70 to 73 screens in each of eight forms (computer, tablet, phone upright and on its side; light, dark, high contrast, more contrast, less motion): no difference but positions, random names and pictures, and a control caught in the middle of a transition. Of the 4,372 pairs of rules that changed places, only the four named above ever meet. Measured against the build before it (five runs each, not calibrated; the final numbers are under "The end of stage 1"): terms after 0.73 s instead of 0.88, 238.8 KB instead of 259.6; the first pin is the same (3.72 s and 3.77). New checks in `setup-flows.mjs` (`loading`): the map never shows without its styles, and says so if they don't come. For the translators: rules that moved out of `globals.css` are now in `base.css`.
 
 ### Tailwind: numbers for item 1.23 (no item of its own)
 

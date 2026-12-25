@@ -131,7 +131,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 
 ## How to call it
 
-Reads and live updates use supabase-js in the browser. Posting, voting and deleting a pin go through Next.js server actions, so Supabase logs Vercel's IP for them instead of the user's (it still logs the user id; see the known gaps). Errors come back as plain messages ready to show (see "Errors to handle").
+Reads and live updates use supabase-js in the browser. The first read of the sightings is a plain request with the public key only (`lib/first-sightings.ts`), so that the pins don't wait for supabase-js. Posting, voting and deleting a pin go through Next.js server actions, so Supabase logs Vercel's IP for them instead of the user's (it still logs the user id; see the known gaps). Errors come back as plain messages ready to show (see "Errors to handle").
 
 ### Server actions (copy these four files)
 
