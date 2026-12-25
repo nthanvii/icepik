@@ -98,6 +98,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
 
   // Puts the answer to a request for the sightings on the map (null: it
   // failed). Only active pins come back: the database hides expired ones.
+  // Says whether the list now holds that answer or a newer one.
   const load = useCallback(async (answer: Promise<Sighting[] | null>) => {
     const queue: Change[] = [];
     const attempt = ++reloads.current;
@@ -112,10 +113,10 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     }
     if (!data) {
       setLoadState((state) => (state === "ready" ? state : "error"));
-      return;
+      return false;
     }
     // A newer reload answered first: this answer is from before it.
-    if (attempt < shown.current) return;
+    if (attempt < shown.current) return true;
     shown.current = attempt;
     const pins = pinsById(data);
     queue.forEach((change) => change(pins));
@@ -124,13 +125,33 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     const synced = Date.now();
     setNow(synced);
     setLastSync(synced);
+    return true;
   }, [checkHealth]);
 
   const client = useRef(supabase);
-  const reload = useCallback(
-    () => load(client.current ? readWith(client.current) : readSightings(demo)),
-    [demo, load],
-  );
+  // The newest reload, while it is under way.
+  const underWay = useRef<Promise<boolean> | null>(null);
+  const reload = useCallback(() => {
+    const done = load(client.current ? readWith(client.current) : readSightings(demo));
+    underWay.current = done;
+    void done.finally(() => {
+      if (underWay.current === done) underWay.current = null;
+    });
+    return done;
+  }, [demo, load]);
+
+  // Whether the list can be trusted not to miss a sighting. A page that slept
+  // in the background missed events: this waits until it shows again and the
+  // reload that starts then has ended.
+  const caughtUp = useCallback(async () => {
+    if (document.visibilityState !== "visible") {
+      await new Promise((shown) => document.addEventListener("visibilitychange", shown, { once: true }));
+    }
+    const { channel, online, reload } = health.current;
+    let current = channel && online && reload;
+    while (underWay.current) current = await underWay.current;
+    return current;
+  }, []);
 
   const { configured } = projectFor(demo);
   useEffect(() => {
@@ -240,5 +261,5 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     [byId, now],
   );
 
-  return { sightings, loadState, now, upsert, remove, reload, live, lastSync };
+  return { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync };
 }

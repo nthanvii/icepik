@@ -322,7 +322,7 @@ export function MapApp() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   // New pins from Realtime, for the in-app notice (set further down).
   const newSightingRef = useRef<((sighting: Sighting) => void) | null>(null);
-  const { sightings, loadState, now, upsert, remove, reload, live, lastSync } = useLiveSightings(
+  const { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync } = useLiveSightings(
     demo,
     supabase,
     (sighting) => newSightingRef.current?.(sighting),
@@ -569,7 +569,8 @@ export function MapApp() {
 
   // Push alerts (lib/alerts): on the real map only, never on /demo.
   const alertSettings = useAlertSettings();
-  const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
+  // caughtUp: whether the list was up to date once it had caught up.
+  const [openRequest, setOpenRequest] = useState<(OpenRequest & { caughtUp?: boolean }) | null>(null);
   useAlertsUpkeep({
     enabled: !demo,
     on: alertSettings.on,
@@ -1575,13 +1576,20 @@ export function MapApp() {
   }
 
   // A tapped alert: once the pins have loaded, open its sighting as tapping
-  // its pin does, or show where it was if it's gone.
-  const openRequested = useEffectEvent((request: OpenRequest) => {
+  // its pin does. If it isn't there, show where it was, and look once more when
+  // the list has caught up: it may have been posted while ICEPik was asleep. Only
+  // an up-to-date list can say that it's gone.
+  const openRequested = useEffectEvent((request: NonNullable<typeof openRequest>) => {
     if (sightings.some((s) => s.id === request.id)) return showSighting(request.id);
+    if (request.caughtUp) return showNotice(msg("alerts.sightingGone"));
+    if (request.caughtUp === false) return;
     void mapApi.current?.focusSpot(request, mapPadding(), DETAIL_ZOOM);
-    showNotice(msg("alerts.sightingGone"));
+    void caughtUp().then((upToDate) =>
+      // Unless another alert was tapped meanwhile.
+      setOpenRequest((current) => (current === request ? { ...request, caughtUp: upToDate } : current)),
+    );
   });
-  const handledOpen = useRef<OpenRequest | null>(null);
+  const handledOpen = useRef<typeof openRequest>(null);
   useEffect(() => {
     if (!openRequest || openRequest === handledOpen.current || loadState !== "ready") return;
     handledOpen.current = openRequest;
