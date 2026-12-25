@@ -557,7 +557,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.17 | An iPhone that is too old is sent through the installation first | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes | after stage 2 |  |
 | 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes | after stage 2 |  |
-| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved |  |
+| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
@@ -2945,6 +2945,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   It stays until somebody agrees to the terms on this phone and loads ICEPik once more; then alerts go off ("blocked", because the subscription is gone) and row and copy are deleted. If nobody does, the point stays on the phone, although the person was told that the device is cleared, and the squares stay on the server for 30 days or until a push to them is answered with 404 or 410. Deleting the account in that moment ends the same way, with alerts shown as on and none coming.
 - Fix: in `finishEnabling`, after the server's answer and before anything is stored, ask whether the subscription still exists (`getSubscription()` on the same registration, same endpoint). If not, call the existing `undo()`, which deletes the row, and answer as a failed request does. This works across tabs too. 7.10's fix alone doesn't help, because this write is the one that may create the database.
 - Checks: none. Add to `alerts-flows.mjs` part "teardown": hold back the answer to `push_create`, clear the device, let the answer through, expect no database, no `icepik.alerts` and no row.
+- Done in stage 2: after the server's answer the phone asks whether the subscription is still there. If not, nothing is stored and the row is deleted. Check: `alerts-flows.mjs` (`teardown`), which failed on the code before: the database was back, alerts were on, and the server had a row.
 
 ### 7.28 Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts
 - Group: C. Stage: 2 (a false "on"; it touches no style and no translators' file). Risk: low. Effort: small (one line). Recommend: yes.

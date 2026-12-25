@@ -314,7 +314,7 @@ export function enableAlerts(captchaToken: string | null, understood: boolean): 
   } catch {
     return refuse("subscribeFailed");
   }
-  const run = finishEnabling(subscribing, cells, places, captchaToken ?? "");
+  const run = finishEnabling(reg, subscribing, cells, places, captchaToken ?? "");
   enabling = run;
   void run.finally(() => {
     if (enabling === run) enabling = null;
@@ -323,6 +323,7 @@ export function enableAlerts(captchaToken: string | null, understood: boolean): 
 }
 
 async function finishEnabling(
+  reg: ServiceWorkerRegistration,
   subscribing: Promise<PushSubscription>,
   cells: number[],
   places: WatchedPlace[],
@@ -364,8 +365,18 @@ async function finishEnabling(
   }
 
   const device = { id: created.data.id, secret, vapidKey: VAPID_PUBLIC_KEY, endpoint };
+  const deleteRow = () => quietly(() => deletePushSubscription({ id: device.id, secret }));
+  // Clear this device, or another tab, may have ended the subscription while
+  // the server answered. Then nothing is stored here. Only the row is ours to
+  // delete: a newer subscription or copy belongs to a later tap.
+  const current = await reg.pushManager.getSubscription().catch(() => null);
+  if (current?.endpoint !== endpoint) {
+    await deleteRow();
+    return { ok: false, status: "alerts.networkFailed" };
+  }
+
   const undo = async () => {
-    await quietly(() => deletePushSubscription({ id: device.id, secret }));
+    await deleteRow();
     await quietly(() => subscription.unsubscribe());
     await quietly(() => deleteCopy());
   };
