@@ -348,9 +348,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
 | 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | approved: only the colour | done in stage 1 |
-| 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
-| 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
-| 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
+| 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
+| 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
+| 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
 | 1.37 | React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.38 | The browser learns the names of the map's files one round trip too late | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
@@ -921,6 +921,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button stays on "Trying again…" and ignores every press until the browser gives up the stalled download, also when the connection is good again. Before 1.32 a second press loaded the page again. Loading the page again still helps.
 - Fix: a time limit for the new try, for example 15 seconds. After it, go on as if the download had failed.
+- Done in stage 2: after 15 seconds the new try counts as failed. If the site answers, the page is loaded again; if not, the button can be pressed again. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
 
 ### 1.35 "Try again" first shows the sightings from when the app was opened
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32 and 3.4. Tried by me too.
@@ -928,6 +929,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `lib/first-sightings.ts`, `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the sightings that were asked for at the start are kept until the map is there. With live updates the list is right again about a second later. Without them, sightings that came since are missing, and ones that were taken down still show, until the person comes back to the app. Expired ones are left out.
 - Fix: ask for the sightings again when "Try again" is pressed.
+- Done in stage 2: "Try again" asks for the sightings anew. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
 
 ### 1.36 After "Try again" the keyboard's focus is on nothing
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32. Tried by me too.
@@ -935,6 +937,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button goes away when the map comes. The next Tab goes to "Skip to main content", so nobody is stuck, but a screen reader isn't told that the map is there. After "I agree" to changed terms it is the same, and always was.
 - Fix: as the list's own "Try again" does: move the focus to the heading "Nearby reports".
+- Done in stage 2: the focus goes to the heading "Nearby reports", or to the main content where the list is closed (phones), as "Skip to main content" does. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
 
 ### 1.37 React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here
 - Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.

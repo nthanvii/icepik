@@ -40,6 +40,13 @@ export function askForSightings(demo: boolean) {
   });
 }
 
+// "Try again" when the map's code didn't come (icepik-app.tsx): the ones asked
+// for at the start may be old by now.
+export function askAgainForSightings(demo: boolean) {
+  first = null;
+  askForSightings(demo);
+}
+
 // Those that are here already, so that the screen can be drawn with them the
 // first time. They stay until firstSightings() hands them over.
 export function arrivedSightings(demo: boolean) {

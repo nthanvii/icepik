@@ -1152,6 +1152,7 @@ const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
 const CLIENT = /GoTrueClient/;
+const REACT_DOM = /__reactFiber\$/;
 const REPORT_FORM = /spot-searched-return/;
 
 // (These pages count as offline where the checks run without a network.)
@@ -1173,9 +1174,42 @@ if (wants("loading")) {
     const said = await again.waitFor({ timeout: 10000 }).then(() => page.locator("main").innerText(), () => page.locator("main").innerText());
     check(`${size}: without the map's code, the screen says it couldn't load`, said.includes("Couldn't load sightings") && said.includes("Try again"), JSON.stringify(said.slice(0, 200)));
     broken = false;
-    await again.click({ timeout: 1000 }).catch(() => {});
+    // Meanwhile all sightings but one were taken down.
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, json: (await answer.json()).slice(0, 1) });
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
+    await page.evaluate(() => (window.WebSocket = class extends EventTarget { close() {} send() {} }));
+    await again.focus();
+    await page.keyboard.press("Enter");
     const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(`${size}: "Try again" brings the map and its pins`, back);
+    check("...with the sightings of now, not those from when the page was opened", (await page.locator(".pin-icon").count()) === 1, `${await page.locator(".pin-icon").count()} pins`);
+    const focused = size === "390x844" ? "#main" : "#nearby-title";
+    check(`...and the focus goes to ${focused === "#main" ? "the main content, because the list is closed" : "the list's heading"}`, await activeIs(page, focused));
+    await context.close();
+  }
+  {
+    // The download stalls when it is tried again.
+    const context = await returning();
+    let stalls = false;
+    let pages = 0;
+    context.on("request", (request) => request.isNavigationRequest() && pages++);
+    await holdFile(context, LEAFLET, () => (pages > 1 ? null : stalls ? new Promise(() => {}) : "fail"));
+    const page = await context.newPage();
+    await guard(page);
+    await page.clock.install();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    const again = page.locator(".map-failed button");
+    await again.waitFor({ timeout: 10000 });
+    stalls = true;
+    await again.click();
+    await page.waitForTimeout(1000);
+    const waiting = pages === 1 && (await again.getAttribute("aria-disabled")) === "true";
+    await page.clock.fastForward(16000);
+    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    check("A new try that stalls ends after 15 seconds, and the page is loaded again", waiting && back && pages === 2, JSON.stringify({ waiting, back, pages }));
     await context.close();
   }
   for (const gone of ["the connection", "this version"]) {

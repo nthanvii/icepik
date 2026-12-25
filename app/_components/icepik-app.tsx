@@ -2,13 +2,14 @@
 
 import { Activity, useEffect, useLayoutEffect, useState } from "react";
 import { useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { askAgainForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
 import type { PageLanguage } from "@/lib/i18n/server";
 import { useLater } from "@/lib/later";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
-import { DemoContext } from "./demo-context";
+import { DemoContext, useDemo } from "./demo-context";
 import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
 import { POLICY_VERSION } from "./policy-version";
 
@@ -75,16 +76,32 @@ function useStartMarks(decided: boolean) {
 
 // The map's code couldn't be downloaded: a lost connection, or a newer version
 // of the site that no longer has this page's files. "Try again" asks for the
-// code again. If that fails too although the site answers, the page is loaded
-// again, for the newer version; without a connection that would end on the
-// browser's own error page. It loses nothing: the agreement is stored already.
+// code again. If that fails too, or stalls, although the site answers, the page
+// is loaded again, for the newer version; without a connection that would end
+// on the browser's own error page. It loses nothing: the agreement is stored
+// already.
+const RETRY_LIMIT_MS = 15000;
+
 function MapFailed() {
   const { t } = useT();
+  const demo = useDemo();
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
+    askAgainForSightings(demo);
     try {
-      await loadMap();
+      await Promise.race([
+        loadMap(),
+        new Promise((_, reject) => window.setTimeout(() => reject(new Error("stalled")), RETRY_LIMIT_MS)),
+      ]);
+      // The button goes once the map shows, so focus moves to the list's
+      // heading, as after the list's own "Try again" (map-app.tsx), or to the
+      // main content where the list is closed (phones).
+      window.requestAnimationFrame(() => {
+        for (const id of ["nearby-title", "main"]) {
+          if (document.activeElement === document.body) document.getElementById(id)?.focus();
+        }
+      });
     } catch {
       if (await siteAnswers()) window.location.reload();
       else setRetrying(false);
