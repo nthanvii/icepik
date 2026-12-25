@@ -570,7 +570,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.14 | Two icons, a field, two options and a few small things nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.15 | The setup's list of steps includes "done", and then takes it out again | A | 3 | low | small | yes | approved |  |
 | 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
-| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
+| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain | not done: no proven difference |
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
 | 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved | done in stage 2 |
@@ -2845,6 +2845,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Fix: in `icons.tsx`, keep each fixed drawing in a constant and return it (`const GEAR = <MorphIcon …/>; export const GearIcon = () => GEAR;`). React skips an element that is the same object. Each place on the page still gets its own mask ids, because `useId` runs per place. The drawing stays the same.
 - Gain: small: one part of what a key press in the search costs. Not measured.
 - Checks: `measure-speed.mjs` (typing in search); `capture-layout.mjs --compare`.
+- Not done: no proven difference. Tried after 2.24, with every icon that has no options in a constant (29 of them), 8 runs each at a slowdown of 5.6. In milliseconds, before and with it: a key in the search 56 (40 to 72) and 48 (40 to 64), moving the map 267 (163 to 387) and 362 (269 to 410), the report form 136 (104 to 152) and 136 (120 to 144), a card 348 (296 to 416) and 344 (296 to 392), the profile menu 132 (112 to 168) and 132 (96 to 152), Settings 244 (200 to 296) and 252 (200 to 288). All ranges overlap.
 
 ### 6.18 Starting to scroll with a finger on a row plays its icon
 - Group: B (it changes an animation). Stage: 3. Risk: low. Effort: small. Recommend: yes, if the owner agrees.
