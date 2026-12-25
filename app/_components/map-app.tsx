@@ -9,7 +9,6 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,7 +33,7 @@ import { useUnits } from "@/lib/units";
 import { t as translateNow, type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { useAlertsUpkeep, type OpenRequest } from "@/lib/alerts/upkeep";
-import { CARD, cardBox, growFromPin, shrinkToPin } from "@/lib/card-motion";
+import { CARD, cardBox } from "@/lib/card-motion";
 import { focusFirst } from "@/lib/focus";
 import { useLater, type Later } from "@/lib/later";
 import { isPhone, useLayout } from "@/lib/layout";
@@ -82,9 +81,9 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
+import { GroupCard, useCard, type OpenCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
 import { SightingCard } from "./sighting-card";
-import { SightingRows } from "./sighting-rows";
 import type {
   Bounds,
   MapApi,
@@ -114,8 +113,7 @@ const DETAIL_ZOOM = 16;
 // it back. Kept in memory only.
 type ReportSnapshot = {
   view: MapView | null;
-  selectedId: string | null;
-  groupIds: string[] | null;
+  card: OpenCard;
   panelOpen: boolean | null;
   search: SearchSnapshot;
 };
@@ -144,7 +142,7 @@ function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
 }
 
 export function MapApp() {
-  const { t, tp } = useT();
+  const { t } = useT();
   const units = useUnits();
   // The demo at /demo has its own database (demo-context.tsx).
   const demo = useDemo();
@@ -212,11 +210,6 @@ export function MapApp() {
   const centeredOnMe = useRef(false);
   const centerOnMeNext = useRef(false);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Counts the times a sighting was chosen, so even choosing the same one
-  // again brings its pin back into view.
-  const [revealCount, setRevealCount] = useState(0);
-  const [groupIds, setGroupIds] = useState<string[] | null>(null);
   const [modal, setModal] = useState<"rights" | "settings" | null>(null);
   // The moving background: off for good from Settings, or paused for now with
   // its button.
@@ -241,6 +234,8 @@ export function MapApp() {
   const layout = useLayout();
   // Phones and tablets: a tab bar or rail with Home in it, and docked panes.
   const compact = layout !== "desktop";
+  const card = useCard({ sightings, mapApi, docked: compact, onNotice: showNotice });
+  const { selected, setOpen: setCard, select: selectSighting } = card;
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
@@ -288,8 +283,6 @@ export function MapApp() {
   // Where focus goes when a dialog shows again: the report form after moving
   // its pin, the setup after placing a place or showing the person's location.
   const focusInDialog = useRef<string | null>(null);
-  // The row or pin that opened the alert card, to go back to when it closes.
-  const cardOpener = useRef<HTMLElement | null>(null);
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
@@ -383,15 +376,14 @@ export function MapApp() {
     }
     endReport();
     if (!snapshot) return;
-    setSelectedId(snapshot.selectedId);
-    setGroupIds(snapshot.groupIds);
+    setCard(snapshot.card);
     setPanelOpen(snapshot.panelOpen);
     restoreSearch(snapshot.search);
     // The map moves back after this state has rendered, so nothing that
     // reacts to it (a restored search moves the map) can move it again.
     viewToRestore.current = snapshot.view;
     setRestoreTick((tick) => tick + 1);
-  }, [endReport, restoreSearch]);
+  }, [endReport, setCard, restoreSearch]);
 
   // React runs the map's own effects before this one, so the view is last.
   useEffect(() => {
@@ -673,33 +665,6 @@ export function MapApp() {
     };
   }, [docked]);
 
-  // Close the alert card. If focus was in it, go back to the row or pin that
-  // opened it, or else to the map.
-  function closeCard(close: () => void) {
-    const card = document.querySelector<HTMLElement>(CARD);
-    if (card && cardPoint) shrinkToPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
-    const wasInCard = Boolean(card?.contains(document.activeElement));
-    const opener = cardOpener.current;
-    cardOpener.current = null;
-    close();
-    if (wasInCard) {
-      window.requestAnimationFrame(() => {
-        focusFirst([opener, ".map-shell .leaflet-container"]);
-        if (opener?.closest(".panel-cards")) opener.scrollIntoView({ block: "nearest" });
-      });
-    }
-  }
-
-  // The list is back where it was when the card opened (same commit, before
-  // it's painted).
-  const listScroll = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (selectedId || groupIds || listScroll.current === null) return;
-    const list = document.getElementById("panel-cards");
-    if (list?.getClientRects().length) list.scrollTop = listScroll.current;
-    listScroll.current = null;
-  }, [selectedId, groupIds]);
-
   // Pick-mode keyboard: Enter or Space on the focused map places the pin (or
   // the place) at the map's center. The arrow keys move the map first.
   function onMapKeyDown(event: React.KeyboardEvent) {
@@ -735,8 +700,7 @@ export function MapApp() {
       // would close it again with this same key press.
       if (picking === "report") event?.preventDefault();
       leavePicking();
-    } else if (selectedId) closeCard(() => setSelectedId(null));
-    else if (groupIds) closeCard(() => setGroupIds(null));
+    } else if (card.open) card.close();
   }
   const onEscape = useEffectEvent(closeTop);
   // Ctrl+K (Cmd+K on a Mac) goes to the search box, with a keyboard, on
@@ -764,7 +728,7 @@ export function MapApp() {
     if (keyBusy) return;
     const step = liveSteps.reduce<BackStep | null>((top, s) => (top && top.seq > s.seq ? top : s), null);
     if (step) return step.run();
-    if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || selectedId || groupIds)
+    if (profileMenu || modal || setupShowing || preview || reportShown || lonelyCheck || naming || picking || card.open)
       return closeTop();
     if (search.resultsOpen) return closeResults();
     if (layout === "phone" && panelOpen) setPanelOpen(false);
@@ -778,7 +742,7 @@ export function MapApp() {
       reportShown || lonelyCheck,
       naming,
       picking,
-      selectedId || groupIds,
+      card.open,
       search.resultsOpen,
       // Phones only: on tablets the list is docked open, not a layer.
       layout === "phone" && panelOpen === true,
@@ -875,55 +839,10 @@ export function MapApp() {
           starter.bottom >= button.bottom,
       );
     },
-    `${starterShown} ${layout} ${picking} ${selectedId} ${groupIds}`,
+    `${starterShown} ${layout} ${picking} ${card.key}`,
     ".starter",
   );
 
-  const selected = selectedId ? (sightings.find((s) => s.id === selectedId) ?? null) : null;
-
-  // The open card's sighting left the map while it was open: it expired, or
-  // was taken down, here or somewhere else. Say so, instead of the card just
-  // vanishing (gone() and deleted() have their own message), and if focus was
-  // in it, take it back to the pin or row that opened it.
-  const saidGone = useRef<string | null>(null);
-  const [goneCard, setGoneCard] = useState<{ id: string } | null>(null);
-  // A group's card stays while one of its sightings is left.
-  const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
-  // In the same render, so on tablets the list comes back where it was.
-  if (selectedId && !selected) {
-    setSelectedId(null);
-    setGoneCard({ id: selectedId });
-  } else if (groupIds && !group.length) {
-    setGroupIds(null);
-    setGoneCard({ id: groupIds[0] });
-  }
-  useEffect(() => {
-    if (!goneCard) return;
-    const opener = cardOpener.current;
-    cardOpener.current = null;
-    const frame = window.requestAnimationFrame(() => {
-      if (saidGone.current !== goneCard.id) showNotice(msg("error.selectedSightingGone"));
-      if (document.activeElement === document.body) focusFirst([opener, ".map-shell .leaflet-container"]);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [goneCard, showNotice]);
-
-  // The alert card grows out of its pin, or out of the first of a group's, and
-  // goes back into it (lib/card-motion.ts, closeCard). Not when a report is
-  // picked from a group's card: that one just gives way.
-  const cardPoint: Point | null = selected ?? group[0] ?? null;
-  const cardKey = selected ? selected.id : group.length ? "group" : null;
-  const lastCard = useRef<string | null>(null);
-  const onCardShown = useEffectEvent(() => {
-    const before = lastCard.current;
-    lastCard.current = cardKey;
-    const card = document.querySelector<HTMLElement>(CARD);
-    if (!card || !cardPoint || before === "group") return;
-    growFromPin(card, () => mapApi.current?.pinInWindow(cardPoint) ?? null);
-  });
-  useLayoutEffect(() => {
-    onCardShown();
-  }, [cardKey]);
   // Phones start with the list closed, everything else with it open. Desktop
   // leaves an untouched panel to CSS ("auto"); phones and tablets always say
   // which it is, so the tabs know what's showing.
@@ -1000,16 +919,6 @@ export function MapApp() {
     );
   }, `${panelState} ${layout}`);
 
-  // Move a chosen sighting's pin out from under its card. This waits until
-  // the card has rendered, because the card's size decides where the pin
-  // can show.
-  const revealSelected = useEffectEvent(() => {
-    if (selected) mapApi.current?.showPoint(selected, mapPadding());
-  });
-  useEffect(() => {
-    if (revealCount) revealSelected();
-  }, [revealCount]);
-
   // covered: false somewhere the map doesn't go (lib/service-area.ts), where
   // it stays put.
   const onMyPosition = useEffectEvent((position: Point, covered: boolean) => {
@@ -1029,7 +938,7 @@ export function MapApp() {
       // The first position: from the whole country, fly to the person's city.
       // Not in the demo, which stays on its sample sightings.
       centeredOnMe.current = true;
-      const busy = selectedId || groupIds || searchResult || picking || naming || mapApi.current.moved();
+      const busy = card.open || searchResult || picking || naming || mapApi.current.moved();
       if (!busy && covered && !demo) mapApi.current.centerOn(position, mapPadding(), CITY_ZOOM);
     }
   });
@@ -1039,34 +948,22 @@ export function MapApp() {
     if (position) void isCovered(position).then((covered) => onMyPosition(position, covered));
   }, [me.position]);
 
-  // On phones and tablets the card is docked beside or under the map, and it
-  // grows after it opens (the vote buttons arrive once the person's position
-  // is known). Keep its pin in view when it does.
-  useEffect(() => {
-    if (!selectedId || !compact) return;
-    const card = document.querySelector(CARD);
-    if (!card) return;
-    const observer = new ResizeObserver(() => revealSelected());
-    observer.observe(card);
-    return () => observer.disconnect();
-  }, [selectedId, compact]);
-
   // Whether the open card covers the map buttons (phones).
   const controlsCovered = useMeasured(
     () => {
-      const open = document.querySelector<HTMLElement>(CARD);
-      const card = open ? cardBox(open) : null;
+      const element = document.querySelector<HTMLElement>(CARD);
+      const box = element ? cardBox(element) : null;
       const controls = document.querySelector(".map-controls")?.getBoundingClientRect();
       return Boolean(
-        card &&
+        box &&
           controls &&
-          card.left < controls.right &&
-          card.right > controls.left &&
-          card.top < controls.bottom &&
-          card.bottom > controls.top,
+          box.left < controls.right &&
+          box.right > controls.left &&
+          box.top < controls.bottom &&
+          box.bottom > controls.top,
       );
     },
-    `${selectedId} ${groupIds}`,
+    card.key,
   );
 
   // The person's position can't be known. If the re-center button waits for
@@ -1107,11 +1004,8 @@ export function MapApp() {
     stopSearch();
     closeResults();
     // On tablets a sighting's card takes the list's place: back to the list.
-    if (layout === "tablet") {
-      setSelectedId(null);
-      setGroupIds(null);
-    }
-    listScroll.current = null;
+    if (layout === "tablet") setCard(null);
+    card.forgetListPlace();
     document.getElementById("panel-cards")?.scrollTo(0, 0);
     setPanelOpen(true);
   }
@@ -1120,36 +1014,8 @@ export function MapApp() {
   function goHome() {
     setModal(null);
     setPanelOpen(false);
-    if (layout === "tablet") {
-      setSelectedId(null);
-      setGroupIds(null);
-    }
+    if (layout === "tablet") setCard(null);
   }
-
-  // Before a card opens: where focus was, and how far down the list was. On
-  // tablets the card takes the list's place, and the list forgets it.
-  const rememberForClosing = useCallback(() => {
-    const list = document.getElementById("panel-cards");
-    if (!selectedId && !groupIds && list?.getClientRects().length) listScroll.current = list.scrollTop;
-    const active = document.activeElement;
-    cardOpener.current =
-      active instanceof HTMLElement &&
-      active !== document.body &&
-      !active.closest(".detail-card, .modal-layer")
-        ? active
-        : null;
-  }, [selectedId, groupIds]);
-
-  // Open a sighting's card and bring its pin into view.
-  const selectSighting = useCallback(
-    (id: string) => {
-      rememberForClosing();
-      setSelectedId(id);
-      setGroupIds(null);
-      setRevealCount((count) => count + 1);
-    },
-    [rememberForClosing],
-  );
 
   const showSighting = useCallback(
     (id: string) => {
@@ -1235,16 +1101,14 @@ export function MapApp() {
     // Remember the screen as it is now, for Cancel.
     reportSnapshot.current = {
       view: mapApi.current?.view() ?? null,
-      selectedId,
-      groupIds,
+      card: card.open,
       panelOpen,
       search: search.snapshot(),
     };
     // A place was searched for, and the search box still shows it (text typed
     // since then, without choosing a result, doesn't count): start there.
     if (shownSearch) return void reportAtSearchedPlace(shownSearch);
-    setSelectedId(null);
-    setGroupIds(null);
+    setCard(null);
     setDraft(null);
     setReportFormOpen(false);
     setPicking("report");
@@ -1320,8 +1184,7 @@ export function MapApp() {
       if (view) mapApi.current?.restoreView(view);
       return;
     }
-    setSelectedId(null);
-    setGroupIds(null);
+    setCard(null);
     if (isPhone()) setPanelOpen(false);
     setReportSearch({ label: place.label, spot });
     setDraft(spot);
@@ -1412,13 +1275,13 @@ export function MapApp() {
   // The server's answer can come late, when another card is open: only the
   // card of the sighting that goes closes with it (onSelectedGone).
   function gone(id: string, code: ErrorCode) {
-    saidGone.current = id;
+    card.told(id);
     remove(id);
     showNotice(msg(errorKey(code), { limit: units.voteLimit }));
   }
 
   function deleted(id: string) {
-    saidGone.current = id;
+    card.told(id);
     remove(id);
     activity.removePost(id);
     showNotice(msg("notice.deleted"));
@@ -1574,13 +1437,9 @@ export function MapApp() {
           ref={mapApi}
           sightings={sightings}
           settled={!connected || loadState !== "loading"}
-          selectedId={selectedId}
+          selectedId={card.selectedId}
           onSelect={selectSighting}
-          onSelectGroup={(ids) => {
-            rememberForClosing();
-            setSelectedId(null);
-            setGroupIds(ids);
-          }}
+          onSelectGroup={card.selectGroup}
           placing={picking !== null || naming !== null}
           draft={draft}
           onPlace={place}
@@ -1627,9 +1486,7 @@ export function MapApp() {
               // the map, the place shows on the map. Searched from the Reports
               // sheet, the sheet stays, with its list now showing the reports
               // around the place.
-              if (!isPhone()) return;
-              setSelectedId(null);
-              setGroupIds(null);
+              if (isPhone()) setCard(null);
             }}
           />
 
@@ -1639,7 +1496,7 @@ export function MapApp() {
               sightings={nearby}
               now={now}
               posts={activity.posts}
-              selectedId={selectedId}
+              selectedId={card.selectedId}
               notLiveSince={live ? null : lastSync}
               onOpen={showSighting}
               onRetry={reload}
@@ -1666,36 +1523,19 @@ export function MapApp() {
             isMine={activity.posts.has(selected.id)}
             myVote={activity.votes.get(selected.id)}
             signedIn={Boolean(user)}
-            onClose={() => closeCard(() => setSelectedId(null))}
+            onClose={card.close}
             onVoted={voted}
             onGone={gone}
             onDeleted={deleted}
           />
-        ) : group.length ? (
-          <section className="detail-card" aria-labelledby="group-title">
-            <header className="detail-head">
-              <h2 id="group-title">{tp("map.group.title", group.length)}</h2>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => closeCard(() => setGroupIds(null))}
-                aria-label={t("map.group.close")}
-                title={t("map.group.closeTitle")}
-                aria-keyshortcuts="Escape"
-              >
-                <CloseIcon />
-              </button>
-            </header>
-            <div className="group-list">
-              <SightingRows
-                sightings={group}
-                now={now}
-                posts={activity.posts}
-                selectedId={null}
-                onOpen={showSighting}
-              />
-            </div>
-          </section>
+        ) : card.group.length ? (
+          <GroupCard
+            sightings={card.group}
+            now={now}
+            posts={activity.posts}
+            onOpen={showSighting}
+            onClose={card.close}
+          />
         ) : null}
 
         {naming ? (
