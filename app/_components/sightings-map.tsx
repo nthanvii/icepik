@@ -419,10 +419,13 @@ export function SightingsMap({
     };
   }, []);
 
-  // The map behind the pins, once the browser has shown them (a frame, then
-  // whatever comes after it).
+  // The pins' names and the map behind them, once the browser has shown the
+  // pins (a frame, then whatever comes after it).
   useEffect(() => {
-    const start = () => drawMap.current?.();
+    const start = () => {
+      pins.current?.nameAll();
+      drawMap.current?.();
+    };
     let timer = window.setTimeout(start, PINS_FIRST_MS);
     const frame = settled
       ? requestAnimationFrame(() => {

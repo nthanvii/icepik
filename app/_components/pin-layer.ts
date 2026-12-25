@@ -27,10 +27,16 @@ type Actions = {
 export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Actions) {
   const layer = L.layerGroup().addTo(map);
   let drawn = new Map<string, Drawn>();
+  // Whether the markers have their names yet (nameAll).
+  let named = false;
+
+  // What the mouse shows and screen readers say.
+  function name({ marker, members }: Drawn) {
+    if (named) marker.getElement()?.setAttribute("title", titleOf(members));
+  }
 
   function create(members: Sighting[], language: unknown): Drawn {
     const marker = L.marker([members[0].lat, members[0].lng], {
-      title: titleOf(members),
       icon: iconOf(members, false),
       // Leaflet doesn't know how large a pin is drawn (iconOf), nor what lies
       // over the map: onFocus brings it into view.
@@ -51,6 +57,7 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
     element.addEventListener("focus", () => onFocus(element));
     // Like the report list, a pin tells screen readers whether it is selected.
     if (members.length === 1) element.setAttribute("aria-pressed", "false");
+    name(entry);
     return entry;
   }
 
@@ -65,8 +72,8 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
       marker.getElement()?.setAttribute("aria-pressed", String(selected));
       marker.setZIndexOffset(selected ? 1000 : 0);
     }
-    marker.getElement()?.setAttribute("title", titleOf(members));
     Object.assign(entry, { members, selected, language, html });
+    name(entry);
   }
 
   // language: titles are texts, so they are made again when it changes.
@@ -100,7 +107,15 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
     }
   }
 
-  return { draw };
+  // The first names come right after the first picture of the pins: making the
+  // browser's first number, plural or list format takes a slow phone about
+  // 90 ms, and the pins would wait for it.
+  function nameAll() {
+    named = true;
+    drawn.forEach(name);
+  }
+
+  return { draw, nameAll };
 }
 
 const titleOf = (members: Sighting[]) => (members.length > 1 ? clusterTitle(members) : pinTitle(members[0]));
