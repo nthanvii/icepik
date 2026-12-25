@@ -141,6 +141,14 @@ type Props = {
 // For the moves the map makes by itself: with reduced motion it jumps.
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// The middle of the map that puts this point, in pixels at this zoom, in the
+// middle of what the panels leave free.
+function middleFor(map: L.Map, at: L.Point, free: Padding, zoom: number) {
+  const [left, top] = free.paddingTopLeft;
+  const [right, bottom] = free.paddingBottomRight;
+  return map.unproject(at.subtract([(left - right) / 2, (top - bottom) / 2]), zoom);
+}
+
 export function SightingsMap({
   ref,
   sightings,
@@ -218,11 +226,7 @@ export function SightingsMap({
         const instance = map.current;
         if (!instance) return Promise.resolve();
         const zoom = Math.max(instance.getZoom(), minZoom);
-        const [left, top] = padding.paddingTopLeft;
-        const [right, bottom] = padding.paddingBottomRight;
-        // Shift the center so the point lands in the middle of the free area.
-        const shift = L.point((left - right) / 2, (top - bottom) / 2);
-        const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
+        const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
         const stopped = new Promise<void>((resolve) => {
           // A move that changes nothing may not fire moveend: don't wait forever.
           const timer = window.setTimeout(done, 2500);
@@ -235,9 +239,9 @@ export function SightingsMap({
         });
         centering.current = true;
         // From far out (the whole country down to a city), fly there.
-        if (still()) instance.setView(instance.unproject(middle, zoom), zoom, { animate: false });
-        else if (zoom - instance.getZoom() > 2) instance.flyTo(instance.unproject(middle, zoom), zoom, { duration: 1.5 });
-        else instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
+        if (still()) instance.setView(middle, zoom, { animate: false });
+        else if (zoom - instance.getZoom() > 2) instance.flyTo(middle, zoom, { duration: 1.5 });
+        else instance.setView(middle, zoom, { animate: true });
         centering.current = false;
         return stopped;
       },
@@ -258,11 +262,8 @@ export function SightingsMap({
                 }
                 instance.on("moveend", done);
                 const zoom = Math.max(instance.getZoom(), minZoom);
-                const [left, top] = padding.paddingTopLeft;
-                const [right, bottom] = padding.paddingBottomRight;
-                const shift = L.point((left - right) / 2, (top - bottom) / 2);
-                const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
-                instance.setView(instance.unproject(middle, zoom), zoom, { animate: !still() });
+                const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
+                instance.setView(middle, zoom, { animate: !still() });
               });
         // Then let the vector map load what it now shows, so the pin check
         // finds those tiles in the browser's cache instead of asking CARTO for
@@ -670,10 +671,15 @@ export function SightingsMap({
         else if (sameSpot(members) || instance.getZoom() >= instance.getMaxZoom()) {
           latest.current.onSelectGroup(members.map((s) => s.id));
         } else {
-          instance.fitBounds(
-            L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number])),
-            { padding: [80, 80], maxZoom: instance.getMaxZoom(), ...(still() && { animate: false }) },
-          );
+          // Its pins, in the part of the map that is free. Always closer than
+          // now, also where that part is too small for them.
+          const free = latest.current.visibleArea?.() ?? NO_PADDING;
+          const bounds = L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number]));
+          const fits = instance.getBoundsZoom(bounds, false, L.point(free.paddingTopLeft).add(free.paddingBottomRight));
+          const zoom = Math.min(Math.max(fits, instance.getZoom() + 1), instance.getMaxZoom());
+          const corners = [bounds.getSouthWest(), bounds.getNorthEast()].map((corner) => instance.project(corner, zoom));
+          const middle = middleFor(instance, corners[0].add(corners[1]).divideBy(2), free, zoom);
+          instance.setView(middle, zoom, still() ? { animate: false } : {});
         }
       },
     });
