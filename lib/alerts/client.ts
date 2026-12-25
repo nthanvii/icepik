@@ -49,9 +49,9 @@ export type WatchedPlace = { id: string; label: string; lat: number; lng: number
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
 const SYNC_DELAY_MS = 1000;
 const ACTIVATE_TIMEOUT_MS = 15000;
-// Turning off waits this long for the server's delete, then goes on: Clear
-// this device must finish on a stalled network too.
-const DELETE_TIMEOUT_MS = 10000;
+// Turning off waits this long for the server, then goes on: Clear this device
+// must finish on a stalled network too.
+const SERVER_TIMEOUT_MS = 10000;
 // The labels of Home and Work, as everywhere else in the app, in the current
 // language. Names people typed stay as they are.
 const PLACE_LABELS: Record<string, MessageKey> = { home: "place.home", work: "place.work" };
@@ -426,9 +426,19 @@ async function finishEnabling(
 
 // --- Turning alerts off ------------------------------------------------------
 
+const inTime = (answer: Promise<unknown> | null) =>
+  Promise.race([
+    answer,
+    new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), SERVER_TIMEOUT_MS)),
+  ]);
+
 // Delete on the server, then unsubscribe even if that failed (the push
 // service then answers 410 and the sender drops the row), then delete the
 // copy and unregister the worker. Every step runs; it never throws.
+// While alerts are being turned on, the server's row is known only from the
+// answer to that. It then waits for it: finishEnabling sees that the
+// subscription has ended and deletes the row. Clear this device drops all open
+// requests right after this.
 export async function disableAlerts(why: TurnedOffReason = null): Promise<void> {
   window.clearTimeout(syncTimer);
   let device: AlertsCopy["device"] | undefined;
@@ -437,18 +447,14 @@ export async function disableAlerts(why: TurnedOffReason = null): Promise<void> 
   });
   if (device) {
     const { id, secret } = device;
-    await quietly(() =>
-      Promise.race([
-        deletePushSubscription({ id, secret }),
-        new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), DELETE_TIMEOUT_MS)),
-      ]),
-    );
+    await quietly(() => inTime(deletePushSubscription({ id, secret })));
   }
   const reg = await currentRegistration().catch(() => undefined);
   await quietly(async () => (await reg?.pushManager.getSubscription())?.unsubscribe());
   await quietly(() => deleteCopy());
   await quietly(() => reg?.unregister());
   registration = null;
+  if (enabling) await quietly(() => inTime(enabling));
   await quietly(async () => {
     const settings = readAlertSettings();
     if (settings.on) saveAlertSettings({ ...settings, on: false });

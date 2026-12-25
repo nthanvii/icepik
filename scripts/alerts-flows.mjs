@@ -1214,33 +1214,42 @@ if (wants("teardown")) {
   );
 
   // Clear this device while alerts are being turned on, before the server's
-  // answer is here. The reload leaves out the setup, which a cleared device
-  // shows again.
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await agree(page);
-  await savePlaces(page);
-  await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
-  const held = await holdCreate(page);
-  await openAlertsScreen(page);
-  await pressTurnOn(page);
-  await held.there();
-  await rememberDevice(page);
-  check("While alerts are being turned on, the server has its row and the phone nothing yet", (await mockRows()).length === 1 && (await settings(page)).on === false);
-  await page.click("#settings-tab-privacy");
-  await page.click('[data-opens="clear"]');
-  await holdToTheEnd(page);
-  await page.click(".modal .danger-button");
-  await page.waitForSelector(".consent-text", { timeout: 30000 });
-  await held.letGo();
-  await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
-  seen = await footprint(page);
-  const kept = await settings(page);
-  check(
-    "Clear this device meanwhile: the late answer brings nothing back, and its row is deleted",
-    !seen.workers && !seen.database && kept === null && (await mockRows()).length === 0,
-    `${JSON.stringify(seen)} | settings ${kept === null ? "none" : `on: ${kept.on}`} | ${(await mockRows()).length} rows`,
-  );
-  await clearMockRows();
+  // answer is here: it comes while the device is being cleared, or not in time.
+  // The reload leaves out the setup, which a cleared device shows again.
+  for (const inTime of [true, false]) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await agree(page);
+    await savePlaces(page);
+    await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+    const held = await holdCreate(page);
+    await openAlertsScreen(page);
+    await pressTurnOn(page);
+    await held.there();
+    await rememberDevice(page);
+    if (inTime) check("While alerts are being turned on, the server has its row and the phone nothing yet", (await mockRows()).length === 1 && (await settings(page)).on === false);
+    await page.click("#settings-tab-privacy");
+    await page.click('[data-opens="clear"]');
+    await holdToTheEnd(page);
+    await page.click(".modal .danger-button");
+    if (inTime) {
+      await page.waitForTimeout(1000);
+      await held.letGo();
+    }
+    const cleared = await page.waitForSelector(".consent-text", { timeout: 20000 }).then(() => true, () => false);
+    if (!inTime) {
+      await held.letGo();
+      await page.waitForTimeout(1500);
+    }
+    seen = await footprint(page);
+    const kept = await settings(page);
+    const rows = (await mockRows()).length;
+    const nothing = cleared && !seen.workers && !seen.database && kept === null && !(await page.evaluate(() => sessionStorage.getItem("__pushStub")));
+    const detail = `${JSON.stringify(seen)} | settings ${kept === null ? "none" : `on: ${kept.on}`} | ${rows} rows`;
+    if (inTime) check("Clear this device meanwhile: nothing of the alerts is left, on the phone or the server, when the terms show", nothing && rows === 0, detail);
+    // The server's row can't be reached then: it goes with the next push to it.
+    else check("...and when the answer doesn't come in time, it brings nothing back to the phone", nothing, detail);
+    await clearMockRows();
+  }
 
   // Clear this device, on /demo: alerts belong to the browser.
   await agree(page);
