@@ -14,8 +14,9 @@ export type PhotoAccess =
 
 const HOUR = 60 * 60 * 1000;
 
-// available: whether this server can store photos (lib/photo-server.ts). The hour counts from when the account was saved, as in the
-// database: the later of its creation and its email_confirmed_at.
+// available: whether this server can store photos (lib/photo-server.ts).
+// The hour counts from when the account was saved, as in the database: the
+// later of its creation and its email_confirmed_at.
 // Photos switched off (lib/features.ts): "unknown", so the form shows nothing.
 export function photoAccessFor(user: User | null | undefined, demo: boolean, available: boolean, now: number): PhotoAccess {
   if (!photosOn(demo) || !user) return { kind: "unknown" };

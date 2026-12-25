@@ -9,8 +9,9 @@ import { demoSupabaseUrl, supabaseUrl } from "./config";
  * app/actions/recovery.ts), push alerts (app/actions/push.ts, which
  * app/api/push/renew/route.ts calls) and photos on reports
  * (lib/photo-server.ts, for app/actions/photos.ts: the private photo bucket,
- * only after the database has said yes with the person's own session). Never import this file
- * anywhere else, and never give a secret key a NEXT_PUBLIC_ name.
+ * only after the database has said yes with the person's own session). Never
+ * import this file anywhere else, and never give a secret key a NEXT_PUBLIC_
+ * name.
  */
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
