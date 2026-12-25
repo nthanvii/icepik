@@ -14,9 +14,10 @@ const outfit = Outfit({
   subsets: ["latin"],
 });
 
-// The title never includes a street name: it shows in tabs and history. The
-// description is in the language picked from the request's Accept-Language
-// (lib/i18n/server.ts); nothing about the choice is stored.
+// This title is for an address that doesn't exist: the pages have their own
+// (page.tsx). None ever includes a street name: titles show in tabs and
+// history. The description is in the language picked from the request's
+// Accept-Language (lib/i18n/server.ts); nothing about the choice is stored.
 export async function generateMetadata(): Promise<Metadata> {
   const language = await serverLanguage();
   return {

@@ -1,7 +1,19 @@
+import type { Metadata } from "next";
 import { pageLanguage } from "@/lib/i18n/server";
 import { photosAvailable } from "@/lib/photo-server";
 import { IcepikApp } from "./_components/icepik-app";
 
+// The title is in the page, not in its metadata. React writes the title once
+// more while it takes over what the server sent, and the metadata's comes
+// after everything else: on a slow phone it replaced the name of a dialog
+// that was open by then (map-app.tsx).
+export const metadata: Metadata = { title: null };
+
 export default async function Home() {
-  return <IcepikApp photos={photosAvailable(false)} language={await pageLanguage()} />;
+  return (
+    <>
+      <title>ICEPik</title>
+      <IcepikApp photos={photosAvailable(false)} language={await pageLanguage()} />
+    </>
+  );
 }
