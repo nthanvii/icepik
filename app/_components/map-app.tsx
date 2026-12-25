@@ -877,6 +877,8 @@ export function MapApp() {
   // While that key is being made, in Settings or the setup, Close, Escape and
   // Back do nothing: it's only in the answer (account-recovery.tsx).
   const [keyBusy, setKeyBusy] = useState(false);
+  // Whether one of the forms in Settings is open (settings-dialog.tsx).
+  const [settingsForm, setSettingsForm] = useState(false);
   // Close, Escape and a click outside the dialog.
   function closeModal() {
     if (keyBusy) return;
@@ -1565,21 +1567,30 @@ export function MapApp() {
   // the list has caught up: it may have been posted while ICEPik was asleep. Only
   // an up-to-date list can say that it's gone.
   const openRequested = useEffectEvent((request: NonNullable<typeof openRequest>) => {
-    if (sightings.some((s) => s.id === request.id)) return showSighting(request.id);
-    if (request.caughtUp) return showNotice(msg("alerts.sightingGone"));
-    if (request.caughtUp === false) return;
+    const onMap = sightings.some((s) => s.id === request.id);
+    if (!onMap && request.caughtUp) return showNotice(msg("alerts.sightingGone"));
+    if (!onMap && request.caughtUp === false) return;
+    // The map is behind these.
+    if (profileMenu) closeProfileMenu(true);
+    if (modal && onMap) focusAfterDialog.current = `${CARD} .icon-button`;
+    setModal(null);
+    if (onMap) return showSighting(request.id);
+    if (isPhone()) setPanelOpen(false);
     void mapApi.current?.focusSpot(request, mapPadding(), DETAIL_ZOOM);
     void caughtUp().then((upToDate) =>
       // Unless another alert was tapped meanwhile.
       setOpenRequest((current) => (current === request ? { ...request, caughtUp: upToDate } : current)),
     );
   });
+  // What the person is in the middle of stays: the alert waits until it closes.
+  const inTheMiddle =
+    setupDue || settingsForm || reportFormOpen || checkingSpot || picking !== null || naming !== null;
   const handledOpen = useRef<typeof openRequest>(null);
   useEffect(() => {
-    if (!openRequest || openRequest === handledOpen.current || loadState !== "ready") return;
+    if (!openRequest || openRequest === handledOpen.current || loadState !== "ready" || inTheMiddle) return;
     handledOpen.current = openRequest;
     openRequested(openRequest);
-  }, [openRequest, loadState]);
+  }, [openRequest, loadState, inTheMiddle]);
 
   function showPoints(points: Point[]) {
     if (isPhone()) setPanelOpen(false);
@@ -2095,6 +2106,7 @@ export function MapApp() {
         onClose: () => setModal(null),
         onCloseGuard: setCloseGuard,
         onBusy: setKeyBusy,
+        onForm: setSettingsForm,
         onOpenSetup: openSetup,
         startTab: settingsTab,
       }
