@@ -24,10 +24,13 @@
 //     server's output or this script's output.
 //
 //   - the Alerts screen: its warning, box and button, and what each state says;
+//   - the sender (supabase/functions/push-sightings, run here in Node with a
+//     stand-in for its network) asks again whom to alert when the database
+//     doesn't answer, and still sends each alert once;
 //
 //   node scripts/alerts-flows.mjs           starts the stand-ins and `next dev`
 //   Options: --only headers,fresh,enable,push,tap,asleep,busy,sync,stop,
-//            teardown,realtime,screen
+//            teardown,realtime,screen,sender
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
 //
 // It starts scripts/mock-supabase.mjs on ports 54321 (the real map) and
@@ -51,11 +54,12 @@ import { join } from "node:path";
 import { either, guard, holdToTheEnd, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
+import { loadSender } from "./lib/sender.mjs";
 
 cli({
   name: "scripts/alerts-flows.mjs",
   about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
-  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, busy, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, busy, sync, stop, teardown, realtime, screen, sender)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
   example: "node scripts/alerts-flows.mjs --only push,tap",
 });
 
@@ -1766,6 +1770,55 @@ if (wants("screen")) {
   seen = await footprint(demo);
   check("...and no worker or database", !seen.workers && !seen.database, JSON.stringify(seen));
   await demoContext.close();
+}
+
+// --- 9c. The sender -----------------------------------------------------------------
+
+if (wants("sender")) {
+  const sender = await loadSender();
+  const b64 = (bytes) => Buffer.from(bytes).toString("base64url");
+  const phone = await webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const p256dh = b64(await webcrypto.subtle.exportKey("raw", phone.publicKey));
+  const auth = b64(webcrypto.getRandomValues(new Uint8Array(16)));
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const phones = (count) =>
+    Array.from({ length: count }, (_, i) => ({ id: uuid(i + 1), endpoint: `https://fcm.googleapis.com/fcm/send/sender-test-${i}`, p256dh, auth }));
+  const sighting = { id: uuid(999), lat: 39.95, lng: -75.17, category: "raid", created_at: new Date().toISOString() };
+  const first = { type: "INSERT", table: "sightings", record: sighting };
+
+  // One call. targets: what the database answers each time it is asked whom to
+  // alert (the last one again after that).
+  async function run(body, targets) {
+    const seen = { asked: 0, sent: [], next: 0 };
+    const result = await sender.call(body, (url) => {
+      if (url.endsWith("/rpc/push_targets")) return targets[Math.min(seen.asked++, targets.length - 1)]();
+      if (url.endsWith("/functions/v1/push-sightings")) seen.next++;
+      else if (!url.includes("/rpc/")) seen.sent.push(url);
+      return url.endsWith("/rpc/push_vapid_get") ? Response.json(null) : new Response(null, { status: 204 });
+    });
+    return { ...seen, ...result, each: new Set(seen.sent).size };
+  }
+  const rows = (count) => () => Response.json(phones(count));
+  const refuses = () => new Response("{}", { status: 503 });
+  const breaks = () => {
+    throw new TypeError("fetch failed");
+  };
+  const told = ({ asked, sent, each, next, waits, log }) => JSON.stringify({ asked, sent: sent.length, each, next, waits, log });
+
+  let r = await run(first, [rows(3)]);
+  check("The sender asks once whom to alert, and sends each phone one alert", r.asked === 1 && r.sent.length === 3 && r.each === 3, told(r));
+  r = await run(first, [refuses, breaks, rows(200)]);
+  check(
+    "When the database doesn't answer it asks again, 2 and then 6 seconds later, and each phone still gets one alert",
+    r.asked === 3 && r.waits.join() === "2000,6000" && r.sent.length === 200 && r.each === 200 && r.next === 1,
+    told(r),
+  );
+  r = await run({ next: { sighting, after: uuid(200) } }, [refuses, rows(3)]);
+  check("...on a later page too", r.asked === 2 && r.sent.length === 3 && r.each === 3 && r.next === 0, told(r));
+  r = await run(first, [breaks]);
+  check("After the third time it gives up, and logs only that", r.asked === 3 && !r.sent.length && r.log === '{"event":"push-sightings","error":"unexpected"}', told(r));
+  r = await run(first, [() => (sender.pass(100_000), refuses()), rows(3)]);
+  check("It doesn't ask again when it is too late to send", r.asked === 1 && !r.sent.length, told(r));
 }
 
 await browser.close();
