@@ -26,11 +26,12 @@ export type Client = ReturnType<typeof createClient>;
 // token has expired and can't be refreshed offline.
 export function forgetSession(demo = false) {
   // The browser client keeps the session in a cookie with this name, split
-  // into ".0", ".1"… chunks when it's long.
+  // into ".0", ".1"… chunks when it's long. Saving an account adds others that
+  // start with "<name>-" (code verifiers).
   const name = sessionCookieName(demo);
   for (const cookie of document.cookie.split("; ")) {
     const key = cookie.split("=")[0];
-    if (key === name || key.startsWith(`${name}.`) || key === `${name}-code-verifier`) {
+    if (key === name || key.startsWith(`${name}.`) || key.startsWith(`${name}-`)) {
       document.cookie = `${key}=; Max-Age=0; path=/`;
     }
   }

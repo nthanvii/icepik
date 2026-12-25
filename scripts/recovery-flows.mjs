@@ -18,6 +18,8 @@
 //   - the demo's reset reaches only the demo project (stand-in only);
 //   - while Supabase's sign-in service is down or silent, the page still comes
 //     within seconds, and the account is there afterwards (stand-in only);
+//   - Clear this device leaves no cookie of an account, also after an account
+//     was saved and with a session that has run out (stand-in only);
 //   - no key is ever in localStorage, sessionStorage, IndexedDB, cookies, a
 //     request URL or the server's output.
 //
@@ -42,7 +44,7 @@ import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { either } from "./lib/app-states.mjs";
+import { either, holdToTheEnd } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 
 cli({
@@ -784,6 +786,51 @@ if (wants("keyboard")) {
   const boxes = await page.locator(".account-form input:not([hidden]):not([type='hidden'])").evaluateAll((all) => all.map((box) => `${box.required} ${box.enterKeyHint}`));
   check("Every box is marked required, and the phone's Enter key says Next, then Go", boxes.join(", ") === "true next, true next, true next, true go", boxes.join(", "));
   await page.context().close();
+}
+
+if (wants("clear") && !liveRun) {
+  const SESSION = { real: "sb-127-auth-token", demo: "sb-icepik-demo-auth-token" };
+  const renewals = (which, how) => fetch(`${MOCKS[which]}/__mock/renewals`, { method: "POST", body: JSON.stringify(how) });
+  const cookies = async (page) => (await page.context().cookies(url)).filter((c) => c.name.startsWith("sb-"));
+  // The session of an account kept in this browser, or undefined.
+  const sessionOf = async (page, which) => {
+    const value = (await cookies(page)).find((c) => c.name === SESSION[which])?.value;
+    return value && JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
+  };
+  // As an hour after it was last renewed.
+  const runOut = async (page, which) => {
+    const session = { ...(await sessionOf(page, which)), expires_at: Math.floor(Date.now() / 1000) - 60 };
+    await page.context().addCookies([{ name: SESSION[which], value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url }]);
+  };
+  async function clear(page) {
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="privacy"]');
+    await page.click('[data-opens="clear"]');
+    await holdToTheEnd(page);
+    await page.click(".modal .form .danger-button");
+    await page.waitForSelector(".consent-text", { timeout: 60000 });
+  }
+
+  // Saving an account leaves cookies beside the session's own (auth-js, for a
+  // confirmation link ICEPik never sends).
+  {
+    const page = await newPage("/");
+    await save(page, newUsername(), newPassword());
+    await readKey(page);
+    await finishKey(page);
+    await page.waitForSelector('[data-opens="newkey"]');
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    const before = (await cookies(page)).length;
+    await runOut(page, "real");
+    await renewals("real", { answer: "403" });
+    await clear(page);
+    for (let i = 0; i < 40 && (await sessionOf(page, "real")); i++) await page.waitForTimeout(1000);
+    const left = (await cookies(page)).map((c) => c.name.replace(/-flow-.*-code/, "-flow-…-code"));
+    check("A saved account's cookies all go with Clear this device, also when it can't be signed out", before > 1 && left.length === 0, `${before} before, left: ${left.join(", ")}`);
+    await renewals("real", {});
+    await page.context().close();
+  }
 }
 
 if (wants("outage") && !liveRun) {
