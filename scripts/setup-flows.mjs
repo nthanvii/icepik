@@ -63,7 +63,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            pins,moves,drawing,search,language
+//            pins,moves,drawing,search,spot,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -2940,6 +2940,194 @@ if (wants("search")) {
     const after = await where();
     const [bx, by] = after.split(",").map(Number);
     check(`${size}: ...and the map where it was`, form && Math.abs(ax - bx) < 3 && Math.abs(ay - by) < 3, `form ${form}, ${ax - bx} and ${ay - by} px off`);
+    await page.context().close();
+  }
+}
+
+// A report's spot: choosing it, checks that overtake each other, moving the
+// pin, going back, and Cancel.
+if (wants("spot")) {
+  const PLACES = {
+    square: { place_id: 1, display_name: "Rittenhouse Square, Philadelphia, Pennsylvania", lat: "39.9496", lon: "-75.1718" },
+    market: { place_id: 2, display_name: "Market Street, Philadelphia, Pennsylvania", lat: "39.9626", lon: "-75.2100" },
+  };
+  // tiles.held: the map data a spot is checked with waits for tiles.go().
+  // tiles.broken: it can't be downloaded.
+  const visit = async (size) => {
+    const context = await returning({ size, position: PHILADELPHIA });
+    await context.route("**/api/search**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify([PLACES[route.request().postDataJSON().q]]) }),
+    );
+    const page = await openPage(context);
+    const tiles = { held: null, broken: false, asked: 0 };
+    await blockCarto(page);
+    await page.route("**/*cartocdn.com/**/*.mvt*", async (route) => {
+      tiles.asked++;
+      await tiles.held;
+      await (tiles.broken ? route.abort() : route.fallback()).catch(() => {});
+    });
+    tiles.hold = () => (tiles.held = new Promise((done) => (tiles.go = done)));
+    await waitForMap(page);
+    // The map has gone to the person's city.
+    await page.waitForTimeout(2500);
+    return { page, tiles };
+  };
+  const search = async (page, name = "square") => {
+    await page.fill(".search input", name);
+    await page.press(".search input", "Enter");
+    await page.locator(".search-results button").first().click();
+    await page.waitForTimeout(1200);
+  };
+  const banner = (page) => page.evaluate(() => document.querySelector("#pick-help")?.firstChild.textContent ?? "");
+  const waitBanner = async (page, start) => {
+    const came = await page
+      .waitForFunction((text) => document.querySelector("#pick-help")?.textContent.startsWith(text), start, { timeout: 8000 })
+      .then(() => true, () => false);
+    // Presses right after something opened are ignored (lib/stray-press.ts).
+    await page.waitForTimeout(550);
+    return came;
+  };
+  const DRAG = "Drag the pin";
+  const CHECKING = "Checking the spot";
+  // Where the tip of something is on the screen: the report's pin, or the mark
+  // of the searched place.
+  const at = (page, selector) =>
+    page.evaluate((wanted) => {
+      const element = document.querySelector(wanted)?.closest(".leaflet-marker-icon");
+      if (!element) return null;
+      const { left, top } = element.getBoundingClientRect();
+      return { x: Math.round(left), y: Math.round(top) };
+    }, selector);
+  const PIN = ".pin-draft";
+  const PLACE = ".searched-place > *, .searched-place";
+  const apart = (a, b) => (a && b ? Math.round(Math.hypot(a.x - b.x, a.y - b.y)) : -1);
+  // How far the pin is from the searched place.
+  const fromPlace = async (page) => apart(await at(page, PIN), await at(page, PLACE));
+  const form = (page, timeout = 8000) => page.waitForSelector('.modal-layer[data-kind="report"]:not([hidden]) .report-form', { timeout }).then(() => page.waitForTimeout(550).then(() => true), () => false);
+  const formShown = (page) => page.locator('.modal-layer[data-kind="report"]:not([hidden])').count().then(Boolean);
+  const button = (page, name) => page.getByRole("button", { name: either(name, true) });
+  const settled = (page) => page.waitForTimeout(900);
+  const firstPin = (page) => at(page, ".leaflet-marker-icon .pin:not(.pin-draft), .leaflet-marker-icon .cluster");
+
+  for (const size of ["1280x800", "390x844"]) {
+    const { page, tiles } = await visit(size);
+    const before = await firstPin(page);
+    await page.click(".report-button");
+    check(`${size}: "Submit a report" asks for a tap on the map`, await waitBanner(page, "Tap the map"), await banner(page));
+    check("...and the map has focus, ready for Enter", await activeIs(page, ".leaflet-container"));
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    const placed = await waitBanner(page, DRAG);
+    await settled(page);
+    const middle = await at(page, PIN);
+    check("...a tap puts the pin there, in the middle of the free part of the map", placed && middle !== null, `${JSON.stringify(middle)}, ${await banner(page)}, ${await notice(page)}, ${tiles.asked} asked`);
+    // Somewhere else, where the map data isn't here yet: two taps, and both
+    // answers come after the second.
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    const asked = tiles.asked;
+    tiles.hold();
+    await page.mouse.click(spot.x, spot.y);
+    await waitBanner(page, CHECKING);
+    await settled(page);
+    // The map stays: this spot is in view.
+    const second = { x: middle.x - 90, y: middle.y + 120 };
+    await page.mouse.click(second.x, second.y);
+    await settled(page);
+    const during = await banner(page);
+    tiles.go();
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const later = await at(page, PIN);
+    check("A second tap overtakes the first, still being checked: the pin goes to the second", during.startsWith(CHECKING) && tiles.asked > asked && apart(later, second) < 25, `${during}, ${tiles.asked - asked} asked, ${apart(later, second)} px from the second tap`);
+    // No answer: a message, and the pin stays where it was.
+    for (let i = 0; i < 3; i++) await drag(page, 0, size === "390x844" ? -250 : -300, spot);
+    const where = await at(page, PIN);
+    tiles.broken = true;
+    await page.mouse.click(spot.x, spot.y);
+    const said = await says(page, "Couldn't check this spot.", 20000);
+    await settled(page);
+    const pin = await at(page, PIN);
+    check("A spot that can't be checked: a message says so, and the pin stays where it was", said && pin !== null && apart(pin, where) < 3 && (await banner(page)).startsWith(DRAG), `${said}, ${JSON.stringify([where, pin])}, ${await banner(page)}`);
+    tiles.broken = false;
+    await button(page, "Use this spot").click();
+    check("...and can still be used", await form(page));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1500);
+    check("Escape in the form ends the report", !(await formShown(page)) && (await at(page, PIN)) === null && !(await banner(page)));
+    const after = await firstPin(page);
+    check("...and the map is where it was before", apart(before, after) >= 0 && apart(before, after) < 4, `${apart(before, after)} px off`);
+    check("...with focus on the button that started it", await activeIs(page, ".report-button"));
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await waitBanner(page, "Tap the map");
+    await button(page, "Cancel").click();
+    await page.waitForTimeout(500);
+    check("The banner's Cancel ends it too, with focus on that button", !(await banner(page)) && (await activeIs(page, ".report-button")));
+    await page.context().close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    const { page, tiles } = await visit(size);
+    await search(page);
+    // Stopped while the spot near the searched place is being checked.
+    tiles.hold();
+    await page.click(".report-button");
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    tiles.go();
+    await page.waitForTimeout(1200);
+    check(`${size}: Escape while the spot near a searched place is checked: no form opens`, !(await formShown(page)) && (await at(page, PIN)) === null);
+    await page.click(".report-button");
+    check("...and the next press opens it", await form(page));
+    await settled(page);
+    const start = await fromPlace(page);
+    check("...with the pin at the searched place", start >= 0 && start < 30, `${start} px`);
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    check('"Move pin": the form steps aside, and the pin can be moved', !(await formShown(page)) && (await button(page, "Back to the form").isVisible()));
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(200);
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const moved = await fromPlace(page);
+    check("...to where the map is tapped", moved > 60, `${moved} px`);
+    await button(page, "Use this spot").click();
+    await form(page);
+    await page.waitForTimeout(600);
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    // Away from there, with the answer still to come.
+    for (let i = 0; i < 3; i++) await drag(page, size === "390x844" ? -300 : -500, 0, await mapPoint(page));
+    tiles.hold();
+    const away = await mapPoint(page);
+    await page.mouse.click(away.x, away.y);
+    await waitBanner(page, CHECKING);
+    await button(page, "Back to the form").click();
+    await form(page);
+    tiles.go();
+    await page.waitForTimeout(1200);
+    const kept = await fromPlace(page);
+    check('"Back to the form" drops a spot still being checked: the pin is where it was', (await formShown(page)) && Math.abs(kept - moved) <= 2, `${kept} px, before ${moved}`);
+    await page.getByRole("button", { name: /^Move the pin back to the searched place/ }).click();
+    await page.waitForTimeout(600);
+    const returned = await fromPlace(page);
+    check("The form's search button puts the pin back at the searched place", returned === start, `${returned} px, first ${start}`);
+    await page.locator(".report-form").getByRole("button", { name: either("Cancel", true) }).click();
+    await page.waitForTimeout(1200);
+    check("Cancel ends the report", !(await formShown(page)) && (await at(page, PIN)) === null);
+    // Another place is chosen while the spot near the first is checked.
+    await search(page, "market");
+    tiles.hold();
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await page.waitForTimeout(500);
+    await search(page, "square");
+    tiles.go();
+    await page.waitForTimeout(1500);
+    check("Another place searched for meanwhile: no form opens for the first", !(await formShown(page)) && (await at(page, PIN)) === null);
     await page.context().close();
   }
 }
