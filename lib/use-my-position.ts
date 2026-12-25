@@ -127,8 +127,11 @@ export function useMyPosition(holdFirstAsk = false) {
     if (permission) {
       permission.onchange = () => {
         allowed.current = permission.state === "granted";
-        if (permission.state === "granted") locate();
-        else if (permission.state === "denied") refused();
+        if (permission.state === "granted") {
+          // Often the answer to the question that locate() already asked.
+          setStatus((current) => (current === "asking" ? "finding" : current));
+          locate();
+        } else if (permission.state === "denied") refused();
         // Reset to "ask": the re-center button may ask again.
         else setStatus((current) => (current === "denied" ? "idle" : current));
       };
