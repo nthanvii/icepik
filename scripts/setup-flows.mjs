@@ -60,7 +60,8 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,late,position,map,language
+//            waiting,late,position,map,messages,cards,twice,
+//            language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1953,37 +1954,56 @@ if (wants("late")) {
   }
 }
 
+// The check decides what the device answers when it is asked for the position:
+// __fix or __noFix. __permission is what the browser says about asking.
+const device = (context) =>
+  context.addInitScript(() => {
+    let asked = null;
+    navigator.geolocation.watchPosition = (found, failed) => {
+      window.__geoCalls++;
+      asked = { found, failed };
+      return window.__geoCalls;
+    };
+    navigator.geolocation.clearWatch = () => (asked = null);
+    window.__fix = ({ latitude, longitude }) => asked.found({ coords: { latitude, longitude, accuracy: 20 }, timestamp: Date.now() });
+    window.__noFix = (code) => asked.failed({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    window.__permission = "prompt";
+    navigator.permissions.query = async () => ({ state: window.__permission });
+  });
+// Two more sightings, at one spot far from the others: a group on the map.
+const sameSpot = (context) =>
+  context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    const more = [801, 802].map((n) => ({ ...rows[1], lat: 39.7392, lng: -104.9903, id: pinId(n), location_label: `Same spot ${n}` }));
+    await route.fulfill({ response, json: [...rows, ...more] });
+  });
+const group = (page) => page.locator(".cluster-icon").filter({ hasText: /^2$/ });
+const LOCATE = ".map-controls > .map-control";
+const asks = (page, times) => page.waitForFunction((n) => window.__geoCalls >= n, times, { timeout: 5000 }).then(() => true, () => false);
+// What the page's live line says to screen readers, which is also what the
+// message on screen says.
+const says = (page, start, timeout = 3000) =>
+  page
+    .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.startsWith(text), start, { timeout })
+    .then(() => true, () => false);
+const DENIED = "ICEPik can't see your location.";
+const NOT_FOUND = "Your device couldn't find your location.";
+const GONE = "That sighting is no longer on the map.";
+
 // The device's position, and what the map says and does about it; and an open
 // card whose sighting is taken down by somebody else.
 if (wants("position")) {
-  // The check decides what the device answers: __fix or __noFix.
-  const device = (context) =>
-    context.addInitScript(() => {
-      let asked = null;
-      navigator.geolocation.watchPosition = (found, failed) => {
-        window.__geoCalls++;
-        asked = { found, failed };
-        return window.__geoCalls;
-      };
-      navigator.geolocation.clearWatch = () => (asked = null);
-      window.__fix = ({ latitude, longitude }) => asked.found({ coords: { latitude, longitude, accuracy: 20 }, timestamp: Date.now() });
-      window.__noFix = (code) => asked.failed({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
-    });
   // answered: what the browser remembers of the last visit.
-  const visit = async ({ answered = null, path = "/", size } = {}) => {
+  const visit = async ({ answered = null, path = "/", size, before } = {}) => {
     const context = await returning({ size, home: true });
     await device(context);
+    await before?.(context);
     await context.addInitScript((answer) => (answer ? localStorage.setItem("icepik.location", answer) : localStorage.removeItem("icepik.location")), answered);
     const page = await openPage(context, path);
     await waitForMap(page);
     return page;
   };
-  const LOCATE = ".map-controls > .map-control";
-  const asks = (page, times) => page.waitForFunction((n) => window.__geoCalls >= n, times, { timeout: 5000 }).then(() => true, () => false);
-  const says = (page, start) =>
-    page
-      .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.startsWith(text), start, { timeout: 3000 })
-      .then(() => true, () => false);
   // How far home and the blue dot are apart on screen (some 500 m on the
   // ground): what tells how close the map is. -1: not both on the map.
   const apart = async (page) => {
@@ -1997,9 +2017,6 @@ if (wants("position")) {
       return dot && home ? Math.round(Math.hypot(dot.x - home.x, dot.y - home.y)) : -1;
     });
   };
-  const DENIED = "ICEPik can't see your location.";
-  const NOT_FOUND = "Your device couldn't find your location.";
-
   {
     const page = await visit({ answered: "declined" });
     await page.click(LOCATE);
@@ -2008,8 +2025,20 @@ if (wants("position")) {
     check("The location button says why when the browser is told no", await says(page, DENIED), await notice(page));
     await page.keyboard.press("Escape");
     await page.click(".notice-close");
+    await page.evaluate(() => void (window.__permission = "denied"));
     await page.click(LOCATE);
     check("...and again at the next press, without asking the browser", (await says(page, DENIED)) && (await geoCalls(page)) === 1, await notice(page));
+    await page.context().close();
+  }
+  {
+    // Chrome says "no" as well when the question is closed without an answer.
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(1));
+    await says(page, DENIED);
+    await page.click(LOCATE);
+    check("The browser's question was only closed: the next press asks again", await asks(page, 2));
     await page.context().close();
   }
   {
@@ -2048,6 +2077,25 @@ if (wants("position")) {
     check("...but not while a sighting is open", far < 20, `${far} px`);
     await page.evaluate(() => window.__noFix(2));
     check("...and a signal lost later says nothing", !(await says(page, NOT_FOUND)));
+    await page.context().close();
+  }
+  {
+    // The outline of the covered places is still on its way when the position
+    // comes, and a sighting is opened meanwhile.
+    let send;
+    const held = new Promise((done) => (send = done));
+    const page = await visit({ before: async (context) => {
+      await holdFile(context, OUTLINE, () => held);
+      await sameSpot(context);
+    } });
+    await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    await page.waitForTimeout(500);
+    await group(page).locator(".cluster").click();
+    await page.waitForSelector(".detail-card");
+    send();
+    const far = await apart(page);
+    check("...nor away from sightings that were opened while the map worked out where it may go", far < 20, `${far} px`);
     await page.context().close();
   }
   {
@@ -2097,7 +2145,7 @@ if (wants("position")) {
     await page.waitForSelector(".detail-card");
     await page.locator(".detail-card .icon-button").first().focus();
     feed.remove(pinId(712));
-    const gone = await says(page, "That sighting is no longer on the map.");
+    const gone = await says(page, GONE);
     await page.waitForTimeout(300);
     const after = await list.evaluate((box) => box.scrollTop);
     const closed = !(await page.locator(".detail-card").count());
@@ -2132,11 +2180,271 @@ if (wants("map")) {
   await page.waitForSelector(".pick-banner");
   const picking = await says();
   check("While it waits for a spot, the map is described by the banner's words", Boolean(picking.help) && picking.help !== "nothing", JSON.stringify(picking));
+  await page.waitForTimeout(600);
   await page.click(".pick-banner .secondary-button");
   await page.waitForSelector(".pick-banner", { state: "detached" });
   const after = await says();
   check("...and no longer after Cancel", !after.help && !after.inert, JSON.stringify(after));
   await context.close();
+
+  // Search results that come late, over what the person went on to.
+  for (const [size, press, what] of [
+    ["390x844", ".rail-reports", "the list of reports stays in sight"],
+    ["1024x768", ".report-button", "they don't open while a spot is chosen"],
+    ["1280x800", ".report-button", "they don't open while a spot is chosen"],
+  ]) {
+    const slow = await returning({ size });
+    let send;
+    const held = new Promise((done) => (send = done));
+    await slow.route("**/api/search**", async (route) => {
+      await held;
+      const found = [{ place_id: 1, display_name: "Market Street, Philadelphia", lat: "39.95", lon: "-75.16" }];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(found) }).catch(() => {});
+    });
+    const searching = await openPage(slow);
+    await waitForMap(searching);
+    await searching.fill(".search input", "Market Street");
+    await searching.keyboard.press("Enter");
+    await searching.waitForTimeout(300);
+    await searching.click(press);
+    await searching.waitForTimeout(700);
+    send();
+    await searching.waitForTimeout(800);
+    const results = await searching.locator(".search-results").count();
+    const list = await searching.locator("#panel-cards").isVisible();
+    check(`${size}: search results that come after that press: ${what}`, !results && list === (press === ".rail-reports" || size !== "390x844"), `${results} open, list ${list}`);
+    await slow.close();
+  }
+}
+
+// The messages at the top: how long they stay, and that they stay true.
+if (wants("messages")) {
+  const visit = async ({ short = false } = {}) => {
+    const context = await returning();
+    await device(context);
+    await context.addInitScript(() => localStorage.setItem("icepik.location", "declined"));
+    // The 20 seconds of a message, in 1.5.
+    if (short) {
+      await context.addInitScript(() => {
+        const real = window.setTimeout;
+        window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
+      });
+    }
+    const page = await openPage(context);
+    await waitForMap(page);
+    return page;
+  };
+  // A message from the map's own buttons: 2, no position was found; 1, not allowed.
+  let asked = 0;
+  const say = async (page, code, start) => {
+    await page.focus(LOCATE);
+    await page.keyboard.press("Enter");
+    await asks(page, ++asked);
+    await page.evaluate((why) => window.__noFix(why), code);
+    await says(page, start);
+  };
+  const stays = async (page, ms = 2500) => {
+    await page.waitForTimeout(ms);
+    return (await page.locator(".notice").count()) === 1;
+  };
+  {
+    asked = 0;
+    const page = await visit({ short: true });
+    await say(page, 2, NOT_FOUND);
+    check("A message goes by itself after its time", !(await stays(page)));
+    await say(page, 2, NOT_FOUND);
+    await page.hover(".notice p");
+    check("...but stays while the pointer is on it", await stays(page));
+    await say(page, 1, DENIED);
+    check("...also when another message takes its place under the pointer", (await stays(page)) && (await notice(page)).startsWith(DENIED), await notice(page));
+    await page.context().close();
+  }
+  {
+    asked = 0;
+    const page = await visit({ short: true });
+    await say(page, 2, NOT_FOUND);
+    await page.hover(".notice p");
+    await page.focus(".notice-close");
+    await page.mouse.move(640, 700);
+    check("It stays while its button has focus, after the pointer has left", await stays(page));
+    await page.focus(LOCATE);
+    check("It goes once neither is on it", !(await stays(page)));
+    await say(page, 2, NOT_FOUND);
+    check("...and so does the next one", !(await stays(page)));
+    await page.context().close();
+  }
+  {
+    asked = 0;
+    const LOST = "Connection lost.";
+    const page = await visit();
+    const online = (yes) => page.evaluate((name) => void window.dispatchEvent(new Event(name)), yes ? "online" : "offline");
+    await page.waitForTimeout(1000);
+    await online(false);
+    check("Without a connection a message says so", await says(page, LOST, 15000), await notice(page));
+    await online(true);
+    const live = () => page.waitForFunction(() => !/^Not live/.test(document.querySelector(".nearby-card .card-head span")?.textContent ?? ""), null, { timeout: 15000 }).then(() => true, () => false);
+    const back = await live();
+    await page.waitForTimeout(500);
+    check("...and it goes when the connection is back", back && !(await page.locator(".notice").count()), await notice(page));
+    await online(false);
+    await says(page, LOST, 15000);
+    await say(page, 2, NOT_FOUND);
+    await online(true);
+    await live();
+    await page.waitForTimeout(500);
+    check("...but another message that came meanwhile stays", (await notice(page)).startsWith(NOT_FOUND), await notice(page));
+    await page.context().close();
+  }
+}
+
+// The card of several sightings at one spot, and the list under it.
+if (wants("cards")) {
+  const visit = async (size) => {
+    const context = await returning({ size });
+    const feed = await liveFeed(context);
+    await sameSpot(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    await page.waitForTimeout(500);
+    return { context, page, feed };
+  };
+  const card = (page) => page.locator(".detail-card");
+  {
+    const { context, page, feed } = await visit("1280x800");
+    await group(page).locator(".cluster").click();
+    await page.waitForSelector(".detail-card");
+    check("Two sightings at one spot open one card", (await card(page).textContent()).includes("2 sightings here"));
+    await page.locator(".detail-card .icon-button").first().focus();
+    feed.remove(pinId(801));
+    await page.waitForTimeout(500);
+    const left = (await card(page).count()) ? await card(page).textContent() : "no card";
+    check("One of them is taken down: the card stays with the other", left.includes("1 sighting here") && left.includes("Same spot 802"), left.slice(0, 80));
+    feed.remove(pinId(802));
+    const gone = await says(page, GONE);
+    await page.waitForTimeout(300);
+    check("Both are gone: the card closes, and a message says so", gone && !(await card(page).count()), await notice(page));
+    check("...and focus goes to the map", await activeIs(page, ".leaflet-container"));
+    await context.close();
+  }
+  {
+    const { context, page } = await visit("1024x768");
+    const list = page.locator("#panel-cards");
+    await list.evaluate((box) => (box.scrollTop = 60));
+    const before = await list.evaluate((box) => box.scrollTop);
+    await group(page).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card");
+    await page.waitForTimeout(600);
+    await page.locator(".detail-card .icon-button").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card", { state: "detached" });
+    await page.waitForTimeout(300);
+    const after = await list.evaluate((box) => box.scrollTop);
+    check("The card of a group closes: focus goes back to the group on the map", await activeIs(page, ".cluster-icon"), await page.evaluate(() => document.activeElement.className));
+    check("...and the list is where it was", before > 0 && after === before, `${before}, then ${after}`);
+    await context.close();
+  }
+}
+
+// The second press of a double press, on what has just opened under it. Each
+// press counts as the first, as on iPhones.
+if (wants("twice")) {
+  const twice = async (page, x, y, wait = 120) => {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(wait);
+    await page.mouse.click(x, y);
+  };
+  const middle = async (page, selector) => {
+    const box = await page.locator(selector).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const visit = async (size) => {
+    const page = await openPage(await returning({ size }));
+    await waitForMap(page);
+    // Every dialog's code is here: it opens at once.
+    await page.waitForTimeout(2500);
+    return page;
+  };
+  const picking = (page) => page.locator(".pick-banner").count().then(Boolean);
+  const dialog = (page) => page.locator(".modal-layer .modal").count().then(Boolean);
+  for (const size of ["390x844", "820x1180", "1280x800"]) {
+    const page = await visit(size);
+    const [x, y] = await middle(page, ".report-button");
+    await twice(page, x, y);
+    await page.waitForTimeout(1500);
+    check(`${size}: "Submit a report" pressed twice waits for the spot, once`, (await picking(page)) && !(await dialog(page)) && !(await notice(page)), `${await picking(page)}, ${await notice(page)}`);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".pick-banner", { state: "detached" });
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(`${size}: Escape right after it stops it at once`, !(await picking(page)));
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.goBack({ waitUntil: "commit" }).catch(() => {});
+    await page.waitForTimeout(200);
+    check(`${size}: ...and so does Back`, !(await picking(page)) && (await page.locator(".report-button").count()) === 1);
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(600);
+    await page.click(".pick-banner .secondary-button");
+    await page.waitForTimeout(200);
+    check(`${size}: Cancel works after half a second`, !(await picking(page)));
+    await page.context().close();
+  }
+  for (const size of ["820x1180", "1280x800"]) {
+    const page = await visit(size);
+    const [x, y] = await middle(page, ".rail-rights");
+    await twice(page, x, y);
+    await page.waitForTimeout(500);
+    check(`${size}: Know Your Rights pressed twice stays open`, await dialog(page));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal-layer .modal", { state: "detached" });
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(700);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(500);
+    check(`${size}: ...and a press beside it after half a second closes it`, !(await dialog(page)));
+    await page.click(".rail-settings");
+    await twice(page, ...(await middle(page, '#profile-menu [data-tab="general"]')));
+    await page.waitForTimeout(500);
+    check(`${size}: Settings opened with two presses stays open`, (await page.locator(".modal .settings").count()) === 1);
+    await page.context().close();
+  }
+  {
+    const context = await returning({ size: "390x844" });
+    await context.addInitScript(() => localStorage.setItem("icepik.theme", "dark"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(2500);
+    await page.click(".panel-settings");
+    const [x, y] = await middle(page, '#profile-menu [data-tab="general"]');
+    await twice(page, x, y);
+    await page.waitForTimeout(500);
+    const theme = () => page.evaluate(() => localStorage.getItem("icepik.theme"));
+    check("390x844: General pressed twice opens it, and changes no setting", (await page.locator(".modal .settings").count()) === 1 && (await theme()) === "dark", String(await theme()));
+    await page.waitForTimeout(600);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(300);
+    check("390x844: ...and the choice under it works after half a second", (await theme()) !== "dark", String(await theme()));
+    await context.close();
+  }
+  {
+    // The keyboard is never held back: Enter right after places the pin.
+    const page = await visit("1280x800");
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.waitForFunction(() => document.activeElement?.matches(".leaflet-container"));
+    await page.keyboard.press("Enter");
+    const placed = await Promise.race([
+      page.waitForSelector(".modal .report-form", { timeout: 15000 }).then(() => true, () => false),
+      page.waitForSelector(".notice", { timeout: 15000 }).then(() => true, () => false),
+    ]);
+    check("Enter on the map right after places the pin", placed);
+    await page.context().close();
+  }
 }
 
 if (wants("language")) {
