@@ -353,6 +353,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
 | 1.37 | React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.38 | The browser learns the names of the map's files one round trip too late | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.39 | An answer from the database that isn't a list takes the whole page down | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.40 | After "Try again" has stalled, the next press waits for the same stalled download | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.41 | Finish the setup in one tab while the map is still on its way in another: that one doesn't ask for the location | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -956,6 +959,25 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - With a second language (stage 3) the script leaves the texts to the map's code, because it can't tell which language the phone shows.
 - Tried and left out: preloading through React's own script tags (no gain); starting when two or three of the shell's files are still missing (slower); drawing the list a frame after the pins (no proven difference).
 - Done in stage 2, as described. First pin of a returning person with an empty cache, 1.37 and 1.38 together, 5 runs each at a slowdown of 5.55: 3673 (3604 to 3809) ms before all stages, 2461 (2423 to 2550) ms with them. With a full cache: 2494 (2290 to 2686) before, 1272 (1201 to 1552) with them. New checks in `setup-flows.mjs` (`loading`): the names are the ones the map loads, nothing is downloaded twice, also where the host adds a version to every address.
+
+### 1.39 An answer from the database that isn't a list takes the whole page down
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.37, 25 December 2026, and tried in a browser.
+- How often: really rare, probably impossible in normal use. The database always answers with a list, and the page of a Wi-Fi login isn't JSON and is handled.
+- Where: `lib/first-sightings.ts` (`readSightings`). It comes from 1.37.
+- Problem: the first question for the sightings is answered with status 200 and JSON that isn't a list. The answer is now used while React draws, so the page says "This page couldn't load". Before 1.37 the map showed and the list stayed on "Loading sightings…".
+- Fix, if wanted: `return Array.isArray(sightings) ? sightings : null;`, as after any other failure.
+
+### 1.40 After "Try again" has stalled, the next press waits for the same stalled download
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.34, 25 December 2026, and tried in a browser.
+- How often: really rare. The map's code must fail, the new try must stall, and ICEPik's site must be out of reach at that moment.
+- Problem: when the connection is back and the person presses again, no new download starts. After 15 seconds the page loads again and the map comes. Still better than before 1.34, when the button stayed on "Trying again…".
+- Fix, if wanted: remember that the try stalled; at the next press ask first whether the site answers, and then load the page again at once.
+
+### 1.41 Finish the setup in one tab while the map is still on its way in another: that one doesn't ask for the location
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.37, 25 December 2026, and tried in a browser.
+- How often: really rare. It needs two tabs, a slow download and the setup finished in just those seconds.
+- Problem: the waiting tab doesn't ask for the location on that visit. The location button on the map, or loading the page again, helps. With the permission already given or refused nothing is different.
+- Where: `lib/use-my-position.ts` (`begin`, `holdFirstAsk`). It comes from 1.37.
 
 ## Looked at and left alone (area 1)
 
