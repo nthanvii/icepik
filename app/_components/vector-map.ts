@@ -52,13 +52,17 @@ export function readableLabels(
   }
   const dark = under.land.length > 0 && luminance(under.land[0]) < 0.5;
   const target = dark ? 7 : 5;
-  const ground = [...under.land, ...under.roads, ...under.buildings];
+  // Each brightness is worked out once: every name is compared with all of
+  // them many times over.
+  const brightness = (colors: RGBA[]) => [...new Set(colors.map(luminance))];
+  const ground = brightness([...under.land, ...under.roads, ...under.buildings]);
+  const water = brightness(under.water);
 
   return {
     ...next,
     layers: next.layers.map((layer) => {
       if (layer.type !== "symbol" || !layer.paint?.["text-color"]) return layer;
-      const backdrops = layer["source-layer"] === "water" ? [...ground, ...under.water] : ground;
+      const backdrops = layer["source-layer"] === "water" ? [...ground, ...water] : ground;
       const textColor = mapColors(layer.paint["text-color"], (color) =>
         readableOn(color, backdrops, dark, target),
       ) as typeof layer.paint["text-color"];
@@ -70,8 +74,8 @@ export function readableLabels(
 type RGBA = [number, number, number, number];
 
 // The colour moved towards white (dark map) or black (light map), just far
-// enough to reach the target contrast against every backdrop.
-function readableOn(color: RGBA, backdrops: RGBA[], dark: boolean, target: number): RGBA {
+// enough to reach the target contrast against every backdrop's brightness.
+function readableOn(color: RGBA, backdrops: number[], dark: boolean, target: number): RGBA {
   const towards = (t: number): RGBA => [
     ...(color.slice(0, 3).map((c) => (dark ? c + (255 - c) * t : c * (1 - t))) as [
       number,
@@ -80,7 +84,10 @@ function readableOn(color: RGBA, backdrops: RGBA[], dark: boolean, target: numbe
     ]),
     color[3],
   ];
-  const readable = (c: RGBA) => backdrops.every((b) => contrast(c, b) >= target);
+  const readable = (c: RGBA) => {
+    const own = luminance(c);
+    return backdrops.every((b) => (Math.max(own, b) + 0.05) / (Math.min(own, b) + 0.05) >= target);
+  };
   if (readable(color)) return color;
   let low = 0;
   let high = 1;
@@ -98,11 +105,6 @@ function luminance([r, g, b]: RGBA) {
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-}
-
-function contrast(a: RGBA, b: RGBA) {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
 }
 
 // #rgb, #rgba, #rrggbb, #rrggbbaa, rgb() and rgba(); anything else is null.
