@@ -359,7 +359,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
-| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved |  |
+| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
 | 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
@@ -1077,6 +1077,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: only the health flags are guarded (`if (attempt === reloads.current)`); `setById(pins)` and `setLastSync(synced)` run for every answer. Two reloads at once are normal: at the start (`load()` at 151 and again at 142 on SUBSCRIBED), and when "online" and "visible" come together. If the first answers last, pins posted between the two disappear from the map until the next event or reload, and "updated 12:05" is too recent. Realtime events during both are replayed, so this needs a missed event, which is exactly the case reloads are for.
 - Fix: remember the number of the last reload applied and ignore an answer that is older. An older answer is still used when the newer one failed.
 - Checks: none.
+- Done in stage 2: the app remembers which reload's answer is on the map and ignores an older one that comes last. An older one still counts when the newer one failed. Checks: `setup-flows.mjs` (`late`); the first failed on the code before.
 
 ### 2.8 A late answer to a vote or a delete closes whichever card is open, and focus is lost
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.

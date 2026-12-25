@@ -55,6 +55,8 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
   // Only the latest reload's outcome counts: an older one failing late
   // mustn't mark fresh data stale.
   const reloads = useRef(0);
+  // The latest reload whose answer is on the map.
+  const shown = useRef(0);
   const insertListener = useRef(onInsert);
   useEffect(() => {
     insertListener.current = onInsert;
@@ -112,6 +114,9 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
       setLoadState((state) => (state === "ready" ? state : "error"));
       return;
     }
+    // A newer reload answered first: this answer is from before it.
+    if (attempt < shown.current) return;
+    shown.current = attempt;
     const pins = pinsById(data);
     queue.forEach((change) => change(pins));
     setById(pins);
