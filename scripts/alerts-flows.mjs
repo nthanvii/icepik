@@ -237,7 +237,8 @@ function pageStubs() {
         userVisibleOnly: options?.userVisibleOnly === true,
         hasKey: Boolean(options?.applicationServerKey),
       });
-      const state = {
+      // As browsers do: one that is there already is handed out again.
+      const state = read() ?? {
         endpoint: `https://fcm.googleapis.com/fcm/send/alerts-test-${b64(18)}`,
         p256dh: b64(65),
         auth: b64(16),
@@ -1408,6 +1409,32 @@ if (wants("screen")) {
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
   seen = await footprint(page);
   check("Leaving with alerts off removes the worker and the database", !seen.workers && !seen.database && !seen.caches, JSON.stringify(seen));
+
+  // Another section and back while alerts are being turned on, and then a
+  // second press, before the server's answer is here.
+  const subscribed = () => page.evaluate(() => sessionStorage.getItem("__pushStub") !== null);
+  await page.click("#settings-tab-alerts");
+  await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+  const held = await holdCreate(page);
+  await pressTurnOn(page);
+  await held.there();
+  await rememberDevice(page);
+  await page.click("#settings-tab-general");
+  await page.waitForSelector("#alerts-warning-title", { state: "detached" });
+  await page.click("#settings-tab-alerts");
+  await page.waitForSelector("#alerts-warning-title");
+  await sleep(1000);
+  check("Leaving Alerts during 'Turning on…' and coming back doesn't end the subscription", await subscribed());
+  await pressTurnOn(page);
+  await held.letGo();
+  await page.waitForSelector("#alerts-on-title", { timeout: 20000 });
+  await sleep(1500);
+  check(
+    "...and after a second press too, 'Alerts are on' is true: one subscription, one row, alerts on",
+    (await subscribed()) && (await mockRows()).length === 1 && (await settings(page)).on === true && (await page.locator("#alerts-on-title").count()) === 1,
+    `subscription: ${await subscribed()}, ${(await mockRows()).length} rows, on: ${(await settings(page)).on}, ${await status()}`,
+  );
+  await alerts(page, "disableAlerts");
   await context.close();
 
   const demoContext = await newContext();
