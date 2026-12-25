@@ -933,6 +933,53 @@ if (wants("clear") && !liveRun) {
     check("...and none comes back once it has recovered", left === 0, `${left} cookies, ${had} requests were waiting`);
     await page.context().close();
   }
+
+  // Cleared in one tab, while another one is about to get an account.
+  const secondTab = async (page, path = "/") => {
+    const other = await page.context().newPage();
+    await other.route("**/*cartocdn.com/**", (route) => route.abort());
+    await other.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+    await other.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    return other;
+  };
+  {
+    const username = newUsername();
+    const password = newPassword();
+    const elsewhere = await newPage("/");
+    await save(elsewhere, username, password);
+    await readKey(elsewhere);
+    await elsewhere.context().close();
+    const page = await newPage("/");
+    const other = await secondTab(page);
+    const { asked, letGo } = await holdAnswer(other, "**/auth/v1/token?grant_type=password**");
+    await login(other, username, password);
+    await asked;
+    await page.bringToFront();
+    const cleared = await clear(page);
+    letGo();
+    await page.waitForTimeout(2000);
+    const left = (await cookies(page)).length;
+    check("Cleared while another tab was logging in: that account doesn't come back", cleared.left.length === 0 && left === 0, `${told(cleared)}, ${left} later`);
+    await page.context().close();
+  }
+  {
+    // On the demo, where a vote needs no location.
+    const page = await newPage("/demo");
+    for (let i = 0; i < 50 && !(await sessionOf(page, "demo")); i++) await page.waitForTimeout(100);
+    const other = await secondTab(page, "/demo");
+    await renewals("demo", { wait: 14000 });
+    await runOut(page, "demo");
+    await other.locator(".report-row").first().click();
+    await opened(other, ".detail-card");
+    await other.click(".detail-card .vote-up");
+    await page.bringToFront();
+    const cleared = await clear(page);
+    await page.waitForTimeout(14000);
+    const left = (await cookies(page)).length;
+    check("Cleared while a vote from another tab was on its way: the account doesn't come back", cleared.left.length === 0 && left === 0, `${told(cleared)}, ${left} later`);
+    await renewals("demo", {});
+    await page.context().close();
+  }
 }
 
 if (wants("outage") && !liveRun) {

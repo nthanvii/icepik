@@ -544,6 +544,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
 | 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
 | 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 | done in stage 2 |
+| 5.31 | "Clear this device" with ICEPik open in a second tab | C | 2 | low | small | yes | partly from 5.2, so fixed with it | done in stage 2 |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -608,6 +609,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.24 | Leftovers | A | 3 | low | small | yes | approved without the texts, those after stage 2 |  |
 | 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
 | 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
+| 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
@@ -1029,7 +1031,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
 - Where: `app/_components/map-app.tsx` (`onViewChange`), `app/_components/sightings-map.tsx` (`reportView`).
 - Problem: the map told the screen what is in view while it was being made, and after every move. React drew the list in the same go, about 145 ms on a slow phone, before the browser could show the pins or the map in its new place.
-- Done in stage 2: at the start the map says so after the first picture of the pins, and React draws the list as a transition (`startTransition`), which lets presses and the map's own picture go first. The list shows its loading rows until then, as before.
+- Done in stage 2: at the start the map says so after the first picture of the pins, and React draws the list as a transition (`startTransition`), which lets presses and the map's own picture go first. The list shows its loading rows until then, as before. The first pins gain from it; for a move of the map no difference could be measured (263 ms instead of 268, 5 runs each).
 - The numbers are under 1.47.
 
 ### 1.44 All texts are copied once more at the start
@@ -2583,6 +2585,14 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Fix: wait a few seconds at most, then forget the session anyway. That is what the fix of 5.2 does, so it is done there, in stage 2, with a check for this case too.
 - Done in stage 2, with 5.2.
 
+### 5.31 "Clear this device" with ICEPik open in a second tab
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes. Found by the review of 5.2, 25 December 2026, and tried in a browser.
+- How often: really rare. A second tab has to be in the middle of a log-in, of saving an account or of a vote at that moment.
+- Where: `app/_components/icepik-app.tsx`; `clearDevice` in `app/_components/settings-dialog.tsx`.
+- Problem: clearing drops every open request of its own page, but not those of other tabs. Two of the three cases are older than this work; for a vote it was the other way round before 5.2. What that can mean is with the owner.
+- Done in stage 2: when the terms are forgotten in one tab, the others drop their open requests too. New checks in `recovery-flows.mjs` (`clear`): both fail on the build before it.
+- One case is left, with the owner: a second tab that is just being loaded.
+
 ## Speed and refactoring (area 5)
 
 ### 5.18 Settings works out the profile picture a second time and shows the grey one first
@@ -3146,6 +3156,12 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node, with an answer time of 1.5 seconds and one call at a time as Next.js sends them: calls `update`, `delete`, `update`; reason "expired".
 - Fix: a flag in the module that is set while `disableAlerts` runs for a reason of the person's own, and `syncServer` answers "off" while it is set, before it sends and after the answer. Don't save `on: false` earlier: if the page closes in between, that would make 7.1 more frequent.
 - Checks: none.
+
+### 7.30 Alerts say they are on, but a second tab that was just being opened ended them
+- Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: no. Found by the review of 7.9, 25 December 2026, and tried in a browser with a browser that is slow to end a subscription.
+- How often: really rare. A second tab has to be opened while the first one is turning alerts on, and look for leftovers in the few hundredths of a second in which the server's answer comes.
+- Problem: the second tab sees alerts that are off and a subscription, takes it for a leftover (`releaseLeftover`, `lib/alerts/client.ts`) and ends it. The first tab then says "Alerts are on" without any. The next time ICEPik opens, alerts are off, and the person has to turn them on again. It comes from 7.9.
+- If it should be fixed: let only one tab at a time turn alerts on or look for leftovers (`navigator.locks`).
 
 ## Speed (area 7)
 

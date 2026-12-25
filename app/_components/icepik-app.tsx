@@ -7,6 +7,7 @@ import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
 import type { PageLanguage } from "@/lib/i18n/server";
 import { useLater } from "@/lib/later";
+import { POLICY_KEY } from "@/lib/start-script";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
 import { DemoContext, PhotoServerContext, useDemo } from "./demo-context";
@@ -28,6 +29,15 @@ export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; 
   }, [agreed]);
   // The language: the phone's choice, when it isn't what the server picked.
   const { language: pageLanguage, ready: languageReady } = useLanguageSetup(language);
+  // "Clear this device" in another tab: an answer that is still on its way
+  // here would put the account back (settings-dialog.tsx, clearDevice).
+  useEffect(() => {
+    const onStorage = ({ key, newValue }: StorageEvent) => {
+      if (key === POLICY_KEY && newValue === null) window.stop();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   // A quick tap still fills a button's icon completely (morph.css).
   useIconTaps();
   // Light or dark: set before the page showed; kept right from here on.
