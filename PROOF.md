@@ -127,7 +127,7 @@ speed --calibrate --runs 7
 
 ## Every check, before and at the end of stage 1
 
-Run on 25 December 2026 with these commands. The numbers are checks, passed, failed. The scripts have more checks than before, because stage 1 added some. "Before" is the baseline in `AUDIT.md`.
+Run on 25 December 2026 with these commands. The numbers are checks, passed, failed. The scripts have more checks than before: stage 1 added some, and 49 of the new ones in `photo-flows.mjs` came with pull request 38. For the numbers of `0b2af95`, put it in place of both commits.
 
 | Check | `0b2af95` | `fd76638` | Command |
 |---|---|---|---|
@@ -147,28 +147,28 @@ In the made-up long language `en-XA` the layout has 36 differences to the starti
 
 ## Bugs fixed
 
-Each check fails on the first commit and passes on the second. The numbers are checks, passed, failed.
+Each check fails on the first commit and passes on the second. The numbers are checks, passed, failed. The first row holds several items, and its text says which of them the failures show.
 
 | Item | Bug | Fails on | Passes on | Command, with the commit in place of C |
 |---|---|---|---|---|
-| 4.1 to 4.3, 4.26, 4.31, 4.34 to 4.38, 4.42, 4.43 | The photo covers (pull request 38, before stage 1): covers could be lost, photos could close unseen, focus went missing. Its commits were squashed, so this shows them together | `0b2af95`: stops, 14 fail | `c328fd0`: 141, 141, 0 | `try C c328fd0 "node scripts/photo-flows.mjs"` |
+| 4.1 to 4.3, 4.26, 4.31, 4.34 to 4.38, 4.42, 4.43 | The photo covers (pull request 38, before stage 1): covers could be lost, and photos could open or close unseen. Its commits were squashed, so this shows them together. The 14 failures are 4.1, 4.2, 4.36 and 4.42. Then the old build stops the script, so the checks for the other items never run on it. That those failed before their fix is written in `AUDIT.md`, but not shown here | `0b2af95`: stops, 14 fail | `c328fd0`: 141, 141, 0 | `try C c328fd0 "node scripts/photo-flows.mjs"` |
 | 4.44 | A double tap on a photo's tile covered the photo, or added a cover | `240daf5`: 25, 22, 3 | `c802b40`: 25, 25, 0 | `try C 5e07bac "node scripts/photo-flows.mjs --only twice"` |
 | 9.2 | The demo's SQL file couldn't run after the schema | `0b2af95`: 7, 2, 5 | `08d4609`: 7, 7, 0 | `alone C 08d4609 "node scripts/demo-sql-check.mjs"` |
 | 1.20 | A page fetched ahead of time came without its protective headers | `3b7f531`: 16, 15, 1 | `a779943`: 16, 16, 0 | `alone C a779943 "node scripts/alerts-flows.mjs --only headers"` |
 | 3.10 | After the area's outline failed to load once, no pin asked for it again, and the form didn't open: the Next.js update fixed it | `08d4609`: 5, 3, 2 | `f217439`: 5, 4, 1, and the 1 is the next row | `try C 4046b11 "node scripts/setup-flows.mjs --only outline"` |
 | 3.10 | ...and the map's next move didn't ask for it either | `a779943`: 5, 4, 1 | `2ba2997`: 5, 5, 0 | the same |
 | 2.4 | A position found before the map had started was forgotten | `2ba2997`: 5, 4, 1 | `4c0e815`: 5, 5, 0 | `try C 4c0e815 "node scripts/setup-flows.mjs --only loading"` |
-| 1.11 | A change of language built the map and the open dialog again | `4c0e815`: 4, 2, 2 | `a17e612`: 4, 4, 0 | `try Cdev a17e612 "node scripts/setup-flows.mjs --only language"` |
-| 2.3 | When the map's code didn't arrive, the list said "Loading sightings…" for ever | `a17e612`: 9, 5, 4 | `746ac2f`: 9, 9, 0 | `try C 746ac2f "node scripts/setup-flows.mjs --only loading"` |
-| 1.10 | While the sign-in service was down, the page waited 25 seconds or more for it | `dff9f66`: 11, 4, 7 | `4a63146`: 11, 11, 0 | `try C 4a63146 "node scripts/recovery-flows.mjs --only outage"` |
+| 1.11 | A change of language built the map again, closed the open dialog and lost what was typed in the search | `4c0e815`: 4, 2, 2 | `a17e612`: 4, 4, 0 | `try Cdev a17e612 "node scripts/setup-flows.mjs --only language"` |
+| 2.3 | When the map's code didn't arrive, the list went on saying "Loading sightings…" (watched for 10 seconds, on a computer) | `a17e612`: 9, 5, 4 | `746ac2f`: 9, 9, 0 | `try C 746ac2f "node scripts/setup-flows.mjs --only loading"` |
+| 1.10 | While the sign-in service was down, the page waited for it: about 26 seconds to the first pin (in `../proof/check.log`) | `dff9f66`: 11, 4, 7 | `4a63146`: 11, 11, 0 | `try C 4a63146 "node scripts/recovery-flows.mjs --only outage"` |
 | 1.27 | See `AUDIT.md` | `914ad74`: 20, 17, 3 | `599caaf`: 20, 20, 0 | `try C 5681421 "node scripts/recovery-flows.mjs --only outage"` |
 | 1.29 | See `AUDIT.md` | `86b6685`: 41, 35, 6 | `43e2504`: 41, 41, 0 | `try C fd76638 "node scripts/recovery-flows.mjs --only outage"` |
 | 1.32 | "Try again" without a connection ended on the browser's error page | `8e0d159`: 26, 24, 2 | `175ab58`: 26, 26, 0 | `try C 175ab58 "node scripts/setup-flows.mjs --only loading"` |
 | 1.33 | The browser's toolbar lost its colour when a tool changed the terms early | `43e2504`: 21, 20, 1 | `8e0d159`: 21, 21, 0 | `try C 8e0d159 "node scripts/setup-flows.mjs --only theme"` |
 | 2.49 | "Submit a report" pressed before the account could be read gave no sign, then started by itself (my change) | `e5751e9`: stops, 2 fail | `d2a940c`: 31, 31, 0 | `try C d2a940c "node scripts/setup-flows.mjs --only loading"` |
 | 2.50 | A dialog whose code came late opened over what the person went on to do (my change) | `d2a940c`: 36, 32, 4 | `1851c13`: 36, 36, 0 | `try C 1851c13 "node scripts/setup-flows.mjs --only loading"` |
-| 2.50 | ...also after Ctrl+K, Back or a double click | `1851c13`: 39, 36, 3 | `acbcbcb`: 39, 39, 0 | `try C acbcbcb "node scripts/setup-flows.mjs --only loading"` |
-| 2.50 | ...and a double press opened something else behind it | `77f477d`: 19, 17, 2 | `4046b11`: 19, 19, 0 | `try C 4046b11 "node scripts/setup-flows.mjs --only waiting"` |
+| 2.50 | ...also after Ctrl+K or Back, and a double click opened nothing | `1851c13`: 39, 36, 3 | `acbcbcb`: 39, 39, 0 | `try C acbcbcb "node scripts/setup-flows.mjs --only loading"` |
+| 2.50 | ...and a double press opened a sighting or started a report on the map below | `77f477d`: 19, 17, 2 | `4046b11`: 19, 19, 0 | `try C 4046b11 "node scripts/setup-flows.mjs --only waiting"` |
 | 2.54 | After a short loss of connection at the start, live updates came back late while the list looked live (my change) | `acbcbcb`: 18, 16, 2 | `77f477d`: 18, 18, 0 | `try C e7fa919 "node scripts/setup-flows.mjs --only waiting"` |
 
 5.29 was a fault of the stand-in, not of the app: it ended accounts that Supabase keeps. The same check on the same build, with the old stand-in (2 or 3 of 20 fail: it depends on which of two requests comes first) and with the new one (20, 20, 0):
@@ -178,23 +178,27 @@ STANDIN=b4ca377 try 175ab58 5681421 "node scripts/recovery-flows.mjs --only outa
 try 175ab58 5681421 "node scripts/recovery-flows.mjs --only outage"
 ```
 
-10.1 has no check of its own. `npm audit` asks npm's servers which published security reports name the packages in use, so its numbers grow with time. On 25 December 2026 it named 40 for Next.js 16.2.4, one of them making it "critical", and none for 16.5.3. What is left is two small build tools (`baseline-browser-mapping`, `source-map-js`).
+10.1 has no check of its own. `npm audit` asks npm's servers which published security reports name the packages in use, so its numbers grow with time. On 25 December 2026 it named 38 for Next.js 16.2.4 itself, 5 of them critical, and none for 16.5.3. What is left is two small build tools (`baseline-browser-mapping`, `source-map-js`). The command prints how many reports name Next.js, then which packages are left.
 
 ```bash
 install 08d4609; install f217439
-for c in 08d4609 f217439; do (cd "$P/$c" && npm audit --omit=dev | grep -E "^next |vulnerabilities [(]"); done
+for c in 08d4609 f217439; do (cd "$P/$c" && npm audit --omit=dev --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const v=JSON.parse(s).vulnerabilities,r=(v.next?.via??[]).filter(x=>x.url);console.log("Next.js:",r.length,"reports,",r.filter(x=>x.severity=="critical").length,"critical; packages:",Object.keys(v).join(" "))})'); done
 ```
 
 ## The largest files
 
+The eight longest, in lines:
+
 | `0b2af95` | `fd76638` |
 |---|---|
-| 8,075 `app/globals.css` | 7,075 `app/globals.css`, and 1,094 `app/base.css` |
+| 8,075 `app/globals.css` | 7,075 `app/globals.css` (what left it is in `app/base.css`: 1,094) |
 | 2,839 `app/_components/map-app.tsx` | 2,957 `app/_components/map-app.tsx` |
-| 1,378 `scripts/alerts-flows.mjs` | 1,385 `scripts/alerts-flows.mjs` |
-| 1,321 `app/_components/settings-dialog.tsx` | 1,321 `app/_components/settings-dialog.tsx` |
-| 997 `scripts/setup-flows.mjs` | 1,629 `scripts/setup-flows.mjs` |
-| 959 `scripts/photo-flows.mjs` | 1,551 `scripts/photo-flows.mjs` |
+| 1,378 `scripts/alerts-flows.mjs` | 1,629 `scripts/setup-flows.mjs` |
+| 1,321 `app/_components/settings-dialog.tsx` | 1,551 `scripts/photo-flows.mjs` |
+| 997 `scripts/setup-flows.mjs` | 1,385 `scripts/alerts-flows.mjs` |
+| 969 `scripts/lib/app-states.mjs` | 1,321 `app/_components/settings-dialog.tsx` |
+| 959 `scripts/photo-flows.mjs` | 1,094 `app/base.css` |
+| 937 `app/_components/setup-screen.tsx` | 976 `scripts/lib/app-states.mjs` |
 
 ```bash
 largest 0b2af95
