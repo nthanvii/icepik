@@ -552,8 +552,8 @@ export function SightingsMap({
     // First of the listeners: the others then see where the map ends up.
     instance.on("moveend", () => {
       const center = instance.getCenter();
-      const here = instance.wrapLatLng(center);
-      if (here.lng !== center.lng) instance.setView(here, instance.getZoom(), { animate: false });
+      // Only then: wrapping rounds, so it moves other places a little too.
+      if (Math.abs(center.lng) > 180) instance.setView(center.wrap(), instance.getZoom(), { animate: false });
     });
     instance.on("zoomend", () => setZoom(instance.getZoom()));
     instance.on("movestart zoomstart", () => {

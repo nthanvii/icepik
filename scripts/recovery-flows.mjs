@@ -587,8 +587,10 @@ if (wants("closing")) {
   const { page: before, account: three } = await savedAccount();
   await before.context().close();
   const slow = await newPage("/");
-  await openForgot(slow);
+  // Before anything opens: its clock starts at 0, and the app compares the
+  // time of a press with when something opened.
   await slow.clock.install();
+  await openForgot(slow);
   const signIn = await holdAnswer(slow, "**/auth/v1/token?grant_type=password*");
   await forgot(slow, three.username, three.key, newPassword());
   await signIn.asked;
