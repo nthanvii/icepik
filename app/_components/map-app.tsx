@@ -38,7 +38,7 @@ import { focusFirst } from "@/lib/focus";
 import { useLater, type Later } from "@/lib/later";
 import { isPhone, useLayout } from "@/lib/layout";
 import { photoAccessFor } from "@/lib/photo-access";
-import { setTileTemplate } from "@/lib/pinnable";
+import { setTileTemplate } from "@/lib/pin-check";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";

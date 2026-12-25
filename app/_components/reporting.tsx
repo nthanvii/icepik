@@ -5,7 +5,8 @@ import { errorKey, type ErrorCode } from "@/lib/errors";
 import { t as translateNow } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { isPhone } from "@/lib/layout";
-import { anySpotIn, ROAD_RANGE_M, snapToPinnable, type SnapResult } from "@/lib/pinnable";
+import { loadPinCheck, ROAD_RANGE_M } from "@/lib/pin-check";
+import type { SnapResult } from "@/lib/pinnable";
 import { useUnits } from "@/lib/units";
 import { msg, type Notice } from "@/lib/use-notices";
 import { ReportForm } from "./dialogs";
@@ -177,7 +178,7 @@ export function useReport({
     setChecking(true);
     let result: SnapResult;
     try {
-      const inArea = await loadServiceArea();
+      const [inArea, { anySpotIn, snapToPinnable }] = await Promise.all([loadServiceArea(), loadPinCheck()]);
       if (seq !== checkSeq.current) return "stale";
       // Outside the places ICE works: say so before showing the spot in
       // detail or reading any map data for it.
@@ -206,8 +207,8 @@ export function useReport({
       before.current = null;
       // A whole country or region where ICE doesn't work: say that, not
       // "search inside it".
-      const outside = await loadServiceArea()
-        .then((inArea) => !anySpotIn(place, inArea))
+      const outside = await Promise.all([loadServiceArea(), loadPinCheck()])
+        .then(([inArea, { anySpotIn }]) => !anySpotIn(place, inArea))
         .catch(() => false);
       return onNotice(msg(outside ? "error.outsideServiceArea" : "error.largeArea"));
     }

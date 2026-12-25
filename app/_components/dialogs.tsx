@@ -4,6 +4,7 @@
 // code is here (whenHere), so none ever shows empty.
 import type { ComponentProps } from "react";
 import { later } from "@/lib/later";
+import { loadPinCheck } from "@/lib/pin-check";
 import { clientCode } from "@/lib/supabase/client-code";
 
 // Settings and the setup share most of their code. Both work with the account,
@@ -12,7 +13,11 @@ export const settingsCode = later(async () => {
   const [code] = await Promise.all([import("./settings-and-setup"), clientCode.load()]);
   return code;
 });
-export const reportCode = later(() => import("./report-form"));
+// The form, and the check of the spot, which comes before it.
+export const reportCode = later(async () => {
+  const [code] = await Promise.all([import("./report-form"), loadPinCheck()]);
+  return code;
+});
 export const rightsCode = later(() => import("./rights-resources"));
 
 // The setup and Settings first: they are the likeliest to be opened early.
