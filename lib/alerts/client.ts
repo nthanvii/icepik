@@ -400,7 +400,9 @@ async function finishEnabling(
     await quietly(() => deleteCopy());
   };
   try {
-    const settings = readAlertSettings();
+    // The last-opened option has its own warning, which only shows while alerts
+    // are on: one left from the last time doesn't come back by itself.
+    const settings = { ...readAlertSettings(), lastLocation: false };
     await deleteCopy();
     await writeCopy({
       device,

@@ -1458,6 +1458,34 @@ if (wants("screen")) {
   seen = await footprint(page);
   check("Leaving with alerts off removes the worker and the database", !seen.workers && !seen.database && !seen.caches, JSON.stringify(seen));
 
+  // The last-opened option on, alerts off, and alerts on again.
+  const turnOn = async () => {
+    await page.click("#settings-tab-alerts");
+    await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+    await pressTurnOn(page);
+    await page.waitForSelector("#alerts-on-title", { timeout: 20000 });
+    await rememberDevice(page);
+  };
+  await turnOn();
+  await lastBox.click();
+  await page.getByRole("button", { name: either("Turn on", true) }).click();
+  await waitFor(async () => (await mockRows())[0]?.cells.length > (await expectedCells(page)).length, 10000, "the squares around the position");
+  await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await page.waitForSelector("#alerts-warning-title");
+  await page.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+  await turnOn();
+  await sleep(2500);
+  check(
+    "The last-opened option doesn't come back by itself: off after turning alerts off and on, and the server has only the places",
+    !(await lastBox.isChecked()) && (await settings(page)).lastLocation === false && JSON.stringify((await mockRows())[0]?.cells) === JSON.stringify(await expectedCells(page)),
+    `switch: ${await lastBox.isChecked()}, ${(await mockRows())[0]?.cells.length} squares on the server, ${(await expectedCells(page)).length} around the places`,
+  );
+  await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await page.waitForSelector("#alerts-warning-title");
+  await page.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+
   // Another section and back while alerts are being turned on, and then a
   // second press, before the server's answer is here.
   const subscribed = () => page.evaluate(() => sessionStorage.getItem("__pushStub") !== null);
