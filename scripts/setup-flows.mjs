@@ -21,6 +21,8 @@
 //     later while the pointer is on the banner), with focus where it was;
 //     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
 //     the demo away from its area, the setup stays and says why;
+//   - after "Allow", nothing asks for an answer any more while the position
+//     takes its time;
 //   - places chosen on the map from the setup are saved on this device only,
 //     and the setup comes back with focus on the button that chose them;
 //   - the Alerts step warns first, and once alerts are on its test alert is
@@ -134,8 +136,10 @@ const requestUrls = [];
 const consoleLines = [];
 
 // Runs before the app's own scripts. The browser's location permission
-// reads "prompt", as on a first visit, and every call that would make the
-// browser ask is counted. The push subscription is a stand-in (as in
+// reads "prompt", as on a first visit, until a check allows it
+// (allowLocation), every call that would make the browser ask is counted, and
+// a position can be held back (holdPosition), as it takes a while indoors.
+// The push subscription is a stand-in (as in
 // scripts/alerts-flows.mjs); nothing reaches a push service.
 function pageStubs() {
   window.__geoCalls = 0;
@@ -143,18 +147,20 @@ function pageStubs() {
   if (geo) {
     for (const name of ["watchPosition", "getCurrentPosition"]) {
       const real = geo[name].bind(geo);
-      geo[name] = (...args) => {
+      geo[name] = (found, ...rest) => {
         window.__geoCalls++;
-        return real(...args);
+        return real(async (fix) => {
+          await window.__positionHeld;
+          found(fix);
+        }, ...rest);
       };
     }
   }
   const query = navigator.permissions?.query?.bind(navigator.permissions);
   if (query) {
+    window.__geoPermission = { name: "geolocation", state: "prompt", onchange: null };
     navigator.permissions.query = (descriptor) =>
-      descriptor?.name === "geolocation"
-        ? Promise.resolve({ name: "geolocation", state: "prompt", onchange: null })
-        : query(descriptor);
+      descriptor?.name === "geolocation" ? Promise.resolve(window.__geoPermission) : query(descriptor);
   }
   if (typeof PushManager !== "undefined") {
     const KEY = "__pushStub";
@@ -272,6 +278,14 @@ const activeIs = (page, selector) =>
     .then(() => true, () => false);
 const stored = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
 const geoCalls = (page) => page.evaluate(() => window.__geoCalls);
+// From here on the device finds no position.
+const holdPosition = (page) => page.evaluate(() => void (window.__positionHeld = new Promise(() => {})));
+// "Allow" in the browser's question: the browser tells the page at once.
+const allowLocation = (page) =>
+  page.evaluate(() => {
+    window.__geoPermission.state = "granted";
+    window.__geoPermission.onchange?.(new Event("change"));
+  });
 // The app's notice, as screen readers hear it (the last status line on the page).
 const notice = (page) =>
   page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
@@ -830,6 +844,32 @@ if (wants("preview")) {
   await page.mouse.move(2, 2);
   await waitSetupShown(page);
   await page.context().close();
+}
+
+if (wants("position")) {
+  // Allowed, and the position takes a few seconds: nothing asks any more.
+  const page = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await holdPosition(page);
+  await page.click("[data-setup-location]");
+  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent);
+  const asking = await setupStatus(page);
+  await allowLocation(page);
+  await page.waitForTimeout(300);
+  check("After Allow, the step says it is finding the person, not that it waits for an answer", asking.startsWith("Waiting for your answer") && (await setupStatus(page)) === "Finding where you are…", `"${asking}", then "${await setupStatus(page)}"`);
+  await page.context().close();
+
+  const onMap = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(onMap);
+  await holdPosition(onMap);
+  await onMap.keyboard.press("Escape");
+  const asks = await until(async () => (await notice(onMap)).includes("asks for your location"));
+  await until(async () => (await geoCalls(onMap)) === 1);
+  await allowLocation(onMap);
+  await onMap.waitForTimeout(300);
+  check("On the map, the line about the browser's question goes with the answer", asks && !(await notice(onMap)), asks ? `still "${await notice(onMap)}"` : "it never came");
+  await onMap.context().close();
 }
 
 if (wants("motion")) {
@@ -1637,7 +1677,7 @@ async function holdReads(context, table) {
 }
 async function until(done, timeout = 8000) {
   for (const end = Date.now() + timeout; Date.now() < end; ) {
-    if (done()) return true;
+    if (await done()) return true;
     await new Promise((later) => setTimeout(later, 50));
   }
   return false;
