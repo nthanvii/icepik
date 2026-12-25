@@ -74,7 +74,14 @@ export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
     }
 
     // These sightings are gone from the map, or are in another group now.
-    for (const { marker } of before.values()) layer.removeLayer(marker);
+    for (const { marker, members } of before.values()) {
+      const focused = marker.getElement() === document.activeElement;
+      layer.removeLayer(marker);
+      if (!focused) continue;
+      // Focus goes along into a group that has them all, or else to the map.
+      const next = [...drawn.values()].find((other) => members.every(({ id }) => other.members.some((s) => s.id === id)));
+      (next?.marker.getElement() ?? map.getContainer()).focus({ preventScroll: true });
+    }
   }
 
   return { draw };
