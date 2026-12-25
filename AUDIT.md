@@ -558,7 +558,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes | after stage 2 |  |
 | 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes | after stage 2 |  |
 | 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved | done in stage 2 |
-| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
+| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved | done in stage 2 |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
 | 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved | done in stage 2 |
@@ -2955,6 +2955,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: on, one row on the server, no subscription; the next refresh answers "blocked".
 - Fix: at the start of `prepareAlerts`, wait for `enabling` as `releaseAlerts` does. The second tab is covered by the check in 7.27.
 - Checks: none. Add to `alerts-flows.mjs` part "screen": hold back the answer to `push_create`, change the section and come back, expect the subscription to exist while alerts are on.
+- Done in stage 2: the Alerts screen waits for a start that is under way before it tidies up. A second press on "Turn on alerts" in that time joins the first one: its own request would be refused and end the subscription. Checks: `alerts-flows.mjs` (`screen`), which failed on the code before.
 
 ### 7.29 Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended"
 - Group: B (one update and one delete less are sent). Stage: 3, with 7.10. Risk: low. Effort: small. Recommend: yes, low priority.

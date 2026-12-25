@@ -234,8 +234,10 @@ let enabling: Promise<AlertResult> | null = null;
 // When the Alerts screen opens (on /, after consent): the worker has to be
 // active before the tap, because the tap must subscribe at once. A
 // subscription the browser holds without a stored device (left by an earlier
-// attempt) is removed now, so the tap makes a fresh one. True when ready.
+// attempt) is removed now, so the tap makes a fresh one. While alerts are
+// being turned on it isn't left over, so this waits first. True when ready.
 export async function prepareAlerts(): Promise<boolean> {
+  if (enabling) await enabling.catch(() => undefined);
   if (alertSupport() !== "ok") return false;
   try {
     const reg = await registerWorker();
@@ -295,6 +297,10 @@ let lastRefreshAt = 0;
 // understood: the warning's box is ticked.
 export function enableAlerts(captchaToken: string | null, understood: boolean): Promise<AlertResult> {
   if (!understood) return refuse("needUnderstood");
+  // The screen was left and opened again meanwhile: the same answer counts for
+  // this tap. A second request would get "endpoint_taken" and end the
+  // subscription of the first.
+  if (enabling) return enabling;
   const settings = readAlertSettings();
   const places = watchedPlaces(settings);
   if (places.length === 0) return refuse("needPlace");
