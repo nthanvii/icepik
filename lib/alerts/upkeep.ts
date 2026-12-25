@@ -94,14 +94,15 @@ export function useAlertsUpkeep({
   }, [enabled, on, wording]);
 
   // Saved places changed (not on the first render: the refresh covers it).
-  const signature = JSON.stringify([places, customPlaces]);
-  const seen = useRef<string | null>(null);
+  // Both stay the same object until what is stored changes (device-storage.ts).
+  const seen = useRef<{ places: SavedPlaces; customPlaces: CustomPlace[] } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     const previous = seen.current;
-    seen.current = signature;
-    if (previous !== null && previous !== signature && on) void syncPlaces();
-  }, [enabled, on, signature]);
+    seen.current = { places, customPlaces };
+    if (!previous || (previous.places === places && previous.customPlaces === customPlaces)) return;
+    if (on) void syncPlaces();
+  }, [enabled, on, places, customPlaces]);
 
   // The last-opened spot: once per open (or per turning the option on).
   const fixDeadline = useRef(0);

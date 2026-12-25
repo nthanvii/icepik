@@ -559,7 +559,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
-| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved |  |
+| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved | done in stage 2 |
 | 7.22 | Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's | A | 3 | low | small | yes | approved |  |
 | 7.23 | Small things written twice | A | 3 | low | small | yes | approved |  |
 | 7.24 | Leftovers | A | 3 | low | small | yes | approved without the texts, those after stage 2 |  |
@@ -2952,6 +2952,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Fix: compare the two objects themselves (`[enabled, on, places, customPlaces]`), and keep the rule "not on the first render".
 - Gain: too small to measure with a few places.
 - Checks: `alerts-flows.mjs` part "sync" (moving and removing a place).
+- Done in stage 2: the two objects themselves are compared. `alerts-flows.mjs` (`sync`) covers it.
 
 ## Checks that are missing (area 7)
 
