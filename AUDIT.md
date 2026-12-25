@@ -215,7 +215,7 @@ Third round, on the fixes of the second:
 | Three checks could pass or fail by speed on a very busy machine | two now wait for code that is held back; the third (a report within a second) has room to spare |
 | Back while a dialog is on its way leaves ICEPik | left, see 2.50 |
 
-Fourth round, on the fixes of the third and once more on the whole stage. The reviewer also broke a copy on purpose in eleven ways, and each time the check meant for it failed:
+Fourth round, on the fixes of the third and once more on the whole stage. The reviewer also broke a copy on purpose in a dozen ways, and each time the check meant for it failed:
 
 | Found | What was done |
 |---|---|
