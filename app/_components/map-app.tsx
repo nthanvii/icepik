@@ -1274,10 +1274,15 @@ export function MapApp() {
   // in it, take it back to the pin or row that opened it.
   const saidGone = useRef<string | null>(null);
   const [goneCard, setGoneCard] = useState<{ id: string } | null>(null);
+  // A group's card stays while one of its sightings is left.
+  const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
   // In the same render, so on tablets the list comes back where it was.
   if (selectedId && !selected) {
     setSelectedId(null);
     setGoneCard({ id: selectedId });
+  } else if (groupIds && !group.length) {
+    setGroupIds(null);
+    setGoneCard({ id: groupIds[0] });
   }
   useEffect(() => {
     if (!goneCard) return;
@@ -1289,13 +1294,12 @@ export function MapApp() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [goneCard, showNotice]);
-  const group = groupIds ? sightings.filter((s) => groupIds.includes(s.id)) : [];
 
   // The alert card grows out of its pin, or out of the first of a group's, and
   // goes back into it (lib/card-motion.ts, closeCard). Not when a report is
   // picked from a group's card: that one just gives way.
-  const cardPoint: Point | null = selected ?? (group.length > 1 ? group[0] : null);
-  const cardKey = selected ? selected.id : group.length > 1 ? "group" : null;
+  const cardPoint: Point | null = selected ?? group[0] ?? null;
+  const cardKey = selected ? selected.id : group.length ? "group" : null;
   const lastCard = useRef<string | null>(null);
   const onCardShown = useEffectEvent(() => {
     const before = lastCard.current;
@@ -2568,7 +2572,7 @@ export function MapApp() {
             onGone={gone}
             onDeleted={deleted}
           />
-        ) : group.length > 1 ? (
+        ) : group.length ? (
           <section className="detail-card" aria-labelledby="group-title">
             <header className="detail-head">
               <h2 id="group-title">{tp("map.group.title", group.length)}</h2>
