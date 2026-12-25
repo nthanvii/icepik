@@ -138,6 +138,8 @@ So, for every problem, in every stage:
 | 2.55 | A press on the profile button in the first second or two, on a slow connection after a new version or with an empty cache | A saved account is called "Anonymous account" until it has been read | fix in stage 3, with the texts | yes, in stage 3: first without new words, by showing nothing until the account is known |
 | 2.56 | The first request for the sightings fails, and the Supabase client's code stalls at the same time | The list goes on saying "Loading sightings…", without "Try again" | leave | leave |
 | 2.58 | In the first second or two on a slow connection, while a dialog is on its way: a double tap in the profile menu, a finger that moves the map, or a very busy phone | The map zooms in one level and doesn't fly to the person's city, the dialog opens while the finger is still moving, or a press on something else is lost | fix in stage 2, with 2.57: the same lines | my own advice, as the owner asked |
+| 1.34, 1.35, 1.36 | The map's code couldn't be downloaded, and the person presses "Try again" | If the connection stalls just then, the button stays on "Trying again…" until the page is loaded again. If it works only much later, the list first shows the sightings from when the app was opened. With a keyboard, the focus is on nothing afterwards | fix in stage 2: small, and the same few lines | my own advice, as the owner asked |
+| 5.30 | "Clear this device", pressed in the first 25 seconds while the sign-in service fails and the session has to be renewed | The first screen comes at once, but the session is forgotten only after up to 25 seconds. The details are with the owner | fix in stage 3 | asked at the end of stage 1 |
 
 Fixed before the owner gave this rule, on `refactor/0-photo-covers`, and really rare too: 4.2 (approved; never seen without forcing it), 4.34 (never seen without forcing it) and 4.35 (needs a second tab that logs in to another account while a photo is open). Each is a commit of its own, so it can be taken out again. Advice: keep them, because they protect faces and are done and checked.
 
@@ -223,6 +225,17 @@ Fourth round, on the fixes of the third and once more on the whole stage. The re
 | Enter pressed twice loses the press | left, added to 2.53 |
 | One sentence in 2.54 wasn't quite true | corrected |
 
+Fifth round: two new agents on the three fixes that the owner had approved (1.29, 1.32 and 1.33). They found no real problem in 1.29 and 1.33:
+
+| Found | What was done |
+|---|---|
+| "Try again": a stalled connection, old sightings, and the keyboard's focus | really rare: for stage 2, see 1.34, 1.35 and 1.36 |
+| "Clear this device" while the sign-in service fails | really rare, but about privacy: the owner is asked, see 5.30 |
+| Two more really rare things about sessions, both older than this work | left. The details are with the owner and follow here once 1.29 is live |
+| The stand-in refused sessions only in Supabase's older format, so a mistake in reading the current one would have passed every check | fixed: with such a mistake put in on purpose, 10 of 41 checks fail |
+| No check covered a server action that has to renew the session itself | fixed, one new check: with that protection taken out on purpose, it fails |
+| A theme check could fail on a busy machine | fixed: it waits for the frames it looks at |
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -289,6 +302,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave |  |
 | 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | approved: only the colour | done in stage 1 |
+| 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
+| 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
+| 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -438,6 +454,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
 | 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
+| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, in stage 3 | really rare, but about privacy: the owner is asked |  |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -845,6 +862,27 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Problem: the server's page now has the terms in it. If their text isn't what React expects, React builds the whole page again. In light mode one dark frame shows, and the tag with the toolbar's colour is gone for that visit.
 - Fix, if wanted: add the tag again when it is missing.
 - Done in stage 1: the tag is added again when it is missing. The dark frame stays, as the owner decided. New check in `setup-flows.mjs` (`theme`), which fails on the code before it.
+
+### 1.34 "Try again" waits too long when the connection stalls
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the review of 1.32, 25 December 2026. Side effect of 1.32. Tried by me too.
+- How often: really rare. It starts where 1.32 starts (the map's code couldn't be downloaded), and the next try must stall instead of failing.
+- Where: `app/_components/icepik-app.tsx` (`MapFailed`).
+- Problem: the button stays on "Trying again…" and ignores every press until the browser gives up the stalled download, also when the connection is good again. Before 1.32 a second press loaded the page again. Loading the page again still helps.
+- Fix: a time limit for the new try, for example 15 seconds. After it, go on as if the download had failed.
+
+### 1.35 "Try again" first shows the sightings from when the app was opened
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32 and 3.4. Tried by me too.
+- How often: really rare. As 1.34, and the new try must come long after the first.
+- Where: `lib/first-sightings.ts`, `app/_components/icepik-app.tsx` (`MapFailed`).
+- Problem: the sightings that were asked for at the start are kept until the map is there. With live updates the list is right again about a second later. Without them, sightings that came since are missing, and ones that were taken down still show, until the person comes back to the app. Expired ones are left out.
+- Fix: ask for the sightings again when "Try again" is pressed.
+
+### 1.36 After "Try again" the keyboard's focus is on nothing
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32. Tried by me too.
+- How often: really rare, as 1.34.
+- Where: `app/_components/icepik-app.tsx` (`MapFailed`).
+- Problem: the button goes away when the map comes. The next Tab goes to "Skip to main content", so nobody is stuck, but a screen reader isn't told that the map is there. After "I agree" to changed terms it is the same, and always was.
+- Fix: as the list's own "Try again" does: move the focus to the heading "Nearby reports".
 
 ## Looked at and left alone (area 1)
 
@@ -2285,6 +2323,13 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Done in stage 1: as described. The part that failed by chance then passed 18 times out of 18, and the checks of 1.27 still fail on the code before it.
   The next review found the new rule too kind in two cases, now fixed too: logging out ends every token of that login, not only the last one, and a token that is two or more renewals old ends the login after 10 seconds, as Supabase does.
 - Still different from Supabase, and no check depends on it: deleting an account leaves its session, and a new password leaves the account's other sessions.
+
+### 5.30 "Clear this device" while the sign-in service fails
+- Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes, in stage 3. Found by the review of 1.29, 25 December 2026. Older than this work, but it can happen in more cases since 1.29. Tried by me too.
+- How often: really rare. The session has to be renewed, the sign-in service has to fail, and the person has to clear the device in the first 25 seconds after opening ICEPik.
+- Where: `app/_components/settings-dialog.tsx` (`clearDevice`).
+- Problem: the first screen comes at once, but the session is forgotten only when the renewal gives up. What that can mean is with the owner.
+- Fix: wait a few seconds at most, then forget the session anyway.
 
 ## Speed and refactoring (area 5)
 
