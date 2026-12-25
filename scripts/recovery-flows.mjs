@@ -18,8 +18,9 @@
 //   - the demo's reset reaches only the demo project (stand-in only);
 //   - while Supabase's sign-in service is down or silent, the page still comes
 //     within seconds, and the account is there afterwards (stand-in only);
-//   - Clear this device leaves no cookie of an account, also after an account
-//     was saved and with a session that has run out (stand-in only);
+//   - Clear this device: no cookie of an account, the map's or the demo's, is
+//     left at the moment the terms show, whatever the sign-in service does,
+//     and none comes back (stand-in only);
 //   - no key is ever in localStorage, sessionStorage, IndexedDB, cookies, a
 //     request URL or the server's output.
 //
@@ -802,13 +803,34 @@ if (wants("clear") && !liveRun) {
     const session = { ...(await sessionOf(page, which)), expires_at: Math.floor(Date.now() / 1000) - 60 };
     await page.context().addCookies([{ name: SESSION[which], value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url }]);
   };
+  // Clears the device. left: the accounts' cookies at the moment the terms
+  // show; seconds: how long after the last press that was.
   async function clear(page) {
     await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
     await page.click('#profile-menu [data-tab="privacy"]');
     await page.click('[data-opens="clear"]');
     await holdToTheEnd(page);
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector(".consent-text")) return;
+        observer.disconnect();
+        window.__left = document.cookie.split("; ").map((c) => c.split("=")[0]).filter((name) => name.startsWith("sb-"));
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const start = performance.now();
     await page.click(".modal .form .danger-button");
     await page.waitForSelector(".consent-text", { timeout: 60000 });
+    return { left: await page.evaluate(() => window.__left), seconds: (performance.now() - start) / 1000 };
+  }
+  const told = ({ left, seconds }) => `${left.join(", ") || "nothing"} left after ${seconds.toFixed(1)} s`;
+  // Both accounts in one browser: the map's first, then the demo's, or the reverse.
+  async function both(first, size) {
+    const page = await newPage(first === "real" ? "/demo" : "/", size);
+    for (let i = 0; i < 50 && !(await cookies(page)).length; i++) await page.waitForTimeout(100);
+    await page.goto(first === "real" ? url : `${url}/demo`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+    for (let i = 0; i < 50 && (await cookies(page)).length < 2; i++) await page.waitForTimeout(100);
+    return page;
   }
 
   // Saving an account leaves cookies beside the session's own (auth-js, for a
@@ -822,13 +844,89 @@ if (wants("clear") && !liveRun) {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".modal", { state: "detached" });
     const before = (await cookies(page)).length;
-    await runOut(page, "real");
     await renewals("real", { answer: "403" });
+    await runOut(page, "real");
     await clear(page);
     for (let i = 0; i < 40 && (await sessionOf(page, "real")); i++) await page.waitForTimeout(1000);
     const left = (await cookies(page)).map((c) => c.name.replace(/-flow-.*-code/, "-flow-…-code"));
     check("A saved account's cookies all go with Clear this device, also when it can't be signed out", before > 1 && left.length === 0, `${before} before, left: ${left.join(", ")}`);
     await renewals("real", {});
+    await page.context().close();
+  }
+
+  // Signing out is only asked for: the terms don't wait for the answer.
+  {
+    const page = await both("real");
+    const had = (await cookies(page)).length;
+    const { access_token: token } = await sessionOf(page, "real");
+    const { asked, letGo } = await holdAnswer(page, "**/auth/v1/logout**");
+    const cleared = await clear(page);
+    check("Clear this device: both accounts are gone from the browser when the terms show", had === 2 && cleared.left.length === 0, `${had} before, ${told(cleared)}`);
+    const signedOut = await Promise.race([asked.then(() => true), page.waitForTimeout(5000).then(() => false)]);
+    letGo();
+    const over = await fetch(`${MOCKS.real}/auth/v1/user`, { headers: { authorization: `Bearer ${token}` } });
+    check("...and the server has ended the session", signedOut && !over.ok, `asked: ${signedOut}, then ${over.status}`);
+    await page.context().close();
+  }
+
+  // Each page can reach its own project only. The other one's account, not
+  // used for an hour, can't be renewed there.
+  for (const [here, other, size] of [["demo", "real", "390x844"], ["real", "demo", "1280x800"]]) {
+    const page = await both(here, size);
+    const had = (await cookies(page)).length;
+    await runOut(page, other);
+    const cleared = await clear(page);
+    check(`${size}, ${here === "demo" ? "on /demo, also the map's account" : "on the map, also the demo's account"}, last used an hour ago`, had === 2 && cleared.left.length === 0, `${had} before, ${told(cleared)}`);
+    await page.context().close();
+  }
+
+  // The page's own account has to be renewed first, and the sign-in service
+  // doesn't answer, or when the terms are already there.
+  async function runOutPage(how) {
+    const page = await newPage("/");
+    for (let i = 0; i < 50 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
+    const before = await sessionOf(page, "real");
+    await renewals("real", how);
+    await runOut(page, "real");
+    return { page, before };
+  }
+  const inTime = ({ left, seconds }) => left.length === 0 && seconds < 5;
+  for (const [how, name] of [[{ answer: "none" }, "doesn't answer"], [{ wait: 6000 }, "is slow"]]) {
+    const { page, before } = await runOutPage(how);
+    const cleared = await clear(page);
+    check(`While the sign-in service ${name}, the terms come within 5 seconds, with no account left`, inTime(cleared), told(cleared));
+    if (how.wait) {
+      await page.waitForTimeout(6000);
+      check("...and a late answer doesn't bring it back", (await cookies(page)).length === 0);
+      await renewals("real", {});
+      await page.evaluate(() => (document.querySelector(".consent-text").scrollTop = 1e6));
+      await page.click('.consent-agree[aria-disabled="false"]');
+      for (let i = 0; i < 100 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
+      const next = await sessionOf(page, "real");
+      check("...and whoever agrees next gets an account of their own", Boolean(next) && next.user.id !== before.user.id);
+    }
+    await renewals("real", {});
+    await page.context().close();
+  }
+
+  // ICEPik was opened while the service is down, and is cleared before it
+  // recovers. A request to ICEPik's own server waits for the renewal too, and
+  // its answer would hold the renewed session.
+  {
+    const { page } = await runOutPage({ answer: "503" });
+    const waiting = new Set();
+    page.on("request", (request) => request.method() === "POST" && request.url() === `${url}/` && waiting.add(request));
+    for (const event of ["requestfinished", "requestfailed"]) page.on(event, (request) => waiting.delete(request));
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".pin-icon", { state: "attached" });
+    const cleared = await clear(page);
+    const had = waiting.size;
+    check("While the sign-in service is down, the terms come within 5 seconds, with no account left", inTime(cleared), told(cleared));
+    await renewals("real", {});
+    for (let i = 0; i < 30 && waiting.size; i++) await page.waitForTimeout(1000);
+    await page.waitForTimeout(1000);
+    const left = (await cookies(page)).length;
+    check("...and none comes back once it has recovered", left === 0, `${left} cookies, ${had} requests were waiting`);
     await page.context().close();
   }
 }
