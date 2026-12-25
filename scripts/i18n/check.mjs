@@ -98,8 +98,10 @@ const notes = JSON.parse(read(path.join(dir, "en.notes.json")));
 // glossary gives the English word itself as the form for that language.
 const glossaryFile = path.join(dir, "glossary.json");
 const glossary = fs.existsSync(glossaryFile) ? JSON.parse(read(glossaryFile)) : null;
+// Placeholders don't count, on either side: “{count} no” is the glossary's “no”.
+const words = (text) => text.replace(/\{\w+\}/g, "").trim().toLowerCase();
 const chosenEnglish = (code, text) =>
-  Object.values(glossary ?? {}).some((entry) => typeof entry?.[code] === "string" && entry[code].toLowerCase() === text.toLowerCase());
+  Object.values(glossary ?? {}).some((entry) => typeof entry?.[code] === "string" && words(entry[code]) === words(text));
 
 // --- English and its notes -------------------------------------------------------
 

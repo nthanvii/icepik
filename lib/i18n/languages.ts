@@ -24,8 +24,8 @@ export type LanguageInfo = {
 
 const BASE = {
   en: { name: "English", formatLocale: "en-US", units: "mi", enabled: true },
-  es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false },
-  id: { name: "Bahasa Indonesia", formatLocale: "id", units: "km", enabled: false },
+  es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
+  id: { name: "Bahasa Indonesia", formatLocale: "id", units: "km", enabled: false, load: () => import("@/messages/id.json").then((m) => m.default) },
 } satisfies Record<string, LanguageInfo>;
 
 export type LangCode = keyof typeof BASE;
