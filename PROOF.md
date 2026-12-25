@@ -139,11 +139,11 @@ Run on 25 December 2026 with these commands. The numbers are checks, passed, fai
 | Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | `alone fd76638 fd76638 "node scripts/glass-contrast.mjs"` |
 | Change of language, build with `en-XA` | new | 5, 5, 0 | `try fd76638dev fd76638 "node scripts/setup-flows.mjs --only language"` |
 | Layout, 7 sizes, light and dark | 0 differences in 286 screens | 0 differences in 286 screens | `try fd76638 fd76638 "node scripts/capture-layout.mjs --compare"` |
-| Accessibility, 9 sizes, light and dark | failures from the same two causes, see `AUDIT.md` | 5 failures: 3 are item 10.2 (360x667, light), 2 are item 10.3 (320x200) | `try fd76638 fd76638 "node scripts/a11y-audit.mjs"` |
+| Accessibility, 9 sizes, light and dark | 4 failures: 3 are item 10.2 (360x667, light), 1 is item 10.3 (320x200) | the same 4 failures in 1,162 screens | `try fd76638 fd76638 "node scripts/a11y-audit.mjs"` |
 | The build | passes | passes | `build fd76638` |
-| Linter, types and texts | pass | pass | `alone fd76638 fd76638 "npm run -s lint && npx tsc --noEmit && npm run -s i18n:check"; tail -4 "$P/check.log"` |
+| Linter, types and texts | pass | pass | `(cd "$P/fd76638" && npm run -s lint && npx tsc --noEmit && npm run -s i18n:check; echo "exit $?")`, after the build |
 
-In the made-up long language `en-XA` the layout has 36 differences to the starting version, all in the card of a sighting on a computer or tablet. They come from pull request 33, which shortened "2 confirmations" to "2 yes", so the card needs fewer lines. With those four texts put back in a scratch copy, all 286 screens show 0 differences. No command here shows it, because it needs a baseline that is only in the scratch folder.
+In the made-up long language `en-XA` the layout has 36 differences to the starting version, all in the card of a sighting on a computer or tablet. They come from pull request 33, which shortened "2 confirmations" to "2 yes", so the card needs fewer lines. With those four texts put back in a scratch copy, all 286 screens show 0 differences. The accessibility check gives 76 failures in `en-XA`, as many as at the start, with the causes in items 10.2 to 10.4. No command here shows these two, because they need files that are only in the scratch folder.
 
 ## Bugs fixed
 
@@ -182,7 +182,7 @@ try 175ab58 5681421 "node scripts/recovery-flows.mjs --only outage"
 
 ```bash
 install 08d4609; install f217439
-for c in 08d4609 f217439; do (cd "$P/$c" && npm audit --omit=dev | tail -4); done
+for c in 08d4609 f217439; do (cd "$P/$c" && npm audit --omit=dev | grep -E "^next |vulnerabilities [(]"); done
 ```
 
 ## The largest files

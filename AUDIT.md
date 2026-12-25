@@ -238,6 +238,48 @@ Fifth round: two new agents on the three fixes that the owner had approved (1.29
 | No check covered a server action that has to renew the session itself | fixed, one new check: with that protection taken out on purpose, it fails |
 | A theme check could fail on a busy machine | fixed: it waits for the frames it looks at |
 
+### The end of stage 1
+
+Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/stage-1.json`. `main` (`7507d8f`) is merged in at `86b6685`, and there is nothing newer on it.
+
+Speed, both builds measured in the same sitting on 25 December 2026, 7 runs each, slowdown 3.65:
+
+| What | `0b2af95` | `fd76638` | Target |
+|---|---|---|---|
+| Terms screen visible, first visit | 2.78 s | 0.64 s | 1.5 s: met |
+| Downloaded to show it | 576 KB | 239 KB | 275 KB: met |
+| First pin, returning person, empty cache | 3.72 s | 3.09 s | 2.5 s: missed, due at the end of stage 2 |
+| "I agree" reacts to a tap | 2.83 s | 2.11 s | not slower: met |
+| From "I agree" to the first pin, tapped at once | 1.29 s | 1.15 s | not slower: met |
+| The same, tapped after 5 seconds | 1.04 s | 1.08 s, no proven difference | not slower: met |
+| JavaScript to show the terms | 316 KB | 151 KB | 185 KB: met |
+| Main thread blocked while the map loads | 1.14 s | 1.09 s, no proven difference | 0.3 s: missed |
+
+Opening the report form and the profile menu stays under the goal of 200 ms. A key in the search, moving the map, opening a pin and opening Settings miss it, as before. Not measured: Spanish and Indonesian. On 25 December 2026 the owner asked to leave the translation alone until it is checked.
+
+Checks on the final build: see "Every check" in `PROOF.md`. In the made-up language `en-XA` the layout differs from the baseline at 36 places, all in the card of a sighting on computers and tablets. Pull request 33 caused that: it shortened "2 confirmations" to "2 yes". With those four texts put back in a scratch copy, all 286 screens show 0 differences. The accessibility check fails as often as at the baseline: 4 times in English and 76 times in `en-XA`, all for the reasons in items 10.2 to 10.4.
+
+### Where the code is now
+
+For whoever works on the app at the same time, the translators above all:
+
+| Was | Is now |
+|---|---|
+| `app/globals.css` | The colours, page basics, buttons, terms, lava lamp and safe areas are in `app/base.css`. The rest stays in `globals.css`, which `map-app.tsx` imports instead of `layout.tsx` |
+| `app/_components/leaflet.ts` | Gone. MapLibre and `readableLabels`: `app/_components/vector-map.ts`. `hasWebGL2`: `lib/webgl.ts`. Loading it: `app/_components/map-files.ts` |
+| `POLICY_VERSION` in `policy.tsx` | `app/_components/policy-version.ts` |
+| `photoAccessFor` in `photo-picker.tsx` | `lib/photo-access.ts` |
+| The storage keys for the terms, the language and the moving background in `lib/device-storage.ts` | `lib/start-script.ts` |
+| `EN` in `lib/i18n/core.ts` | `lib/i18n/english.ts` |
+| The first read of the sightings in `lib/use-live-sightings.ts` | `lib/first-sightings.ts` |
+| Making the browser's Supabase client in `map-app.tsx` | `useClient` in `lib/supabase/client-code.ts` |
+| Loading the outline in `map-app.tsx` and `sightings-map.tsx` | `loadOutline` in `app/_components/map-files.ts` |
+| The dialogs' imports in `map-app.tsx` | `app/_components/dialogs.tsx`; Settings and the setup share `settings-and-setup.ts` |
+| `app/icon.svg` | `app/icon.png` |
+| The package `leaflet-providers` | Gone. The map's address and credit are in `sightings-map.tsx` |
+
+New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `lib/idle.ts` (code that loads later), `lib/supabase/renewals.ts`, `scripts/measure-speed.mjs` and `scripts/demo-sql-check.mjs`.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
