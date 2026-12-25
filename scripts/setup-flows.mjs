@@ -63,7 +63,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            pins,moves,drawing,search,spot,language
+//            pins,moves,drawing,search,spot,sea,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -2761,6 +2761,40 @@ if (wants("moves")) {
 }
 
 // What the map draws, and when.
+// The map stays on the places ICEPik covers: out at sea it glides back.
+if (wants("sea")) {
+  for (const [size, step] of [["1280x800", 220], ["390x844", 130]]) {
+    const context = await returning({ size });
+    const page = await openPage(context);
+    await waitForMap(page);
+    // The outline of those places has come.
+    await page.waitForTimeout(2500);
+    const at = () => page.evaluate(() => Math.round(document.querySelector(".leaflet-marker-icon .cluster").getBoundingClientRect().left));
+    // How far the map went with the mouse, and how far it came back by itself.
+    const pull = async (dx) => {
+      const { x, y } = await mapPoint(page);
+      const from = await at();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx / 2, y, { steps: 5 });
+      await page.mouse.move(x + dx, y, { steps: 5 });
+      await page.waitForTimeout(150);
+      const there = await at();
+      await page.mouse.up();
+      await page.waitForTimeout(1300);
+      return { went: from - there, back: (await at()) - there };
+    };
+    const land = await pull(-40);
+    check(`${size}: over land the map stays where it was dragged`, Math.abs(land.went - 40) < 4 && Math.abs(land.back) < 3, JSON.stringify(land));
+    const sea = [];
+    while (sea.length < 6 && !(sea.at(-1)?.back > 20)) sea.push(await pull(-step));
+    check("...and out at sea it glides back", sea.at(-1).back > 20 && sea.at(-1).back <= step + 3, JSON.stringify(sea));
+    const again = await pull(-step);
+    check("...each time", again.back > 20 && Math.abs(again.went - again.back) < 60, JSON.stringify(again));
+    await context.close();
+  }
+}
+
 if (wants("drawing")) {
   {
     // Opened in a background tab: a page nobody looks at draws nothing, so
