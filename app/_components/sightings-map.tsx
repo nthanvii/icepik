@@ -135,6 +135,10 @@ type Props = {
   // Where the map opens, as [[south, west], [north, east]]. The lower 48
   // states when not given.
   openOn?: [[number, number], [number, number]];
+  // Nobody can see the map now: it leaves the Tab order.
+  covered?: boolean;
+  // The id of the words that describe the map to screen readers.
+  describedBy?: string;
 };
 
 export function SightingsMap({
@@ -157,6 +161,8 @@ export function SightingsMap({
   onVectorTiles,
   visibleArea,
   openOn,
+  covered,
+  describedBy,
 }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -916,5 +922,5 @@ export function SightingsMap({
     }
   }, [searchResult, language]);
 
-  return <div ref={node} className="map" />;
+  return <div ref={node} className="map" inert={covered} aria-describedby={describedBy} />;
 }

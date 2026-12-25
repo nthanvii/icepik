@@ -57,7 +57,7 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,late,position,language
+//            waiting,late,position,map,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1986,6 +1986,38 @@ if (wants("position")) {
     check(`...focus goes to the map, and the list is where it was (${size})`, (await activeIs(page, ".leaflet-container")) && before > 100 && Math.abs(after - before) < 5, `${before}, then ${after}`);
     await context.close();
   }
+}
+
+// What the map's own element tells the keyboard and screen readers.
+if (wants("map")) {
+  const context = await returning({ size: "390x844" });
+  const page = await openPage(context);
+  await waitForMap(page);
+  const says = () =>
+    page.evaluate(() => {
+      const map = document.querySelector(".map-shell > .map");
+      const help = map.getAttribute("aria-describedby");
+      return { same: map.matches(".leaflet-container"), inert: map.inert, help: help && (document.getElementById(help)?.textContent.trim() || "nothing") };
+    });
+  const first = await says();
+  check("The map can be reached, and has no description of its own", first.same && !first.inert && !first.help, JSON.stringify(first));
+  await page.click(".rail-reports");
+  await page.waitForTimeout(700);
+  const under = await says();
+  check("Under the phone's Reports sheet the map is out of reach", under.inert, JSON.stringify(under));
+  await page.click(".rail-home");
+  await page.waitForTimeout(700);
+  const back = await says();
+  check("...and back once the sheet has closed", !back.inert, JSON.stringify(back));
+  await page.click(".report-button");
+  await page.waitForSelector(".pick-banner");
+  const picking = await says();
+  check("While it waits for a spot, the map is described by the banner's words", Boolean(picking.help) && picking.help !== "nothing", JSON.stringify(picking));
+  await page.click(".pick-banner .secondary-button");
+  await page.waitForSelector(".pick-banner", { state: "detached" });
+  const after = await says();
+  check("...and no longer after Cancel", !after.help && !after.inert, JSON.stringify(after));
+  await context.close();
 }
 
 if (wants("language")) {

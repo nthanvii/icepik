@@ -397,7 +397,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
 | 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
 | 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
-| 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved |  |
+| 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved |  |
 | 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low | after stage 2 |  |
 | 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved |  |
@@ -1391,6 +1391,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - map:1121-1123 (`inert`) and 1127-1132 (`aria-describedby`): both change attributes on the map's own element from outside. `.map` and `.leaflet-container` are the same `<div>` (`sightings-map.tsx:880`), so as props of `SightingsMap` React writes them. This also removes the gap in 2.4 for the second one.
   - map:293, 540-574: a new pin travels through `newSightingRef`, `alertsLatest` and two effects. `useLiveSightings` already keeps the latest callback itself, so a plain function passed to it is enough. A ref is still needed for the position, the settings and the person's own posts, because they are read 1.5 seconds later, and because they come from hooks that stand further down in the component.
 - Checks: `alerts-flows.mjs`, part "realtime", for the second.
+- Done in stage 2: the map gets both attributes as props, and a new pin goes to a plain function. New checks, which pass on the code before too: `setup-flows.mjs` (`map`), for the attributes; `alerts-flows.mjs` (`realtime`) covers the new pin.
 
 ### 2.32 Small leftovers and repeated lines
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.

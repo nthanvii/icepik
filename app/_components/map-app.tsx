@@ -325,12 +325,10 @@ export function MapApp() {
   const supabase = useClient(demo);
   // undefined until the saved session (if any) has been read.
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  // New pins from Realtime, for the in-app notice (set further down).
-  const newSightingRef = useRef<((sighting: Sighting) => void) | null>(null);
   const { sightings, loadState, now, upsert, remove, reload, live, lastSync } = useLiveSightings(
     demo,
     supabase,
-    (sighting) => newSightingRef.current?.(sighting),
+    onNewSighting,
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
   // Whether this server can store and show photos (not on Vercel's preview
@@ -589,8 +587,7 @@ export function MapApp() {
     onNotice: showNotice,
     onOpen: setOpenRequest,
   });
-  // A new sighting within the alert distance of the live position shows a
-  // notice once, while ICEPik is open. Nothing is sent anywhere.
+  // What onNewSighting needs, a moment after the pin has come.
   const alertsLatest = useRef({
     position: me.position,
     nearMeInApp: alertSettings.nearMeInApp,
@@ -606,27 +603,24 @@ export function MapApp() {
     };
   });
   const notifiedIds = useRef(new Set<string>());
-  useEffect(() => {
-    if (demo) return;
-    newSightingRef.current = (sighting) => {
-      if (notifiedIds.current.has(sighting.id)) return;
-      notifiedIds.current.add(sighting.id);
-      // A moment later, so a pin this person just posted counts as theirs
-      // (the form's onSent).
-      window.setTimeout(() => {
-        const { position, nearMeInApp, distanceMiles, posts } = alertsLatest.current;
-        if (!nearMeInApp || !position || posts.has(sighting.id)) return;
-        const meters = distanceMeters(position.lat, position.lng, sighting.lat, sighting.lng);
-        if (meters > distanceMiles * METERS_PER_MILE) return;
-        showNotice(
-          msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatAlertDistance(meters, currentUnits()) }),
-        );
-      }, 1500);
-    };
-    return () => {
-      newSightingRef.current = null;
-    };
-  }, [demo, showNotice]);
+  // A new pin from Realtime: within the alert distance of the live position it
+  // shows a notice once, while ICEPik is open. Nothing is sent anywhere. Not on
+  // /demo.
+  function onNewSighting(sighting: Sighting) {
+    if (demo || notifiedIds.current.has(sighting.id)) return;
+    notifiedIds.current.add(sighting.id);
+    // A moment later, so a pin this person just posted counts as theirs (the
+    // form's onSent).
+    window.setTimeout(() => {
+      const { position, nearMeInApp, distanceMiles, posts } = alertsLatest.current;
+      if (!nearMeInApp || !position || posts.has(sighting.id)) return;
+      const meters = distanceMeters(position.lat, position.lng, sighting.lat, sighting.lng);
+      if (meters > distanceMiles * METERS_PER_MILE) return;
+      showNotice(
+        msg("alerts.inAppNotice", { category: alertCategory(sighting.category), distance: formatAlertDistance(meters, currentUnits()) }),
+      );
+    }, 1500);
+  }
   const holdNotice = () => window.clearTimeout(noticeTimer.current);
   const releaseNotice = () => startNoticeTimer();
   const noticeBox = useRef<HTMLDivElement>(null);
@@ -1237,20 +1231,6 @@ export function MapApp() {
       window.removeEventListener("resize", measure);
     };
   }, [starterShown, layout, picking, selectedId, groupIds]);
-
-  // The map element belongs to the map component: mark it here.
-  useEffect(() => {
-    document.querySelector(".map-shell > .map")?.toggleAttribute("inert", sheetCovers);
-  }, [sheetCovers]);
-
-  // While the map waits for a spot, focusing it reads the banner's words.
-  const waitingForSpot = picking !== null && naming === null;
-  useEffect(() => {
-    const container = document.querySelector(".map-shell .leaflet-container");
-    if (!container) return;
-    if (waitingForSpot) container.setAttribute("aria-describedby", "pick-help");
-    else container.removeAttribute("aria-describedby");
-  }, [waitingForSpot]);
 
   // A click or tap anywhere outside the search box closes its results. Listen
   // in the capture phase so the map can't swallow the event first.
@@ -2279,6 +2259,9 @@ export function MapApp() {
           // The map keeps part of the U.S. in the part people can see.
           visibleArea={mapPadding}
           openOn={demo ? DEMO_AREA : undefined}
+          covered={sheetCovers}
+          // While the map waits for a spot, focusing it reads the banner's words.
+          describedBy={picking && !naming ? "pick-help" : undefined}
         />
 
         <div className="panel">
