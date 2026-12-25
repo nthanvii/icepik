@@ -8,7 +8,8 @@ import { POLICY_VERSION } from "@/app/_components/policy-version";
 import { onDemoPage, readAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 
-const mapPage = window.location.pathname === "/" || onDemoPage();
+// As in lib/start-script.ts: not on an address that doesn't exist.
+const mapPage = /^\/(demo)?$/.test(window.location.pathname);
 
 if (mapPage && readAcceptedPolicyVersion() === POLICY_VERSION) {
   // icepik-app.tsx shows a failure.

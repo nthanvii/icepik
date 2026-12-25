@@ -184,6 +184,8 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     // Sightings that came reached the server, whatever onLine says.
     health.current.online = navigator.onLine || arrived !== null;
     const start = async () => {
+      // The screen may have waited out of sight for the map's own code.
+      setById((pins) => withoutExpired(pins, Date.now()));
       const answer = first(demo);
       if (!arrived) await load(answer);
     };

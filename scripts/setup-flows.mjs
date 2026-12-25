@@ -63,7 +63,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,cards,twice,
-//            pins,moves,language
+//            pins,moves,drawing,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1231,6 +1231,17 @@ if (wants("demo")) {
   check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
   await toStep(page, "Places");
   await toSummary(page);
+  // An address that doesn't exist isn't the map.
+  {
+    const lost = await context.newPage();
+    const asked = [];
+    lost.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    const answer = await lost.goto(`${url}/demo/nothing`);
+    await lost.waitForTimeout(1500);
+    const wrong = asked.filter((path) => /\/rest\/|map-files/.test(path));
+    check("A page under /demo that doesn't exist asks for no sightings", answer.status() === 404 && !wrong.length, wrong.join(" "));
+    await lost.close();
+  }
   check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).count()));
   await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
@@ -1491,7 +1502,18 @@ if (wants("loading")) {
   {
     // The map's own file takes two seconds longer than the screen's code.
     const context = await returning();
-    await holdFile(context, LEAFLET, () => new Promise((done) => setTimeout(done, 2000)));
+    let come;
+    const leaflet = new Promise((done) => (come = done));
+    await holdFile(context, LEAFLET, () => leaflet);
+    // One sighting is over by the time the map shows: the clock goes on by ten
+    // minutes while it waits.
+    const over = new Date(Date.now() + 5 * 60000).toISOString();
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      await route.fulfill({ response, json: rows.map((row, i) => (i ? row : { ...row, expires_at: over, location_label: "Over by now" })) });
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
     const page = await openPage(context);
     await page.waitForSelector(".app", { state: "attached", timeout: 8000 }).catch(() => {});
     const hidden = await page.evaluate(() => {
@@ -1499,8 +1521,18 @@ if (wants("loading")) {
       return { there: Boolean(app), seen: Boolean(app?.checkVisibility()), splash: Boolean(document.querySelector(".splash")?.checkVisibility()) };
     });
     check("While the map's own file is on its way, the screen is prepared out of sight", hidden.there && !hidden.seen && hidden.splash, JSON.stringify(hidden));
+    const ending = page.locator(".report-row").filter({ hasText: "Over by now" });
+    const waiting = await ending.waitFor({ state: "attached", timeout: 5000 }).then(() => 1, () => 0);
+    await page.evaluate(() => {
+      const real = Date.now;
+      Date.now = () => real() + 10 * 60000;
+    });
+    await page.waitForTimeout(2000);
+    come();
     await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).catch(() => {});
     check("...and then shows with its pins and its list", (await page.locator(".pin-icon, .cluster-icon").count()) > 0 && (await page.locator(".report-row").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
+    const late = await ending.count();
+    check("...without a sighting that ended meanwhile", waiting === 1 && !late, `${waiting} before, ${late} after`);
     await context.close();
   }
 
@@ -2698,6 +2730,57 @@ if (wants("moves")) {
     await until(async () => Boolean(await stored(page, "icepik.places")), 4000);
     const { home } = JSON.parse((await stored(page, "icepik.places")) ?? "{}");
     check("...and a place chosen there is stored where it is", home?.lng > 100 && home.lng < 180, home ? (home.lng < -180 ? "a turn too far west" : "somewhere else") : "not stored");
+    await context.close();
+  }
+}
+
+// What the map draws, and when.
+if (wants("drawing")) {
+  {
+    // Opened in a background tab: a page nobody looks at draws nothing, so
+    // the picture can't be late there. The limit is a second here.
+    const context = await returning();
+    await context.route("**/*cartocdn.com/**", (route) => (new URL(route.request().url()).pathname.endsWith("style.json") ? undefined : route.abort()));
+    await context.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 12000 ? 1000 : ms, ...rest);
+      let hidden = true;
+      Object.defineProperty(document, "hidden", { get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
+      window.__look = () => {
+        hidden = false;
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    const own = () => page.locator(".leaflet-gl-layer").count();
+    await until(async () => (await own()) === 1, 10000);
+    await page.waitForTimeout(2500);
+    check("In a background tab, the map keeps waiting for its own picture", (await own()) === 1);
+    await page.evaluate(() => window.__look());
+    const kept = await own();
+    check("...and once somebody looks, the simpler one comes if its own doesn't", kept === 1 && (await until(async () => (await own()) === 0, 5000)), `${kept} at first`);
+    await context.close();
+  }
+  {
+    const context = await returning({ home: true });
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    await page.click(".rail-settings");
+    await opened(page, "#profile-menu");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    await page.getByRole("button", { name: either("Add a place") }).click();
+    await opened(page, ".pick-banner");
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await opened(page, ".place-form input");
+    await page.evaluate(() => (window.__places = [...document.querySelectorAll(".saved-place-icon")]));
+    await page.locator(".place-form input").pressSequentially("Aunt");
+    const same = await page.evaluate(() => ({ count: window.__places.length, same: window.__places.every((place) => place.isConnected) }));
+    check("Typing a place's name leaves the places on the map alone", same.count === 2 && same.same, JSON.stringify(same));
     await context.close();
   }
 }
