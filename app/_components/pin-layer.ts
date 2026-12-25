@@ -20,14 +20,22 @@ type Drawn = {
 type Actions = {
   onPin: (sighting: Sighting) => void;
   onCluster: (members: Sighting[]) => void;
+  // The marker drawn in this element has got focus.
+  onFocus: (element: HTMLElement) => void;
 };
 
-export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
+export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Actions) {
   const layer = L.layerGroup().addTo(map);
   let drawn = new Map<string, Drawn>();
 
   function create(members: Sighting[], language: unknown): Drawn {
-    const marker = L.marker([members[0].lat, members[0].lng], { title: titleOf(members), icon: iconOf(members, false) });
+    const marker = L.marker([members[0].lat, members[0].lng], {
+      title: titleOf(members),
+      icon: iconOf(members, false),
+      // Leaflet doesn't know how large a pin is drawn (iconOf), nor what lies
+      // over the map: onFocus brings it into view.
+      autoPanOnFocus: false,
+    });
     const entry: Drawn = { marker, members, selected: false, language, html: htmlOf(members, false) };
     const open = () => (entry.members.length > 1 ? onCluster(entry.members) : onPin(entry.members[0]));
     marker.on("click", open);
@@ -39,8 +47,10 @@ export function createPinLayer(map: L.Map, { onPin, onCluster }: Actions) {
       open();
     });
     marker.addTo(layer);
+    const element = marker.getElement()!;
+    element.addEventListener("focus", () => onFocus(element));
     // Like the report list, a pin tells screen readers whether it is selected.
-    if (members.length === 1) marker.getElement()?.setAttribute("aria-pressed", "false");
+    if (members.length === 1) element.setAttribute("aria-pressed", "false");
     return entry;
   }
 

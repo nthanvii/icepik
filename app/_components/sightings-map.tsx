@@ -682,6 +682,20 @@ export function SightingsMap({
           instance.setView(middle, zoom, still() ? { animate: false } : {});
         }
       },
+      // Reached with the keyboard, a pin must not lie under a panel or outside
+      // the map. Not with a press: the map would move away under it.
+      onFocus: (element) => {
+        const pin = element.firstElementChild?.getBoundingClientRect();
+        if (!pin || !element.matches(":focus-visible")) return;
+        const box = instance.getContainer().getBoundingClientRect();
+        const free = latest.current.visibleArea?.() ?? NO_PADDING;
+        const [left, top] = free.paddingTopLeft;
+        const [right, bottom] = free.paddingBottomRight;
+        // How far it sticks out on either side.
+        const x = Math.min(0, pin.left - box.left - left) + Math.max(0, pin.right - box.right + right);
+        const y = Math.min(0, pin.top - box.top - top) + Math.max(0, pin.bottom - box.bottom + bottom);
+        if (x || y) instance.panBy([x, y], { animate: !still() });
+      },
     });
     // Searched places get their own layer: above the map, below every pin
     // and cluster (Leaflet's marker pane is 600), so sightings stay on top.
