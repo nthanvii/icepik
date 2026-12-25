@@ -9,7 +9,16 @@ export type LoadState = "loading" | "ready" | "error";
 
 type Change = (pins: Map<string, Sighting>) => void;
 
+type Pins = ReadonlyMap<string, Sighting>;
+
 const pinsById = (sightings: Sighting[]) => new Map(sightings.map((sighting) => [sighting.id, sighting]));
+
+// Without the expired ones. The same map when none has expired: everything
+// that shows sightings is drawn again only when they change.
+function withoutExpired(pins: Pins, now: number): Pins {
+  const active = [...pins.values()].filter((sighting) => isActive(sighting, now));
+  return active.length === pins.size ? pins : pinsById(active);
+}
 
 const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
 
@@ -39,7 +48,8 @@ const LIVE_GRACE_MS = 3000;
 export function useLiveSightings(demo: boolean, supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
   // Often here before the screen is: then it is drawn with them at once.
   const [arrived] = useState(() => arrivedSightings(demo));
-  const [byId, setById] = useState<ReadonlyMap<string, Sighting>>(() => pinsById(arrived?.sightings ?? []));
+  // Never holds an expired one.
+  const [byId, setById] = useState<Pins>(() => withoutExpired(pinsById(arrived?.sightings ?? []), Date.now()));
   const [loadState, setLoadState] = useState<LoadState>(arrived ? "ready" : "loading");
   const [now, setNow] = useState(() => Date.now());
   // Changes that arrive while a reload is in flight, replayed on top of its
@@ -64,10 +74,11 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
 
   const apply = useCallback((change: Change) => {
     inFlight.current.forEach((queue) => queue.push(change));
+    const at = Date.now();
     setById((current) => {
       const next = new Map(current);
       change(next);
-      return next;
+      return withoutExpired(next, at);
     });
   }, []);
 
@@ -119,9 +130,9 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     shown.current = attempt;
     const pins = pinsById(data);
     queue.forEach((change) => change(pins));
-    setById(pins);
-    setLoadState("ready");
     const synced = Date.now();
+    setById(withoutExpired(pins, synced));
+    setLoadState("ready");
     setNow(synced);
     setLastSync(synced);
   }, [checkHealth]);
@@ -168,7 +179,11 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     };
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const timer = window.setInterval(() => {
+      const tick = Date.now();
+      setNow(tick);
+      setById((pins) => withoutExpired(pins, tick));
+    }, 15_000);
 
     return () => {
       watching.current = false;
@@ -233,11 +248,8 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
   }, [supabase, reload, upsert, remove, checkHealth]);
 
   const sightings = useMemo(
-    () =>
-      [...byId.values()]
-        .filter((sighting) => isActive(sighting, now))
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
-    [byId, now],
+    () => [...byId.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    [byId],
   );
 
   return { sightings, loadState, now, upsert, remove, reload, live, lastSync };
