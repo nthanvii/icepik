@@ -2280,6 +2280,7 @@ export function MapApp() {
           onVectorTiles={setTileTemplate}
           // The map keeps part of the U.S. in the part people can see.
           visibleArea={mapPadding}
+          label={t(demo ? "map.headingDemo" : "map.heading")}
           openOn={demo ? DEMO_AREA : undefined}
           covered={sheetCovers}
           // While the map waits for a spot, focusing it reads the banner's words.

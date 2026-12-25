@@ -132,6 +132,8 @@ type Props = {
   openOn?: [[number, number], [number, number]];
   // Nobody can see the map now: it leaves the Tab order.
   covered?: boolean;
+  // Its name for screen readers.
+  label: string;
   // The id of the words that describe the map to screen readers.
   describedBy?: string;
 };
@@ -160,6 +162,7 @@ export function SightingsMap({
   visibleArea,
   openOn,
   covered,
+  label,
   describedBy,
 }: Props) {
   const node = useRef<HTMLDivElement>(null);
@@ -880,5 +883,8 @@ export function SightingsMap({
     }
   }, [searchResult, language]);
 
-  return <div ref={node} className="map" inert={covered} aria-describedby={describedBy} />;
+  // It takes focus: the arrow keys move it, and Enter places a pin.
+  return (
+    <div ref={node} className="map" role="region" aria-label={label} aria-describedby={describedBy} inert={covered} />
+  );
 }
