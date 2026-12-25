@@ -129,6 +129,7 @@ So, for every problem, in every stage:
 | 7.27 | "Clear this device" in the second or so in which alerts are being turned on | The exact place of home comes back on a phone that was cleared | fix: private | yes, in stage 2 |
 | 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
 | 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
+| 4.47 | "New sighting near you" can come up after that sighting has already gone | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 2.48 | A new version of the site goes live in the few seconds between a page's arrival and the download of its dialogs. Or one of those downloads fails, and a new version goes live while that page stays open | "Submit a report", Settings or Know Your Rights says "Something went wrong" at every press, until the page is loaded again. The map goes on | leave | leave |
 | 1.29 | Given to the owner directly, together with 1.27 | The details follow once 1.27 is live | fix: a few lines | yes, now |
 | 1.30 | The sign-in service is down (or, since 1.27, refuses for a while), and someone whose session has just run out votes or posts | The answer takes about 50 seconds. During an outage it was the same before | leave | leave |
@@ -1937,6 +1938,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: neither the post nor a photo has a time limit, and while they run Cancel, Close, Escape and Back do nothing. That is deliberate for a normal post ("it closes by itself when it's done", `map-app.tsx:949`), but a connection that hangs without breaking (one bar of signal) leaves "Posting…" on screen for as long as the browser or the server waits. For a photo it is worse: the report is already on the map, and the person is still held. Someone standing next to what they report can only close the app. Seen in a browser: with the post held back, Close and Cancel were off, Escape and Back did nothing, and the form was still there after 35 seconds.
 - Fix: after a limit (say 30 seconds for the report, 60 for a photo), stop waiting: the report as in 4.7, a photo as failed, with the existing texts. Watch out: a server action can't be cancelled, and a second try waits in the queue behind the first (4.6). Closing the form then frees the queue, so the press on Cancel would send that waiting second report. (Worked out from the code and the trials of 4.6, not played through.) So don't offer "Post sighting" again until the first try has ended, or send the report through a route handler that can be stopped.
 - Checks: none.
+- Since 4.4 (stage 2) "Move pin" and the sightings nearby no longer lead out of the form while a report or photo is being sent. So on a stalled connection only closing or reloading the page is left, and this item matters a little more.
 
 ### 4.9 Back closes a card together with the photo on it
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -2206,6 +2208,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the report waits, the person presses "Move pin", the cover is ready, and the report is posted from behind the map: at the old spot, or at one that was tapped but not confirmed. Seen in a browser, with the painting held back. The rest of 4.4 is about "Move pin" while a report is being posted, and stays approved.
 - Fix: "Move pin" stops the wait, as Cancel does.
 - Checks: none.
+- Fixed along the way in stage 2, by 4.4: "Move pin" does nothing while the report waits for a photo. Check: `photo-flows.mjs`, part `posting`.
 
 ### 4.41 For a moment after the account is back, a report could be sent before the form knows of the open photo
 - Group: C (privacy). Stage: none. Risk: low. Effort: small. Recommend: no. Found in the second review of the cover fixes, 24 December 2026. What is left of 4.35. It was so before.
@@ -2256,6 +2259,13 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the browser says that focus left the button when the window goes to the back. Read in the code, not seen in a browser.
 - Fix: don't count that when the button is still the page's `activeElement`.
 - Checks: none.
+
+### 4.47 "New sighting near you" can come up after that sighting has already gone
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 4.30, 25 December 2026, and tried in a browser.
+- How often: really rare. It needs three things together: a photo left open large, a new sighting nearby, and that sighting gone before the photo is closed.
+- Problem: since 4.30 a message that comes under an open photo waits until the photo closes, and then shows for its full time. The sighting can be gone by then. Before 4.30 the message was gone after 20 seconds, unseen. "Connection lost" doesn't have this problem: it goes when the connection is back.
+- Where: `lib/use-notices.ts`, `lib/alerts/nearby.ts`
+- Fix, if wanted: when the photo closes, show such a message only if its sighting is still on the map.
 
 ## Looked at and left alone (area 4)
 

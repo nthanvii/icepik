@@ -248,7 +248,6 @@ export function MapApp() {
   // Whether the map has keyboard focus (the banner then says to press Enter).
   const [mapKeyboardFocus, setMapKeyboardFocus] = useState(false);
 
-
   // The saved session is this device's account. Keep up with sign-ins,
   // sign-outs and token refreshes.
   useEffect(() => {
@@ -931,7 +930,7 @@ export function MapApp() {
   }
 
   // The server's answer can come late, when another card is open: only the
-  // card of the sighting that goes closes with it (onSelectedGone).
+  // card of the sighting that goes closes with it (useCard).
   function gone(id: string, code: ErrorCode) {
     card.told(id);
     remove(id);
