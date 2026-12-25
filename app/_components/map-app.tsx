@@ -172,6 +172,9 @@ const LOCATION_PREVIEW_MS = 6000;
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
 const NOTICE_MS = 20_000;
+// A photo shown large, or the question before posting, is on screen: the
+// browser's own modal dialogs, which lie over everything else in the page.
+const modalOpen = () => document.querySelector("dialog[open]") !== null;
 
 // Phones: how long + and − stay after a tap on the map, or after their last use.
 const ZOOM_SHOWN_MS = 5000;
@@ -356,6 +359,9 @@ export function MapApp() {
   // over it or focus is in it, and for good once it's tapped or clicked.
   // Settings' "Keep messages until I close them" turns the time limit off.
   // Its close button, Escape in it, or a swipe sideways closes it at once.
+  // Under a photo shown large, or the question before posting (modalOpen), the
+  // time waits: nobody can hear or close the notice then, and on phones nobody
+  // sees it. One that came meanwhile is shown again afterwards.
   const keepNotices = useKeepNotices();
   const rightsCard = useRightsCard();
   const keepNoticesRef = useRef(keepNotices);
@@ -367,13 +373,15 @@ export function MapApp() {
   const noticeKept = useRef(false);
   // Whether the pointer is over the notice's box, and whether focus is in it.
   const noticeUse = useRef({ pointer: false, focus: false });
+  // Whether it came under a photo, or under that question.
+  const noticeMissed = useRef(false);
   // The message on screen, and a pending re-show of it (see showNotice).
   const noticeNow = useRef("");
   const noticeAgain = useRef<number | undefined>(undefined);
   const startNoticeTimer = useCallback(() => {
     window.clearTimeout(noticeTimer.current);
     const { pointer, focus } = noticeUse.current;
-    if (keepNoticesRef.current || noticeKept.current || pointer || focus) return;
+    if (keepNoticesRef.current || noticeKept.current || pointer || focus || modalOpen()) return;
     noticeTimer.current = window.setTimeout(() => {
       noticeNow.current = "";
       setNotice(null);
@@ -382,6 +390,7 @@ export function MapApp() {
   const showNotice = useCallback(
     (says: Notice, kind: NoticeKind | null = null) => {
       noticeKept.current = false;
+      noticeMissed.current = modalOpen();
       window.clearTimeout(noticeAgain.current);
       const signature = noticeSignature(says);
       if (noticeNow.current === signature) {
@@ -1001,6 +1010,18 @@ export function MapApp() {
     ].filter(Boolean).length + liveSteps.length;
   useBackLayers(backDepth, backPressed);
 
+  // A photo shown large and the question before posting are such steps: when
+  // one opens, the notice's time stops; when it closes, the notice gets all of
+  // its time (modalOpen, startNoticeTimer).
+  const noticeCovered = backSteps.some((step) => step.layer === "report" || step.layer === "card");
+  const onNoticeCovered = useEffectEvent(() => {
+    if (notice && noticeMissed.current && !noticeCovered) showNotice(notice.says, notice.kind);
+    else if (noticeNow.current) startNoticeTimer();
+  });
+  useEffect(() => {
+    onNoticeCovered();
+  }, [noticeCovered]);
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       // Not while an input method is composing a word (Escape then cancels
@@ -1013,7 +1034,7 @@ export function MapApp() {
       // A photo shown large, or the question before posting, is closed by the
       // browser itself (its modal dialog), wherever focus is: only that, not
       // the report or card.
-      if (document.querySelector("dialog[open]")) return;
+      if (modalOpen()) return;
       onEscape(event);
     }
 

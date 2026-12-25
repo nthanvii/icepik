@@ -38,7 +38,8 @@
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
 //   - the card shows the photos and opens them large; Escape and Back close
-//     the photo, not the card, and a second Back closes the card;
+//     the photo, not the card, and a second Back closes the card; a notice that
+//     came while a photo was open shows when it closes;
 //   - a card asks for its photos one after the other: a vote waits for one of
 //     them at most, and a card that is closed asks for no more;
 //   - when the database refuses (an account the browser thinks is old
@@ -1400,6 +1401,39 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await page.goBack();
       await page.waitForTimeout(700);
       check(label("...and a second Back closes the card, not ICEPik"), page.url() === start && (await page.locator(".detail-card").count()) === 0 && (await page.locator(".report-button").count()) === 1, JSON.stringify({ same: page.url() === start }));
+      await page.context().close();
+    }
+    {
+      // A notice's 20 seconds, in 1.5.
+      const page = await newPage(path, {
+        size: "390x844",
+        before: (context) =>
+          context.addInitScript(() => {
+            const real = window.setTimeout;
+            window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
+          }),
+      });
+      await page.click(".rail-reports");
+      await openCard(page);
+      await loaded(page, 2);
+      await page.locator(".detail-photo").first().click();
+      await viewer(page).waitFor();
+      await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+      await waitNotice(page, /^Connection lost/);
+      await page.waitForTimeout(2500);
+      // What screen readers are told from here on.
+      await page.evaluate(() => {
+        window.__told = "";
+        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
+        new MutationObserver(() => (window.__told += line.textContent)).observe(line, { subtree: true, childList: true, characterData: true });
+      });
+      await page.keyboard.press("Escape");
+      await viewer(page).waitFor({ state: "detached" });
+      await page.waitForTimeout(500);
+      check(label("A notice that came while a photo was open is there when it closes"), await page.locator(".notice").isVisible());
+      check(label("...and screen readers hear it then"), /^Connection lost/.test(await page.evaluate(() => window.__told)));
+      await page.waitForTimeout(2000);
+      check(label("...and it goes by itself after its time"), (await page.locator(".notice").count()) === 0);
       await page.context().close();
     }
   }
