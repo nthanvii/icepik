@@ -4,13 +4,12 @@ import * as L from "leaflet";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { t } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
-import { idle } from "@/lib/idle";
 import { readLayout } from "@/lib/layout";
+import { still } from "@/lib/motion";
 import { type Sighting } from "@/lib/sightings";
 import type { MyPosition } from "@/lib/use-my-position";
 import { createBaseMap, VECTOR_MAX_ZOOM } from "./base-map";
 import { loadDialogs } from "./dialogs";
-import { loadOutline } from "./map-files";
 import {
   DRAFT_PIN_MARKUP,
   myLocationMarkup,
@@ -20,6 +19,7 @@ import {
   type SavedPlaceKind,
 } from "./map-pins";
 import { createPinLayer } from "./pin-layer";
+import { stayInArea } from "./stay-in-area";
 
 // The map opens on the contiguous United States, zoomed out to fit it (once
 // the person shares their location, it flies to their city), and can zoom out
@@ -32,13 +32,6 @@ const MIN_ZOOM = 3;
 // The pins come first: the map behind them, a much larger download, starts
 // once they are drawn, or after this long if they are still on their way.
 const PINS_FIRST_MS = 3000;
-// The map stays on the places ICEPik covers: some of them must show in the
-// middle of the visible map (MIDDLE of its width and height). That middle is
-// sampled on a VIEW_SAMPLES grid, and coasts, borders and islands are found
-// by the outline's corners.
-const MIDDLE = 0.5;
-const VIEW_SAMPLES = 6;
-const NO_PADDING: Padding = { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
 export type Point = { lat: number; lng: number };
 // A place saved on this device, as drawn on the map. "pending" is one being
 // named, not saved yet.
@@ -112,9 +105,6 @@ type Props = {
   // The id of the words that describe the map to screen readers.
   describedBy?: string;
 };
-
-// For the moves the map makes by itself: with reduced motion it jumps.
-const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The middle of the map that puts this point, in pixels at this zoom, in the
 // middle of what the panels leave free.
@@ -291,7 +281,6 @@ export function SightingsMap({
   );
 
   useEffect(() => {
-    let cancelled = false;
     let stopWatchingSize = () => {};
 
     if (!node.current) return;
@@ -304,10 +293,12 @@ export function SightingsMap({
       maxZoom: VECTOR_MAX_ZOOM,
       zoomControl: false,
     });
+    // The part of it the panels and cards leave visible.
+    const visible = () => latest.current.visibleArea?.() ?? { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
     // Open on the lower 48 states (or openOn), as large as fits the part of
     // the map the panels leave visible (map-app.tsx flies to the person's
     // city once they share their location, except in the demo).
-    instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...(latest.current.visibleArea?.() ?? NO_PADDING), animate: false });
+    instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...visible(), animate: false });
 
     const base = createBaseMap(instance, (template) => latest.current.onVectorTiles?.(template));
     baseMap.current = base;
@@ -346,104 +337,15 @@ export function SightingsMap({
     // Also fires after zooms and resizes.
     instance.on("moveend", reportView);
 
-    // The map stays on the places ICEPik covers (lib/service-area.ts): some
-    // of them must show in the middle of the visible map (not under the
-    // panel or a card), at any zoom, even a small island. A drag, zoom or
-    // jump that leaves none there glides back to the last view that had
-    // some. Until the outline has loaded nothing is limited, and if it
-    // couldn't be downloaded, the next move asks again. The visible part is
-    // measured once per move.
-    let area: typeof import("@/lib/service-area") | null = null;
-    const askForArea = () => {
-      loadOutline().then(
-        async (module) => {
-          if (cancelled) return;
-          area = module;
-          // Its first use takes long: not in the middle of the first drag.
-          await idle();
-          module.inServiceArea(instance.getCenter());
-        },
-        () => {},
-      );
-    };
-    instance.on("moveend", () => {
-      if (!area) askForArea();
-    });
+    const area = stayInArea(instance, visible);
     drawMap.current = () => {
       drawMap.current = null;
       // The rest that waited for the pins, the smallest first. A press asks
       // again for a dialog that didn't arrive.
       loadDialogs().catch(() => {});
-      askForArea();
+      area.ask();
       base.draw();
     };
-    let visible: Padding | null = null;
-    instance.on("movestart zoomstart", () => (visible = null));
-    const enoughOfArea = () => {
-      if (!area) return true;
-      const size = instance.getSize();
-      visible ??= latest.current.visibleArea?.() ?? NO_PADDING;
-      let [left, top] = visible.paddingTopLeft;
-      let width = size.x - left - visible.paddingBottomRight[0];
-      let height = size.y - top - visible.paddingBottomRight[1];
-      // A sheet over most of the map (phones): judge the whole map instead
-      // of the sliver left showing.
-      if (width < size.x * 0.4 || height < size.y * 0.4) {
-        [left, top, width, height] = [0, 0, size.x, size.y];
-      }
-      // The middle of what's visible.
-      left += (width * (1 - MIDDLE)) / 2;
-      top += (height * (1 - MIDDLE)) / 2;
-      width *= MIDDLE;
-      height *= MIDDLE;
-      for (let i = 0; i < VIEW_SAMPLES; i++) {
-        for (let j = 0; j < VIEW_SAMPLES; j++) {
-          const at = instance.containerPointToLatLng([
-            left + ((i + 0.5) * width) / VIEW_SAMPLES,
-            top + ((j + 0.5) * height) / VIEW_SAMPLES,
-          ]);
-          if (area.inServiceArea(at)) return true;
-        }
-      }
-      const northWest = instance.containerPointToLatLng([left, top]);
-      const southEast = instance.containerPointToLatLng([left + width, top + height]);
-      return area.serviceAreaCornerIn({
-        south: southEast.lat,
-        west: northWest.lng,
-        north: northWest.lat,
-        east: southEast.lng,
-      });
-    };
-    let lastGood = { center: instance.getCenter(), zoom: instance.getZoom() };
-    let zooming = false;
-    let glidingBack = false;
-    const remember = () => {
-      if (!enoughOfArea()) return false;
-      lastGood = { center: instance.getCenter(), zoom: instance.getZoom() };
-      return true;
-    };
-    instance.on("zoomstart", () => (zooming = true));
-    instance.on("zoomend", () => (zooming = false));
-    // Mid-zoom, Leaflet reports the new center with the old zoom: skip it.
-    instance.on("move", () => {
-      if (!zooming) remember();
-    });
-    instance.on("moveend", () => {
-      if (remember()) return void (glidingBack = false);
-      const here = instance.getCenter();
-      const same =
-        instance.getZoom() === lastGood.zoom &&
-        instance.latLngToContainerPoint(here).distanceTo(instance.latLngToContainerPoint(lastGood.center)) < 2;
-      // Once per move: if even the last good view isn't enough now (a panel
-      // or card covers more of the map than it did), keep the view.
-      if (glidingBack || same) {
-        glidingBack = false;
-        lastGood = { center: here, zoom: instance.getZoom() };
-        return;
-      }
-      glidingBack = true;
-      instance.setView(lastGood.center, lastGood.zoom, { animate: !still() });
-    });
     // Only the person's own moves, not the app's (a pin shown, the buttons).
     let fingers = 0;
     const countFingers = (event: TouchEvent) => (fingers = event.touches.length);
@@ -476,7 +378,7 @@ export function SightingsMap({
         } else {
           // Its pins, in the part of the map that is free. Always closer than
           // now, also where that part is too small for them.
-          const free = latest.current.visibleArea?.() ?? NO_PADDING;
+          const free = visible();
           const bounds = L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number]));
           const fits = instance.getBoundsZoom(bounds, false, L.point(free.paddingTopLeft).add(free.paddingBottomRight));
           const zoom = Math.min(Math.max(fits, instance.getZoom() + 1), instance.getMaxZoom());
@@ -491,7 +393,7 @@ export function SightingsMap({
         const pin = element.firstElementChild?.getBoundingClientRect();
         if (!pin || !element.matches(":focus-visible")) return;
         const box = instance.getContainer().getBoundingClientRect();
-        const free = latest.current.visibleArea?.() ?? NO_PADDING;
+        const free = visible();
         const [left, top] = free.paddingTopLeft;
         const [right, bottom] = free.paddingBottomRight;
         // How far it sticks out on either side.
@@ -513,7 +415,7 @@ export function SightingsMap({
     reportView();
 
     return () => {
-      cancelled = true;
+      area.remove();
       stopWatchingSize();
       base.remove();
       drawMap.current = null;
