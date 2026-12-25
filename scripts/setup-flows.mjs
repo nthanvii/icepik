@@ -30,6 +30,8 @@
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
+//     while a report or a place is being chosen on the map, that ends first,
+//     after a question if something was typed;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
 //   - while the terms are read, the map's own files load in the background,
@@ -79,6 +81,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { blockCarto } from "./stand-in-tile.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
@@ -1096,6 +1099,86 @@ if (wants("settings")) {
   await page.waitForSelector(".modal .settings");
   check("From there, Settings opens in the page's place", !(await page.locator('.modal-layer[data-kind="rights"]').count()));
   await context.close();
+
+  // Settings opens while a spot is being chosen on the map too. What is chosen
+  // there next takes its place, instead of coming up when it ends.
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    const fromSettings = async (tab, button) => {
+      await page.click(".rail-settings");
+      await page.click(`#profile-menu [data-tab="${tab}"]`);
+      await page.click(`.settings button:text-is("${button}")`);
+    };
+    const setupComes = () => waitSetupShown(page, 3000).then(() => true, () => false);
+    const closeSetup = async () => {
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(SETUP, { state: "detached", timeout: 3000 }).catch(() => {});
+    };
+    const tapSpot = async () => {
+      const spot = await mapPoint(page);
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForSelector(".pick-banner .primary-button:not([disabled])");
+    };
+    const settings = page.locator('.modal-layer[data-kind="settings"]');
+    const form = page.locator('.modal-layer[data-kind="report"]');
+    const newPin = page.locator('.leaflet-marker-icon[title="New sighting"]');
+    const nothingLeft = async () => !(await form.count()) && !(await newPin.count()) && !(await page.locator(".pick-banner").count());
+
+    await page.click(".report-button");
+    await tapSpot();
+    await fromSettings("general", "Open setup");
+    const came = await setupComes();
+    await closeSetup();
+    check("Open setup while a report's spot is being chosen: the setup comes at once, and the choosing has ended", came && (await nothingLeft()), `came ${came}`);
+
+    // A report with something typed, its pin being moved: it asks first.
+    await page.goto(url);
+    await waitForMap(page);
+    await page.click(".report-button");
+    await tapSpot();
+    await page.click(".pick-banner .primary-button");
+    await form.locator("textarea").fill("Two cars by the corner");
+    await form.locator('button:text-is("Move pin")').click();
+    const asked = [];
+    let answer = "dismiss";
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      void dialog[answer]();
+    });
+    await fromSettings("general", "Open setup");
+    await page.waitForTimeout(500);
+    const kept = !(await setupOpen(page)) && (await settings.count()) === 1 && (await form.count()) === 1;
+    check("...with a report typed, it asks first, and No keeps the report", kept && asked.length === 1 && asked[0].startsWith("Discard this report?"), JSON.stringify([kept, asked]));
+    answer = "accept";
+    if (await settings.count()) await settings.locator('button:text-is("Open setup")').click();
+    const cameToo = await setupComes();
+    await closeSetup();
+    check("...and Yes opens the setup, without the report behind it", cameToo && (await nothingLeft()), `came ${cameToo}`);
+
+    // A place to set, from Settings, in the same two moments.
+    for (const [place, used] of [["home", false], ["work", true]]) {
+      await page.goto(url);
+      await waitForMap(page);
+      await page.click(".report-button");
+      await tapSpot();
+      if (used) {
+        await page.click(".pick-banner .primary-button");
+        await form.locator('button:text-is("Move pin")').click();
+      }
+      await fromSettings("places", "Set on map");
+      await page.waitForTimeout(500);
+      const banner = await page.locator(".pick-banner").textContent({ timeout: 1000 }).catch(() => "");
+      const gone = !(await form.count()) && !(await newPin.count());
+      const spot = await mapPoint(page).catch(() => null);
+      if (spot) await page.mouse.click(spot.x, spot.y);
+      const saved = await until(async () => Boolean(JSON.parse((await stored(page, "icepik.places")) ?? "{}")[place]), 3000);
+      check(`Setting ${place} on the map while a report's pin is being ${used ? "moved" : "placed"}: only the place is chosen, and the report doesn't come back`, gone && banner.includes(`Tap your ${place}`) && saved && (await nothingLeft()), JSON.stringify([gone, banner.slice(0, 30), saved]));
+    }
+    await context.close();
+  }
 
   // The logo above Log in and Save account shows on large screens only.
   for (const size of ["390x844", "1280x800"]) {
