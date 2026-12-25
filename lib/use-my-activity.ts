@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Client } from "@/lib/supabase/client";
 import type { VoteType } from "@/lib/sightings";
 
@@ -11,6 +11,8 @@ type Activity = {
   profile: ProfileTotals | null;
 };
 
+type Change = (current: Activity) => Partial<Activity>;
+
 const EMPTY_POSTS: ReadonlySet<string> = new Set();
 const EMPTY_VOTES: ReadonlyMap<string, VoteType> = new Map();
 
@@ -18,20 +20,33 @@ const EMPTY_VOTES: ReadonlyMap<string, VoteType> = new Map();
 // requests carry no user id: it comes from the session.
 export function useMyActivity(supabase: Client | null, userId: string | null) {
   const [activity, setActivity] = useState<Activity | null>(null);
+  // Changes made while a reload is in flight, replayed on top of its result
+  // so a slow reload can't undo them (as in use-live-sightings.ts).
+  const inFlight = useRef(new Set<Change[]>());
+  // The account now: what still arrives for the one before it doesn't count.
+  const account = useRef(userId);
+  useEffect(() => {
+    account.current = userId;
+  }, [userId]);
 
   const reload = useCallback(async () => {
     if (!supabase || !userId) return;
+    const queue: Change[] = [];
+    inFlight.current.add(queue);
     const [posts, votes, profile] = await Promise.all([
       supabase.from("sighting_reporters").select("sighting_id"),
       supabase.from("sighting_votes").select("sighting_id, vote"),
       supabase.from("profiles").select("sightings_posted, votes_cast").maybeSingle(),
     ]);
-    setActivity({
+    inFlight.current.delete(queue);
+    if (account.current !== userId) return;
+    const loaded: Activity = {
       userId,
       posts: new Set(posts.data?.map((row) => row.sighting_id)),
       votes: new Map(votes.data?.map((row) => [row.sighting_id, row.vote])),
       profile: profile.data,
-    });
+    };
+    setActivity(queue.reduce((current, change) => ({ ...current, ...change(current) }), loaded));
   }, [supabase, userId]);
 
   useEffect(() => {
@@ -49,12 +64,18 @@ export function useMyActivity(supabase: Client | null, userId: string | null) {
     };
   }, [userId, reload]);
 
-  // Update right away after an action instead of waiting for a reload.
+  // Update right away after an action instead of waiting for a reload, or for
+  // the first load.
   const update = useCallback(
-    (change: (current: Activity) => Partial<Activity>) =>
-      setActivity((current) =>
-        current && current.userId === userId ? { ...current, ...change(current) } : current,
-      ),
+    (change: Change) => {
+      if (!userId || account.current !== userId) return;
+      inFlight.current.forEach((queue) => queue.push(change));
+      setActivity((current) => {
+        const mine =
+          current?.userId === userId ? current : { userId, posts: EMPTY_POSTS, votes: EMPTY_VOTES, profile: null };
+        return { ...mine, ...change(mine) };
+      });
+    },
     [userId],
   );
 

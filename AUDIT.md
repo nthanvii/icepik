@@ -358,7 +358,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
-| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
+| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
@@ -1070,6 +1070,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `lib/use-live-sightings.ts:26-28` replays changes made during a reload "so a slow reload can't undo them"; this hook does not. Its three queries are used only when the slowest has answered (`Promise.all`). Steps: come back to the tab (a reload starts, and one of its queries is slow or repeated) and vote meanwhile; the answer from before the vote arrives after it and "your vote" disappears from the card until the next reload. The vote itself is saved. `update` also drops a post or vote made before the first load (`current && current.userId === userId ? … : current`). After logging in to another account, a late answer for the old one overwrites the new rows; line 83 then hides them, so the new account shows nothing of its own until the next reload.
 - Fix: replay the changes made during a reload, as the other hook does, start from an empty set when nothing has loaded yet, and ignore an answer whose `userId` is no longer the current one. This sends nothing extra.
 - Checks: none.
+- Done in stage 2: votes and posts made while the person's own rows are being loaded are put on top of the answer, also before the first load. An answer for the account before this one is ignored. Checks: `setup-flows.mjs` (`late`), three of them failed on the code before.
 
 ### 2.7 An older sightings reload that answers late overwrites a newer one
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
