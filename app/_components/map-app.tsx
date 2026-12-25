@@ -1508,6 +1508,7 @@ export function MapApp() {
   function openReports() {
     if (!compact) return togglePanel();
     setModal(null);
+    stopSearch();
     closeResults();
     // On tablets a sighting's card takes the list's place: back to the list.
     if (layout === "tablet") {
@@ -1640,6 +1641,7 @@ export function MapApp() {
   }
 
   function beginReport() {
+    stopSearch();
     // Remember the screen as it is now, for Cancel.
     reportSnapshot.current = {
       view: mapApi.current?.view() ?? null,
