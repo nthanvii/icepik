@@ -486,7 +486,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved | done in stage 1 |
 | 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes | approved |  |
 | 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes | approved |  |
-| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved |  |
+| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.9 | When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing | B | 3 | medium | medium | yes | after stage 2 |  |
 | 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes | after stage 2 |  |
 | 5.11 | After "Just view the map", the app keeps saying that the account "is still being set up" | B | 3 | low | small | yes | after stage 2 |  |
@@ -520,7 +520,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes | approved |  |
 | 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
 | 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved |  |
-| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved |  |
+| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved |  |
 | 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes | approved |  |
 | 6.23 | The setup's Alerts step can't be passed when alerts only watch "where I last opened ICEPik" | C | 3 | low | small | yes | approved |  |
@@ -2283,6 +2283,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Steps: press Log in, close Settings while it works, open Know Your Rights. It closes by itself when the log-in ends. In the setup: press Back while the log-in runs and go on; when it ends, the setup jumps to the Location step (6.20, seen in a browser).
 - Fix: in `logIn` and `deleteAccount`, call `onClose()` only if the form is still on screen (a ref that an effect sets and its clean-up clears). The notice "Logged in as …" or "Your account was deleted…" still shows. Blocking Close while busy, as in 5.1, would do it too, but isn't needed here, because nothing is lost.
 - Checks: none. Add: a held-back log-in, close, open another dialog, let it go.
+- Done in stage 2: a log-in or a deletion that ends after its form has gone shows its notice and closes nothing. A late log-in to an account without a recovery key said nothing before; now it shows the notice too. Checks: `recovery-flows.mjs` (`late`), 4 of them failed on the code before.
 
 ### 5.9 When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing
 - Group: B. Stage: 3. Risk: medium. Effort: medium. Recommend: yes. Related: 4.7 and 2.19.
@@ -2591,6 +2592,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Seen in a browser, by two of us: Save account at 390x844, Log in at 390x844 and 1280x800.
 - Fix: while Save account runs, Back does nothing, as in the report form (map:950); do it with 5.1, so that Close, Escape and Back behave the same. For Log in, the setup ignores the answer when its account form is no longer on screen; the notice "Logged in as …" still tells the person.
 - Checks: none. Add both to `recovery-flows.mjs` or `setup-flows.mjs`: hold the answer, `page.goBack()`, let it go.
+- Done in stage 2. Save account in the setup: Back, Escape and Close do nothing until the key is here, as in 5.1. Log in in the setup: an answer that comes after Back still shows the notice, but moves nobody to another step. Checks: `recovery-flows.mjs` (`closing`, `late`), at 390x844 and 1280x800; they failed on the code before.
 
 ### 6.21 "Home removed from this device." still shows after Home has been set again
 - Group: C. Stage: 3, with 6.12. Risk: low. Effort: small. Recommend: yes.

@@ -824,6 +824,19 @@ function TabPane({
   );
 }
 
+// Whether a form is still on screen when its work ends: the person may have
+// closed it, or gone Back, and be somewhere else by then.
+function useOnScreen() {
+  const onScreen = useRef(false);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  return onScreen;
+}
+
 function SaveAccount({
   supabase,
   onBusy,
@@ -976,6 +989,7 @@ function LogIn({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   // "Username or password is wrong" is about both fields.
@@ -1013,9 +1027,9 @@ function LogIn({
     // from before recovery keys) is asked once to make one.
     const { data: hasKey } = await supabase.rpc("has_recovery_key");
     setBusy(false);
-    if (hasKey === false) return onNoKey();
+    if (hasKey === false && onScreen.current) return onNoKey();
     onNotice({ key: "settings.noticeLoggedIn", values: { username: username.trim().toLowerCase() } });
-    onClose();
+    if (onScreen.current) onClose();
   }
 
   return (
@@ -1120,6 +1134,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   const [wrongPassword, setWrongPassword] = useState(false);
@@ -1179,7 +1194,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     // The account is gone, so just clear this device's session.
     await supabase.auth.signOut({ scope: "local" });
     onNotice({ key: "settings.noticeAccountDeleted" });
-    onClose();
+    if (onScreen.current) onClose();
   }
 
   if (!held) {

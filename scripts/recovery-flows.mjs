@@ -11,6 +11,8 @@
 //   - closing Settings while a key shows asks first;
 //   - while a key is being made, Close, Escape, Back and a press outside don't
 //     close Settings or the setup, for 30 seconds at most, and the key shows;
+//   - a log-in or a deletion that ends after the person has gone on to
+//     something else says so, and neither closes nor moves what is open then;
 //   - on /demo any letters and numbers work as the key, and the screen says
 //     so; the real map never says so and needs the real key;
 //   - the demo's reset reaches only the demo project (stand-in only);
@@ -597,6 +599,94 @@ if (wants("closing")) {
   }
   signIn.letGo();
   await slow.context().close();
+}
+
+if (wants("late")) {
+  const LOG_IN = "**/auth/v1/token?grant_type=password*";
+  const says = (page, text) => page.waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.includes(text), text, { timeout: 5000 }).then(() => page.waitForTimeout(400)).then(() => true, () => false);
+  const shows = (page, selector) => page.locator(`.modal-layer:not([hidden]) ${selector}`).count().then(Boolean);
+  const account = { username: newUsername(), password: newPassword() };
+  const first = await newPage("/");
+  await save(first, account.username, account.password);
+  await readKey(first);
+  await first.context().close();
+
+  // The form is left while it works, and Know Your Rights opened.
+  async function goOn(page, held) {
+    await held.asked;
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    await page.click(".rail-rights");
+    await page.waitForSelector(".modal .rights");
+    held.letGo();
+  }
+  // hasKey: whether the account has a recovery key; without one, Log in asks to make it.
+  for (const hasKey of [true, false]) {
+    const page = await newPage("/");
+    await page.route("**/rest/v1/rpc/has_recovery_key", (route) => route.fulfill({ json: hasKey, headers: { "access-control-allow-origin": "*" } }));
+    const held = await holdAnswer(page, LOG_IN);
+    await login(page, account.username, account.password);
+    await goOn(page, held);
+    const said = await says(page, `Logged in as ${account.username}`);
+    const open = await shows(page, ".rights");
+    check(`A log-in that ends late ${hasKey ? "" : "(no recovery key) "}says so and leaves Know Your Rights open`, said && open, `${said ? "said so" : "said nothing"}, ${open ? "still open" : "closed"}`);
+    await page.context().close();
+  }
+
+  // Back in Settings on a phone: the sections, which stay.
+  const phone = await newPage("/", "390x844");
+  const back = await holdAnswer(phone, LOG_IN);
+  await login(phone, account.username, account.password);
+  await back.asked;
+  await phone.goBack();
+  await phone.waitForSelector('.modal [data-opens="login"]');
+  back.letGo();
+  check("...and after Back, Settings stays open", (await says(phone, `Logged in as ${account.username}`)) && (await shows(phone, ".settings")));
+  await phone.context().close();
+
+  // An account that isn't saved: hold the button (the check moves the clock
+  // on), then the last question.
+  const gone = await newPage("/");
+  const deleting = await holdAnswer(gone, "**/rest/v1/rpc/delete_my_account");
+  await openSettings(gone);
+  await gone.click('#settings-tab-privacy');
+  await gone.click('[data-opens="delete"]');
+  await gone.clock.install();
+  await gone.press(".modal .hold-button", "Enter");
+  await gone.clock.fastForward(11000);
+  await gone.click('.modal button[type="submit"].danger-button');
+  await goOn(gone, deleting);
+  const said = await says(gone, "Your account was deleted");
+  const open = await shows(gone, ".rights");
+  check("A deletion that ends late says so and leaves Know Your Rights open", said && open, `${said ? "said so" : "said nothing"}, ${open ? "still open" : "closed"}`);
+  await gone.context().close();
+
+  // The setup: Back while the log-in runs, then on without it.
+  const NEXT = '.modal-layer[data-kind="setup"] [data-setup-next]';
+  const step = (page) => page.evaluate(() => document.querySelector("#setup-step-place")?.textContent.match(/Step (\d)/)?.[1]);
+  for (const size of ["390x844", "1280x800"]) {
+    const setup = await newPage("/", size, { setup: true });
+    const held = await holdAnswer(setup, LOG_IN);
+    await setupForm(setup, "Log in to an existing account");
+    await fillLogin(setup, account.username, account.password);
+    await held.asked;
+    await setup.goBack();
+    await setup.waitForSelector(".setup [data-setup-next]");
+    // Phones: from the choice's warnings back to the choices.
+    if (await setup.locator(".setup-bar").count()) await setup.click("[data-setup-back]");
+    await setup.locator(".setup-choice").filter({ hasText: either("Stay anonymous") }).click();
+    for (let i = 0; i < 6 && (await step(setup)) !== "4"; i++) await setup.click(NEXT);
+    const before = await step(setup);
+    held.letGo();
+    const heard = await says(setup, `Logged in as ${account.username}`);
+    check(`In the setup, ${size}, a log-in that ends late says so and moves nobody to another step`, heard && before === "4" && (await step(setup)) === "4", `${heard ? "said so" : "said nothing"}, step ${before}, then ${await step(setup)}`);
+    await setup.context().close();
+  }
+  const usual = await newPage("/", "390x844", { setup: true });
+  await setupForm(usual, "Log in to an existing account");
+  await fillLogin(usual, account.username, account.password);
+  check("A log-in that nobody left goes on to the next step, as before", (await says(usual, `Logged in as ${account.username}`)) && (await step(usual)) === "3", `step ${await step(usual)}`);
+  await usual.context().close();
 }
 
 if (wants("demo")) {
