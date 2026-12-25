@@ -474,6 +474,43 @@ async function tapEnable(page) {
   return result;
 }
 
+// Holds back the server's answer to the request that turns alerts on: the
+// server has its row, and the phone doesn't know yet. letGo() lets it through.
+async function holdCreate(page) {
+  let letGo;
+  const gate = new Promise((resolve) => (letGo = resolve));
+  let answered;
+  const there = new Promise((resolve) => (answered = resolve));
+  await page.route(`${url}/`, async (route) => {
+    if (!route.request().postData()?.includes("captchaToken")) return route.fallback();
+    const response = await route.fetch();
+    answered();
+    await gate;
+    // The page may be gone by now.
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  return {
+    there: () => Promise.race([there, sleep(20000).then(() => Promise.reject(new Error("push_create never came")))]),
+    letGo: async () => {
+      letGo();
+      await sleep(1000);
+      await page.unroute(`${url}/`);
+    },
+  };
+}
+
+// Settings, Alerts, as a person gets there; then the box and the button.
+async function openAlertsScreen(page) {
+  await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="alerts"]');
+  await page.waitForSelector("#alerts-warning-title");
+  await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+}
+async function pressTurnOn(page) {
+  await page.locator('.settings input[type="checkbox"]:not([role])').check();
+  await page.click(".settings .primary-button", { force: true });
+}
+
 async function enableWith(page, patch = { placeIds: ["home"] }) {
   await alerts(page, "updateAlertSettings", patch);
   const ready = await alerts(page, "prepareAlerts");
@@ -1071,6 +1108,35 @@ if (wants("teardown")) {
     (await pushCalls()).includes("push_delete") && clearLog.includes("unsubscribe") && !seen.workers && !seen.database && (await settings(page)) === null && (await mockRows()).length === 0,
     `${clearLog.join(",")} | ${JSON.stringify(seen)}`,
   );
+
+  // Clear this device while alerts are being turned on, before the server's
+  // answer is here. The reload leaves out the setup, which a cleared device
+  // shows again.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await savePlaces(page);
+  await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+  const held = await holdCreate(page);
+  await openAlertsScreen(page);
+  await pressTurnOn(page);
+  await held.there();
+  await rememberDevice(page);
+  check("While alerts are being turned on, the server has its row and the phone nothing yet", (await mockRows()).length === 1 && (await settings(page)).on === false);
+  await page.click("#settings-tab-privacy");
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
+  await held.letGo();
+  await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+  seen = await footprint(page);
+  const kept = await settings(page);
+  check(
+    "Clear this device meanwhile: the late answer brings nothing back, and its row is deleted",
+    !seen.workers && !seen.database && kept === null && (await mockRows()).length === 0,
+    `${JSON.stringify(seen)} | settings ${kept === null ? "none" : `on: ${kept.on}`} | ${(await mockRows()).length} rows`,
+  );
+  await clearMockRows();
 
   // Clear this device, on /demo: alerts belong to the browser.
   await agree(page);
