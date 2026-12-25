@@ -388,6 +388,12 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.39 | An answer from the database that isn't a list takes the whole page down | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 1.40 | After "Try again" has stalled, the next press waits for the same stalled download | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 1.41 | Finish the setup in one tab while the map is still on its way in another: that one doesn't ask for the location | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.42 | The first pins wait for their names | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.43 | The list of what is in view is drawn before the first pins, and before every move of the map | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.44 | All texts are copied once more at the start | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -595,7 +601,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved | done in stage 2 |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
-| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
+| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | not done: no gain |
 | 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved | done in stage 2 |
 | 7.22 | Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's | A | 3 | low | small | yes | approved |  |
 | 7.23 | Small things written twice | A | 3 | low | small | yes | approved |  |
@@ -1010,6 +1016,51 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - How often: really rare. It needs two tabs, a slow download and the setup finished in just those seconds.
 - Problem: the waiting tab doesn't ask for the location on that visit. The location button on the map, or loading the page again, helps. With the permission already given or refused nothing is different.
 - Where: `lib/use-my-position.ts` (`begin`, `holdFirstAsk`). It comes from 1.37.
+
+### 1.42 The first pins wait for their names
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/pin-layer.ts` (`create`, `update`), `app/_components/sightings-map.tsx`.
+- Problem: every marker was drawn with its name (`title`). The browser takes long to make its first number, plural or list format, about 90 ms on a slow phone, and the first pins waited for it.
+- Tried first: making the formats while the browser is idle (there is no idle moment before the pins), and doing without formats for small numbers and lists of one (the next format then took the 90 ms). No gain, both undone.
+- Done in stage 2: the first names come right after the first picture of the pins (`nameAll`). Later pins have theirs at once.
+- The numbers are under 1.47.
+
+### 1.43 The list of what is in view is drawn before the first pins, and before every move of the map
+- Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/map-app.tsx` (`onViewChange`), `app/_components/sightings-map.tsx` (`reportView`).
+- Problem: the map told the screen what is in view while it was being made, and after every move. React drew the list in the same go, about 145 ms on a slow phone, before the browser could show the pins or the map in its new place.
+- Done in stage 2: at the start the map says so after the first picture of the pins, and React draws the list as a transition (`startTransition`), which lets presses and the map's own picture go first. The list shows its loading rows until then, as before.
+- The numbers are under 1.47.
+
+### 1.44 All texts are copied once more at the start
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/i18n/react.tsx` (`loadLanguage`).
+- Problem: `{ ...(own ?? EN), ...wanted.texts }` copied close to a thousand texts, 30 ms on a slow phone, although only a build for translators has texts to put over them (`wanted.texts`).
+- Done in stage 2: copied only then.
+- The numbers are under 1.47.
+
+### 1.45 The check of the spot loads before the first pins
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/pin-check.ts` (new), `lib/pinnable.ts`, `app/_components/reporting.tsx`, `app/_components/dialogs.tsx`.
+- Problem: `lib/pinnable.ts` (5 KB), which finds where a pin may go, came with the map screen, but nothing needs it before the report form.
+- Done in stage 2: it is downloaded with the report form, right after the first pins. The map keeps the address of its tiles for it until then (`setTileTemplate`). If the download fails, the check says that it couldn't look, as when the map of the service area doesn't arrive.
+- The numbers are under 1.47.
+
+### 1.46 Leaflet is downloaded whole, with the parts ICEPik never uses
+- Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/leaflet-parts.js` (new), `next.config.ts` (`turbopack.resolveAlias`).
+- Problem: `import "leaflet"` always brings the whole library: 43 KB with the map in it, the largest file before the first pins. ICEPik uses neither its popups, tooltips, zoom and scale controls, nor its shapes other than the circle.
+- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part is missing in that list, the build stops and names it (tried).
+- When Leaflet gets a new major version, this list must be looked at.
+- The numbers are under 1.47.
+
+### 1.47 The map's largest file is asked for among the first
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/api/map-files/route.ts`.
+- Problem: the file with Leaflet was asked for before the texts, so on a slow connection all came late together, and React could prepare the rest of the screen only when Leaflet was there already.
+- Done in stage 2: the largest group of files is asked for last. The order is worked out at the build from the sizes.
+- Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20).
+- Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
 
 ## Looked at and left alone (area 1)
 
@@ -3105,6 +3156,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Fix: keep `useAlertSettings`, the reason and its listeners in a small file, and `import()` client and upkeep's work at once when alerts are on, and with Settings or the setup when they are off. `enableAlerts` must run without waiting in the tap: that holds, because the Alerts screen brings the file along.
 - Gain: about 4.5 KB compressed (11 KB of code to run) before the first pin for people without alerts, about 0.02 seconds at 1.6 Mbps. Small, for a change in the order of effects.
 - Checks: `alerts-flows.mjs`, all parts. It waits for `window.__icepikAlerts` (client:644-664) after every load, also with alerts off, so in `next dev` the file must still load then, or the script has to change.
+- Not done: tried on 25 December 2026 (3.5 KB fewer before the first pins). No gain that can be measured: 2480 (2404 to 2492) ms instead of 2460 (2414 to 2540), 9 runs each, and the 2.5 seconds are reached without it.
 
 ### 7.21 All saved places are turned into text at every render of the map screen
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, mostly because it is simpler.

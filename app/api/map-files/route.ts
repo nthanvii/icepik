@@ -8,7 +8,7 @@
 // answer is made at the end of the build and served as a file. If the names
 // can't be found there, the script does nothing and the map's code is asked
 // for as usual (instrumentation-client.ts), only later.
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { enabledLanguages } from "@/lib/i18n/languages";
 
@@ -27,7 +27,8 @@ export async function GET() {
 // texts to ask for, so it leaves them to the map's code.
 async function mapFiles(): Promise<string[]> {
   const build = path.join(process.cwd(), ".next");
-  const read = (file: string) => readFile(path.join(/* turbopackIgnore: true */ build, file), "utf8");
+  const inBuild = (file: string) => path.join(/* turbopackIgnore: true */ build, file);
+  const read = (file: string) => readFile(inBuild(file), "utf8");
   try {
     const { rootMainFiles } = JSON.parse(await read("build-manifest.json")) as { rootMainFiles: string[] };
     const shell = await Promise.all(rootMainFiles.map(read));
@@ -35,7 +36,14 @@ async function mapFiles(): Promise<string[]> {
     const wanted = lists
       .map((list) => JSON.parse(list) as string[])
       .filter((list) => list.length > 1 || enabledLanguages().length === 1);
-    return [...new Set(wanted.flat())];
+    // Leaflet and the map in it last, the list with the largest file: the
+    // screen can be prepared without them (icepik-app.tsx), but not without
+    // its texts and styles.
+    const size = async (list: string[]) =>
+      Math.max(...(await Promise.all(list.map(async (file) => (await stat(inBuild(file))).size))));
+    const sizes = await Promise.all(wanted.map(size));
+    const last = sizes.indexOf(Math.max(...sizes));
+    return [...new Set([...wanted.filter((_, i) => i !== last), ...wanted.slice(last, last + 1)].flat())];
   } catch {
     return [];
   }
