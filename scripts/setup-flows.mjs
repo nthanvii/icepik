@@ -42,6 +42,8 @@
 //   - pressed in the first moments: a dialog or a report comes once its code and
 //     the account are here, or a message does, and never over what the person
 //     went on to do; without live updates the list says so;
+//   - answers that come late: an older reload of the sightings never takes away
+//     what a newer one brought;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -52,7 +54,7 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,language
+//            waiting,late,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -1501,6 +1503,65 @@ if (wants("waiting")) {
     });
     check("...nor after Escape", !(await escape.page.locator(".modal .settings").count()));
     await escape.context.close();
+  }
+}
+
+// The page comes back to the front, or the connection does: both load what is
+// on the map, and the person's own posts and votes, once more.
+const comeBack = (page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+const backOnline = (page) => page.evaluate(() => void window.dispatchEvent(new Event("online")));
+
+// Holds back the answers to the page's own requests for one of the database's
+// tables, from hold.start() on: hold.held has them, oldest first.
+async function holdReads(context, table) {
+  const hold = { held: [], on: false, start: () => (hold.on = true), waiting: (count) => until(() => hold.held.length >= count) };
+  await context.route(new RegExp(`/rest/v1/${table}\\?`), async (route) => {
+    if (!hold.on || route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const rows = await response.json();
+    hold.held.push({ rows, answer: (json = rows) => route.fulfill({ response, json }), fail: () => route.fulfill({ status: 500, body: "" }) });
+  });
+  return hold;
+}
+async function until(done, timeout = 8000) {
+  for (const end = Date.now() + timeout; Date.now() < end; ) {
+    if (done()) return true;
+    await new Promise((later) => setTimeout(later, 50));
+  }
+  return false;
+}
+const row = (page, text) => page.locator(".report-list .report-row").filter({ hasText: text });
+const shows = (locator, timeout = 5000) => locator.first().waitFor({ timeout }).then(() => true, () => false);
+
+if (wants("late")) {
+  for (const newer of ["answers", "fails"]) {
+    // Two reloads at once. A sighting is posted after the first was answered in
+    // the database; that first answer arrives last.
+    const context = await returning();
+    const reloads = await holdReads(context, "sightings");
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    reloads.start();
+    await backOnline(page);
+    await reloads.waiting(1);
+    await comeBack(page);
+    await reloads.waiting(2);
+    const [older, latest] = reloads.held;
+    const between = [...latest.rows, { ...latest.rows[1], id: "00000000-0000-4000-8000-000000000900", location_label: "Posted in between" }];
+    if (newer === "answers") {
+      await latest.answer(between);
+      const there = await shows(row(page, "Posted in between"));
+      await older.answer();
+      await page.waitForTimeout(500);
+      check("A reload that answers late doesn't take away what a newer one brought", there && (await row(page, "Posted in between").count()) === 1, JSON.stringify({ there }));
+    } else {
+      await latest.fail();
+      await page.waitForTimeout(500);
+      await older.answer(between);
+      check("...but it counts when the newer one failed", await shows(row(page, "Posted in between")));
+    }
+    await context.close();
   }
 }
 
