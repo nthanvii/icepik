@@ -11,6 +11,8 @@
 //   - tapping one opens the sighting on /, never /demo, with nothing in the URL,
 //     and it is called gone only once an up-to-date list doesn't have it: not
 //     while ICEPik, back from the background, is still loading what it missed;
+//     its card is never behind something else: what only shows something closes,
+//     and what the person is in the middle of stays, with the card after it;
 //   - every change to what is watched reaches the server, and a failed one
 //     is sent again when the network is back or on the next open;
 //   - turning off, Clear this device and deleting the account delete on the
@@ -24,8 +26,8 @@
 //   - the Alerts screen: its warning, box and button, and what each state says;
 //
 //   node scripts/alerts-flows.mjs           starts the stand-ins and `next dev`
-//   Options: --only headers,fresh,enable,push,tap,asleep,sync,stop,teardown,
-//            realtime,screen
+//   Options: --only headers,fresh,enable,push,tap,asleep,busy,sync,stop,
+//            teardown,realtime,screen
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
 //
 // It starts scripts/mock-supabase.mjs on ports 54321 (the real map) and
@@ -46,14 +48,14 @@ import { webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { either, holdToTheEnd } from "./lib/app-states.mjs";
+import { either, guard, holdToTheEnd, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
 
 cli({
   name: "scripts/alerts-flows.mjs",
   about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
-  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, busy, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
   example: "node scripts/alerts-flows.mjs --only push,tap",
 });
 
@@ -1048,6 +1050,109 @@ if (wants("asleep")) {
   after = { there: await mapIsThere(), gone: await saysGone() };
   check("...nor while the list isn't live", after.there && !after.gone, JSON.stringify(after));
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await alerts(page, "disableAlerts");
+  await context.close();
+}
+
+// --- 5c. An alert tapped while something else is open ------------------------------
+
+if (wants("busy")) {
+  await clearMockRows();
+  const context = await newContext();
+  const page = await openPage(context, "/");
+  await guard(page);
+  await savePlaces(page);
+  await enableWith(page);
+  const worker = await alertsWorker(context);
+  async function tap(id = FIXTURE_ID) {
+    await tapAlert(worker, { id, lat: 39.953, lng: -75.165 });
+    await waitFor(async () => (await readCopy(page, ["pendingOpen"]))?.pendingOpen === null, 5000, "the page to read the alert");
+  }
+  remember("39.953");
+  const desktop = { layout: "desktop", compact: false };
+  // The alert's card, with nothing over it.
+  const cardShows = (timeout = 5000) =>
+    page
+      .waitForFunction(
+        () => {
+          const card = document.querySelector(".detail-card");
+          if (!card?.checkVisibility({ visibilityProperty: true }) || card.closest("[inert]")) return false;
+          const { x, y, width, height } = card.getBoundingClientRect();
+          return /Market Street & 15th/.test(card.querySelector("h2").textContent) && card.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        },
+        null,
+        { timeout },
+      )
+      .then(() => true, () => false);
+  const there = (selector) => page.locator(selector).count().then(Boolean);
+  const focusIn = (selector) =>
+    page
+      .waitForFunction((s) => document.activeElement?.closest(s), selector, { timeout: 3000 })
+      .then(() => true, () => false);
+  const closeCard = async () => {
+    await page.click(".detail-card .detail-head .icon-button");
+    await page.waitForSelector(".detail-card", { state: "detached" });
+  };
+
+  // What only shows something closes.
+  for (const [what, open, selector, focus] of [
+    ["Settings", STEPS["settings-general"], ".modal", ".detail-card"],
+    ["Know Your Rights", STEPS.rights, ".modal", ".detail-card"],
+    ["The profile menu", STEPS.profile, "#profile-menu", ".rail-settings"],
+  ]) {
+    await open(page, desktop);
+    await tap();
+    const seen = { card: await cardShows(), open: await there(selector), focus: await focusIn(focus) };
+    check(`${what} gives way to a tapped alert's card, and focus isn't lost`, seen.card && !seen.open && seen.focus, JSON.stringify(seen));
+    if (seen.open) await page.keyboard.press("Escape");
+    await closeCard();
+  }
+
+  // What the person is in the middle of stays as it is; the card comes after it.
+  const username = ".account-form input[autocomplete='username']";
+  for (const [what, open, field, close] of [
+    ["Log in", STEPS.login, username, ".modal-head .icon-button"],
+    ["Delete my account", STEPS.delete, null, ".modal-head .icon-button"],
+    ["The setup", STEPS["setup-theme"], null, '.modal-layer[data-kind="setup"] .modal-head .icon-button'],
+    ["Choosing a spot", STEPS.pick, null, ".pick-banner .secondary-button"],
+    ["The report form", STEPS["report-form"], ".modal textarea", ".modal .form-actions .secondary-button"],
+    ["Naming a place", STEPS.name, ".place-form input", ".place-form .secondary-button"],
+  ]) {
+    // Another card is open before: Cancel puts it back, and the alert's comes over it.
+    if (what === "Choosing a spot") await page.locator(".report-list .report-row").filter({ hasText: "South 9th Street" }).click();
+    await open(page, desktop);
+    if (field) await page.fill(field, "Half written");
+    await tap();
+    const meanwhile = { card: await cardShows(1000), open: await there(close), text: field ? await page.inputValue(field).catch(() => null) : "Half written" };
+    if (meanwhile.open) await page.click(close);
+    const after = await cardShows();
+    check(`${what} stays when an alert is tapped, and its card shows once that is closed`, !meanwhile.card && meanwhile.open && meanwhile.text === "Half written" && after, JSON.stringify({ meanwhile, after }));
+    if (await there(".detail-card")) await closeCard();
+    if (what === "The report form") await page.click(".search-clear");
+  }
+
+  // On a phone the lists and pages cover the whole map.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await STEPS.rights(page);
+  await tap();
+  check("On a phone, Know Your Rights gives way to the card", (await cardShows()) && !(await there(".modal")));
+  if (await there(".modal")) await page.click(".modal-head .icon-button");
+  if (await there(".detail-card")) await closeCard();
+  await STEPS.pick(page);
+  await tap();
+  const early = (await cardShows(1000)) || !(await there(".pick-banner"));
+  await page.click(".pick-banner .secondary-button");
+  check("...choosing a spot stays, and the card shows once that is closed", !early && (await cardShows()));
+  if (await there(".detail-card")) await closeCard();
+  await watchNotices(page);
+  await page.click(".rail-reports");
+  await tap("00000000-0000-4000-8000-000000000998");
+  await waitFor(async () => (await notices(page)).includes("That sighting is no longer on the map."), 5000, "the gone notice").catch(() => undefined);
+  check(
+    "...and the list gives way to the map when the sighting is gone",
+    (await notices(page)).includes("That sighting is no longer on the map.") && (await there('.app[data-panel="closed"]')),
+  );
 
   await alerts(page, "disableAlerts");
   await context.close();

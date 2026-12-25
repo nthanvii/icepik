@@ -108,6 +108,9 @@ export type SettingsProps = {
   onCloseGuard: (question: string | null) => void;
   // Whether a recovery key is being made: nothing closes Settings then.
   onBusy: (busy: boolean) => void;
+  // Whether a form is open (or a new recovery key), not just a section to read
+  // or switch: a tapped alert closes Settings only without one.
+  onForm: (open: boolean) => void;
   // Opens the setup (setup-screen.tsx) in place of Settings.
   onOpenSetup?: () => void;
   // Inside the setup's Account step: Settings starts at Log in or Save
@@ -126,7 +129,7 @@ export function SettingsDialog(outerProps: Props) {
   const { start, onExit } = outerProps;
   // In the setup, "close Settings" means the account step is over.
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
-  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard } = props;
+  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm } = props;
   const [view, setView] = useState<View>(start ?? "main");
   const demo = useDemo();
   // Phones show the sections as a list that opens each one (null: the list);
@@ -185,6 +188,12 @@ export function SettingsDialog(outerProps: Props) {
     onCloseGuard(view === "key" ? t("settings.closeWithKey") : null);
   }, [view, onCloseGuard, t]);
   useEffect(() => () => onCloseGuard(null), [onCloseGuard]);
+
+  const formOpen = view !== "main" && view !== "policy";
+  useEffect(() => {
+    onForm(formOpen);
+    return () => onForm(false);
+  }, [formOpen, onForm]);
 
   // Each view starts at the top. Its heading takes focus, so keyboard users
   // carry on from the top and screen readers read it; Back returns focus to
