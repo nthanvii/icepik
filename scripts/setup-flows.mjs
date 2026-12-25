@@ -45,7 +45,8 @@
 //   - answers that come late: an older reload of the sightings never takes away
 //     what a newer one brought, nor does one of the person's own votes undo a
 //     vote made meanwhile, or another account's posts replace this one's, and
-//     after a reload that failed they are still theirs;
+//     after a reload that failed they are still theirs; the answer to a delete
+//     or a vote closes only the card it is about, and focus goes to the map;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -1781,6 +1782,53 @@ if (wants("late")) {
     await page.waitForTimeout(500);
     check("The last account's posts, arriving late, don't replace this one's", there && last.length > 0 && (await mine.count()) === 1, JSON.stringify({ there, late: last.length }));
     await context.close();
+  }
+
+  for (const what of ["a delete", "a vote on a sighting that is gone"]) {
+    // With the keyboard: the person deletes their own report, or votes on one
+    // that the server doesn't have, and goes on to another sighting or waits.
+    for (const goesOn of [true, false]) {
+      const context = await returning({ position: PHILADELPHIA });
+      const page = await context.newPage();
+      await guard(page);
+      await page.route(/\/rest\/v1\/sightings\?/, async (route) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        await route.fulfill({ response, json: [...rows, { ...rows[1], id: pinId(901), location_label: "Gone since" }] });
+      });
+      await page.goto(url, { waitUntil: "domcontentloaded" });
+      await waitForMap(page);
+      if (what === "a delete") {
+        await STEPS["report-form"](page, { layout: "desktop" });
+        await page.locator(".modal .choice").first().click();
+        await page.click(".modal .report-submit");
+        await page.getByRole("button", { name: "Delete this sighting" }).click();
+      } else {
+        await row(page, "Gone since").click();
+        await page.click(".detail-footer .secondary-button");
+      }
+      let answer;
+      const held = new Promise((done) => (answer = done));
+      let asked = false;
+      await page.route(`${url}/`, async (route) => {
+        if (route.request().method() === "POST") await ((asked = true), held);
+        await route.fallback();
+      });
+      const button = page.locator(what === "a delete" ? ".detail-footer .danger-button" : ".detail-footer .vote-up");
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await until(() => asked);
+      if (goesOn) await row(page, "Market Street & 15th").click();
+      answer();
+      const told = await page
+        .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent === text, what === "a delete" ? "Sighting deleted." : "This sighting no longer exists.", { timeout: 5000 })
+        .then(() => true, () => false);
+      await page.waitForTimeout(300);
+      const card = await page.locator(".detail-card h2").allTextContents();
+      if (goesOn) check(`A late answer to ${what} leaves another card open`, told && card.length === 1 && card[0].includes("Market Street & 15th"), JSON.stringify({ told, card, notice: await notice(page) }));
+      else check(`After ${what}, the card closes and focus goes to the map`, told && !card.length && (await activeIs(page, ".leaflet-container")), JSON.stringify({ told, card, notice: await notice(page) }));
+      await context.close();
+    }
   }
 }
 

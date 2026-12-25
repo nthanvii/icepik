@@ -360,7 +360,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
-| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
+| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
 | 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
 | 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave |  |
@@ -1087,6 +1087,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: both call `setSelectedId(null)` without looking at which card is open. Steps: open your own report, Delete, confirm, and tap another pin before the server answers: the other card closes. Without tapping anything else: after Delete the card goes with focus inside it, and nothing moves focus, so a keyboard or screen reader user is back at the top of the page. `closeCard` (894) and `onSelectedGone` (1152) both take care of that; these two don't. If the live event of the deletion arrives before the server's answer, `onSelectedGone` first says "That sighting is no longer on the map." and then "Sighting deleted." follows.
 - Fix: `setSelectedId((open) => (open === id ? null : open))`, and the same focus step as `onSelectedGone` (opener, then the map). For a delete, the opener was the deleted row or pin, so focus lands on the map.
 - Checks: none; no script votes on or deletes a sighting.
+- Done in stage 2: the answer to a delete or a vote only takes the sighting off the map. The card then closes in the one place that closes a card whose sighting is gone, so another open card stays, and the focus goes to what opened the card, or to the map. Checks: `setup-flows.mjs` (`late`), four of them failed on the code before. Left as it was: if the live event of the deletion comes before the server's answer, "That sighting is no longer on the map." still shows for a moment before "Sighting deleted.".
 
 ### 2.9 The card of a group vanishes when only one of its sightings is left
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
