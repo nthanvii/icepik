@@ -1719,6 +1719,56 @@ if (wants("waiting")) {
       check(`${size}: ...and nothing else with it after a double press`, (await twice.page.locator(".modal .settings").count()) === 1 && !twice.started && !cards, `report ${twice.started}, ${cards} cards`);
       await twice.context.close();
     }
+    {
+      // On a phone the second tap lands on the map, which would zoom in at a
+      // double click. Where the pins are among themselves tells the zoom.
+      const pins = (page) => page.evaluate(() => JSON.stringify([...document.querySelectorAll(".leaflet-marker-icon")].map((pin) => pin.style.transform)));
+      let before = "";
+      const taps = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".panel-settings");
+        const box = await page.locator('#profile-menu [data-tab="general"]').boundingBox();
+        before = await pins(page);
+        for (let i = 0; i < 2; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: i + 1, delay: 20 });
+        await page.waitForTimeout(700);
+      }, CLIENT, null, "390x844");
+      const after = await pins(taps.page);
+      check("390x844: ...nor does the map zoom in", (await taps.page.locator(".modal .settings").count()) === 1 && after === before, `${before.length}, then ${after.length}`);
+      await taps.context.close();
+      const moved = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".panel-settings");
+        await page.click('#profile-menu [data-tab="general"]');
+        await page.waitForTimeout(700);
+        const finger = await page.context().newCDPSession(page);
+        const touch = (type, x, y) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+        const { x, y } = await mapPoint(page);
+        await touch("touchStart", x, y);
+        for (let i = 1; i <= 8; i++) await touch("touchMove", x - 10 * i, y);
+        await touch("touchEnd");
+      }, CLIENT, null, "390x844");
+      check("390x844: ...and it doesn't open over a map that is being moved", !(await moved.page.locator(".modal .settings").count()));
+      await moved.context.close();
+      // A phone that is busy gets to both presses late, one right after the
+      // other. They were made most of a second apart, so they are two.
+      const busy = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".rail-settings");
+        const from = await page.locator('#profile-menu [data-tab="general"]').boundingBox();
+        const to = await page.locator(".search input").boundingBox();
+        const mouse = await page.context().newCDPSession(page);
+        const press = ({ x, y, width, height }) =>
+          ["mousePressed", "mouseReleased"].map((type) => mouse.send("Input.dispatchMouseEvent", { type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1 }));
+        await page.evaluate(() => void setTimeout(() => { for (const end = performance.now() + 1600; performance.now() < end; ); }, 20));
+        await new Promise((later) => setTimeout(later, 100));
+        const first = press(from);
+        await new Promise((later) => setTimeout(later, 900));
+        await Promise.all([...first, ...press(to)]);
+        await page.waitForTimeout(100);
+      });
+      check("A busy phone doesn't take the next press for a double press", !(await busy.page.locator(".modal .settings").count()) && (await activeIs(busy.page, search)));
+      await busy.context.close();
+    }
     let focus = false;
     const away = await press(async (page) => {
       await toSettings(page);

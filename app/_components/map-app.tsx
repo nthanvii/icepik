@@ -772,7 +772,7 @@ export function MapApp() {
 
   // In the first moments a press may have to wait: for a dialog's code, or for
   // the saved account. The last press counts, and only until the person presses
-  // or types something else, or goes Back (backPressed) or to the search with
+  // or types something else, moves the map, or goes Back (backPressed) or to the search with
   // Ctrl+K, so that nothing opens over what they went on to do.
   // (The second press of a double press belongs to the first.)
   const { opened, willOpen } = useSecondPress();
@@ -999,8 +999,10 @@ export function MapApp() {
   const roamTimer = useRef<number | undefined>(undefined);
   function roam(moving: boolean) {
     window.clearTimeout(roamTimer.current);
-    if (moving) setRoaming(true);
-    else roamTimer.current = window.setTimeout(() => setRoaming(false), ROAM_REST_MS);
+    if (moving) {
+      waiting.current?.abort();
+      setRoaming(true);
+    } else roamTimer.current = window.setTimeout(() => setRoaming(false), ROAM_REST_MS);
   }
   useEffect(() => () => window.clearTimeout(roamTimer.current), []);
 
