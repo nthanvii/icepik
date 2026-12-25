@@ -215,6 +215,9 @@ type Picking = "report" | PlaceName | "custom" | null;
 type NoticeMessage = { key: MessageKey; values?: Values };
 type Notice = string | NoticeMessage;
 const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
+// Which notice it is, where code needs to know: the demo's opening one, and
+// the one that says the connection is lost.
+type NoticeKind = "demo-about" | "connection-lost";
 const noticeSignature = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // Home or work from a search for a whole city or area: tap it instead.
@@ -422,9 +425,7 @@ export function MapApp() {
   const [starterHidden, setStarterHidden] = useState(false);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  // Which notice is showing, where code needs to know: the demo's opening one.
-  const [noticeKind, setNoticeKind] = useState<"demo-about" | null>(null);
+  const [notice, setNotice] = useState<{ says: Notice; kind: NoticeKind | null } | null>(null);
   const noticeTimer = useRef<number | undefined>(undefined);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -526,17 +527,16 @@ export function MapApp() {
     }, NOTICE_MS);
   }, []);
   const showNotice = useCallback(
-    (message: Notice, kind: "demo-about" | null = null) => {
+    (says: Notice, kind: NoticeKind | null = null) => {
       noticeKept.current = false;
-      setNoticeKind(kind);
       window.clearTimeout(noticeAgain.current);
-      const signature = noticeSignature(message);
+      const signature = noticeSignature(says);
       if (noticeNow.current === signature) {
         // The same message again (a second pin refused in a row): screen
         // readers only announce a change, so it goes away for a moment first.
         setNotice(null);
-        noticeAgain.current = window.setTimeout(() => setNotice(message), 150);
-      } else setNotice(message);
+        noticeAgain.current = window.setTimeout(() => setNotice({ says, kind }), 150);
+      } else setNotice({ says, kind });
       noticeNow.current = signature;
       startNoticeTimer();
     },
@@ -1476,7 +1476,7 @@ export function MapApp() {
   }
 
   function togglePanel() {
-    const opening = !(panelOpen ?? !isPhone());
+    const opening = !panelShown;
     // Hidden cards keep their scroll position. Start from the top, so the
     // list of sightings is what shows first.
     if (opening) document.getElementById("panel-cards")?.scrollTo(0, 0);
@@ -2094,13 +2094,10 @@ export function MapApp() {
 
   // On a first visit to /demo, the demo's opening notice and the reason for
   // the location prompt show together, so the prompt is never unexplained.
-  const noticeContent = notice
-    ? typeof notice === "string"
-      ? notice
-      : t(notice.key, notice.values)
-    : "";
+  const says = notice?.says ?? "";
+  const noticeContent = typeof says === "string" ? says : t(says.key, says.values);
   const noticeText =
-    notice && noticeKind === "demo-about" && me.status === "asking"
+    notice?.kind === "demo-about" && me.status === "asking"
       ? t("demo.aboutWithLocationAsk")
       : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
