@@ -28,6 +28,10 @@ export const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 // that the server doesn't know (lib/i18n/dev.ts).
 const DEV = process.env.NEXT_PUBLIC_I18N_DEV === "1";
 
+// Someone who agreed to this version goes straight to the map: for them the
+// script also adds app/api/map-files/route.ts to the page, which asks for the
+// map's files early.
+//
 // lang: the language of the page. policyVersion: today's.
 export function startScript(lang: LangCode, policyVersion: string) {
   const js = JSON.stringify;
@@ -45,5 +49,6 @@ var p=get(${js(POLICY_KEY)}),m=[];
 if(p===${js(policyVersion)}||${otherLanguage})m.push("hold");
 if(p!==null)m.push("updated");
 if(get(${js(BACKGROUND_MOTION_KEY)})==="off")m.push("still");
-document.documentElement.setAttribute("data-start",m.join(" "))})()`;
+document.documentElement.setAttribute("data-start",m.join(" "));
+if(p===${js(policyVersion)}&&/^\\/(demo)?$/.test(location.pathname)){var s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
 }

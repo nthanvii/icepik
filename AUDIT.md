@@ -352,6 +352,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
 | 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
 | 1.37 | React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.38 | The browser learns the names of the map's files one round trip too late | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -940,7 +941,17 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx`, `app/_components/map-code.tsx`, `app/_components/map-app.tsx`, `lib/first-sightings.ts`, `lib/use-live-sightings.ts`.
 - Problem: for someone who agreed before, three things waited for each other although they needn't. The map's code and the sightings were asked for only when React had started. The map screen was drawn only when all of its code was here, with Leaflet, the largest file, as the last. Then it was drawn a second time for the sightings, which had arrived long before.
 - Fix: `instrumentation-client.ts`, which Next.js runs before React starts, asks for the code and the sightings, only when today's terms were agreed to on this phone. Leaflet and the map in it are a download of their own, and React prepares the rest of the screen out of sight meanwhile (`<Activity>`: nothing of it runs or shows before the map is there). Sightings that are here already are in the first drawing.
-- Done in stage 2, as described. New checks in `setup-flows.mjs` (`loading`).
+- Done in stage 2, as described. New checks in `setup-flows.mjs` (`loading`). The numbers are under 1.38.
+
+### 1.38 The browser learns the names of the map's files one round trip too late
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, as 1.37. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/start-script.ts`, `app/api/map-files/route.ts` (new).
+- Problem: only the shell's own code knows which files the map needs, so they were asked for once all of it had arrived. On a slow connection the line is then empty for a whole round trip.
+- Fix: a small script of ICEPik's own, at the new address `/api/map-files`, knows the names, which the build writes into it. The page asks for it only when today's terms were agreed to on this phone. It asks for the map's files when at most one of the shell's is still missing: earlier, they would slow the shell down. If the build can't find the names, the script does nothing and everything loads as before.
+- It sends nothing about the person: the address is the same for everyone, and it is a file made at the build. It is a new address on ICEPik's own site, so the owner is told.
+- With a second language (stage 3) the script leaves the texts to the map's code, because it can't tell which language the phone shows.
+- Tried and left out: preloading through React's own script tags (no gain); starting when two or three of the shell's files are still missing (slower); drawing the list a frame after the pins (no proven difference).
+- Done in stage 2, as described. First pin of a returning person with an empty cache, 1.37 and 1.38 together, 5 runs each at a slowdown of 5.55: 3673 (3604 to 3809) ms before all stages, 2461 (2423 to 2550) ms with them. With a full cache: 2494 (2290 to 2686) before, 1272 (1201 to 1552) with them. New checks in `setup-flows.mjs` (`loading`): the names are the ones the map loads, nothing is downloaded twice, also where the host adds a version to every address.
 
 ## Looked at and left alone (area 1)
 

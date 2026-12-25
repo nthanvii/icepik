@@ -1136,7 +1136,7 @@ async function returning(options = {}) {
 // the outline of the covered places): act() answers "fail", or a promise to
 // wait for, or nothing. Every other file goes through. Style files name much of
 // what the code does too, so they are looked at only where `files` says so.
-async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|json)$/) {
+async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|json)(\?|$)/) {
   await context.route(files, async (route) => {
     // Still under way when a check closes its page: nothing to answer.
     const response = await route.fetch().catch(() => null);
@@ -1204,6 +1204,37 @@ if (wants("loading")) {
     await context.close();
   }
 
+  for (const path of ["/", "/demo"]) {
+    // The page names the map's files itself (app/api/map-files): they must be
+    // the ones the map really loads, or they are downloaded for nothing. (Also
+    // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
+    const context = await returning();
+    const asked = [];
+    context.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
+    });
+    let release;
+    const held = new Promise((done) => (release = done));
+    // React's own code comes last: until then only the script can ask.
+    await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url + path, { waitUntil: "commit" });
+    const answer = await context.request.get(`${url}/api/map-files`);
+    const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
+    const names = JSON.parse((await answer.text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}${version}`);
+    for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
+    const early = names.filter((name) => asked.includes(name)).length;
+    check(`${path}: the map's files are asked for while the page's own code is still arriving`, names.length > 3 && early === names.length, `${early} of ${names.length}`);
+    release();
+    const pins = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+    const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
+    const unused = names.filter((name) => !used.includes(name));
+    const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
+    check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
+    await context.close();
+  }
   {
     // The map's own file takes two seconds longer than the screen's code.
     const context = await returning();
