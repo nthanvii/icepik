@@ -2802,7 +2802,7 @@ export function MapApp() {
         <div className="modal-layer" data-kind="setup" role="presentation" hidden={!setupShown}>
           {/* Log in and Save account only (CSS :has), as in Settings. */}
           <div className="account-logo" aria-hidden="true">
-            <BrandLogo className="account-logo-image" />
+            <BrandLogo className="account-logo-image" loading="lazy" />
           </div>
           <section
             className="modal"
@@ -2850,7 +2850,7 @@ export function MapApp() {
               dialog on tablets and desktop. */}
           {modal === "settings" ? (
             <div className="account-logo" aria-hidden="true">
-              <BrandLogo className="account-logo-image" />
+              <BrandLogo className="account-logo-image" loading="lazy" />
             </div>
           ) : null}
           <section

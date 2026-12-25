@@ -1074,6 +1074,31 @@ if (wants("settings")) {
   await page.waitForSelector(".modal .settings");
   check("From there, Settings opens in the page's place", !(await page.locator('.modal-layer[data-kind="rights"]').count()));
   await context.close();
+
+  // The logo above Log in and Save account shows on large screens only.
+  for (const size of ["390x844", "1280x800"]) {
+    const large = size === "1280x800";
+    const context = await returning({ size });
+    const page = await openPage(context);
+    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForTimeout(500);
+    let logos = 0;
+    page.on("request", (request) => /icepik-logo/.test(request.url()) && logos++);
+    await page.click(large ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    await page.waitForSelector(".modal .settings");
+    await page.waitForTimeout(500);
+    if (!large) {
+      check("On a phone, opening Settings doesn't download the logo nobody sees", logos === 0, `${logos} downloads`);
+    } else {
+      await page.click('[data-opens="login"]');
+      const logo = page.locator(".account-logo img");
+      await logo.waitFor({ timeout: 3000 }).catch(() => {});
+      const there = await logo.evaluate((img) => img.decode().then(() => img.naturalWidth > 0 && img.getBoundingClientRect().height > 50, () => false));
+      check("On a large screen, the logo shows above Log in", there);
+    }
+    await context.close();
+  }
 }
 
 if (wants("demo")) {

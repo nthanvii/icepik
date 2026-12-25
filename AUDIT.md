@@ -336,7 +336,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
 | 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
 | 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
-| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved |  |
+| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
@@ -819,6 +819,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: `loading="lazy"` on these two, as the rail's logos already have (map-app.tsx:2042-2043). The logos inside the forms (settings-dialog.tsx:881 and 1011, account-recovery.tsx:174, 331, 477 and 548) can stay as they are: they exist only while such a form is open, and then the same file shows anyway. The logo then arrives when Log in or Save account opens, so for that person it can appear a moment after the form; its box keeps its size.
 - Gain: 53 KB, or 27 after 1.5, once per empty cache, at the moment Settings opens.
 - Checks: capture-layout.mjs (`auth-logo`) for the box; look at the logo above Log in on a large screen.
+- Done in stage 2, as described. New check in `setup-flows.mjs` (`settings`): it fails on the code before it.
 
 ### 1.23 Tailwind adds classes nobody uses
 - Group: A. Stage: 3 (globals.css). Risk: low. Effort: small. Recommend: yes.
