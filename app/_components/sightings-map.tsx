@@ -149,6 +149,28 @@ function middleFor(map: L.Map, at: L.Point, free: Padding, zoom: number) {
   return map.unproject(at.subtract([(left - right) / 2, (top - bottom) / 2]), zoom);
 }
 
+// Does this once the page has been in view for so long in one go: a page in
+// the background draws nothing, so nothing can be late there. Returns what
+// calls it off.
+function afterInView(ms: number, run: () => void) {
+  let timer: number | undefined;
+  const start = () => {
+    window.clearTimeout(timer);
+    if (!document.hidden) timer = window.setTimeout(done, ms);
+  };
+  const stop = () => {
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", start);
+  };
+  function done() {
+    stop();
+    run();
+  }
+  document.addEventListener("visibilitychange", start);
+  start();
+  return stop;
+}
+
 export function SightingsMap({
   ref,
   sightings,
@@ -336,6 +358,7 @@ export function SightingsMap({
     let cancelled = false;
     let stopFollowingTheme = () => {};
     let stopWatchingSize = () => {};
+    let stopWaitingForMap = () => {};
 
     if (!node.current) return;
 
@@ -429,6 +452,7 @@ export function SightingsMap({
         if (failed || cancelled) return;
         failed = true;
         vectorMap.current = null;
+        stopWaitingForMap();
         stopFollowingTheme();
         layer?.remove();
         showRasterMap();
@@ -461,27 +485,20 @@ export function SightingsMap({
 
         const glMap = created.getMaplibreMap();
         vectorMap.current = glMap;
-        let styled = false;
         // A style that never arrives (a stalled connection) would leave the
         // map blank: after 12 seconds without one, show the map images.
-        const styleTimer = window.setTimeout(() => {
-          if (!styled) fallBack();
-        }, 12000);
+        stopWaitingForMap = afterInView(12000, fallBack);
         // The same if the style loads but its map data can't: no vector
         // tile has arrived 15 seconds after the style.
         let tiled = false;
-        let tileTimer: number | undefined;
         glMap.once("style.load", () => {
-          styled = true;
-          window.clearTimeout(styleTimer);
-          tileTimer = window.setTimeout(() => {
-            if (!tiled) fallBack();
-          }, 15000);
+          stopWaitingForMap();
+          if (!tiled) stopWaitingForMap = afterInView(15000, fallBack);
         });
         glMap.on("sourcedata", (event) => {
           if (event.tile && !tiled) {
             tiled = true;
-            window.clearTimeout(tileTimer);
+            stopWaitingForMap();
           }
         });
         // Once a tile has loaded, an error (one tile that didn't load, say)
@@ -713,6 +730,7 @@ export function SightingsMap({
       cancelled = true;
       stopFollowingTheme();
       stopWatchingSize();
+      stopWaitingForMap();
       drawMap.current = null;
       vectorMap.current = null;
       map.current?.remove();
