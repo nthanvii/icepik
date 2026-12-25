@@ -151,7 +151,7 @@ Each check fails on the first commit and passes on the second. The numbers are c
 
 | Item | Bug | Fails on | Passes on | Command, with the commit in place of C |
 |---|---|---|---|---|
-| 4.1 to 4.3, 4.26, 4.31, 4.34 to 4.38, 4.42, 4.43 | The photo covers (pull request 38, before stage 1): covers could be lost, photos could close unseen, focus went missing. Its commits were squashed, so this shows them together | `0b2af95`: stops, 14 fail | `c328fd0`: P38B | `try C c328fd0 "node scripts/photo-flows.mjs"` |
+| 4.1 to 4.3, 4.26, 4.31, 4.34 to 4.38, 4.42, 4.43 | The photo covers (pull request 38, before stage 1): covers could be lost, photos could close unseen, focus went missing. Its commits were squashed, so this shows them together | `0b2af95`: stops, 14 fail | `c328fd0`: 141, 141, 0 | `try C c328fd0 "node scripts/photo-flows.mjs"` |
 | 4.44 | A double tap on a photo's tile covered the photo, or added a cover | `240daf5`: 25, 22, 3 | `c802b40`: 25, 25, 0 | `try C 5e07bac "node scripts/photo-flows.mjs --only twice"` |
 | 9.2 | The demo's SQL file couldn't run after the schema | `0b2af95`: 7, 2, 5 | `08d4609`: 7, 7, 0 | `alone C 08d4609 "node scripts/demo-sql-check.mjs"` |
 | 1.20 | A page fetched ahead of time came without its protective headers | `3b7f531`: 16, 15, 1 | `a779943`: 16, 16, 0 | `alone C a779943 "node scripts/alerts-flows.mjs --only headers"` |
