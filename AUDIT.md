@@ -364,7 +364,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
 | 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
 | 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave |  |
-| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved |  |
+| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved |  |
 | 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved |  |
 | 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved |  |
@@ -512,7 +512,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
 | 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave |  |
 | 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
-| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved |  |
+| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved | done in stage 2 |
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | after stage 2 |  |
 | 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes | approved |  |
 | 6.7 | The lamp's pause button is already faded when it first appears | C | 3 | low | small | yes, low | approved |  |
@@ -1121,6 +1121,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - Close the setup while `startPreview` waits for `await loadServiceArea()`: nothing looks again after the wait, so the "Back to setup" banner shows with no setup to go back to.
 - Fix: before the preview starts, and after the wait for the covered area, check that the setup's location step is on screen (`.modal-layer[data-kind="setup"]:not([hidden]) [data-setup-location]`; the code finds dialogs this way at 647 and 1049). If it isn't, drop the preview and go on to the city flight at 1296.
 - Checks: `scripts/setup-flows.mjs:578-637` covers the preview when nothing interrupts it. Add the first case.
+- Done in stage 2: when the position (or the outline of the covered places) comes after the person has left the setup's Location step, the setup no longer makes way for the map: the map flies to the person's city as on any first visit, or stays where it is while a place is being chosen. What is on screen is looked at after the waiting, not before it, and a place being named counts as busy too. Checks: `setup-flows.mjs`, part `position`: the four cases of the item. All four failed on the code before.
 
 ### 2.13 The first flight to the person's city can take a just-opened card's pin away
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, low priority.
@@ -2540,6 +2541,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Steps: a new device; in the setup's Location step tap Show where I am, then Allow, where the position takes a few seconds (indoors). The line still asks for an answer already given. On the map, the line that explains the browser's question ("ICEPik asks for your location…") stays up in the same way. Seen in a browser: 12 seconds after Allow the line still asked for an answer, on the map 9 seconds after; also with Chrome's own permission switched on from outside.
 - Fix: in `onchange`, when it is granted, change "asking" to "finding" (`setStatus((current) => (current === "asking" ? "finding" : current))`) before `locate()`.
 - Checks: nothing covers it today. It fits part "preview" of `setup-flows.mjs`, but its stand-in for the permission (`pageStubs`, 128-134) always answers "prompt" and never calls `onchange`, so the stand-in has to learn to allow, and to send a late position.
+- Done in stage 2: when the person taps Allow, the line in the setup changes at once from "Waiting for your answer…" to "Finding where you are…", and on the map the line that explains the browser's question goes, as the item said. Checks: `setup-flows.mjs`, new part `position` (2 checks; its stand-ins can now allow location and hold a position back). Both failed on the code before.
 
 ### 6.5 After Remove or Delete in the setup, the line keeps the place's name in the old language
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: only as part of 6.12, not alone.
