@@ -1684,6 +1684,8 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Checks: none looks at the grouping. Add to `setup-flows.mjs`: without a location, the stand-in pins in the opening view are one `.cluster-icon` that says 8.
 - Done in stage 2, as written. The view of the whole country now opens with one circle per city instead of a heap of pins. New check: `setup-flows.mjs` (`pins`), which failed on the code before.
 - Corrected after the stage's review: a drag that ended the flight to the person's city left all pins in one circle until the next zoom, and a sighting that came while two fingers were on the map could group the others for the wrong zoom. Pins are now grouped for the zoom the map last came to rest at, also when only a drag says so. New checks, which failed before: `setup-flows.mjs`, parts `moves` (1280x800 and 390x844) and `gestures`.
+- Three tools for the translators (`fit.mjs`, `leftovers.mjs`, `review-export.mjs` in `scripts/i18n/`) waited for a pin at the opening view and stopped, because it shows a circle now. Found by the stage's review. The owner allowed the change there on 25 December 2026: they wait for a pin or a circle.
+- The accessibility check saw almost no pins any more for the same reason. It has a state of its own for them now, `pins`: 16 more screens, no failure.
 
 ### 3.2 Every change throws away and rebuilds every pin, and takes keyboard focus with it
 - Group: C (focus), and a speed gain. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.22 and 2.23.

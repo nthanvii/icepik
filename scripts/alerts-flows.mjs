@@ -1833,6 +1833,8 @@ if (wants("sender")) {
   check("After the third time it gives up, and logs only that", r.asked === 3 && !r.sent.length && r.log === '{"event":"push-sightings","error":"unexpected"}', told(r));
   r = await run(first, [() => (sender.pass(100_000), refuses()), rows(3)]);
   check("It doesn't ask again when it is too late to send", r.asked === 1 && !r.sent.length, told(r));
+  await new Promise((done) => setTimeout(done, 500));
+  check("It sends nothing any more once its work is done", sender.strays() === 0, `${sender.strays()} requests`);
 }
 
 await browser.close();

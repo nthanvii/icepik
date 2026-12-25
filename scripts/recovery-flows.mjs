@@ -114,6 +114,15 @@ const newUsername = () => `rktest_${randomBytes(5).toString("hex")}`;
 const browser = await chromium.launch();
 const requestUrls = [];
 
+// No map tiles, and neither the place search nor the reverse lookup.
+async function blockServices(page) {
+  await page.route("**/*cartocdn.com/**", (route) => route.abort());
+  await page.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
+  await page.route("**/api/reverse**", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }),
+  );
+}
+
 async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
@@ -132,11 +141,7 @@ async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
     localStorage.setItem("icepik.demo.setup", "done");
   }, setup);
   const page = await context.newPage();
-  await page.route("**/*cartocdn.com/**", (route) => route.abort());
-  await page.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: "[]" }));
-  await page.route("**/api/reverse**", (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) }),
-  );
+  await blockServices(page);
   page.on("request", (request) => requestUrls.push(request.url()));
   page.on("pageerror", (error) => console.error(`      page error: ${firstLine(error)}`));
   await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
@@ -841,7 +846,7 @@ if (wants("clear") && !liveRun) {
 
   const secondTab = async (page, path = "/") => {
     const other = await page.context().newPage();
-    await other.route("**/*cartocdn.com/**", (route) => route.abort());
+    await blockServices(other);
     await other.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
     await other.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     return other;
@@ -997,24 +1002,29 @@ if (wants("clear") && !liveRun) {
     check("Cleared while another tab was logging in: that account doesn't come back", cleared.left.length === 0 && left === 0, `${told(cleared)}, ${left} later`);
     await page.context().close();
   }
-  {
+  for (const tab of ["this", "another"]) {
     // On the demo, where a vote needs no location.
     const page = await newPage("/demo");
     for (let i = 0; i < 50 && !(await sessionOf(page, "demo")); i++) await page.waitForTimeout(100);
-    const other = await secondTab(page, "/demo");
+    const voter = tab === "this" ? page : await secondTab(page, "/demo");
     await renewals("demo", { wait: 14000 });
     await runOut(page, "demo");
-    await other.locator(".report-row").first().click();
-    await opened(other, ".detail-card");
-    await other.click(".detail-card .vote-up");
+    let sent = 0;
+    voter.on("request", (request) => request.method() === "POST" && request.url() === `${url}/demo` && sent++);
+    await voter.locator(".report-row").first().click();
+    await opened(voter, ".detail-card");
+    await voter.click(".detail-card .vote-up");
+    await voter.waitForTimeout(300);
+    if (tab === "this") await page.click(".detail-card .icon-button");
     await page.bringToFront();
     const cleared = await clear(page);
     await page.waitForTimeout(14000);
     const left = (await cookies(page)).length;
-    check("Cleared while a vote from another tab was on its way: the account doesn't come back", cleared.left.length === 0 && left === 0, `${told(cleared)}, ${left} later`);
+    check(`Cleared while a vote from ${tab} tab was on its way: the account doesn't come back`, sent > 0 && cleared.left.length === 0 && left === 0, `${sent} sent, ${told(cleared)}, ${left} later`);
     await renewals("demo", {});
     await page.context().close();
   }
+
 }
 
 if (wants("outage") && !liveRun) {

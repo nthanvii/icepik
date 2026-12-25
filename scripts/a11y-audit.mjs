@@ -97,7 +97,19 @@ const list = (value, all) => (value ? value.split(",").filter((v) => all.include
 
 const sizes = list(option("sizes"), [...SIZES, ...NARROW]);
 const schemes = list(option("schemes"), SCHEMES);
-const states = list(option("states"), STATES);
+// The map opens with a circle for all sightings of a city. "pins" is only for
+// this script: their pins, closer to.
+const states = list(option("states"), [...STATES, "pins"]);
+async function showPins(page, { compact }) {
+  await STEPS["map-only"](page, { compact });
+  await settle(page);
+  // With the keyboard: on the smallest map a button lies over the circle.
+  await page.locator(".cluster-icon").first().focus();
+  await page.keyboard.press("Enter");
+  // Small maps keep some of the eight together.
+  await page.waitForFunction(() => document.querySelectorAll(".pin-icon").length >= 4, null, { timeout: 5000 });
+  await settle(page);
+}
 const verbose = process.argv.includes("--verbose");
 
 // Errors print their first line only: Playwright's call logs can hold
@@ -625,7 +637,7 @@ async function auditSize(browser, size, scheme) {
     if (state === "consent" || state === "starter") continue;
     await openApp(page);
     try {
-      if ((await STEPS[state](page, { layout, compact })) === false) {
+      if ((await (state === "pins" ? showPins : STEPS[state])(page, { layout, compact })) === false) {
         if (PHOTO_STATES.includes(state)) photosSkipped = true;
         continue;
       }

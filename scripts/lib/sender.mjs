@@ -10,6 +10,9 @@
 //                                     { status, log, waits }: what it logged,
 //                                     and its waits in milliseconds
 //   sender.pass(ms)                   time passes, for its clock
+//   sender.strays()                   how many requests it made outside a call:
+//                                     they are refused, and never leave the
+//                                     machine
 //
 // Needs a Node that reads TypeScript as it is (22.18 or later).
 import { webcrypto } from "node:crypto";
@@ -33,6 +36,15 @@ export async function loadSender() {
   // It also listens for stray errors, which a check should see instead.
   globalThis.addEventListener ??= () => {};
   await import("../../supabase/functions/push-sightings/index.ts");
+  // From now on: what it still sends after a call has ended goes nowhere. The
+  // checks themselves only ask this machine.
+  const machine = fetch;
+  let strays = 0;
+  globalThis.fetch = async (url, init) => {
+    if (["127.0.0.1", "localhost"].includes(new URL(url instanceof Request ? url.url : url).hostname)) return machine(url, init);
+    strays++;
+    throw new TypeError("refused");
+  };
 
   async function call(body, answer) {
     const log = [];
@@ -59,5 +71,5 @@ export async function loadSender() {
       Object.assign(console, { log: real.log, error: real.error });
     }
   }
-  return { call, pass: (ms) => (passed += ms) };
+  return { call, pass: (ms) => (passed += ms), strays: () => strays };
 }
