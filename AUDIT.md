@@ -404,7 +404,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved | done in stage 2 |
-| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave |  |
+| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved | done in stage 2 |
 | 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -415,7 +415,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | after stage 2 |  |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved | not done: can't happen |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
-| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
+| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done | not done, as decided at checkpoint 1 |
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
@@ -451,7 +451,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved | done in stage 2 |
 | 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved | done in stage 2 |
 | 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved | done in stage 2 |
-| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done |  |
+| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done | not done, as decided at checkpoint 1 |
 | 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved | done in stage 2 |
 | 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved | done in stage 2 |
 | 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -493,7 +493,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | after stage 2 |  |
 | 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | after stage 2 |  |
 | 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | after stage 2 |  |
-| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved |  |
+| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: with the owner, my advice is to leave it |
 | 4.21 | The same code in several places | A | 3 | low | small | yes | approved |  |
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | after stage 2 |  |
@@ -502,7 +502,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
-| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave |  |
+| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave | not done: left, as the owner decided |
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
@@ -552,7 +552,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.22 | The switch row exists six times | A | 3 | low | small | yes | approved |  |
 | 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
-| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave |  |
+| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
 | 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved | done in stage 2 |
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | after stage 2 |  |
@@ -2083,6 +2083,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Fix: `createImageBitmap(file, { resizeWidth, resizeHeight, resizeQuality: "high" })`, then draw the bitmap and `close()` it. Give it the file, not the `<img>`: from an `<img>` the browser may do the same work on the main thread. (From general knowledge; the trial must show it.) The size and the way up have to be known before the call, and Safari must still open HEIC, so keep today's way as the fallback. `PLAN.md:236-239` describes today's way; correct it with the change. Compare the result's pixels, also of a rotated photo.
 - Gain: about half. In a trial of only this step the longest pause went from 356-377 ms to 146-231 ms (4 times slowed) and from 545-590 to 271-291 ms (6 times). The JPEG was 265 KB instead of 251, because the browser shrinks it in another way. Not tried: Safari, rotated photos, a real phone.
 - Checks: `photo-flows.mjs` (size, metadata, covers).
+- Not done in stage 2: it can't be tried here in Safari, and there a photo that comes out turned the other way would put every cover in the wrong place. For a pause that a person rarely notices (while a photo is being added) that isn't worth it. My advice is to leave it; the owner decides at checkpoint 2.
 
 ### 4.21 The same code in several places
 - Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
