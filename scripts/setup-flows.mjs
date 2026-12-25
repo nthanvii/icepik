@@ -548,8 +548,8 @@ if (wants("theme")) {
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForMap(page);
-  const modes = await page.evaluate(() => window.__modes);
-  check("A saved choice is there from the first frame (the device is dark)", modes.length > 3 && modes.every((mode) => mode === "light"), JSON.stringify([...new Set(modes)]));
+  const modes = await (await page.waitForFunction(() => window.__modes.length > 3 && window.__modes)).jsonValue();
+  check("A saved choice is there from the first frame (the device is dark)", modes.every((mode) => mode === "light"), JSON.stringify([...new Set(modes)]));
   colors = await surface(page);
   bars = await bar(page);
   check("Still one browser bar colour once the page has loaded", bars.length === 1 && bars[0] === colors.surface, JSON.stringify({ bars, colors }));

@@ -528,6 +528,37 @@ if (wants("outage") && !liveRun) {
   const mock = async (path, body) => (await fetch(`http://127.0.0.1:54321${path}`, body && { method: "POST", body: JSON.stringify(body) })).json();
   const requests = async (path) => (await mock("/__mock/requests")).filter((r) => r.path === path).length;
   const COOKIE = "sb-127-auth-token";
+  // A server action's own client renews too, once lib/supabase/proxy.ts has
+  // given up after about 26 seconds. On the demo, whose stand-in nothing else
+  // here uses, while the other checks run.
+  const vote = (async () => {
+    const demo = (answer) => fetch(`${MOCKS.demo}/__mock/renewals`, { method: "POST", body: JSON.stringify({ answer }) });
+    const page = await newPage("/demo");
+    const context = page.context();
+    const stored = async () => (await context.cookies(url)).find((c) => /^sb-.*-auth-token$/.test(c.name) && c.name !== COOKIE);
+    let cookie;
+    for (let i = 0; i < 150 && !cookie; i++) {
+      await page.waitForTimeout(200);
+      cookie = await stored();
+    }
+    const old = sessionIn(cookie?.value);
+    if (!old) return "no account on the demo";
+    await page.locator(".pin-icon").first().dispatchEvent("click");
+    await page.waitForSelector(".vote-up");
+    const value = `base64-${Buffer.from(JSON.stringify({ ...old, expires_at: Math.floor(Date.now() / 1000) - 60 })).toString("base64url")}`;
+    await context.addCookies([{ name: cookie.name, value, url }]);
+    await demo("403");
+    const start = performance.now();
+    const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url() === `${url}/demo`, { timeout: 70000 }).then((r) => r.ok(), () => false);
+    await page.click(".vote-up");
+    await page.waitForTimeout(28000);
+    await demo();
+    const ok = await answered;
+    const seconds = (performance.now() - start) / 1000;
+    const now = sessionIn((await stored())?.value);
+    await context.close();
+    return { kept: ok && seconds > 26 && now?.user.id === old.user.id && now.expires_at * 1000 > Date.now(), told: `${seconds.toFixed(1)} s, ${ok ? "answered" : "no answer"}, ${now ? "a session" : "no session"}` };
+  })().catch((error) => `${error}`);
   async function account() {
     const session = { ...(await mock("/auth/v1/signup", {})), expires_at: Math.floor(Date.now() / 1000) - 60 };
     return { id: session.user.id, token: session.access_token, cookie: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
@@ -616,6 +647,10 @@ if (wants("outage") && !liveRun) {
     const set = await answer.then((response) => response.headers.getSetCookie().filter((line) => line.startsWith(COOKIE)), () => []);
     const value = set.length === 1 && set[0].split(";")[0].slice(COOKIE.length + 1);
     check(`A server action that comes while the service ${name} keeps the account`, sessionIn(value)?.user.id === id, `${set.length} cookies`);
+  }
+  {
+    const out = await vote;
+    check("...also when the action itself has to renew the session", out.kept === true, out.told ?? out);
   }
   // The same in the browser: the map works during it, and the account is the same after it.
   for (const [answer, name] of [["503", "is down"], ["429", "is busy"], ["403", "can't be reached"]]) {

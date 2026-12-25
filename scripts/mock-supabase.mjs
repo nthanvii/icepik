@@ -233,7 +233,8 @@ const hash = (key) => createHash("sha256").update(key).digest("hex");
 const newKey = () => randomBytes(16).toString("hex").replace(/(.{4})(?!$)/g, "$1-");
 // The SQL's normalising: lower case, then only 0-9 and a-f.
 const keyHash = (typed) => hash(String(typed).toLowerCase().replace(/[^0-9a-f]/g, ""));
-const authError = (status, code, msg) => [status, { code: status, error_code: code, msg }];
+// In the format that supabase-js asks for (AUTH_VERSION below).
+const authError = (status, code, message) => [status, { code, message }];
 const dbError = (message, code = "P0001") => [400, { code, message, details: null, hint: null }];
 const replaceKey = (u) => {
   const key = newKey();
@@ -243,6 +244,7 @@ const replaceKey = (u) => {
 
 // How a session renewal is answered (POST /__mock/renewals).
 let renewals = {};
+const AUTH_VERSION = { "X-Supabase-Api-Version": "2024-01-01", "Access-Control-Expose-Headers": "X-Supabase-Api-Version" };
 
 // Auth and the recovery-key functions. Returns [status, body] or null.
 async function accounts(req, url) {
@@ -882,6 +884,7 @@ http
       (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
       const [code, json, raw, type = "image/jpeg"] = answer;
+      if (url.pathname.startsWith("/auth/") && !raw) Object.assign(h, AUTH_VERSION);
       res.writeHead(code, raw ? { ...h, "Content-Type": type } : h);
       return res.end(raw ?? (json === null ? "" : JSON.stringify(json)));
     }
