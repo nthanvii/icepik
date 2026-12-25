@@ -542,7 +542,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
 | 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
-| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved |  |
+| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.6 | With location refused, the last-opened spot is still watched while the screen says there is none | B | 3 | low | small | yes | after stage 2 |  |
 | 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides | after stage 2 |  |
 | 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low | after stage 2 |  |
@@ -2831,6 +2831,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: off, on again, `lastLocation` still true; after the first position the server's list went from 9 to 18 squares.
 - Fix: save `lastLocation: false` together with `on: false`. The person then sees its warning again. `showDetails` can stay: it changes nothing outside the phone.
 - Checks: none. `alerts-flows.mjs:1321-1327` covers switching it on and off. Add: on, alerts off, alerts on, expect it off.
+- Done in stage 2: the option is switched off when alerts are turned on, not when they go off, so it also holds for phones where alerts are off already with the option left on. Check: `alerts-flows.mjs` (`screen`), which failed on the code before: 12 squares on the server instead of 9.
 
 ### 7.6 With location refused, the last-opened spot is still watched while the screen says there is none
 - Group: B. Stage: 3. Risk: low. Effort: small. Recommend: yes; the owner chooses between the two fixes.
