@@ -338,7 +338,7 @@ Six new agents that hadn't seen the reasons for the changes read the whole stage
 | Six checks that could pass although the app was wrong: the map with less motion, the circle around the person's dot, the keyboard after a dialog opened, requests that are still open while the device is cleared, a message that never came, a reload that didn't fail | stricter now. The first four fail on copies that were broken on purpose |
 | `setup-flows.mjs` run whole failed at one check; the sender's stand-in gave the network back too early; the accessibility check saw almost no pins any more | corrected |
 | A circle pressed during the flight to the person's city takes the map to a place without sightings | fixed, 3.1 (caused by 3.1) |
-| A double press on "Cancel" above the map starts a new report, on phones and tablets | 2.61, for you to decide (it was there before stage 2) |
+| A double press on "Cancel" above the map starts a new report, on phones and tablets | 2.61, approved for stage 3 (it was there before stage 2) |
 | Two fingers put down without moving during the first flight leave the pins in one circle | 3.23, left: really rare |
 
 ## Areas read
@@ -456,7 +456,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
 | 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
 | 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
-| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | ask |  |
+| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | approved |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -1477,6 +1477,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - At 1280x800 none of this happens.
 - Fix: when something closes, ignore a second press in the same place as the first for half a second. Only in the same place, because people know the map already and may press something else on it at once. The setup's look at the map counts as something that opens.
 - Checks: add the cases to `setup-flows.mjs` (`twice`), and one that a quick press somewhere else still works.
+- The owner, 26 December 2026: yes, in stage 3.
 
 ## Speed (area 2)
 
