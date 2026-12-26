@@ -17,7 +17,7 @@
 // The browser loads this module with import(), while the terms are read or
 // once the map has started (app/_components/map-files.ts), so the outline
 // isn't part of the page's first download; the map uses it to stay
-// on these places (sightings-map.tsx), and pins to check their spot. The
+// on these places (stay-in-area.ts), and pins to check their spot. The
 // search API and the server action that posts a sighting import it directly.
 
 import outline from "./service-area.json";

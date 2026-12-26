@@ -35,7 +35,7 @@ import { ALERT_SQUARE_M, ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
 import { projectFor } from "@/lib/supabase/config";
-import { createClient, forgetSession, type Client } from "@/lib/supabase/client";
+import { forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
 import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
@@ -50,6 +50,7 @@ import {
   signInWithPasswordAgain,
   useCaptchaMessage,
   useCaptcha,
+  useKeepOpen,
   type Msg,
   type ShownKey,
 } from "./account-recovery";
@@ -69,6 +70,8 @@ import { UnitsChoice } from "./units-choice";
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
 const CLEAR_HOLD_SECONDS = 5;
+// How long Clear this device waits for the session, to end it on the server.
+const SESSION_WAIT_MS = 3000;
 
 const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
@@ -103,6 +106,11 @@ export type SettingsProps = {
   // Sets what closing Settings (Close, Escape, a click outside) must ask
   // first, or null to close at once.
   onCloseGuard: (question: string | null) => void;
+  // Whether a recovery key is being made: nothing closes Settings then.
+  onBusy: (busy: boolean) => void;
+  // Whether a form is open (or a new recovery key), not just a section to read
+  // or switch: a tapped alert closes Settings only without one.
+  onForm: (open: boolean) => void;
   // Opens the setup (setup-screen.tsx) in place of Settings.
   onOpenSetup?: () => void;
   // Inside the setup's Account step: Settings starts at Log in or Save
@@ -121,7 +129,7 @@ export function SettingsDialog(outerProps: Props) {
   const { start, onExit } = outerProps;
   // In the setup, "close Settings" means the account step is over.
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
-  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard } = props;
+  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm } = props;
   const [view, setView] = useState<View>(start ?? "main");
   const demo = useDemo();
   // Phones show the sections as a list that opens each one (null: the list);
@@ -180,6 +188,12 @@ export function SettingsDialog(outerProps: Props) {
     onCloseGuard(view === "key" ? t("settings.closeWithKey") : null);
   }, [view, onCloseGuard, t]);
   useEffect(() => () => onCloseGuard(null), [onCloseGuard]);
+
+  const formOpen = view !== "main" && view !== "policy";
+  useEffect(() => {
+    onForm(formOpen);
+    return () => onForm(false);
+  }, [formOpen, onForm]);
 
   // Each view starts at the top. Its heading takes focus, so keyboard users
   // carry on from the top and screen readers read it; Back returns focus to
@@ -320,17 +334,26 @@ export function SettingsDialog(outerProps: Props) {
           supabase={supabase}
           user={user}
           activePosts={props.activePosts}
+          onBusy={props.onBusy}
           onBack={() => go("login", '[data-opens="forgot"]')}
           onKey={showKey}
         />
       ) : null}
       {view === "newkey" ? (
-        <MakeRecoveryKey supabase={supabase} user={user} hasKey={hasKey} onBack={back} onKey={showKey} />
+        <MakeRecoveryKey
+          supabase={supabase}
+          user={user}
+          hasKey={hasKey}
+          onBusy={props.onBusy}
+          onBack={back}
+          onKey={showKey}
+        />
       ) : null}
       {view === "nokey" ? (
         <AskForRecoveryKey
           supabase={supabase}
           username={username ?? ""}
+          onBusy={props.onBusy}
           onLater={() => {
             onNotice({ key: "settings.noticeLoggedIn", values: { username: username ?? "" } });
             onClose();
@@ -812,8 +835,22 @@ function TabPane({
   );
 }
 
+// Whether a form is still on screen when its work ends: the person may have
+// closed it, or gone Back, and be somewhere else by then.
+function useOnScreen() {
+  const onScreen = useRef(false);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  return onScreen;
+}
+
 function SaveAccount({
   supabase,
+  onBusy,
   onBack,
   onSaved,
 }: Props & { onBack: () => void; onSaved: (username: string, recoveryKey: string | null) => void }) {
@@ -822,6 +859,7 @@ function SaveAccount({
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
   // For the sign-in with the new password that comes after saving.
   const captcha = useCaptcha("save-account", setMessage);
@@ -962,6 +1000,7 @@ function LogIn({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   // "Username or password is wrong" is about both fields.
@@ -999,9 +1038,9 @@ function LogIn({
     // from before recovery keys) is asked once to make one.
     const { data: hasKey } = await supabase.rpc("has_recovery_key");
     setBusy(false);
-    if (hasKey === false) return onNoKey();
+    if (hasKey === false && onScreen.current) return onNoKey();
     onNotice({ key: "settings.noticeLoggedIn", values: { username: username.trim().toLowerCase() } });
-    onClose();
+    if (onScreen.current) onClose();
   }
 
   return (
@@ -1106,6 +1145,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
   const captchaMessage = useCaptchaMessage(setMessage);
   const [wrongPassword, setWrongPassword] = useState(false);
@@ -1165,7 +1205,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     // The account is gone, so just clear this device's session.
     await supabase.auth.signOut({ scope: "local" });
     onNotice({ key: "settings.noticeAccountDeleted" });
-    onClose();
+    if (onScreen.current) onClose();
   }
 
   if (!held) {
@@ -1271,22 +1311,24 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
     // the server's copy is deleted with the stored id and secret before
     // anything is cleared ("Keep the server in step").
     await disableAlerts();
-    // Then storage. Forgetting the accepted policy returns to the first
-    // screen, which unmounts the map and its auth listener. Signing out first
-    // would let AccountStarter create a new account before the terms show.
+    // The token that ends the session on the server. A session that has run
+    // out is renewed first, which can take long: no longer than this.
+    const token = await Promise.race([
+      supabase.auth.getSession().then(({ data }) => data.session?.access_token),
+      new Promise<undefined>((resolve) => window.setTimeout(resolve, SESSION_WAIT_MS)),
+    ]).catch(() => undefined);
+    // Then everything on this device, in one step without waiting: forgetting
+    // the accepted policy brings back the terms, and people put the phone away
+    // or hand it over when they see them. Both sessions live in this browser,
+    // the map's and the demo's, and this page can't reach the other one's
+    // server, so that session only ends here. An answer from ICEPik's server
+    // that is still on its way can hold the renewed session (lib/supabase/
+    // proxy.ts) and would put it back: stop() drops every open request.
+    window.stop();
     clearDeviceStorage();
-    // Sign out of the other project as well (the real map's account on /demo,
-    // the demo's on the real map): both sessions live in this browser, and the
-    // next person to open the other page would otherwise get that account.
-    const other = projectFor(!demo).configured ? createClient(!demo, false) : null;
-    const [own, others] = await Promise.all([
-      supabase.auth.signOut({ scope: "local" }),
-      other?.auth.signOut({ scope: "local" }),
-    ]);
-    // When signOut() can't remove a session (offline with an expired token),
-    // delete it here, so the next person who agrees doesn't get that account.
-    if (own.error) forgetSession(demo);
-    if (other && others?.error) forgetSession(!demo);
+    forgetSession(demo);
+    if (projectFor(!demo).configured) forgetSession(!demo);
+    if (token) void supabase.auth.admin.signOut(token, "local").catch(() => undefined);
   }
 
   return (

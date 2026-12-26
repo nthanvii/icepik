@@ -8,7 +8,11 @@
 //     click, before the server action (which checks Turnstile);
 //   - every push shows exactly one notification, with the right words,
 //     tagged with the sighting id, even when the message is broken or empty;
-//   - tapping one opens the sighting on /, never /demo, with nothing in the URL;
+//   - tapping one opens the sighting on /, never /demo, with nothing in the URL,
+//     and it is called gone only once an up-to-date list doesn't have it: not
+//     while ICEPik, back from the background, is still loading what it missed;
+//     its card is never behind something else: what only shows something closes,
+//     and what the person is in the middle of stays, with the card after it;
 //   - every change to what is watched reaches the server, and a failed one
 //     is sent again when the network is back or on the next open;
 //   - turning off, Clear this device and deleting the account delete on the
@@ -20,9 +24,13 @@
 //     server's output or this script's output.
 //
 //   - the Alerts screen: its warning, box and button, and what each state says;
+//   - the sender (supabase/functions/push-sightings, run here in Node with a
+//     stand-in for its network) asks again whom to alert when the database
+//     doesn't answer, and still sends each alert once;
 //
 //   node scripts/alerts-flows.mjs           starts the stand-ins and `next dev`
-//   Options: --only headers,fresh,enable,push,tap,sync,stop,teardown,realtime,screen
+//   Options: --only headers,fresh,enable,push,tap,asleep,busy,sync,stop,
+//            teardown,realtime,screen,sender
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
 //
 // It starts scripts/mock-supabase.mjs on ports 54321 (the real map) and
@@ -43,13 +51,16 @@ import { webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { either, holdToTheEnd } from "./lib/app-states.mjs";
+import { either, guard, holdToTheEnd, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
+import { loadSender } from "./lib/sender.mjs";
 
 cli({
   name: "scripts/alerts-flows.mjs",
   about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
-  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, sync, stop, teardown, realtime, screen)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, busy, sync, stop, teardown, realtime, screen, sender)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
   example: "node scripts/alerts-flows.mjs --only push,tap",
 });
 
@@ -237,7 +248,8 @@ function pageStubs() {
         userVisibleOnly: options?.userVisibleOnly === true,
         hasKey: Boolean(options?.applicationServerKey),
       });
-      const state = {
+      // As browsers do: one that is there already is handed out again.
+      const state = read() ?? {
         endpoint: `https://fcm.googleapis.com/fcm/send/alerts-test-${b64(18)}`,
         p256dh: b64(65),
         auth: b64(16),
@@ -324,7 +336,7 @@ async function agree(page) {
 }
 
 async function waitForMap(page) {
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 120000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 120000 });
   await page.waitForFunction(() => window.__icepikAlerts && !document.querySelector(".starter"), null, {
     timeout: 60000,
   });
@@ -452,7 +464,7 @@ async function rememberDevice(page) {
 // The tap that turns alerts on, from a real click on a button of this
 // test's own (the Alerts screen comes in part B). Marks the click so the
 // stub can tell whether subscribe() ran inside it.
-async function tapEnable(page) {
+async function startEnabling(page) {
   await page.evaluate(() => {
     document.querySelector("#test-enable")?.remove();
     const button = document.createElement("button");
@@ -468,10 +480,52 @@ async function tapEnable(page) {
     document.body.append(button);
   });
   await page.click("#test-enable");
-  const result = await page.evaluate(() => window.__enabling);
   await page.evaluate(() => document.querySelector("#test-enable")?.remove());
+}
+
+async function tapEnable(page) {
+  await startEnabling(page);
+  const result = await page.evaluate(() => window.__enabling);
   await rememberDevice(page);
   return result;
+}
+
+// Holds back the server's answer to the request that turns alerts on: the
+// server has its row, and the phone doesn't know yet. letGo() lets it through.
+async function holdCreate(page) {
+  let letGo;
+  const gate = new Promise((resolve) => (letGo = resolve));
+  let answered;
+  const there = new Promise((resolve) => (answered = resolve));
+  await page.route(`${url}/`, async (route) => {
+    if (!route.request().postData()?.includes("captchaToken")) return route.fallback();
+    const response = await route.fetch();
+    answered();
+    await gate;
+    // The page may be gone by now.
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  return {
+    there: () => Promise.race([there, sleep(20000).then(() => Promise.reject(new Error("push_create never came")))]),
+    letGo: async () => {
+      letGo();
+      await sleep(1000);
+      await page.unroute(`${url}/`);
+    },
+  };
+}
+
+// Settings, Alerts, as a person gets there; then the box and the button.
+async function openAlertsScreen(page) {
+  await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="alerts"]');
+  await opened(page);
+  await page.waitForSelector("#alerts-warning-title");
+  await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+}
+async function pressTurnOn(page) {
+  await page.locator('.settings input[type="checkbox"]:not([role])').check();
+  await page.click(".settings .primary-button", { force: true });
 }
 
 async function enableWith(page, patch = { placeIds: ["home"] }) {
@@ -482,6 +536,12 @@ async function enableWith(page, patch = { placeIds: ["home"] }) {
   if (!result.ok) throw new Error(`enableAlerts refused: ${result.message}`);
   return result;
 }
+
+// A tap on an alert: handleClick is public/sw.js's notificationclick handler.
+const alertsWorker = async (context) =>
+  context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`) ?? (await context.waitForEvent("serviceworker"));
+const tapAlert = (worker, data) =>
+  worker.evaluate((data) => handleClick({ notification: { data, close() {} } }), data);
 
 // The app's notices as screen readers hear them (its status lines),
 // collected as they change.
@@ -673,6 +733,36 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await enableWith(page, { placeIds: ["home", "test-place-clinic"] });
     rows = await mockRows();
     check("...and a fresh tap turns alerts on again", rows.length === 1);
+
+    // The switches and the distance can be used while alerts are being turned on.
+    const changedMeanwhile = async (patch) => {
+      await alerts(page, "disableAlerts");
+      await alerts(page, "updateAlertSettings", { placeIds: ["home"], distanceMiles: 1 });
+      await alerts(page, "prepareAlerts");
+      const held = await holdCreate(page);
+      await startEnabling(page);
+      await held.there();
+      await rememberDevice(page);
+      const saved = await alerts(page, "updateAlertSettings", patch);
+      await held.letGo();
+      return saved.ok;
+    };
+    const cellsAgree = async () => JSON.stringify((await mockRows())[0]?.cells) === JSON.stringify(await expectedCells(page));
+    const accepted = await changedMeanwhile({ placeIds: ["home", "work"], distanceMiles: 2 });
+    const phone = (await readCopy(page, ["places", "settings"])) ?? {};
+    await waitFor(cellsAgree, 5000, "the server's squares").catch(() => undefined);
+    check(
+      "A place and a distance changed while alerts are being turned on reach the phone's copy and the server",
+      accepted && (await cellsAgree()) && phone.places?.map((p) => p.label).join() === "Home,Work" && phone.settings?.distanceMiles === 2,
+      `the server ${(await cellsAgree()) ? "has" : "doesn't have"} the squares, the copy has ${phone.places?.map((p) => p.label).join()} at ${phone.settings?.distanceMiles} mi`,
+    );
+    await changedMeanwhile({ placeIds: [] });
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "alerts off").catch(() => undefined);
+    check("The only place switched off meanwhile: alerts go off again, on the server too", (await mockRows()).length === 0 && (await settings(page)).on === false);
+    await clearMockRows();
+    await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
+    await alerts(page, "disableAlerts");
+    await enableWith(page, { placeIds: ["home", "test-place-clinic"], distanceMiles: 1 });
   }
 
   // --- 4. Pushes ---------------------------------------------------------------
@@ -800,14 +890,8 @@ if (wants("enable") || wants("push") || wants("tap")) {
   // --- 5. Tapping a notification ------------------------------------------------
 
   if (wants("tap")) {
-    const worker = context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`) ?? (await context.waitForEvent("serviceworker"));
-    const tap = (data) =>
-      worker.evaluate(
-        (data) =>
-          // handleClick is public/sw.js's notificationclick handler.
-          handleClick({ notification: { data, close() {} } }),
-        data,
-      );
+    const worker = await alertsWorker(context);
+    const tap = (data) => tapAlert(worker, data);
     await page.evaluate(() => document.querySelector(".detail-card") === null);
     await tap({ id: FIXTURE_ID, lat: 39.953, lng: -75.165 });
     remember("39.953");
@@ -850,6 +934,234 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await alerts(page, "disableAlerts");
     await context.close();
   }
+}
+
+// --- 5b. An alert tapped while ICEPik slept in the background ---------------------
+
+if (wants("asleep")) {
+  await clearMockRows();
+  const GONE = "That sighting is no longer on the map.";
+  const context = await newContext();
+  // The page's own reads of the sightings, held back while reads.on.
+  const reads = { on: false, held: [] };
+  await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+    if (!reads.on || route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const rows = await response.json();
+    reads.held.push({ rows, answer: (json = rows) => route.fulfill({ response, json }), fail: () => route.fulfill({ response, status: 500, json: {} }) });
+  });
+  const page = await openPage(context, "/");
+  await savePlaces(page);
+  await enableWith(page);
+  const worker = await alertsWorker(context);
+  await watchNotices(page);
+  await sleep(1000);
+
+  // Each alert is far from the one before it, next to a pin that shows once
+  // the map is there.
+  const spots = [
+    { near: "Washington Avenue", lat: 39.9403, lng: -75.1753 },
+    { near: "Fairmount Avenue", lat: 39.9623, lng: -75.1723 },
+  ];
+  for (const { lat, lng } of spots) {
+    remember(String(lat));
+    remember(String(lng));
+  }
+  let n = 0;
+  let near;
+  const alert = () => {
+    const { lat, lng, near: street } = spots[++n % 2];
+    near = street;
+    return { id: `00000000-0000-4000-8000-${String(700 + n).padStart(12, "0")}`, lat, lng };
+  };
+  const setVisible = (visible) =>
+    page.evaluate((visible) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (visible ? "visible" : "hidden") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, visible);
+  const saysGone = async () => (await notices(page)).includes(GONE);
+  const mapIsThere = () =>
+    page
+      .waitForFunction(
+        (street) => {
+          const pin = document.querySelector(`.pin-icon[title*="${street}"]`);
+          const box = pin?.getBoundingClientRect();
+          return pin?.contains(document.elementFromPoint(box?.x + box?.width / 2, box?.y + box?.height / 3));
+        },
+        near,
+        { timeout: 5000 },
+      )
+      .then(() => true, () => false);
+  const cardSays = (text) =>
+    page.locator(".detail-card h2").filter({ hasText: text }).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  // The notice from before goes first, so only a new one counts.
+  async function freshNotices() {
+    const close = page.locator(".notice-close");
+    if (await close.count()) await close.click();
+    await close.waitFor({ state: "detached" });
+    await page.evaluate(() => (window.__notices = []));
+  }
+  // Asleep, then tapped awake. The worker's message can come before the page
+  // hears that it shows again, or after.
+  async function tapAwake(data, order) {
+    await freshNotices();
+    reads.held.length = 0;
+    reads.on = true;
+    await setVisible(false);
+    if (order === "page first") {
+      await setVisible(true);
+      await waitFor(() => reads.held.length > 0, 5000, "the reload");
+    }
+    await tapAlert(worker, data);
+    await waitFor(async () => (await readCopy(page, ["pendingOpen"]))?.pendingOpen === null, 5000, "the page to read the alert");
+    await sleep(500);
+    if (order === "message first") await setVisible(true);
+    await waitFor(() => reads.held.length > 0, 5000, "the reload");
+    await sleep(500);
+    reads.on = false;
+  }
+
+  for (const order of ["message first", "page first"]) {
+    const data = alert();
+    await tapAwake(data, order);
+    const early = { gone: await saysGone(), there: await mapIsThere() };
+    const [read] = reads.held;
+    await read.answer([...read.rows, { ...read.rows[1], ...data, location_label: `Posted meanwhile ${n}` }]);
+    const card = await cardSays(`Posted meanwhile ${n}`);
+    check(
+      `Asleep, ${order}: the map goes to the spot, and the card opens once the reload brings the sighting`,
+      !early.gone && early.there && card && !(await saysGone()),
+      JSON.stringify({ ...early, card, goneLater: await saysGone() }),
+    );
+    check("...with no more than that one reload", reads.held.length === 1, `${reads.held.length} reloads`);
+    await page.keyboard.press("Escape");
+  }
+
+  await tapAwake(alert(), "page first");
+  const before = await saysGone();
+  await reads.held[0].answer();
+  await waitFor(saysGone, 5000, "the gone notice").catch(() => undefined);
+  check("A sighting that the reload doesn't bring is gone, and only then the app says so", !before && (await saysGone()) && (await mapIsThere()), JSON.stringify({ before }));
+
+  await tapAwake(alert(), "page first");
+  await reads.held[0].fail();
+  await sleep(1000);
+  let after = { there: await mapIsThere(), gone: await saysGone() };
+  check("If the reload fails, the map goes to the spot and nothing says that the sighting is gone", after.there && !after.gone, JSON.stringify(after));
+
+  await freshNotices();
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await tapAlert(worker, alert());
+  await sleep(1000);
+  after = { there: await mapIsThere(), gone: await saysGone() };
+  check("...nor while the list isn't live", after.there && !after.gone, JSON.stringify(after));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  await alerts(page, "disableAlerts");
+  await context.close();
+}
+
+// --- 5c. An alert tapped while something else is open ------------------------------
+
+if (wants("busy")) {
+  await clearMockRows();
+  const context = await newContext();
+  const page = await openPage(context, "/");
+  await guard(page);
+  await savePlaces(page);
+  await enableWith(page);
+  const worker = await alertsWorker(context);
+  async function tap(id = FIXTURE_ID) {
+    await tapAlert(worker, { id, lat: 39.953, lng: -75.165 });
+    await waitFor(async () => (await readCopy(page, ["pendingOpen"]))?.pendingOpen === null, 5000, "the page to read the alert");
+  }
+  remember("39.953");
+  const desktop = { layout: "desktop", compact: false };
+  // The alert's card, with nothing over it.
+  const cardShows = (timeout = 5000) =>
+    page
+      .waitForFunction(
+        () => {
+          const card = document.querySelector(".detail-card");
+          if (!card?.checkVisibility({ visibilityProperty: true }) || card.closest("[inert]")) return false;
+          const { x, y, width, height } = card.getBoundingClientRect();
+          return /Market Street & 15th/.test(card.querySelector("h2").textContent) && card.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        },
+        null,
+        { timeout },
+      )
+      .then(() => true, () => false);
+  const there = (selector) => page.locator(selector).count().then(Boolean);
+  const focusIn = (selector) =>
+    page
+      .waitForFunction((s) => document.activeElement?.closest(s), selector, { timeout: 3000 })
+      .then(() => true, () => false);
+  const closeCard = async () => {
+    await page.click(".detail-card .detail-head .icon-button");
+    await page.waitForSelector(".detail-card", { state: "detached" });
+  };
+
+  // What only shows something closes.
+  for (const [what, open, selector, focus] of [
+    ["Settings", STEPS["settings-general"], ".modal", ".detail-card"],
+    ["Know Your Rights", STEPS.rights, ".modal", ".detail-card"],
+    ["The profile menu", STEPS.profile, "#profile-menu", ".rail-settings"],
+  ]) {
+    await open(page, desktop);
+    await tap();
+    const seen = { card: await cardShows(), open: await there(selector), focus: await focusIn(focus) };
+    check(`${what} gives way to a tapped alert's card, and focus isn't lost`, seen.card && !seen.open && seen.focus, JSON.stringify(seen));
+    if (seen.open) await page.keyboard.press("Escape");
+    await closeCard();
+  }
+
+  // What the person is in the middle of stays as it is; the card comes after it.
+  const username = ".account-form input[autocomplete='username']";
+  for (const [what, open, field, close] of [
+    ["Log in", STEPS.login, username, ".modal-head .icon-button"],
+    ["Delete my account", STEPS.delete, null, ".modal-head .icon-button"],
+    ["The setup", STEPS["setup-theme"], null, '.modal-layer[data-kind="setup"] .modal-head .icon-button'],
+    ["Choosing a spot", STEPS.pick, null, ".pick-banner .secondary-button"],
+    ["The report form", STEPS["report-form"], ".modal textarea", ".modal .form-actions .secondary-button"],
+    ["Naming a place", STEPS.name, ".place-form input", ".place-form .secondary-button"],
+  ]) {
+    // Another card is open before: Cancel puts it back, and the alert's comes over it.
+    if (what === "Choosing a spot") await page.locator(".report-list .report-row").filter({ hasText: "South 9th Street" }).click();
+    await open(page, desktop);
+    if (field) await page.fill(field, "Half written");
+    await tap();
+    const meanwhile = { card: await cardShows(1000), open: await there(close), text: field ? await page.inputValue(field).catch(() => null) : "Half written" };
+    if (meanwhile.open) await page.click(close);
+    const after = await cardShows();
+    check(`${what} stays when an alert is tapped, and its card shows once that is closed`, !meanwhile.card && meanwhile.open && meanwhile.text === "Half written" && after, JSON.stringify({ meanwhile, after }));
+    if (await there(".detail-card")) await closeCard();
+    if (what === "The report form") await page.click(".search-clear");
+  }
+
+  // On a phone the lists and pages cover the whole map.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await STEPS.rights(page);
+  await tap();
+  check("On a phone, Know Your Rights gives way to the card", (await cardShows()) && !(await there(".modal")));
+  if (await there(".modal")) await page.click(".modal-head .icon-button");
+  if (await there(".detail-card")) await closeCard();
+  await STEPS.pick(page);
+  await tap();
+  const early = (await cardShows(1000)) || !(await there(".pick-banner"));
+  await page.click(".pick-banner .secondary-button");
+  check("...choosing a spot stays, and the card shows once that is closed", !early && (await cardShows()));
+  if (await there(".detail-card")) await closeCard();
+  await watchNotices(page);
+  await page.click(".rail-reports");
+  await tap("00000000-0000-4000-8000-000000000998");
+  await waitFor(async () => (await notices(page)).includes("That sighting is no longer on the map."), 5000, "the gone notice").catch(() => undefined);
+  check(
+    "...and the list gives way to the map when the sighting is gone",
+    (await notices(page)).includes("That sighting is no longer on the map.") && (await there('.app[data-panel="closed"]')),
+  );
+
+  await alerts(page, "disableAlerts");
+  await context.close();
 }
 
 // --- 6. Keeping the server in step ----------------------------------------------
@@ -984,6 +1296,30 @@ if (wants("stop")) {
   const renewed = await readCopy(page, ["needsRenew", "device"]);
   check("needsRenew: the new endpoint reaches the server on open", renewed?.needsRenew === false && renewed.device.endpoint.endsWith("-renewed"));
 
+  // The same, but the phone has no network yet when ICEPik comes back to the
+  // front.
+  await writeCopyKey(page, "needsRenew", true);
+  await page.evaluate(() => {
+    const stub = JSON.parse(sessionStorage.getItem("__pushStub"));
+    stub.endpoint = `${stub.endpoint}-again`;
+    sessionStorage.setItem("__pushStub", JSON.stringify(stub));
+  });
+  await rememberDevice(page);
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] ? route.abort() : route.continue()));
+  const refreshed = await alerts(page, "refreshAlerts");
+  await page.unroute(`${url}/`);
+  const waiting = await readCopy(page, ["pending", "needsRenew"]);
+  check("Without a network the refresh fails, and the new endpoint waits", refreshed === "failed" && Array.isArray(waiting?.pending) && waiting.needsRenew === true);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await waitFor(async () => (await readCopy(page, ["pending"]))?.pending === null, 10000, "the retry").catch(() => undefined);
+  await sleep(300);
+  const back = await readCopy(page, ["pending", "needsRenew", "device"]);
+  check(
+    "Back online: the server gets the new endpoint too, not only the squares",
+    back?.pending === null && back.needsRenew === false && back.device.endpoint.endsWith("-again"),
+    `pending: ${back?.pending !== null}, needsRenew: ${back?.needsRenew}, the new endpoint is ${back?.device.endpoint.endsWith("-again") ? "" : "not "}confirmed`,
+  );
+
   // The worker's own renewal (pushsubscriptionchange) through /api/push/renew.
   const worker = context.serviceWorkers().find((w) => w.url() === `${url}/sw.js`);
   if (worker) {
@@ -1014,6 +1350,50 @@ if (wants("stop")) {
   await alerts(page, "disableAlerts");
   seen = await footprint(page);
   check("disableAlerts() leaves nothing", !seen.workers && !seen.database);
+
+  // ICEPik is closed while alerts are being turned on, before the server's
+  // answer is here. The subscription belongs to the browser, so the next page
+  // gets the stand-in's too.
+  await clearMockRows();
+  await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+  await alerts(page, "prepareAlerts");
+  const held = await holdCreate(page);
+  await startEnabling(page);
+  await held.there();
+  await rememberDevice(page);
+  const stub = await page.evaluate(() => sessionStorage.getItem("__pushStub"));
+  const crash = await context.newCDPSession(page);
+  const crashed = page.waitForEvent("crash");
+  crash.send("Page.crash").catch(() => undefined);
+  await crashed;
+  await page.close();
+  const left = await openPage(context, "/demo", { consent: false });
+  seen = await footprint(left);
+  check("Closed while alerts are being turned on: the worker is still there", seen.workers === 1, JSON.stringify(seen));
+  await left.close();
+  await context.addInitScript((stub) => {
+    if (!sessionStorage.getItem("__stubGiven")) sessionStorage.setItem("__pushStub", stub);
+    sessionStorage.setItem("__stubGiven", "1");
+  }, stub);
+  const next = await openPage(context, "/", { consent: false });
+  await waitForMap(next);
+  await waitFor(async () => (await footprint(next)).workers === 0, 5000, "the worker to go").catch(() => undefined);
+  seen = await footprint(next);
+  const alive = await next.evaluate(() => sessionStorage.getItem("__pushStub") !== null);
+  check(
+    "...and the next open, with alerts off, ends the subscription and removes the worker",
+    !alive && !seen.workers && !seen.database && (await settings(next)).on === false,
+    `subscription: ${alive}, ${JSON.stringify(seen)}`,
+  );
+
+  // A worker without a subscription belongs to a tab that shows Alerts.
+  await alerts(next, "prepareAlerts");
+  const other = await openPage(context, "/demo", { consent: false });
+  await other.evaluate(() => sessionStorage.removeItem("__pushStub"));
+  await other.goto(`${url}/`, { waitUntil: "domcontentloaded" });
+  await waitForMap(other);
+  await sleep(1500);
+  check("A tab opened while another one shows Alerts leaves that one's worker alone", (await footprint(other)).workers === 1);
   await context.close();
 }
 
@@ -1060,6 +1440,7 @@ if (wants("teardown")) {
   await page.click(rail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="clear"]');
   await holdToTheEnd(page);
   await page.click(".modal .danger-button");
@@ -1072,6 +1453,44 @@ if (wants("teardown")) {
     `${clearLog.join(",")} | ${JSON.stringify(seen)}`,
   );
 
+  // Clear this device while alerts are being turned on, before the server's
+  // answer is here: it comes while the device is being cleared, or not in time.
+  // The reload leaves out the setup, which a cleared device shows again.
+  for (const inTime of [true, false]) {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await agree(page);
+    await savePlaces(page);
+    await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+    const held = await holdCreate(page);
+    await openAlertsScreen(page);
+    await pressTurnOn(page);
+    await held.there();
+    await rememberDevice(page);
+    if (inTime) check("While alerts are being turned on, the server has its row and the phone nothing yet", (await mockRows()).length === 1 && (await settings(page)).on === false);
+    await page.click("#settings-tab-privacy");
+    await page.click('[data-opens="clear"]');
+    await holdToTheEnd(page);
+    await page.click(".modal .danger-button");
+    if (inTime) {
+      await page.waitForTimeout(1000);
+      await held.letGo();
+    }
+    const cleared = await page.waitForSelector(".consent-text", { timeout: 20000 }).then(() => true, () => false);
+    if (!inTime) {
+      await held.letGo();
+      await page.waitForTimeout(1500);
+    }
+    seen = await footprint(page);
+    const kept = await settings(page);
+    const rows = (await mockRows()).length;
+    const nothing = cleared && !seen.workers && !seen.database && kept === null && !(await page.evaluate(() => sessionStorage.getItem("__pushStub")));
+    const detail = `${JSON.stringify(seen)} | settings ${kept === null ? "none" : `on: ${kept.on}`} | ${rows} rows`;
+    if (inTime) check("Clear this device meanwhile: nothing of the alerts is left, on the phone or the server, when the terms show", nothing && rows === 0, detail);
+    // The server's row can't be reached then: it goes with the next push to it.
+    else check("...and when the answer doesn't come in time, it brings nothing back to the phone", nothing, detail);
+    await clearMockRows();
+  }
+
   // Clear this device, on /demo: alerts belong to the browser.
   await agree(page);
   await savePlaces(page);
@@ -1083,6 +1502,7 @@ if (wants("teardown")) {
   await demo.click(demoRail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await demo.click('#profile-menu [data-tab="privacy"]');
+  await opened(demo);
   await demo.click('[data-opens="clear"]');
   await holdToTheEnd(demo);
   await demo.click(".modal .danger-button");
@@ -1107,6 +1527,7 @@ if (wants("teardown")) {
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="delete"]');
   await holdToTheEnd(page);
   await page.click('.modal button[type="submit"].danger-button');
@@ -1124,58 +1545,12 @@ if (wants("teardown")) {
 
 if (wants("realtime")) {
   const context = await newContext({ position: HERE });
-  const sockets = [];
-  await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
-    const state = { ws, joins: [] };
-    sockets.push(state);
-    ws.onMessage((raw) => {
-      let frame;
-      try {
-        frame = JSON.parse(String(raw));
-      } catch {
-        return;
-      }
-      const [joinRef, ref, topic, event, payload] = frame;
-      if (event === "phx_join") {
-        const changes = (payload?.config?.postgres_changes ?? []).map((filter, i) => ({ ...filter, id: 7000 + i }));
-        state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id) });
-        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]));
-      } else if (ref) {
-        ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]));
-      }
-    });
-  });
+  const feed = await liveFeed(context);
   const page = await openPage(context, "/");
-  await waitFor(() => sockets.some((s) => s.joins.length > 0), 15000, "the Realtime join");
+  await waitFor(() => feed.listening(), 15000, "the Realtime join");
   // Time for the first position.
   await sleep(3000);
   await watchNotices(page);
-  const insert = (record) => {
-    for (const { ws, joins } of sockets) {
-      for (const join of joins) {
-        ws.send(
-          JSON.stringify([
-            join.joinRef,
-            null,
-            join.topic,
-            "postgres_changes",
-            {
-              ids: join.ids,
-              data: {
-                type: "INSERT",
-                schema: "public",
-                table: "sightings",
-                commit_timestamp: new Date().toISOString(),
-                columns: [],
-                record,
-                errors: null,
-              },
-            },
-          ]),
-        );
-      }
-    }
-  };
   const sighting = (n, lat, lng) => ({
     id: `00000000-0000-4000-8000-${String(800 + n).padStart(12, "0")}`,
     agent_count: 1,
@@ -1193,12 +1568,12 @@ if (wants("realtime")) {
     verification_status: "unverified",
   });
   const nearby = sighting(1, 39.956, -75.163); // ~0.27 mi away
-  insert(nearby);
-  insert(nearby);
+  feed.insert(nearby);
+  feed.insert(nearby);
   await sleep(3500);
   let seenNotices = (await notices(page)).filter((t) => t.startsWith("New sighting near you"));
   check("A new Realtime sighting within the distance shows the in-app notice once", seenNotices.length === 1 && seenNotices[0] === "New sighting near you: Raid, 0.3 mi away.", JSON.stringify(seenNotices));
-  insert(sighting(2, 39.99, -75.21)); // ~3.6 mi away
+  feed.insert(sighting(2, 39.99, -75.21)); // ~3.6 mi away
   await sleep(3500);
   seenNotices = (await notices(page)).filter((t) => t.startsWith("New sighting near you"));
   check("One beyond the distance shows nothing", seenNotices.length === 1);
@@ -1217,7 +1592,7 @@ if (wants("screen")) {
     await page.click(rail ? ".rail-settings" : ".panel-settings");
     // The button opens the profile menu, with an entry for each of Settings' tabs.
     await page.click('#profile-menu [data-tab="account"]');
-    await page.waitForSelector(".modal .settings");
+    await opened(page, ".modal .settings");
   };
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
   const status = () => page.locator(".settings [role=status]").last().textContent();
@@ -1342,6 +1717,60 @@ if (wants("screen")) {
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
   seen = await footprint(page);
   check("Leaving with alerts off removes the worker and the database", !seen.workers && !seen.database && !seen.caches, JSON.stringify(seen));
+
+  // The last-opened option on, alerts off, and alerts on again.
+  const turnOn = async () => {
+    await page.click("#settings-tab-alerts");
+    await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+    await pressTurnOn(page);
+    await page.waitForSelector("#alerts-on-title", { timeout: 20000 });
+    await rememberDevice(page);
+  };
+  await turnOn();
+  await lastBox.click();
+  await page.getByRole("button", { name: either("Turn on", true) }).click();
+  await waitFor(async () => (await mockRows())[0]?.cells.length > (await expectedCells(page)).length, 10000, "the squares around the position");
+  await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await page.waitForSelector("#alerts-warning-title");
+  await page.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+  await turnOn();
+  await sleep(2500);
+  check(
+    "The last-opened option doesn't come back by itself: off after turning alerts off and on, and the server has only the places",
+    !(await lastBox.isChecked()) && (await settings(page)).lastLocation === false && JSON.stringify((await mockRows())[0]?.cells) === JSON.stringify(await expectedCells(page)),
+    `switch: ${await lastBox.isChecked()}, ${(await mockRows())[0]?.cells.length} squares on the server, ${(await expectedCells(page)).length} around the places`,
+  );
+  await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await page.waitForSelector("#alerts-warning-title");
+  await page.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+
+  // Another section and back while alerts are being turned on, and then a
+  // second press, before the server's answer is here.
+  const subscribed = () => page.evaluate(() => sessionStorage.getItem("__pushStub") !== null);
+  await page.click("#settings-tab-alerts");
+  await waitFor(async () => (await footprint(page)).workers === 1, 20000, "the worker to register");
+  const held = await holdCreate(page);
+  await pressTurnOn(page);
+  await held.there();
+  await rememberDevice(page);
+  await page.click("#settings-tab-general");
+  await page.waitForSelector("#alerts-warning-title", { state: "detached" });
+  await page.click("#settings-tab-alerts");
+  await page.waitForSelector("#alerts-warning-title");
+  await sleep(1000);
+  check("Leaving Alerts during 'Turning on…' and coming back doesn't end the subscription", await subscribed());
+  await pressTurnOn(page);
+  await held.letGo();
+  await page.waitForSelector("#alerts-on-title", { timeout: 20000 });
+  await sleep(1500);
+  check(
+    "...and after a second press too, 'Alerts are on' is true: one subscription, one row, alerts on",
+    (await subscribed()) && (await mockRows()).length === 1 && (await settings(page)).on === true && (await page.locator("#alerts-on-title").count()) === 1,
+    `subscription: ${await subscribed()}, ${(await mockRows()).length} rows, on: ${(await settings(page)).on}, ${await status()}`,
+  );
+  await alerts(page, "disableAlerts");
   await context.close();
 
   const demoContext = await newContext();
@@ -1350,11 +1779,62 @@ if (wants("screen")) {
   await demo.click(rail ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
   await demo.click('#profile-menu [data-tab="account"]');
-  await demo.waitForSelector(".modal .settings");
+  await opened(demo, ".modal .settings");
   check("On /demo Settings has no Alerts entry", (await demo.locator('[data-opens="alerts"], #settings-tab-alerts, #profile-menu [data-tab="alerts"]').count()) === 0);
   seen = await footprint(demo);
   check("...and no worker or database", !seen.workers && !seen.database, JSON.stringify(seen));
   await demoContext.close();
+}
+
+// --- 9c. The sender -----------------------------------------------------------------
+
+if (wants("sender")) {
+  const sender = await loadSender();
+  const b64 = (bytes) => Buffer.from(bytes).toString("base64url");
+  const phone = await webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const p256dh = b64(await webcrypto.subtle.exportKey("raw", phone.publicKey));
+  const auth = b64(webcrypto.getRandomValues(new Uint8Array(16)));
+  const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const phones = (count) =>
+    Array.from({ length: count }, (_, i) => ({ id: uuid(i + 1), endpoint: `https://fcm.googleapis.com/fcm/send/sender-test-${i}`, p256dh, auth }));
+  const sighting = { id: uuid(999), lat: 39.95, lng: -75.17, category: "raid", created_at: new Date().toISOString() };
+  const first = { type: "INSERT", table: "sightings", record: sighting };
+
+  // One call. targets: what the database answers each time it is asked whom to
+  // alert (the last one again after that).
+  async function run(body, targets) {
+    const seen = { asked: 0, sent: [], next: 0 };
+    const result = await sender.call(body, (url) => {
+      if (url.endsWith("/rpc/push_targets")) return targets[Math.min(seen.asked++, targets.length - 1)]();
+      if (url.endsWith("/functions/v1/push-sightings")) seen.next++;
+      else if (!url.includes("/rpc/")) seen.sent.push(url);
+      return url.endsWith("/rpc/push_vapid_get") ? Response.json(null) : new Response(null, { status: 204 });
+    });
+    return { ...seen, ...result, each: new Set(seen.sent).size };
+  }
+  const rows = (count) => () => Response.json(phones(count));
+  const refuses = () => new Response("{}", { status: 503 });
+  const breaks = () => {
+    throw new TypeError("fetch failed");
+  };
+  const told = ({ asked, sent, each, next, waits, log }) => JSON.stringify({ asked, sent: sent.length, each, next, waits, log });
+
+  let r = await run(first, [rows(3)]);
+  check("The sender asks once whom to alert, and sends each phone one alert", r.asked === 1 && r.sent.length === 3 && r.each === 3, told(r));
+  r = await run(first, [refuses, breaks, rows(200)]);
+  check(
+    "When the database doesn't answer it asks again, 2 and then 6 seconds later, and each phone still gets one alert",
+    r.asked === 3 && r.waits.join() === "2000,6000" && r.sent.length === 200 && r.each === 200 && r.next === 1,
+    told(r),
+  );
+  r = await run({ next: { sighting, after: uuid(200) } }, [refuses, rows(3)]);
+  check("...on a later page too", r.asked === 2 && r.sent.length === 3 && r.each === 3 && r.next === 0, told(r));
+  r = await run(first, [breaks]);
+  check("After the third time it gives up, and logs only that", r.asked === 3 && !r.sent.length && r.log === '{"event":"push-sightings","error":"unexpected"}', told(r));
+  r = await run(first, [() => (sender.pass(100_000), refuses()), rows(3)]);
+  check("It doesn't ask again when it is too late to send", r.asked === 1 && !r.sent.length, told(r));
+  await new Promise((done) => setTimeout(done, 500));
+  check("It sends nothing any more once its work is done", sender.strays() === 0, `${sender.strays()} requests`);
 }
 
 await browser.close();

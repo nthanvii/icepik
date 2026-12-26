@@ -10,8 +10,8 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 4. Audit the code, one area at a time
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
 - [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
-- [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still misses its target, due at the end of stage 2. Checkpoint 2, the owner's answer and the pull request, is still ahead
-- [ ] 7. Stage 2, the map, on `refactor/2-map`
+- [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still missed its target then, due at the end of stage 2. Pull request nthanvii/icepik#40, merged into `main` on 24 December 2026 as `2e7cdc9`; live since then
+- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin meets its target, but not by much. Pull request nthanvii/icepik#41, opened on 26 December 2026, not merged yet
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
 ## Start
@@ -129,6 +129,7 @@ So, for every problem, in every stage:
 | 7.27 | "Clear this device" in the second or so in which alerts are being turned on | The exact place of home comes back on a phone that was cleared | fix: private | yes, in stage 2 |
 | 4.45 | On a tablet or computer: a double press on "Remove this photo", with a photo already in the report and two or more new ones of different shapes | The next new photo closes before it was seen | leave | leave |
 | 4.46 | With a keyboard: focus is on "Next", and another photo gets ready while the person is in another window | Focus is lost once | leave | leave |
+| 4.47 | "New sighting near you" can come up after that sighting has already gone | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 2.48 | A new version of the site goes live in the few seconds between a page's arrival and the download of its dialogs. Or one of those downloads fails, and a new version goes live while that page stays open | "Submit a report", Settings or Know Your Rights says "Something went wrong" at every press, until the page is loaded again. The map goes on | leave | leave |
 | 1.29 | Given to the owner directly, together with 1.27 | The details follow once 1.27 is live | fix: a few lines | yes, now |
 | 1.30 | The sign-in service is down (or, since 1.27, refuses for a while), and someone whose session has just run out votes or posts | The answer takes about 50 seconds. During an outage it was the same before | leave | leave |
@@ -282,6 +283,104 @@ For whoever works on the app at the same time, the translators above all:
 
 New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `lib/idle.ts` (code that loads later), `lib/supabase/renewals.ts`, `scripts/measure-speed.mjs` and `scripts/demo-sql-check.mjs`.
 
+## Stage 2
+
+### Where the code is now (stage 2)
+
+`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,388 now. `sightings-map.tsx` had 920 and has 622. What left them:
+
+| Was in `app/_components/map-app.tsx` | Is now |
+|---|---|
+| Search: the box, its results, the searched place's pin | `search-box.tsx`; what a result is: `searched-place.ts` |
+| Reporting: the banner for choosing a spot, the check of the spot, the form's window | `reporting.tsx` (`useReport`, `PickBanner`, `ReportDialog`) |
+| Choosing Home or Work on the map, naming a place | `place-choice.tsx` |
+| The card of a sighting or a group | `open-card.tsx` |
+| Your location on the map, and the setup's look at it | `my-location.tsx` |
+| The panel's cards (the sightings in view, Your places, Know Your Rights, the counts) | `panel-cards.tsx`; the rows of sightings: `sighting-rows.tsx` |
+| The message at the top | `lib/use-notices.ts` and `notice-box.tsx` |
+| The notice for new sightings nearby | `lib/alerts/nearby.ts` |
+| "Submit a report", + and − | `map-buttons.tsx`; whether they show: `lib/flag.ts` |
+| The part of the map that nothing floats over | `free-map.ts` |
+| Measuring heights for the stylesheet | `lib/use-measured.ts` |
+
+| Was | Is now |
+|---|---|
+| The map behind the pins (vector, images, the ways back from a failure), in `sightings-map.tsx` | `base-map.ts` |
+| Staying on the covered places, in `sightings-map.tsx` | `stay-in-area.ts` |
+| The pins and circles, in `sightings-map.tsx` | `pin-layer.ts` |
+| `photosAvailable` in `app/actions/photos.ts` (asked for by the browser) | `lib/photo-server.ts` (comes with the page) |
+| `clockTime` in `lib/sightings.ts` | `formatTime` in `lib/i18n/format.ts`, which it only called |
+| The titles in the metadata of `app/page.tsx` and `app/demo/page.tsx` | `<title>` in the same files |
+
+New: `instrumentation-client.ts` and `app/api/map-files/route.ts` (the map's files are asked for sooner, 1.37 and 1.38), `lib/pin-check.ts` (loads the check of a spot, `lib/pinnable.ts`, with the report form instead of before the pins, 1.45), `lib/leaflet-parts.js` (the parts of Leaflet that ICEPik uses; `next.config.ts` puts it in Leaflet's place, 1.46), `lib/i18n/formatters.ts` (keeps the browser's number and plural rules), `lib/motion.ts` (`still`: less motion is asked for), `scripts/lib/opened.mjs`, `live-feed.mjs` and `sender.mjs` (for the checks).
+
+### What the review of stage 2 found
+
+Six new agents that hadn't seen the reasons for the changes read the whole stage on 25 and 26 December 2026, each a part of it. Every finding was tried again in a browser before it was called real, on the code of the stage and on the code before it.
+
+| Found | What was done |
+|---|---|
+| A drag that ends the flight to the person's city leaves all pins in one circle | fixed, 3.1 (caused by 3.1) |
+| A sighting that comes while two fingers are on the map leaves the others grouped for the wrong zoom | fixed, 3.1 (caused by 3.1) |
+| Tab to a pin to the right of the map or below it: it isn't brought into view | fixed, 3.16 (half done before) |
+| A double press on "Use this spot" or "Back to the form" after "Move pin" posts the report, or throws it away | fixed, 2.57 (old) |
+| "Set on map" pressed twice saves Home where the second press lands | fixed, 2.57 (old) |
+| Two taps on the map for Home: the second one presses a button of the setup (found while fixing the two above) | fixed, 2.57 (old) |
+| A message stays after another one was closed while the browser asks for the location | fixed, 2.59 (caused by 2.15) |
+| Far to the west, Hawaii and other places can be in view without their pins | left, really rare, 3.14 |
+| The search's star drops a report that is being placed | left, really rare, 2.60 (old) |
+| Nothing checked that pins get their names | a check, 1.42 |
+| AUDIT.md said that the build notices every missing part of Leaflet, and what happens when the check of the spot isn't downloaded | corrected, 1.46 and 1.45 |
+| Comments that named a file that isn't there, or promised too much | corrected |
+| After "Clear this device", the live updates of whoever agrees next start with the old account's token | fixed, 5.2 (caused by 5.2) |
+| "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server (three cases) | really rare, 7.31, for you to decide (two older and better than before, one caused by 5.2) |
+| Three of the translators' tools stop at the first screen | fixed, 3.1 (caused by 3.1) |
+| Six checks that could pass although the app was wrong: the map with less motion, the circle around the person's dot, the keyboard after a dialog opened, requests that are still open while the device is cleared, a message that never came, a reload that didn't fail | stricter now. The first four fail on copies that were broken on purpose |
+| `setup-flows.mjs` run whole failed at one check; the sender's stand-in gave the network back too early; the accessibility check saw almost no pins any more | corrected |
+| A circle pressed during the flight to the person's city takes the map to a place without sightings | fixed, 3.1 (caused by 3.1) |
+| A double press on "Cancel" above the map starts a new report, on phones and tablets | 2.61, approved for stage 3 (it was there before stage 2) |
+| Two fingers put down without moving during the first flight leave the pins in one circle | 3.23, left: really rare |
+
+A seventh agent read the last two fixes. It found two more really rare things, which are written down in 3.1 and left. So the review ended there.
+
+### Tried in Safari's engine
+
+Safari only runs on Apple's devices. Its engine, WebKit, also exists for Linux, made by the people who make Playwright (WebKit 26.6). On 26 December 2026 the flow scripts for the setup, the recovery and the photos ran in it for the first time, part by part, on the build with the later font (1.9). It lay in a scratch folder: nothing of it is in the repository or in `package.json`.
+
+Of 766 checks, 747 passed, and three parts stopped early. Each failure was looked at, and none is a mistake in ICEPik:
+
+- Finger drags, pinches, double taps and a slowed processor are made through Chromium's own tools, and do nothing in WebKit.
+- Notifications and reading the clipboard can't be allowed there. Copying the recovery key works.
+- "Try again" after a file failed: WebKit doesn't ask again for a file that Playwright itself stopped. When the server failed (the connection cut, or an error 503), the button brought the map and its pins every time, 4 of 4, as in Chromium.
+- The Enter key's name on the phone's keyboard (`enterKeyHint`) doesn't exist in the Linux version.
+- Four checks depend on where a button is or how fast the test presses: the + key right after −, the logo, a circle outside the window, a double tap on a photo's tile. ICEPik did the right thing in each.
+- WebKit asks for the font before the map's files also for someone who comes back, as every browser did before 1.9.
+
+Not tried this way: alerts, touch, the iPhone's keyboard and Home Screen, HEIC photos, VoiceOver. They need a real iPhone.
+
+### The end of stage 2
+
+Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/stage-2-final/`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 5.5. "Checker": an agent that had only the repository and `PROOF.md`, slowdown 5.2. The last build is `d572e19`.
+
+| What | `0b2af95` | `d572e19` | Checker | Target |
+|---|---|---|---|---|
+| Terms screen visible, first visit | 2.83 s | 0.66 s | 0.63 s | 1.5 s: met |
+| Downloaded to show it | 576 KB | 240 KB | 240 KB | 275 KB: met |
+| First pin, returning person, empty cache | 3.79 s | 2.46 s (2.40 in the sitting before) | 2.37, 2.37 and 2.34 s | 2.5 s: **met, but not by much** (32 of 35 runs) |
+| "I agree" reacts to a tap | 2.85 s | 2.28 s | 2.01 s | not slower: met |
+| From "I agree" to the first pin, tapped at once | 1.29 s | 1.03 s | 0.98 s | not slower: met |
+| The same, tapped after 5 seconds | 1.04 s | 0.84 s | 0.83 s | not slower: met |
+| JavaScript to show the terms | 316 KB | 152 KB | 152 KB | 185 KB: met |
+| A key in the search | 256 ms | 64 ms | 48 ms | 200 ms: met |
+| Opening a pin | 560 ms | 384 ms | 320 ms | 200 ms: missed |
+| Opening Settings | 296 ms | 280 ms, no proven difference | 224 ms | 200 ms: missed |
+| Moving the map | 220 ms | 252 ms, no proven difference | 264 ms | 200 ms: missed; in Chrome's own record no difference was found |
+| Main thread blocked until the page is quiet | 1.31 s | 1.31 s, no proven difference | 1.01 s | 0.3 s: missed |
+
+The first pin was a tie with its target until the font came later for people who come back (1.9). What stands in the way of more, and what was tried last, is in `PROOF.md` ("The first pin").
+
+All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3; 10.3 is there in dark mode too when it is asked for). Five agents with only the repository and `PROOF.md` ran the commands for stage 2 again: four on the build before the later font, one on the last build. The numbers of the checks, the bugs and the sizes were the same (the bug row of 7.5 and 7.28 depends on chance). The times fit within 10 percent, except those of the taps, of "I agree" and of the blocked main thread, which change by 10 to 40 percent from one sitting to the next. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.9, 1.39, 1.41, 3.1, 3.14, 3.23, 7.30, 7.31).
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -306,10 +405,10 @@ One line for each item. The details are under its ID further down. "First" means
 
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
-| A, speed and refactors | 0 | 16 | 30 | 32 | 78 |
-| B, behavior changes | 4 | 8 | 13 | 60 | 85 |
-| C, bugs | 13 | 18 | 45 | 42 | 118 |
-| All | 17 | 42 | 88 | 134 | 281 |
+| A, speed and refactors | 0 | 16 | 38 | 32 | 86 |
+| B, behavior changes | 4 | 8 | 13 | 62 | 87 |
+| C, bugs | 13 | 18 | 54 | 42 | 127 |
+| All | 17 | 42 | 105 | 136 | 300 |
 
 "If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. "Leave": really rare, so the owner decided not to fix it (see "The owner's rule for rare problems"). An empty status means not started.
 
@@ -322,8 +421,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.5 | The four logos are 146 KB each, drawn in 2,446 units for a picture of 160 to 240 px | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
-| 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
-| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | not done: no gain |
+| 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | not done: no gain left |
+| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | done in stage 2, for people who come back |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
@@ -335,8 +434,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
 | 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
 | 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
-| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved |  |
-| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved |  |
+| 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
+| 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
@@ -348,98 +447,113 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.31 | The screen is empty after "I agree" while the map's code stalls | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
 | 1.32 | "Try again" without a connection ends on the browser's error page | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.33 | A translation tool that changes the terms before the page's code runs | C | 1 | low | small | yes, the colour | approved: only the colour | done in stage 1 |
-| 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
-| 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
-| 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice |  |
-| 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved |  |
-| 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved |  |
+| 1.34 | "Try again" waits too long when the connection stalls | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
+| 1.35 | "Try again" first shows the sightings from when the app was opened | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
+| 1.36 | After "Try again" the keyboard's focus is on nothing | C | 2 | low | small | yes, in stage 2 | really rare: my own advice | done in stage 2 |
+| 1.37 | React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.38 | The browser learns the names of the map's files one round trip too late | A | 2 | medium | medium | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.39 | An answer from the database that isn't a list takes the whole page down | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.40 | After "Try again" has stalled, the next press waits for the same stalled download | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.41 | Finish the setup in one tab while the map is still on its way in another: that one doesn't ask for the location | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 1.42 | The first pins wait for their names | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.43 | The list of what is in view is drawn before the first pins, and before every move of the map | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.44 | All texts are copied once more at the start | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
 | 2.4 | Asking the map to move before Leaflet has loaded does nothing, and is never repeated | C | 1 | low | small | yes | approved | done in stage 1 |
-| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved |  |
-| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved |  |
-| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved |  |
-| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved |  |
-| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved |  |
-| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved |  |
-| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave |  |
-| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved |  |
-| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved |  |
-| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved |  |
-| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved |  |
-| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved |  |
-| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved |  |
-| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved |  |
+| 2.5 | A failed reload makes the app forget which reports and votes are yours | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.6 | A slow reload can undo a vote or a post, and one account's answer can replace another's | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.7 | An older sightings reload that answers late overwrites a newer one | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.8 | A late answer to a vote or a delete closes whichever card is open, and focus is lost | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.9 | The card of a group vanishes when only one of its sightings is left | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.10 | Closing a group's card loses the list position and the place focus came from | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.11 | Cancel can fail to put the screen back | C | 2 | low | small | yes | really rare: leave | not done: left, as the owner decided |
+| 2.12 | "Show where I am" in the setup keeps waiting after the setup has moved on | C | 2 | medium | small | yes | approved | done in stage 2 |
+| 2.13 | The first flight to the person's city can take a just-opened card's pin away | C | 2 | low | small | yes, low | approved | done in stage 2 |
+| 2.14 | After dismissing the location question, the locate button never asks again | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.15 | A message can close while someone is reading or using it | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved | done in stage 2 |
+| 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | after stage 2 |  |
-| 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved |  |
-| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved |  |
-| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done |  |
+| 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved | not done: can't happen |
+| 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done | not done, as decided at checkpoint 1 |
 | 2.48 | A dialog whose file is gone after a new version went live can't open until the page is loaded again | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.49 | "Submit a report" pressed before the account could be read gives no sign, then starts by itself | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.50 | A dialog pressed in the first moments opens over what the person went on to do | C | 1 | low | small | yes | caused by 2.27 | done in stage 1 |
 | 2.51 | On a very slow first visit the setup opens over what the person started | C | 1 | low | small | no | rare: leave | not done: left, as the owner decided |
-| 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  |  |
+| 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  | done in stage 2 |
 | 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
 | 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
-| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved |  |
-| 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice |  |
+| 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved | done in stage 2 |
+| 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
+| 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
+| 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | approved |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
-| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved |  |
-| 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved |  |
-| 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved |  |
-| 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
-| 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved |  |
+| 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
+| 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.24 | Every key press, map drag and position fix renders the whole screen with all rows | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | done in stage 2 |
+| 2.25 | Typing a place's name redraws all saved places on the map at each letter | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.26 | The first pins wait for the Supabase client, which they don't need | B | 1 | medium | medium | yes | approved | done in stage 1 |
 | 2.27 | All dialogs are part of the first download | A | 1 | medium | medium | yes | approved | done in stage 1 |
-| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
-| 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved |  |
-| 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved |  |
-| 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved |  |
-| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved |  |
+| 2.28 | The layout is read from computed style at every render | A | 2 | low | small | if measured | approved if a measurement shows a gain | not done: no proven difference |
+| 2.29 | Three effects that measure the same way | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.30 | State that repeats other state | A | 2 | medium | small | yes | approved | done in stage 2 |
+| 2.31 | Effects that aren't needed | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.32 | Small leftovers and repeated lines | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.33 | Report rows are announced as toggle buttons that never switch off | B | 3 | low | small | yes, low | after stage 2 |  |
-| 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved |  |
-| 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes | approved |  |
-| 2.36 | The panel: `<NearbyList>`, "Your places", the rights card and the area card | A | 2 | low | medium | yes | approved |  |
-| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes | approved |  |
-| 2.38 | The map's buttons and the report button | A | 2 | low | small | yes | approved |  |
-| 2.39 | The notice for new sightings nearby | A | 2 | low | small | yes | approved |  |
-| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes | approved |  |
-| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved |  |
-| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved |  |
-| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved |  |
-| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done |  |
-| 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved |  |
-| 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved |  |
-| 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved |  |
+| 2.34 | Move the functions that use no state | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.35 | The message at the top: `useNotices` and `<NoticeBox>` | A | 2 | low | medium | yes | approved | done in stage 2 |
+| 2.36 | The panel: `<NearbyList>`, "Your places", the rights card and the area card | A | 2 | low | medium | yes | approved | done in stage 2 |
+| 2.37 | Search: `useSearch` and `<SearchBox>` | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.38 | The map's buttons and the report button | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.39 | The notice for new sightings nearby | A | 2 | low | small | yes | approved | done in stage 2 |
+| 2.40 | Naming a place and choosing Home or Work | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.41 | The cards: `useCard` and `<GroupCard>` | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.42 | Reporting: `useReport` | A | 2 | high | large | yes | approved | done in stage 2 |
+| 2.43 | The setup's preview and centering on the person | A | 2 | medium | medium | yes | approved | done in stage 2 |
+| 2.44 | Dialogs, focus, Back and Escape | A | 2 | high | medium | no | not done | not done, as decided at checkpoint 1 |
+| 3.1 | The opening view never groups pins: clusters are worked out for zoom 13 | B | 2 | low | small | yes | approved | done in stage 2 |
+| 3.2 | Every change throws away and rebuilds every pin, and takes keyboard focus with it | C | 2 | medium | medium | yes | approved | done in stage 2 |
+| 3.3 | Opening a cluster with the keyboard loses focus | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.4 | MapLibre and the covered-area outline start before the first pin, and the first pin needs neither | B | 1 | low | small | yes | approved | done in stage 1 |
 | 3.5 | Leaflet is only requested after the whole app has been downloaded and has run | A | 1 | medium | small | yes | approved | done in stage 1 |
 | 3.6 | A 26 KB list of map providers is loaded before the first pin, for three addresses and one credit line | A | 1 | low | small | yes | approved | done in stage 1 |
 | 3.7 | For the approved background loading: `import()` alone misses MapLibre's worker | A | 1 | low | small | yes | approved | done in stage 1 |
-| 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved |  |
-| 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved |  |
+| 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved | done in stage 2 |
+| 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved | done in stage 2 |
 | 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved | done in stage 1 |
 | 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes | after stage 2 |  |
 | 3.12 | "1200 block of ..." is probably never suggested | B | 3 | low | small | yes | after stage 2 |  |
-| 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes | approved |  |
-| 3.14 | Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts | C | 2 | medium | small | yes | approved |  |
-| 3.15 | Tapping a cluster can put its pins under the panel | B | 2 | low | small | yes | approved |  |
-| 3.16 | A focused pin can be completely hidden under the panel, or above the map's edge | C | 2 | low | small | yes | approved |  |
-| 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes | approved |  |
-| 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes | approved |  |
-| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved |  |
+| 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes | approved | done in stage 2 |
+| 3.14 | Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts | C | 2 | medium | small | yes | approved | done in stage 2 |
+| 3.15 | Tapping a cluster can put its pins under the panel | B | 2 | low | small | yes | approved | done in stage 2 |
+| 3.16 | A focused pin can be completely hidden under the panel, or above the map's edge | C | 2 | low | small | yes | approved | done in stage 2 |
+| 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes | approved | done in stage 2 |
+| 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes | approved | done in stage 2 |
+| 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved | done in stage 2 |
 | 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
-| 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved |  |
-| 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  |  |
+| 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved | done in stage 2 |
+| 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  | done in stage 2 |
+| 3.23 | Two fingers put on the map and lifted without moving, during the first flight, leave the pins in one circle | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved | done, `aa70ce4`, in pull request 38 |
 | 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, in pull request 38 |
 | 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, in pull request 38 |
-| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved |  |
-| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved |  |
-| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved |  |
+| 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
+| 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
+| 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
 | 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | after stage 2 |  |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | after stage 2 |  |
-| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved |  |
+| 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | really rare: leave |  |
 | 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | after stage 2 |  |
 | 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved |  |
@@ -450,7 +564,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | after stage 2 |  |
 | 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | after stage 2 |  |
 | 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | after stage 2 |  |
-| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved |  |
+| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: no gain in Safari's engine |
 | 4.21 | The same code in several places | A | 3 | low | small | yes | approved |  |
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | after stage 2 |  |
@@ -459,8 +573,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
-| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave |  |
-| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved |  |
+| 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave | not done: left, as the owner decided |
+| 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
 | 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
@@ -477,14 +591,14 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.44 | A double tap on a photo's tile puts a cover on the photo | B | 1 | low | small | yes | approved | done in stage 1 |
 | 4.45 | A double press on "Remove this photo" can land on Previous, and the next new photo isn't seen | B | first | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 4.46 | Focus on "Next" is still lost if the window wasn't active when another photo got ready | C | first | low | small | no | really rare: leave | not done: left, as the owner decided |
-| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved |  |
-| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved |  |
-| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved |  |
+| 5.1 | Closing Settings while a recovery key is being made loses that key without a word | C | 2 | medium | small | yes | approved | done in stage 2 |
+| 5.2 | "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds | C | 2 | low to medium | small | yes | approved | done in stage 2 |
+| 5.3 | Saving an account leaves three "code-verifier" cookies, and the clean-up misses two | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.4 | Log in and Forgot password leave the replaced session, with its IP address, on the server | B | 3 | low | small | yes | after stage 2 |  |
 | 5.5 | `recovery-flows.mjs` can type into the wrong field and then stop | A | 1 | low | small | yes | approved | done in stage 1 |
 | 5.6 | After an answer from the server, focus may not move to the field with the mistake | C | 3 | low | small | yes | approved |  |
 | 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes | approved |  |
-| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved |  |
+| 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.9 | When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing | B | 3 | medium | medium | yes | after stage 2 |  |
 | 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes | after stage 2 |  |
 | 5.11 | After "Just view the map", the app keeps saying that the account "is still being set up" | B | 3 | low | small | yes | after stage 2 |  |
@@ -500,7 +614,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | after stage 2 |  |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | after stage 2 |  |
 | 5.29 | The stand-in ends an account that Supabase would keep, when a session is renewed twice at once | A | 1 | low | small | yes | a fault of the checks | done in stage 1 |
-| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 |  |
+| 5.30 | "Clear this device" while the sign-in service fails | C | 3 | low | small | yes, with 5.2 | covered by 5.2, which is approved for stage 2 | done in stage 2 |
+| 5.31 | "Clear this device" with ICEPik open in a second tab | C | 2 | low | small | yes | partly from 5.2, so fixed with it | done in stage 2 |
 | 5.18 | Settings works out the profile picture a second time and shows the grey one first | A | 3 | low | small | yes | approved |  |
 | 5.19 | The security check, signing in and the form's frame are written out several times | A | 3 | low | small to medium | yes | approved |  |
 | 5.20 | settings-dialog.tsx (1,321 lines): move the forms out | A | 3 | low | small | yes | approved |  |
@@ -508,17 +623,17 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.22 | The switch row exists six times | A | 3 | low | small | yes | approved |  |
 | 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
-| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave |  |
+| 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
-| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved |  |
+| 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved | done in stage 2 |
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | after stage 2 |  |
 | 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes | approved |  |
 | 6.7 | The lamp's pause button is already faded when it first appears | C | 3 | low | small | yes, low | approved |  |
 | 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no | not done |  |
 | 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes | approved |  |
 | 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
-| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved |  |
-| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved |  |
+| 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved | done in stage 2 |
+| 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved |  |
 | 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes | approved |  |
 | 6.23 | The setup's Alerts step can't be passed when alerts only watch "where I last opened ICEPik" | C | 3 | low | small | yes | approved |  |
@@ -534,17 +649,17 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.14 | Two icons, a field, two options and a few small things nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.15 | The setup's list of steps includes "done", and then takes it out again | A | 3 | low | small | yes | approved |  |
 | 6.16 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
-| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain |  |
+| 6.17 | Every icon on the map screen is described anew each time the screen renders | A | 2 | low | small | if measured | approved if a measurement shows a gain | not done: no proven difference |
 | 6.18 | Starting to scroll with a finger on a row plays its icon | B | 3 | low | small | yes | after stage 2 |  |
-| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved |  |
-| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved |  |
-| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved |  |
+| 7.1 | If ICEPik closes while alerts are being turned on, alerts keep coming although the app says they are off | B | 2 | low | small | yes | approved | done in stage 2 |
+| 7.2 | A place or distance changed during "Turning on…" never reaches the server | B | 2 | low | small | yes | approved | done in stage 2 |
+| 7.3 | When the network comes back, a changed subscription is not sent, only the squares | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.4 | The Alerts screen checks only once whether alerts are possible and ready | C | 3 | low | small | yes | approved |  |
-| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved |  |
+| 7.5 | "Also alert near where I last opened ICEPik" comes back by itself when alerts are turned on again | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.6 | With location refused, the last-opened spot is still watched while the screen says there is none | B | 3 | low | small | yes | after stage 2 |  |
 | 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides | after stage 2 |  |
 | 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low | after stage 2 |  |
-| 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes | approved |  |
+| 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes | approved | done in stage 2 |
 | 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | really rare: leave |  |
 | 7.11 | After a change of the VAPID key, phones say "Alerts are on" and get none | B | 3 | low | small | yes | after stage 2 |  |
 | 7.12 | Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked" | B | 3 | low | small | yes | after stage 2 |  |
@@ -555,16 +670,18 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.17 | An iPhone that is too old is sent through the installation first | B | 3 | low | small | yes, low | after stage 2 |  |
 | 7.18 | The three steps for an iPhone have no numbers | B | 3 | low | small | yes | after stage 2 |  |
 | 7.19 | Settings, Alerts starts with an empty area | B | 3 | low | small | yes | after stage 2 |  |
-| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved |  |
-| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved |  |
+| 7.27 | "Clear this device" while alerts are being turned on: the exact place of home comes back on the phone | B | 2 | low | small | yes | approved | done in stage 2 |
+| 7.28 | Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts | C | 2 | low | small | yes | approved | done in stage 2 |
 | 7.29 | Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended" | B | 3 | low | small | yes, low | after stage 2 |  |
-| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain |  |
-| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved |  |
+| 7.20 | The code for alerts loads for everyone, also with alerts off | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | not done: no gain |
+| 7.21 | All saved places are turned into text at every render of the map screen | A | 2 | low | small | yes | approved | done in stage 2 |
 | 7.22 | Nothing checks the sender, and nothing checks that the worker's sums stay the same as the page's | A | 3 | low | small | yes | approved |  |
 | 7.23 | Small things written twice | A | 3 | low | small | yes | approved |  |
 | 7.24 | Leftovers | A | 3 | low | small | yes | approved without the texts, those after stage 2 |  |
 | 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
 | 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
+| 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
+| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | approved for stage 3 |  |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
@@ -592,7 +709,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | after stage 2 |  |
 | 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | after stage 2 |  |
 | 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | `docs/` approved, `database/` after stage 2 |  |
-| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, except `eslint-config-next`: stage 2 |
+| 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, `eslint-config-next` in stage 2 |
 | 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
 | 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
 | 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
@@ -705,6 +822,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: first try `turbopack.resolveAlias` in next.config.ts to give the browser, and only the browser, an empty `buffer` (proxy.ts:42 uses Buffer on the server). Then, if that works, a stand-in for storage-js. The larger lead in the brief, not needing Supabase for the first pins at all, belongs to area 2.
 - Gain: 7 KB for the Buffer copy, about 15 KB in all, so 0.03 to 0.08 s on the first pin.
 - Checks: all flow scripts sign in through this client.
+- Not done in stage 2. Since stage 1 the Supabase client only arrives after the first pins (2.26), so the size of its file can't make the first pin come sooner any more, and what is left would need a stand-in for a part of a package.
 
 ### 1.9 The font is fetched ahead of the code
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: only if measuring shows a gain and the change of font isn't noticeable.
@@ -714,6 +832,12 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: up to 0.16 s on the terms and on the first pin.
 - Checks: capture-layout.mjs, but it does not wait for the font (no `document.fonts` in it, unlike scripts/i18n/visit.mjs), so a later font could make its comparison unsteady. If it does, leave this item.
 - Not done: measured on 24 December 2026 on a scratch build, five runs each, against the build with 8.1: no clear gain, so it is left out, as decided at checkpoint 1. The terms came after 0.67 s instead of 0.73 (the runs overlap: 0.65 to 0.72 and 0.67 to 0.75), the first pin after 3.77 s instead of 3.59, and the font would change in front of the person's eyes for longer.
+- Measured again at the end of stage 2, when it had become the only thing left that seems to help the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for a moment (0.7 to 0.8 s when it was built and measured), and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
+- The owner, 26 December 2026: yes, it doesn't matter if people see Arial for a second.
+- Done in stage 2, for someone with an account's cookie (`app/layout.tsx`): the font is asked for when the first text needs it. Everyone else, so whoever reads the terms for the first time, gets it as before. The two files are the ones that Google Fonts gave the build until now, byte for byte, with their licence (`app/fonts/`), and the rules in `app/base.css` are the ones `next/font/google` wrote. So a build no longer asks Google for anything. New check: `setup-flows.mjs` (`loading`), which failed on the build before. In turns with that build, 12 runs each at a slowdown of 4.5: 2,480 to 2,406 ms (the ranges overlap).
+- A new agent reviewed it on 26 December 2026. The font files, their rules and the pages are the same as before, `next dev` works, and with `NEXT_DEPLOYMENT_ID` the font still comes from one download. It found two really rare things, which are left:
+  - Someone with an account who has to agree again, because the terms have a new version, and whose browser has nothing of ICEPik stored any more, reads the terms in Arial for about a second on a slow connection. The start script knows the stored version, but it waits for the styles, so it could only ask for the font 0.2 s later than the page itself does.
+  - The page for an address that doesn't exist downloads the font (32 KB) and doesn't use it, for people without an account's cookie. Asking for the font in the two pages instead of in the layout would end that.
 
 ### 1.10 The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage
 - Group: B (it changes when and how often the server contacts Supabase). Stage: 1. Risk: high. Effort: medium. Recommend: yes for a limit during an outage, no for removing the call.
@@ -810,6 +934,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: keep them in a small Map per locale and options inside format.ts, with one function that both files use. core.ts can't import format.ts today without a circle (format.ts imports core.ts), so the Map goes into core.ts or a file of its own.
 - Gain: with 200 rows, 20 to 40 ms per redraw on this processor, several times that on a phone.
 - Checks: every script that reads the list; `npm run i18n:check` does not cover it.
+- Done in stage 2: `lib/i18n/formatters.ts` keeps each format, by locale and options. Times of day are still made anew: a kept one would go on using the old time zone. `voteLimit` in `lib/units.ts` is worked out only when it is asked for, because the first number format takes a slowed phone about 45 ms, and the first pins need none.
 
 ### 1.22 A hidden logo is downloaded when Settings or the setup opens
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -818,6 +943,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: `loading="lazy"` on these two, as the rail's logos already have (map-app.tsx:2042-2043). The logos inside the forms (settings-dialog.tsx:881 and 1011, account-recovery.tsx:174, 331, 477 and 548) can stay as they are: they exist only while such a form is open, and then the same file shows anyway. The logo then arrives when Log in or Save account opens, so for that person it can appear a moment after the form; its box keeps its size.
 - Gain: 53 KB, or 27 after 1.5, once per empty cache, at the moment Settings opens.
 - Checks: capture-layout.mjs (`auth-logo`) for the box; look at the logo above Log in on a large screen.
+- Done in stage 2, as described. New check in `setup-flows.mjs` (`settings`): it fails on the code before it.
 
 ### 1.23 Tailwind adds classes nobody uses
 - Group: A. Stage: 3 (globals.css). Risk: low. Effort: small. Recommend: yes.
@@ -860,10 +986,10 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, soon. Found while checking 1.10, 24 December 2026. It was there before this work.
 - How often: not seen in normal use with few people, but not practically impossible either.
 - Where: `lib/supabase/`.
-- Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
+- Problem: when Supabase answers "too many requests" (429) to the renewal of a session, its client deletes the session. An unsaved account is lost for good that way, and with it the person's own reports. Many people behind one address, as on a school's Wi-Fi, can bring that answer about. Tried in a browser against the stand-in database.
+- Fix: a `fetch` of our own for every client (`lib/supabase/renewals.ts`): to the client that answer looks like a lost connection, so it keeps the session and tries again.
 - Checks: `recovery-flows.mjs` (`outage`).
-- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. The details follow here once it is live.
-- When the details come here: `docs/database-handoff.md` prints copies of `lib/supabase/client.ts` and `server.ts` that lack what this item and 1.29 added, and doesn't name `lib/supabase/renewals.ts`.
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. Live since 24 December 2026, so the details are here now. `docs/database-handoff.md` names the file too.
 
 ### 1.28 A language whose file failed once isn't asked for again
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 1.11, found by the review of stage 1, 24 December 2026.
@@ -878,8 +1004,9 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 ### 1.29 Accounts: renewing a session, the other answers
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. It was there before this work.
 - How often: really rare.
-- Problem and fix: given to the owner directly, because this file is public. Tried against the stand-in database.
-- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`) for both sides: on the code before it five of them fail, with it all pass. The details follow here once it is live.
+- Problem: the client also deletes the session after nearly every other refusal of its renewal, for example a page from something between here and Supabase (a firewall's 403). Tried against the stand-in database.
+- Fix: the session only ends when Supabase says that it is over: logged out, expired, its account deleted or blocked, or a token that isn't valid any more. After anything else the client keeps it and tries again.
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`) for both sides: on the code before it five of them fail, with it all pass. Live since 24 December 2026.
 
 ### 1.30 While the sign-in service is down, a vote or a post takes about 50 seconds
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. It was there before this work.
@@ -917,6 +1044,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button stays on "Trying again…" and ignores every press until the browser gives up the stalled download, also when the connection is good again. Before 1.32 a second press loaded the page again. Loading the page again still helps.
 - Fix: a time limit for the new try, for example 15 seconds. After it, go on as if the download had failed.
+- Done in stage 2: after 15 seconds the new try counts as failed. If the site answers, the page is loaded again; if not, the button can be pressed again. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
 
 ### 1.35 "Try again" first shows the sightings from when the app was opened
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32 and 3.4. Tried by me too.
@@ -924,6 +1052,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `lib/first-sightings.ts`, `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the sightings that were asked for at the start are kept until the map is there. With live updates the list is right again about a second later. Without them, sightings that came since are missing, and ones that were taken down still show, until the person comes back to the app. Expired ones are left out.
 - Fix: ask for the sightings again when "Try again" is pressed.
+- Done in stage 2: "Try again" asks for the sightings anew. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
 
 ### 1.36 After "Try again" the keyboard's focus is on nothing
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, in stage 2. Found by the same review. Side effect of 1.32. Tried by me too.
@@ -931,6 +1060,89 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/_components/icepik-app.tsx` (`MapFailed`).
 - Problem: the button goes away when the map comes. The next Tab goes to "Skip to main content", so nobody is stuck, but a screen reader isn't told that the map is there. After "I agree" to changed terms it is the same, and always was.
 - Fix: as the list's own "Try again" does: move the focus to the heading "Nearby reports".
+- Done in stage 2: the focus goes to the heading "Nearby reports", or to the main content where the list is closed (phones), as "Skip to main content" does. New check in `setup-flows.mjs` (`loading`), which fails on the code before it.
+
+### 1.37 React starts, and only then the map's code is asked for; the map screen is drawn only once Leaflet is here
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/icepik-app.tsx`, `app/_components/map-code.tsx`, `app/_components/map-app.tsx`, `lib/first-sightings.ts`, `lib/use-live-sightings.ts`.
+- Problem: for someone who agreed before, three things waited for each other although they needn't. The map's code and the sightings were asked for only when React had started. The map screen was drawn only when all of its code was here, with Leaflet, the largest file, as the last. Then it was drawn a second time for the sightings, which had arrived long before.
+- Fix: `instrumentation-client.ts`, which Next.js runs before React starts, asks for the code and the sightings, only when today's terms were agreed to on this phone. Leaflet and the map in it are a download of their own, and React prepares the rest of the screen out of sight meanwhile (`<Activity>`: nothing of it runs or shows before the map is there). Sightings that are here already are in the first drawing.
+- Done in stage 2, as described. New checks in `setup-flows.mjs` (`loading`). The numbers are under 1.38.
+
+### 1.38 The browser learns the names of the map's files one round trip too late
+- Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, as 1.37. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/start-script.ts`, `app/api/map-files/route.ts` (new).
+- Problem: only the shell's own code knows which files the map needs, so they were asked for once all of it had arrived. On a slow connection the line is then empty for a whole round trip.
+- Fix: a small script of ICEPik's own, at the new address `/api/map-files`, knows the names, which the build writes into it. The page asks for it only when today's terms were agreed to on this phone. It asks for the map's files when at most one of the shell's is still missing: earlier, they would slow the shell down. If the build can't find the names, the script does nothing and everything loads as before.
+- It sends nothing about the person: the address is the same for everyone, and it is a file made at the build. It is a new address on ICEPik's own site, so the owner is told.
+- With a second language (stage 3) the script leaves the texts to the map's code, because it can't tell which language the phone shows.
+- Tried and left out: preloading through React's own script tags (no gain); starting when two or three of the shell's files are still missing (slower); drawing the list a frame after the pins (no proven difference).
+- Done in stage 2, as described. First pin of a returning person with an empty cache, 1.37 and 1.38 together, 5 runs each at a slowdown of 5.55: 3673 (3604 to 3809) ms before all stages, 2461 (2423 to 2550) ms with them. With a full cache: 2494 (2290 to 2686) before, 1272 (1201 to 1552) with them. New checks in `setup-flows.mjs` (`loading`): the names are the ones the map loads, nothing is downloaded twice, also where the host adds a version to every address.
+
+### 1.39 An answer from the database that isn't a list takes the whole page down
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.37, 25 December 2026, and tried in a browser.
+- How often: really rare, probably impossible in normal use. The database always answers with a list, and the page of a Wi-Fi login isn't JSON and is handled.
+- Where: `lib/first-sightings.ts` (`readSightings`). It comes from 1.37.
+- Problem: the first question for the sightings is answered with status 200 and JSON that isn't a list. The answer is now used while React draws, so the page says "This page couldn't load". Before 1.37 the map showed and the list stayed on "Loading sightings…".
+- Fix, if wanted: `return Array.isArray(sightings) ? sightings : null;`, as after any other failure.
+
+### 1.40 After "Try again" has stalled, the next press waits for the same stalled download
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.34, 25 December 2026, and tried in a browser.
+- How often: really rare. The map's code must fail, the new try must stall, and ICEPik's site must be out of reach at that moment.
+- Problem: when the connection is back and the person presses again, no new download starts. After 15 seconds the page loads again and the map comes. Still better than before 1.34, when the button stayed on "Trying again…".
+- Fix, if wanted: remember that the try stalled; at the next press ask first whether the site answers, and then load the page again at once.
+
+### 1.41 Finish the setup in one tab while the map is still on its way in another: that one doesn't ask for the location
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 1.37, 25 December 2026, and tried in a browser.
+- How often: really rare. It needs two tabs, a slow download and the setup finished in just those seconds.
+- Problem: the waiting tab doesn't ask for the location on that visit. The location button on the map, or loading the page again, helps. With the permission already given or refused nothing is different.
+- Where: `lib/use-my-position.ts` (`begin`, `holdFirstAsk`). It comes from 1.37.
+
+### 1.42 The first pins wait for their names
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/pin-layer.ts` (`create`, `update`), `app/_components/sightings-map.tsx`.
+- Problem: every marker was drawn with its name (`title`). The browser takes long to make its first number, plural or list format, about 90 ms on a slow phone, and the first pins waited for it.
+- Tried first: making the formats while the browser is idle (there is no idle moment before the pins), and doing without formats for small numbers and lists of one (the next format then took the 90 ms). No gain, both undone.
+- Done in stage 2: the first names come right after the first picture of the pins (`nameAll`). Later pins have theirs at once.
+- The numbers are under 1.47.
+- The part `pins` checks since the stage's review that every pin has its name, also a new one: with the call taken out, both checks fail.
+
+### 1.43 The list of what is in view is drawn before the first pins, and before every move of the map
+- Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/_components/map-app.tsx` (`onViewChange`), `app/_components/sightings-map.tsx` (`reportView`).
+- Problem: the map told the screen what is in view while it was being made, and after every move. React drew the list in the same go, about 145 ms on a slow phone, before the browser could show the pins or the map in its new place.
+- Done in stage 2: at the start the map says so after the first picture of the pins, and React draws the list as a transition (`startTransition`), which lets presses and the map's own picture go first. The list shows its loading rows until then, as before. The first pins gain from it; for a move of the map no difference could be measured (263 ms instead of 268, 5 runs each).
+- The numbers are under 1.47.
+
+### 1.44 All texts are copied once more at the start
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/i18n/react.tsx` (`loadLanguage`).
+- Problem: `{ ...(own ?? EN), ...wanted.texts }` copied close to a thousand texts, 30 ms on a slow phone, although only a build for translators has texts to put over them (`wanted.texts`).
+- Done in stage 2: copied only then.
+- The numbers are under 1.47.
+
+### 1.45 The check of the spot loads before the first pins
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/pin-check.ts` (new), `lib/pinnable.ts`, `app/_components/reporting.tsx`, `app/_components/dialogs.tsx`.
+- Problem: `lib/pinnable.ts` (5 KB), which finds where a pin may go, came with the map screen, but nothing needs it before the report form.
+- Done in stage 2: it is downloaded with the report form, right after the first pins. The map keeps the address of its tiles for it until then (`setTileTemplate`). If the download fails, "Submit a report" says so, and the next press tries again.
+- The numbers are under 1.47.
+
+### 1.46 Leaflet is downloaded whole, with the parts ICEPik never uses
+- Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `lib/leaflet-parts.js` (new), `next.config.ts` (`turbopack.resolveAlias`).
+- Problem: `import "leaflet"` always brings the whole library: 43 KB with the map in it, the largest file before the first pins. ICEPik uses neither its popups, tooltips, zoom and scale controls, nor its shapes other than the circle.
+- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part that ICEPik itself uses is missing in that list, the build stops and names it (tried). It says nothing about a part that only MapLibre's plugin uses: then the map stays on its simple pictures, and `setup-flows.mjs --only drawing` fails (2 of its 5 checks, tried by the stage's review).
+- When Leaflet gets a new major version, or the plugin is updated, this list must be looked at and that check run.
+- The numbers are under 1.47.
+
+### 1.47 The map's largest file is asked for among the first
+- Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
+- Where: `app/api/map-files/route.ts`.
+- Problem: the file with Leaflet was asked for before the texts, so on a slow connection all came late together, and React could prepare the rest of the screen only when Leaflet was there already.
+- Done in stage 2: the largest group of files is asked for last. The order is worked out at the build from the sizes.
+- Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20). At the end of the stage five more, none with a gain except the font: see "The first pin" in `PROOF.md`.
+- Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
 
 ## Looked at and left alone (area 1)
 
@@ -1008,6 +1220,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the effect waits only for the first load ever: `loadState !== "ready"`, and `loadState` never goes back to "loading". After that, `openRequested` decides on the list it has: `if (sightings.some((s) => s.id === request.id)) return showSighting(...)`, otherwise `showNotice(msg("alerts.sightingGone"))`. Steps: open ICEPik on a phone with alerts on; switch to another app long enough for the phone to freeze the page (Realtime events are missed); someone posts near a saved place; tap the alert. `public/sw.js:321-328` focuses the window and posts `open-sighting`. The reload for "visible again" (`use-live-sightings.ts:154`) has only just started and needs the network, while `takePendingOpen()` reads IndexedDB in milliseconds. The person sees "That sighting is no longer on the map." and no card; the pin appears a moment later. In this app that reads as an all-clear.
 - Fix: if the sighting is not in the list, wait for the reload that is already under way (keep its promise in the hook, so no extra request is sent), then look once more. Allow for the worker's message arriving just before the page's "visible" event, when no reload has started yet. If that reload fails, or the list isn't live, move the map there without saying the sighting is gone. No text changes.
 - Checks: `scripts/alerts-flows.mjs`, part "tap" (starts at `if (wants("tap"))`), covers only a page that is awake. Add a case where the sighting reaches the stand-in without a Realtime event.
+- Done in stage 2, as written: `lib/use-live-sightings.ts` says when the list has caught up (`caughtUp`), without a request of its own. New checks: `alerts-flows.mjs` (`asleep`).
 
 ### 2.2 A tapped alert opens its card behind an open dialog
 - Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: yes.
@@ -1016,6 +1229,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: in `openRequested`, close Know Your Rights and the profile menu first. In every other case (setup, report form, choosing a spot, naming a place) keep the request in `openRequest` until they close, and do the same for Settings while one of its account forms is open. Settings on a plain section can close.
 - Watch out: `closeGuard` is not enough to protect Settings. It is set only once the recovery key is on screen (`settings-dialog.tsx:180`). Closing Settings while "Save account" is still working (`settings-dialog.tsx:847-874`) would drop the key it is about to show, which is shown once.
 - Checks: none. Same place as 2.1.
+- Done in stage 2, as written, with its warning: Settings only closes when none of its forms is open. New checks: `alerts-flows.mjs` (`busy`).
 
 ### 2.3 If the map's code fails to load, the list says "Loading sightings…" for ever
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. The same problem as 3.10 (its first point): one fix.
@@ -1039,6 +1253,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `error` is never looked at, and `new Set(posts.data?.map(...))` is an empty set when `data` is null. Steps: post a sighting, lose the connection, switch away and back (`visibilitychange` reloads). Once supabase-js has given up (it repeats a failed read up to three times), your own card shows Confirm and Dispute instead of Delete, "Your post" and your vote marks are gone, and Settings shows "–" for your totals, until a later reload works.
 - Fix: when a query failed, keep that part from before (for the same `userId`).
 - Checks: none.
+- Done in stage 2: what couldn't be read in a reload of the person's own rows (posts, votes, totals) stays as it was. Checks: `setup-flows.mjs` (`late`), with the connection cut and the page coming back; both failed on the code before.
 
 ### 2.6 A slow reload can undo a vote or a post, and one account's answer can replace another's
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, together with 2.5.
@@ -1046,6 +1261,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `lib/use-live-sightings.ts:26-28` replays changes made during a reload "so a slow reload can't undo them"; this hook does not. Its three queries are used only when the slowest has answered (`Promise.all`). Steps: come back to the tab (a reload starts, and one of its queries is slow or repeated) and vote meanwhile; the answer from before the vote arrives after it and "your vote" disappears from the card until the next reload. The vote itself is saved. `update` also drops a post or vote made before the first load (`current && current.userId === userId ? … : current`). After logging in to another account, a late answer for the old one overwrites the new rows; line 83 then hides them, so the new account shows nothing of its own until the next reload.
 - Fix: replay the changes made during a reload, as the other hook does, start from an empty set when nothing has loaded yet, and ignore an answer whose `userId` is no longer the current one. This sends nothing extra.
 - Checks: none.
+- Done in stage 2: votes and posts made while the person's own rows are being loaded are put on top of the answer, also before the first load. An answer for the account before this one is ignored. Checks: `setup-flows.mjs` (`late`), three of them failed on the code before.
 
 ### 2.7 An older sightings reload that answers late overwrites a newer one
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1053,6 +1269,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: only the health flags are guarded (`if (attempt === reloads.current)`); `setById(pins)` and `setLastSync(synced)` run for every answer. Two reloads at once are normal: at the start (`load()` at 151 and again at 142 on SUBSCRIBED), and when "online" and "visible" come together. If the first answers last, pins posted between the two disappear from the map until the next event or reload, and "updated 12:05" is too recent. Realtime events during both are replayed, so this needs a missed event, which is exactly the case reloads are for.
 - Fix: remember the number of the last reload applied and ignore an answer that is older. An older answer is still used when the newer one failed.
 - Checks: none.
+- Done in stage 2: the app remembers which reload's answer is on the map and ignores an older one that comes last. An older one still counts when the newer one failed. Checks: `setup-flows.mjs` (`late`); the first failed on the code before.
 
 ### 2.8 A late answer to a vote or a delete closes whichever card is open, and focus is lost
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1060,6 +1277,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: both call `setSelectedId(null)` without looking at which card is open. Steps: open your own report, Delete, confirm, and tap another pin before the server answers: the other card closes. Without tapping anything else: after Delete the card goes with focus inside it, and nothing moves focus, so a keyboard or screen reader user is back at the top of the page. `closeCard` (894) and `onSelectedGone` (1152) both take care of that; these two don't. If the live event of the deletion arrives before the server's answer, `onSelectedGone` first says "That sighting is no longer on the map." and then "Sighting deleted." follows.
 - Fix: `setSelectedId((open) => (open === id ? null : open))`, and the same focus step as `onSelectedGone` (opener, then the map). For a delete, the opener was the deleted row or pin, so focus lands on the map.
 - Checks: none; no script votes on or deletes a sighting.
+- Done in stage 2: the answer to a delete or a vote only takes the sighting off the map. The card then closes in the one place that closes a card whose sighting is gone, so another open card stays, and the focus goes to what opened the card, or to the map. Checks: `setup-flows.mjs` (`late`), four of them failed on the code before. Left as it was: if the live event of the deletion comes before the server's answer, "That sighting is no longer on the map." still shows for a moment before "Sighting deleted.".
 
 ### 2.9 The card of a group vanishes when only one of its sightings is left
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1067,6 +1285,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the card needs two sightings, but `groupIds` stays set. Steps: open a group of two (same spot), wait until one expires or is deleted. The card disappears without the notice that a single card gives ("A vanishing card is explained", `docs/accessibility-checklist.md:229`), focus falls to the page, and the next Back or Escape does nothing visible, because an invisible layer is still counted. Seen in a browser: when one of two expired, the card was gone, no message came and focus was on the page.
 - Fix: keep the group's card while one sighting is left (`> 0` instead of `> 1` at 1169, 1170 and 2420; the text for one, `map.group.title.one`, exists: "1 sighting here"). When none is left, clear `groupIds` and do what `onSelectedGone` does, with its notice.
 - Checks: none.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`cards`), which failed on the code before.
 
 ### 2.10 Closing a group's card loses the list position and the place focus came from
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1074,6 +1293,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `selectSighting` stores `listScroll` and `cardOpener`; `onSelectGroup` only does `setSelectedId(null); setGroupIds(ids)`. Steps on a tablet: scroll the list down, tap a cluster whose pins share one spot, close the card: the list is back at the top (`globals.css:4661` hides the list while a card is open). `docs/accessibility-checklist.md:312` promises that "closing a card puts the list back where it was". With the keyboard, focus goes to the map, or to the opener of an earlier card, instead of the cluster. Seen in a browser: the focus half, at 768x1024 and 1024x768. The list half did not happen in Chrome at these sizes, because Chrome gives a hidden list its place back by itself, so check it in Safari first.
 - Fix: move the lines that remember the opener and the list position into one function that both use. Focus on the cluster comes back only if its marker still exists, so that half needs 2.22 (or 3.2).
 - Checks: none.
+- Done in stage 2: both kinds of card remember the list and where focus was in one function. The group on the map is still there when its card closes, so focus goes back to it. New check: `setup-flows.mjs` (`cards`, 1024x768). The list half could not be made to fail in Chrome.
 
 ### 2.11 Cancel can fail to put the screen back
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1093,6 +1313,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - Close the setup while `startPreview` waits for `await loadServiceArea()`: nothing looks again after the wait, so the "Back to setup" banner shows with no setup to go back to.
 - Fix: before the preview starts, and after the wait for the covered area, check that the setup's location step is on screen (`.modal-layer[data-kind="setup"]:not([hidden]) [data-setup-location]`; the code finds dialogs this way at 647 and 1049). If it isn't, drop the preview and go on to the city flight at 1296.
 - Checks: `scripts/setup-flows.mjs:578-637` covers the preview when nothing interrupts it. Add the first case.
+- Done in stage 2: when the position (or the outline of the covered places) comes after the person has left the setup's Location step, the setup no longer makes way for the map: the map flies to the person's city as on any first visit, or stays where it is while a place is being chosen. What is on screen is looked at after the waiting, not before it, and a place being named counts as busy too. Checks: `setup-flows.mjs`, part `position`: the four cases of the item. All four failed on the code before.
 
 ### 2.13 The first flight to the person's city can take a just-opened card's pin away
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, low priority.
@@ -1100,6 +1321,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `const busy = selectedId || groupIds || searchResult || picking || mapApi.current.moved()` is read after `await loadServiceArea()`, but all except `moved()` still hold the values from before that wait. Steps: on a slow connection, tap a pin while the covered area (about 96 KB) is still loading. The card opens, then the map flies to the person's city, away from the pin. It happens only if the pin needed no move to stay clear of the card; otherwise `moved()` is already true.
 - Fix: read these from `latestScreen` (add `selectedId` and `groupIds` to it). Also return before the wait when none of the three branches applies, so that later position fixes do nothing here.
 - Checks: none.
+- Done in stage 2, with 10.1 and 2.12: what is on screen is looked at after the waiting, not before it. New check: `setup-flows.mjs` (`position`), with a group's card opened while the outline of the covered places was held back; it failed on the code before.
 
 ### 2.14 After dismissing the location question, the locate button never asks again
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1108,6 +1330,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - In the same hook: where the browser has no `navigator.geolocation`, the second tap says nothing, because the status is already "unavailable" and the effect at 1357 does not run again. Rare.
 - Fix: before giving that notice, ask `locationPermission()` in the hook; if it says "prompt", call `me.locate()`. Simply deleting line 1370 also works, but shows the "why we ask" line for a moment to people who did block it.
 - Checks: `setup-flows.mjs` covers location in the setup only.
+- Done in stage 2, as written. The second point (no `navigator.geolocation`) went with 10.1. New check: `setup-flows.mjs` (`position`).
 
 ### 2.15 A message can close while someone is reading or using it
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1115,6 +1338,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `docs/accessibility-checklist.md:264` says that "Pointing at it, or focus in it, stops the time while it lasts". Three gaps: a different message that replaces one under the pointer keeps the same element, so no new `pointerenter` comes and its 20 seconds start at once; the pointer leaving starts the time although focus is still on its close button; and when the time is up with focus inside, focus falls to the page (`dismissNotice` puts it back, the timer does not).
 - Fix: keep one ref for "pointer over" and one for "focus in", and let `startNoticeTimer` do nothing while either is set. That also removes the third gap.
 - Checks: none for the timing.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`messages`), with the 20 seconds shortened in the check; two of them failed on the code before.
 
 ### 2.16 "Connection lost" stays on screen after the connection is back
 - Group: B (a message closes earlier than today). Stage: 2. Risk: low. Effort: small. Recommend: yes, because it is a wrong statement in a safety app.
@@ -1122,6 +1346,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: when `live` turns true again only `lostSaid.current = false` runs. The message "Connection lost. New sightings won't show until you're back online." stays for the rest of its 20 seconds, and with "Keep messages until I close them" until it is closed, while the list beside it is live again.
 - Fix: when `live` turns true and this is still the message showing, close it. `noticeKind` already exists for "which message is it"; add a second value.
 - Checks: none; no script takes the map offline.
+- Done in stage 2, as written; only this message closes, not another one that came meanwhile. New checks: `setup-flows.mjs` (`messages`).
 
 ### 2.17 Late search results replace the Reports list on phones
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1129,6 +1354,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: comment 1384-1386 says the Reports tab "always opens the list". Steps on a phone: search something on a slow connection, press Enter, tap Reports. The list shows, then the results arrive and `.app[data-panel="open"] .panel:has(.search-results) .panel-cards { display: none }` takes the list away (seen in a browser). `startReport` has the same gap on tablets and desktop, where the search box stays on the map: results that arrive while a spot is being chosen open over it. "Search: late results" is listed as not rechecked in the checklist (715); this part of it is still true.
 - Fix: call `stopSearch()` as well, in both places.
 - Checks: none for a search that is still waiting.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`map`) on a phone, a tablet and a computer; all three failed on the code before.
 
 ### 2.18 One failed request hides photos for the whole visit, and it is sent when nobody needs it
 - Group: B (changes when a request is sent, and removes a server action). Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1137,6 +1363,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: the page is rendered per request anyway: let `app/page.tsx` and `app/demo/page.tsx` work it out and pass it down as a boolean, and delete the action, the state and the effect. The alternative that touches less is to ask when the report form opens, and again after a failure.
 - Gain: one request less at the start of every visit.
 - Checks: `scripts/photo-flows.mjs` covers the form with and without photos.
+- Done in stage 2, the first way: `lib/photo-server.ts` works it out when the page is made, and the server action is gone. A visit starts with one request less. New check: `photo-flows.mjs` (`anonymous`), which failed on the code before.
 
 ### 2.19 Every failed action is explained as "Too many tries"
 - Group: B (another message for some cases). Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -1151,6 +1378,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: whether the card covers the map buttons is measured when a card opens and when the window changes size. The card grows after that ("the vote buttons arrive once the person's position is known", 1310-1312), and only the pin is moved then. On a phone held sideways or a very short one, the buttons can then lie under the card and still take keyboard focus.
 - Fix: measure from the `ResizeObserver` that already watches the card at 1317. It runs only for a single card on phones and tablets, which is where this matters.
 - Checks: `scripts/a11y-audit.mjs` checks covered buttons only in the states it opens, not a card that grows afterwards.
+- Not done in stage 2, because it can't happen. Tried in a browser at 21 window sizes from 320x200 to 1024x768, also with the card made much taller after it had opened: on phones held upright the card lies over the buttons from the start, and held sideways and on tablets it stands beside them.
 
 ### 2.45 The app announces your own report as a new sighting near you
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1158,6 +1386,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: comment 560 says the notice waits 1.5 seconds "so a pin this person just posted counts as theirs". But the pin counts as theirs only in `posted` (`activity.addPost`), and the form calls that after the last photo has been sent. Steps, on the real map with location on: post a report with a photo within a mile of where you are, on an ordinary phone connection. The live event of your own pin arrives while the photo is still being sent, and 1.5 seconds later the message "New sighting near you: Vehicle, 0.1 mi away." shows over the form. In the same moments the form's list "Already reported nearby? Confirm an existing sighting instead of posting it again." shows your own report without "Your post" (`report-form.tsx:230-235, 431`). Someone can take this for a second person seeing the same thing. `nearMeInApp` is on by default. Without a photo it needs a server answer that comes more than 1.5 seconds after the live event.
 - Fix: tell MapApp the new id as soon as `postSighting` has answered, before the photos (one more callback of `ReportForm`, to `activity.addPost`). `posted` can then stay as it is, because adding an id twice does nothing.
 - Checks: none. `alerts-flows.mjs`, part "realtime", plays live events and covers only other people's pins; `photo-flows.mjs` posts with photos but plays no live event.
+- Done in stage 2: the form tells the map screen the new report's id before the first photo is sent, and while it is sending, its own list shows the sightings from the moment "Post sighting" was pressed. Checks: `photo-flows.mjs` (`live`), which failed on the code before: the notice said "New sighting near you" about the person's own report.
 
 ### 2.46 The answer to a vote can put back older counts
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no, unless 2.5 to 2.7 make it easy: it is rare and the next event or reload corrects it.
@@ -1216,6 +1445,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: the title says "Set up · ICEPik" at first. When the first answer from a server action arrives, Next.js puts the page's own title back.
 - Fix: set it again when that happens.
 - Checks: `setup-flows.mjs`: the title a few seconds after the setup opened.
+- Done in stage 2. The title is now a `<title>` in the two pages instead of a line in their metadata: React wrote the metadata's title once more after everything else, on a slow phone after the setup had opened. So nothing writes over the open dialog's title any more, and nothing has to watch for it and put it back, as the item had suggested. Checks: `setup-flows.mjs`, part `first` (3 new checks). "On a slow phone the tab's title still names the setup a while after it opened" failed on the code before in all three of its page loads.
 
 ### 2.53 Two ways to lose a press in the first moments
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the second review of stage 1, 24 December 2026. A side effect of 2.50.
@@ -1259,6 +1489,8 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: ignore a press on these for half a second after they opened (`pressedSoonAfter` in `lib/double-press.ts`), as the photo does since 4.37 and 4.44. Nothing on screen changes. A wanted press that quick would be ignored too.
 - Checks: none yet.
 - The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
+- Done in stage 2 as you said, for everything that opens a dialog or starts a report from the map screen (`useSecondPress` in `lib/double-press.ts`). Enter and Space count as typing and are never held back. New checks: `setup-flows.mjs` (`twice`), 20 of them: the three cases, on a phone, a tablet and a computer; Escape, Back and Enter right after; and a normal press after the half second. The checks that press something just after opening it now wait for it (`scripts/lib/opened.mjs`). Buttons that switch something on and off (the profile menu's, and Reports on a computer) still count every press, as before.
+- More cases, found by the stage's review and fixed too: what a press brings back wasn't covered. After "Move pin", a double press on "Use this spot" posted the report on a computer, and one on "Back to the form" threw it away without asking. "Set on map" pressed twice saved Home where the second press landed. After a double tap on the map for Home, the setup came back and the second tap pressed one of its buttons. All were there before stage 2. Now the half second holds for every dialog, naming form and banner for choosing a spot that comes on screen, also when it comes back. What is still open is 2.61. New checks: `setup-flows.mjs` (`twice`), 6 more; 5 of them failed before.
 
 ### 2.58 Presses and moves on the map while a dialog is on its way
 - Group: C. Stage: 2, with 2.57. Risk: low. Effort: small. Recommend: yes, then. Found by the fourth review of stage 1, 25 December 2026. Side effects of 2.27 and 2.50. Tried by me too.
@@ -1267,6 +1499,32 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: (1) a double tap on an entry of the profile menu, on a phone or tablet: the second tap does nothing now, but the browser also reports a double click, and the map zooms in one level. That counts as "the person moved the map", so it doesn't fly to their city when their position comes. (2) Moving the map with a finger doesn't end the wait, so the dialog opens while the finger is still down. (3) On a phone that is busy for more than a second, a press on something else that was made in that time counts as the rest of a double press and is lost. It was only made to happen by blocking the page.
 - Fix: stop the double click in the same place; end the wait when the map is moved; count from when the first press was made, not from when it was handled. The first and the third were tried by the reviewer, in a copy: the checks of `waiting` still pass.
 - Checks: add one at 390x844 that the zoom stays the same.
+- Done in stage 2, all three points. New checks: `setup-flows.mjs` (`waiting`, 390x844, and one with a page kept busy); all three failed on the code before.
+
+### 2.59 After a message was closed while the browser asks for the location, the next one stays
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, it is one line. Found by the stage's review, 25 December 2026, and tried by me too. Caused by 2.15.
+- How often: really rare. A message is on screen, the person presses "Show where I am", closes the message while the browser's question is open, and then refuses.
+- Problem: the message about the refusal doesn't go after its 20 seconds. It goes when it is closed.
+- Done in stage 2. New check: `setup-flows.mjs` (`messages`), which failed on the code before.
+
+### 2.60 The search's star, pressed while a report's spot is being chosen, drops the report
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the stage's review, 25 December 2026. It was there before this work.
+- How often: really rare. It takes a search and the star in the middle of placing a report.
+- Problem: the report ends without a word, and its "New sighting" pin stays on the map until the next report is begun. Nothing is posted. With a filled-in form behind, the form comes back on top of the naming form, with everything in it.
+- If it should be fixed: `nameSearched` in `app/_components/place-choice.tsx` does first what `pickPlace` does, as 6.19 did for "Set on map".
+
+### 2.61 On a phone or tablet, a double press on "Cancel" above the map starts a new report
+- Group: B (a press is ignored for a moment, as in 2.57). Stage: 3. Risk: low. Effort: small. Recommend: yes. Found by the stage's review, 26 December 2026. It was there before this work.
+- How often: at every double press on these buttons, on a phone or tablet. Nothing is posted, and "Cancel" pressed once works.
+- Where: `app/_components/map-app.tsx` (`onTop`).
+- Problem: 2.57 covers what comes on screen over the map, not the map that is there again when something closes. Tried in a browser with 130 ms between the presses, the same before stage 2:
+  - "Cancel" of the banner for choosing a spot, at 390x844 and 820x1180: the second press lands on "Submit a report", which is back in that place, and the banner is there again.
+  - "Cancel" or "Save" of the form for naming a place, at 820x1180: the form of a report for that place opens.
+  - Really rare: "Show me on the map again" in the setup, on a phone: the second press lands on Know Your Rights at the bottom.
+  - At 1280x800 none of this happens.
+- Fix: when something closes, ignore a second press in the same place as the first for half a second. Only in the same place, because people know the map already and may press something else on it at once. The setup's look at the map counts as something that opens.
+- Checks: add the cases to `setup-flows.mjs` (`twice`), and one that a quick press somewhere else still works.
+- The owner, 26 December 2026: yes, in stage 3.
 
 ## Speed (area 2)
 
@@ -1277,6 +1535,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: keep each formatter in a `Map`, by locale and options. Neither file belongs to the translators. Leave `formatTime` (`format.ts:13`) as it is: no row uses it, and a kept time formatter would go on using the time zone from when it was made.
 - Gain: in Node on this machine, 200 rows took 41 to 95 ms with new formatters (several runs by two agents) and 0.8 to 3.7 ms with kept ones. On the slowed phone this may be the largest part of a key press in search, and of starting and ending a map drag with 200 pins. Measure `key` and `move` before and after.
 - Checks: `measure-speed.mjs` (`taps`); `capture-layout.mjs --compare` for the texts.
+- Done in stage 2, together with 1.21.
 
 ### 2.22 The 15-second clock redraws every pin, and takes keyboard focus off them
 - Group: C (known and open: P3 in `docs/accessibility-checklist.md:699`) and speed. Stage: 2. Risk: low. Effort: small. Recommend: yes. The same subject as 3.2, which fixes the map's half.
@@ -1285,6 +1544,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: let the tick remove expired pins from `byId` (returning the same `Map` when none expired), leave out expired ones in `upsert` and in the answer of `reload` too, and sort with `[byId]` only. `now` keeps ticking for "5 min ago"; no pin's text depends on it.
 - Gain: no more redraw of up to 200 pins four times a minute. Focus still goes when a pin really changes, is selected, or the zoom changes: that part is 3.2.
 - Checks: none. Add one to `a11y-audit.mjs` or `setup-flows.mjs`: focus a pin, move the clock on, focus is still there.
+- Done in stage 2, as written: the clock's tick only draws something again when a sighting has expired. New check: `setup-flows.mjs` (`pins`), a focused pin keeps the focus through the tick; it failed on the code before.
 
 ### 2.23 A reload redraws every pin and row even when nothing changed
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 2.22. If 3.2 keeps the markers of unchanged pins, this one only still helps the rows.
@@ -1293,6 +1553,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix: for each row, keep the object from before when its fields are equal, and keep the old `Map` when nothing differs.
 - Gain: one full pin redraw less at the start, in the busiest moment of the returning visit. Not measured.
 - Checks: `measure-speed.mjs` (returning visit).
+- Done in stage 2, as written: a row that came back the same keeps its object, and the list stays the same when nothing differs. New check: `setup-flows.mjs` (`pins`), a focused pin keeps the focus through a reload; it failed on the code before.
 
 ### 2.24 Every key press, map drag and position fix renders the whole screen with all rows
 - Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.21 and 2.22, and only as far as the numbers still need it.
@@ -1301,6 +1562,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Fix, two steps that can be undone alone: (a) `nearby` in a `useMemo` on `[sightings, bounds]` and the list as a `memo` component with one stable callback that takes the id; (b) `roaming` and `zoomShown` inside small components for the report button and the zoom buttons, so that a drag doesn't touch the rest. The search text can stay where it is: Cancel, Back and the place buttons read it, and with (a) a key press no longer reaches the rows.
 - Gain: key press, drag and opening Settings no longer cost time per sighting.
 - Checks: `measure-speed.mjs` (`key`, `move`, `settings`); `setup-flows.mjs:943-978` for the zoom buttons and the shrinking report button.
+- Done in stage 2. (a) The rows are a part of their own (`app/_components/sighting-rows.tsx`), drawn again only when what they show changes. Measured on a phone's screen with 200 sightings, slowed down 5.6 times, five runs each: the slowest answer to a key in the search was 80 ms (72 to 88) and is now 40 ms (40 to 56). (b) A drag and a tap on the map only draw the report button and the zoom buttons again (`app/_components/map-buttons.tsx`, `lib/flag.ts`). No proven difference in the slowest frame of a drag: 206 ms (189 to 320) before, 197 ms (129 to 265) after. It stays, because 2.38 moves the same lines out of the screen's file.
 
 ### 2.25 Typing a place's name redraws all saved places on the map at each letter
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes. The gain is small: there are only a few saved places.
@@ -1308,6 +1570,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `naming` holds the point and the name typed so far. The list for the map uses only the point (its label is `t("place.new")`), but a new `naming` object at each letter makes a new list, and the effect clears and draws every saved place again.
 - Fix: depend on `naming?.lat` and `naming?.lng`.
 - Checks: none for typing; `capture-layout.mjs` has the look of the naming form.
+- Done in stage 2, as written. New check: `setup-flows.mjs` (`drawing`), which failed on the code before.
 
 ### 2.26 The first pins wait for the Supabase client, which they don't need
 - Group: B as a request without the person's session, A if it must send exactly today's headers. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as B; decide together with area 1.
@@ -1336,6 +1599,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `useSyncExternalStore` calls `readLayout` once at each render of each component that uses it, and `getComputedStyle(...).getPropertyValue(...)` makes the browser bring styles up to date at that moment.
 - Fix: remember the value in the module and read it again only on `resize`. All media queries that set `--layout` (`globals.css:3246, 3564, 4539`) depend on the window's size only.
 - Checks: `capture-layout.mjs --compare` at all sizes.
+- Not done: no proven difference. Tried as described, on two builds of stage 2 (5 runs each, then 8 runs each, at a slowdown of 5.6). In milliseconds, before and with it, the second time: a key in the search 72 (48 to 88) and 56 (48 to 72), moving the map 230 (159 to 467) and 277 (154 to 416), the report form 152 (136 to 192) and 140 (120 to 176), a card 396 (360 to 448) and 376 (304 to 472), the profile menu 160 (128 to 168) and 140 (112 to 176), Settings 296 (272 to 328) and 292 (256 to 336). All ranges overlap.
 
 ## Simpler code (area 2)
 
@@ -1345,6 +1609,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: each measures two boxes in the next frame, again on `resize`, and stores a yes or no. Only the comparison differs.
 - Fix: one small hook in the same file that takes the measuring function, the elements to watch and the dependencies.
 - Checks: `a11y-audit.mjs`, `setup-flows.mjs`.
+- Done in stage 2, as written: `useMeasured`, now in `lib/use-measured.ts`.
 
 ### 2.30 State that repeats other state
 - Group: A. Stage: 2. Risk: medium for (a), low for the rest. Effort: small each. Recommend: yes.
@@ -1354,6 +1619,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - (c) map:376: `noticeKind` belongs inside the notice; every `showNotice` sets both.
   - (d) map:1377: `togglePanel` works out `panelOpen ?? !isPhone()` again; it is `panelShown` (1185).
 - Checks: none beyond those named for the groups.
+- Done in stage 2. (a) `useCard` keeps one value for the open card, (b) `useSearch` one for what a search came to, (c) `useNotices` keeps a notice and its kind together, (d) `togglePanel` uses `panelShown`.
 
 ### 2.31 Effects that aren't needed
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1361,6 +1627,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - map:1121-1123 (`inert`) and 1127-1132 (`aria-describedby`): both change attributes on the map's own element from outside. `.map` and `.leaflet-container` are the same `<div>` (`sightings-map.tsx:880`), so as props of `SightingsMap` React writes them. This also removes the gap in 2.4 for the second one.
   - map:293, 540-574: a new pin travels through `newSightingRef`, `alertsLatest` and two effects. `useLiveSightings` already keeps the latest callback itself, so a plain function passed to it is enough. A ref is still needed for the position, the settings and the person's own posts, because they are read 1.5 seconds later, and because they come from hooks that stand further down in the component.
 - Checks: `alerts-flows.mjs`, part "realtime", for the second.
+- Done in stage 2: the map gets both attributes as props, and a new pin goes to a plain function. New checks, which pass on the code before too: `setup-flows.mjs` (`map`), for the attributes; `alerts-flows.mjs` (`realtime`) covers the new pin.
 
 ### 2.32 Small leftovers and repeated lines
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1372,6 +1639,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
   - map:2271: `clockTime(new Date(lastSync).toISOString())`, and the same in `photo-picker.tsx:126`: `formatTime` takes a number. With that, `clockTime` (`lib/sightings.ts:76-79`) is only another name for `formatTime`.
   - map:1266-1267: two blank lines.
 - Checks: `tsc`, eslint.
+- Done in stage 2. "Is this point covered" became one function already with 10.1. `clockTime` is gone: the cards, the photo picker and the list call `formatTime`.
 
 ### 2.33 Report rows are announced as toggle buttons that never switch off
 - Group: B (changes what screen readers say). Stage: 3 (the look hangs on the same attribute in `globals.css`). Risk: low. Effort: small. Recommend: yes, low priority. Known and open: P4 in `docs/accessibility-checklist.md:700`; rechecked, still true.
@@ -1392,52 +1660,62 @@ Each is one item, in this order. All are Group A, Stage 2, and change nothing pe
 - Where: map:92-153 (search types, `isLargeArea`), 222-278 (`compactPadding`, `inBounds`), 1413-1433 (`mapPadding`)
 - Problem and fix: about 140 lines that only read their arguments or the page. Two files: one for a searched place, one for the free part of the map.
 - Checks: `capture-layout.mjs --compare`; `setup-flows.mjs`, part "preview".
+- Done in stage 2: `app/_components/free-map.ts` (the part of the map that nothing floats over), `app/_components/searched-place.ts`, `lib/use-measured.ts` and `isPhone` in `lib/layout.ts`.
 
 ### 2.35 The message at the top: `useNotices` and `<NoticeBox>`
 - Risk: low. Effort: medium. Recommend: yes, after 2.15 and 2.16.
 - Where: map:374-377, 452-509, 575-627, 1970-1978, 2000-2040
 - Problem and fix: about 200 lines that touch the rest only through `showNotice` and the location line. The box keeps timer, swipe and focus to itself. `keepNoticesRef` stays a ref (2.31). The copy for screen readers (2800-2802) stays where it is, outside the map and the dialogs.
 - Checks: `alerts-flows.mjs` and `photo-flows.mjs` read the notices; `setup-flows.mjs`.
+- Done in stage 2: `lib/use-notices.ts` and `app/_components/notice-box.tsx`; `focusFirst` is in `lib/focus.ts`.
 
 ### 2.36 The panel: `<NearbyList>`, "Your places", the rights card and the area card
 - Risk: low. Effort: medium. Recommend: yes, as step (a) of 2.24.
 - Where: map:1913-1944, 2263-2404, 2808-2839
 - Checks: `measure-speed.mjs`; `capture-layout.mjs --compare`.
+- Done in stage 2: `app/_components/panel-cards.tsx` and `app/_components/sighting-rows.tsx`.
 
 ### 2.37 Search: `useSearch` and `<SearchBox>`
 - Risk: medium (Cancel saves and restores its state, 1497-1507 and 660-664; Back closes its results). Effort: medium. Recommend: yes, after 2.17.
 - Where: map:430-440, 1029-1033, 1136-1144, 1798-1911, 2158-2261
 - Checks: `capture-layout.mjs` ("reports-search"); no script covers Escape, late results or Cancel, so test those by hand or add them first.
+- Done in stage 2, with 2.30 (b): `useSearch` and `SearchBox` in `app/_components/search-box.tsx`. New checks, written first and passed on the code before too: `setup-flows.mjs` (`search`), with Escape step by step, answers that come late, what closes the results, and what a cancelled report puts back.
 
 ### 2.38 The map's buttons and the report button
 - Risk: low. Effort: small. Recommend: yes, as step (b) of 2.24.
 - Where: map:857-875, 2559-2624
 - Checks: `setup-flows.mjs:943-978`, part "phone" (zoom buttons and the shrinking report button).
+- Done in stage 2, with 2.24: `app/_components/map-buttons.tsx`.
 
 ### 2.39 The notice for new sightings nearby
 - Risk: low. Effort: small. Recommend: yes, with the second point of 2.31 and with 2.45.
 - Where: map:538-574. It fits in `lib/alerts/`, next to `upkeep.ts`.
 - Checks: `alerts-flows.mjs`, part "realtime".
+- Done in stage 2: `lib/alerts/nearby.ts`.
 
 ### 2.40 Naming a place and choosing Home or Work
 - Risk: medium (`picking` is shared with reports). Effort: medium. Recommend: yes.
 - Where: map:319-320, 351, 1645-1769, 2450-2483
 - Checks: `setup-flows.mjs`, part "places"; `capture-layout.mjs`.
+- Done in stage 2: `usePlaceChoice` and `NamingForm` in `app/_components/place-choice.tsx`.
 
 ### 2.41 The cards: `useCard` and `<GroupCard>`
 - Risk: medium (focus, list position and the grow animation have an order between them). Effort: medium. Recommend: yes, after 2.8 to 2.10 and with 2.30 (a).
 - Where: map:338-342, 892-917, 1146-1181, 1268-1346, 1435-1457, 1771-1796, 2407-2448
 - Checks: `alerts-flows.mjs`, part "tap"; nothing covers the group card, voting or deleting.
+- Done in stage 2, with 2.30 (a): `useCard` and `GroupCard` in `app/_components/open-card.tsx`. `setup-flows.mjs` (`cards`) covers the card of a group since 2.8 to 2.10.
 
 ### 2.42 Reporting: `useReport`
 - Risk: high (Cancel, moving the pin, searched places, and checks that overtake each other). Effort: large. Recommend: yes, but second to last, and only after 2.11 has a check of its own.
 - Where: map:352-364, 629-682, 741-747, 877-890, 1488-1643, 2484-2535, 2637-2680
 - Checks: `photo-flows.mjs`, `capture-layout.mjs` and `a11y-audit.mjs` open the form at a searched place (Rittenhouse Square). Nothing covers Cancel, moving the pin, or checks that overtake each other.
+- Done in stage 2: `useReport`, `PickBanner` and `ReportDialog` in `app/_components/reporting.tsx`. New checks, written first and passed on the code before too: `setup-flows.mjs` (`spot`), 38 at 1280x800 and 390x844: a second tap that overtakes the first, a spot that can't be checked, moving the pin, going back to the form or to the searched place, another search meanwhile, and Cancel. The case of 2.11 is left as it was.
 
 ### 2.43 The setup's preview and centering on the person
 - Risk: medium. Effort: medium. Recommend: yes, last, after 2.12 to 2.14.
 - Where: map:323-336, 385-410, 762-855, 1278-1306, 1348-1374, 2536-2558
 - Checks: `setup-flows.mjs:578-669`, parts "preview", "motion" and "outside".
+- Done in stage 2: `useMyLocation` and `LocationBanner` in `app/_components/my-location.tsx`.
 
 ### 2.44 Dialogs, focus, Back and Escape
 - Risk: high. Effort: medium. Recommend: no. After the moves above about 300 lines of this are left, they are what ties the groups together, and moving them would only pass every group's state to another file.
@@ -1493,6 +1771,12 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: `setZoom(instance.getZoom())` next to `setReady(true)`. What changes for people: the opening view shows one numbered circle per city instead of pins on top of each other. Someone who shares a location sees that circle during the 1.5 second flight, and it splits into pins on landing. Scripts must change with it, because with the 8 stand-in pins the opening view then has one `.cluster-icon` and no `.pin-icon`, so a wait for `.pin-icon` times out in every run that shares no location: `a11y-audit.mjs:618`, `alerts-flows.mjs:327`, `capture-layout.mjs:243, 340, 508`, `photo-flows.mjs:301`, `recovery-flows.mjs:143`, `setup-flows.mjs:221, 946, 949`, `lib/app-states.mjs:259, 476, 592`. They should wait for `.pin-icon, .cluster-icon`. (`capture-layout.mjs:340` is the demo, which keeps its pins at zoom 14; the wider wait does no harm there.) `measure-speed.mjs:89` already accepts both, and its card tap (`:427`) comes after a search has zoomed in to 16. The layout baseline measures no markers, so it should not change.
 - Gain: fewer markers to build for the first pin (1 instead of 63 with 200 pins in one city). Small with 8 pins.
 - Checks: none looks at the grouping. Add to `setup-flows.mjs`: without a location, the stand-in pins in the opening view are one `.cluster-icon` that says 8.
+- Done in stage 2, as written. The view of the whole country now opens with one circle per city instead of a heap of pins. New check: `setup-flows.mjs` (`pins`), which failed on the code before.
+- Corrected after the stage's review: a drag that ended the flight to the person's city left all pins in one circle until the next zoom, and a sighting that came while two fingers were on the map could group the others for the wrong zoom. Pins are now grouped for the zoom the map last came to rest at, also when only a drag says so. New checks, which failed before: `setup-flows.mjs`, parts `moves` (1280x800 and 390x844) and `gestures`.
+- Corrected again after the review: a circle pressed while the map was still flying to the person's city took it to a place between the cities, often with no sighting at all. The zoom for its pins was worked out from where the flight was at that moment; now it is worked out from the zoom the circle was made for. New checks, which failed before: `setup-flows.mjs` (`moves`), at 1280x800 and 390x844, 0.5 and 1 second into the flight.
+- A new agent reviewed that last fix on 26 December 2026. Every press that landed on a circle showed all its sightings. Two things are left, both really rare: (1) with a mouse on a computer, late in such a flight, the circle can move away between pressing and letting go, and then the press does nothing. The map goes on to where it was going. It was the same before with the location button. (2) A circle pressed in the quarter second in which the map zooms to its deepest level does nothing; the next press works. Before the fix it opened the list.
+- Three tools for the translators (`fit.mjs`, `leftovers.mjs`, `review-export.mjs` in `scripts/i18n/`) waited for a pin at the opening view and stopped, because it shows a circle now. Found by the stage's review. The owner allowed the change there on 25 December 2026: they wait for a pin or a circle.
+- The accessibility check saw almost no pins any more for the same reason. It has a state of its own for them now, `pins`: 16 more screens, no failure.
 
 ### 3.2 Every change throws away and rebuilds every pin, and takes keyboard focus with it
 - Group: C (focus), and a speed gain. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 2.22 and 2.23.
@@ -1505,6 +1789,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: keep the markers in a `Map` keyed by sighting id (for a cluster: its members' ids), with a short signature of what is drawn (status, title, position, selected). Leave a marker alone when its signature is the same, change it in place when it differs, and add or remove only the rest. Leaflet's `setIcon` with a `divIcon` reuses the element, so focus survives the selection. Three things must then be set by hand, because today they are only set when the element is new: the `title` attribute, `aria-pressed` (set in the marker's "add" handler, `:807`) and the selected pin's place on top (`setZIndexOffset`). No look changes. Pins that arrive later come last in the Tab order.
 - Gain: opening a card touches two or three markers instead of about 200. In the saved run `try2.json` a tap on a pin with 200 pins took 416 ms (goal 200 ms). That includes rendering `map-app.tsx`, so how much of it is the pins needs a trial.
 - Checks: none. Add to `setup-flows.mjs`: focus a pin, wait 16 seconds, it still has focus; Enter opens the card and focus is still on the pin; Tab into the card, then Escape puts focus back on the pin.
+- Done in stage 2: `app/_components/pin-layer.ts` (new) keeps each pin and circle on the map as long as its sightings are there, and only changes what is different. New checks: `setup-flows.mjs` (`pins`), focus through the clock, a new sighting, a reload, opening and closing a card; all failed on the code before. Pins that arrive later come last in the order of the Tab key.
 
 ### 3.3 Opening a cluster with the keyboard loses focus
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, with 3.2.
@@ -1512,6 +1797,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: Tab to a cluster and press Enter. The map zooms in, the pins are grouped again for the new zoom and the cluster is gone, and nothing takes focus, so it falls back to the page (seen in a browser). 3.2 doesn't solve this, because this marker really disappears.
 - Fix: in the redraw, when the marker being removed holds `document.activeElement`, focus the map itself (`instance.getContainer().focus({ preventScroll: true })`), as the app does elsewhere.
 - Checks: none. Add with the check for 3.2, with `MOCK_COUNT=10` (two of those pins are about 40 m apart and form a cluster at zoom 13) or after 3.1.
+- Done in stage 2: when the pin or circle that has the focus goes, the map gets it. New check: `setup-flows.mjs` (`pins`); it failed on the code before.
 
 ### 3.4 MapLibre and the covered-area outline start before the first pin, and the first pin needs neither
 - Group: B (the map picture, and with it CARTO's first requests, can come up to about 3 seconds later than today). Stage: 1. Risk: low. Effort: small. Recommend: yes.
@@ -1559,6 +1845,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Gain: measured on a made-up style with 35 name layers and 30 street layers, first run: dark 106 to 137 ms before and 5 to 11 ms after, light 35 to 59 ms before and 3 to 6 ms after, with exactly the same resulting style. A phone at a quarter of this speed would save roughly 0.4 seconds in dark mode. CARTO's real style isn't in the repository, so the real number will differ.
 - Checks: none, because the scripts block CARTO. Compare old and new output in Node on a copy of a style, as above.
 - Since stage 1 this code is in `app/_components/vector-map.ts`.
+- Done in stage 2, as written, now in `app/_components/vector-map.ts`. 200 made-up styles gave exactly the same result before and after. For one style the middle went from 3.1 to 0.4 ms, and the first run (the one that counts at a start) from 10.6 to 2.0 ms in dark mode.
 
 ### 3.9 The covered area is prepared during the first drag of the map
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1567,6 +1854,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: in the `.then` at `sightings-map.tsx:527`, run one test in a `setTimeout`, after the outline has loaded and the first pins are drawn. It is one long task, so while the map is still loading it would only move the wait into the loading phase, where it counts towards `blocked` (goal 300 ms). Don't move it to the top of the module: `app/actions/sightings.ts` imports the module too, and every action there would then pay for it.
 - Gain: a person without a location no longer waits for it in the first drag. Expected from the measurement above, not measured in a browser.
 - Checks: none sees it today. `measure-speed.mjs` (`move`) picks a search result before it drags, so the outline is already unpacked at the end of that move. Compare `blocked` before and after, to be sure the work has not moved into the loading phase.
+- Done in stage 2: the outline is made ready in the browser's first quiet moment after it has loaded. Measured on a phone's screen, slowed down 5.55 times, without a location, five runs each: the longest pause in the first drag was 83 ms (79 to 93) and is now below 50 ms, which is where the browser starts counting. The work before that moment didn't grow: 878 ms (717 to 1141) before, 802 ms (685 to 823) after.
 
 ### 3.10 If Leaflet or the outline fails to download, nothing says so and "Try again" can't work
 - Group: C. Stage: 1. Risk: medium. Effort: medium. Recommend: yes, as one item with 2.3. More of the app will load later after stage 1, so this gets likelier.
@@ -1599,6 +1887,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: the comment in `MapApi` (`sightings-map.tsx:74-77`) says `animate: false` "jumps there (reduced motion)", but only the setup's preview passes it (`map-app.tsx:831-832`). `docs/accessibility-checklist.md:55` says "The map jumps instead of flying with reduced motion"; it stands in the part about the setup, so it is true there and nowhere else. Turn on Reduce Motion, allow location and open the app: the map flies from the whole country to the city (seen in a browser: 1.7 seconds, as without the setting).
 - Fix: read `matchMedia("(prefers-reduced-motion: reduce)")` once inside `SightingsMap` and use it for every move the app makes itself. Drop the `animate` parameter, which has one caller. People without the setting see no change.
 - Checks: none. The `motion` part of `setup-flows.mjs` (`:636-660`) only checks that the blue dot and its label don't move, not that the map jumps. Add that for the preview, the first flight and the find-me button.
+- Done in stage 2, as written, for every move of the map. New checks: `setup-flows.mjs` (`moves`), three moves with reduced motion (all failed on the code before) and the same three without it, which still glide.
 
 ### 3.14 Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts
 - Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: yes.
@@ -1610,6 +1899,8 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
   Seen in a browser with a pin placed on Guam: after dragging there the list said "No sightings in this area", and the pin was drawn one world further east. The drag is possible at zoom 3, at 390x844 and at 1040x800. The rule that keeps the map on the covered area acts only when a move ends, so one long swipe does it too. Searching for Guam, which `README.md:149` recommends, works.
 - Fix: at `moveend`, when the center's longitude is outside -180 to 180, set the same view at `instance.wrapLatLng(center)` without animation. Also wrap every chosen point (`event.latlng.wrap()` at `:609`, and `center()`), because near longitude 180 a view can still show the other side. Leaflet's option `worldCopyJump: true` does the first part for drags and arrow keys, but not for every move. Test either with the vector map. Places already stored with such a longitude should be wrapped when they are read (`parsePlaces`, `parseCustomPlaces` in `lib/device-storage.ts`); their format stays the same.
 - Checks: none. Add to `setup-flows.mjs`: drag west to Guam and expect the center's longitude to be between -180 and 180.
+- Done in stage 2, as written: the view goes back to -180 to 180 when a move ends, chosen points are wrapped, and places already stored beyond it are wrapped when they are read. Their format is the same. New checks: `setup-flows.mjs` (`moves`), dragged west to Guam; both failed on the code before.
+- Left, really rare, found by the stage's review: with the whole country and more in view, dragged so far west that the middle passes the date line, Hawaii, American Samoa and the Aleutians can still be in view without their pins, and the list leaves them out. Before this item it was the other way round, for Guam. To fix it, each sighting would have to be drawn in the copy of the world that is nearest to the middle of the map.
 
 ### 3.15 Tapping a cluster can put its pins under the panel
 - Group: B. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1617,6 +1908,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: the zoom fits the group's pins into the whole map minus 80 px on each side, not into the part the panels leave free. On a computer the list lies over the left side of the map, so pins on that side of the group end up under it. The app's other moves to pins and to the person use the free part (`showPoints`, `centerOn` and `focusSpot` with `mapPadding()`). A chosen search result (`:876`) centers on the whole map too.
 - Fix: use `latest.current.visibleArea?.() ?? NO_PADDING` instead of the fixed 80, and make sure a tap always zooms in at least one step, because the free part can be as small as 64 px (`compactPadding`, `map-app.tsx:232-268`) and the fitted zoom could then be the one the map already has. The zoom after a tap can differ from today's, hence group B.
 - Checks: none.
+- Done in stage 2: the pins of a tapped circle come into the part of the map that is free, and the map always comes closer than it was. New check: `setup-flows.mjs` (`pins`), two sightings at the two ends of a city at 1280x800; on the code before, one of them was under the list.
 
 ### 3.16 A focused pin can be completely hidden under the panel, or above the map's edge
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1627,6 +1919,8 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
   That is WCAG 2.4.11 (AA). `docs/accessibility-checklist.md:527` says nothing is fully hidden apart from pins under the docked alert card and under the place-name form. The first case was seen in a browser: at 1280x800 with the map moved so that the 8 pins lay under the list, all 8 took focus there, hidden. `a11y-audit.mjs` leaves the map's markers out.
 - Fix: `autoPanOnFocus: false`, and on focus `instance.panInside(position, padding)` with the padding of `visibleArea()` plus the pin's height at the top, only when the element matches `:focus-visible`. Otherwise a mouse press would move the map under the pointer.
 - Checks: none.
+- Done in stage 2, as written. New checks: `setup-flows.mjs` (`pins`), all pins with the Tab key at 1280x800 and 390x844; both failed on the code before.
+- Corrected after the stage's review: it worked only for pins to the left of the map and above it. For one to the right or below, the browser had already scrolled what the map lies in, so the pin counted as visible, and then Leaflet scrolled back. The part `pins` now tries all four sides; the two new ones failed before.
 
 ### 3.17 The map takes keyboard focus but has no name and no role
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1634,6 +1928,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: Leaflet makes this element a Tab stop: arrow keys move the map, + and − zoom, and Enter places a pin while a spot is being chosen. It has no role and no accessible name (only a description, `aria-describedby="pick-help"`, while a spot is being chosen, `map-app.tsx:1128-1131`), so a screen reader announces nothing useful there (WCAG 4.1.2). `a11y-audit.mjs` skips `.leaflet-container` by name (`:364`, `:422`, `:449`), so it doesn't report it.
 - Fix: `role="region"` and `aria-label` with the existing text `map.heading` ("ICEPik map"; `map.headingDemo` on `/demo`). No new text. Try it with VoiceOver and TalkBack, because the arrow keys may need `role="application"`.
 - Checks: `a11y-audit.mjs` skips the element today; it could check the name.
+- Done in stage 2: the map has a role and a name (one of the texts that were there). New check: `setup-flows.mjs` (`pins`), which failed on the code before.
 
 ### 3.18 Enter on the pin being placed can throw it to the corner of the window
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1641,6 +1936,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: Leaflet gives every marker `tabindex="0"` and `role="button"` unless told otherwise, so the draft pin is announced as the button "New sighting", although it can only be dragged. How to make it go wrong: choose a report's spot with the keyboard (Enter on the map), or "Move pin" in an open form, then Tab to the pin and press Enter or Space, for example to confirm it. `onMapKeyDown` calls `click()` on it. The pin itself doesn't listen for clicks, so Leaflet passes the click to the map, and a click made by a script has the coordinates 0, 0. The map takes that as a tap in the top left corner of the window, and `onPlace` checks that spot, moves the map to it and puts the pin on the nearest allowed point there. Seen in a browser at 1280x800: the pin went about 1.6 km away and still stood in the middle of the screen, so even someone who sees the map can miss it. If no pin is allowed there, a notice says so and the pin stays. (After the map or the pin was dragged with a pointer nothing happens, see 3.21.) Someone who can't see the map hears only "Checking the spot…" and then the same hint as before, not that the pin went somewhere else. "Use this spot" then takes the wrong place, and only the street suggested in the form gives it away. The other markers that do nothing (`:657`, `:702`, `:866`) set `keyboard: false`.
 - Fix: `keyboard: false`, and give its element `role="img"` with the same title as `aria-label`. It then has no `role="button"`, so `onMapKeyDown` leaves it alone. Placing by keyboard goes through the map's center and stays.
 - Checks: none. Add to `setup-flows.mjs`: while a report's spot is being chosen, the placed pin is not a Tab stop.
+- Done in stage 2, as written. New check: `setup-flows.mjs` (`pins`), which failed on the code before.
 
 ### 3.19 One 330-line effect holds the whole start of the map
 - Group: A. Stage: 2. Risk: medium. Effort: medium. Recommend: yes, after 3.4, 3.6 and 3.10, which change the same lines.
@@ -1652,6 +1948,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
   - The two comments at 163-164 describe different things and are stuck together.
 - Fix: move the image and vector map into one file (`base-map.ts`) and the covered-area rule into another (`stay-in-area.ts`), each a function that takes the map and returns its clean-up. Two commits, no change in behavior. Keep the order in which the three `moveend` listeners are added (518, 581, 606). Then remove the leftovers. This should leave about 600 lines in `sightings-map.tsx`.
 - Checks: `setup-flows.mjs` (theme switch, preview, drag), `capture-layout.mjs --compare`. Nothing covers the rule that keeps the map on the covered area: add a drag out to sea first.
+- Done in stage 2: `app/_components/base-map.ts` (the map behind the pins, vector and images) and `app/_components/stay-in-area.ts` (the covered places), and the leftovers are gone. `sightings-map.tsx` went from 940 lines to 610. New check, written first: `setup-flows.mjs` (`sea`): out at sea the map glides back, over land it stays.
 
 ### 3.20 Two exported functions of the pin check are never used
 - Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -1666,6 +1963,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: drag the map with a mouse or a finger, then Tab to a pin or cluster and press Enter or Space. Nothing opens, and it stays that way until the next press on the map with a pointer. Leaflet ignores a click that comes right after a drag, so that letting go doesn't open a pin. It remembers the drag (`_moved` in its `Draggable`) until the next `mousedown` or `touchstart`, and a click made by `click()` has neither, so `_findEventTargets` drops it. `docs/accessibility-checklist.md:454` says Enter or Space on a focused pin or cluster opens it, and `:697` lists that as fixed. It is true only when the last pointer action on the map was not a drag. Seen in a browser: the same Enter opened the card before a drag and did nothing after it.
 - Fix: listen for the keys on the markers themselves. Leaflet passes `keydown` to a marker without the test for a drag. In `sightings-map.tsx` give the pins' and clusters' click function to `.on("keydown", ...)` as well, for Enter and Space with `preventDefault()`, and remove the branch with `target.click()` from `onMapKeyDown`. That also closes the way 3.18 goes wrong.
 - Checks: none. Add to `setup-flows.mjs`: drag the map with the mouse, focus a pin, press Enter, and its card opens.
+- Done in stage 2, as written. New check: `setup-flows.mjs` (`pins`), Space on a pin after a drag, which failed on the code before.
 
 ### 3.22 Opened in a background tab and looked at later, the map keeps the simpler picture
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, low priority. Found by the review of stage 1, 24 December 2026. It was there before this work.
@@ -1674,6 +1972,13 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Problem: a hidden page draws nothing, so MapLibre asks for nothing, and the limit falls back to CARTO's map images for the whole visit. The pins and the list are right.
 - Fix: count these limits only while the page is visible.
 - Checks: none.
+- Done in stage 2: the time limit for the vector map only runs while the page is in view. New checks: `setup-flows.mjs` (`drawing`): a page in a background tab goes on waiting, and once it is in view the simpler picture still comes if the vector map doesn't. Both failed on the code before.
+
+### 3.23 Two fingers put on the map and lifted without moving, during the first flight, leave the pins in one circle
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the stage's review, 26 December 2026. It came with 3.1.
+- How often: really rare. It takes two fingers within the second and a half of the flight to the person's city that don't move at all.
+- Problem: the flight stops there, and Leaflet reports neither the end of the zoom nor of the move. The pins stay in the circle of the opening view until the map moves a little.
+- If it should be fixed: set the zoom once more when a touch ends (`app/_components/sightings-map.tsx`, next to `zoomend moveend`).
 
 ## Checked, nothing to do (area 3)
 
@@ -1763,6 +2068,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser, all four, at 390x844 and 1280x800. The second report's form, with what had been typed in it, was gone 70 to 100 ms after the first report's photo was let go. The dead screen of result 4 also came with nothing held back (processor slowed 6 times).
 - Fix: "Move pin" does nothing and is `aria-disabled` while `busy || waiting || photoWork`; the search icon and the nearby rows while `busy`. (During the wait for a photo a nearby row closes the form cleanly, as Cancel does.) With 4.3 done, `photoWork` also covers an open photo.
 - Checks: none. Add to `photo-flows.mjs`: hold the upload, press "Move pin", then a nearby row.
+- Done in stage 2. While a report is being posted, "Move pin", the search icon and the sightings under "Already reported nearby?" do nothing, as Cancel and Close; "Move pin" also while the report waits for a photo, because it would be sent from behind the map. They are `aria-disabled` and look as before. Unlike the item says, "Move pin" still works while a photo is only being prepared: since stage 1 such a photo waits until the form is back, so result 4 can't happen any more (the part `covers` checks it). Checks: `photo-flows.mjs`, new part `posting` (5 checks); 4 of them failed on the code before.
 
 ### 4.5 While its photos are being sent, your own report is shown to you as somebody else's
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes, as part of 2.45.
@@ -1770,6 +2076,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the same as 2.45. The report is on the map as soon as `postSighting` answers, but the form tells the map screen only after the last photo, and photos of up to 900 KB each take many seconds on a phone connection. Meanwhile Realtime brings the new pin. The form, still open, then shows "Already reported nearby? Confirm an existing sighting instead of posting it again." with your own report in it, without "Your post", and with location on, a notice announces a new sighting near you. Seen in a browser at both sizes, with a stand-in for the live event: the row had no "Your post", and "New sighting near you: Vehicle, 0.1 mi away." came 1.5 seconds later, while the photo was still being sent. The list is at the top of the form, so someone who has scrolled down to Post sees the notice only.
 - Fix: as in 2.45 (tell the map screen the new id before the first photo). One thing 2.45 doesn't have: leave that id out of `nearby` in the form as well, because otherwise the form still asks you to confirm your own report, now marked "Your post".
 - Checks: none. `alerts-flows.mjs`, part "realtime", has a stand-in for live events: use it while the first photo is held. An `online` event won't do, because it also loads the person's own posts again, so the row then says "Your post" and the check would pass without the fix.
+- Done in stage 2, with 2.45.
 
 ### 4.6 A card's photos hold up votes, deleting and posting, and go on loading after the card is closed
 - Group: B (when and how photos are asked for; step 2 also replaces a server action by a new address, `/api/photo`). Stage: 2. Risk: low for step 1, medium for step 2. Effort: small for step 1, medium for step 2. Recommend: step 1 yes. Step 2 only if votes still wait on the live site after that.
@@ -1788,6 +2095,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Also for the launch, if photos stay server actions: each photo counts towards that same limit, together with votes and reports, and again each time a card is opened. Ten openings of a card with three photos within a minute reach 30, and several people can share one address. After that a vote or report fails with "Too many tries. Wait a minute." The rule isn't set yet (`README.md:110`): choose the number with photos in mind.
 - Gain: step 1: a vote or post right after opening a card waits for one photo's answer instead of three, and a closed card's photos no longer use the connection (up to 1.8 MB).
 - Checks: `photo-flows.mjs` catches and replays the card's request by its `next-action` header and `"position"` (`:787-797`, `848-850`, `900-901`, `918-946`). Step 2 must change those parts, and they must still prove the same: a photo only while the pin is on the map, refused for the demo. Step 1 changes no script. Add for both: vote while a photo's answer is held back, and close the card while one is held.
+- Done in stage 2. Step 1 only. A card asks for its next photo when the one before has arrived, and for nothing more once it is closed. So a vote waits for one photo's answer at most. Checks: `photo-flows.mjs`, new part `card`: a vote while the first photo's answer is held back, and a card closed while it is held back. Both failed on the code before. Step 2 (a route of its own for photos) is not done: it is only wanted if votes still wait on the live site.
 
 ### 4.7 When the answer gets lost, the report can be posted twice
 - Group: B (one more question to the server after a failed request). Stage: 3. Risk: medium. Effort: medium. Recommend: yes.
@@ -1802,6 +2110,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: neither the post nor a photo has a time limit, and while they run Cancel, Close, Escape and Back do nothing. That is deliberate for a normal post ("it closes by itself when it's done", `map-app.tsx:949`), but a connection that hangs without breaking (one bar of signal) leaves "Posting…" on screen for as long as the browser or the server waits. For a photo it is worse: the report is already on the map, and the person is still held. Someone standing next to what they report can only close the app. Seen in a browser: with the post held back, Close and Cancel were off, Escape and Back did nothing, and the form was still there after 35 seconds.
 - Fix: after a limit (say 30 seconds for the report, 60 for a photo), stop waiting: the report as in 4.7, a photo as failed, with the existing texts. Watch out: a server action can't be cancelled, and a second try waits in the queue behind the first (4.6). Closing the form then frees the queue, so the press on Cancel would send that waiting second report. (Worked out from the code and the trials of 4.6, not played through.) So don't offer "Post sighting" again until the first try has ended, or send the report through a route handler that can be stopped.
 - Checks: none.
+- Since 4.4 (stage 2) "Move pin" and the sightings nearby no longer lead out of the form while a report or photo is being sent. So on a stalled connection only closing or reloading the page is left, and this item matters a little more.
 
 ### 4.9 Back closes a card together with the photo on it
 - Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -1810,6 +2119,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser (Chromium on a computer) at 1280x800, 390x844 and 800x1100: one Back closed both. The photo lay over the shrinking copy of the card for about a quarter of a second. And someone who presses Back twice, once for the photo and once for the card, leaves ICEPik with the second press.
 - Fix: add the layer "card", live when no dialog is open and a card is, and `useBackStep("card", open !== null, close)` in `sighting-photos.tsx`, closing through the dialog (`PhotoViewer` already takes a `ref`) so that focus returns to the thumbnail.
 - Checks: none; `photo-flows.mjs:832-838` checks Escape on the card's photo only. Add Back next to it, as `:763` does for the form.
+- Done in stage 2. Back closes a card's large photo, focus goes back to its button, and only the next Back closes the card. The photo's dialog itself (`photo-viewer.tsx`) now says that Back closes it, for the card and the report form alike, instead of a line in each of the two: so Back is never caught by a photo that has gone in another way. Checks: `photo-flows.mjs`, part `card`, at 1280x800 and 390x844 (6 checks); all failed on the code before, where the second Back left ICEPik.
 
 ### 4.10 A photo that fails half-way hides the next one, and its answer is not checked
 - Group: C for the server action, B for the database part. Stage: 3. Risk: low. Effort: small. Recommend: yes for the server action; the SQL line with the next migration.
@@ -1892,6 +2202,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Fix: `createImageBitmap(file, { resizeWidth, resizeHeight, resizeQuality: "high" })`, then draw the bitmap and `close()` it. Give it the file, not the `<img>`: from an `<img>` the browser may do the same work on the main thread. (From general knowledge; the trial must show it.) The size and the way up have to be known before the call, and Safari must still open HEIC, so keep today's way as the fallback. `PLAN.md:236-239` describes today's way; correct it with the change. Compare the result's pixels, also of a rotated photo.
 - Gain: about half. In a trial of only this step the longest pause went from 356-377 ms to 146-231 ms (4 times slowed) and from 545-590 to 271-291 ms (6 times). The JPEG was 265 KB instead of 251, because the browser shrinks it in another way. Not tried: Safari, rotated photos, a real phone.
 - Checks: `photo-flows.mjs` (size, metadata, covers).
+- Not done in stage 2. On 26 December 2026 it was tried in Safari's engine (WebKit 26.6 for Linux) with a photo of 12 megapixels, turned in each of the eight ways a phone can write down. Every photo comes out the right way up, today's way and the new one. But there the new way is no faster: today the page stands still for 178 to 257 ms (448 for the first photo), the new way for 240 to 329 ms. So iPhones would gain nothing, and the older way would have to stay as well, for HEIC. What this trial can't show: on Apple's devices the system itself opens photos, HEIC too.
 
 ### 4.21 The same code in several places
 - Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -1982,6 +2293,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
   Seen in a browser, by two of us: photo open, connection lost, photo closed 25 seconds later: the notice was gone and had never been visible at 390x844, and at both sizes it was not in the accessibility tree while the photo was open.
 - Fix: don't start the time limit while such a dialog is open (`document.querySelector("dialog[open]")`); start it when the dialog has closed, and show the message again then, as `showNotice` already does for a repeated one (`:483-488`), so that it is also announced. Making the notice a popover would not help, because a modal dialog makes those unusable too.
 - Checks: none. Add to `photo-flows.mjs`: offline while a card's photo is open, close it after 25 seconds, the notice shows.
+- Done in stage 2. While a photo is shown large, or the question before posting, a notice's 20 seconds don't run. One that came meanwhile is shown again when that closes, so screen readers hear it too, and then has all of its time. Checks: `photo-flows.mjs`, part `card`: without a connection while a card's photo is open (3 checks, with the 20 seconds shortened to 1.5); 2 of them failed on the code before: the notice was gone, and not read out.
 
 ### 4.31 A new cover isn't centred on the tap when the photo is small on screen
 - Group: C (privacy: part of a face can stay uncovered until the person moves the square). Stage: 1 or 2, with 4.1. Risk: low. Effort: small. Recommend: yes.
@@ -2069,6 +2381,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the report waits, the person presses "Move pin", the cover is ready, and the report is posted from behind the map: at the old spot, or at one that was tapped but not confirmed. Seen in a browser, with the painting held back. The rest of 4.4 is about "Move pin" while a report is being posted, and stays approved.
 - Fix: "Move pin" stops the wait, as Cancel does.
 - Checks: none.
+- Fixed along the way in stage 2, by 4.4: "Move pin" does nothing while the report waits for a photo. Check: `photo-flows.mjs`, part `posting`.
 
 ### 4.41 For a moment after the account is back, a report could be sent before the form knows of the open photo
 - Group: C (privacy). Stage: none. Risk: low. Effort: small. Recommend: no. Found in the second review of the cover fixes, 24 December 2026. What is left of 4.35. It was so before.
@@ -2119,6 +2432,13 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Problem: the browser says that focus left the button when the window goes to the back. Read in the code, not seen in a browser.
 - Fix: don't count that when the button is still the page's `activeElement`.
 - Checks: none.
+
+### 4.47 "New sighting near you" can come up after that sighting has already gone
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the review of 4.30, 25 December 2026, and tried in a browser.
+- How often: really rare. It needs three things together: a photo left open large, a new sighting nearby, and that sighting gone before the photo is closed.
+- Problem: since 4.30 a message that comes under an open photo waits until the photo closes, and then shows for its full time. The sighting can be gone by then. Before 4.30 the message was gone after 20 seconds, unseen. "Connection lost" doesn't have this problem: it goes when the connection is back.
+- Where: `lib/use-notices.ts`, `lib/alerts/nearby.ts`
+- Fix, if wanted: when the photo closes, show such a message only if its sighting is still on the map.
 
 ## Looked at and left alone (area 4)
 
@@ -2194,6 +2514,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
   - In `reset` the new key has already arrived when the sign-in starts (recovery:319), but it is shown only after that sign-in has ended. Give the sign-in a limit too, and show the key then with `signedIn: false`, as after a failed sign-in.
   - The `beforeunload` question (recovery:139-143) should cover the busy time as well. No text changes.
 - Checks: `recovery-flows.mjs:300-308` tests closing only while the key shows. Add: Escape during a delayed reset, and during a delayed save in the setup.
+- Done in stage 2: while a recovery key is being made (Save account, Forgot password, Make a new recovery key, and the question after a log-in), Close, Escape, Back and a press outside do nothing, for 30 seconds at most, and the browser asks before the page is left. After a reset the new key waits 10 seconds for the log-in at most, then shows, and Done goes to Log in. Checks: `recovery-flows.mjs` (`closing`), 9 of them failed on the code before. What is left, really rare and only read in the code: the connection hangs for longer than those 30 seconds, the person then closes the form, and the answer still comes later.
 
 ### 5.2 "Clear this device" shows the terms while an account is still signed in on the device, sometimes for 25 seconds
 - Group: C (privacy). Stage: 2, together with 5.3. Risk: low to medium. Effort: small. Recommend: yes.
@@ -2209,6 +2530,8 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
   3. then, in the background, `supabase.auth.admin.signOut(token, "local")`, the request that `signOut` sends today (the same call is in recovery:112). If step 1 got no session in time, nothing is sent and the session's row stays on the server, as today when `signOut` fails.
   A renewal that answers late can't bring the cookie back: auth-js drops it when the stored session has gone meanwhile. The other project needs no client any more, so the `shared` parameter of `createClient`, used only here, can go. Its session's row stays on the server, as it does today. This needs 5.3's fix in the same change, because auth-js's own removal of the "code-verifier" cookies no longer runs.
 - Checks: `setup-flows.mjs:414-419` and `alerts-flows.mjs:1048-1088` clear the device but don't look at cookies. Add: no `sb-` cookie is left at the moment the terms show, with an expired session of the other project, and with the sign-out request held back.
+- Done in stage 2, as described. The cookies of both accounts go in the same step in which the terms come, after waiting 3 seconds at most. Requests that are still open are dropped then (`window.stop()`), so no late answer brings a cookie back. Checks: `recovery-flows.mjs` (`clear`): 6 of its 13 failed on the code before.
+- Found by the stage's review and fixed: signing out also told the connection for live updates that nobody is signed in, and dropping the cookies directly doesn't. So whoever agreed next on the same page connected with the old account's token first, until their own was there. Nobody was signed in to the old account, and nothing showed it. This never was on the live site. Now every tab looks again who is signed in when its map goes away (`lib/use-live-sightings.ts`). Checks: `recovery-flows.mjs` (`clear`), for one tab and for two; both failed on the build before.
 
 ### 5.3 Saving an account leaves three "code-verifier" cookies, and the clean-up misses two
 - Group: C. Stage: 2, with 5.2 (whose fix makes this one necessary). Risk: low. Effort: small. Recommend: yes.
@@ -2217,6 +2540,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: `@supabase/ssr` always uses the PKCE flow, so `updateUser` with an email stores a verifier for a confirmation link that ICEPik never sends (confirming emails is off, `docs/database-handoff.md:27`). Measured: after a successful save these stay: `<name>-flow-<id>-code-verifier`, `<name>-flows-code-verifier`, `<name>-code-verifier`. They last up to 400 days and go along with every request to ICEPik. A normal sign-out removes them. `forgetSession`, for when signing out fails, deletes `name`, `name.N` and `` `${name}-code-verifier` `` only. The other two stay and show that an account was saved in this browser.
 - Fix: in `forgetSession` delete every cookie that is `name` or starts with `name.` or `name-`. The two projects' names (`sb-<ref>-auth-token`, `sb-icepik-demo-auth-token`) don't start alike. Removing them right after a save is optional.
 - Checks: none. The new check for 5.2 (no `sb-` cookie left) covers it.
+- Done in stage 2: when an account can't be signed out, "Clear this device" deletes all of its cookies, also the two that stayed after Save account. Check: `recovery-flows.mjs` (`clear`), which failed on the code before. Since 5.2 the cookies are always deleted that way.
 
 ### 5.4 Log in and Forgot password leave the replaced session, with its IP address, on the server
 - Group: B (one more request to Supabase). Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -2257,6 +2581,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Steps: press Log in, close Settings while it works, open Know Your Rights. It closes by itself when the log-in ends. In the setup: press Back while the log-in runs and go on; when it ends, the setup jumps to the Location step (6.20, seen in a browser).
 - Fix: in `logIn` and `deleteAccount`, call `onClose()` only if the form is still on screen (a ref that an effect sets and its clean-up clears). The notice "Logged in as …" or "Your account was deleted…" still shows. Blocking Close while busy, as in 5.1, would do it too, but isn't needed here, because nothing is lost.
 - Checks: none. Add: a held-back log-in, close, open another dialog, let it go.
+- Done in stage 2: a log-in or a deletion that ends after its form has gone shows its notice and closes nothing. A late log-in to an account without a recovery key said nothing before; now it shows the notice too. Checks: `recovery-flows.mjs` (`late`), 4 of them failed on the code before.
 
 ### 5.9 When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing
 - Group: B. Stage: 3. Risk: medium. Effort: medium. Recommend: yes. Related: 4.7 and 2.19.
@@ -2379,6 +2704,15 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Where: `app/_components/settings-dialog.tsx` (`clearDevice`).
 - Problem: the first screen comes at once, but the session is forgotten only when the renewal gives up. What that can mean is with the owner.
 - Fix: wait a few seconds at most, then forget the session anyway. That is what the fix of 5.2 does, so it is done there, in stage 2, with a check for this case too.
+- Done in stage 2, with 5.2.
+
+### 5.31 "Clear this device" with ICEPik open in a second tab
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: yes. Found by the review of 5.2, 25 December 2026, and tried in a browser.
+- How often: really rare. A second tab has to be in the middle of a log-in, of saving an account or of a vote at that moment.
+- Where: `app/_components/icepik-app.tsx`; `clearDevice` in `app/_components/settings-dialog.tsx`.
+- Problem: clearing drops every open request of its own page, but not those of other tabs. Two of the three cases are older than this work; for a vote it was the other way round before 5.2. What that can mean is with the owner.
+- Done in stage 2: when the terms are forgotten in one tab, the others drop their open requests too. New checks in `recovery-flows.mjs` (`clear`): both fail on the build before it.
+- One case is left: a second tab that is just being loaded. Really rare; the owner decided on 26 December 2026 to leave it.
 
 ## Speed and refactoring (area 5)
 
@@ -2502,6 +2836,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Steps: a new device; in the setup's Location step tap Show where I am, then Allow, where the position takes a few seconds (indoors). The line still asks for an answer already given. On the map, the line that explains the browser's question ("ICEPik asks for your location…") stays up in the same way. Seen in a browser: 12 seconds after Allow the line still asked for an answer, on the map 9 seconds after; also with Chrome's own permission switched on from outside.
 - Fix: in `onchange`, when it is granted, change "asking" to "finding" (`setStatus((current) => (current === "asking" ? "finding" : current))`) before `locate()`.
 - Checks: nothing covers it today. It fits part "preview" of `setup-flows.mjs`, but its stand-in for the permission (`pageStubs`, 128-134) always answers "prompt" and never calls `onchange`, so the stand-in has to learn to allow, and to send a late position.
+- Done in stage 2: when the person taps Allow, the line in the setup changes at once from "Waiting for your answer…" to "Finding where you are…", and on the map the line that explains the browser's question goes, as the item said. Checks: `setup-flows.mjs`, new part `position` (2 checks; its stand-ins can now allow location and hold a position back). Both failed on the code before.
 
 ### 6.5 After Remove or Delete in the setup, the line keeps the place's name in the old language
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: only as part of 6.12, not alone.
@@ -2555,6 +2890,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - The same cause, in Settings, Places, Set on map (`pickPlace`): with Move pin active, the report form comes back over the map at once, and when it closes, choosing the place has ended too. When a report's first spot had been tapped but not yet used, its pin "New sighting" stays on the map after the place is saved, until the next report; Escape doesn't remove it. All three seen in a browser.
 - Fix: at the start of `openSetup` and `pickPlace`, end what is being chosen: a place or a name by clearing it, a report with `cancelReport()`, after the question Escape already asks when something was typed (map:951, `report.discard`).
 - Checks: `setup-flows.mjs` part "settings" opens the setup only with nothing else going on. Add this case.
+- Done in stage 2: "Open setup", and choosing a place on the map from Settings, now first end the report or place that was being chosen on the map. If something was typed in the report, the question that Escape asks comes first, and No keeps Settings and the report. It uses `endReport()` and not `cancelReport()` as the item said: Cancel moves the map and the search back to before the report, which would take away a place just searched for. Checks: `setup-flows.mjs`, part `settings` (5 new checks). All five failed on the code before.
 
 ### 6.20 Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person
 - Group: C. Stage: 2, with 5.1, 5.8 and 6.2 (the same key is lost in three ways). Risk: medium (accounts). Effort: small. Recommend: yes, high priority.
@@ -2565,6 +2901,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Seen in a browser, by two of us: Save account at 390x844, Log in at 390x844 and 1280x800.
 - Fix: while Save account runs, Back does nothing, as in the report form (map:950); do it with 5.1, so that Close, Escape and Back behave the same. For Log in, the setup ignores the answer when its account form is no longer on screen; the notice "Logged in as …" still tells the person.
 - Checks: none. Add both to `recovery-flows.mjs` or `setup-flows.mjs`: hold the answer, `page.goBack()`, let it go.
+- Done in stage 2. Save account in the setup: Back, Escape and Close do nothing until the key is here, as in 5.1. Log in in the setup: an answer that comes after Back still shows the notice, but moves nobody to another step. Checks: `recovery-flows.mjs` (`closing`, `late`), at 390x844 and 1280x800; they failed on the code before.
 
 ### 6.21 "Home removed from this device." still shows after Home has been set again
 - Group: C. Stage: 3, with 6.12. Risk: low. Effort: small. Recommend: yes.
@@ -2700,6 +3037,7 @@ Not opened: .env files, and the files the brief says never to open whole.
 - Fix: in `icons.tsx`, keep each fixed drawing in a constant and return it (`const GEAR = <MorphIcon …/>; export const GearIcon = () => GEAR;`). React skips an element that is the same object. Each place on the page still gets its own mask ids, because `useId` runs per place. The drawing stays the same.
 - Gain: small: one part of what a key press in the search costs. Not measured.
 - Checks: `measure-speed.mjs` (typing in search); `capture-layout.mjs --compare`.
+- Not done: no proven difference. Tried after 2.24, with every icon that has no options in a constant (29 of them), 8 runs each at a slowdown of 5.6. In milliseconds, before and with it: a key in the search 56 (40 to 72) and 48 (40 to 64), moving the map 267 (163 to 387) and 362 (269 to 410), the report form 136 (104 to 152) and 136 (120 to 144), a card 348 (296 to 416) and 344 (296 to 392), the profile menu 132 (112 to 168) and 132 (96 to 152), Settings 244 (200 to 296) and 252 (200 to 288). All ranges overlap.
 
 ### 6.18 Starting to scroll with a finger on a row plays its icon
 - Group: B (it changes an animation). Stage: 3. Risk: low. Effort: small. Recommend: yes, if the owner agrees.
@@ -2763,6 +3101,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Smaller, same cause: closing the tab (instead of leaving the screen) on the Alerts screen with alerts off leaves the worker registered, against `docs/database-handoff.md:826` ("leaving that screen with alerts off removes them again"). That worker does nothing by itself.
 - Fix: in `useAlertsUpkeep`, once per page load, when `enabled` and not `on`: look for a registration, and if it holds a subscription call `releaseAlerts()`. That exists already: unsubscribe, delete the copy, unregister. Only with a subscription, so that a second tab that merely shows the Alerts screen keeps its worker. A tab opened while another one is turning alerts on would still undo that; the check in 7.27 then turns it into a clean failure. The row on the server can't be deleted (its id is lost); it goes when the next push to it is answered with 404 or 410, or after 30 days.
 - Checks: none. Add to `alerts-flows.mjs` part "stop": hold back the answer to `push_create`, kill the page (`Page.crash`) and open it again, expect no worker and no subscription. Part "fresh" must still find nothing.
+- Done in stage 2: the next open with alerts off ends a subscription that was left behind. A worker without one stays, because another tab may show the Alerts screen. The row on the server goes with the next push to it, or after 30 days. Checks: `alerts-flows.mjs` (`stop`), which failed on the code before.
 
 ### 7.2 A place or distance changed during "Turning on…" never reaches the server
 - Group: B (one more update is sent). Stage: 2. Risk: low. Effort: small. Recommend: yes.
@@ -2772,6 +3111,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: settings watch home and work, the server has the 9 squares of home, the copy has 1 place, nothing pending, no further call.
 - Fix: after `on: true` is saved, compare `cells` with the squares of the settings as they are now and call `scheduleSync()` when they differ (`sameCells`, `alertCells` and `watchedPlaces` are there), and write the copy from the same settings. Making the switches unavailable while `busy` would send nothing new, but people see it.
 - Checks: none. Add to `alerts-flows.mjs` part "enable".
+- Done in stage 2: the phone's copy is written from the settings as they are when the answer comes, and the squares are sent again if they differ from those of the tap. Checks: `alerts-flows.mjs` (`enable`), which failed on the code before.
 
 ### 7.3 When the network comes back, a changed subscription is not sent, only the squares
 - Group: B (the new address is sent sooner). Stage: 2. Risk: low. Effort: small (one line). Recommend: yes.
@@ -2780,6 +3120,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: calls after "back online": `update` without an endpoint, `pending` gone, `needsRenew` still true, the server has the old endpoint.
 - Fix: let `retryPending` call `refreshAlerts()` when something is pending. It checks permission and the subscription too.
 - Checks: `alerts-flows.mjs` parts "sync" (offline, lines 876-888) and "stop" (`needsRenew`, 966-978) test the two halves alone. Add both together.
+- Done in stage 2: back online, a waiting change is sent by a whole refresh, with the new address. Check: `alerts-flows.mjs` (`stop`), which failed on the code before.
 
 ### 7.4 The Alerts screen checks only once whether alerts are possible and ready
 - Group: C. Stage: 3, together with 6.22 (same effect). Risk: low. Effort: small. Recommend: yes.
@@ -2799,6 +3140,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: off, on again, `lastLocation` still true; after the first position the server's list went from 9 to 18 squares.
 - Fix: save `lastLocation: false` together with `on: false`. The person then sees its warning again. `showDetails` can stay: it changes nothing outside the phone.
 - Checks: none. `alerts-flows.mjs:1321-1327` covers switching it on and off. Add: on, alerts off, alerts on, expect it off.
+- Done in stage 2: the option is switched off when alerts are turned on, not when they go off, so it also holds for phones where alerts are off already with the option left on. Check: `alerts-flows.mjs` (`screen`), which failed on the code before: 12 squares on the server instead of 9.
 
 ### 7.6 With location refused, the last-opened spot is still watched while the screen says there is none
 - Group: B. Stage: 3. Risk: low. Effort: small. Recommend: yes; the owner chooses between the two fixes.
@@ -2827,6 +3169,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Problem: the function answers the webhook "ok" first and then asks the database whom to alert. If that one request fails or takes more than 10 seconds, the job ends with the log line "unexpected". The webhook has its "ok" and doesn't come again, so everybody near that sighting gets nothing (or, on a later page, the rest of them). Each single push is tried up to three times; this read, on which all of them depend, once. `docs/database-handoff.md:1005` ("No second chances") explains why pushes and follow-on calls aren't repeated freely: a phone could get an alert twice. That reason doesn't hold here: nothing of this page has been sent yet, and `push_targets` only reads.
 - Fix: in `runJob`, call `fetchTargets` up to two more times after `RETRY_WAITS_MS`, not after `GIVE_UP_MS`.
 - Checks: none, see 7.22.
+- Done in stage 2, as written. New checks: `alerts-flows.mjs` (`sender`), which runs the function in Node against stand-ins. **The owner has to deploy the Edge Function** for this to do anything.
 
 ### 7.10 A late answer creates the alerts' database again after "Clear this device"
 - Group: C. Stage: 3. Risk: low. Effort: small. Recommend: yes.
@@ -2914,6 +3257,9 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   It stays until somebody agrees to the terms on this phone and loads ICEPik once more; then alerts go off ("blocked", because the subscription is gone) and row and copy are deleted. If nobody does, the point stays on the phone, although the person was told that the device is cleared, and the squares stay on the server for 30 days or until a push to them is answered with 404 or 410. Deleting the account in that moment ends the same way, with alerts shown as on and none coming.
 - Fix: in `finishEnabling`, after the server's answer and before anything is stored, ask whether the subscription still exists (`getSubscription()` on the same registration, same endpoint). If not, call the existing `undo()`, which deletes the row, and answer as a failed request does. This works across tabs too. 7.10's fix alone doesn't help, because this write is the one that may create the database.
 - Checks: none. Add to `alerts-flows.mjs` part "teardown": hold back the answer to `push_create`, clear the device, let the answer through, expect no database, no `icepik.alerts` and no row.
+- Done in stage 2: after the server's answer the phone asks whether the subscription is still there. If not, nothing is stored and the row is deleted. Check: `alerts-flows.mjs` (`teardown`), which failed on the code before: the database was back, alerts were on, and the server had a row.
+- With 5.2 in the same build, the check failed: 5.2 drops every open request before the terms come, and with it the answer that names the row, so the row stayed on the server (the phone was clean). Turning alerts off now waits for a start that is under way, as long as it waits for its own delete (10 seconds at most). If the answer takes longer, the row can't be reached: it goes with the next push to it, or after 30 days, as in 7.1. Checks: `alerts-flows.mjs` (`teardown`), for both.
+- What is still possible after this, all really rare, is 7.31.
 
 ### 7.28 Leaving the Alerts screen and coming back during "Turning on…" gives "Alerts are on" without any alerts
 - Group: C. Stage: 2 (a false "on"; it touches no style and no translators' file). Risk: low. Effort: small (one line). Recommend: yes.
@@ -2923,6 +3269,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node: on, one row on the server, no subscription; the next refresh answers "blocked".
 - Fix: at the start of `prepareAlerts`, wait for `enabling` as `releaseAlerts` does. The second tab is covered by the check in 7.27.
 - Checks: none. Add to `alerts-flows.mjs` part "screen": hold back the answer to `push_create`, change the section and come back, expect the subscription to exist while alerts are on.
+- Done in stage 2: the Alerts screen waits for a start that is under way before it tidies up. A second press on "Turn on alerts" in that time joins the first one: its own request would be refused and end the subscription. Checks: `alerts-flows.mjs` (`screen`), which failed on the code before.
 
 ### 7.29 Turning alerts off by hand can be reported as "Alerts stopped because this phone's subscription ended"
 - Group: B (one update and one delete less are sent). Stage: 3, with 7.10. Risk: low. Effort: small. Recommend: yes, low priority.
@@ -2931,6 +3278,21 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
   Run in Node, with an answer time of 1.5 seconds and one call at a time as Next.js sends them: calls `update`, `delete`, `update`; reason "expired".
 - Fix: a flag in the module that is set while `disableAlerts` runs for a reason of the person's own, and `syncServer` answers "off" while it is set, before it sends and after the answer. Don't save `on: false` earlier: if the page closes in between, that would make 7.1 more frequent.
 - Checks: none.
+
+### 7.30 Alerts say they are on, but a second tab that was just being opened ended them
+- Group: C. Stage: 2. Risk: medium. Effort: small. Recommend: no. Found by the review of 7.9, 25 December 2026, and tried in a browser with a browser that is slow to end a subscription.
+- How often: really rare. A second tab has to be opened while the first one is turning alerts on, and look for leftovers in the few hundredths of a second in which the server's answer comes.
+- Problem: the second tab sees alerts that are off and a subscription, takes it for a leftover (`releaseLeftover`, `lib/alerts/client.ts`) and ends it. The first tab then says "Alerts are on" without any. The next time ICEPik opens, alerts are off, and the person has to turn them on again. It comes from 7.9.
+- If it should be fixed: let only one tab at a time turn alerts on or look for leftovers (`navigator.locks`).
+
+### 7.31 "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server
+- Group: B (a delete is sent that isn't sent today). Stage: 3, if you want it. Risk: medium. Effort: small to medium. Recommend: yes, low, because it is about privacy. Found by the stage's review, 25 December 2026, and tried by the reviewer in a browser.
+- How often: really rare, all three.
+  1. Two tabs: alerts are being turned on in one, and the device is cleared in the other in those few seconds. Before the stage this was worse: the phone's copy with the place came back too.
+  2. One tab: the server's answer to "Turn on alerts" comes in the fraction of a second in which the browser ends the subscription, because the device is being cleared. Before the stage it happened more easily.
+  3. Alerts are on, the connection hangs for more than 10 seconds while the device is cleared, and comes back while the page is still open. Before the stage the delete then still got through, so this one is a step back: 5.2 drops every open request.
+- Problem: nothing is left on the phone, and the terms show. But the row with the squares around home stays on the server, and no device knows its id any more. It goes with the next push to it, or after 30 days, as in 7.1.
+- If it should be fixed: hold a lock that all tabs share (`navigator.locks`) while alerts are being turned on, and wait for it before the row's id is read for the last time; and send a delete that got no answer once more after everything is cleared. The reviewer tried all of this together in a copy: the three cases were clean, and the checks `teardown` and `stop` passed.
 
 ## Speed (area 7)
 
@@ -2941,6 +3303,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Fix: keep `useAlertSettings`, the reason and its listeners in a small file, and `import()` client and upkeep's work at once when alerts are on, and with Settings or the setup when they are off. `enableAlerts` must run without waiting in the tap: that holds, because the Alerts screen brings the file along.
 - Gain: about 4.5 KB compressed (11 KB of code to run) before the first pin for people without alerts, about 0.02 seconds at 1.6 Mbps. Small, for a change in the order of effects.
 - Checks: `alerts-flows.mjs`, all parts. It waits for `window.__icepikAlerts` (client:644-664) after every load, also with alerts off, so in `next dev` the file must still load then, or the script has to change.
+- Not done: tried on 25 December 2026 (3.5 KB fewer before the first pins). No gain that can be measured: 2480 (2404 to 2492) ms instead of 2460 (2414 to 2540), 9 runs each, and the 2.5 seconds are reached without it.
 
 ### 7.21 All saved places are turned into text at every render of the map screen
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, mostly because it is simpler.
@@ -2949,6 +3312,7 @@ The most serious points: 7.27 (after "Clear this device" the exact place of home
 - Fix: compare the two objects themselves (`[enabled, on, places, customPlaces]`), and keep the rule "not on the first render".
 - Gain: too small to measure with a few places.
 - Checks: `alerts-flows.mjs` part "sync" (moving and removing a place).
+- Done in stage 2: the two objects themselves are compared. `alerts-flows.mjs` (`sync`) covers it.
 
 ## Checks that are missing (area 7)
 
@@ -3385,18 +3749,19 @@ Not read: nothing of this area. The real database was not looked at.
 - Checks: in that copy the build, `tsc`, `setup-flows` (three parts), `recovery-flows` (47), `photo-flows` (92), `alerts-flows` (131) and the layout at 390x844 and 1280x800 all pass with no difference. The other sizes and the accessibility script still have to be run with it.
 - Done in stage 1: `next` 16.5.3; `eslint-config-next` stays at 16.2.4. In the lock file only Next.js and what it brings changed (its compiler, `sharp`, `postcss`, `nanoid`, `@swc/helpers`). `npm audit --omit=dev` went from Next.js and two others to two small build tools (`source-map-js`, `baseline-browser-mapping`), which no item covers. One difference for local work: `next dev` now allows only one server per folder.
 - `eslint-config-next`, the owner, 24 December 2026: in stage 2, to the same version as Next.js, after the 5 places it reports are fixed. The rule isn't switched off.
+- Done in stage 2: `eslint-config-next` 16.5.3, and the 5 places it reports are fixed; the rule stays on. In `lib/use-my-position.ts`, `useMyPosition` now calls back when there is no position, so the map no longer has to watch the status in an effect; the first question about the permission is asked in the effect itself. In `map-app.tsx`, a card whose sighting is gone closes in the same render, and its message comes a frame later; so does the demo's opening message. Nothing on screen changed. New checks, which pass on the code before too: `setup-flows.mjs` (`position`), for the location button's messages, how close the map goes, the demo's opening message and a sighting that is taken down while it is open. In the lock file, tools for development changed, and two tables of browser data that Next.js uses while it builds (`caniuse-lite`, `baseline-browser-mapping`): with the old and the new ones, the build gives the browser the same code.
 
 ### 10.2 The profile menu's shadow makes the map's credits hard to read on a small phone
 - Group: C. Stage: 3 (style). Risk: low. Effort: small. Recommend: yes, low priority.
 - Where: the shadow of `#profile-menu` and `.leaflet-control-attribution` (`app/globals.css`), 360x667 in light mode, with a saved account.
 - Problem: seen in a browser. The menu of a saved account ends at 606 px and its shadow (`0 20px 48px`) reaches the credits at 648 px. The links there then have a contrast of 4.01 to 1 instead of 4.5. This is the only failure of `a11y-audit.mjs` in English that comes back every time (3 of 3 runs).
 - Fix: a shorter shadow for the menu on phones, or a darker colour from the existing tokens for the links. Either changes the look a little, so the owner chooses.
-- Checks: `a11y-audit.mjs --sizes 360x667 --schemes light --states profile-emoji`.
+- Checks: `a11y-audit.mjs --sizes 360x667 --schemes light --states key,profile-emoji` (`key` saves an account first, or the screen can't be reached).
 
 ### 10.3 Accessibility failures of the script that are no problem for people
 - Group: A (only `scripts/a11y-audit.mjs`). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
 - Where: `scripts/a11y-audit.mjs`, `scripts/lib/seen-behind.mjs`.
-- Problem: looked at in pictures. (1) At 320x200 the edge of the search field is measured against a report row's red edge that is just scrolling under it: 2.52 to 1. (2) In `en-XA`, at 360x667 and 320x568, the status badge on a card is measured where the card fades out at its scrolling edge: 1.3 to 1. Scrolled into view it is not faded. Neither can be fixed in the app, and they hide real failures.
+- Problem: looked at in pictures. (1) At 320x200 the edge of the search field is measured against a report row's red edge that is just scrolling under it: 2.52 to 1, and 2.99 to 1 in dark mode, which the script measures at this size only when asked (`--schemes dark`). (2) In `en-XA`, at 360x667 and 320x568, the status badge on a card is measured where the card fades out at its scrolling edge: 1.3 to 1. Scrolled into view it is not faded. Neither can be fixed in the app, and they hide real failures.
 - Fix: leave out text inside a scroll edge's fade, and scroll it into view before measuring. For (1), measure the field with the list at its top.
 - Checks: the script itself; it must still fail for a badge with a really low contrast.
 

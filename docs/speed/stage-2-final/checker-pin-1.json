@@ -1,0 +1,62 @@
+{
+  "started": "2026-12-26T10:24:47.584Z",
+  "finished": "2026-12-26T10:30:26.304Z",
+  "builds": [
+    "0b2af95",
+    "d572e19"
+  ],
+  "cpu": 4.8,
+  "network": "1.6 Mbps down, 750 Kbps up, 150 ms",
+  "screen": "390x844",
+  "chrome": "159.0.8154.112",
+  "warmUp": 3547,
+  "calibration": [
+    {
+      "cpu": 2,
+      "pins": [
+        3312.1,
+        3283.2,
+        3316.6
+      ],
+      "middle": 3312.1
+    },
+    {
+      "cpu": 5,
+      "pins": [
+        3726.3,
+        3749.6,
+        3692.9
+      ],
+      "middle": 3726.3
+    },
+    {
+      "cpu": 4.8,
+      "pins": [
+        3776.1,
+        3678.8,
+        3662,
+        3710.3,
+        3694.6,
+        3695.3,
+        3743.4
+      ],
+      "middle": 3695.3
+    }
+  ],
+  "runs": [
+    {"build":"0b2af95","lang":"en","group":"return","run":1,"pin":3680.8,"blocked":1054,"pin-kb":987.4,"blockedToPin":614,"allKb":1136,"files":[["Document","/",5519],["Font","/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",32528],["Stylesheet","/_next/static/chunks/08u-uhct4n7x~.css",3475],["Stylesheet","/_next/static/chunks/0r_54hbe6mr2l.css",25149],["Script","/_next/static/chunks/045g~0~zva_mv.js",6535],["Script","/_next/static/chunks/01mczl_~bdrp-.js",10617],["Script","/_next/static/chunks/10~x95jhs6ns3.js",71421],["Script","/_next/static/chunks/0solucylyacqm.js",41060],["Script","/_next/static/chunks/turbopack-0cl-z_a1vb297.js",4546],["Script","/_next/static/chunks/0fsi8lw5utejl.js",629],["Script","/_next/static/chunks/0d3tkj33oycf2.js",14210],["Script","/_next/static/chunks/0.8yeqe4or5v_.js",997],["Script","/_next/static/chunks/056mt.gb3.v0~.js",166003],["Other","/rest/v1/sightings",0],["Script","/_next/static/chunks/0478txmvdt.s0.js",8705],["Script","/_next/static/chunks/06r9_3ub2r-4z.js",43141],["Fetch","/",1282],["Fetch","/rest/v1/sightings",3477],["Other","/icon.svg",139226],["Other","/rest/v1/sighting_reporters",0],["Other","/rest/v1/sighting_votes",0],["Fetch","/rest/v1/sighting_reporters",365],["Fetch","/rest/v1/sighting_votes",365],["Fetch","/rest/v1/profiles",365],["Other","/rest/v1/profiles",0],["Script","/_next/static/chunks/0ker6ssdsc7gb.js",834],["Script","/_next/static/chunks/0wvz07y3o-igh.js",296995],["Script","/_next/static/chunks/0bdoytovv5_nd.js",2331],["Stylesheet","/_next/static/chunks/0rinnwxnclnyq.css",10503],["Script","/_next/static/chunks/0pwz1q3b5_xho.js",97090]],"pin-cached":2321.2,"blocked-cached":1028,"cachedKb":150.6},
+    {"build":"d572e19","lang":"en","group":"return","run":1,"pin":2366.5,"blocked":1045,"pin-kb":408.5,"blockedToPin":403,"allKb":1001.3,"files":[["Document","/",13576],["Stylesheet","/_next/static/chunks/1pof7u94jo7_p.css",8575],["Script","/_next/static/chunks/0ulavjrec44qc.js",930],["Script","/_next/static/chunks/3g9mq4816r8aq.js",9395],["Script","/_next/static/chunks/05bjpkw-fc0vb.js",72845],["Script","/_next/static/chunks/1xal-_qdpu3rb.js",41476],["Script","/_next/static/chunks/2kqwi_uaogjgk.js",11825],["Script","/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",4562],["Script","/_next/static/chunks/0ms68goiacj6l.js",4072],["Script","/_next/static/chunks/0p6xgy02h8gaq.js",7199],["Script","/api/map-files",970],["Stylesheet","/_next/static/chunks/13nr_xgrqsqkl.css",20274],["Script","/_next/static/chunks/2p22uvadym5_o.js",1367],["Script","/_next/static/chunks/202kuvay95i9q.js",24491],["Script","/_next/static/chunks/2zxcxggzc8la6.js",17955],["Script","/_next/static/chunks/22-pcj-_oydg5.js",21635],["Script","/_next/static/chunks/3kvwghjirv8f8.js",1367],["Script","/_next/static/chunks/1s5b7-al0dsm5.js",31381],["Script","/_next/static/chunks/3j77r1ba7acb4.js",9917],["Other","/rest/v1/sightings",0],["Fetch","/rest/v1/sightings",3477],["Font","/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",32528],["Script","/_next/static/chunks/3pjtzu8weegx5.js",68726]],"pin-cached":1260.7,"blocked-cached":1008,"cachedKb":28},
+    {"build":"d572e19","lang":"en","group":"return","run":2,"pin":2381.6,"blocked":979,"pin-kb":408.5,"blockedToPin":358,"allKb":1001.3,"pin-cached":1251.1,"blocked-cached":1005,"cachedKb":28},
+    {"build":"0b2af95","lang":"en","group":"return","run":2,"pin":3669.5,"blocked":1027,"pin-kb":987.4,"blockedToPin":597,"allKb":1136,"pin-cached":2463.7,"blocked-cached":1089,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":3,"pin":3750,"blocked":1118,"pin-kb":987.4,"blockedToPin":691,"allKb":1136,"pin-cached":2441.7,"blocked-cached":1094,"cachedKb":150.6},
+    {"build":"d572e19","lang":"en","group":"return","run":3,"pin":2352.8,"blocked":1040,"pin-kb":408.5,"blockedToPin":362,"allKb":1001.3,"pin-cached":1248.9,"blocked-cached":1058,"cachedKb":28},
+    {"build":"d572e19","lang":"en","group":"return","run":4,"pin":2405.1,"blocked":1091,"pin-kb":408.5,"blockedToPin":407,"allKb":1001.3,"pin-cached":1301.2,"blocked-cached":1122,"cachedKb":28},
+    {"build":"0b2af95","lang":"en","group":"return","run":4,"pin":3738.7,"blocked":1096,"pin-kb":987.4,"blockedToPin":656,"allKb":1136,"pin-cached":2381.1,"blocked-cached":1104,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":5,"pin":3673.8,"blocked":1038,"pin-kb":987.4,"blockedToPin":638,"allKb":1136,"pin-cached":2339.3,"blocked-cached":1050,"cachedKb":150.6},
+    {"build":"d572e19","lang":"en","group":"return","run":5,"pin":2333,"blocked":1008,"pin-kb":408.5,"blockedToPin":353,"allKb":1001.3,"pin-cached":1225.6,"blocked-cached":1026,"cachedKb":28},
+    {"build":"d572e19","lang":"en","group":"return","run":6,"pin":2368.7,"blocked":1059,"pin-kb":408.5,"blockedToPin":375,"allKb":1001.3,"pin-cached":1272.5,"blocked-cached":978,"cachedKb":28},
+    {"build":"0b2af95","lang":"en","group":"return","run":6,"pin":3672.3,"blocked":1087,"pin-kb":987.4,"blockedToPin":661,"allKb":1136,"pin-cached":2433.1,"blocked-cached":1131,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":7,"pin":3704.7,"blocked":1031,"pin-kb":987.4,"blockedToPin":586,"allKb":1136,"pin-cached":2535,"blocked-cached":1164,"cachedKb":150.6},
+    {"build":"d572e19","lang":"en","group":"return","run":7,"pin":2346.6,"blocked":1054,"pin-kb":408.5,"blockedToPin":381,"allKb":1001.3,"pin-cached":1257.4,"blocked-cached":997,"cachedKb":28}
+  ]
+}

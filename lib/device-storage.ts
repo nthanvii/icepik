@@ -392,6 +392,10 @@ export function clearDeviceStorage() {
   write(POLICY_KEY, null);
 }
 
+// Places chosen on Guam used to be saved a whole turn too far west when the
+// map was dragged there across the date line.
+const wrapped = (lng: number) => (Math.abs(lng) <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180);
+
 function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
   if (!raw) return [];
   try {
@@ -405,7 +409,7 @@ function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
           typeof place?.lat === "number" &&
           typeof place?.lng === "number",
       )
-      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng }));
+      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng: wrapped(lng) }));
   } catch {
     return [];
   }
@@ -419,7 +423,7 @@ function parsePlaces(raw: string | null | undefined): SavedPlaces {
     for (const name of ["home", "work"] as const) {
       const place = value[name] as Partial<SavedPlace> | undefined;
       if (typeof place?.lat === "number" && typeof place?.lng === "number") {
-        places[name] = { lat: place.lat, lng: place.lng };
+        places[name] = { lat: place.lat, lng: wrapped(place.lng) };
       }
     }
     return places;

@@ -6,6 +6,7 @@
 //   disableAlerts(reason?)          turning off, Clear this device, deleting the account
 //   updateAlertSettings(patch)      every change on the Alerts screen
 //   refreshAlerts()                 each time ICEPik opens (lib/alerts/upkeep.ts)
+//   releaseLeftover()               the same, with alerts off
 //   useAlertSettings()              the settings, plus why alerts went off
 //
 // The server keeps only the ~2.2 km squares around the watched places
@@ -48,9 +49,9 @@ export type WatchedPlace = { id: string; label: string; lat: number; lng: number
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
 const SYNC_DELAY_MS = 1000;
 const ACTIVATE_TIMEOUT_MS = 15000;
-// Turning off waits this long for the server's delete, then goes on: Clear
-// this device must finish on a stalled network too.
-const DELETE_TIMEOUT_MS = 10000;
+// Turning off waits this long for the server, then goes on: Clear this device
+// must finish on a stalled network too.
+const SERVER_TIMEOUT_MS = 10000;
 // The labels of Home and Work, as everywhere else in the app, in the current
 // language. Names people typed stay as they are.
 const PLACE_LABELS: Record<string, MessageKey> = { home: "place.home", work: "place.work" };
@@ -234,8 +235,10 @@ let enabling: Promise<AlertResult> | null = null;
 // When the Alerts screen opens (on /, after consent): the worker has to be
 // active before the tap, because the tap must subscribe at once. A
 // subscription the browser holds without a stored device (left by an earlier
-// attempt) is removed now, so the tap makes a fresh one. True when ready.
+// attempt) is removed now, so the tap makes a fresh one. While alerts are
+// being turned on it isn't left over, so this waits first. True when ready.
 export async function prepareAlerts(): Promise<boolean> {
+  if (enabling) await enabling.catch(() => undefined);
   if (alertSupport() !== "ok") return false;
   try {
     const reg = await registerWorker();
@@ -259,6 +262,18 @@ export async function releaseAlerts() {
   await quietly(() => deleteCopy());
   await quietly(() => reg?.unregister());
   registration = null;
+}
+
+// When ICEPik opens with alerts off (lib/alerts/upkeep.ts): it may have been
+// closed while they were being turned on, and the subscription it left would
+// go on bringing alerts. A worker without one stays: it belongs to a tab that
+// shows the Alerts screen.
+export async function releaseLeftover() {
+  if (readAlertSettings().on) return;
+  await quietly(async () => {
+    const reg = await currentRegistration();
+    if (await reg?.pushManager.getSubscription()) await releaseAlerts();
+  });
 }
 
 // --- The test alert (the setup's Alerts step) ---------------------------------
@@ -295,6 +310,10 @@ let lastRefreshAt = 0;
 // understood: the warning's box is ticked.
 export function enableAlerts(captchaToken: string | null, understood: boolean): Promise<AlertResult> {
   if (!understood) return refuse("needUnderstood");
+  // The screen was left and opened again meanwhile: the same answer counts for
+  // this tap. A second request would get "endpoint_taken" and end the
+  // subscription of the first.
+  if (enabling) return enabling;
   const settings = readAlertSettings();
   const places = watchedPlaces(settings);
   if (places.length === 0) return refuse("needPlace");
@@ -314,7 +333,7 @@ export function enableAlerts(captchaToken: string | null, understood: boolean): 
   } catch {
     return refuse("subscribeFailed");
   }
-  const run = finishEnabling(subscribing, cells, places, captchaToken ?? "");
+  const run = finishEnabling(reg, subscribing, cells, captchaToken ?? "");
   enabling = run;
   void run.finally(() => {
     if (enabling === run) enabling = null;
@@ -323,9 +342,9 @@ export function enableAlerts(captchaToken: string | null, understood: boolean): 
 }
 
 async function finishEnabling(
+  reg: ServiceWorkerRegistration,
   subscribing: Promise<PushSubscription>,
   cells: number[],
-  places: WatchedPlace[],
   captchaToken: string,
 ): Promise<AlertResult> {
   let subscription: PushSubscription;
@@ -364,13 +383,26 @@ async function finishEnabling(
   }
 
   const device = { id: created.data.id, secret, vapidKey: VAPID_PUBLIC_KEY, endpoint };
+  const deleteRow = () => quietly(() => deletePushSubscription({ id: device.id, secret }));
+  // Clear this device, or another tab, may have ended the subscription while
+  // the server answered. Then nothing is stored here. Only the row is ours to
+  // delete: a newer subscription or copy belongs to a later tap.
+  const current = await reg.pushManager.getSubscription().catch(() => null);
+  if (current?.endpoint !== endpoint) {
+    await deleteRow();
+    return { ok: false, status: "alerts.networkFailed" };
+  }
+
   const undo = async () => {
-    await quietly(() => deletePushSubscription({ id: device.id, secret }));
+    await deleteRow();
     await quietly(() => subscription.unsubscribe());
     await quietly(() => deleteCopy());
   };
   try {
-    const settings = readAlertSettings();
+    // The last-opened option has its own warning, which only shows while alerts
+    // are on: one left from the last time doesn't come back by itself.
+    const settings = { ...readAlertSettings(), lastLocation: false };
+    const places = watchedPlaces(settings);
     await deleteCopy();
     await writeCopy({
       device,
@@ -380,6 +412,9 @@ async function finishEnabling(
       texts: serviceWorkerTexts(settings.distanceMiles),
     });
     if (!saveAlertSettings({ ...settings, on: true })) throw new Error("storage");
+    // A place or the distance was changed since the tap: the server has the
+    // squares of the tap.
+    if (!sameCells(cells, alertCells(places, null, settings.distanceMiles))) scheduleSync();
   } catch {
     await undo();
     return { ok: false, status: "alerts.saveFailed" };
@@ -391,9 +426,19 @@ async function finishEnabling(
 
 // --- Turning alerts off ------------------------------------------------------
 
+const inTime = (answer: Promise<unknown> | null) =>
+  Promise.race([
+    answer,
+    new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), SERVER_TIMEOUT_MS)),
+  ]);
+
 // Delete on the server, then unsubscribe even if that failed (the push
 // service then answers 410 and the sender drops the row), then delete the
 // copy and unregister the worker. Every step runs; it never throws.
+// While alerts are being turned on, the server's row is known only from the
+// answer to that. It then waits for it: finishEnabling sees that the
+// subscription has ended and deletes the row. Clear this device drops all open
+// requests right after this.
 export async function disableAlerts(why: TurnedOffReason = null): Promise<void> {
   window.clearTimeout(syncTimer);
   let device: AlertsCopy["device"] | undefined;
@@ -402,18 +447,14 @@ export async function disableAlerts(why: TurnedOffReason = null): Promise<void> 
   });
   if (device) {
     const { id, secret } = device;
-    await quietly(() =>
-      Promise.race([
-        deletePushSubscription({ id, secret }),
-        new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), DELETE_TIMEOUT_MS)),
-      ]),
-    );
+    await quietly(() => inTime(deletePushSubscription({ id, secret })));
   }
   const reg = await currentRegistration().catch(() => undefined);
   await quietly(async () => (await reg?.pushManager.getSubscription())?.unsubscribe());
   await quietly(() => deleteCopy());
   await quietly(() => reg?.unregister());
   registration = null;
+  if (enabling) await quietly(() => inTime(enabling));
   await quietly(async () => {
     const settings = readAlertSettings();
     if (settings.on) saveAlertSettings({ ...settings, on: false });
@@ -541,11 +582,12 @@ export function msSinceRefresh() {
   return Date.now() - lastRefreshAt;
 }
 
-// When the network is back: send a change the server hasn't confirmed.
+// When the network is back: send a change the server hasn't confirmed. As a
+// refresh, because a new endpoint may be waiting too.
 export async function retryPending(): Promise<SyncOutcome> {
   if (!readAlertSettings().on) return "off";
   const pending = await readOne("pending").catch(() => undefined);
-  return pending ? syncServer(null) : "ok";
+  return pending ? refreshAlerts() : "ok";
 }
 
 // Saved places were added, moved, renamed or removed (on /). Drops watched

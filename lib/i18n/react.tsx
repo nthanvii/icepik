@@ -141,7 +141,9 @@ export async function loadLanguage(): Promise<void> {
   // Without its own file the next call asks for it again.
   complete = own === null ? null : wanted.key;
   const lang = own ? wanted.lang : DEFAULT_LANG;
-  activate(lang, { ...(own ?? EN), ...wanted.texts });
+  // Copying close to a thousand texts takes a slow phone 30 ms: only for an
+  // override.
+  activate(lang, wanted.texts ? { ...(own ?? EN), ...wanted.texts } : (own ?? EN));
   syncHtmlLang(lang);
 }
 

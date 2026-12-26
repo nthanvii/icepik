@@ -10,6 +10,7 @@
 // needed (english.ts).
 
 import type en from "@/messages/en.json";
+import { numberFormat, pluralRules } from "./formatters";
 import { DEFAULT_LANG, languageInfo, type LangCode, type Messages } from "./languages";
 
 export type { Messages };
@@ -87,14 +88,14 @@ export function translate(language: ActiveLanguage, key: MessageKey, values?: Va
 // When the language lacks the key altogether, English and its rules.
 export function pluralText(language: ActiveLanguage, key: PluralKey, count: number) {
   const own = `${key}.other` in language.messages ? language : english;
-  const category = new Intl.PluralRules(own.locale).select(count);
+  const category = pluralRules(own.locale).select(count);
   return own.messages[`${key}.${category}`] ?? own.messages[`${key}.other`] ?? key;
 }
 
 export function translatePlural(language: ActiveLanguage, key: PluralKey, count: number, values: Values = {}) {
   return fill(pluralText(language, key, count), {
     ...values,
-    count: new Intl.NumberFormat(language.locale).format(count),
+    count: numberFormat(language.locale).format(count),
   });
 }
 

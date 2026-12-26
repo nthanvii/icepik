@@ -28,11 +28,20 @@
 //     the form is back, not out of sight;
 //   - a double press on Done, which lies over Post, posts nothing, and a double
 //     tap on a tile puts no cover on the photo it opens;
+//   - while its photos are being sent, the report that live updates bring to
+//     the map isn't shown as somebody else's: not in the form's list of
+//     sightings nearby, and not as a new sighting near you;
+//   - while a report is being posted, or waits for a photo, "Move pin" does
+//     nothing; while it is being posted, neither do the search icon and the
+//     sightings nearby;
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
-//   - the card shows the photos and opens them large; Escape closes the
-//     photo, not the card;
+//   - the card shows the photos and opens them large; Escape and Back close
+//     the photo, not the card, and a second Back closes the card; a notice that
+//     came while a photo was open shows when it closes;
+//   - a card asks for its photos one after the other: a vote waits for one of
+//     them at most, and a card that is closed asks for no more;
 //   - when the database refuses (an account the browser thinks is old
 //     enough but isn't), the report is still posted and the notice says the
 //     photos weren't added;
@@ -45,7 +54,7 @@
 //     works on /demo, which stores its photos in the demo project only.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -66,13 +75,15 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
 
 const args = cli({
   name: "scripts/photo-flows.mjs",
   about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, card, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -263,7 +274,7 @@ const refusedWith = (text, code) => text.includes(`"${code}"`) && !text.includes
 const browser = await chromium.launch();
 const pageErrors = [];
 
-async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) {
+async function newPage(path = "/", { size = "1280x800", clockOffset = 0, position = null, before = null } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -273,11 +284,16 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) 
     timezoneId: "America/New_York",
     locale: "en-US",
   });
-  await context.addInitScript(() => {
-    localStorage.setItem("icepik.location", "denied");
+  if (position) {
+    await context.grantPermissions(["geolocation"], { origin: url });
+    await context.setGeolocation(position);
+  }
+  await before?.(context);
+  await context.addInitScript((location) => {
+    localStorage.setItem("icepik.location", location);
     localStorage.setItem("icepik.setup", "done");
     localStorage.setItem("icepik.demo.setup", "done");
-  });
+  }, position ? "granted" : "denied");
   if (clockOffset) {
     // This browser's clock runs ahead; the server's doesn't.
     await context.addInitScript((offset) => {
@@ -309,7 +325,7 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0 } = {}) 
     { polling: 250 },
   );
   await page.click(".consent-agree");
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 60000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
   await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
   return page;
 }
@@ -325,7 +341,7 @@ async function openSettings(page) {
   const rail = await page.locator(".rail-settings").isVisible();
   await page.click(rail ? ".rail-settings" : ".panel-settings");
   await page.click('#profile-menu [data-tab="account"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 async function closeModal(page) {
@@ -375,16 +391,16 @@ async function login(page, { username, password }) {
   await settle(page);
 }
 
-// The report form at Rittenhouse Square (no sightings near), as in
-// scripts/lib/app-states.mjs.
-async function openReportForm(page) {
-  await page.fill(".search input", "rittenhouse square");
+// The report form at Rittenhouse Square, where no sightings are near, as in
+// scripts/lib/app-states.mjs, or at City Hall, where there are.
+async function openReportForm(page, { nearby = false } = {}) {
+  await page.fill(".search input", nearby ? "city hall" : "rittenhouse square");
   await page.press(".search input", "Enter");
   await page.waitForSelector(".search-results button");
-  await page.locator(".search-results button").nth(1).click();
+  await page.locator(".search-results button").nth(nearby ? 0 : 1).click();
   await settle(page);
   await page.click(".report-button");
-  await page.waitForSelector(".modal .report-form");
+  await opened(page, ".modal .report-form");
 }
 
 const notice = (page) =>
@@ -511,6 +527,13 @@ async function fillAndPost(page, description) {
   await pressPost(page);
 }
 
+// Holds an answer or a request back until open().
+function gate() {
+  let open;
+  const opened = new Promise((done) => (open = done));
+  return { open, opened };
+}
+
 // --- The flows -------------------------------------------------------------
 
 let photos = null;
@@ -576,6 +599,18 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     check(label("An anonymous account has no photo button or file input"), (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
     await shot(page, `${demo ? "demo-" : ""}report-anonymous`);
     await page.context().close();
+
+    // On a poor connection: whatever the page asks ICEPik's server for at the
+    // start fails.
+    let failed = 0;
+    const poor = await newPage(path, {
+      before: (context) => context.route((address) => address.origin === url && address.pathname === path, (route) => (route.request().method() === "POST" ? (failed++, route.abort()) : route.fallback())),
+    });
+    await poor.waitForTimeout(1000);
+    await openReportForm(poor);
+    await poor.waitForTimeout(500);
+    check(label("The report form knows about photos without asking at the start"), failed === 0 && (await poor.locator(".modal .photo-locked").count()) === 1, `${failed} requests`);
+    await poor.context().close();
   }
 
   if (wants("new")) {
@@ -819,10 +854,11 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await page.locator(".modal .spot-row .text-button").click();
     await page.waitForSelector(".pick-banner");
     await release(page);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
     const hiddenPhoto = await page.locator("dialog.photo-viewer[open]").count();
     await page.locator(".pick-banner button").first().click({ timeout: 3000 }).catch(() => {});
-    const returned = await page.waitForSelector(".modal .report-form", { timeout: 3000 }).then(() => true, () => false);
+    // The form takes presses half a second after it came back.
+    const returned = await opened(page, ".modal .report-form").then(() => true, () => false);
     check(label("A photo that gets ready while the pin is being moved doesn't open out of sight; the map still works"), hiddenPhoto === 0 && returned, `open ${hiddenPhoto}, back ${returned}`);
     if (!returned) {
       await page.keyboard.press("Escape");
@@ -841,7 +877,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     await release(page);
     await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(600);
     check(label("...also after Escape, which doesn't close it too"), (await viewer(page).count()) === 1 && (await page.locator(".modal .report-form").isVisible()));
     if (await viewer(page).count()) await closeViewer(page);
     check(label("...until Escape is pressed again, which keeps the form"), (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
@@ -1000,7 +1036,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
         await press();
         await page.waitForTimeout(120);
-        await viewer(page).waitFor();
+        await viewer(page).locator(".cover-stage img").waitFor();
         await press();
         await page.waitForTimeout(700);
         const covers = await viewer(page).locator(".photo-cover").count();
@@ -1151,6 +1187,254 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       const edge = (await boxes())[1];
       check(label("...and at the photo's edge it stays whole and inside the photo"),
         edge.x + edge.w <= photo.width + 0.5 && edge.y >= -0.5 && Math.abs(edge.w - 44) < 0.5 && Math.abs(edge.h - 44) < 0.5, `${edge.w.toFixed(1)}x${edge.h.toFixed(1)}`);
+      await page.context().close();
+    }
+  }
+
+  // (The demo has no notice of new sightings nearby.)
+  if (wants("live") && !demo) {
+    let feed;
+    const page = await newPage(path, {
+      position: { latitude: 39.9526, longitude: -75.1652 },
+      before: async (context) => (feed = await liveFeed(context)),
+    });
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    // Every notice about a new sighting nearby.
+    await page.evaluate(() => {
+      window.__near = [];
+      new MutationObserver(() => {
+        const text = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "";
+        if (text.startsWith("New sighting near you") && !window.__near.includes(text)) window.__near.push(text);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    // The server has the report, but its answer waits, and then the photo does.
+    const [answer, photo] = [gate(), gate()];
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST") return route.fallback();
+      if ((request.headers()["content-type"] ?? "").startsWith("multipart/")) {
+        await photo.opened;
+        return route.fallback();
+      }
+      // Still under way when the check closes its page: nothing to answer.
+      const response = await route.fetch().catch(() => null);
+      await answer.opened;
+      if (response) await route.fulfill({ response }).catch(() => {});
+    });
+    await openReportForm(page);
+    // Other flows have posted at this spot too.
+    const listed = () => page.locator(".modal .nearby-row").count();
+    const others = await listed();
+    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+    await fillAndPost(page, "Photo check: live");
+    let own;
+    for (let i = 0; i < 50 && !own; i++) {
+      await page.waitForTimeout(100);
+      const rows = await (await fetch(`${MOCKS[path]}/rest/v1/sightings`)).json();
+      own = rows.find((row) => row.description === "Photo check: live");
+    }
+    feed.insert(own);
+    await page.waitForTimeout(500);
+    const early = await listed();
+    answer.open();
+    await page.waitForTimeout(3000);
+    const sending = /Adding photo|Posting/.test(await page.locator(".modal .report-submit").textContent());
+    const later = await listed();
+    check("While its photo is sent, the form doesn't list your own report as one nearby", sending && early === others && later === others, JSON.stringify({ sending, others, early, later }));
+    const near = () => page.evaluate(() => window.__near);
+    check("...and no notice says there is a new sighting near you", !(await near()).length, (await near()).join(" | "));
+    feed.insert({ ...own, id: "00000000-0000-4000-8000-000000000801", lat: 39.956, lng: -75.163, description: null });
+    await page.waitForTimeout(2500);
+    check("...but there still is one for somebody else's", (await near()).length === 1, (await near()).join(" | "));
+    photo.open();
+    await waitNotice(page, /posted/i);
+    check("The report then opens as your own, with its photo", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1 && (await notice(page)) === "Sighting posted. Everyone can see it now.", await notice(page));
+    await page.context().close();
+  }
+
+  if (wants("posting")) {
+    // A report at a searched place, its pin moved, with sightings nearby.
+    const page = await newPage(path);
+    const account = await saveAccount(page);
+    await mock(path, "age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    await canHold(page);
+    const formShown = () => page.locator('.modal-layer[data-kind="report"]:not([hidden]) .report-form').isVisible();
+    const move = page.locator(".modal .spot-row .text-button");
+    const icon = page.locator(".modal .spot-searched-return");
+    const row = page.locator(".modal .nearby-row").first();
+    // Pressed where it is, whether it's switched off or not.
+    const press = async (button) => {
+      await button.scrollIntoViewIfNeeded();
+      const box = await button.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(300);
+    };
+    const off = (button) => button.getAttribute("aria-disabled").then((value) => value === "true");
+    // If the form did step aside, it comes back, so the next check can run.
+    const formBack = async () => {
+      if (await formShown()) return;
+      await opened(page, ".pick-banner");
+      await page.locator(".pick-banner .secondary-button").click();
+    };
+    await openReportForm(page, { nearby: true });
+    await press(move);
+    await opened(page, ".pick-banner");
+    await page.locator(".map-shell .leaflet-container").focus();
+    await page.keyboard.press("ArrowLeft");
+    await settle(page);
+    await page.keyboard.press("Enter");
+    await page.locator(".pick-banner .primary-button:not([disabled])").click();
+    await icon.waitFor();
+    await row.waitFor();
+    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+
+    // "Post sighting" while a cover is being painted: the report waits for it.
+    await openTile(page, 0);
+    await tapPhoto(page, 0.8, 0.3);
+    await hold(page);
+    await lookAt(page);
+    await viewerButton(page, "Done").click();
+    await held(page, 1);
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    const waits = /Preparing photo/.test(await page.locator(".modal .report-submit").textContent());
+    const offWaiting = await off(move);
+    await press(move);
+    check(label("While a report waits for a photo, Move pin does nothing"), waits && offWaiting && (await formShown()), JSON.stringify({ waits, offWaiting, form: await formShown() }));
+    await formBack();
+
+    // The report is on its way, and its answer waits.
+    const answer = gate();
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const response = await route.fetch();
+      await answer.opened;
+      await route.fulfill({ response });
+    });
+    await release(page);
+    await page.waitForFunction(() => /Posting/.test(document.querySelector(".modal .report-submit")?.textContent ?? ""));
+    const offPosting = [await off(move), await off(icon), await off(row)];
+    await press(move);
+    check(label("While a report is being posted, Move pin does nothing"), offPosting[0] && (await formShown()), JSON.stringify({ off: offPosting[0], form: await formShown() }));
+    await formBack();
+    await press(icon);
+    check(label("...nor does the search icon, so the pin on screen is the one that was sent"), offPosting[1] && (await icon.count()) === 1, JSON.stringify({ off: offPosting[1], icon: await icon.count() }));
+    await press(row);
+    check(label("...nor do the sightings nearby"), offPosting[2] && (await formShown()) && (await page.locator(".detail-card").count()) === 0, JSON.stringify({ off: offPosting[2], form: await formShown() }));
+    answer.open();
+    await waitNotice(page, /posted/i);
+    await page.unrouteAll({ behavior: "wait" });
+    check(label("...and the report opens when it is posted"), (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1);
+    await page.context().close();
+  }
+
+  if (wants("card")) {
+    // The card of somebody else's sighting, which has two photos.
+    const nearIt = { latitude: 39.958, longitude: -75.158 };
+    const openCard = async (page) => {
+      await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+      await opened(page, ".detail-card");
+    };
+    const loaded = (page, count) =>
+      page.waitForFunction((count) => document.querySelectorAll(".detail-photo img").length === count, count, { timeout: 5000 }).then(() => true, () => false);
+    // The photos and votes the server is asked for, in order. Each photo's
+    // answer waits for its gate.
+    const holdPhotos = async (page) => {
+      const asked = [];
+      const answers = [gate(), gate()];
+      await page.route(page.url(), async (route) => {
+        const request = route.request();
+        const body = request.method() === "POST" ? (request.postData() ?? "") : "";
+        const position = Number(body.match(/"position":(\d)/)?.[1]);
+        if (position) asked.push(`photo ${position}`);
+        else if (body.includes('"vote"')) asked.push("vote");
+        if (!position) return route.fallback();
+        const response = await route.fetch().catch(() => null);
+        await answers[position - 1].opened;
+        if (response) await route.fulfill({ response }).catch(() => {});
+      });
+      return { asked, answers };
+    };
+    {
+      const page = await newPage(path, { position: nearIt });
+      const { asked, answers } = await holdPhotos(page);
+      await openCard(page);
+      await page.locator(".vote-up").click();
+      await page.waitForTimeout(500);
+      answers[0].open();
+      const thanked = await page.waitForFunction(() => document.querySelector(".notice")?.textContent.startsWith("Thanks for confirming"), null, { timeout: 5000 }).then(() => true, () => false);
+      check(label("A vote on a card that is loading its photos waits for one photo, not for all"), thanked, asked.join(", "));
+      answers[1].open();
+      check(label("...and then both photos show"), await loaded(page, 2), asked.join(", "));
+      await page.context().close();
+    }
+    {
+      const page = await newPage(path);
+      const { asked, answers } = await holdPhotos(page);
+      await openCard(page);
+      await page.locator(".detail-card .icon-button").first().click();
+      await page.waitForSelector(".detail-card", { state: "detached" });
+      await page.waitForTimeout(500);
+      answers[0].open();
+      await page.waitForTimeout(1500);
+      check(label("A card that is closed asks for no more photos"), asked.join(", ") === "photo 1", asked.join(", "));
+      answers[1].open();
+      await openCard(page);
+      check(label("...and opened again it shows them all"), await loaded(page, 2), asked.join(", "));
+      await page.context().close();
+    }
+    for (const size of ["1280x800", "390x844"]) {
+      const page = await newPage(path, { size });
+      if (size === "390x844") await page.click(".rail-reports");
+      await openCard(page);
+      await loaded(page, 2);
+      await page.locator(".detail-photo").nth(1).click();
+      await viewer(page).waitFor();
+      const start = page.url();
+      await page.goBack();
+      await page.waitForTimeout(700);
+      const [photo, card] = [await viewer(page).count(), await page.locator(".detail-card").count()];
+      check(label(`Back closes the photo and keeps the card (${size})`), !photo && card === 1, JSON.stringify({ photo, card }));
+      check(label("...with focus on that photo's button"), await page.evaluate(() => document.activeElement === document.querySelectorAll(".detail-photo")[1]));
+      await page.goBack();
+      await page.waitForTimeout(700);
+      check(label("...and a second Back closes the card, not ICEPik"), page.url() === start && (await page.locator(".detail-card").count()) === 0 && (await page.locator(".report-button").count()) === 1, JSON.stringify({ same: page.url() === start }));
+      await page.context().close();
+    }
+    {
+      // A notice's 20 seconds, in 1.5.
+      const page = await newPage(path, {
+        size: "390x844",
+        before: (context) =>
+          context.addInitScript(() => {
+            const real = window.setTimeout;
+            window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
+          }),
+      });
+      await page.click(".rail-reports");
+      await openCard(page);
+      await loaded(page, 2);
+      await page.locator(".detail-photo").first().click();
+      await viewer(page).waitFor();
+      await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+      await waitNotice(page, /^Connection lost/);
+      await page.waitForTimeout(2500);
+      // What screen readers are told from here on.
+      await page.evaluate(() => {
+        window.__told = "";
+        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
+        new MutationObserver(() => (window.__told += line.textContent)).observe(line, { subtree: true, childList: true, characterData: true });
+      });
+      await page.keyboard.press("Escape");
+      await viewer(page).waitFor({ state: "detached" });
+      await page.waitForTimeout(500);
+      check(label("A notice that came while a photo was open is there when it closes"), await page.locator(".notice").isVisible());
+      check(label("...and screen readers hear it then"), /^Connection lost/.test(await page.evaluate(() => window.__told)));
+      await page.waitForTimeout(2000);
+      check(label("...and it goes by itself after its time"), (await page.locator(".notice").count()) === 0);
       await page.context().close();
     }
   }

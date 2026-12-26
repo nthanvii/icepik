@@ -1,45 +1,26 @@
 "use client";
 
 import * as L from "leaflet";
-import type { Map as VectorMap } from "maplibre-gl";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { t } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { readLayout } from "@/lib/layout";
+import { still } from "@/lib/motion";
 import { type Sighting } from "@/lib/sightings";
-import { currentTheme, onThemeChange } from "@/lib/theme";
 import type { MyPosition } from "@/lib/use-my-position";
-import { hasWebGL2 } from "@/lib/webgl";
+import { createBaseMap, VECTOR_MAX_ZOOM } from "./base-map";
 import { loadDialogs } from "./dialogs";
-import { loadOutline, loadVectorMap } from "./map-files";
 import {
   DRAFT_PIN_MARKUP,
   myLocationMarkup,
-  clusterMarkup,
-  clusterSightings,
-  clusterTitle,
-  pinMarkup,
-  pinTitle,
   sameSpot,
   savedPlaceElement,
   searchedPlaceElement,
   type SavedPlaceKind,
 } from "./map-pins";
+import { createPinLayer } from "./pin-layer";
+import { stayInArea } from "./stay-in-area";
 
-// CARTO's free basemap key (https://carto.com/basemaps/apikey). Without it,
-// every tile reads "API KEY REQUIRED".
-const CARTO_KEY = (process.env.NEXT_PUBLIC_CARTO_KEY ?? "").trim();
-
-// CARTO serves map images up to zoom 18 and refuses deeper ones, which
-// would leave the map blank. They're the fallback for browsers without WebGL.
-const RASTER_MAX_ZOOM = 18;
-// Where those images come from. {variant} is the style: light_all is
-// Positron, dark_nolabels and dark_only_labels are Dark Matter without and
-// with only its names.
-const RASTER_TILES = "https://{s}.basemaps.cartocdn.com/{variant}/{z}/{x}/{y}{r}.png?key={apikey}";
-// The credit both maps show, as OpenStreetMap and CARTO ask for it.
-const MAP_CREDIT =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 // The map opens on the contiguous United States, zoomed out to fit it (once
 // the person shares their location, it flies to their city), and can zoom out
 // as far as MIN_ZOOM.
@@ -51,23 +32,6 @@ const MIN_ZOOM = 3;
 // The pins come first: the map behind them, a much larger download, starts
 // once they are drawn, or after this long if they are still on their way.
 const PINS_FIRST_MS = 3000;
-// The map stays on the places ICEPik covers: some of them must show in the
-// middle of the visible map (MIDDLE of its width and height). That middle is
-// sampled on a VIEW_SAMPLES grid, and coasts, borders and islands are found
-// by the outline's corners.
-const MIDDLE = 0.5;
-const VIEW_SAMPLES = 6;
-const NO_PADDING: Padding = { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
-// With WebGL, MapLibre draws the map from CARTO's vector tiles instead. They
-// stop at zoom 15, but MapLibre redraws them sharply when zoomed in further.
-const VECTOR_MAX_ZOOM = 20;
-// CARTO's Positron and Dark Matter styles for MapLibre. These URLs, and the
-// tiles, fonts and icons the styles load, carry no key.
-const VECTOR_STYLES = {
-  light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-  dark: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
-};
-
 export type Point = { lat: number; lng: number };
 // A place saved on this device, as drawn on the map. "pending" is one being
 // named, not saved yet.
@@ -85,9 +49,8 @@ export type MapApi = {
   showPoint(point: Point, padding: Padding): void;
   showPoints(points: Point[], padding: Padding): void;
   // Center the free part of the map (inside the padding) on a point, zoomed
-  // in to at least minZoom. Resolves once the map has stopped. animate:
-  // false jumps there (reduced motion).
-  centerOn(point: Point, padding: Padding, minZoom?: number, animate?: boolean): Promise<void>;
+  // in to at least minZoom. Resolves once the map has stopped.
+  centerOn(point: Point, padding: Padding, minZoom?: number): Promise<void>;
   // Show a point in detail before a pin goes near it: zoomed in to at least
   // minZoom with the point in view. Resolves once the map has stopped.
   focusSpot(point: Point, padding: Padding, minZoom: number): Promise<void>;
@@ -98,8 +61,8 @@ export type MapApi = {
   // Where the head of a point's pin is in the window now, also while the map
   // moves. null when it's outside the map.
   pinInWindow(point: Point): { x: number; y: number } | null;
-  // Whether the map has moved since it loaded, other than by centerOn: the
-  // person dragged or zoomed it, or the app showed them something.
+  // Whether the map has moved since it opened: the person dragged or zoomed
+  // it, or the app showed them something.
   moved(): boolean;
   zoomIn(): void;
   zoomOut(): void;
@@ -135,7 +98,35 @@ type Props = {
   // Where the map opens, as [[south, west], [north, east]]. The lower 48
   // states when not given.
   openOn?: [[number, number], [number, number]];
+  // Nobody can see the map now: it leaves the Tab order.
+  covered?: boolean;
+  // Its name for screen readers.
+  label: string;
+  // The id of the words that describe the map to screen readers.
+  describedBy?: string;
 };
+
+// The middle of the map that puts this point, in pixels at this zoom, in the
+// middle of what the panels leave free.
+function middleFor(map: L.Map, at: L.Point, free: Padding, zoom: number) {
+  const [left, top] = free.paddingTopLeft;
+  const [right, bottom] = free.paddingBottomRight;
+  return map.unproject(at.subtract([(left - right) / 2, (top - bottom) / 2]), zoom);
+}
+
+// Once the map has stopped moving. A move that changes nothing may not fire
+// moveend: not waited for longer than `atMost`.
+function whenStopped(map: L.Map, atMost: number) {
+  return new Promise<void>((resolve) => {
+    const timer = window.setTimeout(done, atMost);
+    function done() {
+      window.clearTimeout(timer);
+      map.off("moveend", done);
+      resolve();
+    }
+    map.on("moveend", done);
+  });
+}
 
 export function SightingsMap({
   ref,
@@ -157,10 +148,13 @@ export function SightingsMap({
   onVectorTiles,
   visibleArea,
   openOn,
+  covered,
+  label,
+  describedBy,
 }: Props) {
   const node = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
-  const pins = useRef<L.LayerGroup | null>(null);
+  const pins = useRef<ReturnType<typeof createPinLayer> | null>(null);
   const draftMarker = useRef<L.Marker | null>(null);
   const searchMarker = useRef<L.Marker | null>(null);
   const meMarker = useRef<L.Marker | null>(null);
@@ -170,26 +164,24 @@ export function SightingsMap({
   const moved = useRef(false);
   // Starts the map behind the pins. Asked again, it does nothing.
   const drawMap = useRef<(() => void) | null>(null);
-  // The MapLibre map drawing the vector map, while it does.
-  const vectorMap = useRef<VectorMap | null>(null);
-  // Set while centerOn moves the map, so that move doesn't count as moved.
-  const centering = useRef(false);
-  const [zoom, setZoom] = useState(13);
+  const baseMap = useRef<ReturnType<typeof createBaseMap> | null>(null);
+  // The zoom the map last came to rest at. null: still where it opened.
+  const [zoom, setZoom] = useState<number | null>(null);
 
-  // Leaflet handlers are attached once; they call the latest props.
   // Marker texts are made when a marker is drawn: redraw them when the language changes.
   const { language } = useT();
   const centred = useRef<unknown>(null);
-  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn });
+  // Leaflet handlers are attached once; they call the latest props.
+  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn });
   useEffect(() => {
-    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, visibleArea, openOn };
+    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn };
   });
 
   useImperativeHandle(
     ref,
     () => ({
       showPoint(point, padding) {
-        map.current?.panInside([point.lat, point.lng], padding);
+        map.current?.panInside([point.lat, point.lng], { ...padding, animate: !still() });
       },
       pinInWindow(point) {
         const box = map.current?.getContainer().getBoundingClientRect();
@@ -203,76 +195,38 @@ export function SightingsMap({
         if (!map.current || !points.length) return;
         map.current.fitBounds(
           L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])),
-          { ...padding, maxZoom: 16 },
+          { ...padding, maxZoom: 16, ...(still() && { animate: false }) },
         );
       },
-      centerOn(point, padding, minZoom = 0, animate = true) {
+      centerOn(point, padding, minZoom = 0) {
         const instance = map.current;
         if (!instance) return Promise.resolve();
         const zoom = Math.max(instance.getZoom(), minZoom);
-        const [left, top] = padding.paddingTopLeft;
-        const [right, bottom] = padding.paddingBottomRight;
-        // Shift the center so the point lands in the middle of the free area.
-        const shift = L.point((left - right) / 2, (top - bottom) / 2);
-        const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
-        const stopped = new Promise<void>((resolve) => {
-          // A move that changes nothing may not fire moveend: don't wait forever.
-          const timer = window.setTimeout(done, 2500);
-          function done() {
-            window.clearTimeout(timer);
-            instance?.off("moveend", done);
-            resolve();
-          }
-          instance.on("moveend", done);
-        });
-        centering.current = true;
+        const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
+        const stopped = whenStopped(instance, 2500);
         // From far out (the whole country down to a city), fly there.
-        if (!animate) instance.setView(instance.unproject(middle, zoom), zoom, { animate: false });
-        else if (zoom - instance.getZoom() > 2) instance.flyTo(instance.unproject(middle, zoom), zoom, { duration: 1.5 });
-        else instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
-        centering.current = false;
+        if (still()) instance.setView(middle, zoom, { animate: false });
+        else if (zoom - instance.getZoom() > 2) instance.flyTo(middle, zoom, { duration: 1.5 });
+        else instance.setView(middle, zoom, { animate: true });
         return stopped;
       },
       focusSpot(point, padding, minZoom) {
         const instance = map.current;
         if (!instance) return Promise.resolve();
         const inView = instance.getBounds().contains([point.lat, point.lng]);
-        const moving =
-          instance.getZoom() >= minZoom && inView
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                // A move that changes nothing may not fire moveend: don't wait forever.
-                const timer = window.setTimeout(done, 1500);
-                function done() {
-                  window.clearTimeout(timer);
-                  instance?.off("moveend", done);
-                  resolve();
-                }
-                instance.on("moveend", done);
-                const zoom = Math.max(instance.getZoom(), minZoom);
-                const [left, top] = padding.paddingTopLeft;
-                const [right, bottom] = padding.paddingBottomRight;
-                const shift = L.point((left - right) / 2, (top - bottom) / 2);
-                const middle = instance.project([point.lat, point.lng], zoom).subtract(shift);
-                instance.setView(instance.unproject(middle, zoom), zoom, { animate: true });
-              });
+        let stopped = Promise.resolve();
+        if (instance.getZoom() < minZoom || !inView) {
+          const zoom = Math.max(instance.getZoom(), minZoom);
+          const middle = middleFor(instance, instance.project([point.lat, point.lng], zoom), padding, zoom);
+          stopped = whenStopped(instance, 1500);
+          instance.setView(middle, zoom, { animate: !still() });
+        }
         // Then let the vector map load what it now shows, so the pin check
         // finds those tiles in the browser's cache instead of asking CARTO for
         // them a second time (up to 4 seconds).
-        return moving
+        return stopped
           .then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
-          .then(
-            () =>
-              new Promise<void>((resolve) => {
-                const gl = vectorMap.current;
-                if (!gl || gl.areTilesLoaded()) return resolve();
-                const timer = window.setTimeout(resolve, 4000);
-                gl.once("idle", () => {
-                  window.clearTimeout(timer);
-                  resolve();
-                });
-              }),
-          );
+          .then(() => baseMap.current?.loaded(4000));
       },
       view() {
         const instance = map.current;
@@ -284,9 +238,7 @@ export function SightingsMap({
         const instance = map.current;
         if (!instance) return;
         const apply = () => {
-          centering.current = true;
           instance.setView([view.lat, view.lng], view.zoom, { animate: false });
-          centering.current = false;
           moved.current = view.moved;
         };
         apply();
@@ -302,7 +254,7 @@ export function SightingsMap({
         instance.on("zoomend", again);
       },
       center() {
-        const center = map.current?.getCenter();
+        const center = map.current?.getCenter().wrap();
         return center ? { lat: center.lat, lng: center.lng } : null;
       },
       moved() {
@@ -318,14 +270,7 @@ export function SightingsMap({
     [],
   );
 
-  const latestOnVectorTiles = useRef(onVectorTiles);
   useEffect(() => {
-    latestOnVectorTiles.current = onVectorTiles;
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    let stopFollowingTheme = () => {};
     let stopWatchingSize = () => {};
 
     if (!node.current) return;
@@ -334,173 +279,19 @@ export function SightingsMap({
       center: L.latLngBounds(latest.current.openOn ?? LOWER_48).getCenter(),
       zoom: 4,
       minZoom: MIN_ZOOM,
-      // Lower with CARTO's map images (showRasterMap).
+      // Lower with CARTO's map images (base-map.ts).
       maxZoom: VECTOR_MAX_ZOOM,
       zoomControl: false,
     });
+    // The part of it the panels and cards leave visible.
+    const visible = () => latest.current.visibleArea?.() ?? { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
     // Open on the lower 48 states (or openOn), as large as fits the part of
-    // the map the panels leave visible (map-app.tsx flies to the person's
+    // the map the panels leave visible (my-location.tsx flies to the person's
     // city once they share their location, except in the demo).
-    instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...(latest.current.visibleArea?.() ?? NO_PADDING), animate: false });
+    instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...visible(), animate: false });
 
-    // The raster map: CARTO's Positron style, or its Dark Matter style when
-    // the app is dark (lib/theme.ts), with their attribution visible. Both come
-    // from the same tile servers with the same key. Tiles load only after
-    // the policy is accepted. A pinch can briefly go past the deepest zoom
-    // before it springs back: enlarge the deepest tiles then, instead of
-    // asking for ones CARTO refuses.
-    const showRasterMap = () => {
-      instance.setMaxZoom(RASTER_MAX_ZOOM);
-      const tiles = (variant: string, options?: L.TileLayerOptions) =>
-        L.tileLayer(RASTER_TILES, {
-          variant,
-          apikey: CARTO_KEY,
-          subdomains: "abcd",
-          maxZoom: 20,
-          maxNativeZoom: RASTER_MAX_ZOOM,
-          attribution: MAP_CREDIT,
-          ...options,
-        } as L.TileLayerOptions);
-      // Dark Matter draws street and place names dim grey on near-black, too
-      // faint to read. So in dark the names come from their own tiles, in a
-      // pane above the map (below every pin), where CSS lightens them.
-      const labels = instance.createPane("labels");
-      labels.style.zIndex = "450";
-      labels.style.pointerEvents = "none";
-      const styleLayers = (dark: boolean) =>
-        dark
-          ? [
-              tiles("dark_nolabels"),
-              tiles("dark_only_labels", { pane: "labels", className: "map-labels" }),
-            ]
-          : [tiles("light_all")];
-
-      // Switching live keeps the style on screen under the new one until
-      // the new one has loaded, so the map doesn't flash empty. A switch
-      // that hasn't finished loading is dropped by the next one.
-      let shown: L.TileLayer[] = [];
-      let shownDark: boolean | null = null;
-      let pending: L.TileLayer[] = [];
-      const showTiles = () => {
-        const dark = currentTheme() === "dark";
-        pending.forEach((layer) => layer.remove());
-        pending = [];
-        if (dark === shownDark) return;
-        const next = styleLayers(dark);
-        next.forEach((layer) => layer.addTo(instance));
-        if (shownDark === null) {
-          shown = next;
-          shownDark = dark;
-          return;
-        }
-        pending = next;
-        next[0].once("load", () => {
-          if (pending !== next) return;
-          shown.forEach((layer) => layer.remove());
-          shown = next;
-          shownDark = dark;
-          pending = [];
-        });
-      };
-      showTiles();
-      stopFollowingTheme = onThemeChange(showTiles);
-    };
-
-    // The vector map: MapLibre draws CARTO's Positron or Dark Matter style
-    // in Leaflet's tile pane, under everything else. It only draws: Leaflet
-    // keeps every tap, drag and zoom, and the credit line, which reads as
-    // the raster map's. Light and dark switch live with setStyle, which
-    // keeps the tiles, so the map doesn't flash empty. If MapLibre can't
-    // start (its download, the WebGL context or the style failed), the
-    // raster map takes its place.
-    const showVectorMap = async () => {
-      let layer: L.MaplibreGL | null = null;
-      let failed = false;
-      const fallBack = () => {
-        if (failed || cancelled) return;
-        failed = true;
-        vectorMap.current = null;
-        stopFollowingTheme();
-        layer?.remove();
-        showRasterMap();
-      };
-      try {
-        const { MaplibreGL, readableLabels } = await loadVectorMap();
-        if (cancelled) return;
-        const style = () => VECTOR_STYLES[currentTheme()];
-        const created = new MaplibreGL({
-          style: style(),
-          // Dark Matter draws names too faint to read: make them readable.
-          transformStyle: readableLabels,
-          interactive: false,
-          attributionControl: { customAttribution: MAP_CREDIT },
-        });
-        try {
-          created.addTo(instance);
-        } catch (error) {
-          // MapLibre threw while starting: take out the half-added layer.
-          created.onRemove = () => {
-            created.getContainer()?.remove();
-            return created;
-          };
-          instance.removeLayer(created);
-          throw error;
-        }
-        layer = created;
-        // A picture, like the raster map's images.
-        created.getContainer().setAttribute("aria-hidden", "true");
-
-        const glMap = created.getMaplibreMap();
-        vectorMap.current = glMap;
-        let styled = false;
-        // A style that never arrives (a stalled connection) would leave the
-        // map blank: after 12 seconds without one, show the map images.
-        const styleTimer = window.setTimeout(() => {
-          if (!styled) fallBack();
-        }, 12000);
-        // The same if the style loads but its map data can't: no vector
-        // tile has arrived 15 seconds after the style.
-        let tiled = false;
-        let tileTimer: number | undefined;
-        glMap.once("style.load", () => {
-          styled = true;
-          window.clearTimeout(styleTimer);
-          tileTimer = window.setTimeout(() => {
-            if (!tiled) fallBack();
-          }, 15000);
-        });
-        glMap.on("sourcedata", (event) => {
-          if (event.tile && !tiled) {
-            tiled = true;
-            window.clearTimeout(tileTimer);
-          }
-        });
-        // Once a tile has loaded, an error (one tile that didn't load, say)
-        // leaves the rest of the map working. Before that (the style, or
-        // the tile server, can't be reached), give up after MapLibre has
-        // finished reporting it.
-        glMap.on("error", () => {
-          if (!tiled) setTimeout(fallBack);
-        });
-        let template = "";
-        glMap.on("sourcedata", (event) => {
-          if (event.sourceDataType !== "metadata") return;
-          const source = glMap.getSource(event.sourceId) as
-            | { type?: string; tiles?: string[] }
-            | undefined;
-          const tiles = source?.type === "vector" ? source.tiles : undefined;
-          if (!tiles?.[0] || tiles[0] === template) return;
-          template = tiles[0];
-          latestOnVectorTiles.current?.(template);
-        });
-
-        stopFollowingTheme = onThemeChange(() => {
-          glMap.setStyle(style(), { transformStyle: readableLabels });
-        });
-      } catch {
-        fallBack();
-      }
-    };
+    const base = createBaseMap(instance, (template) => latest.current.onVectorTiles?.(template));
+    baseMap.current = base;
 
     // Leaflet only watches the window's size. On tablets the map also
     // changes size when the pane beside it opens or closes. Not on desktop,
@@ -521,109 +312,32 @@ export function SightingsMap({
       });
     };
 
-    instance.on("zoomend", () => setZoom(instance.getZoom()));
-    instance.on("movestart zoomstart", () => {
-      if (!centering.current) moved.current = true;
+    // The world repeats itself to the west and east, and people get to Guam
+    // that way. Pins are only in one of them, so the map goes on in that one.
+    // First of the listeners: the others then see where the map ends up.
+    instance.on("moveend", () => {
+      const center = instance.getCenter();
+      // Only then: wrapping rounds, so it moves other places a little too.
+      if (Math.abs(center.lng) > 180) instance.setView(center.wrap(), instance.getZoom(), { animate: false });
     });
+    // A drag that ends a flight ends it at the zoom it has reached by then,
+    // and Leaflet reports only the end of the drag.
+    instance.on("zoomend moveend", () => setZoom(instance.getZoom()));
+    instance.on("movestart zoomstart", () => (moved.current = true));
     // Also fires after zooms and resizes.
     instance.on("moveend", reportView);
 
-    // The map stays on the places ICEPik covers (lib/service-area.ts): some
-    // of them must show in the middle of the visible map (not under the
-    // panel or a card), at any zoom, even a small island. A drag, zoom or
-    // jump that leaves none there glides back to the last view that had
-    // some. Until the outline has loaded nothing is limited, and if it
-    // couldn't be downloaded, the next move asks again. The visible part is
-    // measured once per move.
-    let area: typeof import("@/lib/service-area") | null = null;
-    const askForArea = () => {
-      loadOutline().then(
-        (module) => {
-          if (!cancelled) area = module;
-        },
-        () => {},
-      );
-    };
-    instance.on("moveend", () => {
-      if (!area) askForArea();
-    });
+    const area = stayInArea(instance, visible);
     drawMap.current = () => {
       drawMap.current = null;
+      // Now that the pins show, the list of what is in view.
+      reportView();
       // The rest that waited for the pins, the smallest first. A press asks
       // again for a dialog that didn't arrive.
       loadDialogs().catch(() => {});
-      askForArea();
-      // MapLibre needs WebGL2. Without it, the map shows CARTO's map images.
-      if (hasWebGL2()) void showVectorMap();
-      else showRasterMap();
+      area.ask();
+      base.draw();
     };
-    let visible: Padding | null = null;
-    instance.on("movestart zoomstart", () => (visible = null));
-    const enoughOfArea = () => {
-      if (!area) return true;
-      const size = instance.getSize();
-      visible ??= latest.current.visibleArea?.() ?? NO_PADDING;
-      let [left, top] = visible.paddingTopLeft;
-      let width = size.x - left - visible.paddingBottomRight[0];
-      let height = size.y - top - visible.paddingBottomRight[1];
-      // A sheet over most of the map (phones): judge the whole map instead
-      // of the sliver left showing.
-      if (width < size.x * 0.4 || height < size.y * 0.4) {
-        [left, top, width, height] = [0, 0, size.x, size.y];
-      }
-      // The middle of what's visible.
-      left += (width * (1 - MIDDLE)) / 2;
-      top += (height * (1 - MIDDLE)) / 2;
-      width *= MIDDLE;
-      height *= MIDDLE;
-      for (let i = 0; i < VIEW_SAMPLES; i++) {
-        for (let j = 0; j < VIEW_SAMPLES; j++) {
-          const at = instance.containerPointToLatLng([
-            left + ((i + 0.5) * width) / VIEW_SAMPLES,
-            top + ((j + 0.5) * height) / VIEW_SAMPLES,
-          ]);
-          if (area.inServiceArea(at)) return true;
-        }
-      }
-      const northWest = instance.containerPointToLatLng([left, top]);
-      const southEast = instance.containerPointToLatLng([left + width, top + height]);
-      return area.serviceAreaCornerIn({
-        south: southEast.lat,
-        west: northWest.lng,
-        north: northWest.lat,
-        east: southEast.lng,
-      });
-    };
-    let lastGood = { center: instance.getCenter(), zoom: instance.getZoom() };
-    let zooming = false;
-    let glidingBack = false;
-    const remember = () => {
-      if (!enoughOfArea()) return false;
-      lastGood = { center: instance.getCenter(), zoom: instance.getZoom() };
-      return true;
-    };
-    instance.on("zoomstart", () => (zooming = true));
-    instance.on("zoomend", () => (zooming = false));
-    // Mid-zoom, Leaflet reports the new center with the old zoom: skip it.
-    instance.on("move", () => {
-      if (!zooming) remember();
-    });
-    instance.on("moveend", () => {
-      if (remember()) return void (glidingBack = false);
-      const here = instance.getCenter();
-      const same =
-        instance.getZoom() === lastGood.zoom &&
-        instance.latLngToContainerPoint(here).distanceTo(instance.latLngToContainerPoint(lastGood.center)) < 2;
-      // Once per move: if even the last good view isn't enough now (a panel
-      // or card covers more of the map than it did), keep the view.
-      if (glidingBack || same) {
-        glidingBack = false;
-        lastGood = { center: here, zoom: instance.getZoom() };
-        return;
-      }
-      glidingBack = true;
-      instance.setView(lastGood.center, lastGood.zoom, { animate: true });
-    });
     // Only the person's own moves, not the app's (a pin shown, the buttons).
     let fingers = 0;
     const countFingers = (event: TouchEvent) => (fingers = event.touches.length);
@@ -636,12 +350,56 @@ export function SightingsMap({
     instance.on("moveend", () => latest.current.onRoam?.(false));
     instance.on("click", (event) => {
       if (latest.current.placing) {
-        latest.current.onPlace({ lat: event.latlng.lat, lng: event.latlng.lng });
+        const { lat, lng } = event.latlng.wrap();
+        latest.current.onPlace({ lat, lng });
       } else latest.current.onTap?.();
     });
 
     map.current = instance;
-    pins.current = L.layerGroup().addTo(instance);
+    // While placing a new pin, a tap on a pin or cluster places it there too.
+    pins.current = createPinLayer(instance, {
+      onPin: ({ id, lat, lng }) => {
+        if (latest.current.placing) latest.current.onPlace({ lat, lng });
+        else latest.current.onSelect(id);
+      },
+      onCluster: (members, groupedAt) => {
+        const [{ lat, lng }] = members;
+        if (latest.current.placing) latest.current.onPlace({ lat, lng });
+        else if (sameSpot(members) || groupedAt >= instance.getMaxZoom()) {
+          latest.current.onSelectGroup(members.map((s) => s.id));
+        } else {
+          // Its pins, in the part of the map that is free. Always closer than
+          // where they are one circle, also where that part is too small for
+          // them. The map can be closer already, on its way to a place.
+          const free = visible();
+          const bounds = L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number]));
+          const fits = instance.getBoundsZoom(bounds, false, L.point(free.paddingTopLeft).add(free.paddingBottomRight));
+          const zoom = Math.min(Math.max(fits, groupedAt + 1), instance.getMaxZoom());
+          const corners = [bounds.getSouthWest(), bounds.getNorthEast()].map((corner) => instance.project(corner, zoom));
+          const middle = middleFor(instance, corners[0].add(corners[1]).divideBy(2), free, zoom);
+          instance.setView(middle, zoom, still() ? { animate: false } : {});
+        }
+      },
+      // Reached with the keyboard, a pin must not lie under a panel or outside
+      // the map. Not with a press: the map would move away under it.
+      onFocus: (element) => {
+        if (!element.matches(":focus-visible")) return;
+        // To show the pin, the browser has scrolled what the map lies in, and
+        // Leaflet is about to scroll it back.
+        const container = instance.getContainer();
+        container.scrollTo(0, 0);
+        const pin = element.firstElementChild?.getBoundingClientRect();
+        if (!pin) return;
+        const box = container.getBoundingClientRect();
+        const free = visible();
+        const [left, top] = free.paddingTopLeft;
+        const [right, bottom] = free.paddingBottomRight;
+        // How far it sticks out on either side.
+        const x = Math.min(0, pin.left - box.left - left) + Math.max(0, pin.right - box.right + right);
+        const y = Math.min(0, pin.top - box.top - top) + Math.max(0, pin.bottom - box.bottom + bottom);
+        if (x || y) instance.panBy([x, y], { animate: !still() });
+      },
+    });
     // Searched places get their own layer: above the map, below every pin
     // and cluster (Leaflet's marker pane is 600), so sightings stay on top.
     instance.createPane("search").style.zIndex = "550";
@@ -652,14 +410,13 @@ export function SightingsMap({
     // Saved places: on the map, under everything else drawn on it.
     instance.createPane("saved").style.zIndex = "540";
     placeMarkers.current = L.layerGroup().addTo(instance);
-    reportView();
 
     return () => {
-      cancelled = true;
-      stopFollowingTheme();
+      area.remove();
       stopWatchingSize();
+      base.remove();
       drawMap.current = null;
-      vectorMap.current = null;
+      baseMap.current = null;
       map.current?.remove();
       map.current = null;
       pins.current = null;
@@ -671,10 +428,13 @@ export function SightingsMap({
     };
   }, []);
 
-  // The map behind the pins, once the browser has shown them (a frame, then
-  // whatever comes after it).
+  // The pins' names and the map behind them, once the browser has shown the
+  // pins (a frame, then whatever comes after it).
   useEffect(() => {
-    const start = () => drawMap.current?.();
+    const start = () => {
+      pins.current?.nameAll();
+      drawMap.current?.();
+    };
     let timer = window.setTimeout(start, PINS_FIRST_MS);
     const frame = settled
       ? requestAnimationFrame(() => {
@@ -757,8 +517,8 @@ export function SightingsMap({
   }, [myPosition, language]);
 
   // The label over the blue dot (the setup's "This is your location"). The
-  // dot pops each time the label appears. Decoration for the eye: map-app.tsx
-  // says the same in words to screen readers.
+  // dot pops each time the label appears. Decoration for the eye:
+  // my-location.tsx says the same in words to screen readers.
   const hasMe = Boolean(myPosition);
   useEffect(() => {
     const instance = map.current;
@@ -785,77 +545,9 @@ export function SightingsMap({
     };
   }, [hasMe, myPositionLabel]);
 
-  // Redraw pins and clusters when the pins, the selection or the zoom change.
+  // Pins and clusters. Zooming groups them differently.
   useEffect(() => {
-    const instance = map.current;
-    const layer = pins.current;
-    if (!instance || !layer) return;
-
-    layer.clearLayers();
-    const toPixels = (lat: number, lng: number) => instance.project([lat, lng], zoom);
-
-    // The selected pin is always drawn on its own, on top.
-    const selected = sightings.find((s) => s.id === selectedId);
-    const others = sightings.filter((s) => s.id !== selectedId);
-
-    for (const cluster of clusterSightings(others, toPixels)) {
-      const { members } = cluster;
-
-      if (members.length === 1) {
-        layer.addLayer(pinMarker(members[0], false));
-        continue;
-      }
-
-      L.marker([cluster.lat, cluster.lng], {
-        title: clusterTitle(members),
-        icon: L.divIcon({
-          className: "cluster-icon",
-          html: clusterMarkup(members),
-          iconSize: [0, 0],
-        }),
-      })
-        .on("click", () => {
-          // While placing a new pin, a tap on a cluster places it there too.
-          if (latest.current.placing) {
-            latest.current.onPlace({ lat: cluster.lat, lng: cluster.lng });
-          } else if (sameSpot(members) || instance.getZoom() >= instance.getMaxZoom()) {
-            latest.current.onSelectGroup(members.map((s) => s.id));
-          } else {
-            instance.fitBounds(
-              L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number])),
-              { padding: [80, 80], maxZoom: instance.getMaxZoom() },
-            );
-          }
-        })
-        .addTo(layer);
-    }
-
-    if (selected) layer.addLayer(pinMarker(selected, true));
-
-    function pinMarker(sighting: Sighting, active: boolean) {
-      const marker = L.marker([sighting.lat, sighting.lng], {
-        title: pinTitle(sighting),
-        zIndexOffset: active ? 1000 : 0,
-        icon: L.divIcon({
-          className: active ? "pin-icon pin-active" : "pin-icon",
-          html: pinMarkup(sighting, active),
-          // The pin is drawn and sized in CSS (.pin) so it scales with the UI.
-          iconSize: [0, 0],
-        }),
-      });
-      // Leaflet has no option for this. Like the report list, it tells screen
-      // readers which pin is selected.
-      marker.on("add", () => {
-        marker.getElement()?.setAttribute("aria-pressed", String(active));
-      });
-      return marker.on("click", () => {
-        if (latest.current.placing) {
-          latest.current.onPlace({ lat: sighting.lat, lng: sighting.lng });
-        } else {
-          latest.current.onSelect(sighting.id);
-        }
-      });
-    }
+    pins.current?.draw(sightings, selectedId, zoom, language);
   }, [sightings, selectedId, zoom, language]);
 
   // The pin someone is placing for a new report. It can be dragged.
@@ -871,22 +563,29 @@ export function SightingsMap({
       return;
     }
 
+    const name = t("map.draftPin");
     if (!draftMarker.current) {
       draftMarker.current = L.marker([draft.lat, draft.lng], {
         draggable: true,
-        title: t("map.draftPin"),
+        // Only a pointer can drag it. With the keyboard, Enter on the map
+        // places it at the center (map-app.tsx).
+        keyboard: false,
+        title: name,
         zIndexOffset: 2000,
         icon: L.divIcon({ className: "pin-icon", html: DRAFT_PIN_MARKUP, iconSize: [0, 0] }),
       })
         .on("dragend", (event) => {
-          const { lat, lng } = (event.target as L.Marker).getLatLng();
+          const { lat, lng } = (event.target as L.Marker).getLatLng().wrap();
           latest.current.onPlace({ lat, lng });
         })
         .addTo(instance);
     } else {
       draftMarker.current.setLatLng([draft.lat, draft.lng]);
-      draftMarker.current.getElement()?.setAttribute("title", t("map.draftPin"));
     }
+    const element = draftMarker.current.getElement();
+    element?.setAttribute("title", name);
+    element?.setAttribute("role", "img");
+    element?.setAttribute("aria-label", name);
   }, [draft, placing, language]);
 
   useEffect(() => {
@@ -912,9 +611,12 @@ export function SightingsMap({
     // Only a new result moves the map, not a redraw for a new language.
     if (centred.current !== searchResult) {
       centred.current = searchResult;
-      instance.setView([searchResult.lat, searchResult.lng], 16, { animate: true });
+      instance.setView([searchResult.lat, searchResult.lng], 16, { animate: !still() });
     }
   }, [searchResult, language]);
 
-  return <div ref={node} className="map" />;
+  // It takes focus: the arrow keys move it, and Enter places a pin.
+  return (
+    <div ref={node} className="map" role="region" aria-label={label} aria-describedby={describedBy} inert={covered} />
+  );
 }

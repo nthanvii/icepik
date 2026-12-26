@@ -57,6 +57,8 @@ type Props = {
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
   onTyped?: (typed: boolean) => void;
+  // The report is posted, and its photos are still to be sent.
+  onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
   // Whether the report is being posted: the form stays open until it's done.
@@ -99,6 +101,7 @@ export function ReportForm({
   onMoveSpot,
   onCancel,
   onTyped,
+  onSent,
   onPosted,
   onBusy,
   onShowSighting,
@@ -130,6 +133,9 @@ export function ReportForm({
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
   const [busy, setBusy] = useState(false);
+  // The sightings when "Post sighting" was pressed: live updates bring this
+  // report too, while it's being posted, and it isn't one to confirm instead.
+  const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -159,6 +165,8 @@ export function ReportForm({
     return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
   // Only while posting: waiting for a photo, Cancel still closes the form.
+  // The pin and the sightings nearby are held then too: the report is on its
+  // way with the pin as it was, and the form closes by itself.
   useEffect(() => {
     onBusy?.(busy);
   }, [busy, onBusy]);
@@ -240,7 +248,7 @@ export function ReportForm({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [point.lat, point.lng]);
 
-  const nearby = sightings
+  const nearby = (sightingsBefore ?? sightings)
     .map((sighting) => ({
       sighting,
       distance: distanceMeters(point.lat, point.lng, sighting.lat, sighting.lng),
@@ -304,6 +312,7 @@ export function ReportForm({
   // The search icon replaces the "Searched" notice once the pin has moved.
   // It goes away when used, so focus moves on to "Move pin".
   function returnToSearch() {
+    if (busy) return;
     searched?.onReturn();
     setPinReturned(false);
     window.requestAnimationFrame(() => {
@@ -339,6 +348,7 @@ export function ReportForm({
     }
 
     setBusy(true);
+    setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
     const result = await runAction(() =>
@@ -355,9 +365,11 @@ export function ReportForm({
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
       setBusy(false);
+      setSightingsBefore(null);
       return setMessage(result.code);
     }
 
+    onSent(result.data.id);
     // The report is posted. Then each photo, one request each; one that
     // fails leaves the report as it is. None goes when the account changed
     // (in another tab) to one that can't add photos: it would be refused, and
@@ -405,6 +417,7 @@ export function ReportForm({
                 className="spot-searched-return"
                 aria-label={t("report.returnPin", { name: searchedName })}
                 title={t("report.returnPin", { name: searchedName })}
+                aria-disabled={busy || undefined}
                 onClick={returnToSearch}
               >
                 <SearchIcon />
@@ -413,7 +426,17 @@ export function ReportForm({
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
             <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
-          <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
+          {/* Not while the report waits for a photo either: it would be sent
+              while the person is choosing another spot. */}
+          <button
+            ref={moveButton}
+            type="button"
+            className="text-button"
+            aria-disabled={busy || waiting || undefined}
+            onClick={() => {
+              if (!busy && !waiting) onMoveSpot();
+            }}
+          >
             {t("report.movePin")}
           </button>
         </div>
@@ -434,7 +457,14 @@ export function ReportForm({
           <ul>
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
-                <button type="button" className="nearby-row" onClick={() => onShowSighting(sighting.id)}>
+                <button
+                  type="button"
+                  className="nearby-row"
+                  aria-disabled={busy || undefined}
+                  onClick={() => {
+                    if (!busy) onShowSighting(sighting.id);
+                  }}
+                >
                   <span className={`row-icon status-${statusOf(sighting)}`}>
                     <StatusIcon status={statusOf(sighting)} />
                   </span>

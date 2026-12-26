@@ -19,6 +19,12 @@ async function locationPermission(): Promise<PermissionStatus | null> {
   }
 }
 
+// Whether the browser would ask again. It says "no" as well when its question
+// was closed without an answer, although nothing is blocked then.
+export async function canAskForLocation() {
+  return (await locationPermission())?.state === "prompt";
+}
+
 // The device's position, for the blue dot and for centering the map. It is
 // kept in memory only: never stored, sent to a server or logged. Only the
 // answer (allowed, refused, unavailable, or "Not now" in the setup) is
@@ -27,13 +33,23 @@ async function locationPermission(): Promise<PermissionStatus | null> {
 // holdFirstAsk: the setup is open and asks for location in its own step, so
 // a first visit doesn't ask by itself yet. If the setup closes without an
 // answer, the first-visit ask happens then.
-export function useMyPosition(holdFirstAsk = false) {
+// onFailed: called each time there turns out to be no position, with why.
+export function useMyPosition(holdFirstAsk: boolean, onFailed: (why: "denied" | "unavailable") => void) {
   const answer = useLocationAnswer();
   const [position, setPosition] = useState<MyPosition | null>(null);
   const [status, setStatus] = useState<LocationStatus>("idle");
   const watch = useRef<number | null>(null);
   // Whether the browser already allows it, so it won't ask.
   const allowed = useRef(false);
+
+  const failed = useRef(onFailed);
+  useEffect(() => {
+    failed.current = onFailed;
+  });
+  const noPosition = useCallback((why: "denied" | "unavailable") => {
+    setStatus(why);
+    failed.current(why);
+  }, []);
 
   const stop = useCallback(() => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -43,15 +59,15 @@ export function useMyPosition(holdFirstAsk = false) {
   const refused = useCallback(() => {
     stop();
     setPosition(null);
-    setStatus("denied");
+    noPosition("denied");
     rememberLocationAnswer("denied");
-  }, [stop]);
+  }, [stop, noPosition]);
 
   // Follow the position. The browser asks first if it hasn't been allowed.
   const locate = useCallback(() => {
     if (watch.current !== null) return;
     if (!("geolocation" in navigator)) {
-      setStatus("unavailable");
+      noPosition("unavailable");
       rememberLocationAnswer("unavailable");
       return;
     }
@@ -74,14 +90,14 @@ export function useMyPosition(holdFirstAsk = false) {
           refused();
         } else if (!found) {
           stop();
-          setStatus("unavailable");
+          noPosition("unavailable");
           rememberLocationAnswer("unavailable");
         }
         // After a first position, a lost signal keeps the last one.
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 },
     );
-  }, [stop, refused]);
+  }, [stop, refused, noPosition]);
 
   // First visit: say why, then let the browser ask.
   const askFirst = useCallback(
@@ -99,9 +115,7 @@ export function useMyPosition(holdFirstAsk = false) {
   const firstAskHeld = useRef(false);
 
   // Once per page load, when storage can be read.
-  const begin = useEffectEvent(async (isCancelled: () => boolean) => {
-    const permission = await locationPermission();
-    if (isCancelled()) return;
+  const begin = useEffectEvent((permission: PermissionStatus | null, isCancelled: () => boolean) => {
     const state = permission?.state ?? null;
     allowed.current = state === "granted";
 
@@ -118,7 +132,7 @@ export function useMyPosition(holdFirstAsk = false) {
       // No way to check without asking: go by the answer remembered. "Not
       // now" leaves it to the "Show where I am" button.
       if (answer === "granted") locate();
-      else if (answer && answer !== "declined") setStatus(answer);
+      else if (answer && answer !== "declined") noPosition(answer);
     }
     // Otherwise the browser would ask again, and it was asked before: wait
     // for the re-center button.
@@ -127,26 +141,31 @@ export function useMyPosition(holdFirstAsk = false) {
     if (permission) {
       permission.onchange = () => {
         allowed.current = permission.state === "granted";
-        if (permission.state === "granted") locate();
-        else if (permission.state === "denied") refused();
+        if (permission.state === "granted") {
+          // Often the answer to the question that locate() already asked.
+          setStatus((current) => (current === "asking" ? "finding" : current));
+          locate();
+        } else if (permission.state === "denied") refused();
         // Reset to "ask": the re-center button may ask again.
         else setStatus((current) => (current === "denied" ? "idle" : current));
       };
     }
-    return permission;
   });
 
   const ready = answer !== undefined;
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    const permission = begin(() => cancelled);
+    let permission: PermissionStatus | null = null;
+    void locationPermission().then((found) => {
+      if (cancelled) return;
+      permission = found;
+      begin(found, () => cancelled);
+    });
     return () => {
       cancelled = true;
       stop();
-      permission.then((p) => {
-        if (p) p.onchange = null;
-      });
+      if (permission) permission.onchange = null;
     };
   }, [ready, stop]);
 

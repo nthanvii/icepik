@@ -2,8 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import { formatNumber } from "@/lib/i18n/format";
-import { clockTime } from "@/lib/sightings";
+import { formatNumber, formatTime } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { PhotoAccess } from "@/lib/photo-access";
 import { PHOTO_ACCEPT, PHOTO_LIMITS, coverPhoto, preparePhoto, type Cover, type PreparedPhoto, type PrepareResult } from "@/lib/photos";
@@ -124,7 +123,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
           {access.kind === "anonymous"
             ? t("report.photosLockedAnonymous")
             : access.kind === "wait"
-              ? t("report.photosLockedUntil", { time: clockTime(new Date(access.until).toISOString()) })
+              ? t("report.photosLockedUntil", { time: formatTime(access.until) })
               : t("report.photosUnavailable")}
         </small>
       </section>

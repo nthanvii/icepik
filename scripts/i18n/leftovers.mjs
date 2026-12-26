@@ -250,7 +250,7 @@ async function runSize(browser, size) {
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await inspect(page, `${size} consent`);
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   const layout = await page.evaluate(
     () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim() || "desktop",
   );

@@ -5,7 +5,6 @@ import { pressedSoonAfter } from "@/lib/double-press";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import type { Cover, PreparedPhoto } from "@/lib/photos";
-import { useBackStep } from "@/lib/use-back-layers";
 import { PlusIcon, TrashIcon, UndoIcon } from "./icons";
 import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
@@ -135,9 +134,6 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const tooSoon = (event: React.MouseEvent) => pressedSoonAfter(openedAt.current, event);
   const id = useId();
   const keysId = `${id}-keys`;
-
-  // Back closes the photo, keeping its covers, before it closes the form.
-  useBackStep("report", true, close);
 
   useEffect(() => {
     const target = focusAfter.current;
@@ -347,6 +343,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   return (
     <PhotoViewer
       ref={viewer}
+      layer="report"
       className="photo-viewer-report"
       title={t("report.photoViewerTitle", { number: formatNumber(number), count: formatNumber(count) })}
       closeLabel={t("report.photoClose")}

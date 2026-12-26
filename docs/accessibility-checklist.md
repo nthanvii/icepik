@@ -206,7 +206,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
 - **The details box grows** with the text, up to about eight lines.
 - **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.
 
-**Phones and the page** (`layout.tsx`, `base.css`, `globals.css`, `map-app.tsx`):
+**Phones and the page** (`layout.tsx`, `base.css`, `globals.css`, `map-app.tsx`, `search-box.tsx`, `place-choice.tsx`):
 - **Text size holds on rotation.** iOS no longer enlarges text when a phone turns sideways.
 - **No numbers become links.** Phone numbers, addresses and dates in sightings no longer turn into links.
 - **Scrolling stays put.** Scrolling a list, card or dialog to its end no longer scrolls or pull-to-refreshes the page behind it.
@@ -221,7 +221,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
   - An Escape that cancels a word being composed (Chinese, Japanese, Korean input) doesn't close the dialog.
 - **Naming a saved place:** the name filled in from the search is selected, so typing replaces it. Spellcheck is off, because the hint promises the name stays on the device.
 
-**Sighting card** (`sighting-card.tsx`, `map-app.tsx`, `lib/sightings.ts`, `app/actions/sightings.ts`):
+**Sighting card** (`sighting-card.tsx`, `open-card.tsx`, `lib/sightings.ts`, `app/actions/sightings.ts`):
 - **Focus stays in the card.** It no longer drops to the page when the card's buttons change (voting, Delete, confirming a delete, the location check). It goes to the button that took the old one's place.
   - While busy, buttons are `aria-disabled` instead of `disabled`, so a focused button keeps focus.
   - "Try again" says "Checking your location…" while it checks.
@@ -250,7 +250,7 @@ How it was checked, against a production build and the stand-ins, offline (tiles
 
 Asked for by the owner: people found the notice's pause button odd, and Escape could throw away a typed report.
 
-**Messages (notices)** (`map-app.tsx`, `settings-dialog.tsx`, `lib/device-storage.ts`, `globals.css`, `policy.tsx`):
+**Messages (notices)** (`notice-box.tsx`, `lib/use-notices.ts`, `settings-dialog.tsx`, `lib/device-storage.ts`, `globals.css`, `policy.tsx`):
 - **A close button replaces the pause button.** It's named "Close message", and is 28.5 px on desktop (2.25rem; 2.5.8 asks for 24) and 44 px on tablets and phones. The notice keeps its place and size.
 - **Faster ways to close it:**
   - the close button;
@@ -265,7 +265,7 @@ Asked for by the owner: people found the notice's pause button odd, and Escape c
   
   Screen readers hear every notice from the live region, whatever the timer does.
 
-**The report form** (`report-form.tsx`, `map-app.tsx`):
+**The report form** (`report-form.tsx`, `reporting.tsx`):
 - **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask.
 - **The details box's height is restored.** Since the "Small things" change, an empty details box on tablets and phones was one line high instead of three: a later touch-size rule won. On desktop it was 1.5 px taller. It is now the three rows it was, everywhere.
 
@@ -313,7 +313,7 @@ Asked for by the owner: small details that make the app nicer, including animate
 - **Copy feedback.** The recovery key's Copy button shows "✓ Copied" for 2 seconds. Its width doesn't change, and its name stays "Copy". The status under it is emptied and filled again, so a second press is heard too.
 - **Times.** Times on rows and cards are `<time>` elements. A no-break space keeps each number with its unit ("40 min", "1 hr", "100 m"). The card's "Posted …" shows the clock time as a tooltip.
 
-**The sightings list** (`map-app.tsx`, `lib/use-live-sightings.ts`):
+**The sightings list** (`panel-cards.tsx`, `sighting-rows.tsx`, `lib/use-live-sightings.ts`):
 - **"Sightings".** Counts and list messages say "sightings": "3 sightings", "Loading sightings…", "Couldn't load sightings", "No sightings in this area", "Show all N sightings". The Reports tab, "Nearby reports" and "Submit a report" stay as they are. The panel card's "Know your rights" is now "Know Your Rights", like everywhere else, and the Alerts text says "Places in Settings", the tab's name.
 - **Try again.** When the list can't load, it says "Check your connection, then try again." with a Try again button ("Trying again…" while it runs). When the list comes back, focus goes to its heading, not the page.
 - **No "0" while loading.** "0 sightings" and the area's 0/0/0 no longer show while the list loads or after a failed first load: in a safety app that read like an all-clear. The count is empty, and each stat shows a dash that screen readers hear as "not loaded".
@@ -452,13 +452,13 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | Escape also closes the report form and the alert card (F11). The order is unchanged: dialog, report form, place being named, choosing a spot, card. | `map-app.tsx` | 2.2 |
 | A "Skip to main content" link is the first Tab stop. It shows only while it has focus, is fixed (moves nothing), and focuses `<main>` without changing the URL. No ring is drawn round the map. | `map-app.tsx`, `globals.css` | 2.2 |
 | A hidden `<h1>` ("ICEPik map") on the map screens. | `map-app.tsx` | 1.2, 2.1 |
-| Choosing a spot with the keyboard: Submit a report, Set on map and Add a place move focus to the map; the arrow keys move it and Enter or Space puts the pin at its center. The banner's words describe the map while it waits (`aria-describedby`), with a hidden line on how to do it by keyboard. "Move pin" focuses the map, and coming back focuses "Move pin". | `map-app.tsx` | 2.2, 4.5 |
-| Enter or Space on a focused pin or cluster opens it (Leaflet marks them `role="button"` but only listens for clicks). This was P2. | `map-app.tsx` | 2.2 |
-| On upright phones, while the Reports sheet covers the map, the map, its pins, its credits, Submit and the map buttons leave the Tab order (P17). Submit also leaves it while the account set-up message covers it. | `map-app.tsx` | 2.2, 4.8 |
-| The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `map-app.tsx` | 2.2 |
-| Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `map-app.tsx` | 2.1 |
-| Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `map-app.tsx` | 2.1 |
-| Know Your Rights links say "(opens in a new tab)" to screen readers. | `map-app.tsx` | 2.4 |
+| Choosing a spot with the keyboard: Submit a report, Set on map and Add a place move focus to the map; the arrow keys move it and Enter or Space puts the pin at its center. The banner's words describe the map while it waits (`aria-describedby`), with a hidden line on how to do it by keyboard. "Move pin" focuses the map, and coming back focuses "Move pin". | `map-app.tsx`, `reporting.tsx`, `place-choice.tsx`, `sightings-map.tsx` | 2.2, 4.5 |
+| Enter or Space on a focused pin or cluster opens it (Leaflet marks them `role="button"` but only listens for clicks). This was P2. | `pin-layer.ts` | 2.2 |
+| On upright phones, while the Reports sheet covers the map, the map, its pins, its credits, Submit and the map buttons leave the Tab order (P17). Submit also leaves it while the account set-up message covers it. | `map-app.tsx`, `map-buttons.tsx` | 2.2, 4.8 |
+| The search results close when focus leaves the search box, as they do on a click elsewhere, where they float over the map. In the phone's Reports sheet they are the sheet's content and stay. | `search-box.tsx` | 2.2 |
+| Screen readers hear the search: "Searching…", "N places found", "No places found", "Search is unavailable right now" (F13). | `search-box.tsx` | 2.1 |
+| Notices ("Account saved", "Logged in", "Sighting posted"…) are read from a live region outside the map and the dialogs, so screen readers hear them while a dialog makes the map inert (part of problem 7). | `notice-box.tsx` | 2.1 |
+| Know Your Rights links say "(opens in a new tab)" to screen readers. | `rights-resources.tsx` | 2.4 |
 | Form errors are tied to their fields with `aria-invalid` and `aria-describedby`: the report form (what you saw, the counts), Save account (username, password, repeat), Log in (both fields). | `report-form.tsx`, `settings-dialog.tsx` | 2.4 |
 | Home and Work buttons in Settings have the place in their name ("Show Home", "Remove Home", "Set on map: Home"). | `settings-dialog.tsx` | 2.4 |
 | The duplicate id `nearby-title` (report form and panel) is gone: the form uses `useId()`. | `report-form.tsx` | 2.1 |
@@ -468,13 +468,13 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 | Light map: the credits' links `#00567a` (Leaflet's `#0078a8` was 3.1:1 where the map under the box is dark; now at least 5.0:1). | `base.css`, `globals.css` | 2.3 |
 | The search box's focus ring is 2 px outside its edge, like the other fields (it was two 1 px lines, under 2 px at desktop sizes). | `globals.css` | 2.2 |
 | `scripts/a11y-audit.mjs` (new). | `scripts/` | 1.5, 2.3, 3.2, 3.4 |
-| **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `map-app.tsx`, `globals.css` | 2.1, 2.2 |
-| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. (15 December 2026: the pause button became a close button; see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026).) | `map-app.tsx`, `globals.css` | 2.2 |
+| **Approved A, placed by the owner.** Notices show on top of everything, dialogs included ("Account saved" was hidden under Settings): at the top right on desktop (just left of the alert card while one is open), and at the top center on tablets and phones, under the bar across the top of the map (under the title bar while a phone dialog is open). On upright phones they are narrow enough to clear the map buttons. They now sit outside the map in the page, so their pause button works while a dialog is open. | `notice-box.tsx`, `globals.css` | 2.1, 2.2 |
+| **Approved B, as changed by the owner.** Notices stay 20 seconds instead of 6. Each has a pause button (keyboard, touch and mouse) that keeps it until it is played again; the time also stops while the pointer is over it or focus is in it. (15 December 2026: the pause button became a close button; see [Messages and the report form's Escape](#messages-and-the-report-forms-escape-15-december-2026).) | `notice-box.tsx`, `lib/use-notices.ts`, `globals.css` | 2.2 |
 | **Approved D, as changed by the owner.** The alert card's heading keeps its one line on desktop (two on phones and tablets). When it is cut short, a chevron button ("Full address", `aria-expanded`) or a click on the heading shows all of it (problem 14). | `sighting-card.tsx`, `globals.css` | 2.4, 3.1, 4.4 |
 | **Approved E.** A report row's summary and status line wrap instead of being cut short. | `globals.css` | 3.1, 4.4 |
 | **Approved F.** Under 260 px tall (1280×800 at 400%) the + and − buttons, which sat under "Submit a report", are hidden. | `globals.css` | 3.2 |
-| **Approved G.** A search that finds nothing says "No places found." | `map-app.tsx` | 2.1 |
-| **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `map-app.tsx`, `globals.css` | 2.2 |
+| **Approved G.** A search that finds nothing says "No places found." | `search-box.tsx` | 2.1 |
+| **Approved H.** While the map has keyboard focus, the banner says "Press Enter to put the pin at the center of the map." | `reporting.tsx`, `globals.css` | 2.2 |
 | **Approved I.** The root font size is in rem, so the browser's font size setting works; at the default 16 px nothing changes (problem 11). | `base.css` | 3.1 |
 
 ## 1. Next.js and Vercel setup
@@ -486,8 +486,8 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 1.2 Give every route a unique, descriptive, translated `<title>` with the Metadata API. The route announcer reads `document.title`, then `<h1>`, then the URL path.
 - **Status:** Pass, with notes.
-- **Evidence:** There are two routes, each with its own title set with the Metadata API: `/`, "ICEPik", and `/demo` (added after this check), "ICEPik demo", kept out of search results. The demo is the same app on a separate database with looser verification rules; `scripts/a11y-audit.mjs` passes on it too. It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title was Ask-first decision 4. On 15 December 2026 the owner approved naming the open dialog: "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" (never a place or sighting); see [Finishing touches](#finishing-touches-15-december-2026).
-- **Where:** `app/layout.tsx`, `consent-screen.tsx`, `map-app.tsx`.
+- **Evidence:** There are two routes, each with its own title (since 25 December 2026 a `<title>` in the page instead of the Metadata API; `app/page.tsx` says why): `/`, "ICEPik", and `/demo` (added after this check), "ICEPik demo", kept out of search results. The demo is the same app on a separate database with looser verification rules; `scripts/a11y-audit.mjs` passes on it too. It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title was Ask-first decision 4. On 15 December 2026 the owner approved naming the open dialog: "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" (never a place or sighting); see [Finishing touches](#finishing-touches-15-december-2026).
+- **Where:** `app/page.tsx`, `app/demo/page.tsx`, `app/layout.tsx`, `consent-screen.tsx`, `map-app.tsx`.
 
 ### 1.3 Use `next/link` for internal navigation, so client-side transitions are announced.
 - **Status:** Not applicable.
@@ -514,7 +514,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 2.1 Semantic HTML first (`button`, `nav`, `main`, real headings). ARIA only when native elements cannot do the job.
 - **Status:** Fixed.
 - **Evidence:** Every control is a `<button>`, `<a>`, `<input>` or `<textarea>`; landmarks are `<nav aria-label="ICEPik">` and `<main>`; dialogs are `<section role="dialog" aria-modal="true">` with a labelled title. Fixed here: the map screens had no `<h1>` (problem 3, now a hidden one); the id `nearby-title` was used twice (problem 4); the terms box had an `aria-label` with no role (problem 5, now `role="region"`); notices and search changes are now in live regions screen readers hear (F13, part of problem 7). Left as they are: the terms' headings are `<h3>` under the consent screen's `<h1>` (they live in `policy.tsx`, which this pass doesn't edit); map pins come from Leaflet as `<div role="button">` with a `title` (the map files stay as they are).
-- **Where:** `map-app.tsx`, `report-form.tsx`, `consent-screen.tsx`; screens: map, consent, report form.
+- **Where:** `map-app.tsx`, `notice-box.tsx`, `search-box.tsx`, `report-form.tsx`, `consent-screen.tsx`; screens: map, consent, report form.
 
 ### 2.2 Everything works by keyboard: logical order, no traps, a skip link, and a visible `:focus-visible` outline. Modals move focus in and restore it on close.
 - **Status:** Fixed.
@@ -527,7 +527,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
   - **Focus ring:** a 3 px blue outline (`--blue`), 3.3:1 or more on every surface (glass-contrast.mjs); fields add a 2 px blue ring. The search box's ring was thinner and now matches. Focus put on the dialog, `<main>` or a Settings heading by the app shows no ring; the next Tab lands on a control that has one.
   - **Notices (2.2.1):** they stay 20 seconds. Settings' "Keep messages until I close them" turns the time limit off, and a tap or click on a notice keeps it; the time also stops while it's pointed at or focused. Its close button is the second Tab stop on the page, and one Shift+Tab from a dialog. (Until 15 December 2026 this was a pause button.)
   - **Focus not obscured (2.4.11):** `scroll-padding` keeps focus clear of the phone's title bar and the terms' Back bar (problem 6). Behind the phone's Reports sheet nothing is reachable any more (P17); search results close when focus leaves them. The keyboard pass found nothing fully hidden behind author content except the cases the W3C note allows: pins under the docked alert card and under the place-name form, which Escape now closes without moving focus. At 400% zoom the + and − buttons were hidden under "Submit a report"; they are now left out below 260 px of height (3.2).
-- **Where:** `map-app.tsx`, `settings-dialog.tsx`, `globals.css`; every screen.
+- **Where:** `map-app.tsx`, `reporting.tsx`, `place-choice.tsx`, `notice-box.tsx`, `sightings-map.tsx`, `settings-dialog.tsx`, `globals.css`; every screen.
 
 ### 2.3 Contrast: 4.5:1 for text and 3:1 for UI components. Never rely on colour alone.
 - **Status:** Fixed.
@@ -541,7 +541,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 2.4 Alt text on every image (`alt=""` if decorative), a label on every form field, and descriptive link text.
 - **Status:** Fixed.
 - **Evidence:** The logo `<img>` has `alt="ICEPik"`; every icon SVG is `aria-hidden`; the lava lamp is `aria-hidden`; map tiles get `alt=""` from Leaflet; pins are named by their `title` (address and status). Every field is inside its `<label>`; the search box has an `aria-label`; the switch has `aria-labelledby` and `aria-describedby`. Fixed: form errors now point at their field (problem 13); the three new-tab links say so (problem 9); Home/Work buttons name their place. Link text: "View resources", the three organisations' names, and the credits' names.
-- **Where:** `brand-logo.tsx`, `icons.tsx`, `report-form.tsx`, `settings-dialog.tsx`, `map-app.tsx`.
+- **Where:** `brand-logo.tsx`, `icons.tsx`, `report-form.tsx`, `settings-dialog.tsx`, `rights-resources.tsx`, `search-box.tsx`, `map-pins.ts`.
 
 ### 2.5 Respect `prefers-reduced-motion`.
 - **Status:** Pass.
@@ -605,7 +605,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 ### 4.2 Translate hidden strings too (aria-labels, alt text, titles), and prefer visible labels.
 - **Status:** Not in this pass (English only, decision 3).
 - **Evidence:** Hidden strings in use: aria-labels on icon buttons (Settings, Search, Clear search, Save this place, Close, Close sighting, Show where I am, Zoom in, Zoom out, Pause/Play background motion, Show/Remove/Delete <place>), pin titles from `map-pins.ts`, the hidden `<h1>`, the skip link, the hidden status lines (search, notices, searched place, pick hint, "opens in a new tab"), `alt="ICEPik"`, `nav aria-label`. **What it would need:** all of these, and every visible string, moved into per-language message files; most icon buttons have no visible label (Ask first if visible labels are wanted).
-- **Where:** `map-app.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
+- **Where:** `map-app.tsx`, `map-buttons.tsx`, `search-box.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
 
 ### 4.3 Add a language switcher that names each language in itself (Deutsch, Français).
 - **Status:** Not in this pass (a new feature).
@@ -696,9 +696,9 @@ The codes come from the previous handoffs (branches `claude/handoff-icepik-map-1
 | F10 | Dialogs don't take or keep focus | Fixed (2.2) |
 | F11 | Escape doesn't close the report dialog or the cards | Fixed (2.2) |
 | F13 | Screen readers hear none of the search changes | Fixed (2.1) |
-| P2 | Enter/Space on a focused pin does nothing | Rechecked: still true; Fixed in `map-app.tsx` (2.2) |
+| P2 | Enter/Space on a focused pin does nothing | Rechecked: still true; Fixed in `pin-layer.ts` (2.2) |
 | P17 | Phone Tab reaches buttons behind the panel | Rechecked: still true; Fixed (2.2) |
-| P3 | Pin focus lost on the 15 s refresh | Not rechecked; needs `sightings-map.tsx` (Ask first, decision 6) |
+| P3 | Pin focus lost on the 15 s refresh | Fixed on 25 December 2026 in `pin-layer.ts` (3.2 in `AUDIT.md`); `scripts/setup-flows.mjs --only pins` checks it |
 | P4 | Report rows never toggle off | Not rechecked |
 | P5 | Credit links blocked at 280 px | Not rechecked (280 px is below the 320 px the checklist asks for) |
 | P9 | Panel padding blocks the map | Not rechecked |

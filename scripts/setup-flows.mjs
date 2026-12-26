@@ -3,7 +3,8 @@
 // what the browser keeps:
 //
 //   - it opens by itself after the terms, once: finishing or closing it is
-//     remembered on this device, the demo's apart from the real map's;
+//     remembered on this device, the demo's apart from the real map's; the
+//     tab's title names it as long as it is open;
 //   - it never asks for location by itself: the Location step asks, "Not
 //     now" is remembered and nothing asks after it, and closing the setup
 //     early leaves the map's own first-visit ask as it was;
@@ -21,14 +22,22 @@
 //     later while the pointer is on the banner), with focus where it was;
 //     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
 //     the demo away from its area, the setup stays and says why;
+//   - after "Allow", nothing asks for an answer any more while the position
+//     takes its time, and when it comes after the person has left that step,
+//     the setup doesn't make way for the map;
 //   - places chosen on the map from the setup are saved on this device only,
 //     and the setup comes back with focus on the button that chose them;
 //   - the Alerts step warns first, and once alerts are on its test alert is
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
 //   - Settings' "Open setup" opens it again, and focus goes back to Settings;
+//     while a report or a place is being chosen on the map, that ends first,
+//     after a question if something was typed;
 //   - on phones, + and − come with a tap on the map and go again, and
 //     "Submit a report" shrinks to its + while the map moves;
+//   - every way to move the map works: dragging, the wheel, a double press, a
+//     box drawn with Shift, the keyboard and two fingers; it names its sources,
+//     and a circle shows how exact the person's position is;
 //   - while the terms are read, the map's own files load in the background,
 //     and until "I agree" no other service is contacted, nothing is sent and
 //     location isn't asked for;
@@ -42,6 +51,11 @@
 //   - pressed in the first moments: a dialog or a report comes once its code and
 //     the account are here, or a message does, and never over what the person
 //     went on to do; without live updates the list says so;
+//   - answers that come late: an older reload of the sightings never takes away
+//     what a newer one brought, nor does one of the person's own votes undo a
+//     vote made meanwhile, or another account's posts replace this one's, and
+//     after a reload that failed they are still theirs; the answer to a delete
+//     or a vote closes only the card it is about, and focus goes to the map;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -52,7 +66,8 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,language
+//            waiting,late,position,map,messages,cards,twice,
+//            pins,moves,gestures,drawing,search,spot,sea,language
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -65,11 +80,15 @@
 //
 // It prints only what passed and failed: never a coordinate, an id or an
 // endpoint.
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { liveFeed } from "./lib/live-feed.mjs";
+import { opened } from "./lib/opened.mjs";
+import { blockCarto } from "./stand-in-tile.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
@@ -127,8 +146,10 @@ const requestUrls = [];
 const consoleLines = [];
 
 // Runs before the app's own scripts. The browser's location permission
-// reads "prompt", as on a first visit, and every call that would make the
-// browser ask is counted. The push subscription is a stand-in (as in
+// reads "prompt", as on a first visit, until a check allows it
+// (allowLocation), every call that would make the browser ask is counted, and
+// a position can be held back (holdPosition), as it takes a while indoors.
+// The push subscription is a stand-in (as in
 // scripts/alerts-flows.mjs); nothing reaches a push service.
 function pageStubs() {
   window.__geoCalls = 0;
@@ -136,18 +157,20 @@ function pageStubs() {
   if (geo) {
     for (const name of ["watchPosition", "getCurrentPosition"]) {
       const real = geo[name].bind(geo);
-      geo[name] = (...args) => {
+      geo[name] = (found, ...rest) => {
         window.__geoCalls++;
-        return real(...args);
+        return real(async (fix) => {
+          await window.__positionHeld;
+          found(fix);
+        }, ...rest);
       };
     }
   }
   const query = navigator.permissions?.query?.bind(navigator.permissions);
   if (query) {
+    window.__geoPermission = { name: "geolocation", state: "prompt", onchange: null };
     navigator.permissions.query = (descriptor) =>
-      descriptor?.name === "geolocation"
-        ? Promise.resolve({ name: "geolocation", state: "prompt", onchange: null })
-        : query(descriptor);
+      descriptor?.name === "geolocation" ? Promise.resolve(window.__geoPermission) : query(descriptor);
   }
   if (typeof PushManager !== "undefined") {
     const KEY = "__pushStub";
@@ -183,7 +206,10 @@ function pageStubs() {
   }
 }
 
-async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false } = {}) {
+// One grey dot, for the map's pictures.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state } = {}) {
   const [width, height] = size.split("x").map(Number);
   if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
   const context = await (notifications ? fullBrowser : browser).newContext({
@@ -193,6 +219,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
     timezoneId: "UTC",
     locale: "en-US",
     reducedMotion,
+    storageState: state,
   });
   const allowed = [...(position ? ["geolocation"] : []), ...(notifications ? ["notifications"] : [])];
   if (allowed.length) await context.grantPermissions(allowed, { origin: url });
@@ -208,8 +235,10 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
   return context;
 }
 
-async function openPage(context, path = "/") {
+// slowness: how many times slower than this computer the page runs.
+async function openPage(context, path = "/", slowness = 1) {
   const page = await context.newPage();
+  if (slowness > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slowness });
   page.on("console", (message) => consoleLines.push(message.text()));
   page.on("pageerror", (error) => {
     consoleLines.push(String(error));
@@ -239,7 +268,7 @@ async function agree(page) {
 }
 
 async function waitForMap(page) {
-  await page.waitForSelector(".pin-icon", { state: "attached", timeout: 120000 });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 120000 });
   await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
 }
 
@@ -253,7 +282,13 @@ async function firstVisit(options = {}, path = "/") {
 
 const SETUP = '.modal-layer[data-kind="setup"]';
 const setupOpen = (page) => page.locator(`${SETUP}:not([hidden])`).count().then(Boolean);
-const waitSetupShown = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
+const setupIsThere = (page, timeout = 15000) => page.waitForSelector(`${SETUP}:not([hidden]) .setup, ${SETUP}:not([hidden]) .account-form`, { timeout });
+// ...and takes presses: for half a second after it came, or came back, it
+// ignores them (lib/double-press.ts).
+async function waitSetupShown(page, timeout) {
+  await setupIsThere(page, timeout);
+  await page.waitForTimeout(550);
+}
 const waitSetupAway = (page) => page.waitForSelector(`${SETUP}[hidden]`, { state: "attached", timeout: 15000 });
 const heading = (page) => page.evaluate(() => document.querySelector("#setup-step-title")?.textContent ?? "");
 // "Step 2 of 5: Account": read by screen readers with the heading that takes focus.
@@ -265,6 +300,15 @@ const activeIs = (page, selector) =>
     .then(() => true, () => false);
 const stored = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
 const geoCalls = (page) => page.evaluate(() => window.__geoCalls);
+// From here on the device finds no position until sendPosition.
+const holdPosition = (page) => page.evaluate(() => void (window.__positionHeld = new Promise((send) => (window.__sendPosition = send))));
+const sendPosition = (page) => page.evaluate(() => window.__sendPosition());
+// "Allow" in the browser's question: the browser tells the page at once.
+const allowLocation = (page) =>
+  page.evaluate(() => {
+    window.__geoPermission.state = "granted";
+    window.__geoPermission.onchange?.(new Event("change"));
+  });
 // The app's notice, as screen readers hear it (the last status line on the page).
 const notice = (page) =>
   page.evaluate(() => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "");
@@ -386,7 +430,13 @@ if (wants("terms")) {
   const elsewhere = asked.filter((r) => r.url.origin !== new URL(url).origin).map((r) => r.url.origin);
   check("Before \"I agree\", no other service is contacted", !elsewhere.length && !sockets.length, [...new Set([...elsewhere, ...sockets])].join(", "));
   check("...and nothing is sent to ICEPik's own server", asked.every((r) => r.method === "GET" && !r.url.pathname.startsWith("/api/")));
-  check("...and the page doesn't open a connection to anyone ahead of time", !(await page.locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]').count()));
+  // (Next.js names ICEPik's own site here: the browser is connected to it already.)
+  const hints = [
+    ...(await page.locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]').evaluateAll((links) => links.map((link) => link.href))),
+    ...((await context.request.get(url)).headers().link ?? "").split(/,\s*(?=<)/).filter((link) => /preconnect|dns-prefetch/.test(link)).map((link) => new URL(link.match(/<([^>]*)>/)[1], url).href),
+  ];
+  const others = hints.filter((href) => new URL(href).origin !== new URL(url).origin);
+  check("...and the page doesn't open a connection to anyone else ahead of time", !others.length, others.join(", "));
   check("...and the browser keeps nothing of ICEPik's, and location isn't asked for", (await page.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + (await indexedDB.databases()).length)) === 0 && (await geoCalls(page)) === 0);
   await agree(page);
   check("After it, the sightings are asked for", asked.some((r) => r.url.pathname === "/rest/v1/sightings"));
@@ -410,7 +460,7 @@ if (wants("terms")) {
     check("...and without it, the map's screen says it couldn't load", failed && !/[a-z]+\.[a-z]+[A-Z.]/.test(await terms.locator(".map-failed").innerText()));
     broken = false;
     if (failed) await terms.click(".map-failed button");
-    check('...until "Try again"', await terms.waitForSelector(".pin-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
+    check('...until "Try again"', await terms.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false));
   }
   await alone.close();
 
@@ -493,6 +543,33 @@ if (wants("first")) {
   await page.waitForTimeout(1000);
   check("It doesn't open again on this device", !(await page.locator(SETUP).count()));
   await page.context().close();
+
+  // Back on a very slow phone, the terms agreed to and the setup not finished:
+  // it opens while React is still taking over what the server sent. A title in
+  // the page's metadata comes last there and would be written over the
+  // setup's (app/page.tsx).
+  const inPage = async (path) => (await (await fetch(url + path)).text()).match(/<title[^<]*<\/title>/g)?.join("");
+  const served = `${await inPage("/")} ${await inPage("/demo")}`;
+  check("The page comes with one title, its own", served === "<title>ICEPik</title> <title>ICEPik demo</title>", served);
+  const before = await firstVisit({ size: "390x844" });
+  await waitSetupShown(before);
+  const state = await before.context().storageState();
+  await before.context().close();
+  let slow;
+  const titles = [];
+  for (const path of ["/", "/demo", "/"]) {
+    await slow?.context().close();
+    slow = await openPage(await newContext({ size: "390x844", state }), path, 12);
+    await waitSetupShown(slow, 60000);
+    await slow.waitForTimeout(2000);
+    titles.push(await slow.title());
+  }
+  check("On a slow phone the tab's title still names the setup a while after it opened", titles.join() === "Set up · ICEPik,Set up · ICEPik demo,Set up · ICEPik", titles.join());
+  await slow.click(`${SETUP} .modal-head .icon-button`);
+  await slow.waitForSelector(SETUP, { state: "detached" });
+  await slow.waitForTimeout(500);
+  check("...and is the page's own again once the setup is closed", (await slow.title()) === "ICEPik", await slow.title());
+  await slow.context().close();
 }
 
 // Light or dark: the setup's first step, Settings, the device's own setting,
@@ -560,7 +637,7 @@ if (wants("theme")) {
 
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .theme-choice");
+  await opened(page, ".modal .theme-choice");
   check("Settings shows the same choice", (await picked(page)) === "light");
   await pick(page, "dark");
   bars = await bar(page);
@@ -576,6 +653,7 @@ if (wants("theme")) {
   await page.waitForSelector(".modal .settings", { state: "detached" });
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
   await page.click('[data-opens="clear"]');
   await holdToTheEnd(page);
   await page.click(".modal .form .danger-button");
@@ -585,7 +663,6 @@ if (wants("theme")) {
 
   // The map, drawn as pictures (no WebGL2) and from vectors. Every request is
   // answered here: nothing reaches CARTO.
-  const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   const raster = await newContext();
   await raster.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
@@ -865,6 +942,7 @@ if (wants("places")) {
   await setupTo(page, "places-list");
   await page.click('[data-setup-pick="home"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   check("Set on map: the setup steps aside for the map", await page.locator(".pick-banner").isVisible());
   const point = await mapPoint(page);
   await page.mouse.click(point.x, point.y);
@@ -876,9 +954,10 @@ if (wants("places")) {
   // Another place, named.
   await page.click('[data-setup-pick="custom"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   const other = await mapPoint(page);
   await page.mouse.click(other.x, other.y);
-  await page.waitForSelector(".place-form input");
+  await opened(page, ".place-form input");
   await page.fill(".place-form input", "Clinic");
   await page.click(".place-form .primary-button");
   await waitSetupShown(page);
@@ -888,6 +967,7 @@ if (wants("places")) {
   // Cancel while choosing: back to the setup, nothing saved.
   await page.click('[data-setup-pick="work"]');
   await waitSetupAway(page);
+  await opened(page, ".pick-banner");
   await page.keyboard.press("Escape");
   await waitSetupShown(page);
   check("Escape while choosing returns to the setup, with nothing saved", !JSON.parse((await stored(page, "icepik.places")) ?? "{}").work);
@@ -1022,7 +1102,7 @@ if (wants("settings")) {
   await page.click(".rail-settings");
   // The button opens the profile menu; "Open setup" is on Settings' General tab.
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
   check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 5: Light or dark" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
@@ -1033,6 +1113,7 @@ if (wants("settings")) {
   await page.click(".rail-settings");
   // The button opens the profile menu; "Open setup" is on Settings' General tab.
   await page.click('#profile-menu [data-tab="general"]');
+  await opened(page);
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
   // Past the last control the browser's own buttons come next (the page's
@@ -1054,6 +1135,7 @@ if (wants("settings")) {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForFunction(() => document.querySelector(".rail-item.rail-home")?.getClientRects().length);
   await page.click(".rail-rights");
+  await opened(page);
   await page.waitForSelector('.modal-layer[data-kind="rights"]');
   await page.click(".rail-settings");
   await page.waitForSelector("#profile-menu");
@@ -1071,9 +1153,123 @@ if (wants("settings")) {
   check("Escape closes the menu and leaves the page", !(await page.locator("#profile-menu").count()) && (await page.locator('.modal-layer[data-kind="rights"]').count()) === 1);
   await page.click(".rail-settings");
   await page.click('#profile-menu [data-tab="general"]');
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
   check("From there, Settings opens in the page's place", !(await page.locator('.modal-layer[data-kind="rights"]').count()));
   await context.close();
+
+  // Settings opens while a spot is being chosen on the map too. What is chosen
+  // there next takes its place, instead of coming up when it ends.
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    const fromSettings = async (tab, button) => {
+      await page.click(".rail-settings");
+      await page.click(`#profile-menu [data-tab="${tab}"]`);
+      await opened(page);
+      await page.click(`.settings button:text-is("${button}")`);
+    };
+    const setupComes = () => waitSetupShown(page, 3000).then(() => true, () => false);
+    const closeSetup = async () => {
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(SETUP, { state: "detached", timeout: 3000 }).catch(() => {});
+    };
+    const tapSpot = async () => {
+      const spot = await mapPoint(page);
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForSelector(".pick-banner .primary-button:not([disabled])");
+    };
+    const settings = page.locator('.modal-layer[data-kind="settings"]');
+    const form = page.locator('.modal-layer[data-kind="report"]');
+    const newPin = page.locator('.leaflet-marker-icon[title="New sighting"]');
+    const nothingLeft = async () => !(await form.count()) && !(await newPin.count()) && !(await page.locator(".pick-banner").count());
+
+    await page.click(".report-button");
+
+    await opened(page);
+    await tapSpot();
+    await fromSettings("general", "Open setup");
+    const came = await setupComes();
+    await closeSetup();
+    check("Open setup while a report's spot is being chosen: the setup comes at once, and the choosing has ended", came && (await nothingLeft()), `came ${came}`);
+
+    // A report with something typed, its pin being moved: it asks first.
+    await page.goto(url);
+    await waitForMap(page);
+    await page.click(".report-button");
+    await opened(page);
+    await tapSpot();
+    await page.click(".pick-banner .primary-button");
+    await opened(page, ".modal .report-form");
+    await form.locator("textarea").fill("Two cars by the corner");
+    await form.locator('button:text-is("Move pin")').click();
+    await opened(page, ".pick-banner");
+    const asked = [];
+    let answer = "dismiss";
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      void dialog[answer]();
+    });
+    await fromSettings("general", "Open setup");
+    await page.waitForTimeout(500);
+    const kept = !(await setupOpen(page)) && (await settings.count()) === 1 && (await form.count()) === 1;
+    check("...with a report typed, it asks first, and No keeps the report", kept && asked.length === 1 && asked[0].startsWith("Discard this report?"), JSON.stringify([kept, asked]));
+    answer = "accept";
+    if (await settings.count()) await settings.locator('button:text-is("Open setup")').click();
+    const cameToo = await setupComes();
+    await closeSetup();
+    check("...and Yes opens the setup, without the report behind it", cameToo && (await nothingLeft()), `came ${cameToo}`);
+
+    // A place to set, from Settings, in the same two moments.
+    for (const [place, used] of [["home", false], ["work", true]]) {
+      await page.goto(url);
+      await waitForMap(page);
+      await page.click(".report-button");
+      await opened(page);
+      await tapSpot();
+      if (used) {
+        await page.click(".pick-banner .primary-button");
+        await opened(page, ".modal .report-form");
+        await form.locator('button:text-is("Move pin")').click();
+        await opened(page, ".pick-banner");
+      }
+      await fromSettings("places", "Set on map");
+      await page.waitForTimeout(500);
+      const banner = await page.locator(".pick-banner").textContent({ timeout: 1000 }).catch(() => "");
+      const gone = !(await form.count()) && !(await newPin.count());
+      const spot = await mapPoint(page).catch(() => null);
+      if (spot) await page.mouse.click(spot.x, spot.y);
+      const saved = await until(async () => Boolean(JSON.parse((await stored(page, "icepik.places")) ?? "{}")[place]), 3000);
+      check(`Setting ${place} on the map while a report's pin is being ${used ? "moved" : "placed"}: only the place is chosen, and the report doesn't come back`, gone && banner.includes(`Tap your ${place}`) && saved && (await nothingLeft()), JSON.stringify([gone, banner.slice(0, 30), saved]));
+    }
+    await context.close();
+  }
+
+  // The logo above Log in and Save account shows on large screens only.
+  for (const size of ["390x844", "1280x800"]) {
+    const large = size === "1280x800";
+    const context = await returning({ size });
+    const page = await openPage(context);
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    await page.waitForTimeout(500);
+    let logos = 0;
+    page.on("request", (request) => /icepik-logo/.test(request.url()) && logos++);
+    await page.click(large ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    await opened(page, ".modal .settings");
+    await page.waitForTimeout(500);
+    if (!large) {
+      check("On a phone, opening Settings doesn't download the logo nobody sees", logos === 0, `${logos} downloads`);
+    } else {
+      await page.click('[data-opens="login"]');
+      const logo = page.locator(".account-logo img");
+      await logo.waitFor({ timeout: 3000 }).catch(() => {});
+      const there = await logo.evaluate((img) => img.decode().then(() => img.naturalWidth > 0 && img.getBoundingClientRect().height > 50, () => false));
+      check("On a large screen, the logo shows above Log in", there);
+    }
+    await context.close();
+  }
 }
 
 if (wants("demo")) {
@@ -1090,6 +1286,17 @@ if (wants("demo")) {
   check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
   await toStep(page, "Places");
   await toSummary(page);
+  // An address that doesn't exist isn't the map.
+  {
+    const lost = await context.newPage();
+    const asked = [];
+    lost.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    const answer = await lost.goto(`${url}/demo/nothing`);
+    await lost.waitForTimeout(1500);
+    const wrong = asked.filter((path) => /\/rest\/|map-files/.test(path));
+    check("A page under /demo that doesn't exist asks for no sightings", answer.status() === 404 && !wrong.length, wrong.join(" "));
+    await lost.close();
+  }
   check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).count()));
   await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
@@ -1100,7 +1307,7 @@ if (wants("demo")) {
 // A visit by someone who agreed and finished the setup before.
 async function returning(options = {}) {
   const page = await firstVisit(options);
-  await waitSetupShown(page);
+  await setupIsThere(page);
   await page.keyboard.press("Escape");
   await page.waitForSelector(SETUP, { state: "detached" });
   await page.close();
@@ -1111,7 +1318,7 @@ async function returning(options = {}) {
 // the outline of the covered places): act() answers "fail", or a promise to
 // wait for, or nothing. Every other file goes through. Style files name much of
 // what the code does too, so they are looked at only where `files` says so.
-async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|json)$/) {
+async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|json)(\?|$)/) {
   await context.route(files, async (route) => {
     // Still under way when a check closes its page: nothing to answer.
     const response = await route.fetch().catch(() => null);
@@ -1127,6 +1334,7 @@ const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
 const CLIENT = /GoTrueClient/;
+const REACT_DOM = /__reactFiber\$/;
 const REPORT_FORM = /spot-searched-return/;
 
 // (These pages count as offline where the checks run without a network.)
@@ -1136,6 +1344,109 @@ async function saidNotLoaded(page) {
     await page.waitForTimeout(100);
   }
   return false;
+}
+
+if (wants("position")) {
+  // Allowed, and the position takes a few seconds: nothing asks any more.
+  const page = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(page);
+  await toStep(page, "Location");
+  await holdPosition(page);
+  await page.click("[data-setup-location]");
+  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent);
+  const asking = await setupStatus(page);
+  await allowLocation(page);
+  await page.waitForTimeout(300);
+  check("After Allow, the step says it is finding the person, not that it waits for an answer", asking.startsWith("Waiting for your answer") && (await setupStatus(page)) === "Finding where you are…", `"${asking}", then "${await setupStatus(page)}"`);
+  await page.context().close();
+
+  const onMap = await firstVisit({ position: PHILADELPHIA });
+  await waitSetupShown(onMap);
+  await holdPosition(onMap);
+  await onMap.keyboard.press("Escape");
+  const asks = await until(async () => (await notice(onMap)).includes("asks for your location"));
+  await until(async () => (await geoCalls(onMap)) === 1);
+  await allowLocation(onMap);
+  await onMap.waitForTimeout(300);
+  check("On the map, the line about the browser's question goes with the answer", asks && !(await notice(onMap)), asks ? `still "${await notice(onMap)}"` : "it never came");
+  await onMap.context().close();
+
+  // "Show where I am" pressed, and the person goes on before the position
+  // comes: the map isn't shown for the setup any more.
+  const waitingAtLocation = async () => {
+    const page = await firstVisit({ position: PHILADELPHIA });
+    await waitSetupShown(page);
+    await toStep(page, "Location");
+    await holdPosition(page);
+    await page.click("[data-setup-location]");
+    await allowLocation(page);
+    return page;
+  };
+  // On the whole country Philadelphia is far to the right; once the map has
+  // flown there, it is in the middle of the part beside the panel.
+  const atMe = (page) =>
+    page.evaluate(() => {
+      const map = document.querySelector(".leaflet-container").getBoundingClientRect();
+      const dot = document.querySelector(".my-location-icon")?.getBoundingClientRect();
+      return Boolean(dot) && (dot.left - map.left) / map.width < 0.75;
+    });
+  const banner = (page) => page.locator(".pick-banner").count();
+  {
+    const page = await waitingAtLocation();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(SETUP, { state: "detached" });
+    await sendPosition(page);
+    const flown = await until(() => atMe(page));
+    check("The setup closed before the position came: the map flies to the person's city", flown && !(await banner(page)));
+    await page.context().close();
+  }
+  {
+    const page = await waitingAtLocation();
+    await next(page);
+    await sendPosition(page);
+    let stayed = true;
+    for (let i = 0; i < 20; i++) {
+      stayed &&= (await setupOpen(page)) && !(await banner(page));
+      await page.waitForTimeout(100);
+    }
+    check("On the next step already: the setup stays, and doesn't make way for the map", stayed && either("Places").test(await progress(page)));
+    await page.context().close();
+  }
+  {
+    const page = await waitingAtLocation();
+    await toStep(page, "Places");
+    await page.click('[data-setup-pick="home"]');
+    await waitSetupAway(page);
+    const asked = await page.textContent(".pick-banner");
+    await sendPosition(page);
+    await page.waitForSelector(".my-location-icon", { state: "attached" });
+    await page.waitForTimeout(2000);
+    check("Choosing Home on the map already: the map stays where the person is looking", !(await atMe(page)) && (await page.textContent(".pick-banner")) === asked);
+    await page.context().close();
+  }
+  {
+    // The position is here at once, and the outline of the covered places
+    // isn't: the button can be pressed again while it waits for that.
+    const context = await newContext({ position: PHILADELPHIA });
+    let send;
+    const outline = new Promise((go) => (send = go));
+    await holdFile(context, OUTLINE, () => outline);
+    const page = await openPage(context);
+    await agree(page);
+    await waitSetupShown(page);
+    await toStep(page, "Location");
+    await page.click("[data-setup-location]");
+    await until(async () => (await setupStatus(page)).startsWith("Location is on"));
+    await page.click("[data-setup-location]");
+    const waits = await setupOpen(page);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(SETUP, { state: "detached" });
+    send();
+    const flown = await until(() => atMe(page));
+    await page.waitForTimeout(500);
+    check("Closed while the covered places were loading: no Back to setup without a setup, and the map flies to the city", waits && flown && !(await banner(page)), JSON.stringify([waits, flown, await banner(page)]));
+    await context.close();
+  }
 }
 
 if (wants("loading")) {
@@ -1148,9 +1459,42 @@ if (wants("loading")) {
     const said = await again.waitFor({ timeout: 10000 }).then(() => page.locator("main").innerText(), () => page.locator("main").innerText());
     check(`${size}: without the map's code, the screen says it couldn't load`, said.includes("Couldn't load sightings") && said.includes("Try again"), JSON.stringify(said.slice(0, 200)));
     broken = false;
-    await again.click({ timeout: 1000 }).catch(() => {});
-    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    // Meanwhile all sightings but one were taken down.
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, json: (await answer.json()).slice(0, 1) });
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
+    await page.evaluate(() => (window.WebSocket = class extends EventTarget { close() {} send() {} }));
+    await again.focus();
+    await page.keyboard.press("Enter");
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(`${size}: "Try again" brings the map and its pins`, back);
+    check("...with the sightings of now, not those from when the page was opened", (await page.locator(".pin-icon").count()) === 1, `${await page.locator(".pin-icon").count()} pins`);
+    const focused = size === "390x844" ? "#main" : "#nearby-title";
+    check(`...and the focus goes to ${focused === "#main" ? "the main content, because the list is closed" : "the list's heading"}`, await activeIs(page, focused));
+    await context.close();
+  }
+  {
+    // The download stalls when it is tried again.
+    const context = await returning();
+    let stalls = false;
+    let pages = 0;
+    context.on("request", (request) => request.isNavigationRequest() && pages++);
+    await holdFile(context, LEAFLET, () => (pages > 1 ? null : stalls ? new Promise(() => {}) : "fail"));
+    const page = await context.newPage();
+    await guard(page);
+    await page.clock.install();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    const again = page.locator(".map-failed button");
+    await again.waitFor({ timeout: 10000 });
+    stalls = true;
+    await again.click();
+    await page.waitForTimeout(1000);
+    const waiting = pages === 1 && (await again.getAttribute("aria-disabled")) === "true";
+    await page.clock.fastForward(16000);
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    check("A new try that stalls ends after 15 seconds, and the page is loaded again", waiting && back && pages === 2, JSON.stringify({ waiting, back, pages }));
     await context.close();
   }
   for (const gone of ["the connection", "this version"]) {
@@ -1174,8 +1518,104 @@ if (wants("loading")) {
       broken = false;
     }
     if (await again.isVisible().catch(() => false)) await again.click();
-    const back = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
+    const back = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).then(() => true, () => false);
     check(gone === "the connection" ? "...and once it is back, the same button brings the map" : "If this version's files are gone, \"Try again\" loads the page again", back && pages === (gone === "the connection" ? 1 : 2), `${pages} pages`);
+    await context.close();
+  }
+
+  for (const path of ["/", "/demo"]) {
+    // The page names the map's files itself (app/api/map-files): they must be
+    // the ones the map really loads, or they are downloaded for nothing. (Also
+    // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
+    const context = await returning();
+    const asked = [];
+    context.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
+    });
+    let release;
+    const held = new Promise((done) => (release = done));
+    // React's own code comes last: until then only the script can ask.
+    await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url + path, { waitUntil: "commit" });
+    const answer = await context.request.get(`${url}/api/map-files`);
+    const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
+    const names = JSON.parse((await answer.text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}${version}`);
+    for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
+    const early = names.filter((name) => asked.includes(name)).length;
+    check(`${path}: the map's files are asked for while the page's own code is still arriving`, names.length > 3 && early === names.length, `${early} of ${names.length}`);
+    release();
+    const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+    const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
+    const unused = names.filter((name) => !used.includes(name));
+    const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
+    check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
+    await context.close();
+  }
+  for (const cameBack of [false, true]) {
+    // Whoever reads the terms gets the font ahead of everything. Someone with
+    // an account waits for the pins: no font before the map's files.
+    const context = cameBack ? await returning() : await newContext();
+    if (cameBack) for (let i = 0; i < 50 && !(await context.cookies()).some(({ name }) => /auth-token/.test(name)); i++) await new Promise((done) => setTimeout(done, 100));
+    const page = await context.newPage();
+    await guard(page);
+    const asked = [];
+    page.on("request", (request) => /\/_next\/static\//.test(request.url()) && asked.push(new URL(request.url()).pathname));
+    const answer = await page.goto(url, { waitUntil: "commit" });
+    const named = /\.woff2/.test((await answer.allHeaders()).link ?? "");
+    await page.waitForSelector(cameBack ? ".pin-icon, .cluster-icon" : ".consent-agree", { state: "attached", timeout: 10000 }).catch(() => {});
+    const drawn = await page.waitForFunction(() => [...document.fonts].some(({ family, status }) => /Outfit/.test(family) && status === "loaded"), null, { timeout: 5000 }).then(() => true, () => false);
+    const names = JSON.parse((await (await context.request.get(`${url}/api/map-files`)).text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}`);
+    const fonts = asked.filter((path) => path.endsWith(".woff2"));
+    const before = asked.slice(0, asked.indexOf(fonts[0]));
+    if (cameBack) check("Someone who comes back gets the map's files before the font", !named && names.length > 3 && names.every((name) => before.includes(name)), `${names.filter((name) => before.includes(name)).length} of ${names.length} files before it`);
+    else check("On a first visit the page itself asks for the font", named, String(named));
+    check("...and the text is drawn with it, from one download", drawn && fonts.length === 1, `${drawn}, ${fonts.length}`);
+    await context.close();
+  }
+  {
+    // The map's own file takes two seconds longer than the screen's code.
+    const context = await returning();
+    let come;
+    let answered;
+    const leaflet = new Promise((done) => (come = done));
+    const sightings = new Promise((done) => (answered = done));
+    // The screen's code comes when the sightings are here.
+    await holdFile(context, /./, async (body) => {
+      if (LEAFLET.test(body)) await leaflet;
+      else if (/report-row/.test(body)) await sightings.then(() => new Promise((done) => setTimeout(done, 300)));
+    });
+    // One sighting is over by the time the map shows: the clock goes on by ten
+    // minutes while it waits.
+    const over = new Date(Date.now() + 5 * 60000).toISOString();
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      await route.fulfill({ response, json: rows.map((row, i) => (i ? row : { ...row, expires_at: over, location_label: "Over by now" })) });
+      answered();
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
+    const page = await openPage(context);
+    await page.waitForSelector(".app", { state: "attached", timeout: 8000 }).catch(() => {});
+    const hidden = await page.evaluate(() => {
+      const app = document.querySelector(".app");
+      return { there: Boolean(app), seen: Boolean(app?.checkVisibility()), splash: Boolean(document.querySelector(".splash")?.checkVisibility()) };
+    });
+    check("While the map's own file is on its way, the screen is prepared out of sight", hidden.there && !hidden.seen && hidden.splash, JSON.stringify(hidden));
+    // Nothing is listed before the map knows what it shows.
+    await sightings;
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      const real = Date.now;
+      Date.now = () => real() + 10 * 60000;
+    });
+    come();
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 8000 }).catch(() => {});
+    check("...and then shows with its pins and its list", (await page.locator(".pin-icon, .cluster-icon").count()) > 0 && (await page.locator(".report-row").count()) > 1 && (await page.locator(".app").isVisible()) && !(await page.locator(".splash").count()));
+    const late = await page.locator(".report-row").filter({ hasText: "Over by now" }).count();
+    check("...without a sighting that ended meanwhile", !late, `${late} in the list`);
     await context.close();
   }
 
@@ -1199,7 +1639,7 @@ if (wants("loading")) {
         codeAt = Date.now();
       });
       const page = await openPage(context);
-      const pins = await page.waitForSelector(".pin-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+      const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
       if (!broken) {
         check("The sightings are asked for before the map's code is here", pins && asked[0]?.at < codeAt, JSON.stringify({ pins, before: codeAt - asked[0]?.at }));
         const { cookie, authorization } = asked[0]?.headers ?? {};
@@ -1241,7 +1681,7 @@ if (wants("loading")) {
     const page = await context.newPage();
     await guard(page);
     await page.goto(url, { waitUntil: "domcontentloaded" });
-    if (late) await page.waitForSelector(".pin-icon", { state: "attached" });
+    if (late) await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     for (let i = 0; i < 70 && !(seen.maplibre && seen.outline); i++) await page.waitForTimeout(100);
     const after = (name, since) => (seen[name] && seen[since] ? seen[name] - seen[since] : null);
     if (late) check("The outline and MapLibre wait for the pins", after("outline", "answered") > 0 && after("maplibre", "answered") > 0, JSON.stringify([after("outline", "answered"), after("maplibre", "answered")]));
@@ -1285,6 +1725,7 @@ if (wants("loading")) {
     const told = await saidNotLoaded(page);
     check(`${name}: if its code can't be downloaded, a message says so`, told && asked > 0, `${asked} requests, "${await notice(page)}"`);
     answer = "late";
+    await page.waitForTimeout(550); // Sooner, it would be the rest of a double press.
     await press(page);
     await page.waitForTimeout(400);
     const early = await page.locator(".modal").count();
@@ -1439,7 +1880,8 @@ if (wants("waiting")) {
     await shortcut.context.close();
     const back = await press(
       async (page) => {
-        await page.goBack();
+        // The held file can keep the page from ever counting as loaded.
+        await page.goBack({ waitUntil: "commit" });
         await page.waitForSelector(".detail-card", { state: "detached", timeout: 3000 }).catch(() => {});
       },
       REPORT_FORM,
@@ -1485,6 +1927,56 @@ if (wants("waiting")) {
       check(`${size}: ...and nothing else with it after a double press`, (await twice.page.locator(".modal .settings").count()) === 1 && !twice.started && !cards, `report ${twice.started}, ${cards} cards`);
       await twice.context.close();
     }
+    {
+      // On a phone the second tap lands on the map, which would zoom in at a
+      // double click. Where the pins are among themselves tells the zoom.
+      const pins = (page) => page.evaluate(() => JSON.stringify([...document.querySelectorAll(".leaflet-marker-icon")].map((pin) => pin.style.transform)));
+      let before = "";
+      const taps = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".panel-settings");
+        const box = await page.locator('#profile-menu [data-tab="general"]').boundingBox();
+        before = await pins(page);
+        for (let i = 0; i < 2; i++) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: i + 1, delay: 20 });
+        await page.waitForTimeout(700);
+      }, CLIENT, null, "390x844");
+      const after = await pins(taps.page);
+      check("390x844: ...nor does the map zoom in", (await taps.page.locator(".modal .settings").count()) === 1 && after === before, `${before.length}, then ${after.length}`);
+      await taps.context.close();
+      const moved = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".panel-settings");
+        await page.click('#profile-menu [data-tab="general"]');
+        await page.waitForTimeout(700);
+        const finger = await page.context().newCDPSession(page);
+        const touch = (type, x, y) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+        const { x, y } = await mapPoint(page);
+        await touch("touchStart", x, y);
+        for (let i = 1; i <= 8; i++) await touch("touchMove", x - 10 * i, y);
+        await touch("touchEnd");
+      }, CLIENT, null, "390x844");
+      check("390x844: ...and it doesn't open over a map that is being moved", !(await moved.page.locator(".modal .settings").count()));
+      await moved.context.close();
+      // A phone that is busy gets to both presses late, one right after the
+      // other. They were made most of a second apart, so they are two.
+      const busy = await press(async (page) => {
+        await page.waitForTimeout(550);
+        await page.click(".rail-settings");
+        const from = await page.locator('#profile-menu [data-tab="general"]').boundingBox();
+        const to = await page.locator(".search input").boundingBox();
+        const mouse = await page.context().newCDPSession(page);
+        const press = ({ x, y, width, height }) =>
+          ["mousePressed", "mouseReleased"].map((type) => mouse.send("Input.dispatchMouseEvent", { type, x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1 }));
+        await page.evaluate(() => void setTimeout(() => { for (const end = performance.now() + 1600; performance.now() < end; ); }, 20));
+        await new Promise((later) => setTimeout(later, 100));
+        const first = press(from);
+        await new Promise((later) => setTimeout(later, 900));
+        await Promise.all([...first, ...press(to)]);
+        await page.waitForTimeout(100);
+      });
+      check("A busy phone doesn't take the next press for a double press", !(await busy.page.locator(".modal .settings").count()) && (await activeIs(busy.page, search)));
+      await busy.context.close();
+    }
     let focus = false;
     const away = await press(async (page) => {
       await toSettings(page);
@@ -1501,6 +1993,1666 @@ if (wants("waiting")) {
     });
     check("...nor after Escape", !(await escape.page.locator(".modal .settings").count()));
     await escape.context.close();
+  }
+}
+
+// The page comes back to the front, or the connection does: both load what is
+// on the map, and the person's own posts and votes, once more.
+const comeBack = (page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
+const backOnline = (page) => page.evaluate(() => void window.dispatchEvent(new Event("online")));
+
+// Holds back the answers to the page's own requests for one of the database's
+// tables, from hold.start() on: hold.held has them, oldest first.
+async function holdReads(context, table) {
+  const hold = { held: [], on: false, start: () => (hold.on = true), waiting: (count) => until(() => hold.held.length >= count) };
+  await context.route(new RegExp(`/rest/v1/${table}\\?`), async (route) => {
+    if (!hold.on || route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const rows = await response.json();
+    hold.held.push({ rows, answer: (json = rows) => route.fulfill({ response, json }), fail: () => route.fulfill({ status: 500, body: "" }) });
+  });
+  return hold;
+}
+async function until(done, timeout = 8000) {
+  for (const end = Date.now() + timeout; Date.now() < end; ) {
+    if (await done()) return true;
+    await new Promise((later) => setTimeout(later, 50));
+  }
+  return false;
+}
+const row = (page, text) => page.locator(".report-list .report-row").filter({ hasText: text });
+const shows = (locator, timeout = 5000) => locator.first().waitFor({ timeout }).then(() => true, () => false);
+// The stand-in's sightings are numbered from 1.
+const pinId = (number) => `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+// The second, less than 1 km from PHILADELPHIA, so it can be voted on from there.
+const NEAR = "Spring Garden Street";
+const YOUR_VOTE = "Your vote: confirmed";
+async function confirmSighting(page, name = NEAR) {
+  await row(page, name).click();
+  await page.click(".detail-footer .secondary-button");
+  await page.click(".detail-footer .vote-up");
+}
+const cardSays = (page, text, timeout) => shows(page.locator(".detail-card .detail-body").filter({ hasText: text }), timeout);
+
+// A saved account with a report on the map, made straight on the stand-in.
+async function someoneElse(label) {
+  const ask = async (path, method, body, token = "test-anon-key") => {
+    const headers = { apikey: "test-anon-key", "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+    return (await fetch(`http://127.0.0.1:54321${path}`, { method, headers, body: JSON.stringify(body) })).json();
+  };
+  const { access_token } = await ask("/auth/v1/signup", "POST", {});
+  const username = `setup_${randomBytes(5).toString("hex")}`;
+  const password = `${randomBytes(9).toString("base64url")} setup check`;
+  await ask("/auth/v1/user", "PUT", { email: `${username}@icepik.invalid`, password }, access_token);
+  await ask("/rest/v1/sightings", "POST", { lat: 39.949, lng: -75.172, category: "patrol", location_label: label }, access_token);
+  return { username, password };
+}
+
+if (wants("late")) {
+  for (const newer of ["answers", "fails"]) {
+    // Two reloads at once. A sighting is posted after the first was answered in
+    // the database; that first answer arrives last.
+    const context = await returning();
+    const reloads = await holdReads(context, "sightings");
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    reloads.start();
+    await backOnline(page);
+    await reloads.waiting(1);
+    await comeBack(page);
+    await reloads.waiting(2);
+    const [older, latest] = reloads.held;
+    const between = [...latest.rows, { ...latest.rows[1], id: pinId(900), location_label: "Posted in between" }];
+    if (newer === "answers") {
+      await latest.answer(between);
+      const there = await shows(row(page, "Posted in between"));
+      await older.answer();
+      await page.waitForTimeout(500);
+      check("A reload that answers late doesn't take away what a newer one brought", there && (await row(page, "Posted in between").count()) === 1, JSON.stringify({ there }));
+    } else {
+      await latest.fail();
+      await page.waitForTimeout(500);
+      await older.answer(between);
+      check("...but it counts when the newer one failed", await shows(row(page, "Posted in between")));
+    }
+    await context.close();
+  }
+
+  for (const first of [false, true]) {
+    // A vote while the person's own votes are being loaded: again, or for the
+    // first time. The answer is from before the vote.
+    const context = await returning({ position: PHILADELPHIA });
+    const reads = await holdReads(context, "sighting_votes");
+    if (first) reads.start();
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    if (!first) {
+      reads.start();
+      await comeBack(page);
+    }
+    await reads.waiting(1);
+    await confirmSighting(page);
+    const early = await cardSays(page, YOUR_VOTE);
+    for (const read of reads.held) await read.answer([]);
+    await page.waitForTimeout(500);
+    const kept = await cardSays(page, YOUR_VOTE, 500);
+    if (first) check("...nor one made before they were loaded at all", early && kept, JSON.stringify({ early, kept }));
+    else check("A slow reload doesn't undo a vote made meanwhile", early && kept, JSON.stringify({ early, kept }));
+    await context.close();
+  }
+
+  {
+    // Back in the app without a connection: the client gives up after about
+    // seven seconds.
+    const context = await returning();
+    let lost = false;
+    let gone = 0;
+    const own = (table, body) =>
+      context.route(new RegExp(`/rest/v1/${table}\\?`), async (route) => {
+        if (lost) gone++;
+        return lost ? route.abort() : route.fulfill({ json: body, headers: { "Access-Control-Allow-Origin": "*" } });
+      });
+    await own("sighting_votes", [{ sighting_id: pinId(2), vote: "confirm" }]);
+    await own("sighting_reporters", [{ sighting_id: pinId(3) }]);
+    await own("profiles", { sightings_posted: 41, votes_cast: 52 });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await row(page, NEAR).click();
+    const both = async (timeout) => [await cardSays(page, YOUR_VOTE, timeout), await shows(row(page, "South 9th Street").filter({ hasText: "Your post" }), timeout)];
+    const before = await both();
+    lost = true;
+    await comeBack(page);
+    await until(() => gone >= 12, 15000);
+    await page.waitForTimeout(500);
+    const after = await both(500);
+    check("After a reload that failed, your own report and votes are still yours", gone >= 12 && [...before, ...after].every(Boolean), JSON.stringify({ before, after, gone }));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    await opened(page);
+    const totals = await page.locator(".modal .settings dl dd").allTextContents();
+    check("...and Settings still shows your totals", totals.join().includes("41") && totals.join().includes("52"), totals.join());
+    await context.close();
+  }
+
+  {
+    // Logged in to another account, while the last one's posts are still on
+    // their way.
+    const label = "Posted by the other account";
+    const other = await someoneElse(label);
+    const context = await returning();
+    const reads = await holdReads(context, "sighting_reporters");
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1000);
+    reads.start();
+    await comeBack(page);
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="account"]');
+    await opened(page);
+    await page.click('[data-opens="login"]');
+    await page.fill(".account-form input[autocomplete='username']", other.username);
+    await page.fill('.account-form input[type="password"]', other.password);
+    await page.click('.account-form button[type="submit"]');
+    await until(() => reads.held.some((read) => read.rows.length));
+    for (const read of reads.held.filter((held) => held.rows.length)) await read.answer();
+    const mine = row(page, label).filter({ hasText: "Your post" });
+    const there = await shows(mine);
+    const last = reads.held.filter((held) => !held.rows.length);
+    for (const read of last) await read.answer();
+    await page.waitForTimeout(500);
+    check("The last account's posts, arriving late, don't replace this one's", there && last.length > 0 && (await mine.count()) === 1, JSON.stringify({ there, late: last.length }));
+    await context.close();
+  }
+
+  for (const what of ["a delete", "a vote on a sighting that is gone"]) {
+    // With the keyboard: the person deletes their own report, or votes on one
+    // that the server doesn't have, and goes on to another sighting or waits.
+    for (const goesOn of [true, false]) {
+      const context = await returning({ position: PHILADELPHIA });
+      const page = await context.newPage();
+      await guard(page);
+      await page.route(/\/rest\/v1\/sightings\?/, async (route) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        await route.fulfill({ response, json: [...rows, { ...rows[1], id: pinId(901), location_label: "Gone since" }] });
+      });
+      await page.goto(url, { waitUntil: "domcontentloaded" });
+      await waitForMap(page);
+      if (what === "a delete") {
+        await STEPS["report-form"](page, { layout: "desktop" });
+        await page.locator(".modal .choice").first().click();
+        await page.click(".modal .report-submit");
+        await page.getByRole("button", { name: "Delete this sighting" }).click();
+      } else {
+        await row(page, "Gone since").click();
+        await page.click(".detail-footer .secondary-button");
+      }
+      let answer;
+      const held = new Promise((done) => (answer = done));
+      let asked = false;
+      await page.route(`${url}/`, async (route) => {
+        if (route.request().method() === "POST") await ((asked = true), held);
+        await route.fallback();
+      });
+      const button = page.locator(what === "a delete" ? ".detail-footer .danger-button" : ".detail-footer .vote-up");
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await until(() => asked);
+      if (goesOn) await row(page, "Market Street & 15th").click();
+      answer();
+      const told = await page
+        .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent === text, what === "a delete" ? "Sighting deleted." : "This sighting no longer exists.", { timeout: 5000 })
+        .then(() => true, () => false);
+      await page.waitForTimeout(300);
+      const card = await page.locator(".detail-card h2").allTextContents();
+      if (goesOn) check(`A late answer to ${what} leaves another card open`, told && card.length === 1 && card[0].includes("Market Street & 15th"), JSON.stringify({ told, card, notice: await notice(page) }));
+      else check(`After ${what}, the card closes and focus goes to the map`, told && !card.length && (await activeIs(page, ".leaflet-container")), JSON.stringify({ told, card, notice: await notice(page) }));
+      await context.close();
+    }
+  }
+}
+
+// The check decides what the device answers when it is asked for the position:
+// __fix or __noFix. __permission is what the browser says about asking.
+const device = (context) =>
+  context.addInitScript(() => {
+    let asked = null;
+    navigator.geolocation.watchPosition = (found, failed) => {
+      window.__geoCalls++;
+      asked = { found, failed };
+      return window.__geoCalls;
+    };
+    navigator.geolocation.clearWatch = () => (asked = null);
+    window.__fix = ({ latitude, longitude }) => asked.found({ coords: { latitude, longitude, accuracy: 20 }, timestamp: Date.now() });
+    window.__noFix = (code) => asked.failed({ code, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    window.__permission = "prompt";
+    navigator.permissions.query = async () => ({ state: window.__permission });
+  });
+// Two more sightings, at one spot far from the others: a group on the map.
+const sameSpot = (context) =>
+  context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    const more = [801, 802].map((n) => ({ ...rows[1], lat: 39.7392, lng: -104.9903, id: pinId(n), location_label: `Same spot ${n}` }));
+    await route.fulfill({ response, json: [...rows, ...more] });
+  });
+const group = (page) => page.locator(".cluster-icon").filter({ hasText: /^2$/ });
+const LOCATE = ".map-controls > .map-control";
+const asks = (page, times) => page.waitForFunction((n) => window.__geoCalls >= n, times, { timeout: 5000 }).then(() => true, () => false);
+// What the page's live line says to screen readers, which is also what the
+// message on screen says.
+const says = (page, start, timeout = 3000) =>
+  page
+    .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.startsWith(text), start, { timeout })
+    .then(() => true, () => false);
+const DENIED = "ICEPik can't see your location.";
+const NOT_FOUND = "Your device couldn't find your location.";
+const GONE = "That sighting is no longer on the map.";
+
+// The device's position, and what the map says and does about it; and an open
+// card whose sighting is taken down by somebody else.
+if (wants("position")) {
+  // answered: what the browser remembers of the last visit.
+  const visit = async ({ answered = null, path = "/", size, before } = {}) => {
+    const context = await returning({ size, home: true });
+    await device(context);
+    await before?.(context);
+    await context.addInitScript((answer) => (answer ? localStorage.setItem("icepik.location", answer) : localStorage.removeItem("icepik.location")), answered);
+    const page = await openPage(context, path);
+    await waitForMap(page);
+    return page;
+  };
+  // How far home and the blue dot are apart on screen (some 500 m on the
+  // ground): what tells how close the map is. -1: not both on the map.
+  const apart = async (page) => {
+    await page.waitForTimeout(2500);
+    return page.evaluate(() => {
+      const middle = (selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box && { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+      };
+      const [dot, home] = [middle(".my-location"), middle(".leaflet-container .saved-place-home")];
+      return dot && home ? Math.round(Math.hypot(dot.x - home.x, dot.y - home.y)) : -1;
+    });
+  };
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(1));
+    check("The location button says why when the browser is told no", await says(page, DENIED), await notice(page));
+    await page.keyboard.press("Escape");
+    await page.click(".notice-close");
+    await page.evaluate(() => void (window.__permission = "denied"));
+    await page.click(LOCATE);
+    check("...and again at the next press, without asking the browser", (await says(page, DENIED)) && (await geoCalls(page)) === 1, await notice(page));
+    await page.context().close();
+  }
+  {
+    // Chrome says "no" as well when the question is closed without an answer.
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(1));
+    await says(page, DENIED);
+    await page.click(LOCATE);
+    check("The browser's question was only closed: the next press asks again", await asks(page, 2));
+    await page.context().close();
+  }
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate(() => window.__noFix(2));
+    check("It says so when the device finds no position", await says(page, NOT_FOUND), await notice(page));
+    await page.click(".notice-close");
+    await page.click(LOCATE);
+    check("...and the next press tries again", await asks(page, 2));
+    await page.evaluate(() => window.__noFix(3));
+    check("...and says so again", await says(page, NOT_FOUND), await notice(page));
+    await page.click(LOCATE);
+    await asks(page, 3);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const close = await apart(page);
+    check("...until there is one: then the map shows the streets around the person", close > 90 && close < 260, `${close} px`);
+    await page.context().close();
+  }
+  {
+    const page = await visit();
+    const asked = await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const close = await apart(page);
+    check("The first position by itself: the map shows the person's city", asked && close > 20 && close < 65, `${close} px`);
+    await page.context().close();
+  }
+  {
+    const page = await visit();
+    await asks(page, 1);
+    await page.click(".report-list .report-row");
+    await page.waitForSelector(".detail-card");
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    const far = await apart(page);
+    check("...but not while a sighting is open", far < 20, `${far} px`);
+    await page.evaluate(() => window.__noFix(2));
+    check("...and a signal lost later says nothing", !(await says(page, NOT_FOUND)));
+    await page.context().close();
+  }
+  {
+    // The outline of the covered places is still on its way when the position
+    // comes, and a sighting is opened meanwhile.
+    let send;
+    const held = new Promise((done) => (send = done));
+    const page = await visit({ before: async (context) => {
+      await holdFile(context, OUTLINE, () => held);
+      await sameSpot(context);
+    } });
+    await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    await page.waitForTimeout(500);
+    await group(page).locator(".cluster").click();
+    await page.waitForSelector(".detail-card");
+    send();
+    const far = await apart(page);
+    check("...nor away from sightings that were opened while the map worked out where it may go", far < 20, `${far} px`);
+    await page.context().close();
+  }
+  {
+    const page = await visit({ answered: "declined" });
+    await page.click(LOCATE);
+    await asks(page, 1);
+    await page.evaluate((spot) => window.__fix(spot), LONDON);
+    check("Outside the places ICEPik covers, the button says so", await says(page, "You're outside the places ICEPik covers"), await notice(page));
+    await page.context().close();
+  }
+  {
+    // A message counts as new for screen readers only when it changes a line
+    // that was there before.
+    const context = await returning();
+    await context.addInitScript(() => {
+      window.__told = [];
+      new MutationObserver(() => {
+        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
+        if (line && window.__told.at(-1) !== line.textContent) window.__told.push(line.textContent);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    const page = await openPage(context, "/demo");
+    await waitForMap(page);
+    const said = await says(page, "This is the ICEPik demo.");
+    const told = await page.evaluate(() => window.__told);
+    check("The demo says what it is when it opens, in a line that was empty before", said && told[0] === "" && told[1]?.startsWith("This is the ICEPik demo."), JSON.stringify(told.map((text) => text.slice(0, 30))));
+    await context.close();
+  }
+  for (const size of ["1280x800", "1024x768"]) {
+    const context = await returning({ size });
+    const feed = await liveFeed(context);
+    // Enough sightings to scroll through.
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      const more = Array.from({ length: 25 }, (_, i) => ({ ...rows[1], id: pinId(700 + i), location_label: `Taken down ${i}` }));
+      await route.fulfill({ response, json: [...rows, ...more] });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    const list = page.locator("#panel-cards");
+    await row(page, "Taken down 12").scrollIntoViewIfNeeded();
+    const before = await list.evaluate((box) => box.scrollTop);
+    await row(page, "Taken down 12").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card");
+    await page.locator(".detail-card .icon-button").first().focus();
+    feed.remove(pinId(712));
+    const gone = await says(page, GONE);
+    await page.waitForTimeout(300);
+    const after = await list.evaluate((box) => box.scrollTop);
+    const closed = !(await page.locator(".detail-card").count());
+    check(`An open sighting is taken down (${size}): the card closes and a message says so`, gone && closed, await notice(page));
+    check(`...focus goes to the map, and the list is where it was (${size})`, (await activeIs(page, ".leaflet-container")) && before > 100 && Math.abs(after - before) < 5, `${before}, then ${after}`);
+    await context.close();
+  }
+}
+
+// What the map's own element tells the keyboard and screen readers.
+if (wants("map")) {
+  const context = await returning({ size: "390x844" });
+  const page = await openPage(context);
+  await waitForMap(page);
+  const says = () =>
+    page.evaluate(() => {
+      const map = document.querySelector(".map-shell > .map");
+      const help = map.getAttribute("aria-describedby");
+      return { same: map.matches(".leaflet-container"), inert: map.inert, help: help && (document.getElementById(help)?.textContent.trim() || "nothing") };
+    });
+  const first = await says();
+  check("The map can be reached, and has no description of its own", first.same && !first.inert && !first.help, JSON.stringify(first));
+  await page.click(".rail-reports");
+  await page.waitForTimeout(700);
+  const under = await says();
+  check("Under the phone's Reports sheet the map is out of reach", under.inert, JSON.stringify(under));
+  await page.click(".rail-home");
+  await page.waitForTimeout(700);
+  const back = await says();
+  check("...and back once the sheet has closed", !back.inert, JSON.stringify(back));
+  await page.click(".report-button");
+  await page.waitForSelector(".pick-banner");
+  const picking = await says();
+  check("While it waits for a spot, the map is described by the banner's words", Boolean(picking.help) && picking.help !== "nothing", JSON.stringify(picking));
+  await page.waitForTimeout(600);
+  await page.click(".pick-banner .secondary-button");
+  await page.waitForSelector(".pick-banner", { state: "detached" });
+  const after = await says();
+  check("...and no longer after Cancel", !after.help && !after.inert, JSON.stringify(after));
+  await context.close();
+
+  // Search results that come late, over what the person went on to.
+  for (const [size, press, what] of [
+    ["390x844", ".rail-reports", "the list of reports stays in sight"],
+    ["1024x768", ".report-button", "they don't open while a spot is chosen"],
+    ["1280x800", ".report-button", "they don't open while a spot is chosen"],
+  ]) {
+    const slow = await returning({ size });
+    let send;
+    const held = new Promise((done) => (send = done));
+    await slow.route("**/api/search**", async (route) => {
+      await held;
+      const found = [{ place_id: 1, display_name: "Market Street, Philadelphia", lat: "39.95", lon: "-75.16" }];
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify(found) }).catch(() => {});
+    });
+    const searching = await openPage(slow);
+    await waitForMap(searching);
+    await searching.fill(".search input", "Market Street");
+    await searching.keyboard.press("Enter");
+    await searching.waitForTimeout(300);
+    await searching.click(press);
+    await searching.waitForTimeout(700);
+    send();
+    await searching.waitForTimeout(800);
+    const results = await searching.locator(".search-results").count();
+    const list = await searching.locator("#panel-cards").isVisible();
+    check(`${size}: search results that come after that press: ${what}`, !results && list === (press === ".rail-reports" || size !== "390x844"), `${results} open, list ${list}`);
+    await slow.close();
+  }
+}
+
+// The messages at the top: how long they stay, and that they stay true.
+if (wants("messages")) {
+  const visit = async ({ short = false } = {}) => {
+    const context = await returning();
+    await device(context);
+    await context.addInitScript(() => localStorage.setItem("icepik.location", "declined"));
+    // The 20 seconds of a message, in 1.5.
+    if (short) {
+      await context.addInitScript(() => {
+        const real = window.setTimeout;
+        window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
+      });
+    }
+    const page = await openPage(context);
+    await waitForMap(page);
+    return page;
+  };
+  // A message from the map's own buttons: 2, no position was found; 1, not allowed.
+  let asked = 0;
+  const say = async (page, code, start) => {
+    await page.focus(LOCATE);
+    await page.keyboard.press("Enter");
+    await asks(page, ++asked);
+    await page.evaluate((why) => window.__noFix(why), code);
+    return says(page, start);
+  };
+  const stays = async (page, ms = 2500) => {
+    await page.waitForTimeout(ms);
+    return (await page.locator(".notice").count()) === 1;
+  };
+  {
+    asked = 0;
+    const page = await visit({ short: true });
+    const came = await say(page, 2, NOT_FOUND);
+    check("A message goes by itself after its time", came && !(await stays(page)));
+    await say(page, 2, NOT_FOUND);
+    await page.hover(".notice p");
+    check("...but stays while the pointer is on it", await stays(page));
+    await say(page, 1, DENIED);
+    check("...also when another message takes its place under the pointer", (await stays(page)) && (await notice(page)).startsWith(DENIED), await notice(page));
+    await page.context().close();
+  }
+  {
+    asked = 0;
+    const page = await visit({ short: true });
+    await say(page, 2, NOT_FOUND);
+    await page.hover(".notice p");
+    await page.focus(".notice-close");
+    await page.mouse.move(640, 700);
+    check("It stays while its button has focus, after the pointer has left", await stays(page));
+    await page.focus(LOCATE);
+    check("It goes once neither is on it", !(await stays(page)));
+    const next = await say(page, 2, NOT_FOUND);
+    check("...and so does the next one", next && !(await stays(page)));
+    // The browser asks for the location while a message is on screen. The
+    // message is closed, and the answer brings the next one.
+    await say(page, 2, NOT_FOUND);
+    await page.focus(LOCATE);
+    await page.keyboard.press("Enter");
+    await asks(page, ++asked);
+    await page.click(".notice-close");
+    await page.mouse.move(640, 700);
+    await page.evaluate(() => window.__noFix(1));
+    const denied = await says(page, DENIED);
+    check("...and the one after a message that was closed", denied && !(await stays(page)), `${denied}, ${await notice(page)}`);
+    await page.context().close();
+  }
+  {
+    asked = 0;
+    const LOST = "Connection lost.";
+    const page = await visit();
+    const online = (yes) => page.evaluate((name) => void window.dispatchEvent(new Event(name)), yes ? "online" : "offline");
+    await page.waitForTimeout(1000);
+    await online(false);
+    check("Without a connection a message says so", await says(page, LOST, 15000), await notice(page));
+    await online(true);
+    const live = () => page.waitForFunction(() => !/^Not live/.test(document.querySelector(".nearby-card .card-head span")?.textContent ?? ""), null, { timeout: 15000 }).then(() => true, () => false);
+    const back = await live();
+    await page.waitForTimeout(500);
+    check("...and it goes when the connection is back", back && !(await page.locator(".notice").count()), await notice(page));
+    await online(false);
+    await says(page, LOST, 15000);
+    await say(page, 2, NOT_FOUND);
+    await online(true);
+    await live();
+    await page.waitForTimeout(500);
+    check("...but another message that came meanwhile stays", (await notice(page)).startsWith(NOT_FOUND), await notice(page));
+    await page.context().close();
+  }
+}
+
+// The card of several sightings at one spot, and the list under it.
+if (wants("cards")) {
+  const visit = async (size) => {
+    const context = await returning({ size });
+    const feed = await liveFeed(context);
+    await sameSpot(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    await page.waitForTimeout(500);
+    return { context, page, feed };
+  };
+  const card = (page) => page.locator(".detail-card");
+  {
+    const { context, page, feed } = await visit("1280x800");
+    await group(page).locator(".cluster").click();
+    await page.waitForSelector(".detail-card");
+    check("Two sightings at one spot open one card", (await card(page).textContent()).includes("2 sightings here"));
+    await page.locator(".detail-card .icon-button").first().focus();
+    feed.remove(pinId(801));
+    await page.waitForTimeout(500);
+    const left = (await card(page).count()) ? await card(page).textContent() : "no card";
+    check("One of them is taken down: the card stays with the other", left.includes("1 sighting here") && left.includes("Same spot 802"), left.slice(0, 80));
+    feed.remove(pinId(802));
+    const gone = await says(page, GONE);
+    await page.waitForTimeout(300);
+    check("Both are gone: the card closes, and a message says so", gone && !(await card(page).count()), await notice(page));
+    check("...and focus goes to the map", await activeIs(page, ".leaflet-container"));
+    await context.close();
+  }
+  {
+    const { context, page } = await visit("1024x768");
+    const list = page.locator("#panel-cards");
+    await list.evaluate((box) => (box.scrollTop = 60));
+    const before = await list.evaluate((box) => box.scrollTop);
+    await group(page).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card");
+    await page.waitForTimeout(600);
+    await page.locator(".detail-card .icon-button").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".detail-card", { state: "detached" });
+    await page.waitForTimeout(300);
+    const after = await list.evaluate((box) => box.scrollTop);
+    check("The card of a group closes: focus goes back to the group on the map", await activeIs(page, ".cluster-icon"), await page.evaluate(() => document.activeElement.className));
+    check("...and the list is where it was", before > 0 && after === before, `${before}, then ${after}`);
+    await context.close();
+  }
+}
+
+// The pins and circles on the map, with the keyboard.
+const PIN = ".leaflet-marker-pane .pin-icon";
+// The clock that takes expired sightings away ticks every second here.
+const fastClock = (context) =>
+  context.addInitScript(() => {
+    const real = window.setInterval;
+    window.setInterval = (run, ms, ...rest) => real(run, ms === 15000 ? 1000 : ms, ...rest);
+  });
+// Moves the map with the mouse.
+async function drag(page, dx, dy, from) {
+  const { x, y } = from ?? (await mapPoint(page));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 6 });
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(700);
+}
+if (wants("pins")) {
+  // In Philadelphia, the pins are apart.
+  const visit = async ({ size, near = true, before } = {}) => {
+    const context = await returning({ size, position: near ? PHILADELPHIA : null });
+    await fastClock(context);
+    await before?.(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(near ? 3500 : 1000);
+    return page;
+  };
+  const keep = (locator) => locator.evaluate((pin) => void (window.__pin = pin));
+  const onIt = (page) => page.evaluate(() => document.activeElement === window.__pin && window.__pin.isConnected);
+  const pressed = (page) => page.evaluate(() => window.__pin.getAttribute("aria-pressed"));
+  {
+    const context = await returning({ position: PHILADELPHIA });
+    await fastClock(context);
+    const feed = await liveFeed(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await until(() => feed.listening());
+    await page.waitForTimeout(3500);
+    // The names come a moment after the pins (1.42).
+    const nameless = () => page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane :is(.pin-icon, .cluster-icon)")].filter((pin) => !pin.title).length);
+    check("Every pin has its name", (await nameless()) === 0, `${await nameless()} without`);
+    const pin = page.locator(PIN).nth(2);
+    await pin.focus();
+    await keep(pin);
+    await page.waitForTimeout(2500);
+    check("A pin keeps the keyboard's focus while the clock ticks", await onIt(page));
+    feed.insert({
+      id: pinId(900), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 36e5).toISOString(), lat: 39.99, lng: -75.12,
+      category: "other", description: null, agent_count: 1, vehicle_count: 0, location_label: "Just posted", confirm_count: 0, dispute_count: 0, photo_count: 0,
+    });
+    await page.locator(".report-row").filter({ hasText: "Just posted" }).waitFor();
+    check("...and when a new sighting comes", await onIt(page));
+    check("The new pin has a name too", (await nameless()) === 0 && (await page.locator('.pin-icon[title^="Just posted"]').count()) === 1, `${await nameless()} without`);
+    await comeBack(page);
+    await page.waitForTimeout(700);
+    check("...and when the list is loaded again", await onIt(page));
+    await page.evaluate(() => window.__pin.focus());
+    await page.keyboard.press("Enter");
+    const opens = await shows(page.locator(".detail-card"));
+    check("Enter opens its card, focus stays on it, and it says that it is chosen", opens && (await onIt(page)) && (await pressed(page)) === "true", `card ${opens}, ${await pressed(page)}`);
+    await page.locator(".detail-card .icon-button").first().focus({ timeout: 2000 }).catch(() => {});
+    const inside = await activeIs(page, ".detail-card .icon-button");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    check("Closed from inside the card, focus is back on the pin", inside && (await onIt(page)) && (await pressed(page)) === "false");
+    await drag(page, -60, 0);
+    await page.evaluate(() => window.__pin.focus());
+    await page.keyboard.press("Space");
+    check("Space opens it as well, also after the map was dragged", await shows(page.locator(".detail-card"), 2000));
+    await context.close();
+  }
+  {
+    const page = await visit({ near: false });
+    // Other parts can have left a sighting there.
+    const all = await (await fetch("http://127.0.0.1:54321/rest/v1/sightings?select=id", { headers: { apikey: "test-anon-key" } })).json();
+    const circles = await page.locator(".cluster-icon .cluster").allTextContents();
+    check("The view of the whole country shows the sightings of one city as one circle", all.length >= 8 && circles.join() === String(all.length) && !(await page.locator(PIN).count()), `${circles.join()} of ${all.length} and ${await page.locator(PIN).count()} pins`);
+    // The group two sightings share in one spot, or the first circle there is.
+    await page.locator(".cluster-icon").first().focus().catch(() => {});
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1500);
+    const apart = await page.locator(PIN).count();
+    check("Enter on it zooms in to its pins, and focus is on the map", apart > 1 && (await activeIs(page, ".leaflet-container")), `${apart} pins`);
+    await page.context().close();
+  }
+  {
+    // Two sightings at the two ends of a city: as wide as the whole map, one
+    // of them would be under the list.
+    const page = await visit({
+      near: false,
+      before: (context) =>
+        context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+          const response = await route.fetch();
+          const rows = await response.json();
+          await route.fulfill({ response, json: rows.slice(0, 2).map((row, i) => ({ ...row, lat: 39.95, lng: i ? -75.0 : -75.3 })) });
+        }),
+    });
+    await page.getByRole("button", { name: either("Zoom in") }).click();
+    await page.waitForTimeout(1000);
+    await page.locator(".cluster-icon .cluster").click();
+    await page.waitForTimeout(2500);
+    const at = await page.evaluate(() => {
+      const list = document.querySelector("#panel-cards").getBoundingClientRect().right;
+      return { list, pins: [...document.querySelectorAll(".pin-icon .pin")].map((pin) => pin.getBoundingClientRect()).map(({ left, right }) => [left, right].map(Math.round)) };
+    });
+    check("A tapped circle's pins come beside the list, not under it", at.pins.length === 2 && at.pins.every(([left, right]) => left >= at.list && right <= 1280), JSON.stringify(at));
+    await page.context().close();
+  }
+  // Tab from pin to pin, with the pins moved under the list or over an edge.
+  for (const [size, dx, dy, where] of [
+    ["1280x800", -430, 0, "under the list"],
+    ["1280x800", 560, 0, "over the right edge"],
+    ["390x844", 0, -330, "over the top edge"],
+    ["390x844", 0, 520, "over the bottom edge"],
+  ]) {
+    const page = await visit({ size });
+    await drag(page, dx, dy, size === "390x844" ? { x: 60, y: dy < 0 ? 600 : 200 } : { x: dx < 0 ? 900 : 640, y: 650 });
+    await page.focus(".leaflet-container");
+    const hidden = [];
+    let seen = 0;
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(450);
+      const state = await page.evaluate(() => {
+        const at = document.activeElement;
+        const pin = at.closest(".leaflet-marker-pane")?.contains(at) && at.querySelector(".pin, .cluster");
+        if (!pin) return null;
+        const box = pin.getBoundingClientRect();
+        return Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 3)?.closest(".leaflet-marker-pane"));
+      });
+      if (state === null) continue;
+      seen++;
+      if (!state) hidden.push(i);
+    }
+    check(`${size}: no pin takes focus where nobody can see it (${where})`, seen >= 4 && !hidden.length, `${hidden.length} of ${seen} hidden`);
+    await page.context().close();
+  }
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    const map = await page.evaluate(() => {
+      const { role, ariaLabel } = document.querySelector(".map");
+      return { role, ariaLabel };
+    });
+    check("The map says what it is", map.role === "region" && map.ariaLabel === "ICEPik map", JSON.stringify(map));
+    await page.click(".report-button");
+    await opened(page);
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForSelector(".pick-banner .primary-button:not([disabled])");
+    const draft = await page.evaluate(() => {
+      const pin = document.querySelector(".pin-draft").closest(".leaflet-marker-icon");
+      return { stop: pin.tabIndex >= 0, role: pin.role, name: pin.ariaLabel ?? pin.title };
+    });
+    check("The pin being placed isn't a button nor a Tab stop", !draft.stop && draft.role === "img" && draft.name === "New sighting", JSON.stringify(draft));
+    await context.close();
+  }
+}
+
+// Every way a person moves the map. It is drawn as pictures here (no WebGL2),
+// because their addresses say how close it is.
+if (wants("gestures")) {
+  const pictures = async (size, before) => {
+    const context = await returning({ size, position: PHILADELPHIA });
+    await before?.(context);
+    await context.addInitScript(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type === "webgl2" ? null : real.call(this, type, ...rest);
+      };
+    });
+    await context.route("**/*cartocdn.com/**", (route) => route.fulfill({ contentType: "image/png", body: PIXEL }));
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForSelector(".leaflet-tile-loaded", { timeout: 15000 });
+    // The flight to the person's city.
+    await page.waitForTimeout(2500);
+    return page;
+  };
+  // How close the map is (the largest level among its pictures), and where.
+  const state = (page) =>
+    page.evaluate(() => {
+      const levels = [...document.querySelectorAll(".leaflet-tile-loaded")].map((tile) => Number(new URL(tile.src).pathname.match(/\/(\d+)\/\d+\/\d+/)?.[1]));
+      return { level: levels.at(-1), place: getComputedStyle(document.querySelector(".leaflet-map-pane")).transform };
+    });
+  // What an action does: "closer", "farther", "moved" or "nothing".
+  const result = async (page, act) => {
+    const before = await state(page);
+    await act();
+    let after;
+    for (let i = 0; i < 25; i++) {
+      await page.waitForTimeout(100);
+      after = await state(page);
+      if (after.level !== before.level) break;
+    }
+    await page.waitForTimeout(400);
+    return after.level > before.level ? "closer" : after.level < before.level ? "farther" : after.place !== before.place ? "moved" : "nothing";
+  };
+  const expect = async (page, what, wanted, act) => {
+    const got = await result(page, act);
+    check(what, got === wanted, got);
+  };
+  {
+    const page = await pictures("1280x800");
+    const at = await mapPoint(page);
+    const { keyboard, mouse } = page;
+    await expect(page, "Dragging with the mouse moves the map", "moved", () => drag(page, -120, 60, at));
+    await expect(page, "The wheel brings it closer", "closer", async () => {
+      await mouse.move(at.x, at.y);
+      await mouse.wheel(0, -240);
+    });
+    await expect(page, "...and farther away", "farther", () => mouse.wheel(0, 240));
+    await expect(page, "A double click brings it closer", "closer", async () => {
+      const spot = await mapPoint(page);
+      await mouse.dblclick(spot.x, spot.y);
+    });
+    await expect(page, "A box drawn with Shift held brings it closer", "closer", async () => {
+      await keyboard.down("Shift");
+      await drag(page, -90, 60, await mapPoint(page));
+      await keyboard.up("Shift");
+    });
+    await page.focus(".leaflet-container");
+    await expect(page, "The arrow keys move it", "moved", () => keyboard.press("ArrowRight"));
+    await expect(page, "The − key takes it farther away", "farther", () => keyboard.press("-"));
+    await expect(page, "The + key brings it closer", "closer", () => keyboard.press("+"));
+    const drawn = await page.evaluate(() => ({
+      credit: document.querySelector(".leaflet-control-attribution")?.textContent ?? "",
+      circle: document.querySelectorAll(".leaflet-me-accuracy-pane path").length,
+      pictures: document.querySelectorAll(".leaflet-tile-loaded").length,
+    }));
+    check("The map names its sources", /OpenStreetMap/.test(drawn.credit) && /CARTO/.test(drawn.credit), drawn.credit.length ? "other words" : "nothing");
+    check("A circle shows how exact the person's position is", drawn.circle === 1, String(drawn.circle));
+    await page.context().close();
+  }
+  {
+    let feed;
+    const page = await pictures("390x844", async (context) => {
+      feed = await liveFeed(context);
+      // Three in a row, about 100 pixels apart where the map ends up.
+      await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        await route.fulfill({ response, json: rows.slice(0, 3).map((row, i) => ({ ...row, lat: 39.95, lng: -75.182 + i * 0.017 })) });
+      });
+    });
+    const touch = await page.context().newCDPSession(page);
+    const { x, y } = await mapPoint(page);
+    const fingers = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([dx, dy], id) => ({ x: x + dx, y: y + dy, id })) });
+    // Two fingers from one distance to another, and on to further ones.
+    const pinch = async (from, to, during, back) => {
+      await fingers("touchStart", [[-from, 0], [from, 0]]);
+      const go = async (start, end) => {
+        for (let i = 1; i <= 10; i++) {
+          const now = start + ((end - start) * i) / 10;
+          await fingers("touchMove", [[-now, 0], [now, 0]]);
+          await page.waitForTimeout(30);
+        }
+      };
+      await go(from, to);
+      if (back) {
+        await during();
+        await go(to, back);
+      }
+      await fingers("touchEnd", []);
+    };
+    await expect(page, "On a phone, dragging with a finger moves the map", "moved", async () => {
+      await fingers("touchStart", [[0, 0]]);
+      for (let i = 1; i <= 8; i++) await fingers("touchMove", [[-10 * i, 6 * i]]);
+      await fingers("touchEnd", []);
+    });
+    // Fingers together and back again: as close as before, so in the same groups.
+    const markers = () => page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane :is(.pin-icon, .cluster-icon)")].map((marker) => marker.title).sort());
+    const apart = await markers();
+    await until(() => feed.listening());
+    await pinch(
+      90,
+      30,
+      async () => {
+        feed.insert({
+          id: pinId(901), created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 36e5).toISOString(), lat: 41.88, lng: -87.63,
+          category: "other", description: null, agent_count: 1, vehicle_count: 0, location_label: "Far away", confirm_count: 0, dispute_count: 0, photo_count: 0,
+        });
+        await page.waitForTimeout(400);
+      },
+      88,
+    );
+    await page.waitForTimeout(1200);
+    const later = await markers();
+    check("A sighting that comes while two fingers are on the map leaves the other pins apart", later.length === apart.length + 1 && apart.every((title) => later.includes(title)), `${apart.length} pins and circles, then ${later.length}`);
+    await expect(page, "Two fingers moved apart bring it closer", "closer", () => pinch(20, 80));
+    await expect(page, "...and together farther away", "farther", () => pinch(80, 20));
+    await expect(page, "A double tap brings it closer", "closer", async () => {
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(x, y);
+    });
+    await page.context().close();
+  }
+}
+
+// Where the map goes by itself, and how.
+if (wants("moves")) {
+  // How many different places the map was in while it moved: one after a jump,
+  // many during a flight.
+  const steps = async (page, act) => {
+    await page.evaluate(() => {
+      const seen = (window.__seen = new Set());
+      const look = () => {
+        seen.add([...document.querySelectorAll(".leaflet-map-pane, .leaflet-marker-icon")].map((el) => getComputedStyle(el).transform).join());
+        window.__look = requestAnimationFrame(look);
+      };
+      look();
+    });
+    await act();
+    await page.waitForTimeout(2200);
+    return page.evaluate(() => (cancelAnimationFrame(window.__look), window.__seen.size));
+  };
+  const dotAt = async (page) => {
+    const dot = await page.locator(".my-location-icon").boundingBox();
+    return dot && [Math.round(dot.x), Math.round(dot.y)];
+  };
+  for (const reducedMotion of ["reduce", "no-preference"]) {
+    const still = reducedMotion === "reduce";
+    const context = await returning({ reducedMotion, home: true });
+    await device(context);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await asks(page, 1);
+    await page.waitForTimeout(500);
+    const pins = () => page.locator(".pin-icon").count();
+    const went = async (what, act, there) => {
+      const count = await steps(page, act);
+      const arrived = await there();
+      check(still ? `With reduced motion the map jumps ${what}` : `Without it, the map glides ${what}`, (still ? count <= 4 : count > 5) && arrived, `${count} steps, ${arrived ? "there" : "somewhere else"}`);
+    };
+    await went("to the person's city", () => page.evaluate((spot) => window.__fix(spot), PHILADELPHIA), async () => (await pins()) > 0);
+    // The button puts the person's dot in the same place every time.
+    await page.click(LOCATE);
+    await page.waitForTimeout(2500);
+    const place = await dotAt(page);
+    await drag(page, -200, 120, await mapPoint(page));
+    const away = await dotAt(page);
+    await went("to the person, with the location button", () => page.click(LOCATE), async () => {
+      const now = await dotAt(page);
+      return Math.hypot(now[0] - place[0], now[1] - place[1]) < 5 && Math.hypot(now[0] - away[0], now[1] - away[1]) > 100;
+    });
+    for (let i = 0; i < 4; i++) {
+      await page.locator(".map-control-group .map-control").last().click();
+      await page.waitForTimeout(350);
+    }
+    const before = await pins();
+    await went("to the pins of a circle", () => page.locator(".cluster-icon .cluster").first().click(), async () => (await pins()) > before);
+    await context.close();
+  }
+  // One sighting in each of six cities.
+  const sixCities = async (size) => {
+    const context = await returning({ size });
+    await device(context);
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      const cities = [[39.95, -75.17], [40.71, -74.01], [40.22, -74.76], [39.74, -75.54], [39.29, -76.61], [38.91, -77.04]];
+      await route.fulfill({ response, json: rows.slice(0, 6).map((row, i) => ({ ...row, lat: cities[i][0], lng: cities[i][1] })) });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await asks(page, 1);
+    await page.waitForTimeout(500);
+    return { context, page };
+  };
+  for (const size of ["1280x800", "390x844"]) {
+    // Their circle, pressed on the way to the person's city: the map must not
+    // end up between the cities, where nothing is.
+    for (const after of [500, 1000]) {
+      const { context, page } = await sixCities(size);
+      await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+      await page.waitForTimeout(after);
+      const pressed = await page.evaluate(() => {
+        const circle = document.querySelector(".cluster-icon .cluster");
+        if (!circle) return { says: "nothing", x: 0, y: 0 };
+        const { x, y, width, height } = circle.getBoundingClientRect();
+        return { says: circle.textContent, x: x + width / 2, y: y + height / 2 };
+      });
+      await page.mouse.click(pressed.x, pressed.y);
+      await page.waitForTimeout(2500);
+      const seen = await page.evaluate(() => {
+        const inside = (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return document.elementFromPoint(x + width / 2, y + height / 2)?.closest(".leaflet-marker-pane");
+        };
+        const circles = [...document.querySelectorAll(".cluster-icon .cluster")].filter(inside);
+        return circles.reduce((sum, { textContent }) => sum + Number(textContent), [...document.querySelectorAll(".pin-icon .pin")].filter(inside).length);
+      });
+      check(`${size}: the circle of six cities pressed ${after} ms into the flight to the person's city shows all six`, pressed.says === "6" && seen === 6, `${pressed.says} pressed, ${seen} on the map`);
+      await context.close();
+    }
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    // A drag ends the flight to the person's city in the middle, at a zoom of
+    // its own: the pins must be apart as they are at that zoom.
+    const { context, page } = await sixCities(size);
+    const from = await mapPoint(page);
+    await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+    await page.waitForTimeout(900);
+    await drag(page, -30, 25, from);
+    await page.waitForTimeout(1000);
+    const [pins, circles] = [await page.locator(".pin-icon").count(), await page.locator(".cluster-icon").count()];
+    check(`${size}: a drag that ends the flight to the person's city leaves the sightings of six cities apart`, pins === 6 && !circles, `${pins} pins, ${circles} circles`);
+    await context.close();
+  }
+  {
+    // Guam lies west of the date line: dragged there, the map must not end up
+    // in a second world, beside the sightings of the first.
+    const context = await returning({ size: "1040x800" });
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const response = await route.fetch();
+      const rows = await response.json();
+      await route.fulfill({ response, json: [...rows, { ...rows[1], lat: 13.45, lng: 144.78, id: pinId(810), location_label: "On Guam" }] });
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    for (let i = 0; i < 3; i++) {
+      await page.locator(".map-control-group .map-control").last().click();
+      await page.waitForTimeout(400);
+    }
+    const map = await page.locator(".map").boundingBox();
+    const middle = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+    // 117 degrees of longitude and 24 of latitude, at the lowest zoom.
+    for (const [dx, dy] of [[330, 0], [330, -140]]) await drag(page, dx, dy, { x: middle.x - 200, y: middle.y + 60 });
+    const nearby = await page.locator(".report-list").textContent();
+    check("Dragged west to Guam, the list has the sightings there", nearby.includes("On Guam"), nearby.slice(0, 60));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    await page.click('.settings button:text-is("Set on map")');
+    await opened(page, ".pick-banner");
+    await page.focus(".leaflet-container");
+    await page.keyboard.press("Enter");
+    await until(async () => Boolean(await stored(page, "icepik.places")), 4000);
+    const { home } = JSON.parse((await stored(page, "icepik.places")) ?? "{}");
+    check("...and a place chosen there is stored where it is", home?.lng > 100 && home.lng < 180, home ? (home.lng < -180 ? "a turn too far west" : "somewhere else") : "not stored");
+    await context.close();
+  }
+}
+
+// The map stays on the places ICEPik covers: out at sea it glides back.
+if (wants("sea")) {
+  for (const [size, step] of [["1280x800", 220], ["390x844", 130]]) {
+    const context = await returning({ size });
+    const page = await openPage(context);
+    await waitForMap(page);
+    // The outline of those places has come.
+    await page.waitForTimeout(2500);
+    const at = () => page.evaluate(() => Math.round(document.querySelector(".leaflet-marker-icon .cluster").getBoundingClientRect().left));
+    // How far the map went with the mouse, and how far it came back by itself.
+    const pull = async (dx) => {
+      const { x, y } = await mapPoint(page);
+      const from = await at();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx / 2, y, { steps: 5 });
+      await page.mouse.move(x + dx, y, { steps: 5 });
+      await page.waitForTimeout(150);
+      const there = await at();
+      await page.mouse.up();
+      await page.waitForTimeout(1300);
+      return { went: from - there, back: (await at()) - there };
+    };
+    const land = await pull(-40);
+    check(`${size}: over land the map stays where it was dragged`, Math.abs(land.went - 40) < 4 && Math.abs(land.back) < 3, JSON.stringify(land));
+    const sea = [];
+    while (sea.length < 6 && !(sea.at(-1)?.back > 20)) sea.push(await pull(-step));
+    check("...and out at sea it glides back", sea.at(-1).back > 20 && sea.at(-1).back <= step + 3, JSON.stringify(sea));
+    const again = await pull(-step);
+    check("...each time", again.back > 20 && Math.abs(again.went - again.back) < 60, JSON.stringify(again));
+    await context.close();
+  }
+}
+
+// What the map draws, and when.
+if (wants("drawing")) {
+  {
+    // Opened in a background tab: a page nobody looks at draws nothing, so
+    // the picture can't be late there. The limit is a second here.
+    const context = await returning();
+    await context.route("**/*cartocdn.com/**", (route) => (new URL(route.request().url()).pathname.endsWith("style.json") ? undefined : route.abort()));
+    await context.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 12000 ? 1000 : ms, ...rest);
+      let hidden = true;
+      Object.defineProperty(document, "hidden", { get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { get: () => (hidden ? "hidden" : "visible") });
+      window.__look = () => {
+        hidden = false;
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    const own = () => page.locator(".leaflet-gl-layer").count();
+    await until(async () => (await own()) === 1, 10000);
+    await page.waitForTimeout(2500);
+    check("In a background tab, the map keeps waiting for its own picture", (await own()) === 1);
+    await page.evaluate(() => window.__look());
+    const kept = await own();
+    check("...and once somebody looks, the simpler one comes if its own doesn't", kept === 1 && (await until(async () => (await own()) === 0, 5000)), `${kept} at first`);
+    await context.close();
+  }
+  {
+    const context = await returning({ home: true });
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    await page.click(".rail-settings");
+    await opened(page, "#profile-menu");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    await page.getByRole("button", { name: either("Add a place") }).click();
+    await opened(page, ".pick-banner");
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await opened(page, ".place-form input");
+    await page.evaluate(() => (window.__places = [...document.querySelectorAll(".saved-place-icon")]));
+    await page.locator(".place-form input").pressSequentially("Aunt");
+    const same = await page.evaluate(() => ({ count: window.__places.length, same: window.__places.every((place) => place.isConnected) }));
+    check("Typing a place's name leaves the places on the map alone", same.count === 2 && same.same, JSON.stringify(same));
+    await context.close();
+  }
+}
+
+// The search: Escape, answers that come late, and what a cancelled report puts
+// back.
+if (wants("search")) {
+  const place = (name, lat, lon) => ({ place_id: name.length, display_name: `${name}, Philadelphia, Pennsylvania`, lat, lon });
+  const SQUARES = [place("Rittenhouse Square", "39.9496", "-75.1718"), place("Rittenhouse Square Drive", "39.9490", "-75.1710")];
+  // What is typed says what comes back, and when: a promise is waited for.
+  const visit = async (size, answers) => {
+    const context = await returning({ size });
+    await context.route("**/api/search**", async (route) => {
+      const answer = await answers[route.request().postDataJSON().q];
+      await route.fulfill(answer ? { contentType: "application/json", body: JSON.stringify(answer) } : { status: 503, body: "" }).catch(() => {});
+    });
+    const page = await openPage(context);
+    await blockCarto(page);
+    await waitForMap(page);
+    return page;
+  };
+  const type = async (page, words) => {
+    await page.fill(".search input", words);
+    await page.press(".search input", "Enter");
+  };
+  const state = (page) =>
+    page.evaluate(() => ({
+      words: document.querySelector(".search input").value,
+      results: [...document.querySelectorAll(".search-results button")].map((button) => button.textContent.split(",")[0]).join("+"),
+      line: document.querySelector(".search-empty")?.textContent ?? "",
+      waiting: Boolean(document.querySelector(".search-status")),
+      place: document.querySelectorAll(".searched-place").length,
+      inBox: document.activeElement === document.querySelector(".search input"),
+    }));
+  const is = async (page, what, wanted) => {
+    const now = await state(page);
+    check(what, Object.entries(wanted).every(([key, value]) => now[key] === value), JSON.stringify(now));
+  };
+  const BOTH = "Rittenhouse Square+Rittenhouse Square Drive";
+  const later = () => {
+    let send;
+    const answer = new Promise((done) => (send = done));
+    return { answer, send };
+  };
+  {
+    const slow = later();
+    const page = await visit("1280x800", { slow: slow.answer, square: SQUARES, market: [place("Market Street", "39.9516", "-75.1650")], nothing: [], broken: null });
+    await type(page, "slow");
+    await page.waitForSelector(".search-status");
+    await page.keyboard.press("Escape");
+    await is(page, "Escape while a search is under way ends it, and keeps the words", { words: "slow", waiting: false, inBox: true });
+    await type(page, "slow");
+    await page.waitForSelector(".search-status");
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    slow.send([place("Too late", "39.95", "-75.16")]);
+    await page.waitForTimeout(600);
+    await is(page, "Answers that come late don't show", { words: "square", results: BOTH, waiting: false });
+    const held = later();
+    await page.route("**/api/search**", async (route) => {
+      await held.answer;
+      await route.fallback();
+    });
+    await type(page, "market");
+    await page.waitForSelector(".search-status");
+    await is(page, "The results from before stay until the new ones are there", { results: BOTH, waiting: true });
+    held.send();
+    await page.waitForFunction(() => document.querySelectorAll(".search-results button").length === 1);
+    await is(page, "...and then make room", { results: "Market Street", waiting: false });
+    await type(page, "nothing");
+    await page.waitForFunction(() => !document.querySelector(".search-status") && !document.querySelector(".search-results button"));
+    await is(page, "A search that finds nothing says so", { line: "No places found.", results: "" });
+    await type(page, "broken");
+    await page.waitForFunction((line) => ![line, undefined].includes(document.querySelector(".search-empty")?.textContent), "No places found.");
+    check("...and one that fails says that", (await state(page)).line.length > 20, (await state(page)).line);
+    await page.keyboard.press("Escape");
+    await is(page, "Escape closes that line, and keeps the words", { line: "", words: "broken", inBox: true });
+    await type(page, "square");
+    await page.locator(".search-results button").first().focus();
+    await page.keyboard.press("Escape");
+    await is(page, "Escape in the results closes them, with focus back in the box", { results: "", words: "square", inBox: true });
+    await type(page, "square");
+    await page.locator(".search-results button").first().focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+    await is(page, "A result chosen with the keyboard: the place is on the map, and focus in the box", { results: "", words: SQUARES[0].display_name, place: 1, inBox: true });
+    await page.keyboard.press("Escape");
+    await is(page, "The next Escape ends the search", { words: "", place: 0, inBox: true });
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    const { x, y } = await mapPoint(page);
+    await page.mouse.click(x, y);
+    await is(page, "A click elsewhere closes the results, and keeps the words", { results: "", words: "square" });
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    await is(page, "...as does the Tab key, once it is out of them", { results: "", inBox: false });
+    await type(page, "square");
+    await page.locator(".search-results button").first().click();
+    await page.fill(".search input", "");
+    await page.waitForTimeout(300);
+    await is(page, "With the box emptied, the place leaves the map", { words: "", place: 0 });
+    await page.context().close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    const phone = size === "390x844";
+    const page = await visit(size, { square: SQUARES });
+    if (phone) {
+      await page.click('[data-tab-bar="reports"], .rail-reports');
+      await page.waitForTimeout(600);
+    }
+    await type(page, "square");
+    await page.waitForSelector(".search-results button");
+    if (phone) {
+      for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+      await is(page, `${size}: in the Reports sheet, the results stay when focus goes on`, { results: BOTH });
+    }
+    await page.locator(".search-results button").first().click();
+    if (phone) await page.click(".rail-home");
+    await page.waitForTimeout(1200);
+    const where = () => page.evaluate(() => [...document.querySelectorAll(".searched-place")].map((mark) => mark.getBoundingClientRect()).map(({ left, top }) => `${Math.round(left)},${Math.round(top)}`).join());
+    const before = await where();
+    await page.click(".report-button");
+    const form = await page.waitForSelector(".modal .report-form", { timeout: 15000 }).then(() => true, () => false);
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached", timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    await is(page, `${size}: a cancelled report puts the search back`, { words: SQUARES[0].display_name, place: 1, results: "" });
+    const [ax, ay] = before.split(",").map(Number);
+    const after = await where();
+    const [bx, by] = after.split(",").map(Number);
+    check(`${size}: ...and the map where it was`, form && Math.abs(ax - bx) < 3 && Math.abs(ay - by) < 3, `form ${form}, ${ax - bx} and ${ay - by} px off`);
+    await page.context().close();
+  }
+}
+
+// A report's spot: choosing it, checks that overtake each other, moving the
+// pin, going back, and Cancel.
+if (wants("spot")) {
+  const PLACES = {
+    square: { place_id: 1, display_name: "Rittenhouse Square, Philadelphia, Pennsylvania", lat: "39.9496", lon: "-75.1718" },
+    market: { place_id: 2, display_name: "Market Street, Philadelphia, Pennsylvania", lat: "39.9626", lon: "-75.2100" },
+  };
+  // tiles.held: the map data a spot is checked with waits for tiles.go().
+  // tiles.broken: it can't be downloaded.
+  const visit = async (size) => {
+    const context = await returning({ size, position: PHILADELPHIA });
+    await context.route("**/api/search**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify([PLACES[route.request().postDataJSON().q]]) }),
+    );
+    const page = await openPage(context);
+    const tiles = { held: null, broken: false, asked: 0 };
+    await blockCarto(page);
+    await page.route("**/*cartocdn.com/**/*.mvt*", async (route) => {
+      tiles.asked++;
+      await tiles.held;
+      await (tiles.broken ? route.abort() : route.fallback()).catch(() => {});
+    });
+    tiles.hold = () => (tiles.held = new Promise((done) => (tiles.go = done)));
+    await waitForMap(page);
+    // The map has gone to the person's city.
+    await page.waitForTimeout(2500);
+    return { page, tiles };
+  };
+  const search = async (page, name = "square") => {
+    await page.fill(".search input", name);
+    await page.press(".search input", "Enter");
+    await page.locator(".search-results button").first().click();
+    await page.waitForTimeout(1200);
+  };
+  const banner = (page) => page.evaluate(() => document.querySelector("#pick-help")?.firstChild.textContent ?? "");
+  const waitBanner = async (page, start) => {
+    const came = await page
+      .waitForFunction((text) => document.querySelector("#pick-help")?.textContent.startsWith(text), start, { timeout: 8000 })
+      .then(() => true, () => false);
+    // Presses right after something opened are ignored (lib/double-press.ts).
+    await page.waitForTimeout(550);
+    return came;
+  };
+  const DRAG = "Drag the pin";
+  const CHECKING = "Checking the spot";
+  // Where the tip of something is on the screen: the report's pin, or the mark
+  // of the searched place.
+  const at = (page, selector) =>
+    page.evaluate((wanted) => {
+      const element = document.querySelector(wanted)?.closest(".leaflet-marker-icon");
+      if (!element) return null;
+      const { left, top } = element.getBoundingClientRect();
+      return { x: Math.round(left), y: Math.round(top) };
+    }, selector);
+  const PIN = ".pin-draft";
+  const PLACE = ".searched-place > *, .searched-place";
+  const apart = (a, b) => (a && b ? Math.round(Math.hypot(a.x - b.x, a.y - b.y)) : -1);
+  // How far the pin is from the searched place.
+  const fromPlace = async (page) => apart(await at(page, PIN), await at(page, PLACE));
+  const form = (page, timeout = 8000) => page.waitForSelector('.modal-layer[data-kind="report"]:not([hidden]) .report-form', { timeout }).then(() => page.waitForTimeout(550).then(() => true), () => false);
+  const formShown = (page) => page.locator('.modal-layer[data-kind="report"]:not([hidden])').count().then(Boolean);
+  const button = (page, name) => page.getByRole("button", { name: either(name, true) });
+  const settled = (page) => page.waitForTimeout(900);
+  const firstPin = (page) => at(page, ".leaflet-marker-icon .pin:not(.pin-draft), .leaflet-marker-icon .cluster");
+
+  for (const size of ["1280x800", "390x844"]) {
+    const { page, tiles } = await visit(size);
+    const before = await firstPin(page);
+    await page.click(".report-button");
+    check(`${size}: "Submit a report" asks for a tap on the map`, await waitBanner(page, "Tap the map"), await banner(page));
+    check("...and the map has focus, ready for Enter", await activeIs(page, ".leaflet-container"));
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    const placed = await waitBanner(page, DRAG);
+    await settled(page);
+    const middle = await at(page, PIN);
+    check("...a tap puts the pin there, in the middle of the free part of the map", placed && middle !== null, `${JSON.stringify(middle)}, ${await banner(page)}, ${await notice(page)}, ${tiles.asked} asked`);
+    // Somewhere else, where the map data isn't here yet: two taps, and both
+    // answers come after the second.
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    await drag(page, size === "390x844" ? -300 : -500, 0, spot);
+    const asked = tiles.asked;
+    tiles.hold();
+    await page.mouse.click(spot.x, spot.y);
+    await waitBanner(page, CHECKING);
+    await settled(page);
+    // The map stays: this spot is in view.
+    const second = { x: middle.x - 90, y: middle.y + 120 };
+    await page.mouse.click(second.x, second.y);
+    await settled(page);
+    const during = await banner(page);
+    tiles.go();
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const later = await at(page, PIN);
+    check("A second tap overtakes the first, still being checked: the pin goes to the second", during.startsWith(CHECKING) && tiles.asked > asked && apart(later, second) < 25, `${during}, ${tiles.asked - asked} asked, ${apart(later, second)} px from the second tap`);
+    // No answer: a message, and the pin stays where it was.
+    for (let i = 0; i < 3; i++) await drag(page, 0, size === "390x844" ? -250 : -300, spot);
+    const where = await at(page, PIN);
+    tiles.broken = true;
+    await page.mouse.click(spot.x, spot.y);
+    const said = await says(page, "Couldn't check this spot.", 20000);
+    await settled(page);
+    const pin = await at(page, PIN);
+    check("A spot that can't be checked: a message says so, and the pin stays where it was", said && pin !== null && apart(pin, where) < 3 && (await banner(page)).startsWith(DRAG), `${said}, ${JSON.stringify([where, pin])}, ${await banner(page)}`);
+    tiles.broken = false;
+    await button(page, "Use this spot").click();
+    check("...and can still be used", await form(page));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1500);
+    check("Escape in the form ends the report", !(await formShown(page)) && (await at(page, PIN)) === null && !(await banner(page)));
+    const after = await firstPin(page);
+    check("...and the map is where it was before", apart(before, after) >= 0 && apart(before, after) < 4, `${apart(before, after)} px off`);
+    check("...with focus on the button that started it", await activeIs(page, ".report-button"));
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await waitBanner(page, "Tap the map");
+    await button(page, "Cancel").click();
+    await page.waitForTimeout(500);
+    check("The banner's Cancel ends it too, with focus on that button", !(await banner(page)) && (await activeIs(page, ".report-button")));
+    await page.context().close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    const { page, tiles } = await visit(size);
+    await search(page);
+    // Stopped while the spot near the searched place is being checked.
+    tiles.hold();
+    await page.click(".report-button");
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    tiles.go();
+    await page.waitForTimeout(1200);
+    check(`${size}: Escape while the spot near a searched place is checked: no form opens`, !(await formShown(page)) && (await at(page, PIN)) === null);
+    await page.click(".report-button");
+    check("...and the next press opens it", await form(page));
+    await settled(page);
+    const start = await fromPlace(page);
+    check("...with the pin at the searched place", start >= 0 && start < 30, `${start} px`);
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    check('"Move pin": the form steps aside, and the pin can be moved', !(await formShown(page)) && (await button(page, "Back to the form").isVisible()));
+    const spot = await mapPoint(page);
+    await page.mouse.click(spot.x, spot.y);
+    await page.waitForTimeout(200);
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const moved = await fromPlace(page);
+    check("...to where the map is tapped", moved > 60, `${moved} px`);
+    await button(page, "Use this spot").click();
+    await form(page);
+    await page.waitForTimeout(600);
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    // Away from there, with the answer still to come.
+    for (let i = 0; i < 3; i++) await drag(page, size === "390x844" ? -300 : -500, 0, await mapPoint(page));
+    tiles.hold();
+    const away = await mapPoint(page);
+    await page.mouse.click(away.x, away.y);
+    await waitBanner(page, CHECKING);
+    await button(page, "Back to the form").click();
+    await form(page);
+    tiles.go();
+    await page.waitForTimeout(1200);
+    const kept = await fromPlace(page);
+    check('"Back to the form" drops a spot still being checked: the pin is where it was', (await formShown(page)) && Math.abs(kept - moved) <= 2, `${kept} px, before ${moved}`);
+    await page.getByRole("button", { name: /^Move the pin back to the searched place/ }).click();
+    await page.waitForTimeout(600);
+    const returned = await fromPlace(page);
+    check("The form's search button puts the pin back at the searched place", returned === start, `${returned} px, first ${start}`);
+    await page.locator(".report-form").getByRole("button", { name: either("Cancel", true) }).click();
+    await page.waitForTimeout(1200);
+    check("Cancel ends the report", !(await formShown(page)) && (await at(page, PIN)) === null);
+    // Another place is chosen while the spot near the first is checked.
+    await search(page, "market");
+    tiles.hold();
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await page.waitForTimeout(500);
+    await search(page, "square");
+    tiles.go();
+    await page.waitForTimeout(1500);
+    check("Another place searched for meanwhile: no form opens for the first", !(await formShown(page)) && (await at(page, PIN)) === null);
+    await page.context().close();
+  }
+}
+
+// The second press of a double press, on what has just opened under it. Each
+// press counts as the first, as on iPhones.
+if (wants("twice")) {
+  const twice = async (page, x, y, wait = 120) => {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(wait);
+    await page.mouse.click(x, y);
+  };
+  const middle = async (page, selector) => {
+    const box = await page.locator(selector).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const visit = async (size, options = {}) => {
+    const page = await openPage(await returning({ size, ...options }));
+    await waitForMap(page);
+    // Every dialog's code is here: it opens at once.
+    await page.waitForTimeout(2500);
+    return page;
+  };
+  const picking = (page) => page.locator(".pick-banner").count().then(Boolean);
+  const dialog = (page) => page.locator(".modal-layer .modal").count().then(Boolean);
+  for (const size of ["390x844", "820x1180", "1280x800"]) {
+    const page = await visit(size);
+    const [x, y] = await middle(page, ".report-button");
+    await twice(page, x, y);
+    await page.waitForTimeout(1500);
+    check(`${size}: "Submit a report" pressed twice waits for the spot, once`, (await picking(page)) && !(await dialog(page)) && !(await notice(page)), `${await picking(page)}, ${await notice(page)}`);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".pick-banner", { state: "detached" });
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+    check(`${size}: Escape right after it stops it at once`, !(await picking(page)));
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.goBack({ waitUntil: "commit" }).catch(() => {});
+    await page.waitForTimeout(200);
+    check(`${size}: ...and so does Back`, !(await picking(page)) && (await page.locator(".report-button").count()) === 1);
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(600);
+    await page.click(".pick-banner .secondary-button");
+    await page.waitForTimeout(200);
+    check(`${size}: Cancel works after half a second`, !(await picking(page)));
+    await page.context().close();
+  }
+  for (const size of ["820x1180", "1280x800"]) {
+    const page = await visit(size);
+    const [x, y] = await middle(page, ".rail-rights");
+    await twice(page, x, y);
+    await page.waitForTimeout(500);
+    check(`${size}: Know Your Rights pressed twice stays open`, await dialog(page));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal-layer .modal", { state: "detached" });
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(700);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(500);
+    check(`${size}: ...and a press beside it after half a second closes it`, !(await dialog(page)));
+    await page.click(".rail-settings");
+    await twice(page, ...(await middle(page, '#profile-menu [data-tab="general"]')));
+    await page.waitForTimeout(500);
+    check(`${size}: Settings opened with two presses stays open`, (await page.locator(".modal .settings").count()) === 1);
+    await page.context().close();
+  }
+  {
+    const context = await returning({ size: "390x844" });
+    await context.addInitScript(() => localStorage.setItem("icepik.theme", "dark"));
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(2500);
+    await page.click(".panel-settings");
+    const [x, y] = await middle(page, '#profile-menu [data-tab="general"]');
+    await twice(page, x, y);
+    await page.waitForTimeout(500);
+    const theme = () => page.evaluate(() => localStorage.getItem("icepik.theme"));
+    check("390x844: General pressed twice opens it, and changes no setting", (await page.locator(".modal .settings").count()) === 1 && (await theme()) === "dark", String(await theme()));
+    await page.waitForTimeout(600);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(300);
+    check("390x844: ...and the choice under it works after half a second", (await theme()) !== "dark", String(await theme()));
+    await context.close();
+  }
+  // What comes back is held back too: the form after its pin was moved, and the
+  // setup after a place was chosen.
+  {
+    const page = await openPage(await returning({ size: "1280x800", position: PHILADELPHIA }));
+    await blockCarto(page);
+    await waitForMap(page);
+    await page.waitForTimeout(3500);
+    const posts = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST" && (request.postData() ?? "").includes('"category"')) posts.push(1);
+    });
+    const spot = await mapPoint(page);
+    await page.click(".report-button");
+    await opened(page);
+    const ready = () => page.waitForFunction(() => document.querySelector(".pick-banner .primary-button:not([disabled])") && document.querySelector("#pick-help").textContent.startsWith("Drag"), null, { timeout: 20000 });
+    await page.mouse.click(spot.x, spot.y);
+    await ready();
+    await page.click(".pick-banner .primary-button");
+    await opened(page, ".modal .report-form");
+    await page.locator(".modal .choice").first().click();
+    const form = () => page.locator(".modal .report-form").count().then(Boolean);
+    const chosen = () => page.locator(".modal .choice input:checked").count();
+    for (const [name, selector] of [["Back to the form", ".secondary-button"], ["Use this spot", ".primary-button"]]) {
+      await page.getByRole("button", { name: "Move pin" }).click();
+      await opened(page, ".pick-banner");
+      await ready();
+      // Over all of the button: the form's own buttons are under a part of it.
+      const box = await page.locator(`.pick-banner ${selector}`).boundingBox();
+      await twice(page, box.x + box.width * 0.6, box.y + box.height / 2);
+      await page.waitForTimeout(1500);
+      check(`"${name}" pressed twice neither posts the report nor throws it away`, (await form()) && !posts.length && (await chosen()) === 1, `form ${await form()}, ${posts.length} posted`);
+      if (!(await form())) break;
+    }
+    await page.context().close();
+  }
+  for (const size of ["390x844", "1280x800"]) {
+    const page = await visit(size);
+    await page.click(size === "390x844" ? ".panel-settings" : ".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page);
+    const set = page.locator('.settings button:text-is("Set on map")').first();
+    await set.scrollIntoViewIfNeeded();
+    const box = await set.boundingBox();
+    await twice(page, box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    const saved = Boolean(await stored(page, "icepik.places"));
+    check(`${size}: "Set on map" pressed twice waits for the spot, and saves none`, (await picking(page)) && !saved, `${await picking(page)}, ${saved ? "saved" : "not saved"}`);
+    await page.context().close();
+  }
+  for (const size of ["390x844", "1280x800"]) {
+    const page = await firstVisit({ size });
+    await waitSetupShown(page);
+    await toStep(page, "Places");
+    await setupTo(page, "places-list");
+    await page.click('[data-setup-pick="home"]');
+    await waitSetupAway(page);
+    await page.waitForTimeout(600);
+    // A place on the map where one of the setup's buttons is when it is back.
+    const spot = await page.evaluate(() => {
+      const layer = document.querySelector('.modal-layer[data-kind="setup"]');
+      layer.hidden = false;
+      const middles = [...layer.querySelectorAll("button")].map((button) => button.getBoundingClientRect()).filter(({ width }) => width).map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }));
+      layer.hidden = true;
+      return middles.find(({ x, y }) => {
+        const there = document.elementFromPoint(x, y);
+        return there?.closest(".leaflet-container") && !there.closest(".leaflet-marker-icon, .leaflet-control");
+      });
+    });
+    const step = await progress(page);
+    await twice(page, spot.x, spot.y);
+    await page.waitForTimeout(1500);
+    const now = await page.evaluate(() => ({ shown: !document.querySelector('.modal-layer[data-kind="setup"]')?.hidden, list: Boolean(document.querySelector('[data-setup-pick="home"]')) }));
+    check(`${size}: a place chosen with two taps: the setup is back where it was, and nothing in it was pressed`, now.shown && now.list && (await progress(page)) === step, JSON.stringify(now));
+    await page.context().close();
+  }
+  {
+    // The keyboard is never held back. Enter on a button that has just come up:
+    const page = await visit("1280x800", { position: PHILADELPHIA });
+    await blockCarto(page);
+    await page.focus(".rail-rights");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".modal .rights");
+    await page.focus(".modal .modal-head .icon-button");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    check("Enter on Close right after a dialog opened closes it", !(await dialog(page)));
+    // ...and on the map that has just started to wait for the spot.
+    await page.waitForTimeout(550);
+    await page.click(".report-button");
+    await page.waitForSelector(".pick-banner");
+    await page.waitForFunction(() => document.activeElement?.matches(".leaflet-container"));
+    await page.keyboard.press("Enter");
+    const placed = await page.waitForSelector(".pick-banner .primary-button:not([disabled]), .modal .report-form", { timeout: 15000 }).then(() => true, () => false);
+    check("Enter on the map right after places the pin", placed, await notice(page));
+    await page.context().close();
   }
 }
 
@@ -1522,7 +3674,7 @@ if (wants("language")) {
     await page.fill(".search input", "Market Street");
     await page.click(".rail-settings");
     await page.click('#profile-menu [data-tab="general"]');
-    await page.waitForSelector(".modal .settings");
+    await opened(page, ".modal .settings");
     await page.evaluate(() => (document.querySelector(".leaflet-container").dataset.kept = "yes"));
     await change("en-XA");
     await page.waitForFunction(() => document.documentElement.lang === "en-XA", null, { timeout: 10000 });
@@ -1578,7 +3730,7 @@ if (wants("phone")) {
     // keyboard or a screen reader.
     await page.evaluate(() => localStorage.setItem("icepik.setup", "done"));
     await page.goto(url);
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForTimeout(1500);
     const zoomShown = () => page.evaluate(() => getComputedStyle(document.querySelector(".map-control-group")).opacity === "1");
     const buttons = page.getByRole("button", { name: /^Zoom (in|out)$/ });

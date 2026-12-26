@@ -33,40 +33,32 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   const [open, setOpen] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
 
-  // Load each photo once (the count rises while a new report's photos
-  // arrive). A slot not loaded yet shows "Loading photo…".
-  const asked = useRef(new Set<number>());
-  const mounted = useRef(true);
+  // Load each photo once, the next when the one before has arrived (the count
+  // rises while a new report's photos arrive). Next.js sends server actions
+  // one at a time: a vote or a report would wait behind all that were already
+  // asked for, also those of a card that is closed by then. A photo that
+  // hasn't arrived shows "Loading photo…".
+  const next = slots.length < count ? slots.length + 1 : null;
   useEffect(() => {
-    mounted.current = true;
-    for (let position = 1; position <= count; position++) {
-      if (asked.current.has(position)) continue;
-      asked.current.add(position);
-      void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position }, demo)).then((result) => {
-        if (!mounted.current) return;
-        let slot: Slot = { state: "failed" };
-        if (result.ok) {
-          const url = URL.createObjectURL(new Blob([result.data.bytes as BlobPart], { type: "image/jpeg" }));
-          urls.current.push(url);
-          slot = { state: "ready", url, width: result.data.width, height: result.data.height };
-        }
-        setSlots((current) => {
-          const next = [...current];
-          next[position - 1] = slot;
-          return next;
-        });
-      });
-    }
-  }, [sighting.id, count, demo]);
+    if (next === null) return;
+    let gone = false;
+    void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position: next }, demo)).then((result) => {
+      if (gone) return;
+      let slot: Slot = { state: "failed" };
+      if (result.ok) {
+        const url = URL.createObjectURL(new Blob([result.data.bytes as BlobPart], { type: "image/jpeg" }));
+        urls.current.push(url);
+        slot = { state: "ready", url, width: result.data.width, height: result.data.height };
+      }
+      setSlots((current) => [...current, slot]);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [sighting.id, next, demo]);
 
   // The card's photos go with it.
-  useEffect(
-    () => () => {
-      mounted.current = false;
-      urls.current.forEach((url) => URL.revokeObjectURL(url));
-    },
-    [],
-  );
+  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   if (!count) return null;
   const shown = slots.slice(0, count);
@@ -107,6 +99,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
       </ul>
       {open !== null && opened?.state === "ready" ? (
         <PhotoViewer
+          layer="card"
           title={t("card.photoViewerTitle", values(open))}
           closeLabel={t("card.photoClose")}
           closeTitle={t("card.photoCloseTitle")}

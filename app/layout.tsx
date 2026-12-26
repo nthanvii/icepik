@@ -1,22 +1,18 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { translate } from "@/lib/i18n/core";
 import { serverLang, serverLanguage } from "@/lib/i18n/server";
 import { startScript } from "@/lib/start-script";
+import { EarlyFont } from "./_components/early-font";
 import { POLICY_VERSION } from "./_components/policy-version";
 import "./base.css";
 import "./morph.css";
 
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-});
-
-// The title never includes a street name: it shows in tabs and history. The
-// description is in the language picked from the request's Accept-Language
-// (lib/i18n/server.ts); nothing about the choice is stored.
+// This title is for an address that doesn't exist: the pages have their own
+// (page.tsx). None ever includes a street name: titles show in tabs and
+// history. The description is in the language picked from the request's
+// Accept-Language (lib/i18n/server.ts); nothing about the choice is stored.
 export async function generateMetadata(): Promise<Metadata> {
   const language = await serverLanguage();
   return {
@@ -70,12 +66,16 @@ export default async function RootLayout({
   const lang = await serverLang();
   // proxy.ts's nonce, for the one inline script.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Someone with an account agreed before and waits for the pins, which need
+  // no font: for them it only comes when the first text asks for it (base.css),
+  // so it doesn't hold up the map's files.
+  const cameBack = (await cookies()).getAll().some(({ name }) => /^sb-.*-auth-token/.test(name));
 
   return (
     // The script adds data-theme and data-start before React starts, and
     // browsers hide a script's nonce from the page: neither is a mistake to
     // warn about.
-    <html lang={lang} className={outfit.variable} suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}
@@ -83,7 +83,10 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: startScript(lang, POLICY_VERSION) }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {!cameBack && <EarlyFont nonce={nonce} />}
+        {children}
+      </body>
     </html>
   );
 }

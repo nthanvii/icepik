@@ -40,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import { blockCarto } from "./stand-in-tile.mjs";
 import { LanguageError, PHOTO_STATES, PHOTOS_SKIPPED, either, lang, showLanguage, waitForLanguage } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
+import { opened } from "./lib/opened.mjs";
 
 cli({
   name: "scripts/capture-layout.mjs",
@@ -240,7 +241,7 @@ async function passConsent(page) {
 
 async function openApp(page) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   // The anonymous account is ready: Submit a report works.
   await page.waitForFunction(() => !document.querySelector(".starter"));
   await settle(page);
@@ -257,7 +258,7 @@ async function openSettings(page, tab = "account") {
   const button = (await visible(page, ".rail-settings")) ? ".rail-settings" : ".panel-settings";
   await page.click(button);
   await page.click(`#profile-menu [data-tab="${tab}"]`);
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 // A point on the map that nothing floats over.
@@ -337,7 +338,7 @@ const RECOVERY_STEPS = {
   },
   async "forgot-demo"(page) {
     await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForFunction(() => !document.querySelector(".starter"));
     await settle(page);
     await openForgot(page);
@@ -401,12 +402,12 @@ const STEPS = {
   },
   async pick(page) {
     await page.click(".report-button");
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
   },
   async name(page) {
     await openSettings(page, "places");
     await page.getByRole("button", { name: lang ? either("Add a place") : "Add a place" }).click();
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");
@@ -424,7 +425,7 @@ const STEPS = {
     // Upright phones: the Reports sheet covers the map and its button.
     if (layout === "phone") await page.click(".rail-home");
     await page.click(".report-button");
-    await page.waitForSelector(".modal .report-form");
+    await opened(page, ".modal .report-form");
   },
   async settings(page) {
     await openSettings(page);
@@ -441,7 +442,7 @@ const STEPS = {
   },
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .rights");
+    await opened(page, ".modal .rights");
   },
 };
 
@@ -506,7 +507,7 @@ async function captureSize(browser, size, scheme) {
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await record(page, "consent");
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
 
   const layout = await page.evaluate(
     () =>

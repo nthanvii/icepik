@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { firstSightings, readSightings } from "@/lib/first-sightings";
+import { arrivedSightings, firstSightings, readSightings } from "@/lib/first-sightings";
 import type { Client } from "@/lib/supabase/client";
 import { clientCode } from "@/lib/supabase/client-code";
 import { projectFor } from "@/lib/supabase/config";
@@ -8,6 +8,30 @@ import { isActive, type Sighting } from "@/lib/sightings";
 export type LoadState = "loading" | "ready" | "error";
 
 type Change = (pins: Map<string, Sighting>) => void;
+
+type Pins = ReadonlyMap<string, Sighting>;
+
+const pinsById = (sightings: Sighting[]) => new Map(sightings.map((sighting) => [sighting.id, sighting]));
+
+// Without the expired ones. The same map when none has expired: everything
+// that shows sightings is drawn again only when they change.
+function withoutExpired(pins: Pins, now: number): Pins {
+  const active = [...pins.values()].filter((sighting) => isActive(sighting, now));
+  return active.length === pins.size ? pins : pinsById(active);
+}
+
+// What a reload brought, with the objects from before where nothing changed,
+// and the map from before when nothing changed at all.
+function keepingSame(before: Pins, pins: Pins): Pins {
+  let changed = before.size !== pins.size;
+  const kept = [...pins.values()].map((sighting) => {
+    const old = before.get(sighting.id);
+    if (old && (Object.keys(sighting) as (keyof Sighting)[]).every((key) => old[key] === sighting[key])) return old;
+    changed = true;
+    return sighting;
+  });
+  return changed ? pinsById(kept) : before;
+}
 
 const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
 
@@ -35,14 +59,17 @@ const LIVE_GRACE_MS = 3000;
 // The first load doesn't wait for the Supabase client (supabase is null until
 // its code is here); the reload once Realtime listens closes the gap.
 export function useLiveSightings(demo: boolean, supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
-  const [byId, setById] = useState<ReadonlyMap<string, Sighting>>(() => new Map());
-  const [loadState, setLoadState] = useState<LoadState>("loading");
+  // Often here before the screen is: then it is drawn with them at once.
+  const [arrived] = useState(() => arrivedSightings(demo));
+  // Never holds an expired one.
+  const [byId, setById] = useState<Pins>(() => withoutExpired(pinsById(arrived?.sightings ?? []), Date.now()));
+  const [loadState, setLoadState] = useState<LoadState>(arrived ? "ready" : "loading");
   const [now, setNow] = useState(() => Date.now());
   // Changes that arrive while a reload is in flight, replayed on top of its
   // result so a slow reload can't undo them.
   const inFlight = useRef(new Set<Change[]>());
   const [live, setLive] = useState(true);
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [lastSync, setLastSync] = useState(arrived?.at ?? null);
   // What live is made of. The channel counts as up until it says otherwise.
   const health = useRef({ channel: true, online: true, reload: true });
   const downTimer = useRef<number | undefined>(undefined);
@@ -51,6 +78,8 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
   // Only the latest reload's outcome counts: an older one failing late
   // mustn't mark fresh data stale.
   const reloads = useRef(0);
+  // The latest reload whose answer is on the map.
+  const shown = useRef(0);
   const insertListener = useRef(onInsert);
   useEffect(() => {
     insertListener.current = onInsert;
@@ -58,10 +87,11 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
 
   const apply = useCallback((change: Change) => {
     inFlight.current.forEach((queue) => queue.push(change));
+    const at = Date.now();
     setById((current) => {
       const next = new Map(current);
       change(next);
-      return next;
+      return withoutExpired(next, at);
     });
   }, []);
 
@@ -92,6 +122,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
 
   // Puts the answer to a request for the sightings on the map (null: it
   // failed). Only active pins come back: the database hides expired ones.
+  // Says whether the list now holds that answer or a newer one.
   const load = useCallback(async (answer: Promise<Sighting[] | null>) => {
     const queue: Change[] = [];
     const attempt = ++reloads.current;
@@ -106,30 +137,59 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     }
     if (!data) {
       setLoadState((state) => (state === "ready" ? state : "error"));
-      return;
+      return false;
     }
-    const pins = new Map(data.map((sighting) => [sighting.id, sighting]));
+    // A newer reload answered first: this answer is from before it.
+    if (attempt < shown.current) return true;
+    shown.current = attempt;
+    const pins = pinsById(data);
     queue.forEach((change) => change(pins));
-    setById(pins);
-    setLoadState("ready");
     const synced = Date.now();
+    setById((before) => keepingSame(before, withoutExpired(pins, synced)));
+    setLoadState("ready");
     setNow(synced);
     setLastSync(synced);
+    return true;
   }, [checkHealth]);
 
   const client = useRef(supabase);
-  const reload = useCallback(
-    () => load(client.current ? readWith(client.current) : readSightings(demo)),
-    [demo, load],
-  );
+  // The newest reload, while it is under way.
+  const underWay = useRef<Promise<boolean> | null>(null);
+  const reload = useCallback(() => {
+    const done = load(client.current ? readWith(client.current) : readSightings(demo));
+    underWay.current = done;
+    void done.finally(() => {
+      if (underWay.current === done) underWay.current = null;
+    });
+    return done;
+  }, [demo, load]);
+
+  // Whether the list can be trusted not to miss a sighting. A page that slept
+  // in the background missed events: this waits until it shows again and the
+  // reload that starts then has ended.
+  const caughtUp = useCallback(async () => {
+    if (document.visibilityState !== "visible") {
+      await new Promise((shown) => document.addEventListener("visibilitychange", shown, { once: true }));
+    }
+    const { channel, online, reload } = health.current;
+    let current = channel && online && reload;
+    while (underWay.current) current = await underWay.current;
+    return current;
+  }, []);
 
   const { configured } = projectFor(demo);
   useEffect(() => {
     if (!configured) return;
     watching.current = true;
-    health.current.online = navigator.onLine;
-    const start = () => void load(first(demo));
-    start();
+    // Sightings that came reached the server, whatever onLine says.
+    health.current.online = navigator.onLine || arrived !== null;
+    const start = async () => {
+      // The screen may have waited out of sight for the map's own code.
+      setById((pins) => withoutExpired(pins, Date.now()));
+      const answer = first(demo);
+      if (!arrived) await load(answer);
+    };
+    void start();
     // Without the client's code nothing is live, until it comes (useClient
     // goes on asking).
     const onClientCode = (here: boolean) => {
@@ -155,7 +215,11 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     };
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const timer = window.setInterval(() => {
+      const tick = Date.now();
+      setNow(tick);
+      setById((pins) => withoutExpired(pins, tick));
+    }, 15_000);
 
     return () => {
       watching.current = false;
@@ -167,7 +231,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
       window.removeEventListener("online", onOnline);
       window.clearInterval(timer);
     };
-  }, [configured, demo, load, reload, checkHealth, startDownTimer]);
+  }, [arrived, configured, demo, load, reload, checkHealth, startDownTimer]);
 
   useEffect(() => {
     client.current = supabase;
@@ -216,16 +280,17 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     return () => {
       active = false;
       void supabase.removeChannel(channel);
+      // The connection keeps the account's token in memory. "Clear this
+      // device" takes the map away, in every tab: it looks again who is
+      // signed in, so that the next person's doesn't start with the old one's.
+      void supabase.realtime.setAuth().catch(() => undefined);
     };
   }, [supabase, reload, upsert, remove, checkHealth]);
 
   const sightings = useMemo(
-    () =>
-      [...byId.values()]
-        .filter((sighting) => isActive(sighting, now))
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
-    [byId, now],
+    () => [...byId.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    [byId],
   );
 
-  return { sightings, loadState, now, upsert, remove, reload, live, lastSync };
+  return { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync };
 }

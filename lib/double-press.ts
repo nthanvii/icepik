@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 // A photo opens and closes at once, with its buttons over the form's. So the
 // second press of a double press can land on a button the person never meant:
@@ -27,4 +27,35 @@ export function usePressUnderPhoto() {
   }, []);
   const isStrayPress = useCallback((event: { timeStamp: number }) => open.current || pressedSoonAfter(closedAt.current, event), []);
   return { onPhotoOpen, isStrayPress };
+}
+
+// For the whole map screen: the second press of a double press, on whatever
+// its first press has opened, does nothing, wherever it lands. Neither does the
+// double click that the browser makes of the two, which would zoom the map.
+// Enter and Space are never held back: browsers report them as clicks too, but
+// with a count of 0.
+export function useSecondPress() {
+  const since = useRef(-Infinity);
+  const lastPress = useRef(-Infinity);
+  useEffect(() => {
+    const stop = new AbortController();
+    const onPress = (event: MouseEvent) => {
+      if (event.detail && pressedSoonAfter(since.current, event)) {
+        event.preventDefault();
+        return event.stopImmediatePropagation();
+      }
+      const now = performance.now();
+      lastPress.current = Math.abs(now - event.timeStamp) < 5000 ? event.timeStamp : now;
+    };
+    for (const type of ["click", "dblclick"] as const) {
+      window.addEventListener(type, onPress, { capture: true, signal: stop.signal });
+    }
+    return () => stop.abort();
+  }, []);
+  // Something opens now.
+  const opened = useCallback(() => void (since.current = performance.now()), []);
+  // The press that is being handled will open something, once its code is here.
+  // Counted from when it was made: a busy phone gets to it later.
+  const willOpen = useCallback(() => void (since.current = lastPress.current), []);
+  return { opened, willOpen };
 }

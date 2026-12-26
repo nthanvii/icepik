@@ -1,6 +1,6 @@
 import type { Database } from "@/database.types";
 import { t, tp } from "@/lib/i18n/core";
-import { formatList, formatNumber, formatTime } from "@/lib/i18n/format";
+import { formatList, formatNumber } from "@/lib/i18n/format";
 
 export type Sighting = Database["public"]["Tables"]["sightings"]["Row"];
 export type Category = Database["public"]["Enums"]["sighting_category"];
@@ -71,9 +71,4 @@ export function timeAgo(iso: string, now: number) {
       : tp("time.hoursAgo", hours);
   }
   return tp("time.daysAgo", Math.floor(hours / 24));
-}
-
-// "10:05 AM": the time of day in the app's language, not the browser's.
-export function clockTime(iso: string) {
-  return formatTime(iso);
 }

@@ -9,11 +9,13 @@
 //
 // The map becomes plain white, then plain black, the blur is left out, and
 // the lava lamp takes each of its colours in turn: the worst that can pass
-// behind. An item's contrast is the best of its colours (a fill, or the edge
-// drawn round it) against a pixel; the 2% of pixels with the lowest contrast
-// are left out, so a hairline that crosses the box doesn't count as its
-// background. With `around`, the pixels just outside the box are read, for the
-// edge of a field, and outside its focus ring: `ring` is how wide that is.
+// behind. Of what is on the map only the numbered circles stay: their number
+// stands on the circle's own colour. An item's contrast is the best of its
+// colours (a fill, or the edge drawn round it) against a pixel; the 2% of
+// pixels with the lowest contrast are left out, so a hairline that crosses the
+// box doesn't count as its background. With `around`, the pixels just outside
+// the box are read, for the edge of a field, and outside its focus ring:
+// `ring` is how wide that is.
 
 const BARE = `
   *, *::before, *::after {
@@ -28,6 +30,7 @@ const BARE = `
   input::placeholder, textarea::placeholder { color: transparent !important; }
   *::marker { color: transparent !important; }
   svg, svg *, .stat-dot, .lava__blob, .leaflet-map-pane, .leaflet-map-pane * { visibility: hidden !important; }
+  .cluster { visibility: visible !important; }
 `;
 
 let decoders = new WeakMap();

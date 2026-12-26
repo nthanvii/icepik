@@ -19,3 +19,6 @@ function subscribe(listener: () => void) {
 export function useLayout(): Layout {
   return useSyncExternalStore(subscribe, readLayout, () => "desktop");
 }
+
+// The phone layout in globals.css: a tab bar, and sheets that cover the map.
+export const isPhone = () => readLayout() === "phone";
