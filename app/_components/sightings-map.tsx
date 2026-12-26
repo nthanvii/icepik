@@ -362,18 +362,19 @@ export function SightingsMap({
         if (latest.current.placing) latest.current.onPlace({ lat, lng });
         else latest.current.onSelect(id);
       },
-      onCluster: (members) => {
+      onCluster: (members, groupedAt) => {
         const [{ lat, lng }] = members;
         if (latest.current.placing) latest.current.onPlace({ lat, lng });
-        else if (sameSpot(members) || instance.getZoom() >= instance.getMaxZoom()) {
+        else if (sameSpot(members) || groupedAt >= instance.getMaxZoom()) {
           latest.current.onSelectGroup(members.map((s) => s.id));
         } else {
           // Its pins, in the part of the map that is free. Always closer than
-          // now, also where that part is too small for them.
+          // where they are one circle, also where that part is too small for
+          // them. The map can be closer already, on its way to a place.
           const free = visible();
           const bounds = L.latLngBounds(members.map((s) => [s.lat, s.lng] as [number, number]));
           const fits = instance.getBoundsZoom(bounds, false, L.point(free.paddingTopLeft).add(free.paddingBottomRight));
-          const zoom = Math.min(Math.max(fits, instance.getZoom() + 1), instance.getMaxZoom());
+          const zoom = Math.min(Math.max(fits, groupedAt + 1), instance.getMaxZoom());
           const corners = [bounds.getSouthWest(), bounds.getNorthEast()].map((corner) => instance.project(corner, zoom));
           const middle = middleFor(instance, corners[0].add(corners[1]).divideBy(2), free, zoom);
           instance.setView(middle, zoom, still() ? { animate: false } : {});

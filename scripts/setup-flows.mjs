@@ -2948,9 +2948,8 @@ if (wants("moves")) {
     await went("to the pins of a circle", () => page.locator(".cluster-icon .cluster").first().click(), async () => (await pins()) > before);
     await context.close();
   }
-  for (const size of ["1280x800", "390x844"]) {
-    // A drag ends the flight to the person's city in the middle, at a zoom of
-    // its own: the pins must be apart as they are at that zoom.
+  // One sighting in each of six cities.
+  const sixCities = async (size) => {
     const context = await returning({ size });
     await device(context);
     await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
@@ -2963,6 +2962,39 @@ if (wants("moves")) {
     await waitForMap(page);
     await asks(page, 1);
     await page.waitForTimeout(500);
+    return { context, page };
+  };
+  for (const size of ["1280x800", "390x844"]) {
+    // Their circle, pressed on the way to the person's city: the map must not
+    // end up between the cities, where nothing is.
+    for (const after of [500, 1000]) {
+      const { context, page } = await sixCities(size);
+      await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
+      await page.waitForTimeout(after);
+      const pressed = await page.evaluate(() => {
+        const circle = document.querySelector(".cluster-icon .cluster");
+        if (!circle) return { says: "nothing", x: 0, y: 0 };
+        const { x, y, width, height } = circle.getBoundingClientRect();
+        return { says: circle.textContent, x: x + width / 2, y: y + height / 2 };
+      });
+      await page.mouse.click(pressed.x, pressed.y);
+      await page.waitForTimeout(2500);
+      const seen = await page.evaluate(() => {
+        const inside = (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return document.elementFromPoint(x + width / 2, y + height / 2)?.closest(".leaflet-marker-pane");
+        };
+        const circles = [...document.querySelectorAll(".cluster-icon .cluster")].filter(inside);
+        return circles.reduce((sum, { textContent }) => sum + Number(textContent), [...document.querySelectorAll(".pin-icon .pin")].filter(inside).length);
+      });
+      check(`${size}: the circle of six cities pressed ${after} ms into the flight to the person's city shows all six`, pressed.says === "6" && seen === 6, `${pressed.says} pressed, ${seen} on the map`);
+      await context.close();
+    }
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    // A drag ends the flight to the person's city in the middle, at a zoom of
+    // its own: the pins must be apart as they are at that zoom.
+    const { context, page } = await sixCities(size);
     const from = await mapPoint(page);
     await page.evaluate((spot) => window.__fix(spot), PHILADELPHIA);
     await page.waitForTimeout(900);

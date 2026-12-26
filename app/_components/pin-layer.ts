@@ -20,14 +20,15 @@ type Drawn = {
 // A tap, Enter or Space on a pin or a circle.
 type Actions = {
   onPin: (sighting: Sighting) => void;
-  onCluster: (members: Sighting[]) => void;
+  // zoom: the one they lie too close together at.
+  onCluster: (members: Sighting[], zoom: number) => void;
   // The marker drawn in this element has got focus.
   onFocus: (element: HTMLElement) => void;
 };
 
 export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Actions) {
   const layer = L.layerGroup().addTo(map);
-  const openedAt = map.getZoom();
+  let groupedAt = map.getZoom();
   let drawn = new Map<string, Drawn>();
   // Whether the markers have their names yet (nameAll).
   let named = false;
@@ -45,7 +46,7 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
       autoPanOnFocus: false,
     });
     const entry: Drawn = { marker, members, selected: false, language, html: htmlOf(members, false) };
-    const open = () => (entry.members.length > 1 ? onCluster(entry.members) : onPin(entry.members[0]));
+    const open = () => (entry.members.length > 1 ? onCluster(entry.members, groupedAt) : onPin(entry.members[0]));
     marker.on("click", open);
     // Not by way of a click: once the map was dragged, Leaflet drops a click
     // that didn't start with a press.
@@ -83,11 +84,12 @@ export function createPinLayer(map: L.Map, { onPin, onCluster, onFocus }: Action
   // that would group them for a zoom it is about to leave.
   // language: titles are texts, so they are made again when it changes.
   function draw(sightings: Sighting[], selectedId: string | null, zoom: number | null, language: unknown) {
+    if (zoom !== null) groupedAt = zoom;
     // The selected pin is always drawn on its own, on top.
     const selected = sightings.find((s) => s.id === selectedId);
     const groups = clusterSightings(
       sightings.filter((s) => s !== selected),
-      (lat, lng) => map.project([lat, lng], zoom ?? openedAt),
+      (lat, lng) => map.project([lat, lng], groupedAt),
     ).map(({ members }) => members);
     if (selected) groups.push([selected]);
 
