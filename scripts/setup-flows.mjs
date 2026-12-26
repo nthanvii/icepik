@@ -430,7 +430,13 @@ if (wants("terms")) {
   const elsewhere = asked.filter((r) => r.url.origin !== new URL(url).origin).map((r) => r.url.origin);
   check("Before \"I agree\", no other service is contacted", !elsewhere.length && !sockets.length, [...new Set([...elsewhere, ...sockets])].join(", "));
   check("...and nothing is sent to ICEPik's own server", asked.every((r) => r.method === "GET" && !r.url.pathname.startsWith("/api/")));
-  check("...and the page doesn't open a connection to anyone ahead of time", !(await page.locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]').count()));
+  // (Next.js names ICEPik's own site here: the browser is connected to it already.)
+  const hints = [
+    ...(await page.locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]').evaluateAll((links) => links.map((link) => link.href))),
+    ...((await context.request.get(url)).headers().link ?? "").split(/,\s*(?=<)/).filter((link) => /preconnect|dns-prefetch/.test(link)).map((link) => new URL(link.match(/<([^>]*)>/)[1], url).href),
+  ];
+  const others = hints.filter((href) => new URL(href).origin !== new URL(url).origin);
+  check("...and the page doesn't open a connection to anyone else ahead of time", !others.length, others.join(", "));
   check("...and the browser keeps nothing of ICEPik's, and location isn't asked for", (await page.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + (await indexedDB.databases()).length)) === 0 && (await geoCalls(page)) === 0);
   await agree(page);
   check("After it, the sightings are asked for", asked.some((r) => r.url.pathname === "/rest/v1/sightings"));
