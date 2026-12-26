@@ -341,6 +341,8 @@ Six new agents that hadn't seen the reasons for the changes read the whole stage
 | A double press on "Cancel" above the map starts a new report, on phones and tablets | 2.61, approved for stage 3 (it was there before stage 2) |
 | Two fingers put down without moving during the first flight leave the pins in one circle | 3.23, left: really rare |
 
+A seventh agent read the last two fixes. It found two more really rare things, which are written down in 3.1 and left. So the review ended there.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -1727,6 +1729,7 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Done in stage 2, as written. The view of the whole country now opens with one circle per city instead of a heap of pins. New check: `setup-flows.mjs` (`pins`), which failed on the code before.
 - Corrected after the stage's review: a drag that ended the flight to the person's city left all pins in one circle until the next zoom, and a sighting that came while two fingers were on the map could group the others for the wrong zoom. Pins are now grouped for the zoom the map last came to rest at, also when only a drag says so. New checks, which failed before: `setup-flows.mjs`, parts `moves` (1280x800 and 390x844) and `gestures`.
 - Corrected again after the review: a circle pressed while the map was still flying to the person's city took it to a place between the cities, often with no sighting at all. The zoom for its pins was worked out from where the flight was at that moment; now it is worked out from the zoom the circle was made for. New checks, which failed before: `setup-flows.mjs` (`moves`), at 1280x800 and 390x844, 0.5 and 1 second into the flight.
+- A new agent reviewed that last fix on 26 December 2026. Every press that landed on a circle showed all its sightings. Two things are left, both really rare: (1) with a mouse on a computer, late in such a flight, the circle can move away between pressing and letting go, and then the press does nothing. The map goes on to where it was going. It was the same before with the location button. (2) A circle pressed in the quarter second in which the map zooms to its deepest level does nothing; the next press works. Before the fix it opened the list.
 - Three tools for the translators (`fit.mjs`, `leftovers.mjs`, `review-export.mjs` in `scripts/i18n/`) waited for a pin at the opening view and stopped, because it shows a circle now. Found by the stage's review. The owner allowed the change there on 25 December 2026: they wait for a pin or a circle.
 - The accessibility check saw almost no pins any more for the same reason. It has a state of its own for them now, `pins`: 16 more screens, no failure.
 
