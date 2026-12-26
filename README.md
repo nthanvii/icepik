@@ -180,4 +180,4 @@ npx mapshaper@0.6.102 osm-148838.geojson -explode -each "$(cat scripts/service-a
 
 ## License
 
-MIT. See [LICENSE](LICENSE). `lib/service-area.json` is OpenStreetMap data, © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/).
+MIT. See [LICENSE](LICENSE). The font Outfit (`app/fonts/`) is under the [SIL Open Font License](app/fonts/OFL.txt). `lib/service-area.json` is OpenStreetMap data, © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/).
