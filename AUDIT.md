@@ -429,6 +429,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
 | 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
 | 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
+| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | ask |  |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | after stage 2 |  |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
@@ -476,6 +477,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
 | 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  | done in stage 2 |
+| 3.23 | Two fingers put on the map and lifted without moving, during the first flight, leave the pins in one circle | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 4.1 | Covers drawn on one photo are lost when another photo finishes loading, and the face is posted | C | first | low | small | yes | approved | done, `aa70ce4`, in pull request 38 |
 | 4.2 | A cover that has just been painted can be replaced by the uncovered photo again | C | first | low | small | yes | approved | done, `24d0d22`, in pull request 38 |
 | 4.3 | "Post sighting" pressed at the moment a photo closes sends it without its new covers | C | first | low | small | yes | approved | done, `40cad7f`, in pull request 38 |
@@ -1414,7 +1416,7 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Checks: none yet.
 - The owner, 24 December 2026: yes, in stage 2, with the helper of 4.37 (`pressedSoonAfter`). Only presses right after something opened are ignored; Escape, Back and typing work at once. A check for each of the three cases, and one that a normal press after the half second still works.
 - Done in stage 2 as you said, for everything that opens a dialog or starts a report from the map screen (`useSecondPress` in `lib/double-press.ts`). Enter and Space count as typing and are never held back. New checks: `setup-flows.mjs` (`twice`), 20 of them: the three cases, on a phone, a tablet and a computer; Escape, Back and Enter right after; and a normal press after the half second. The checks that press something just after opening it now wait for it (`scripts/lib/opened.mjs`). Buttons that switch something on and off (the profile menu's, and Reports on a computer) still count every press, as before.
-- More cases, found by the stage's review and fixed too: what a press brings back wasn't covered. After "Move pin", a double press on "Use this spot" posted the report on a computer, and one on "Back to the form" threw it away without asking. "Set on map" pressed twice saved Home where the second press landed. After a double tap on the map for Home, the setup came back and the second tap pressed one of its buttons. All were there before stage 2. Now the half second holds for every dialog, banner and naming form that comes on screen, also when it comes back. New checks: `setup-flows.mjs` (`twice`), 6 more; 5 of them failed before.
+- More cases, found by the stage's review and fixed too: what a press brings back wasn't covered. After "Move pin", a double press on "Use this spot" posted the report on a computer, and one on "Back to the form" threw it away without asking. "Set on map" pressed twice saved Home where the second press landed. After a double tap on the map for Home, the setup came back and the second tap pressed one of its buttons. All were there before stage 2. Now the half second holds for every dialog, naming form and banner for choosing a spot that comes on screen, also when it comes back. What is still open is 2.61. New checks: `setup-flows.mjs` (`twice`), 6 more; 5 of them failed before.
 
 ### 2.58 Presses and moves on the map while a dialog is on its way
 - Group: C. Stage: 2, with 2.57. Risk: low. Effort: small. Recommend: yes, then. Found by the fourth review of stage 1, 25 December 2026. Side effects of 2.27 and 2.50. Tried by me too.
@@ -1436,6 +1438,18 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - How often: really rare. It takes a search and the star in the middle of placing a report.
 - Problem: the report ends without a word, and its "New sighting" pin stays on the map until the next report is begun. Nothing is posted. With a filled-in form behind, the form comes back on top of the naming form, with everything in it.
 - If it should be fixed: `nameSearched` in `app/_components/place-choice.tsx` does first what `pickPlace` does, as 6.19 did for "Set on map".
+
+### 2.61 On a phone or tablet, a double press on "Cancel" above the map starts a new report
+- Group: B (a press is ignored for a moment, as in 2.57). Stage: 3. Risk: low. Effort: small. Recommend: yes. Found by the stage's review, 26 December 2026. It was there before this work.
+- How often: at every double press on these buttons, on a phone or tablet. Nothing is posted, and "Cancel" pressed once works.
+- Where: `app/_components/map-app.tsx` (`onTop`).
+- Problem: 2.57 covers what comes on screen over the map, not the map that is there again when something closes. Tried in a browser with 130 ms between the presses, the same before stage 2:
+  - "Cancel" of the banner for choosing a spot, at 390x844 and 820x1180: the second press lands on "Submit a report", which is back in that place, and the banner is there again.
+  - "Cancel" or "Save" of the form for naming a place, at 820x1180: the form of a report for that place opens.
+  - Really rare: "Show me on the map again" in the setup, on a phone: the second press lands on Know Your Rights at the bottom.
+  - At 1280x800 none of this happens.
+- Fix: when something closes, ignore a second press in the same place as the first for half a second. Only in the same place, because people know the map already and may press something else on it at once. The setup's look at the map counts as something that opens.
+- Checks: add the cases to `setup-flows.mjs` (`twice`), and one that a quick press somewhere else still works.
 
 ## Speed (area 2)
 
@@ -1883,6 +1897,12 @@ Also read in full: HANDOFF.md and sightings-map.tsx (both agents), sighting-card
 - Fix: count these limits only while the page is visible.
 - Checks: none.
 - Done in stage 2: the time limit for the vector map only runs while the page is in view. New checks: `setup-flows.mjs` (`drawing`): a page in a background tab goes on waiting, and once it is in view the simpler picture still comes if the vector map doesn't. Both failed on the code before.
+
+### 3.23 Two fingers put on the map and lifted without moving, during the first flight, leave the pins in one circle
+- Group: C. Stage: 2. Risk: low. Effort: small. Recommend: no. Found by the stage's review, 26 December 2026. It came with 3.1.
+- How often: really rare. It takes two fingers within the second and a half of the flight to the person's city that don't move at all.
+- Problem: the flight stops there, and Leaflet reports neither the end of the zoom nor of the move. The pins stay in the circle of the opening view until the map moves a little.
+- If it should be fixed: set the zoom once more when a touch ends (`app/_components/sightings-map.tsx`, next to `zoomend moveend`).
 
 ## Checked, nothing to do (area 3)
 
