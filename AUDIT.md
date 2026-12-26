@@ -287,7 +287,7 @@ New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `
 
 ### Where the code is now (stage 2)
 
-`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,381 now. `sightings-map.tsx` had 920 and has 614. What left them:
+`map-app.tsx` had 2,957 lines at the start of stage 2 and has 1,388 now. `sightings-map.tsx` had 920 and has 622. What left them:
 
 | Was in `app/_components/map-app.tsx` | Is now |
 |---|---|
@@ -314,6 +314,33 @@ New: `app/_components/map-code.tsx` (loads the map screen), `lib/later.ts` and `
 
 New: `instrumentation-client.ts` and `app/api/map-files/route.ts` (the map's files are asked for sooner, 1.37 and 1.38), `lib/pin-check.ts` (loads the check of a spot, `lib/pinnable.ts`, with the report form instead of before the pins, 1.45), `lib/leaflet-parts.js` (the parts of Leaflet that ICEPik uses; `next.config.ts` puts it in Leaflet's place, 1.46), `lib/i18n/formatters.ts` (keeps the browser's number and plural rules), `lib/motion.ts` (`still`: less motion is asked for), `scripts/lib/opened.mjs`, `live-feed.mjs` and `sender.mjs` (for the checks).
 
+### What the review of stage 2 found
+
+Six new agents that hadn't seen the reasons for the changes read the whole stage on 25 and 26 December 2026, each a part of it. Every finding was tried again in a browser before it was called real, on the code of the stage and on the code before it.
+
+| Found | What was done |
+|---|---|
+| A drag that ends the flight to the person's city leaves all pins in one circle | fixed, 3.1 (caused by 3.1) |
+| A sighting that comes while two fingers are on the map leaves the others grouped for the wrong zoom | fixed, 3.1 (caused by 3.1) |
+| Tab to a pin to the right of the map or below it: it isn't brought into view | fixed, 3.16 (half done before) |
+| A double press on "Use this spot" or "Back to the form" after "Move pin" posts the report, or throws it away | fixed, 2.57 (old) |
+| "Set on map" pressed twice saves Home where the second press lands | fixed, 2.57 (old) |
+| Two taps on the map for Home: the second one presses a button of the setup (found while fixing the two above) | fixed, 2.57 (old) |
+| A message stays after another one was closed while the browser asks for the location | fixed, 2.59 (caused by 2.15) |
+| Far to the west, Hawaii and other places can be in view without their pins | left, really rare, 3.14 |
+| The search's star drops a report that is being placed | left, really rare, 2.60 (old) |
+| Nothing checked that pins get their names | a check, 1.42 |
+| AUDIT.md said that the build notices every missing part of Leaflet, and what happens when the check of the spot isn't downloaded | corrected, 1.46 and 1.45 |
+| Comments that named a file that isn't there, or promised too much | corrected |
+| After "Clear this device", the live updates of whoever agrees next start with the old account's token | fixed, 5.2 (caused by 5.2) |
+| "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server (three cases) | really rare, 7.31, for you to decide (two older and better than before, one caused by 5.2) |
+| Three of the translators' tools stop at the first screen | fixed, 3.1 (caused by 3.1) |
+| Six checks that could pass although the app was wrong: the map with less motion, the circle around the person's dot, the keyboard after a dialog opened, requests that are still open while the device is cleared, a message that never came, a reload that didn't fail | stricter now. The first four fail on copies that were broken on purpose |
+| `setup-flows.mjs` run whole failed at one check; the sender's stand-in gave the network back too early; the accessibility check saw almost no pins any more | corrected |
+| A circle pressed during the flight to the person's city takes the map to a place without sightings | fixed, 3.1 (caused by 3.1) |
+| A double press on "Cancel" above the map starts a new report, on phones and tablets | 2.61, for you to decide (it was there before stage 2) |
+| Two fingers put down without moving during the first flight leave the pins in one circle | 3.23, left: really rare |
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -338,10 +365,10 @@ One line for each item. The details are under its ID further down. "First" means
 
 | Group | First | Stage 1 | Stage 2 | Stage 3 | All |
 |---|---|---|---|---|---|
-| A, speed and refactors | 0 | 16 | 30 | 32 | 78 |
-| B, behavior changes | 4 | 8 | 13 | 60 | 85 |
-| C, bugs | 13 | 18 | 45 | 42 | 118 |
-| All | 17 | 42 | 88 | 134 | 281 |
+| A, speed and refactors | 0 | 16 | 38 | 32 | 86 |
+| B, behavior changes | 4 | 8 | 13 | 62 | 87 |
+| C, bugs | 13 | 18 | 54 | 42 | 127 |
+| All | 17 | 42 | 105 | 136 | 300 |
 
 "If measured": only if a measurement shows a gain. "Yes, low": yes, with low priority. "After stage 2": the owner decides at checkpoint 2. "Leave": really rare, so the owner decided not to fix it (see "The owner's rule for rare problems"). An empty status means not started.
 
