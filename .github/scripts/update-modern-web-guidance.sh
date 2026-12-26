@@ -6,10 +6,10 @@
 # same. Only those three files are kept; the skill runs the package with npx
 # when it is used, so the guides are not copied.
 #
-# Run from the repository root. It changes files and nothing else: the
-# workflow (.github/workflows/update-modern-web-guidance.yml) does the git
-# and pull-request part. It stops, leaving both copies as they were, if what it
-# downloaded doesn't look like the skill.
+# Run from the repository root; AGENTS.md says when. It changes files and
+# nothing else: whoever runs it reads the change and commits it. It stops,
+# leaving both copies as they were, if what it downloaded doesn't look like
+# the skill.
 set -euo pipefail
 
 dests=(".claude/skills/modern-web-guidance" ".agents/skills/modern-web-guidance")
