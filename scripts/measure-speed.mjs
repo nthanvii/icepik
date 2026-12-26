@@ -34,6 +34,11 @@
 //           a finger's move to the next picture (Event Timing; frames for
 //           moving the map), the worst of each: `key`, `move`, `form`, `card`,
 //           `menu`, `settings`. `…-shown` is until the thing itself is there.
+//   drag    Only when --only names it: the same finger over the same map, with
+//           Chrome's own record of each move, from the finger to the screen:
+//           `move-shown`, the worst, and `move-shown-middle`. `move` can be
+//           longer than that: while a finger moves, Chrome puts the signal it
+//           ends with behind the pictures. Recording slows the page a little.
 // A screen counts as visible when its content is in the window, at least half
 // opaque and in a finished frame.
 //
@@ -51,6 +56,7 @@ import { blockCarto } from "./stand-in-tile.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const GROUPS = ["first", "read", "return", "taps"];
+const ALL_GROUPS = [...GROUPS, "drag"];
 const args = cli({
   name: "scripts/measure-speed.mjs",
   about: "measures ICEPik's speed on a slowed phone, for one build or two side by side.",
@@ -60,7 +66,7 @@ const args = cli({
     labels: "a,b:names for them, such as their commits (default before,after)",
     runs: "n:runs of each group (default 5)",
     cpu: "times:processor slowdown (default 4)",
-    only: `a,b:only these groups (${GROUPS.join(", ")})`,
+    only: `a,b:only these groups (${GROUPS.join(", ")}; or drag, which only runs when named)`,
     lang: "a,b:browser languages (default en)",
     out: "file:every run, as JSON",
     videos: "dir:record both visits as videos instead of measuring",
@@ -77,7 +83,7 @@ if (!Number.isInteger(RUNS) || RUNS < 1) fail("runs", "--runs is a whole number"
 let cpu = Number(args.cpu ?? 4);
 if (!(cpu >= 1)) fail("cpu", "--cpu is 1 or more", "Use --cpu 4, or --calibrate");
 const groups = (args.only ?? GROUPS.join(",")).split(",");
-for (const group of groups) if (!GROUPS.includes(group)) fail("only", `Unknown group ${group}`, `Pick from ${GROUPS.join(", ")}`);
+for (const group of groups) if (!ALL_GROUPS.includes(group)) fail("only", `Unknown group ${group}`, `Pick from ${ALL_GROUPS.join(", ")}`);
 const LOCALES = { en: "en-US", es: "es-US", id: "id-ID" };
 const langs = (args.lang ?? "en").split(",");
 for (const lang of langs) if (!LOCALES[lang]) fail("lang", `Unknown language ${lang}`, `Pick from ${Object.keys(LOCALES).join(", ")}`);
@@ -114,6 +120,8 @@ const METRICS = {
   "form-shown": ["ms", null, "info"],
   "card-shown": ["ms", null, "info"],
   "settings-shown": ["ms", null, "info"],
+  "move-shown": ["ms", null, "info"],
+  "move-shown-middle": ["ms", null, "info"],
 };
 
 // --- In the page -----------------------------------------------------------
@@ -358,7 +366,31 @@ function pinsLike(rows) {
   }));
 }
 
-async function tapsVisit(url, lang) {
+// Chrome's own record of what it does, from now until the function it gives
+// back is called: how long each move of a finger took to show, in ms.
+async function recordMoves(cdp) {
+  const events = [];
+  cdp.on("Tracing.dataCollected", ({ value }) => events.push(...value.filter(({ name }) => name === "EventLatency")));
+  await cdp.send("Tracing.start", { traceConfig: { includedCategories: ["cc", "benchmark"] } });
+  return async () => {
+    const complete = new Promise((resolve) => cdp.once("Tracing.tracingComplete", resolve));
+    await cdp.send("Tracing.end");
+    await complete;
+    const open = new Map();
+    const times = [];
+    for (const { ph, pid, id, id2, ts, args } of events.sort((a, b) => a.ts - b.ts)) {
+      const key = `${pid} ${id ?? JSON.stringify(id2)}`;
+      if (ph === "b") open.set(key, [...(open.get(key) ?? []), { ts, args }]);
+      const start = ph === "e" ? open.get(key)?.pop() : null;
+      const type = (start?.args?.event_latency ?? args?.event_latency)?.event_type;
+      if (start && type === "TOUCH_MOVED") times.push((ts - start.ts) / 1000);
+    }
+    return times;
+  };
+}
+
+// drag: only the finger over the map, with Chrome's own record of it.
+async function tapsVisit(url, lang, drag = false) {
   const context = await newContext(lang, { storageState: await returningState(url, lang) });
   try {
     const { page, cdp, speed, quiet } = await openPage(context);
@@ -403,6 +435,7 @@ async function tapsVisit(url, lang) {
     await quiet();
 
     // One finger, back and forth over the middle of the map for 1.5 seconds.
+    const recorded = drag ? await recordMoves(cdp) : null;
     const dragStart = await page.evaluate(() => performance.now());
     const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
     await touch("touchStart", 300, 420);
@@ -412,6 +445,11 @@ async function tapsVisit(url, lang) {
     }
     await touch("touchEnd");
     await quiet(700);
+    if (recorded) {
+      const times = await recorded();
+      if (times.length < 5) throw new Error("Chrome recorded no moves of the finger");
+      return { "move-shown": Math.max(...times), "move-shown-middle": middle(times) };
+    }
     const moves = (await speed()).moves.filter(([at]) => at >= dragStart).map(([, ms]) => ms);
     if (moves.length < 5) throw new Error("The map didn't get the finger's moves");
     run.move = Math.max(...moves);
@@ -450,6 +488,7 @@ const VISITS = {
   read: (url, lang) => firstVisit(url, lang, true),
   return: (url, lang) => returnVisit(url, lang),
   taps: (url, lang) => tapsVisit(url, lang),
+  drag: (url, lang) => tapsVisit(url, lang, true),
 };
 
 // --- The sitting -----------------------------------------------------------
