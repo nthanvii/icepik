@@ -11,7 +11,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
 - [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
 - [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still missed its target then, due at the end of stage 2. Pull request nthanvii/icepik#40, merged into `main` on 24 December 2026 as `2e7cdc9`; live since then
-- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin is a tie with its target. Checkpoint 3, the owner's answer and the pull request, is still ahead
+- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin meets its target, but not by much. Checkpoint 3, the owner's answer and the pull request, is still ahead
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
 ## Start
@@ -360,26 +360,26 @@ Not tried this way: alerts, touch, the iPhone's keyboard and Home Screen, HEIC p
 
 ### The end of stage 2
 
-Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/`, the files that start with `stage-2`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 3.9. "Checkers": agents that had only the repository and `PROOF.md`.
+Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/stage-2-final/`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 5.5. "Checker": an agent that had only the repository and `PROOF.md`, slowdown 5.2. The last build is `d572e19`.
 
-| What | `0b2af95` | `01b2b52` | Checkers | Target |
+| What | `0b2af95` | `d572e19` | Checker | Target |
 |---|---|---|---|---|
-| Terms screen visible, first visit | 2.79 s | 0.64 s | 0.63 s | 1.5 s: met |
+| Terms screen visible, first visit | 2.83 s | 0.66 s | 0.63 s | 1.5 s: met |
 | Downloaded to show it | 576 KB | 240 KB | 240 KB | 275 KB: met |
-| First pin, returning person, empty cache | 3.65 s | 2.44 s | 2.52, 2.50 and 2.40 s | 2.5 s: **a tie, not a proven pass** (19 of 28 runs are under it) |
-| "I agree" reacts to a tap | 2.83 s | 2.02 s | 2.06 s | not slower: met |
-| From "I agree" to the first pin, tapped at once | 1.22 s | 0.98 s | 1.04 s | not slower: met |
-| The same, tapped after 5 seconds | 0.93 s | 0.78 s | 0.80 s | not slower: met |
+| First pin, returning person, empty cache | 3.79 s | 2.46 s (2.40 in the sitting before) | 2.37, 2.37 and 2.34 s | 2.5 s: **met, but not by much** (32 of 35 runs) |
+| "I agree" reacts to a tap | 2.85 s | 2.28 s | 2.01 s | not slower: met |
+| From "I agree" to the first pin, tapped at once | 1.29 s | 1.03 s | 0.98 s | not slower: met |
+| The same, tapped after 5 seconds | 1.04 s | 0.84 s | 0.83 s | not slower: met |
 | JavaScript to show the terms | 316 KB | 152 KB | 152 KB | 185 KB: met |
-| A key in the search | 224 ms | 48 ms | 56 ms | 200 ms: met |
-| Opening a pin | 528 ms | 304 ms | 376 ms | 200 ms: missed |
-| Opening Settings | 256 ms | 232 ms, no proven difference | 256 ms | 200 ms: missed |
-| Moving the map | 187 ms | 276 ms, no proven difference | 380 ms | 200 ms: missed; in Chrome's own record no difference was found |
-| Main thread blocked until the page is quiet | 1.01 s | 0.95 s, no proven difference | 1.15 s | 0.3 s: missed |
+| A key in the search | 256 ms | 64 ms | 48 ms | 200 ms: met |
+| Opening a pin | 560 ms | 384 ms | 320 ms | 200 ms: missed |
+| Opening Settings | 296 ms | 280 ms, no proven difference | 224 ms | 200 ms: missed |
+| Moving the map | 220 ms | 252 ms, no proven difference | 264 ms | 200 ms: missed; in Chrome's own record no difference was found |
+| Main thread blocked until the page is quiet | 1.31 s | 1.31 s, no proven difference | 1.01 s | 0.3 s: missed |
 
-What stands in the way of the first pin, and what was tried last, is in `PROOF.md` ("The first pin"). The one thing left that seemed to help was the font (1.9). The owner said yes to it, and it is in.
+The first pin was a tie with its target until the font came later for people who come back (1.9). What stands in the way of more, and what was tried last, is in `PROOF.md` ("The first pin").
 
-All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3; 10.3 is there in dark mode too when it is asked for). Agents with only the repository and `PROOF.md` ran the commands for stage 2 again. The numbers of the checks, the bugs and the sizes were the same (the bug row of 7.5 and 7.28 depends on chance). The times fit within 10 percent, except those of the taps and of the blocked main thread, which change by 10 to 40 percent from one sitting to the next. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.39, 1.41, 3.1, 3.14, 3.23, 7.30, 7.31).
+All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3; 10.3 is there in dark mode too when it is asked for). Five agents with only the repository and `PROOF.md` ran the commands for stage 2 again: four on the build before the later font, one on the last build. The numbers of the checks, the bugs and the sizes were the same (the bug row of 7.5 and 7.28 depends on chance). The times fit within 10 percent, except those of the taps, of "I agree" and of the blocked main thread, which change by 10 to 40 percent from one sitting to the next. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.9, 1.39, 1.41, 3.1, 3.14, 3.23, 7.30, 7.31).
 
 ## Areas read
 
