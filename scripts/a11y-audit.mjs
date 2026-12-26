@@ -98,8 +98,9 @@ const list = (value, all) => (value ? value.split(",").filter((v) => all.include
 const sizes = list(option("sizes"), [...SIZES, ...NARROW]);
 const schemes = list(option("schemes"), SCHEMES);
 // The map opens with a circle for all sightings of a city. "pins" is only for
-// this script: their pins, closer to.
-const states = list(option("states"), [...STATES, "pins"]);
+// this script: their pins, closer to. Before the states that allow location:
+// from then on the map flies to the city by itself.
+const states = list(option("states"), STATES.toSpliced(STATES.indexOf("map-only") + 1, 0, "pins"));
 async function showPins(page, { compact }) {
   await STEPS["map-only"](page, { compact });
   await settle(page);
