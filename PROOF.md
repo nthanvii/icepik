@@ -1,8 +1,8 @@
 # Proof: ICEPik loads faster
 
-**The first pin, the required target of stage 2, is a tie with its target, not a proven pass:** 2.44 s in my sitting, and 2.52, 2.50 and 2.40 s in three sittings of independent checkers. The target is 2.5 s. See "The first pin".
+**The first pin, the required target of stage 2, meets its target of 2.5 s, but not by much:** 2.40 and 2.46 s in my two sittings, and 2.37, 2.37 and 2.34 s in three sittings of an independent checker. 32 of the 35 runs were at or under 2.5 s. At the start it took 3.7 s. See "The first pin".
 
-Agents that had only the repository and this file built both versions and repeated this file's commands: for stage 1 on 25 December 2026, for stage 2 on 26 December 2026 (three agents, and a fourth for what was corrected after them). What they found wrong is corrected. "The checker" in the speed table is the one of them that repeated all of it. Every run of theirs is in `docs/speed/stage-2-checkers/`.
+Agents that had only the repository and this file built both versions and repeated this file's commands: for stage 1 on 25 December 2026, for stage 2 on 26 December 2026. Four of them checked `01b2b52`, the build before the font came later for people who come back (1.9). The fifth checked `d572e19`, the last one: all of the speed, and the checks that had changed. What they found wrong is corrected. "The checker" in the speed table is the fifth. Its runs are in `docs/speed/stage-2-final/` (the files that start with `checker`), those of the others in `docs/speed/stage-2-checkers/`.
 
 The tables have a command for every row. What no command shows says so, or is listed at the end. What each change does and why is in `AUDIT.md`, under the same item number.
 
@@ -23,8 +23,8 @@ You need Node.js 22, git, curl and Playwright with Chromium, installed where `re
 
 ```bash
 # Paste into bash, in a fresh clone of the repository. Everything goes to
-# ../proof/<commit>; the layout check also writes pictures to /tmp/icepik-capture. END is the last commit of stage 2 that changes the app,
-# TOOLS the commit that the measuring script is taken from.
+# ../proof/<commit>; the layout check also writes pictures to /tmp/icepik-capture. END is the end of stage 2 (the app is the one
+# of 76660fb, a check changed after it), TOOLS the commit that the measuring script is taken from.
 END=d572e19 TOOLS=d572e19
 export NEXT_TELEMETRY_DISABLED=1
 unset NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_CARTO_KEY
@@ -115,7 +115,7 @@ The checks for alerts and for the glass colours start `next dev`, not the produc
 
 ## Speed
 
-The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 5.5 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run of my sitting is in `docs/speed/stage-2-final/mine.json`. "Stage 1" is the middle of that stage's own sitting (the table is further down), so compare it only roughly. The build before the later font (1.9), `01b2b52`, was measured too, by me and by checkers: `docs/speed/stage-2.json`, `stage-2-taps.json`, `stage-2-drag.json` and `stage-2-checkers/`.
+The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 5.5 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-2-final/`: mine in `mine.json` (`move-shown` in `mine-drag.json`), the checker's in `checker.json` (`checker-drag.json`), at a slowdown of 5.2. "Stage 1" is the middle of that stage's own sitting (the table is further down), so compare it only roughly. The build before the later font (1.9), `01b2b52`, was measured too, by me and by checkers: `docs/speed/stage-2.json`, `stage-2-taps.json`, `stage-2-drag.json` and `stage-2-checkers/`.
 
 ```bash
 speed --calibrate --runs 7
@@ -125,41 +125,41 @@ This takes about 17 minutes, and nothing else may run meanwhile. The number befo
 
 | Name | What | `0b2af95` | Stage 1 | `d572e19` |  | The checker | Target |
 |---|---|---|---|---|---|---|---|
-| `pin` | First pin, returning person, empty cache | 3787 (3723 to 3847) ms | 3095 | 2461 (2354 to 2564) ms | faster | being measured | **2500: a tie**, see below |
-| `terms` | The terms and "I agree" are painted | 2831 (2754 to 2872) ms | 638 | 661 (628 to 671) ms | faster | being measured | 1500: met |
-| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 | 239.9 KB | smaller | being measured | 275: met |
-| `js` | Scripts among `kb` | 316.0 KB | 151.4 | 152.3 KB | smaller | being measured | 185: met |
-| `reacts` | "I agree" reacts to a tap | 2853 (2787 to 2926) ms | 2114 | 2282 (2027 to 2336) ms | faster | being measured | not slower: met |
-| `agree` | From "I agree", tapped at once, to the first pin | 1288 (1165 to 1383) ms | 1151 | 1027 (953 to 1209) ms | no proven difference | being measured | not slower: met |
-| `agree-read` | ...tapped after 5 seconds of reading | 1041 (951 to 1140) ms | 1076 | 836 (565 to 992) ms | no proven difference | being measured | not slower: met |
-| `blocked` | Main thread blocked until the page is quiet, returning person, empty cache | 1305 (1105 to 1543) ms | 1086 | 1309 (1008 to 1652) ms | no proven difference | being measured | 300: missed |
-| `blockedToPin` | ...the part of it before the first pin (not printed, only in `speed.json`) | 775 (655 to 912) ms | not compared | 475 (384 to 596) ms | faster | being measured | |
-| `key` | A key in the search | 256 (200 to 312) ms | 312 | 64 (48 to 64) ms | faster | being measured | 200: met |
-| `move` | Moving the map with 200 pins | 220 (187 to 325) ms | 223 | 252 (175 to 415) ms | no proven difference | being measured | 200: missed |
-| `move-shown` | ...the same, as Chrome itself records it. Two sittings of its own (`--only drag`) | 162 (147 to 177) ms | not measured | 162 (152 to 191) ms | no proven difference | being measured |  |
-| `card` | Opening a pin | 560 (520 to 672) ms | 568 | 384 (328 to 448) ms | faster | being measured | 200: missed |
-| `settings` | Opening Settings | 296 (256 to 400) ms | 272 | 280 (240 to 288) ms | no proven difference | being measured | 200: missed |
-| `form` | Opening the report form | 144 (128 to 160) ms | 144 | 144 (136 to 160) ms | no proven difference | being measured | 200: met |
-| `menu` | Opening the profile menu | 144 (128 to 168) ms | 136 | 136 (128 to 152) ms | no proven difference | being measured | 200: met |
-| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | 128.6 | 128.4 KB | more, on purpose (1.2) | being measured |  |
-| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 | 408.6 KB | smaller | being measured |  |
-| `pin-cached` | First pin, full cache | 2782 (2443 to 3450) ms | 1637 | 1495 (1295 to 1770) ms | faster | being measured |  |
+| `pin` | First pin, returning person, empty cache | 3787 (3723 to 3847) ms | 3095 | 2461 (2354 to 2564) ms | faster | 3684 → 2365 (2336 to 2415) ms | 2500: met, see below |
+| `terms` | The terms and "I agree" are painted | 2831 (2754 to 2872) ms | 638 | 661 (628 to 671) ms | faster | 2746 → 630 ms | 1500: met |
+| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 | 239.9 KB | smaller | 575.5 → 239.9 KB | 275: met |
+| `js` | Scripts among `kb` | 316.0 KB | 151.4 | 152.3 KB | smaller | 316.0 → 152.3 KB | 185: met |
+| `reacts` | "I agree" reacts to a tap | 2853 (2787 to 2926) ms | 2114 | 2282 (2027 to 2336) ms | faster | 2780 → 2010 ms | not slower: met |
+| `agree` | From "I agree", tapped at once, to the first pin | 1288 (1165 to 1383) ms | 1151 | 1027 (953 to 1209) ms | no proven difference | 1205 → 975 ms, faster | not slower: met |
+| `agree-read` | ...tapped after 5 seconds of reading | 1041 (951 to 1140) ms | 1076 | 836 (565 to 992) ms | no proven difference | 949 → 830 ms, faster | not slower: met |
+| `blocked` | Main thread blocked until the page is quiet, returning person, empty cache | 1305 (1105 to 1543) ms | 1086 | 1309 (1008 to 1652) ms | no proven difference | 1011 → 1005 ms | 300: missed |
+| `blockedToPin` | ...the part of it before the first pin (not printed, only in `speed.json`) | 775 (655 to 912) ms | not compared | 475 (384 to 596) ms | faster | 609 → 373 ms | |
+| `key` | A key in the search | 256 (200 to 312) ms | 312 | 64 (48 to 64) ms | faster | 216 → 48 ms | 200: met |
+| `move` | Moving the map with 200 pins | 220 (187 to 325) ms | 223 | 252 (175 to 415) ms | no proven difference | 203 → 264 ms | 200: missed |
+| `move-shown` | ...the same, as Chrome itself records it. Two sittings of its own (`--only drag`) | 162 (147 to 177) ms | not measured | 162 (152 to 191) ms | no proven difference | 140 → 136 ms |  |
+| `card` | Opening a pin | 560 (520 to 672) ms | 568 | 384 (328 to 448) ms | faster | 472 → 320 ms | 200: missed |
+| `settings` | Opening Settings | 296 (256 to 400) ms | 272 | 280 (240 to 288) ms | no proven difference | 248 → 224 ms | 200: missed |
+| `form` | Opening the report form | 144 (128 to 160) ms | 144 | 144 (136 to 160) ms | no proven difference | 136 → 128 ms | 200: met |
+| `menu` | Opening the profile menu | 144 (128 to 168) ms | 136 | 136 (128 to 152) ms | no proven difference | 120 → 112 ms | 200: met |
+| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | 128.6 | 128.4 KB (0 in one run, where the tap came first) | more, on purpose (1.2) | 0 → 128.4 KB |  |
+| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 | 408.6 KB | smaller | 987.4 → 408.5 KB |  |
+| `pin-cached` | First pin, full cache | 2782 (2443 to 3450) ms | 1637 | 1495 (1295 to 1770) ms | faster | 2398 → 1232 ms |  |
 
 What the checker's numbers and more runs say about this table:
 
-- All sizes agree to 0.1 KB, and `terms`, `reacts`, `agree`, `key`, `pin` and `pin-cached` are clearly faster in both sittings.
-- `agree-read` was faster again (18 percent), but the checker's ranges overlap, so that isn't proven. "Not slower" holds in both.
-- `card`: the middle was 32 to 42 percent lower in all six sittings. The ranges are apart in both of my sittings, and touch or overlap in the checker's four. It is over its target every time.
+- All sizes agree to 0.1 KB, and `terms`, `reacts`, `key`, `card`, `pin` and `pin-cached` are clearly faster in both sittings.
+- `agree` and `agree-read`: the middle is 12 to 20 percent lower in both. The ranges are apart in the checker's sitting and overlap in mine, so "faster" isn't proven. "Not slower" holds in both.
+- `card`: 31 and 32 percent lower. It is still over its target.
 - `settings`: no proven difference in any sitting.
-- `move` is the slowest single picture of a drag, so it jumps around. In the table the **new** build is the slower one (276 against 187 ms). Measured again on its own, 14 runs each, it was 178 (156 to 288) ms before and 183 (147 to 278) ms now (`docs/speed/stage-2-taps.json`). In the checker's four sittings (`full.json`, `taps-1` to `taps-3`) the middle of the new build was higher every time, by 52 to 189 ms. The ranges overlap in all six. By this way of measuring, which is the brief's, the goal is missed, and it may have become slower.
-- `move-shown` was added because of that. The script ends `move` with a signal in the page, and while a finger moves, Chrome puts that signal behind the pictures. `--only drag` reads from Chrome's own record how long each move takes from the finger to the screen. In that no difference was found: the worst move of a drag took 158 ms before and 124 now in my sitting, and 130 and 139 in the checker's (`docs/speed/stage-2-drag.json` and `drag.json`). The middle move took 62 and 64 ms in mine, and 68 and 67 in the checker's. Why `move` comes out higher is not shown.
+- `move` is the slowest single picture of a drag, so it jumps around. In both sittings the **new** build is the slower one (252 against 220, and 264 against 203 ms), as in the six sittings with `01b2b52`: there, once by 5 ms (14 runs each) and else by 52 to 189. The ranges overlap every time. By this way of measuring, which is the brief's, the goal is missed, and it may have become slower.
+- `move-shown` was added because of that. The script ends `move` with a signal in the page, and while a finger moves, Chrome puts that signal behind the pictures. `--only drag` reads from Chrome's own record how long each move takes from the finger to the screen. In that no difference was found: the worst move of a drag took 162 ms before and 162 now in my sitting, and 140 and 136 in the checker's. The middle move took 78 and 79 ms in mine, and 69 and 69 in the checker's. Why `move` comes out higher is not shown.
 
 ```bash
 speed --only taps --runs 14 --cpu <n>
 speed --only drag --runs 7 --cpu <n>
 ```
 
-The first of these takes about 14 minutes, the second about 5.
+The first of these takes about 14 minutes, the second about 6.
 
 ## The first pin
 
@@ -169,13 +169,19 @@ The target: 2,500 ms or less. Calibrated sittings, 7 runs each, in the order the
 |---|---|---|---|
 | Mine, the first (`docs/speed/stage-2-final/mine-drifted.json`). The computer got slower in the last two of the 7 runs: `0b2af95` took 3,864 and 4,061 ms in them | 3728 ms | 2396 (2393 to 2925) ms | 6 of 7 |
 | Mine, the second (`mine.json`) | 3787 ms | 2461 (2354 to 2564) ms | 5 of 7 |
-| The checker | being measured | | |
+| The checker (`checker.json`) | 3684 ms | 2365 (2336 to 2415) ms | 7 of 7 |
+| The checker, calibrated anew (`checker-pin-1.json`) | 3681 ms | 2367 (2333 to 2405) ms | 7 of 7 |
+| The checker, calibrated anew (`checker-pin-2.json`) | 3678 ms | 2338 (2310 to 2396) ms | 7 of 7 |
+
+So the middle of every sitting is under the target, by 40 to 160 ms, and 32 of the 35 runs are. The three others came while the computer was slower: one in the last two runs of my first sitting, two in my second, where the old build took 3,787 ms instead of 3,700. The new build is about 1.3 seconds faster every time. On a phone or a connection a little slower than the brief's, the pin comes after 2.5 seconds.
+
+Without the later font (`01b2b52`), the same command gave 2,438, 2,523, 2,503 and 2,404 ms on the same day, and 19 of 28 runs at or under the target. The two builds in turns, 12 runs each: 2,480 to 2,406 ms in my sitting, and 2,449 to 2,398 in the checker's. The ranges overlap both times.
 
 ```bash
 speed --calibrate --runs 7 --only return
 ```
 
-**What stands in the way.** (Read from a list of the downloads, which no command here prints.) 308 KB have to arrive before the pin, and the last of them comes after about 2.0 of the 2.4 seconds. 119 KB of them are React and Next.js, 41 are Leaflet and the map drawn with it, 29 the styles, 22 the texts and 14 the page itself. The rest is ICEPik's own code and the sightings. (`pin-kb` also counts the font, 33 KB, and 69 KB of the account's code. Both are asked for just before the pin and arrive after it.) After the last file, starting Leaflet and drawing the screen take another 0.35 seconds.
+**What stands in the way.** (The sizes are in `speed.json`, under `files`. No command here prints the times. The checker made a list of its own and got the same.) 308 KB have to arrive before the pin, and the last of them comes after about 2.0 of the 2.4 seconds. 119 KB of them are React and Next.js, 41 are Leaflet and the map drawn with it, 29 the styles, 22 the texts and 14 the page itself. The rest is ICEPik's own code and the sightings. (`pin-kb` also counts the font, 33 KB, and 69 KB of the account's code. Both are asked for just before the pin and arrive after it.) After the last file, starting Leaflet and drawing the screen take another 0.3 to 0.35 seconds.
 
 **What was tried at the end of stage 2.** Only the first one is in. Scratch builds, 8 to 12 runs each, taking turns with `01b2b52`, at a slowdown of 4.5. No command here shows them. No range is apart from the other, so none of it is proven. The first pin, in ms:
 
@@ -319,10 +325,10 @@ largest d572e19
 
 Most of this is history, so no command shows it. Where one does, it is named above.
 
-- **The first pin is a tie with its target.** Calibrated, it came after 2.44, 2.52, 2.50 and 2.40 s in four sittings. See "The first pin" for what stands in the way and what was tried.
-- **Goals missed.** `blocked`: the main thread is still blocked for about 1 second until the page is quiet (goal 0.3 s), with no proven difference to the start. The part of it before the first pin got shorter, from 0.60 to 0.35 s. `card`: opening a pin got much faster, but at 304 ms it is over the goal of 200. `settings`: a little over it (232 ms), with no proven difference to the start. `move`: 276 ms, over the goal and higher than at the start. In Chrome's own record no difference was found, see the text below the speed table.
+- **The first pin meets its target only just.** The build of the night, `01b2b52`, was a tie with it (2.44, 2.52, 2.50 and 2.40 s). Only the later font brought it under 2.5 s in every sitting, and that is a change people can see. See "The first pin".
+- **Goals missed.** (Numbers of my sitting; the checker's are lower.) `blocked`: the main thread is still blocked for 1.3 seconds until the page is quiet (goal 0.3 s), with no proven difference to the start. The part of it before the first pin got shorter, from 0.78 to 0.48 s. `card`: opening a pin got much faster, but at 384 ms it is over the goal of 200. `settings`: a little over it (280 ms), with no proven difference to the start. `move`: 252 ms, over the goal and higher than at the start. In Chrome's own record no difference was found, see the text below the speed table.
 - **Bugs that these changes caused and that are fixed.** The reviews found these: pins grouped for the wrong zoom after a drag stops a flight, or when a sighting comes during a pinch, and a circle that led to an empty map when it was pressed during that flight (all 3.1), a message that stayed after another one was closed (2.59), the old account's token at the start of the next person's live updates (5.2), and a part of 5.31. My own checks found two: 5.2 and 7.27 worked alone, but together they left the alerts' entry on the server, and the first version of 3.14 moved the map a little at ordinary moves. `main` never had any of them.
-- **Problems that these changes caused and that are still there.** All are really rare, so by the owner's rule they are written down in `AUDIT.md` and not fixed: a database answer that isn't a list takes the page down (1.39); with two tabs open, one doesn't ask for the location (1.41); two fingers that rest on the map during the first flight leave the pins in one circle (3.23); "Alerts are on" without any (7.30); on a connection that hangs, "Clear this device" can leave the alerts' entry on the server (7.31, to be fixed in stage 3); far to the west, Hawaii, American Samoa and the Aleutians can be in view without their pins, where it was Guam before (3.14); a circle pressed in the quarter second in which the map zooms to its deepest level does nothing, where it opened the list before (3.1); someone who has to agree to new terms, with nothing of ICEPik left in the browser, reads them in Arial for about a second on a slow connection, and the page for a wrong address downloads the font for nothing (1.9). One case of 5.31, a second tab that is just being loaded while the device is cleared, is older and also still there. The owner decides about it.
+- **Problems that these changes caused and that are still there.** All are really rare, so by the owner's rule they are written down in `AUDIT.md` and not fixed: a database answer that isn't a list takes the page down (1.39); with two tabs open, one doesn't ask for the location (1.41); two fingers that rest on the map during the first flight leave the pins in one circle (3.23); "Alerts are on" without any (7.30); on a connection that hangs, "Clear this device" can leave the alerts' entry on the server (7.31, to be fixed in stage 3); far to the west, Hawaii, American Samoa and the Aleutians can be in view without their pins, where it was Guam before (3.14); a circle pressed in the quarter second in which the map zooms to its deepest level does nothing, where it opened the list before (3.1); someone who has to agree to new terms, with nothing of ICEPik left in the browser, reads them in Arial for about a second on a slow connection, and the page for a wrong address downloads the font for nothing (1.9). One case of 5.31, a second tab that is just being loaded while the device is cleared, is older and also still there. The owner decided to leave it.
 - **2.57 was only half right at first**: it held back the second press when something opened, not when it came back. A double press after "Move pin" could still post a report. The review found that, not my checks.
 - **Changes left out, because they gave no gain that could be measured:** 2.28, 6.17 and 7.20. 1.8 was left out without measuring: that code arrives only after the first pins since stage 1. 2.20 can't happen, and 4.20 brings nothing in Safari's engine.
 - **Checks that were wrong:** many pressed a button in the same moment something came up. They now wait half a second, because the app ignores such presses since 2.57.

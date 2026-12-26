@@ -2712,7 +2712,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Where: `app/_components/icepik-app.tsx`; `clearDevice` in `app/_components/settings-dialog.tsx`.
 - Problem: clearing drops every open request of its own page, but not those of other tabs. Two of the three cases are older than this work; for a vote it was the other way round before 5.2. What that can mean is with the owner.
 - Done in stage 2: when the terms are forgotten in one tab, the others drop their open requests too. New checks in `recovery-flows.mjs` (`clear`): both fail on the build before it.
-- One case is left: a second tab that is just being loaded while the device is cleared in the first one. The page it gets can bring the old account's session back, so that account stays in the browser. Really rare; the owner decided on 26 December 2026 to leave it.
+- One case is left: a second tab that is just being loaded. Really rare; the owner decided on 26 December 2026 to leave it.
 
 ## Speed and refactoring (area 5)
 
