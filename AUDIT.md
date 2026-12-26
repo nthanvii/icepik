@@ -10,7 +10,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 4. Audit the code, one area at a time
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
 - [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
-- [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still misses its target, due at the end of stage 2. Checkpoint 2, the owner's answer and the pull request, is still ahead
+- [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still missed its target then, due at the end of stage 2. Pull request nthanvii/icepik#40, merged into `main` on 24 December 2026 as `2e7cdc9`; live since then
 - [ ] 7. Stage 2, the map, on `refactor/2-map`
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
@@ -343,6 +343,29 @@ Six new agents that hadn't seen the reasons for the changes read the whole stage
 
 A seventh agent read the last two fixes. It found two more really rare things, which are written down in 3.1 and left. So the review ended there.
 
+### The end of stage 2
+
+Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/stage-2.json`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 3.9. "Checker": an agent that had only the repository and `PROOF.md`.
+
+| What | `0b2af95` | `01b2b52` | Checker | Target |
+|---|---|---|---|---|
+| Terms screen visible, first visit | 2.79 s | 0.64 s | 0.63 s | 1.5 s: met |
+| Downloaded to show it | 576 KB | 240 KB | 240 KB | 275 KB: met |
+| First pin, returning person, empty cache | 3.65 s | 2.44 s | 2.52 and 2.50 s | 2.5 s: **a tie, not a proven pass** |
+| "I agree" reacts to a tap | 2.83 s | 2.02 s | 2.06 s | not slower: met |
+| From "I agree" to the first pin, tapped at once | 1.22 s | 0.98 s | 1.04 s | not slower: met |
+| The same, tapped after 5 seconds | 0.93 s | 0.78 s | 0.80 s | not slower: met |
+| JavaScript to show the terms | 316 KB | 152 KB | 152 KB | 185 KB: met |
+| A key in the search | 224 ms | 48 ms | 56 ms | 200 ms: met |
+| Opening a pin | 528 ms | 304 ms | 376 ms | 200 ms: missed |
+| Opening Settings | 256 ms | 232 ms, no proven difference | 256 ms | 200 ms: missed |
+| Moving the map | 187 ms | 276 ms, no proven difference | 380 ms | 200 ms: missed; by Chrome's own record 158 and 124 ms |
+| Main thread blocked until the page is quiet | 1.01 s | 0.95 s, no proven difference | 1.15 s | 0.3 s: missed |
+
+What stands in the way of the first pin, and what was tried last, is in `PROOF.md` ("The first pin"). The one thing left that helps is the font (1.9), and the owner decides about it.
+
+All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3). Three agents with only the repository and `PROOF.md` ran everything again. Their numbers were the same, except the first pin and moving the map. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.39, 1.41, 3.14, 3.23, 7.30, 7.31).
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -384,7 +407,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | not done: no gain left |
-| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | not done: no gain |
+| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | not done; asked again at the end of stage 2 |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
@@ -794,6 +817,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: up to 0.16 s on the terms and on the first pin.
 - Checks: capture-layout.mjs, but it does not wait for the font (no `document.fonts` in it, unlike scripts/i18n/visit.mjs), so a later font could make its comparison unsteady. If it does, leave this item.
 - Not done: measured on 24 December 2026 on a scratch build, five runs each, against the build with 8.1: no clear gain, so it is left out, as decided at checkpoint 1. The terms came after 0.67 s instead of 0.73 (the runs overlap: 0.65 to 0.72 and 0.67 to 0.75), the first pin after 3.77 s instead of 3.59, and the font would change in front of the person's eyes for longer.
+- Measured again at the end of stage 2, when it had become the only thing left that helps the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for about a third of a second, and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. The owner decides, because it changes what people see. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
 
 ### 1.10 The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage
 - Group: B (it changes when and how often the server contacts Supabase). Stage: 1. Risk: high. Effort: medium. Recommend: yes for a limit during an outage, no for removing the call.
@@ -942,10 +966,10 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes, soon. Found while checking 1.10, 24 December 2026. It was there before this work.
 - How often: not seen in normal use with few people, but not practically impossible either.
 - Where: `lib/supabase/`.
-- Problem and fix: given to the owner directly, because this file is public. Tried in a browser against the stand-in database. The details follow here once it is fixed on the live site.
+- Problem: when Supabase answers "too many requests" (429) to the renewal of a session, its client deletes the session. An unsaved account is lost for good that way, and with it the person's own reports. Many people behind one address, as on a school's Wi-Fi, can bring that answer about. Tried in a browser against the stand-in database.
+- Fix: a `fetch` of our own for every client (`lib/supabase/renewals.ts`): to the client that answer looks like a lost connection, so it keeps the session and tries again.
 - Checks: `recovery-flows.mjs` (`outage`).
-- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. The details follow here once it is live.
-- When the details come here: `docs/database-handoff.md` prints copies of `lib/supabase/client.ts` and `server.ts` that lack what this item and 1.29 added, and doesn't name `lib/supabase/renewals.ts`.
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`): on the code before it three of them fail, with it all pass. Live since 24 December 2026, so the details are here now. `docs/database-handoff.md` names the file too.
 
 ### 1.28 A language whose file failed once isn't asked for again
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Caused by 1.11, found by the review of stage 1, 24 December 2026.
@@ -960,8 +984,9 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 ### 1.29 Accounts: renewing a session, the other answers
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026. It was there before this work.
 - How often: really rare.
-- Problem and fix: given to the owner directly, because this file is public. Tried against the stand-in database.
-- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`) for both sides: on the code before it five of them fail, with it all pass. The details follow here once it is live.
+- Problem: the client also deletes the session after nearly every other refusal of its renewal, for example a page from something between here and Supabase (a firewall's 403). Tried against the stand-in database.
+- Fix: the session only ends when Supabase says that it is over: logged out, expired, its account deleted or blocked, or a token that isn't valid any more. After anything else the client keeps it and tries again.
+- Done in stage 1: in a commit of its own, with checks in `recovery-flows.mjs` (`outage`) for both sides: on the code before it five of them fail, with it all pass. Live since 24 December 2026.
 
 ### 1.30 While the sign-in service is down, a vote or a post takes about 50 seconds
 - Group: C. Stage: 1. Risk: low. Effort: small. Recommend: no. Found by the review of stage 1, 24 December 2026. It was there before this work.
@@ -1087,7 +1112,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Group: A. Stage: 2. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while measuring in stage 2, 25 December 2026.
 - Where: `lib/leaflet-parts.js` (new), `next.config.ts` (`turbopack.resolveAlias`).
 - Problem: `import "leaflet"` always brings the whole library: 43 KB with the map in it, the largest file before the first pins. ICEPik uses neither its popups, tooltips, zoom and scale controls, nor its shapes other than the circle.
-- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part that ICEPik itself uses is missing in that list, the build stops and names it (tried). It says nothing about a part that only MapLibre's plugin uses: then the map stays on its simple pictures, and `setup-flows.mjs --only drawing` fails (2 of its 6 checks, tried by the stage's review).
+- Done in stage 2: one file lists the parts that are used, from Leaflet's own source files in the same package, and takes the place of `leaflet` in the build, also for MapLibre's plugin. 31 KB instead of 43. No new package, and Leaflet itself is unchanged. If a part that ICEPik itself uses is missing in that list, the build stops and names it (tried). It says nothing about a part that only MapLibre's plugin uses: then the map stays on its simple pictures, and `setup-flows.mjs --only drawing` fails (2 of its 5 checks, tried by the stage's review).
 - When Leaflet gets a new major version, or the plugin is updated, this list must be looked at and that check run.
 - The numbers are under 1.47.
 
@@ -1096,7 +1121,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `app/api/map-files/route.ts`.
 - Problem: the file with Leaflet was asked for before the texts, so on a slow connection all came late together, and React could prepare the rest of the screen only when Leaflet was there already.
 - Done in stage 2: the largest group of files is asked for last. The order is worked out at the build from the sizes.
-- Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20).
+- Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20). At the end of the stage five more, none with a gain except the font: see "The first pin" in `PROOF.md`.
 - Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
 
 ## Looked at and left alone (area 1)
@@ -1554,9 +1579,9 @@ Order in which they can be moved, one at a time: 2.34 to 2.43. `closeTop`, `back
 - Problem: `useSyncExternalStore` calls `readLayout` once at each render of each component that uses it, and `getComputedStyle(...).getPropertyValue(...)` makes the browser bring styles up to date at that moment.
 - Fix: remember the value in the module and read it again only on `resize`. All media queries that set `--layout` (`globals.css:3246, 3564, 4539`) depend on the window's size only.
 - Checks: `capture-layout.mjs --compare` at all sizes.
+- Not done: no proven difference. Tried as described, on two builds of stage 2 (5 runs each, then 8 runs each, at a slowdown of 5.6). In milliseconds, before and with it, the second time: a key in the search 72 (48 to 88) and 56 (48 to 72), moving the map 230 (159 to 467) and 277 (154 to 416), the report form 152 (136 to 192) and 140 (120 to 176), a card 396 (360 to 448) and 376 (304 to 472), the profile menu 160 (128 to 168) and 140 (112 to 176), Settings 296 (272 to 328) and 292 (256 to 336). All ranges overlap.
 
 ## Simpler code (area 2)
-- Not done: no proven difference. Tried as described, on two builds of stage 2 (5 runs each, then 8 runs each, at a slowdown of 5.6). In milliseconds, before and with it, the second time: a key in the search 72 (48 to 88) and 56 (48 to 72), moving the map 230 (159 to 467) and 277 (154 to 416), the report form 152 (136 to 192) and 140 (120 to 176), a card 396 (360 to 448) and 376 (304 to 472), the profile menu 160 (128 to 168) and 140 (112 to 176), Settings 296 (272 to 328) and 292 (256 to 336). All ranges overlap.
 
 ### 2.29 Three effects that measure the same way
 - Group: A. Stage: 2. Risk: low. Effort: small. Recommend: yes, after 2.20.
@@ -3711,7 +3736,7 @@ Not read: nothing of this area. The real database was not looked at.
 - Where: the shadow of `#profile-menu` and `.leaflet-control-attribution` (`app/globals.css`), 360x667 in light mode, with a saved account.
 - Problem: seen in a browser. The menu of a saved account ends at 606 px and its shadow (`0 20px 48px`) reaches the credits at 648 px. The links there then have a contrast of 4.01 to 1 instead of 4.5. This is the only failure of `a11y-audit.mjs` in English that comes back every time (3 of 3 runs).
 - Fix: a shorter shadow for the menu on phones, or a darker colour from the existing tokens for the links. Either changes the look a little, so the owner chooses.
-- Checks: `a11y-audit.mjs --sizes 360x667 --schemes light --states profile-emoji`.
+- Checks: `a11y-audit.mjs --sizes 360x667 --schemes light --states key,profile-emoji` (`key` saves an account first, or the screen can't be reached).
 
 ### 10.3 Accessibility failures of the script that are no problem for people
 - Group: A (only `scripts/a11y-audit.mjs`). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.

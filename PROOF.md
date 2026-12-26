@@ -1,13 +1,17 @@
 # Proof: ICEPik loads faster
 
-**An independent check of stage 2 is still to come.** Stage 1 was checked on 25 December 2026 by agents that had only the repository and this file.
+**The first pin, the required target of stage 2, is a tie with its target, not a proven pass:** 2.44 s in my measurement, 2.52 and 2.50 s in the checker's, and 2.5 s is the target. See "The first pin".
 
-Every claim here has a command that shows it. Claims that no command can show are left out, or are listed at the end as not shown. What each change does and why is in `AUDIT.md`, under the same item number.
+Four agents that had only the repository and this file ran everything again: one for stage 1 on 25 December 2026, three for stage 2 on 26 December 2026. What they found wrong in this file is corrected. "The checker" below is the one of them that measured the speed.
+
+Every number has a command that shows it. Sentences that no command can show say so, or are listed at the end. What each change does and why is in `AUDIT.md`, under the same item number.
 
 Two stages are done. "Before" is always `0b2af95` (24 December 2026), where all this work started. So the difference also holds pull request 38, the photo covers.
 
 - Stage 1, loading: from `c328fd0` to `fd76638`, merged with pull request 40 (`2e7cdc9`).
-- Stage 2, the map: the branch `refactor/2-map`, from `2e7cdc9` to `01b2b52`.
+- Stage 2, the map: the branch `refactor/2-map`, from `2e7cdc9` to `01b2b52`. What came after that commit are documents, and one more measurement in `scripts/measure-speed.mjs` (`c49d0c0`).
+
+"The brief" is the owner's task for this work. It isn't in the repository. It asks for the targets in the speed table, on a phone and connection as `scripts/measure-speed.mjs` describes them: there the first pin of `0b2af95` comes after 3.7 seconds. "I" is the agent that did the work.
 
 The checks never reach a real service: the database is a stand-in on this machine, map tiles are made up, and everything else has a proxy at an address where nothing answers.
 
@@ -17,8 +21,9 @@ You need Node.js 22, git, curl and Playwright with Chromium, installed where `re
 
 ```bash
 # Paste into bash, in a fresh clone of the repository. Everything goes to
-# ../proof/<commit>. END is the last commit of stage 2 that changes code.
-END=01b2b52
+# ../proof/<commit>. END is the last commit of stage 2 that changes the app,
+# TOOLS the same app with the newest measuring script.
+END=01b2b52 TOOLS=c49d0c0
 export NEXT_TELEMETRY_DISABLED=1
 unset NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_CARTO_KEY
 REPO=$(git rev-parse --show-toplevel); P=$(dirname "$REPO")/proof; mkdir -p "$P"
@@ -87,12 +92,12 @@ try() { local s; prepare build "$1" "$2" && standins "$1" && serve "$1" && run "
 alone() { prepare install "$1" "$2" && run "$1" "$3"; }
 
 # speed <options>: measures 0b2af95 and END, taking turns. NEW=<commit> takes that
-# commit in END's place.
+# commit in END's place. Ends with 1 when a target or goal is missed.
 speed() {
-  local new=${NEW:-$END}
+  local s new=${NEW:-$END}
   build 0b2af95 && build $new && standins $END && serve 0b2af95 3000 && serve $new 3100 &&
-    install $END && "${OFFLINE[@]}" node "$P/$END/scripts/measure-speed.mjs" --out "$P/speed.json" --url http://127.0.0.1:3000 --compare http://127.0.0.1:3100 --labels 0b2af95,$new "$@"
-  stop
+    install $TOOLS && "${OFFLINE[@]}" node "$P/$TOOLS/scripts/measure-speed.mjs" --out "$P/speed.json" --url http://127.0.0.1:3000 --compare http://127.0.0.1:3100 --labels 0b2af95,$new "$@"
+  s=$?; stop; return $s
 }
 
 # largest <commit>: the longest files of code and styles, in lines.
@@ -102,49 +107,84 @@ largest() {
 }
 ```
 
-`try A B "command"` builds the commit A in a folder of its own, takes the check from the commit B, starts the app and the stand-ins, and prints the totals (checks, passed, failed), then what failed, then the exit code.
+`try A B "command"` builds the commit A in a folder of its own, takes the check from the commit B, starts the app and the stand-ins, and prints the totals (checks, passed, failed), then what failed, then the exit code. A check that stops before its end prints `NO TOTALS` and what had failed until then. The tables below call that "stops". The details of a failure are in `../proof/check.log`, until the next command writes over it. If the stand-ins or the app don't answer, look at `mock.log`, `demo.log` and `app-3000.log` beside it.
+
+The checks for alerts and for the glass colours start `next dev`, not the production build. `next dev` adds some lines to `AGENTS.md` in the copy under `../proof`; your clone stays as it is.
 
 ## Speed
 
-The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. Both builds were measured in the same sitting, taking turns, at a slowdown of 3.9 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-2.json`. "Stage 1" is the middle of that stage's own sitting (the table is further down), so compare it only roughly.
-
-| Name | What | `0b2af95` | Stage 1 | `01b2b52` |  | The checker | Target |
-|---|---|---|---|---|---|---|---|
-| `pin` | First pin, returning person, empty cache | 3650 (3525 to 3710) ms | 3095 | 2438 (2382 to 2531) ms | faster | not yet | 2500: met |
-| `terms` | The terms and "I agree" are painted | 2791 (2684 to 2816) ms | 638 | 635 (629 to 676) ms | faster | not yet | 1500: met |
-| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 | 239.7 KB | smaller | not yet | 275: met |
-| `js` | Scripts among `kb` | 316.0 KB | 151.4 | 152.1 KB | smaller | not yet | 185: met |
-| `reacts` | "I agree" reacts to a tap | 2827 (2729 to 2854) ms | 2114 | 2022 (1987 to 2076) ms | faster | not yet | not slower: met |
-| `agree` | From "I agree", tapped at once, to the first pin | 1221 (1153 to 1246) ms | 1151 | 977 (951 to 1066) ms | faster | not yet | not slower: met |
-| `agree-read` | ...tapped after 5 seconds of reading | 931 (870 to 968) ms | 1076 | 778 (721 to 840) ms | faster | not yet | not slower: met |
-| `blocked` | Main thread blocked, returning person, empty cache | 1013 (792 to 1173) ms | 1086 | 954 (859 to 1055) ms | no proven difference | not yet | 300: missed |
-| `key` | A key in the search | 224 (200 to 280) ms | 312 | 48 (40 to 64) ms | faster | not yet | 200: met |
-| `move` | Moving the map with 200 pins | 187 (155 to 207) ms | 223 | 276 (197 to 316) ms | no proven difference | not yet | 200: missed |
-| `card` | Opening a pin | 528 (488 to 584) ms | 568 | 304 (264 to 320) ms | faster | not yet | 200: missed |
-| `settings` | Opening Settings | 256 (232 to 312) ms | 272 | 232 (200 to 248) ms | no proven difference | not yet | 200: missed |
-| `form` | Opening the report form | 136 (120 to 192) ms | 144 | 120 (104 to 168) ms | no proven difference | not yet | 200: met |
-| `menu` | Opening the profile menu | 120 (112 to 144) ms | 136 | 120 (96 to 128) ms | no proven difference | not yet | 200: met |
-| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | 128.6 | 128.4 KB | more, on purpose (1.2) | not yet |  |
-| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 | 408.6 KB | smaller | not yet |  |
-| `pin-cached` | First pin, full cache | 2343 (1954 to 2458) ms | 1637 | 1220 (1089 to 1270) ms | faster | not yet |  |
-
-- `move` is the slowest single picture of a drag, so it jumps around. In this sitting the two ranges overlapped by a hair. So the taps were measured once more on their own, 14 runs each: 178 (156 to 288) ms before, 183 (147 to 278) ms now (`docs/speed/stage-2-taps.json`). There is no difference, and both are inside the target.
-- `settings` took 224 (176 to 280) ms before and 200 (168 to 224) ms now in that second sitting: no proven difference in either.
-- `key` and `card` were faster in both sittings, and `card` was over its target in both (304 and 272 ms).
-
-```bash
-speed --only taps --runs 14 --cpu 3.9
-```
-
-The table's own command:
+The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 3.9 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-2.json`. "Stage 1" is the middle of that stage's own sitting (the table is further down), so compare it only roughly. The checker measured at 5.3 (`docs/speed/stage-2-checker.json`).
 
 ```bash
 speed --calibrate --runs 7
 ```
 
+This takes about 17 minutes, and nothing else may run meanwhile. Its first line names the slowdown it found. The commands further down need that number in place of `<n>`: it fits only one computer at one hour. Calibrating is loose, because 100 ms more or less are accepted: 3.9, 4.6 and 5.3 all came out of it. So the times for tapping and `blocked` are only good to 20 to 40 percent from one sitting to the next. Compare the two builds of one sitting, not one build with a number from another.
+
+| Name | What | `0b2af95` | Stage 1 | `01b2b52` |  | The checker | Target |
+|---|---|---|---|---|---|---|---|
+| `pin` | First pin, returning person, empty cache | 3650 (3525 to 3710) ms | 3095 | 2438 (2382 to 2531) ms | faster | 3695 → 2523 (2437 to 2712) ms, then 2503 (2395 to 2608) | **2500: a tie**, see below |
+| `terms` | The terms and "I agree" are painted | 2791 (2684 to 2816) ms | 638 | 635 (629 to 676) ms | faster | 2807 → 629 ms | 1500: met |
+| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 238.9 | 239.7 KB | smaller | 575.5 → 239.7 KB | 275: met |
+| `js` | Scripts among `kb` | 316.0 KB | 151.4 | 152.1 KB | smaller | 316.0 → 152.0 KB | 185: met |
+| `reacts` | "I agree" reacts to a tap | 2827 (2729 to 2854) ms | 2114 | 2022 (1987 to 2076) ms | faster | 2864 → 2064 ms | not slower: met |
+| `agree` | From "I agree", tapped at once, to the first pin | 1221 (1153 to 1246) ms | 1151 | 977 (951 to 1066) ms | faster | 1322 → 1040 ms | not slower: met |
+| `agree-read` | ...tapped after 5 seconds of reading | 931 (870 to 968) ms | 1076 | 778 (721 to 840) ms | faster | 979 → 804 ms | not slower: met |
+| `blocked` | Main thread blocked until the page is quiet, returning person, empty cache | 1013 (792 to 1173) ms | 1086 | 954 (859 to 1055) ms | no proven difference | 1122 → 1145 ms | 300: missed |
+| `blockedToPin` | ...the part of it before the first pin (only in the file) | 602 (468 to 737) ms | not compared | 345 (318 to 449) ms | faster | 669 → 441 ms | |
+| `key` | A key in the search | 224 (200 to 280) ms | 312 | 48 (40 to 64) ms | faster | 240 → 56 ms | 200: met |
+| `move` | Moving the map with 200 pins | 187 (155 to 207) ms | 223 | 276 (197 to 316) ms | no proven difference | 191 → 380 ms | 200: missed |
+| `move-shown` | ...the same, as Chrome itself records it (`--only drag`) | 158 (112 to 241) ms | not measured | 124 (117 to 139) ms | no proven difference | not measured |  |
+| `card` | Opening a pin | 528 (488 to 584) ms | 568 | 304 (264 to 320) ms | faster | 552 → 376 ms | 200: missed |
+| `settings` | Opening Settings | 256 (232 to 312) ms | 272 | 232 (200 to 248) ms | no proven difference | 272 → 256 ms | 200: missed |
+| `form` | Opening the report form | 136 (120 to 192) ms | 144 | 120 (104 to 168) ms | no proven difference | 144 → 136 ms | 200: met |
+| `menu` | Opening the profile menu | 120 (112 to 144) ms | 136 | 120 (96 to 128) ms | no proven difference | 144 → 136 ms | 200: met |
+| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | 128.6 | 128.4 KB | more, on purpose (1.2) | 0 → 128.4 KB |  |
+| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | 415.9 | 408.6 KB | smaller | 987.4 → 408.6 KB |  |
+| `pin-cached` | First pin, full cache | 2343 (1954 to 2458) ms | 1637 | 1220 (1089 to 1270) ms | faster | 2658 → 1320 ms |  |
+
+What the checker's numbers and more runs say about this table:
+
+- All sizes are the same, and `terms`, `reacts`, `agree`, `key`, `pin` and `pin-cached` are clearly faster in both sittings.
+- `agree-read` was faster again (18 percent), but the checker's ranges overlap, so that isn't proven. "Not slower" holds in both.
+- `card`: the middle was 32 to 42 percent lower in all six sittings. The ranges are apart in both of my sittings, and touch or overlap in the checker's four. It is over its target every time.
+- `settings`: no proven difference in any sitting.
+- `move` is the slowest single picture of a drag, so it jumps around. In the table the **new** build is the slower one (276 against 187 ms). Measured again on its own, 14 runs each, it was 178 (156 to 288) ms before and 183 (147 to 278) ms now (`docs/speed/stage-2-taps.json`), and in the checker's four sittings the middle of the new build was higher every time, by 52 to 189 ms. The cause is in how it is measured: the script waits for a signal in the page, and while a finger moves, Chrome puts that signal behind the pictures. So there is a second measurement, `--only drag`, which reads from Chrome's own record how long each move takes from the finger to the screen. By that the worst move of a drag took 158 ms before and 124 ms now, and the middle one 62 and 64 ms (7 runs each, slowdown 4, `docs/speed/stage-2-drag.json`). So a drag isn't slower for the person. The table keeps the brief's way of measuring, and by that the goal is missed.
+
+```bash
+speed --only taps --runs 14 --cpu <n>
+speed --only drag --runs 7 --cpu <n>
+```
+
+The first of these takes about 14 minutes, the second about 5.
+
+## The first pin
+
+The target: 2,500 ms or less. Calibrated, the middle was 2,438 ms in my sitting, and 2,523 and 2,503 ms in two of the checker's (`docs/speed/stage-2-checker-pin.json` has the second). Of these 21 runs 12 were at or under 2,500. Two more sittings of the checker, in which the computer had become slower since the calibration, gave 2,615 and 2,795 ms, with the old build at 3,820 and 3,942. So the new build is about 1.2 seconds faster every time, and sits right at the target. On a phone or a connection a little slower than the brief's, it comes after 2.5 seconds.
+
+```bash
+speed --calibrate --runs 7 --only return
+```
+
+**What stands in the way.** 340 KB have to arrive before the pin, and the connection is busy with them for about 2.1 of the 2.4 seconds. 119 KB of them are React and Next.js, 41 are Leaflet and the map drawn with it, 33 the font, 29 the styles, 22 the texts and 14 the page itself. The rest is ICEPik's own code and the sightings. (`pin-kb` also counts the 69 KB of the account's code, which is asked for just before the pin and arrives after it.) After the last file, starting Leaflet and drawing the screen take another 0.35 seconds.
+
+**What was tried at the end of stage 2 and left out.** Scratch builds, 8 to 12 runs each, taking turns with `01b2b52`, at a slowdown of 4.5. No command here shows them. The first pin, in ms:
+
+| Tried | `01b2b52` | With it |  |
+|---|---|---|---|
+| The font only when the first text needs it | 2429, 2514 and 2383 | 2350, 2406 and 2330 | 50 to 110 ms sooner each time (the ranges overlap). But the letters change in front of the person, so it is the owner's decision (1.9) |
+| The font after the map's files, before the first text | 2514 and 2383 | 2492 and 2376 | no gain |
+| The map's files in another order, or with other priorities | 2434 | 2428, 2449 and 2462 | no gain |
+| Leaflet only when most of the other files are here | 2372 | 2392 and 2450 | no gain |
+| Less work for the processor before the pin: one measurement of the page less, the account's code later | 2429 | 2433 | no gain |
+
+Items 1.42 to 1.47, which did help, and three more tries are in `AUDIT.md`, under 1.47.
+
 ## Every check: before, after stage 1, after stage 2
 
-Run on 26 December 2026 with these commands. The numbers are checks, passed, failed. The scripts have more checks after each stage, so the columns differ. For the numbers of an older commit, put it in place of both commits (`0b2af95`, or `fd76638` for stage 1). The first one takes about 19 minutes. With `--only <part>` a script runs a part of itself (`--help` lists them).
+Run on 26 December 2026 with these commands. The numbers are checks, passed, failed. The scripts have more checks after each stage, so the columns differ. For the numbers of an older commit, put it in place of both commits (`0b2af95`, or `fd76638` for stage 1). One is different: the layout of `0b2af95` needs `try 0b2af95 fd76638 "node scripts/capture-layout.mjs --compare"`, because the approved pictures were recorded anew after that commit, for a redesign that `0b2af95` has already.
+
+The first one takes about 19 minutes, the next three 4 to 6 each, the layout 5, and the accessibility check more than an hour. With `--only <part>` a flow script runs a part of itself (`--help` lists them). The layout and the accessibility check take `--sizes`, `--schemes` and `--states` instead. `setup-flows.mjs` says that it skipped the part `language`: that is the row "Change of language", which needs a build of its own.
 
 | Check | `0b2af95` | `fd76638` | `01b2b52` | Command |
 |---|---|---|---|---|
@@ -156,36 +196,36 @@ Run on 26 December 2026 with these commands. The numbers are checks, passed, fai
 | Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | `alone 01b2b52 01b2b52 "node scripts/glass-contrast.mjs"` |
 | Change of language, build with `en-XA` | new | 5, 5, 0 | 5, 5, 0 | `try 01b2b52dev 01b2b52 "node scripts/setup-flows.mjs --only language"` |
 | Layout, 7 sizes, light and dark | 0 differences in 286 screens | 0 differences in 286 screens | 0 differences in 286 screens | `try 01b2b52 01b2b52 "node scripts/capture-layout.mjs --compare"` |
-| Accessibility, 9 sizes, light and dark | 4 failures: 3 are item 10.2 (360x667, light, the links in the map's credit), 1 is item 10.3 (320x200, the edge of the search field) | the same 4 failures in 1,162 screens | the same 4 failures in 1,178 screens | `try 01b2b52 01b2b52 "node scripts/a11y-audit.mjs"` |
+| Accessibility, 7 sizes in light and dark, 320x568 and 320x200 in light. It ends with 1, because 10.2 and 10.3 are still open | 4 failures: 3 are item 10.2 (360x667, light, the three links in the map's credit on the screen `profile-emoji`), 1 is item 10.3 (320x200, the edge of the search field on `reports-selected`) | the same 4 failures in 1,162 screens | the same 4 failures in 1,178 screens | `try 01b2b52 01b2b52 "node scripts/a11y-audit.mjs"` |
 | The build | passes | passes | passes | `build 01b2b52` |
 | Linter, types and texts | pass | pass | pass | `(cd "$P/01b2b52" && npm run -s lint && npx tsc --noEmit && npm run -s i18n:check; echo "exit $?")`, after the build |
 
-The layout and the accessibility check were run size by size, up to three at a time, and the numbers added up. The commands above do all sizes in one go. Three of the 16 accessibility runs were repeated: a new screen of the check, the one with pins, came after a screen that allows the location, and then the map moves by itself. `01b2b52` puts it in a better place. In dark mode the failure of 10.3 is there at 320x200 too (2.99 to 1 instead of 3 to 1), at the start of stage 2 as well as now, but the script looks at that size in light mode only unless it is asked (`--sizes 320x200 --schemes dark`).
+The layout and the accessibility check were run size by size, up to three at a time, and the numbers added up. The commands above do all sizes in one go. Three of the 16 accessibility runs were repeated: a new screen of the check, the one with pins, came after a screen that allows the location, and then the map moves by itself. `01b2b52` puts it in a better place. The script looks at the two narrowest sizes in light mode only, unless it is asked for more. In dark mode the failure of 10.3 is there at 320x200 too (2.99 to 1 instead of 3 to 1), at the start of stage 2 as well as now (`--sizes 320x200 --schemes dark`), and there is none at 320x568. The layout check measures panels, buttons, cards and dialogs, not where the pins and circles are.
 
 ## Bugs fixed in stage 2
 
-Each row is one part of a check script, taken from `01b2b52`. It fails on `2e7cdc9`, the start of the stage, and passes on `01b2b52`. One row is different, and says so. The numbers are checks, passed, failed. "Stops" means that the old build never gets to where the script goes on, so the rest of the part didn't run on it.
+Each row is one part of a check script, taken from `01b2b52`. It fails on `2e7cdc9`, the start of the stage, and passes on `01b2b52`. One row is different, and says so. The numbers are checks, passed, failed. "Stops" means that the old build never gets to where the script goes on, so the rest of the part didn't run on it. Where a row names something that its failures don't show, it says "not shown". The failures themselves are in `../proof/check.log`.
 
 | Item | Bug | On `2e7cdc9` | On `01b2b52` | Command, with the commit in place of C |
 |---|---|---|---|---|
-| 1.34 to 1.38 | After "Try again": it could wait for ever, showed the sightings from when the app was opened, and left the keyboard's focus on nothing. The checks of 1.37 and 1.38 (what the map downloads first) are in this part too | stops, 5 fail | 38, 38, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only loading"` |
+| 1.34 to 1.38 | After "Try again": it could wait for ever, showed the sightings from when the app was opened, and left the keyboard's focus on nothing. Not shown: 1.37 and 1.38 (what the map downloads first). Their checks are in this part too, but the old build stops at the first of them | stops, 5 fail | 38, 38, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only loading"` |
 | 2.52 | The tab's title said "ICEPik" while the setup was open | 15, 14, 1 | 15, 15, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only first"` |
-| 6.19 | "Open setup" did nothing while a spot was being chosen, and covered it later | 16, 10, 6 | 16, 16, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only settings"` |
+| 6.19 | "Open setup" did nothing while a spot was being chosen, and covered it later. One of the 6 is 1.22: on a phone, Settings downloaded a logo that nobody sees | 16, 10, 6 | 16, 16, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only settings"` |
 | 2.12, 2.13, 2.14, 6.4 | The setup went on waiting for a position it had, the first flight took an open card's pin away, and the locate button never asked again | 25, 17, 8 | 25, 25, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only position"` |
-| 2.15, 2.16, 2.59 | A message closed while it was being read, and "Connection lost" stayed after the connection was back, and a message after a closed one stayed for ever | 12, 9, 3 | 12, 12, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only messages"` |
+| 2.15, 2.16 | A message closed while it was being read, and "Connection lost" stayed after the connection was back | 12, 9, 3 | 12, 12, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only messages"` |
 | 2.17 | Late search results replaced the Reports list on phones | 10, 7, 3 | 10, 10, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only map"` |
 | 2.5 to 2.8 | Late answers: a failed reload forgot which reports were yours, a slow one undid a vote, an old one replaced a newer one, and a vote's answer closed whichever card was open | 13, 3, 10 | 13, 13, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only late"` |
-| 2.9, 2.10 | A group's card vanished when one sighting was left, and closing it lost the list's place | 8, 4, 4 | 8, 8, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only cards"` |
-| 2.57 | A double press on a button that opens something, or on "Use this spot" and "Set on map", counted twice: it undid itself, or posted the report or saved the place without asking | 29, 17, 12 | 30, 30, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only twice"` |
+| 2.9, 2.10 | A group's card vanished when one sighting was left, and closing it lost the keyboard's focus. Not shown: that it lost the list's place, which could not be made to happen in Chrome | 8, 4, 4 | 8, 8, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only cards"` |
+| 2.57 | A double press on a button that opens something, or on "Use this spot" and "Set on map", counted twice: it undid itself, or saved the place without asking. Not shown: that "Use this spot" posted the report. The old build loses the form before that check, so it has one check less. The checker made it happen with a changed copy of the script | 29, 17, 12 | 30, 30, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only twice"` |
 | 2.58 | Presses on the map while a dialog was on its way | 22, 19, 3 | 22, 22, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only waiting"` |
-| 2.22, 3.1 to 3.3, 3.15 to 3.18, 3.21 | The opening view never grouped pins; every change drew all pins anew and took the keyboard's focus; pins ended up under the panel; the map had no name; Enter did nothing after a drag | 19, 4, 15 | 19, 19, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only pins"` |
-| 3.13, 3.14 | The map flew although less motion was asked for, and showed Guam without its pins | 16, 7, 9 | 16, 16, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only moves"` |
-| 3.1, 3.15 | Pins grouped for the wrong zoom after a sighting came during a pinch. Stage 2 caused it itself, so stage 1 passes; `bf27b7c` fails one check | 17, 17, 0 | 17, 17, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only gestures"` |
-| 3.22 | Opened in a background tab, the map kept its simple pictures | 5, 2, 3 | 5, 5, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only drawing"` |
+| 2.22, 3.1, 3.2, 3.15 to 3.18 | The opening view never grouped pins; every change drew all pins anew and took the keyboard's focus; pins ended up under the panel; the map had no name. Not shown: 3.3 (Enter on a circle lost the focus) and 3.21 (Enter on a pin did nothing after a drag). Their checks fail here too, but only because this build has no circle at the start and replaces its pins. The checker made both happen with a changed copy of the script | 19, 4, 15 | 19, 19, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only pins"` |
+| 3.13, 3.14 | The map flew although less motion was asked for, and showed Guam without its pins. These are 5 of the 9. The other 4 press a circle that this build doesn't have | 16, 7, 9 | 16, 16, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only moves"` |
+| 3.1 | Pins grouped for the wrong zoom after a sighting came during a pinch. Stage 2 caused it itself, so stage 1 passes; `bf27b7c` fails one check | 17, 17, 0 | 17, 17, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only gestures"` |
+| 3.22 | Opened in a background tab, the map kept its simple pictures. One of the 3 is 2.25: typing a place's name drew all places anew at every letter | 5, 2, 3 | 5, 5, 0 | `try C 01b2b52 "node scripts/setup-flows.mjs --only drawing"` |
 | 5.1, 6.20 | Closing Settings, or Back, while a recovery key was being made lost the key | 10, 1, 9 | 13, 13, 0 | `try C 01b2b52 "node scripts/recovery-flows.mjs --only closing"` |
 | 5.8 | A log-in that ended late closed whatever dialog was open by then | 8, 2, 6 | 8, 8, 0 | `try C 01b2b52 "node scripts/recovery-flows.mjs --only late"` |
-| 5.2, 5.3, 5.30, 5.31 | "Clear this device": see `AUDIT.md` | 17, 7, 10 | 17, 17, 0 | `try C 01b2b52 "node scripts/recovery-flows.mjs --only clear"` |
-| 2.18 | One failed request hid the photos for the whole visit | 7, 6, 1 | 7, 7, 0 | `try C 01b2b52 "node scripts/photo-flows.mjs --only anonymous"` |
+| 5.2, 5.3, 5.30, 5.31 | "Clear this device" showed the terms while the account could still be signed in on the device (5.2), and left two of its cookies (5.3). For 5.30 and 5.31 see `AUDIT.md` | 17, 7, 10 | 17, 17, 0 | `try C 01b2b52 "node scripts/recovery-flows.mjs --only clear"` |
+| 2.18 | One failed request hid the photos for the whole visit. The check shows that the request is gone. Not shown: that the photos were hidden, which the checker saw with a changed copy of the script | 7, 6, 1 | 7, 7, 0 | `try C 01b2b52 "node scripts/photo-flows.mjs --only anonymous"` |
 | 2.45, 4.5 | Your own report was announced, and shown, as somebody else's | 8, 5, 3 | 8, 8, 0 | `try C 01b2b52 "node scripts/photo-flows.mjs --only live"` |
 | 4.4 | "Move pin" and the nearby reports still worked while a report was being posted | 9, 5, 4 | 9, 9, 0 | `try C 01b2b52 "node scripts/photo-flows.mjs --only posting"` |
 | 4.6 (step 1), 4.9, 4.30 | Back closed a card together with its photo; photos went on loading after the card was closed; a notice under an open photo was never seen | 17, 6, 11 | 17, 17, 0 | `try C 01b2b52 "node scripts/photo-flows.mjs --only card"` |
@@ -193,12 +233,13 @@ Each row is one part of a check script, taken from `01b2b52`. It fails on `2e7cd
 | 2.2 | A tapped alert opened its card behind an open dialog | 16, 7, 9 | 16, 16, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only busy"` |
 | 7.2 | A place changed during "Turning on…" never reached the server | 19, 17, 2 | 19, 19, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only enable"` |
 | 7.1, 7.3 | Alerts kept coming after ICEPik was closed while turning them on; a new address wasn't sent | 20, 18, 2 | 20, 20, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only stop"` |
-| 7.5, 7.28 | The last-opened option came back by itself; "Alerts are on" without any | 42, 39, 3 | 42, 42, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only screen"` |
-| 7.27, 5.2 | See `AUDIT.md` | stops, 2 fail | 12, 12, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only teardown"` |
+| 7.5, 7.28 | The last-opened option came back by itself; "Alerts are on" without any | stops, 2 fail, in most runs; else 42, 39, 3 | 42, 42, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only screen"` |
+| 7.27, 5.2 | "Clear this device" while alerts were being turned on: afterwards alerts were on again, with the places on the phone and an entry on the server | stops, 2 fail | 12, 12, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only teardown"` |
 | 7.9 | One failed question to the database, and nobody was alerted | 10, 7, 3 | 10, 10, 0 | `alone C 01b2b52 "node scripts/alerts-flows.mjs --only sender"` |
 
-Not in the table, because stage 2 caused them itself and fixed them before its end, so that both ends of the stage are right:
+Not in the table, because stage 2 caused them itself and fixed them before its end. The commits here are the ones just before each fix:
 
+- A message that came after another one was closed stayed for ever (2.59, caused by 2.15). `try bf27b7c 01b2b52 "node scripts/setup-flows.mjs --only messages"` fails 1 check.
 - A circle pressed during the flight to the person's city took the map to a place without sightings (3.1). `try 12a9900 01b2b52 "node scripts/setup-flows.mjs --only moves"` fails 4 checks.
 - Live updates started with the old account's token after "Clear this device" (5.2). `try 0dd6cab 01b2b52 "node scripts/recovery-flows.mjs --only clear"` fails 2 checks.
 
@@ -217,9 +258,9 @@ Each check fails on the first commit and passes on the second. The numbers are c
 | 2.4 | A position found before the map had started was forgotten | `2ba2997`: 5, 4, 1 | `4c0e815`: 5, 5, 0 | `try C 4c0e815 "node scripts/setup-flows.mjs --only loading"` |
 | 1.11 | A change of language built the map again, closed the open dialog and lost what was typed in the search | `4c0e815`: 4, 2, 2 | `a17e612`: 4, 4, 0 | `try Cdev a17e612 "node scripts/setup-flows.mjs --only language"` |
 | 2.3 | When the map's code didn't arrive, the list went on saying "Loading sightings…" (watched for 10 seconds, on a computer) | `a17e612`: 9, 5, 4 | `746ac2f`: 9, 9, 0 | `try C 746ac2f "node scripts/setup-flows.mjs --only loading"` |
-| 1.10 | While the sign-in service was down, the page waited for it: about 26 seconds to the first pin (in `../proof/check.log`) | `dff9f66`: 11, 4, 7 | `4a63146`: 11, 11, 0 | `try C 4a63146 "node scripts/recovery-flows.mjs --only outage"` |
-| 1.27 | See `AUDIT.md` | `914ad74`: 20, 17, 3 | `599caaf`: 20, 20, 0 | `try C 5681421 "node scripts/recovery-flows.mjs --only outage"` |
-| 1.29 | See `AUDIT.md` | `86b6685`: 41, 35, 6 | `43e2504`: 41, 41, 0 | `try C fd76638 "node scripts/recovery-flows.mjs --only outage"` |
+| 1.10 | While the sign-in service was down, the page waited for it: about 26 seconds to the first pin (in `../proof/check.log`). On the second commit "the person still has their account" can fail by chance, because of the stand-in: see 5.29 below | `dff9f66`: 11, 4, 7 | `4a63146`: 11, 11, 0 | `try C 4a63146 "node scripts/recovery-flows.mjs --only outage"` |
+| 1.27 | When Supabase answered "too many requests" to the renewal of a session, the person lost their account | `914ad74`: 20, 17, 3 | `599caaf`: 20, 20, 0 | `try C 5681421 "node scripts/recovery-flows.mjs --only outage"` |
+| 1.29 | ...and after most other refusals that say nothing about the session | `86b6685`: 41, 35, 6 | `43e2504`: 41, 41, 0 | `try C fd76638 "node scripts/recovery-flows.mjs --only outage"` |
 | 1.32 | "Try again" without a connection ended on the browser's error page | `8e0d159`: 26, 24, 2 | `175ab58`: 26, 26, 0 | `try C 175ab58 "node scripts/setup-flows.mjs --only loading"` |
 | 1.33 | The browser's toolbar lost its colour when a tool changed the terms early | `43e2504`: 21, 20, 1 | `8e0d159`: 21, 21, 0 | `try C 8e0d159 "node scripts/setup-flows.mjs --only theme"` |
 | 2.49 | "Submit a report" pressed before the account could be read gave no sign, then started by itself (my change) | `e5751e9`: stops, 2 fail | `d2a940c`: 31, 31, 0 | `try C d2a940c "node scripts/setup-flows.mjs --only loading"` |
@@ -267,12 +308,14 @@ largest 01b2b52
 
 ## What went badly in stage 2
 
-- **Goals missed.** The main thread is still blocked for about 0.95 s before the first pin (goal 0.3 s), with no proven difference to the start. What is left is mostly React, Leaflet and the map drawing for the first time. Opening a pin got much faster, but at 304 ms it is still over the goal of 200 ms. Opening Settings (232 ms) is a little over it, with no proven difference to the start.
-- **The first pin is close to its target.** Its middle is 2,438 ms, and the slowest of the 7 runs took 2,531. On a phone or a connection a little slower than the brief's, it comes after 2.5 seconds.
-- **Bugs that these changes caused**, all found by the reviews and fixed before the stage ended: pins grouped for the wrong zoom after a drag stops a flight, or when a sighting comes during a pinch, and a circle that led to an empty map when it was pressed during that flight (all 3.1), a message that stayed after another one was closed (2.59), and the old account's token at the start of the next person's live updates (5.2). None of them was ever live.
+Most of this is history, so no command shows it. Where one does, it is named above.
+
+- **The first pin is a tie with its target.** Calibrated, it came after 2.44 s in my sitting and after 2.52 and 2.50 s in the checker's. See "The first pin" for what stands in the way and what was tried.
+- **Goals missed.** `blocked`: the main thread is still blocked for about 1 second until the page is quiet (goal 0.3 s), with no proven difference to the start. The part of it before the first pin got shorter, from 0.60 to 0.35 s. `card`: opening a pin got much faster, but at 304 ms it is over the goal of 200. `settings`: a little over it (232 ms), with no proven difference to the start. `move`: 276 ms, over the goal and higher than at the start. Chrome's own record shows no slower drag, see the text below the speed table.
+- **Bugs that these changes caused and that are fixed.** The reviews found these: pins grouped for the wrong zoom after a drag stops a flight, or when a sighting comes during a pinch, and a circle that led to an empty map when it was pressed during that flight (all 3.1), a message that stayed after another one was closed (2.59), the old account's token at the start of the next person's live updates (5.2), and a part of 5.31. My own checks found two: 5.2 and 7.27 worked alone, but together they left the alerts' entry on the server, and the first version of 3.14 moved the map a little at ordinary moves. `main` never had any of them.
+- **Problems that these changes caused and that are still there.** All are really rare, so by the owner's rule they are written down in `AUDIT.md` and not fixed: a database answer that isn't a list takes the page down (1.39); with two tabs open, one doesn't ask for the location (1.41); two fingers that rest on the map during the first flight leave the pins in one circle (3.23); "Alerts are on" without any (7.30); on a connection that hangs, "Clear this device" can leave the alerts' entry on the server (7.31, the owner decides); far to the west, Hawaii, American Samoa and the Aleutians can be in view without their pins, where it was Guam before (3.14).
 - **2.57 was only half right at first**: it held back the second press when something opened, not when it came back. A double press after "Move pin" could still post a report. The review found that, not my checks.
-- **One step back that stays for now:** on a connection that hangs, "Clear this device" can leave the alerts' entry on the server (7.31, really rare, the owner decides).
-- **Changes left out, because they gave no gain that could be measured:** 1.8, 2.28, 6.17 and 7.20. 2.20 couldn't happen any more, and 4.20 is with the owner.
+- **Changes left out, because they gave no gain that could be measured:** 2.28, 6.17 and 7.20. 1.8 was left out without measuring: that code loads only after the first pins since stage 1. 2.20 couldn't happen any more, and 4.20 is with the owner.
 - **Checks that were wrong:** many pressed a button in the same moment something came up. They now wait half a second, because the app ignores such presses since 2.57.
 - **The new opening view broke three of the translators' tools** (3.1), and the accessibility check saw almost no pins any more. The review found both; the owner allowed the change in `scripts/i18n/`.
 - **Six of my checks could pass although the app was wrong.** The review showed it with copies of the app that were broken on purpose. They are stricter now, and four of them were tried on those copies.
@@ -327,9 +370,10 @@ NEW=fd76638 speed --only read --runs 15 --cpu 4.35
 
 ## Not shown by a command here
 
+- The sentences in the two parts "What went badly", where they tell what happened and not what the final commit does, and the tries under "The first pin".
 - Speed in Spanish and Indonesian. The brief sets the same targets for them. The owner asked to leave the translation alone until it is checked, so that is measured afterwards.
 - 1.28, a language whose file failed once: it needs a second language, and none is switched on. It was tried in a scratch copy with Spanish on.
 - 5.5, a check that typed into the wrong field: it happened about once in 160 tries on a busy machine, so one run shows nothing.
-- What 1.27 and 1.29 are about: `AUDIT.md` tells it once they are live.
+- Whether the real site is faster or slower than this. Vercel can send files in the Brotli format, which would make the files before the first pin about 14 KB smaller than here (calculated, not measured).
 - Real iPhones and Android phones, Safari and Firefox, a real Supabase project, and Vercel. Every number here is from Chromium on a slowed computer.
 - The videos of both visits, before and after: the owner has them. They aren't in the repository.
