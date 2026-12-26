@@ -11,7 +11,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
 - [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
 - [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still missed its target then, due at the end of stage 2. Pull request nthanvii/icepik#40, merged into `main` on 24 December 2026 as `2e7cdc9`; live since then
-- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin meets its target, but not by much. Checkpoint 3, the owner's answer and the pull request, is still ahead
+- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin meets its target, but not by much. Pull request nthanvii/icepik#41, opened on 26 December 2026, not merged yet
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
 ## Start
