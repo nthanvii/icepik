@@ -11,7 +11,7 @@ The full record of this work. The owner reads this file instead of the code, so 
 - [x] 5. Checkpoint 1: the owner says which items to do (below, "Checkpoint 1")
 - [x] 5a. The photo covers, 4.1, 4.2, 4.3, 4.31 and 4.26, on `refactor/0-photo-covers`, before stage 1 (below, "The photo covers"). Pull request nthanvii/icepik#38, merged into `main` on 24 December 2026 as `c328fd0`
 - [x] 6. Stage 1, loading, on `refactor/1-loading` (finished on 25 December 2026, see "Stage 1"). The first pin still missed its target then, due at the end of stage 2. Pull request nthanvii/icepik#40, merged into `main` on 24 December 2026 as `2e7cdc9`; live since then
-- [ ] 7. Stage 2, the map, on `refactor/2-map`
+- [x] 7. Stage 2, the map, on `refactor/2-map` (finished on 26 December 2026, see "The end of stage 2"). The first pin is a tie with its target. Checkpoint 3, the owner's answer and the pull request, is still ahead
 - [ ] 8. Stage 3, the rest, on `refactor/3-rest`
 
 ## Start
@@ -345,13 +345,13 @@ A seventh agent read the last two fixes. It found two more really rare things, w
 
 ### The end of stage 2
 
-Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/stage-2.json`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 3.9. "Checker": an agent that had only the repository and `PROOF.md`.
+Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/`, the files that start with `stage-2`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 3.9. "Checkers": agents that had only the repository and `PROOF.md`.
 
-| What | `0b2af95` | `01b2b52` | Checker | Target |
+| What | `0b2af95` | `01b2b52` | Checkers | Target |
 |---|---|---|---|---|
 | Terms screen visible, first visit | 2.79 s | 0.64 s | 0.63 s | 1.5 s: met |
 | Downloaded to show it | 576 KB | 240 KB | 240 KB | 275 KB: met |
-| First pin, returning person, empty cache | 3.65 s | 2.44 s | 2.52 and 2.50 s | 2.5 s: **a tie, not a proven pass** |
+| First pin, returning person, empty cache | 3.65 s | 2.44 s | 2.52, 2.50 and 2.40 s | 2.5 s: **a tie, not a proven pass** (19 of 28 runs are under it) |
 | "I agree" reacts to a tap | 2.83 s | 2.02 s | 2.06 s | not slower: met |
 | From "I agree" to the first pin, tapped at once | 1.22 s | 0.98 s | 1.04 s | not slower: met |
 | The same, tapped after 5 seconds | 0.93 s | 0.78 s | 0.80 s | not slower: met |
@@ -359,12 +359,12 @@ Every number, with the command that shows it, is in `PROOF.md`. Every single run
 | A key in the search | 224 ms | 48 ms | 56 ms | 200 ms: met |
 | Opening a pin | 528 ms | 304 ms | 376 ms | 200 ms: missed |
 | Opening Settings | 256 ms | 232 ms, no proven difference | 256 ms | 200 ms: missed |
-| Moving the map | 187 ms | 276 ms, no proven difference | 380 ms | 200 ms: missed; by Chrome's own record 158 and 124 ms |
+| Moving the map | 187 ms | 276 ms, no proven difference | 380 ms | 200 ms: missed; in Chrome's own record no difference was found |
 | Main thread blocked until the page is quiet | 1.01 s | 0.95 s, no proven difference | 1.15 s | 0.3 s: missed |
 
-What stands in the way of the first pin, and what was tried last, is in `PROOF.md` ("The first pin"). The one thing left that helps is the font (1.9), and the owner decides about it.
+What stands in the way of the first pin, and what was tried last, is in `PROOF.md` ("The first pin"). The one thing left that seems to help is the font (1.9), and the owner decides about it.
 
-All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3). Three agents with only the repository and `PROOF.md` ran everything again. Their numbers were the same, except the first pin and moving the map. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.39, 1.41, 3.14, 3.23, 7.30, 7.31).
+All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3; 10.3 is there in dark mode too when it is asked for). Agents with only the repository and `PROOF.md` ran the commands for stage 2 again. The numbers of the checks, the bugs and the sizes were the same (the bug row of 7.5 and 7.28 depends on chance). The times fit within 10 percent, except those of the taps and of the blocked main thread, which change by 10 to 40 percent from one sitting to the next. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.39, 1.41, 3.1, 3.14, 3.23, 7.30, 7.31).
 
 ## Areas read
 
@@ -807,7 +807,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Fix: first try `turbopack.resolveAlias` in next.config.ts to give the browser, and only the browser, an empty `buffer` (proxy.ts:42 uses Buffer on the server). Then, if that works, a stand-in for storage-js. The larger lead in the brief, not needing Supabase for the first pins at all, belongs to area 2.
 - Gain: 7 KB for the Buffer copy, about 15 KB in all, so 0.03 to 0.08 s on the first pin.
 - Checks: all flow scripts sign in through this client.
-- Not done in stage 2. Since stage 1 the Supabase client only loads after the first pins (2.26), so the size of its file can't make the first pin come sooner any more, and what is left would need a stand-in for a part of a package.
+- Not done in stage 2. Since stage 1 the Supabase client only arrives after the first pins (2.26), so the size of its file can't make the first pin come sooner any more, and what is left would need a stand-in for a part of a package.
 
 ### 1.9 The font is fetched ahead of the code
 - Group: A. Stage: 1. Risk: low. Effort: small. Recommend: only if measuring shows a gain and the change of font isn't noticeable.
@@ -817,7 +817,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: up to 0.16 s on the terms and on the first pin.
 - Checks: capture-layout.mjs, but it does not wait for the font (no `document.fonts` in it, unlike scripts/i18n/visit.mjs), so a later font could make its comparison unsteady. If it does, leave this item.
 - Not done: measured on 24 December 2026 on a scratch build, five runs each, against the build with 8.1: no clear gain, so it is left out, as decided at checkpoint 1. The terms came after 0.67 s instead of 0.73 (the runs overlap: 0.65 to 0.72 and 0.67 to 0.75), the first pin after 3.77 s instead of 3.59, and the font would change in front of the person's eyes for longer.
-- Measured again at the end of stage 2, when it had become the only thing left that helps the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for about a third of a second, and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. The owner decides, because it changes what people see. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
+- Measured again at the end of stage 2, when it had become the only thing left that seems to help the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for about a third of a second, and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. The owner decides, because it changes what people see. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
 
 ### 1.10 The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage
 - Group: B (it changes when and how often the server contacts Supabase). Stage: 1. Risk: high. Effort: medium. Recommend: yes for a limit during an outage, no for removing the call.
