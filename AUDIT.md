@@ -343,6 +343,21 @@ Six new agents that hadn't seen the reasons for the changes read the whole stage
 
 A seventh agent read the last two fixes. It found two more really rare things, which are written down in 3.1 and left. So the review ended there.
 
+### Tried in Safari's engine
+
+Safari only runs on Apple's devices. Its engine, WebKit, also exists for Linux, made by the people who make Playwright (WebKit 26.6). On 26 December 2026 the flow scripts for the setup, the recovery and the photos ran in it for the first time, part by part, on the build with the later font (1.9). It lay in a scratch folder: nothing of it is in the repository or in `package.json`.
+
+Of 766 checks, 747 passed, and three parts stopped early. Each failure was looked at, and none is a mistake in ICEPik:
+
+- Finger drags, pinches, double taps and a slowed processor are made through Chromium's own tools, and do nothing in WebKit.
+- Notifications and reading the clipboard can't be allowed there. Copying the recovery key works.
+- "Try again" after a file failed: WebKit doesn't ask again for a file that Playwright itself stopped. When the server failed (the connection cut, or an error 503), the button brought the map and its pins every time, 4 of 4, as in Chromium.
+- The Enter key's name on the phone's keyboard (`enterKeyHint`) doesn't exist in the Linux version.
+- Four checks depend on where a button is or how fast the test presses: the + key right after −, the logo, a circle outside the window, a double tap on a photo's tile. ICEPik did the right thing in each.
+- WebKit asks for the font before the map's files also for someone who comes back, as every browser did before 1.9.
+
+Not tried this way: alerts, touch, the iPhone's keyboard and Home Screen, HEIC photos, VoiceOver. They need a real iPhone.
+
 ### The end of stage 2
 
 Every number, with the command that shows it, is in `PROOF.md`. Every single run is in `docs/speed/`, the files that start with `stage-2`. Both builds measured in the same sitting on 26 December 2026, 7 runs each, slowdown 3.9. "Checkers": agents that had only the repository and `PROOF.md`.
@@ -549,7 +564,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | after stage 2 |  |
 | 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | after stage 2 |  |
 | 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | after stage 2 |  |
-| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: with the owner, my advice is to leave it |
+| 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: no gain in Safari's engine |
 | 4.21 | The same code in several places | A | 3 | low | small | yes | approved |  |
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | after stage 2 |  |
@@ -2184,7 +2199,7 @@ Also read, not part of this area: `lib/use-live-sightings.ts`, `lib/use-my-posit
 - Fix: `createImageBitmap(file, { resizeWidth, resizeHeight, resizeQuality: "high" })`, then draw the bitmap and `close()` it. Give it the file, not the `<img>`: from an `<img>` the browser may do the same work on the main thread. (From general knowledge; the trial must show it.) The size and the way up have to be known before the call, and Safari must still open HEIC, so keep today's way as the fallback. `PLAN.md:236-239` describes today's way; correct it with the change. Compare the result's pixels, also of a rotated photo.
 - Gain: about half. In a trial of only this step the longest pause went from 356-377 ms to 146-231 ms (4 times slowed) and from 545-590 to 271-291 ms (6 times). The JPEG was 265 KB instead of 251, because the browser shrinks it in another way. Not tried: Safari, rotated photos, a real phone.
 - Checks: `photo-flows.mjs` (size, metadata, covers).
-- Not done in stage 2: it can't be tried here in Safari, and there a photo that comes out turned the other way would put every cover in the wrong place. For a pause that a person rarely notices (while a photo is being added) that isn't worth it. My advice is to leave it; the owner decides at checkpoint 2.
+- Not done in stage 2. On 26 December 2026 it was tried in Safari's engine (WebKit 26.6 for Linux) with a photo of 12 megapixels, turned in each of the eight ways a phone can write down. Every photo comes out the right way up, today's way and the new one. But there the new way is no faster: today the page stands still for 178 to 257 ms (448 for the first photo), the new way for 240 to 329 ms. So iPhones would gain nothing, and the older way would have to stay as well, for HEIC. What this trial can't show: on Apple's devices the system itself opens photos, HEIC too.
 
 ### 4.21 The same code in several places
 - Group: A. Stage: 3. Risk: low. Effort: small. Recommend: yes.

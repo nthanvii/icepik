@@ -387,5 +387,5 @@ NEW=fd76638 speed --only read --runs 15 --cpu 4.35
 - 1.28, a language whose file failed once: it needs a second language, and none is switched on. It was tried in a scratch copy with Spanish on.
 - 5.5, a check that typed into the wrong field: it happened about once in 160 tries on a busy machine, so one run shows nothing.
 - Whether the real site is faster or slower than this. Vercel can send files in the Brotli format, which would make the files before the first pin about 14 KB smaller than here (calculated, not measured).
-- Real iPhones and Android phones, Safari and Firefox, a real Supabase project, and Vercel. Every number here is from Chromium on a slowed computer.
+- Real iPhones and Android phones, Safari and Firefox, a real Supabase project, and Vercel. Every number here is from Chromium on a slowed computer. (The flow scripts were tried once in Safari's engine for Linux: `AUDIT.md`, "Tried in Safari's engine".)
 - The videos of both visits, before and after: the owner has them. They aren't in the repository.
