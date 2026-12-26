@@ -3716,7 +3716,7 @@ Not read: nothing of this area. The real database was not looked at.
 ### 10.3 Accessibility failures of the script that are no problem for people
 - Group: A (only `scripts/a11y-audit.mjs`). Stage: 3. Risk: low. Effort: small. Recommend: yes, low priority.
 - Where: `scripts/a11y-audit.mjs`, `scripts/lib/seen-behind.mjs`.
-- Problem: looked at in pictures. (1) At 320x200 the edge of the search field is measured against a report row's red edge that is just scrolling under it: 2.52 to 1. (2) In `en-XA`, at 360x667 and 320x568, the status badge on a card is measured where the card fades out at its scrolling edge: 1.3 to 1. Scrolled into view it is not faded. Neither can be fixed in the app, and they hide real failures.
+- Problem: looked at in pictures. (1) At 320x200 the edge of the search field is measured against a report row's red edge that is just scrolling under it: 2.52 to 1, and 2.99 to 1 in dark mode, which the script measures at this size only when asked (`--schemes dark`). (2) In `en-XA`, at 360x667 and 320x568, the status badge on a card is measured where the card fades out at its scrolling edge: 1.3 to 1. Scrolled into view it is not faded. Neither can be fixed in the app, and they hide real failures.
 - Fix: leave out text inside a scroll edge's fade, and scroll it into view before measuring. For (1), measure the field with the list at its top.
 - Checks: the script itself; it must still fail for a badge with a really low contrast.
 
