@@ -1548,6 +1548,27 @@ if (wants("loading")) {
     check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
     await context.close();
   }
+  for (const cameBack of [false, true]) {
+    // Whoever reads the terms gets the font ahead of everything. Someone with
+    // an account waits for the pins: no font before the map's files.
+    const context = cameBack ? await returning() : await newContext();
+    if (cameBack) for (let i = 0; i < 50 && !(await context.cookies()).some(({ name }) => /auth-token/.test(name)); i++) await new Promise((done) => setTimeout(done, 100));
+    const page = await context.newPage();
+    await guard(page);
+    const asked = [];
+    page.on("request", (request) => /\/_next\/static\//.test(request.url()) && asked.push(new URL(request.url()).pathname));
+    const answer = await page.goto(url, { waitUntil: "commit" });
+    const named = /\.woff2/.test((await answer.allHeaders()).link ?? "");
+    await page.waitForSelector(cameBack ? ".pin-icon, .cluster-icon" : ".consent-agree", { state: "attached", timeout: 10000 }).catch(() => {});
+    const drawn = await page.waitForFunction(() => [...document.fonts].some(({ family, status }) => /Outfit/.test(family) && status === "loaded"), null, { timeout: 5000 }).then(() => true, () => false);
+    const names = JSON.parse((await (await context.request.get(`${url}/api/map-files`)).text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}`);
+    const fonts = asked.filter((path) => path.endsWith(".woff2"));
+    const before = asked.slice(0, asked.indexOf(fonts[0]));
+    if (cameBack) check("Someone who comes back gets the map's files before the font", !named && names.length > 3 && names.every((name) => before.includes(name)), `${names.filter((name) => before.includes(name)).length} of ${names.length} files before it`);
+    else check("On a first visit the page itself asks for the font", named, String(named));
+    check("...and the text is drawn with it, from one download", drawn && fonts.length === 1, `${drawn}, ${fonts.length}`);
+    await context.close();
+  }
   {
     // The map's own file takes two seconds longer than the screen's code.
     const context = await returning();

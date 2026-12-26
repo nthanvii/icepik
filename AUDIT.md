@@ -407,7 +407,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.6 | The tab icon is a 139 KB drawing, and it is downloaded on every visit | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.7 | next/image is downloaded to draw an SVG it does not touch | A | 1 | low | small | yes | approved | done in stage 1 |
 | 1.8 | The browser gets Supabase's file storage client and a Buffer copy it never uses | A | 2 | medium | medium | if measured | approved if a measurement shows a gain | not done: no gain left |
-| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | not done; asked again at the end of stage 2 |
+| 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | done in stage 2, for people who come back |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
@@ -666,7 +666,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.25 | What IndexedDB returns is believed, not checked | A | 3 | low | small | yes, low | approved |  |
 | 7.26 | Comments and documents that no longer match | A | 3 | low | small | yes | approved |  |
 | 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
-| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | after stage 2 |  |
+| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | approved for stage 3 |  |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | after stage 2 |  |
@@ -817,7 +817,9 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: up to 0.16 s on the terms and on the first pin.
 - Checks: capture-layout.mjs, but it does not wait for the font (no `document.fonts` in it, unlike scripts/i18n/visit.mjs), so a later font could make its comparison unsteady. If it does, leave this item.
 - Not done: measured on 24 December 2026 on a scratch build, five runs each, against the build with 8.1: no clear gain, so it is left out, as decided at checkpoint 1. The terms came after 0.67 s instead of 0.73 (the runs overlap: 0.65 to 0.72 and 0.67 to 0.75), the first pin after 3.77 s instead of 3.59, and the font would change in front of the person's eyes for longer.
-- Measured again at the end of stage 2, when it had become the only thing left that seems to help the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for about a third of a second, and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. The owner decides, because it changes what people see. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
+- Measured again at the end of stage 2, when it had become the only thing left that seems to help the first pin: 50 to 110 ms sooner in three sittings (2,429 to 2,350, 2,514 to 2,406 and 2,383 to 2,330 ms; 8 to 12 runs each in turns; the ranges overlap). It can be done for people who come back only, so that the terms look as now: someone with an account and an empty cache on a slow connection would see the first texts beside the pins in Arial for about a third of a second, and then in the right font. That needs the two font files in the repository instead of `next/font/google`, or the page can't know their address. Asking for the font after the map's files, but before the first text, changes nothing for the eye and brings nothing either.
+- The owner, 26 December 2026: yes, it doesn't matter if people see Arial for a second.
+- Done in stage 2, for someone with an account's cookie (`app/layout.tsx`): the font is asked for when the first text needs it. Everyone else, so whoever reads the terms for the first time, gets it as before. The two files are the ones that Google Fonts gave the build until now, byte for byte, with their licence (`app/fonts/`), and the rules in `app/base.css` are the ones `next/font/google` wrote. So a build no longer asks Google for anything. New check: `setup-flows.mjs` (`loading`), which failed on the build before. In turns with that build, 12 runs each at a slowdown of 4.5: 2,480 to 2,406 ms (the ranges overlap).
 
 ### 1.10 The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage
 - Group: B (it changes when and how often the server contacts Supabase). Stage: 1. Risk: high. Effort: medium. Recommend: yes for a limit during an outage, no for removing the call.
@@ -2692,7 +2694,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Where: `app/_components/icepik-app.tsx`; `clearDevice` in `app/_components/settings-dialog.tsx`.
 - Problem: clearing drops every open request of its own page, but not those of other tabs. Two of the three cases are older than this work; for a vote it was the other way round before 5.2. What that can mean is with the owner.
 - Done in stage 2: when the terms are forgotten in one tab, the others drop their open requests too. New checks in `recovery-flows.mjs` (`clear`): both fail on the build before it.
-- One case is left, with the owner: a second tab that is just being loaded.
+- One case is left: a second tab that is just being loaded while the device is cleared in the first one. The page it gets can bring the old account's session back, so that account stays in the browser. Really rare; the owner decided on 26 December 2026 to leave it.
 
 ## Speed and refactoring (area 5)
 
