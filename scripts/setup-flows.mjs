@@ -2851,7 +2851,17 @@ if (wants("outdated")) {
     await page.waitForTimeout(600);
     await page.click(".report-button");
     const said = await says(page, "Your account is still being set up.");
-    // The set-up message, over the setup of a phone on its side.
+    // The set-up message on a phone on its side: beside the rail...
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(500);
+    const beside = await page.evaluate(() => {
+      const [message, rail] = [".starter", ".rail"].map((what) => document.querySelector(what)?.getBoundingClientRect());
+      return Boolean(message && rail) && message.left >= rail.right && message.right <= window.innerWidth;
+    });
+    check("On a phone on its side, the account message leaves the menu free, Settings too", beside);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(500);
+    // ...and over the setup.
     page.setDefaultTimeout(10000);
     await page.locator(".panel-settings:visible, .rail-settings:visible").first().click();
     await page.click('#profile-menu [data-tab="general"]');
@@ -2894,6 +2904,24 @@ if (wants("outdated")) {
     const box = await page.evaluate(() => document.querySelector(".app > .notice")?.getBoundingClientRect().toJSON());
     const [width, height] = size.split("x").map(Number);
     check("...nor the form that names a place", covers.length === 0 && box && box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height, `${covers.join(", ")} ${JSON.stringify(box)}`);
+    // Back in a dialog: at its bottom, above the buttons, its title in view.
+    await page.locator(".place-form .secondary-button").click();
+    await page.waitForTimeout(600);
+    await page.locator(".panel-settings:visible, .rail-settings:visible").first().click();
+    await page.click('#profile-menu [data-tab="general"]');
+    await opened(page, ".modal .settings");
+    const inside = async (...whats) => {
+      const hit = [];
+      for (const what of whats) if (await overlaps(page, what)) hit.push(what);
+      const box = await page.evaluate(() => document.querySelector(".app > .notice")?.getBoundingClientRect().toJSON());
+      return { fine: Boolean(box) && !hit.length && box.top >= 0 && box.bottom <= height && box.left >= 0 && box.right <= width, why: `${hit.join(", ")} ${JSON.stringify(box)}` };
+    };
+    const settings = await inside(".modal-head", "#settings-pane-title");
+    check("In Settings a message covers neither the title nor the way back", settings.fine, settings.why);
+    await page.getByRole("button", { name: either("Open setup", true) }).click();
+    await waitSetupShown(page);
+    const setup = await inside(".modal-head", "[data-setup-heading]", ".setup-actions");
+    check("...and in the setup neither the step's title nor its buttons", setup.fine, setup.why);
     await page.context().close();
   }
 }
@@ -3831,6 +3859,24 @@ if (wants("spot")) {
     await button(page, "Use this spot").click();
     await form(page);
     check("...and the form names that one", (await searchedName()).includes("Market Street"), await searchedName());
+    const label = page.locator('.report-form input:not([type="radio"]):not([type="number"]):not([type="file"])').first();
+    await label.fill("My own words");
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    const near = await at(page, PIN);
+    await page.mouse.click(near.x + 60, near.y);
+    await page.waitForTimeout(200);
+    await waitBanner(page, DRAG);
+    await button(page, "Use this spot").click();
+    await form(page);
+    check("A location typed in the form stays when the pin is moved by hand", (await label.inputValue()) === "My own words", await label.inputValue());
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    await search(page);
+    await waitBanner(page, DRAG);
+    await button(page, "Use this spot").click();
+    await form(page);
+    check("...but not when another place is searched for: the street there fills the box", await until(async () => (await label.inputValue()) === "Market Street"), await label.inputValue());
     await page.locator(".report-form").getByRole("button", { name: either("Cancel", true) }).click();
     await page.waitForTimeout(1200);
     check("Cancel puts the search box back as it was", !(await formShown(page)) && (await at(page, PIN)) === null && (await page.inputValue(".search input")) === "");

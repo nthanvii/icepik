@@ -47,9 +47,9 @@ const COUNTER_FROM = 40;
 
 type Props = {
   point: Point;
-  // The report started at a searched place. `moved`: the pin was moved away
-  // from the spot found for it; onReturn puts it back there.
-  searched?: { label: string; moved: boolean; onReturn: () => void } | null;
+  // The report is at a searched place. `spot`: the one found for it; `moved`:
+  // the pin was moved away from there; onReturn puts it back.
+  searched?: { label: string; spot: Point; moved: boolean; onReturn: () => void } | null;
   sightings: Sighting[];
   myPosts: ReadonlySet<string>;
   now: number;
@@ -118,6 +118,15 @@ export function ReportForm({
   // The suggested label fills the field until the person edits it.
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  // Another place searched for while the pin is moved: what was typed named the
+  // last one, so the street there fills the field again. A pin moved by hand
+  // keeps it: that is mostly the same corner, put right.
+  const searchedSpot = searched ? `${searched.spot.lat},${searched.spot.lng}` : null;
+  const [labelledSpot, setLabelledSpot] = useState(searchedSpot);
+  if (searchedSpot !== labelledSpot) {
+    setLabelledSpot(searchedSpot);
+    setTypedLabel(null);
+  }
   // An example of a location, under the box: too long for the box itself on
   // phones. It comes once the box is found empty, so the form stays short for
   // everyone else, and then stays, so nothing moves while the person types.

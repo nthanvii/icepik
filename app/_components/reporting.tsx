@@ -442,6 +442,7 @@ export function ReportDialog({
             searched
               ? {
                   label: searched.label,
+                  spot: searched.spot,
                   moved: draft.lat !== searched.spot.lat || draft.lng !== searched.spot.lng,
                   onReturn: report.returnToSearched,
                 }

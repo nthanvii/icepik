@@ -5272,11 +5272,30 @@ input:placeholder-shown {
   }
 }
 
-/* Phones: a dialog is a page; the notice goes under its title bar, clear of
-   the Close button. */
+/* Phones: a dialog is a page; the notice goes to its bottom, above its buttons
+   (data-foot, lib/use-notice-place.ts), clear of its title and the way back.
+   Under the title bar while the keyboard is up, or while the account set-up
+   message has that place. */
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .app:has(.modal-layer:not([hidden])) > .notice {
     inset-block-start: calc(4.25rem + var(--safe-top));
+  }
+
+  .app:not(:has(> .starter)) > .notice[data-foot] {
+    inset-block: auto calc(max(var(--notice-foot), var(--safe-bottom)) + var(--gutter));
+  }
+
+  /* What it lies over can be scrolled out from under it. */
+  .app:has(> .notice[data-foot]):not(:has(> .starter)) .modal-layer:not([hidden]) :is(
+      :has(+ .sticky-actions),
+      .modal:not(:has(.sticky-actions)) > :last-child
+    ) {
+    margin-bottom: 5rem;
+  }
+
+  /* Know Your Rights leaves the tab bar in view. */
+  .app[data-modal="rights"]:not(:has(> .starter)) > .notice[data-foot] {
+    inset-block-end: calc(var(--gutter) + var(--tabbar));
   }
 }
 
@@ -5311,8 +5330,14 @@ input:placeholder-shown {
     transform: none;
   }
 
-  /* The account set-up message stays above a dialog's Back and Next, as the
-     room for the tab bar makes it do on upright phones. */
+  /* The account set-up message stays beside the rail, clear of its Settings
+     button. Over a dialog it stays above Back and Next, as the room for the
+     tab bar makes it do on upright phones. */
+  .app:not(:has(.modal-layer:not([hidden]))) > .starter {
+    left: calc(var(--nav-left) + (100% - var(--nav-left)) / 2);
+    width: calc(100% - var(--nav-left) - 1.5rem);
+  }
+
   .app:has(.modal-layer:not([hidden]) .sticky-actions) > .starter {
     bottom: calc(4.75rem + var(--safe-bottom));
   }

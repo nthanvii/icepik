@@ -1,17 +1,28 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
+import { useCallback, useRef, type PointerEvent } from "react";
 import { useT } from "@/lib/i18n/react";
+import { useNoticePlace } from "@/lib/use-notice-place";
 import type { Notices } from "@/lib/use-notices";
 import { CloseIcon } from "./icons";
 
 // The message at the top of the screen, on top of everything (desktop: top
-// right; tablets and phones: top center). Screen readers hear a copy of it at
+// right; tablets and phones: top center; over a phone's dialog: above its
+// buttons). Screen readers hear a copy of it at
 // the end of the page. `text` can also be a line that isn't a notice and has
 // nothing to close.
 export function NoticeBox({ text, notices }: { text: string; notices: Notices }) {
   const { notice, dismiss, used, keep, setBox } = notices;
   const { t } = useT();
+  const element = useRef<HTMLDivElement | null>(null);
+  const setElement = useCallback(
+    (box: HTMLDivElement | null) => {
+      element.current = box;
+      setBox(box);
+    },
+    [setBox],
+  );
+  useNoticePlace(element);
   // A finger or pen on the notice: a tap keeps it; a swipe sideways of more
   // than 4rem closes it (the close button does the same in one tap, WCAG
   // 2.5.1). The notice follows the finger and fades; let go short of that
@@ -47,7 +58,7 @@ export function NoticeBox({ text, notices }: { text: string; notices: Notices })
 
   return (
     <div
-      ref={setBox}
+      ref={setElement}
       className="notice"
       onPointerEnter={() => used("pointer", true)}
       onPointerLeave={() => used("pointer", false)}
