@@ -1874,6 +1874,12 @@ input:placeholder-shown {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Searched again while its form is open: the results open over the form (on a
+   phone it is right under the search box), not behind it. */
+.map-shell:has(.search-results) > .place-form {
+  z-index: 1000;
+}
+
 .place-form-field {
   display: grid;
   gap: 0.5rem;

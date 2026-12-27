@@ -87,15 +87,16 @@ export function useSearch() {
     }
   }
 
-  // Whether it has a place on the map.
-  function choose(item: SearchResult) {
+  // Gives the place, if it has one on the map.
+  function choose(item: SearchResult): SearchedPlace | null {
     const lat = Number(item.lat);
     const lng = Number(item.lon);
     const known = Number.isFinite(lat) && Number.isFinite(lng);
-    if (known) setPlace({ lat, lng, label: item.display_name, large: isLargeArea(item) });
+    const chosen = known ? { lat, lng, label: item.display_name, large: isLargeArea(item) } : null;
+    if (chosen) setPlace(chosen);
     setQuery(item.display_name);
     closeResults();
-    return known;
+    return chosen;
   }
 
   const restore = useCallback((before: SearchSnapshot) => {
@@ -137,7 +138,7 @@ export function SearchBox({
   canSave: boolean;
   onSave: (event: MouseEvent<HTMLButtonElement>) => void;
   // A result with a place on the map was chosen.
-  onChosen: () => void;
+  onChosen: (place: SearchedPlace) => void;
 }) {
   const { t, tp } = useT();
   const { query, outcome, searching, resultsOpen, input, closeResults } = search;
@@ -187,7 +188,8 @@ export function SearchBox({
   }
 
   function choose(item: SearchResult, event: MouseEvent) {
-    if (search.choose(item)) onChosen();
+    const chosen = search.choose(item);
+    if (chosen) onChosen(chosen);
     // The list is going away. Chosen with the keyboard (no clicks counted),
     // keep focus in the search box instead of losing it. Not on touch, where
     // that would open the keyboard over the map.

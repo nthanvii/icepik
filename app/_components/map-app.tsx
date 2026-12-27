@@ -1148,12 +1148,14 @@ export function MapApp() {
             inSheet={layout === "phone" && panelShown}
             canSave={!naming}
             onSave={placeChoice.nameSearched}
-            onChosen={() => {
+            onChosen={(found) => {
               // On phones the detail card would cover the place. Searched from
               // the map, the place shows on the map. Searched from the Reports
               // sheet, the sheet stays, with its list now showing the reports
               // around the place.
               if (isPhone()) setCard(null);
+              // The map was waiting for home, work or another place.
+              placeChoice.takeSearched(found);
             }}
           />
 

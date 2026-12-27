@@ -26,7 +26,8 @@
 //     takes its time, and when it comes after the person has left that step,
 //     the setup doesn't make way for the map;
 //   - places chosen on the map from the setup are saved on this device only,
-//     and the setup comes back with focus on the button that chose them;
+//     and the setup comes back with focus on the button that chose them; a
+//     place searched for while the map waits is taken as the spot;
 //   - the Alerts step warns first, and once alerts are on its test alert is
 //     shown on the phone without telling ICEPik's server (only the
 //     notification's icon loads, as for a real alert);
@@ -973,6 +974,86 @@ if (wants("places")) {
   check("Escape while choosing returns to the setup, with nothing saved", !JSON.parse((await stored(page, "icepik.places")) ?? "{}").work);
   await shot(page, "setup-places");
   await page.context().close();
+
+  // Searched for only once the map waits for the spot.
+  const FOUND = [
+    { display_name: "12 Elm Street, Philadelphia, Pennsylvania", lat: "39.9512", lon: "-75.1634", category: "building", type: "house", place_rank: 30 },
+    { display_name: "Corner Clinic, Oak Street, Philadelphia, Pennsylvania", lat: "39.9571", lon: "-75.1702", category: "amenity", type: "clinic", place_rank: 30 },
+    { display_name: "Philadelphia, Pennsylvania", lat: "39.9527", lon: "-75.1635", category: "boundary", type: "administrative", place_rank: 12 },
+  ];
+  const [HOUSE, CLINIC, CITY] = [0, 1, 2];
+  for (const size of ["390x844", "1280x800"]) {
+    const map = await firstVisit({ size });
+    await map.route("**/api/search**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(FOUND) }));
+    await waitSetupShown(map);
+    await toStep(map, "Places");
+    await setupTo(map, "places-list");
+    const choose = async (place) => {
+      await map.click(`[data-setup-pick="${place}"]`);
+      await waitSetupAway(map);
+      await opened(map, ".pick-banner");
+    };
+    const searchFor = async (n) => {
+      await map.fill(".search input", "elm street");
+      await map.press(".search input", "Enter");
+      await map.locator(".search-results button").nth(n).click();
+      // A form that opens ignores presses for half a second (lib/opened.mjs).
+      await map.waitForTimeout(600);
+    };
+    const banner = () => map.locator(".pick-banner #pick-help").textContent({ timeout: 1000 }).catch(() => "");
+    const save = map.locator(".pick-banner .primary-button");
+    const kept = async (key) => JSON.parse((await stored(map, key)) ?? "null");
+    const at = (spot, n) => Boolean(spot) && Math.abs(spot.lat - FOUND[n].lat) < 1e-4 && Math.abs(spot.lng - FOUND[n].lon) < 1e-4;
+
+    await choose("home");
+    await searchFor(HOUSE);
+    check(`${size}: a place searched for while the map waits for Home is where Home goes`, (await banner()).startsWith("Home goes at 12 Elm Street") && (await save.count()) === 1, await banner());
+    check("...and it isn't saved yet", !(await kept("icepik.places"))?.home);
+    await shot(map, `setup-places-searched-${size}`);
+    if (await save.count()) await save.click();
+    else await map.click(".pick-banner .secondary-button");
+    await waitSetupShown(map);
+    check("...until Save home", at((await kept("icepik.places"))?.home, HOUSE));
+
+    await choose("work");
+    check("The next place starts empty, not at the last one's address", (await banner()).startsWith("Tap your workplace") && (await map.inputValue(".search input")) === "", await banner());
+    await searchFor(HOUSE);
+    await searchFor(CLINIC);
+    check("Another search moves it", (await banner()).startsWith("Work goes at Corner Clinic"), await banner());
+    await searchFor(CITY);
+    check("A whole city is too vague: tap it instead", (await banner()).startsWith("Tap your workplace") && !(await save.count()) && (await notice(map)).includes("large area"), await banner());
+    await searchFor(CLINIC);
+    const spot = await mapPoint(map);
+    await map.mouse.click(spot.x, spot.y);
+    check("A tap after a search only moves it", (await save.count()) === 1 && !(await kept("icepik.places"))?.work);
+    await searchFor(CLINIC);
+    await map.locator(".leaflet-container").focus();
+    await map.keyboard.press("Escape");
+    await waitSetupShown(map);
+    check("Escape after a search saves nothing", !(await kept("icepik.places"))?.work);
+
+    await choose("custom").catch(() => {});
+    if (await map.locator(".place-form").count()) await map.click(".place-form .secondary-button");
+    await waitSetupShown(map);
+    await map.evaluate(() => document.querySelector(".search-clear")?.click());
+    await choose("custom");
+    await searchFor(HOUSE);
+    const name = map.locator(".place-form input");
+    const named = () => name.inputValue({ timeout: 1000 }).catch(() => null);
+    check("Another place: a search opens the form that names it", (await named()) === "12 Elm Street", String(await named()));
+    await searchFor(CLINIC);
+    check("...and another search brings its own name", (await named()) === "Corner Clinic", String(await named()));
+    if (await name.count()) {
+      await name.fill("Doctor");
+      await searchFor(HOUSE);
+      check("...but not over one the person typed", (await named()) === "Doctor", String(await named()));
+      await map.click(".place-form .primary-button");
+      await waitSetupShown(map);
+      const [doctor] = (await kept("icepik.custom-places")) ?? [];
+      check("...and Save keeps the last place searched for", doctor?.name === "Doctor" && at(doctor, HOUSE));
+    }
+    await map.context().close();
+  }
 }
 
 if (wants("alerts")) {
