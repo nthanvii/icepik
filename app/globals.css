@@ -5285,10 +5285,11 @@ input:placeholder-shown {
     inset-block: auto calc(max(var(--notice-foot), var(--safe-bottom)) + var(--gutter));
   }
 
-  /* What it lies over can be scrolled out from under it. */
+  /* What it lies over can be scrolled out from under it (not in the account
+     forms, which are centred). */
   .app:has(> .notice[data-foot]):not(:has(> .starter)) .modal-layer:not([hidden]) :is(
       :has(+ .sticky-actions),
-      .modal:not(:has(.sticky-actions)) > :last-child
+      .modal:not(:has(.sticky-actions, .account-form)) > :last-child
     ) {
     margin-bottom: 5rem;
   }

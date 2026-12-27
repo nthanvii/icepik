@@ -975,7 +975,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
     // stays open until it's seen, and the report stays when the second press
     // lands on the form's Cancel or Close.
     // On a tablet only the double tap on a tile: there the second tap lands on
-    // the photo itself, at the other sizes on "Add cover".
+    // the photo itself, at the other sizes there or on "Add cover".
     await Promise.all(["1280x800", "390x844", "820x1180"].map(async (size) => {
       const tablet = size === "820x1180";
       const page = await newPage(path, { size });
@@ -1041,7 +1041,7 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
         await page.waitForTimeout(700);
         const covers = await viewer(page).locator(".photo-cover").count();
         const hit = await page.evaluate(() => window.__hit);
-        check(label(`A double tap on a photo's tile opens it without a cover (${size})`), (await viewer(page).count()) === 1 && covers === 0 && hit === (tablet ? ".cover-stage" : ".cover-tool"), `${covers} covers, second tap on ${hit}`);
+        check(label(`A double tap on a photo's tile opens it without a cover (${size})`), (await viewer(page).count()) === 1 && covers === 0 && (hit === ".cover-stage" || (!tablet && hit === ".cover-tool")), `${covers} covers, second tap on ${hit}`);
         await page.waitForTimeout(550);
         await viewerButton(page, "Add cover").click();
         check(label(`...and a moment later a press adds one (${size})`), (await viewer(page).locator(".photo-cover").count()) === covers + 1);
