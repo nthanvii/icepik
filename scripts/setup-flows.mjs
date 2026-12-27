@@ -1017,12 +1017,25 @@ if (wants("places")) {
 
     await choose("work");
     check("The next place starts empty, not at the last one's address", (await banner()).startsWith("Tap your workplace") && (await map.inputValue(".search input")) === "", await banner());
+    // Within the 20 seconds that "Home saved on this device." stays.
+    await map.fill(".search input", "elm street");
+    await map.press(".search input", "Enter");
+    await map.waitForSelector(".search-results");
+    const covered = () =>
+      map.evaluate(() =>
+        [...document.querySelectorAll(".search-results button")].filter((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+          return !button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+        }).length,
+      );
+    check("A message on screen doesn't cover the results", (await notice(map)).includes("Home saved") && (await covered()) === 0, `${await covered()} covered, ${await notice(map)}`);
     await searchFor(HOUSE);
     await searchFor(CLINIC);
     check("Another search moves it", (await banner()).startsWith("Work goes at Corner Clinic"), await banner());
     await searchFor(CITY);
     check("A whole city is too vague: tap it instead", (await banner()).startsWith("Tap your workplace") && !(await save.count()) && (await notice(map)).includes("large area"), await banner());
     await searchFor(CLINIC);
+    check("...and the message goes once a real address is chosen", !(await notice(map)).includes("large area"), await notice(map));
     const spot = await mapPoint(map);
     await map.mouse.click(spot.x, spot.y);
     check("A tap after a search only moves it", (await save.count()) === 1 && !(await kept("icepik.places"))?.work);
@@ -3371,6 +3384,10 @@ if (wants("spot")) {
   const PLACES = {
     square: { place_id: 1, display_name: "Rittenhouse Square, Philadelphia, Pennsylvania", lat: "39.9496", lon: "-75.1718" },
     market: { place_id: 2, display_name: "Market Street, Philadelphia, Pennsylvania", lat: "39.9626", lon: "-75.2100" },
+    // Not searched for before in their check: no map data is here yet.
+    north: { place_id: 4, display_name: "Lehigh Avenue, Philadelphia, Pennsylvania", lat: "39.9920", lon: "-75.1300" },
+    south: { place_id: 5, display_name: "Snyder Avenue, Philadelphia, Pennsylvania", lat: "39.9230", lon: "-75.1650" },
+    city: { place_id: 3, display_name: "Philadelphia, Pennsylvania", lat: "39.9527", lon: "-75.1635", category: "boundary", type: "administrative", place_rank: 12 },
   };
   // tiles.held: the map data a spot is checked with waits for tiles.go().
   // tiles.broken: it can't be downloaded.
@@ -3549,6 +3566,66 @@ if (wants("spot")) {
     tiles.go();
     await page.waitForTimeout(1500);
     check("Another place searched for meanwhile: no form opens for the first", !(await formShown(page)) && (await at(page, PIN)) === null);
+    await page.context().close();
+  }
+  // Searched for only once the map waits for the spot.
+  for (const size of ["1280x800", "390x844"]) {
+    const { page, tiles } = await visit(size);
+    const start = async () => {
+      await page.click(".report-button");
+      return waitBanner(page, "Tap the map");
+    };
+    const searchedName = () => page.locator(".spot-searched-name").textContent({ timeout: 1000 }).catch(() => "");
+    await start();
+    await search(page);
+    const placed = await waitBanner(page, DRAG);
+    await settled(page);
+    const first = await fromPlace(page);
+    check(`${size}: a place searched for while a report waits for its spot: the pin goes there`, placed && first >= 0 && first < 30, `${first} px, ${await banner(page)}`);
+    check("...and the form waits for \"Use this spot\"", !(await formShown(page)) && (await button(page, "Use this spot").isEnabled()));
+    await button(page, "Use this spot").click();
+    check("...then names the place", (await form(page)) && (await searchedName()).includes("Rittenhouse Square"), await searchedName());
+    await button(page, "Move pin").click();
+    await waitBanner(page, DRAG);
+    await search(page, "market");
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const second = await fromPlace(page);
+    check('"Move pin", then another search: the pin goes to that place', second >= 0 && second < 30, `${second} px`);
+    await button(page, "Use this spot").click();
+    await form(page);
+    check("...and the form names that one", (await searchedName()).includes("Market Street"), await searchedName());
+    await page.locator(".report-form").getByRole("button", { name: either("Cancel", true) }).click();
+    await page.waitForTimeout(1200);
+    check("Cancel puts the search box back as it was", !(await formShown(page)) && (await at(page, PIN)) === null && (await page.inputValue(".search input")) === "");
+
+    // A city: too vague for a pin.
+    await start();
+    await search(page, "city");
+    check("A whole city: a message, and no pin", (await says(page, "That's a large area.", 8000)) && (await at(page, PIN)) === null && (await banner(page)).startsWith("Tap the map"), await banner(page));
+    // A tap while the searched place is still being checked.
+    tiles.hold();
+    await search(page, "north");
+    const waited = (await banner(page)).startsWith(CHECKING);
+    const tap = await mapPoint(page);
+    await page.mouse.click(tap.x, tap.y);
+    await page.waitForTimeout(300);
+    tiles.go();
+    await waitBanner(page, DRAG);
+    await settled(page);
+    const tapped = await fromPlace(page);
+    check("A tap overtakes a searched place still being checked", waited && tapped > 60, `${tapped} px from the place`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1200);
+    // Cancelled while it is checked.
+    await start();
+    tiles.hold();
+    await search(page, "south");
+    const busy = (await banner(page)).startsWith(CHECKING);
+    await page.locator(".pick-banner .secondary-button").click();
+    tiles.go();
+    await page.waitForTimeout(1500);
+    check("Cancel while it is checked: no pin comes later", busy && (await at(page, PIN)) === null && !(await banner(page)) && !(await formShown(page)));
     await page.context().close();
   }
 }

@@ -13,7 +13,7 @@ import {
 } from "@/lib/device-storage";
 import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
-import { msg, type Notice } from "@/lib/use-notices";
+import { msg, type Notices } from "@/lib/use-notices";
 import { shortPlaceName } from "./map-pins";
 import type { Search } from "./search-box";
 import type { SearchedPlace } from "./searched-place";
@@ -48,7 +48,7 @@ export function usePlaceChoice({
   // Shared with reports.
   picking: Picking;
   setPicking: (picking: Picking) => void;
-  onNotice: (says: Notice) => void;
+  onNotice: Notices["show"];
   focusAfterBanner: () => void;
 }) {
   const { t } = useT();
@@ -73,7 +73,7 @@ export function usePlaceChoice({
   // tap moves it. Not for a whole city or area, which is too vague.
   function waitAt(name: PlaceName, place: SearchedPlace) {
     setWaiting(place.large ? null : { lat: place.lat, lng: place.lng, label: place.label });
-    if (place.large) onNotice(msg(largeAreaFor(name)));
+    if (place.large) onNotice(msg(largeAreaFor(name)), "searched-place");
     return !place.large;
   }
 

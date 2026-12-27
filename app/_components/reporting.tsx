@@ -8,7 +8,7 @@ import { isPhone } from "@/lib/layout";
 import { loadPinCheck, ROAD_RANGE_M } from "@/lib/pin-check";
 import type { SnapResult } from "@/lib/pinnable";
 import { useUnits } from "@/lib/units";
-import { msg, type Notice } from "@/lib/use-notices";
+import { msg, type Notices } from "@/lib/use-notices";
 import { ReportForm } from "./dialogs";
 import { DETAIL_ZOOM, mapPadding } from "./free-map";
 import { CloseIcon } from "./icons";
@@ -64,7 +64,7 @@ export function useReport({
   setPanelOpen: (open: boolean | null) => void;
   // A dialog is open, or a place is being named.
   otherOpen: boolean;
-  onNotice: (says: Notice) => void;
+  onNotice: Notices["show"];
   focusMap: () => void;
   // Where focus goes when the dialog closes.
   focusAfter: (selector: string) => void;
@@ -72,8 +72,8 @@ export function useReport({
   const units = useUnits();
   const [draft, setDraft] = useState<Point | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  // Started at a searched place: its name, and the pinnable spot
-  // nearest it (where the pin goes back to from the form's search icon).
+  // At a searched place: its name, and the pinnable spot nearest it (where
+  // the pin goes back to from the form's search icon).
   const [searched, setSearched] = useState<{ label: string; spot: Point } | null>(null);
   // A spot is being checked before the pin goes there.
   const [checking, setChecking] = useState(false);
@@ -173,7 +173,12 @@ export function useReport({
   // placement or Cancel overtook this check.
   // isCurrent: whether the screen is still the one the check was for, once it
   // has finished (a check can take a few seconds on a slow connection).
-  async function check(point: Point, isCurrent: () => boolean): Promise<Point | "refused" | "stale"> {
+  // about: the place searched for, when that is the point.
+  async function check(
+    point: Point,
+    isCurrent: () => boolean,
+    about: "searched-place" | null = null,
+  ): Promise<Point | "refused" | "stale"> {
     const seq = ++checkSeq.current;
     setChecking(true);
     let result: SnapResult;
@@ -196,8 +201,17 @@ export function useReport({
     setChecking(false);
     if (!isCurrent()) return "stale";
     if (result.ok) return result.spot;
-    onNotice(msg(errorKey(SNAP_FAILED[result.reason]), { distance: units.distance(ROAD_RANGE_M) }));
+    onNotice(msg(errorKey(SNAP_FAILED[result.reason]), { distance: units.distance(ROAD_RANGE_M) }), about);
     return "refused";
+  }
+
+  // A whole city or area is too vague for a pin. One where ICE doesn't work:
+  // say that, not "search inside it".
+  async function sayTooLarge(place: SearchedPlace) {
+    const outside = await Promise.all([loadServiceArea(), loadPinCheck()])
+      .then(([inArea, { anySpotIn }]) => !anySpotIn(place, inArea))
+      .catch(() => false);
+    onNotice(msg(outside ? "error.outsideServiceArea" : "error.largeArea"), "searched-place");
   }
 
   // "Submit a report" with a place searched for: the form opens at once, with
@@ -205,19 +219,14 @@ export function useReport({
   async function beginAt(place: SearchedPlace) {
     if (place.large) {
       before.current = null;
-      // A whole country or region where ICE doesn't work: say that, not
-      // "search inside it".
-      const outside = await Promise.all([loadServiceArea(), loadPinCheck()])
-        .then(([inArea, { anySpotIn }]) => !anySpotIn(place, inArea))
-        .catch(() => false);
-      return onNotice(msg(outside ? "error.outsideServiceArea" : "error.largeArea"));
+      return sayTooLarge(place);
     }
     // Dropped if, meanwhile, the search changed, a dialog opened or another
     // spot is being chosen.
     const spot = await check(place, () => {
       const now = latest.current;
       return now.place === place && !now.otherOpen && !now.picking && !now.formOpen;
-    });
+    }, "searched-place");
     if (spot === "stale") {
       before.current = null;
       return;
@@ -246,6 +255,23 @@ export function useReport({
     const spot = await check(point, () => latest.current.picking === "report");
     if (spot === "stale") return;
     if (spot === "refused") return putPinBack();
+    setDraft(spot);
+  }
+
+  // A search result chosen while the map waits for the spot: the pin goes to
+  // the pinnable spot nearest it, as when the search came first. The form
+  // still opens only with "Use this spot".
+  async function takeSearched(place: SearchedPlace) {
+    // Whatever spot was still being checked, this one counts now.
+    dropCheck();
+    if (place.large) return sayTooLarge(place);
+    const spot = await check(
+      place,
+      () => latest.current.picking === "report" && latest.current.place === place,
+      "searched-place",
+    );
+    if (spot === "stale" || spot === "refused") return;
+    setSearched({ label: place.label, spot });
     setDraft(spot);
   }
 
@@ -289,6 +315,7 @@ export function useReport({
     end,
     cancel,
     placePin,
+    takeSearched,
     takeSpot: useSpot,
     leaveMap,
     movePin: () => setPicking("report"),

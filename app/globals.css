@@ -5275,6 +5275,12 @@ input:placeholder-shown {
     transform: translateX(-50%);
   }
 
+  /* Search results open in the same spot: the notice waits until they close,
+     instead of covering them. Screen readers have heard its copy. */
+  .app:has(.search-results) > .notice {
+    visibility: hidden;
+  }
+
   .notice-close {
     width: 2.75rem;
     height: 2.75rem;

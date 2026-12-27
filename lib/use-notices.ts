@@ -9,9 +9,10 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 type NoticeMessage = { key: MessageKey; values?: Values };
 export type Notice = string | NoticeMessage;
 export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
-// Which notice it is, where code needs to know: the demo's opening one, and
-// the one that says the connection is lost.
-type NoticeKind = "demo-about" | "connection-lost";
+// Which notice it is, where code needs to know: the demo's opening one, the
+// one that says the connection is lost, and one about the place searched for,
+// which goes once another one is chosen.
+type NoticeKind = "demo-about" | "connection-lost" | "searched-place";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).

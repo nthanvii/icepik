@@ -1154,8 +1154,12 @@ export function MapApp() {
               // sheet, the sheet stays, with its list now showing the reports
               // around the place.
               if (isPhone()) setCard(null);
-              // The map was waiting for home, work or another place.
-              placeChoice.takeSearched(found);
+              // What was wrong with the last place isn't true of this one.
+              if (notice?.kind === "searched-place") dismissNotice();
+              // The map was waiting for a report's spot, or for home, work or
+              // another place.
+              if (picking === "report" && !naming) void report.takeSearched(found);
+              else placeChoice.takeSearched(found);
             }}
           />
 
