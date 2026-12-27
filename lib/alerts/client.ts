@@ -80,6 +80,22 @@ export function alertSupport(): AlertSupport {
   return "ok";
 }
 
+// Notifications can be allowed or blocked in the browser's or the phone's
+// settings while ICEPik is open: looked at again when the person comes back
+// from there, or when the browser says so.
+function subscribeSupport(listener: () => void) {
+  const stop = new AbortController();
+  const { signal } = stop;
+  document.addEventListener("visibilitychange", listener, { signal });
+  window.addEventListener("focus", listener, { signal });
+  navigator.permissions
+    ?.query({ name: "notifications" })
+    .then((permission) => permission.addEventListener("change", listener, { signal }))
+    .catch(() => undefined);
+  return () => stop.abort();
+}
+export const useAlertSupport = () => useSyncExternalStore(subscribeSupport, alertSupport, alertSupport);
+
 // --- Why alerts went off (memory only, for this page load) -----------------
 
 let reason: TurnedOffReason = null;

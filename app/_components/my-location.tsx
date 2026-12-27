@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { useT } from "@/lib/i18n/react";
 import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
-import { msg, type Notice } from "@/lib/use-notices";
+import { msg, type Notices } from "@/lib/use-notices";
 import { DEMO_AREA } from "./demo-context";
 import { mapPadding } from "./free-map";
 import { loadServiceArea } from "./map-files";
@@ -46,7 +46,7 @@ export function useMyLocation({
   setupOpen: boolean;
   // The person is looking at something: the map stays there.
   busy: boolean;
-  onNotice: (says: Notice) => void;
+  onNotice: Notices["show"];
   // Where focus goes when the dialog closes, and when it shows again.
   focusAfter: (selector: string) => void;
   focusInside: (selector: string) => void;
@@ -163,7 +163,7 @@ export function useMyLocation({
     previewWanted.current = false;
     if (!centerNext.current) return;
     centerNext.current = false;
-    onNotice(msg(why === "denied" ? "error.locationDenied" : "error.locationUnavailable"));
+    onNotice(msg(why === "denied" ? "error.locationDenied" : "error.locationUnavailable"), "location");
   }
 
   // The re-center button.
@@ -173,7 +173,7 @@ export function useMyLocation({
       if (!(await isCovered(position))) return onNotice(msg("error.locationOutside"));
       return mapApi.current?.centerOn(position, mapPadding(), 15);
     }
-    if (me.status === "denied" && !(await canAskForLocation())) return onNotice(msg("error.locationDenied"));
+    if (me.status === "denied" && !(await canAskForLocation())) return onNotice(msg("error.locationDenied"), "location");
     centerNext.current = true;
     // Asks first if the browser hasn't been allowed; the line says why.
     me.locate();

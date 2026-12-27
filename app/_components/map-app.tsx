@@ -133,7 +133,7 @@ export function MapApp() {
   }, []);
   // A photo shown large and the question before posting are such steps.
   const notices = useNotices(backSteps.some((step) => step.layer === "report" || step.layer === "card"));
-  const { notice, show: showNotice, dismiss: dismissNotice } = notices;
+  const { notice, show: showNotice, over: noticeOver } = notices;
   const search = useSearch();
   const { stop: stopSearch, closeResults, place: searchResult } = search;
   const [picking, setPicking] = useState<Picking>(null);
@@ -144,6 +144,7 @@ export function MapApp() {
     picking,
     setPicking,
     onNotice: showNotice,
+    onNoticeOver: noticeOver,
     focusAfterBanner,
   });
   const { naming } = placeChoice;
@@ -199,6 +200,7 @@ export function MapApp() {
     setPanelOpen,
     otherOpen: modal !== null || naming !== null,
     onNotice: showNotice,
+    onNoticeOver: noticeOver,
     focusMap,
     focusAfter,
   });
@@ -273,8 +275,7 @@ export function MapApp() {
   const lostSaid = useRef(false);
   const onLive = useEffectEvent(() => {
     lostSaid.current = false;
-    // It isn't true any more.
-    if (notice?.kind === "connection-lost") dismissNotice();
+    noticeOver("connection-lost");
   });
   useEffect(() => {
     if (live) onLive();
@@ -283,6 +284,21 @@ export function MapApp() {
       showNotice(msg("error.connectionLost"), "connection-lost");
     }
   }, [live, lastSync, showNotice]);
+
+  // The account is ready, the location is known, or the searched place is off
+  // the map: a message that says otherwise goes.
+  const accountReady = Boolean(user);
+  const located = me.status === "on";
+  const searchOver = searchResult === null;
+  useEffect(() => {
+    if (accountReady) noticeOver("account");
+  }, [accountReady, noticeOver]);
+  useEffect(() => {
+    if (located) noticeOver("location");
+  }, [located, noticeOver]);
+  useEffect(() => {
+    if (searchOver) noticeOver("searched-place");
+  }, [searchOver, noticeOver]);
 
   // Push alerts (lib/alerts): on the real map only, never on /demo.
   const alertSettings = useAlertSettings();
@@ -878,7 +894,7 @@ export function MapApp() {
 
   function sayAccountNotReady() {
     setStarterHidden(false);
-    showNotice(msg("error.accountNotReady"));
+    showNotice(msg("error.accountNotReady"), "account");
   }
 
   function startReport() {
@@ -926,6 +942,8 @@ export function MapApp() {
   function posted(sighting: Sighting, photosFailed: boolean) {
     upsert(sighting);
     activity.addPost(sighting.id);
+    // The address was for this report: the next one doesn't start there.
+    if (report.searched) search.end();
     report.end();
     selectSighting(sighting.id);
     showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
@@ -1155,7 +1173,7 @@ export function MapApp() {
               // around the place.
               if (isPhone()) setCard(null);
               // What was wrong with the last place isn't true of this one.
-              if (notice?.kind === "searched-place") dismissNotice();
+              noticeOver("searched-place");
               // The map was waiting for a report's spot, or for home, work or
               // another place.
               if (picking === "report" && !naming) void report.takeSearched(found);
@@ -1196,6 +1214,7 @@ export function MapApp() {
             isMine={activity.posts.has(selected.id)}
             myVote={activity.votes.get(selected.id)}
             signedIn={Boolean(user)}
+            position={me.position}
             onClose={card.close}
             onVoted={voted}
             onGone={gone}

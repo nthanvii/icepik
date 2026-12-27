@@ -57,6 +57,8 @@
 //     vote made meanwhile, or another account's posts replace this one's, and
 //     after a reload that failed they are still theirs; the answer to a delete
 //     or a vote closes only the card it is about, and focus goes to the map;
+//   - what was said, or looked at, once doesn't stay when it isn't true any
+//     more, and a message never covers what the person needs next;
 //   - a change of language keeps what is open (only on a build made with
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
@@ -67,7 +69,7 @@
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
-//            waiting,late,position,map,messages,cards,twice,
+//            waiting,late,position,map,messages,outdated,cards,twice,
 //            pins,moves,gestures,drawing,search,spot,sea,language
 //            --shots <dir>
 //
@@ -1064,6 +1066,17 @@ if (wants("places")) {
       await waitSetupShown(map);
       const [doctor] = (await kept("icepik.custom-places")) ?? [];
       check("...and Save keeps the last place searched for", doctor?.name === "Doctor" && at(doctor, HOUSE));
+    // Removed, then set again: the line about removing it goes.
+    const line = () => map.locator(`${SETUP} .setup [role=status]`).allTextContents().then((all) => all.join(""));
+    await map.getByRole("button", { name: either("Remove Home", true) }).click();
+    const removed = (await line()).startsWith("Home removed");
+    await map.click('[data-setup-pick="home"]');
+    await map.waitForSelector(".pick-banner");
+    await map.waitForTimeout(600);
+    const again = await mapPoint(map);
+    await map.mouse.click(again.x, again.y);
+    await setupIsThere(map);
+    check("Removed and set again: nothing says it's removed", removed && (await line()) === "", await line());
     }
     await map.context().close();
   }
@@ -2123,7 +2136,7 @@ const NEAR = "Spring Garden Street";
 const YOUR_VOTE = "Your vote: confirmed";
 async function confirmSighting(page, name = NEAR) {
   await row(page, name).click();
-  await page.click(".detail-footer .secondary-button");
+  // The blue dot is on the map: nobody has to press "Use my location" first.
   await page.click(".detail-footer .vote-up");
 }
 const cardSays = (page, text, timeout) => shows(page.locator(".detail-card .detail-body").filter({ hasText: text }), timeout);
@@ -2281,7 +2294,6 @@ if (wants("late")) {
         await page.getByRole("button", { name: "Delete this sighting" }).click();
       } else {
         await row(page, "Gone since").click();
-        await page.click(".detail-footer .secondary-button");
       }
       let answer;
       const held = new Promise((done) => (answer = done));
@@ -2658,6 +2670,230 @@ if (wants("messages")) {
     await live();
     await page.waitForTimeout(500);
     check("...but another message that came meanwhile stays", (await notice(page)).startsWith(NOT_FOUND), await notice(page));
+    await page.context().close();
+  }
+}
+
+// What was true when it was said, or when the app looked, and isn't any more:
+// messages, lines in a form, how far away a sighting is, the last report's
+// address. And a message on screen doesn't cover what the person needs next.
+if (wants("outdated")) {
+  const place = (name, lat, lon, more = {}) => ({ display_name: `${name}, Philadelphia, Pennsylvania`, lat, lon, ...more });
+  const FOUND = {
+    elm: [place("12 Elm Street", "39.9496", "-75.1718")],
+    city: [{ display_name: "Philadelphia, Pennsylvania", lat: "39.9527", lon: "-75.1635", category: "boundary", type: "administrative", place_rank: 12 }],
+    nothing: [],
+  };
+  const visit = async ({ size = "390x844", before, options = {} } = {}) => {
+    const context = await returning({ size, ...options });
+    await context.route("**/api/search**", (route) =>
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(FOUND[route.request().postDataJSON().q]) }),
+    );
+    await before?.(context);
+    const page = await openPage(context);
+    page.setDefaultTimeout(10000);
+    page.tiles = { broken: false };
+    await blockCarto(page);
+    await page.route("**/*cartocdn.com/**/*.mvt*", (route) => (page.tiles.broken ? route.abort() : route.fallback()).catch(() => {}));
+    await waitForMap(page);
+    await page.waitForTimeout(2500);
+    return page;
+  };
+  const search = async (page, words) => {
+    await page.fill(".search input", words);
+    await page.press(".search input", "Enter");
+    await page.locator(".search-results button").first().click();
+    await page.waitForTimeout(700);
+  };
+  const banner = (page, start) =>
+    page
+      .waitForFunction((text) => document.querySelector("#pick-help")?.textContent.startsWith(text), start, { timeout: 8000 })
+      .then(() => page.waitForTimeout(550))
+      .then(() => true, () => false);
+  const formIsOpen = (page) => opened(page, '.modal-layer[data-kind="report"]:not([hidden]) .report-form').then(() => true, () => false);
+  const tap = async (page, dx = 0, dy = 0) => {
+    const { x, y } = await mapPoint(page);
+    await page.mouse.click(x + dx, y + dy);
+    await page.waitForTimeout(600);
+  };
+  const LARGE = "That's a large area.";
+  // Whether the message on screen lies over an element.
+  const overlaps = (page, selector) =>
+    page.evaluate((wanted) => {
+      const box = document.querySelector(".app > .notice");
+      if (!box || getComputedStyle(box).visibility === "hidden") return false;
+      const [a, b] = [box, document.querySelector(wanted)].map((element) => element.getBoundingClientRect());
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    }, selector);
+  {
+    const page = await visit({ options: { position: PHILADELPHIA } });
+    await page.click(".report-button");
+    await banner(page, "Tap the map");
+    page.tiles.broken = true;
+    await tap(page);
+    const refused = await says(page, "Couldn't check this spot.", 20000);
+    page.tiles.broken = false;
+    await tap(page, 40, 60);
+    check("A spot that was refused: the message goes once another one is fine", refused && (await banner(page, "Drag the pin")) && (await notice(page)) === "", await notice(page));
+    await page.locator(".pick-banner .secondary-button").click();
+    await page.waitForTimeout(900);
+    for (const [how, after] of [
+      ["the map is tapped instead", () => tap(page)],
+      ["the report is cancelled", () => page.locator(".pick-banner .secondary-button").click()],
+      ["the search is cleared", () => page.click(".search-clear")],
+    ]) {
+      await page.click(".report-button");
+      await banner(page, "Tap the map");
+      await search(page, "city");
+      const said = await says(page, LARGE);
+      await after();
+      check(`"That's a large area" goes when ${how}`, said && (await until(async () => (await notice(page)) === "")), await notice(page));
+      if (await page.locator(".pick-banner").count()) await page.locator(".pick-banner .secondary-button").click();
+      await page.waitForTimeout(900);
+      if (await page.inputValue(".search input")) await page.click(".search-clear");
+    }
+    await page.fill(".search input", "nothing");
+    await page.press(".search input", "Enter");
+    const none = await shows(page.locator(".search-empty"));
+    await page.locator(".search input").pressSequentially(" e");
+    check("\"No places found.\" goes as soon as something else is typed", none && !(await page.locator(".search-empty").count()));
+    await page.click(".search-clear");
+
+    // A report at a searched place, and then another one.
+    await search(page, "elm");
+    await page.click(".report-button");
+    await formIsOpen(page);
+    await page.locator(".report-submit").click();
+    const line = page.locator(".report-actions .form-error");
+    const asked = await shows(line);
+    await page.locator(".report-form .choice").first().click();
+    check("\"Choose what you saw.\" goes once a kind is chosen", asked && !(await line.count()) && !(await page.locator(".report-form [aria-invalid]").count()));
+    const agents = page.locator(".report-form input[type=number]").first();
+    await agents.fill("100000");
+    await page.locator(".report-submit").click();
+    const wrong = await shows(line);
+    await agents.fill("2");
+    check("...and so does the one about a count, once it's right", wrong && !(await line.count()) && !(await page.locator(".report-form [aria-invalid]").count()));
+    await page.locator(".report-submit").click();
+    await opened(page, "dialog[open]");
+    await page.locator("dialog[open] .primary-button").click();
+    const posted = await says(page, "Sighting posted.", 15000);
+    check("After a report at a searched place, the search has ended", posted && (await page.inputValue(".search input")) === "" && !(await page.locator(".searched-place").count()));
+    await page.waitForTimeout(600);
+    await page.locator(".detail-card").getByRole("button", { name: either("Close", false) }).first().click();
+    await page.waitForTimeout(700);
+    await page.click(".report-button");
+    check("...so the next report asks where, and doesn't start at the last one's address", (await banner(page, "Tap the map")) && !(await page.locator(".report-form").count()));
+    await page.locator(".pick-banner .secondary-button").click();
+    await page.waitForTimeout(700);
+    // The other parts count the sightings.
+    await page.click(".rail-reports");
+    await row(page, "Market Street").filter({ hasText: "Your post" }).first().click();
+    await page.locator(".detail-footer .secondary-button").click();
+    await page.locator(".detail-footer .danger-button").click();
+    check("(The test's own report is deleted again)", await says(page, "Sighting deleted", 10000), await notice(page));
+    await page.context().close();
+  }
+  {
+    // Farther away than 1 km, then nearer, with the card open all the time.
+    const page = await visit({ size: "1280x800", options: { position: PHILADELPHIA } });
+    await page.context().setGeolocation({ latitude: 40.02, longitude: -75.16511, accuracy: 20 });
+    await page.waitForTimeout(1000);
+    await row(page, NEAR).click();
+    const far = await shows(page.locator(".detail-footer").getByText("You need to be within"));
+    await page.context().setGeolocation({ ...PHILADELPHIA, accuracy: 20 });
+    check("Too far away to vote, then closer: the open card lets them vote", far && (await shows(page.locator(".detail-footer .vote-up"), 15000)), await page.locator(".detail-footer").textContent());
+    await page.context().setGeolocation({ latitude: 40.02, longitude: -75.16511, accuracy: 20 });
+    check("...and says so when they are too far away again", await shows(page.locator(".detail-footer").getByText("You need to be within"), 15000));
+    await page.context().close();
+  }
+  {
+    // The browser said no; then the person allows it in its settings.
+    const page = await visit({
+      before: async (context) => {
+        await device(context);
+        await context.addInitScript(() => {
+          window.__allowed = { state: "denied", onchange: null };
+          navigator.permissions.query = async () => window.__allowed;
+        });
+      },
+    });
+    await page.click(LOCATE);
+    const said = await says(page, DENIED);
+    await page.evaluate(() => {
+      window.__allowed.state = "granted";
+      window.__allowed.onchange();
+    });
+    await page.evaluate((here) => window.__fix(here), PHILADELPHIA);
+    check("\"ICEPik can't see your location\" goes once it can", said && (await until(async () => (await notice(page)) === "")), await notice(page));
+    await page.context().close();
+  }
+  {
+    // A new account that takes a while.
+    const context = await newContext({ size: "1280x800" });
+    let send;
+    const held = new Promise((done) => (send = done));
+    await context.route("**/auth/v1/signup**", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue().catch(() => {});
+    });
+    const page = await openPage(context);
+    await pressAgree(page);
+    await waitSetupShown(page);
+    await page.waitForSelector(".starter");
+    await page.click(NEXT);
+    await page.locator(".setup-choice").filter({ hasText: "Create an account" }).click();
+    await page.click(NEXT);
+    const line = () => page.locator(".setup [role=status]").allTextContents().then((all) => all.join(""));
+    const waits = (await line()).startsWith("Your anonymous account is still being set up.");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(SETUP, { state: "detached" });
+    await page.waitForTimeout(600);
+    await page.click(".report-button");
+    const said = await says(page, "Your account is still being set up.");
+    // The set-up message, over the setup of a phone on its side.
+    page.setDefaultTimeout(10000);
+    await page.locator(".panel-settings:visible, .rail-settings:visible").first().click();
+    await page.click('#profile-menu [data-tab="general"]');
+    await opened(page, ".modal .settings");
+    await page.getByRole("button", { name: either("Open setup", true) }).click();
+    await waitSetupShown(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(500);
+    const free = await page.evaluate((next) => {
+      const message = document.querySelector(".starter")?.getBoundingClientRect();
+      return Boolean(message) && message.top > 0 && message.bottom <= document.querySelector(next).closest(".setup-actions").getBoundingClientRect().top + 1;
+    }, NEXT);
+    check("On a phone on its side, the account message doesn't cover the setup's buttons", free);
+    send();
+    check("\"Your account is still being set up\" goes once it's ready", waits && said && (await until(async () => (await notice(page)) === "")), `${waits}, ${await notice(page)}`);
+    await context.close();
+  }
+  for (const size of ["390x844", "320x568", "844x390"]) {
+    const page = await visit({ size, options: { position: PHILADELPHIA } });
+    const places = async () => {
+      await page.locator(".panel-settings:visible, .rail-settings:visible").first().click();
+      await page.waitForTimeout(500);
+      const covered = await overlaps(page, "#profile-menu");
+      await page.click('#profile-menu [data-tab="places"]');
+      await opened(page, ".modal .settings");
+      return covered;
+    };
+    await places();
+    await page.getByRole("button", { name: either("Set on map: Home", true) }).click();
+    await banner(page, "Tap your home");
+    await tap(page);
+    const saved = await says(page, "Home saved");
+    check(`${size}: a message doesn't cover the profile menu`, saved && !(await places()) && (await notice(page)).startsWith("Home saved"), await notice(page));
+    await page.getByRole("button", { name: either("Add a place", true) }).click();
+    await banner(page, "Tap");
+    await tap(page);
+    await page.waitForSelector(".place-form");
+    const covers = [];
+    for (const what of [".place-form", ".rail", ".search"]) if (await overlaps(page, what)) covers.push(what);
+    const box = await page.evaluate(() => document.querySelector(".app > .notice")?.getBoundingClientRect().toJSON());
+    const [width, height] = size.split("x").map(Number);
+    check("...nor the form that names a place", covers.length === 0 && box && box.left >= 0 && box.right <= width && box.top >= 0 && box.bottom <= height, `${covers.join(", ")} ${JSON.stringify(box)}`);
     await page.context().close();
   }
 }

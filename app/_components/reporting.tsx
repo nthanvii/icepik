@@ -50,6 +50,7 @@ export function useReport({
   setPanelOpen,
   otherOpen,
   onNotice,
+  onNoticeOver,
   focusMap,
   focusAfter,
 }: {
@@ -65,6 +66,8 @@ export function useReport({
   // A dialog is open, or a place is being named.
   otherOpen: boolean;
   onNotice: Notices["show"];
+  // What was wrong with the last spot or place isn't true any more.
+  onNoticeOver: Notices["over"];
   focusMap: () => void;
   // Where focus goes when the dialog closes.
   focusAfter: (selector: string) => void;
@@ -100,12 +103,13 @@ export function useReport({
   // leave everything where it is now.
   const end = useCallback(() => {
     dropCheck();
+    onNoticeOver("spot", "searched-place");
     before.current = null;
     setPicking(null);
     setDraft(null);
     setFormOpen(false);
     setSearched(null);
-  }, [dropCheck, setPicking]);
+  }, [dropCheck, setPicking, onNoticeOver]);
 
   // Cancel, in any of its forms (the form's Cancel and close buttons, the
   // banner's Cancel, Escape): nothing is sent, and the map, the search and the
@@ -148,6 +152,7 @@ export function useReport({
 
   function begin() {
     search.stop();
+    onNoticeOver("spot", "searched-place");
     // Remember the screen as it is now, for Cancel.
     before.current = {
       view: mapApi.current?.view() ?? null,
@@ -173,14 +178,15 @@ export function useReport({
   // placement or Cancel overtook this check.
   // isCurrent: whether the screen is still the one the check was for, once it
   // has finished (a check can take a few seconds on a slow connection).
-  // about: the place searched for, when that is the point.
+  // about: whether the point is the place searched for, or a spot tapped.
   async function check(
     point: Point,
     isCurrent: () => boolean,
-    about: "searched-place" | null = null,
+    about: "searched-place" | "spot",
   ): Promise<Point | "refused" | "stale"> {
     const seq = ++checkSeq.current;
     setChecking(true);
+    onNoticeOver("spot", "searched-place");
     let result: SnapResult;
     try {
       const [inArea, { anySpotIn, snapToPinnable }] = await Promise.all([loadServiceArea(), loadPinCheck()]);
@@ -252,7 +258,7 @@ export function useReport({
 
   // A tap, a drop or Enter while choosing the spot.
   async function placePin(point: Point) {
-    const spot = await check(point, () => latest.current.picking === "report");
+    const spot = await check(point, () => latest.current.picking === "report", "spot");
     if (spot === "stale") return;
     if (spot === "refused") return putPinBack();
     setDraft(spot);

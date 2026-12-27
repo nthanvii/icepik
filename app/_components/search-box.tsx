@@ -239,6 +239,8 @@ export function SearchBox({
             value={query}
             onChange={(event) => {
               search.setQuery(event.target.value);
+              // "No places found." was about the words from before.
+              if (outcome.problem) closeResults();
               // An emptied box ends the search, like
               // the clear button: the place leaves the map too.
               if (!event.target.value) search.end();

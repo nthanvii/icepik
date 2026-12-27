@@ -40,6 +40,7 @@ export function usePlaceChoice({
   picking,
   setPicking,
   onNotice,
+  onNoticeOver,
   focusAfterBanner,
 }: {
   places: SavedPlaces;
@@ -49,6 +50,8 @@ export function usePlaceChoice({
   picking: Picking;
   setPicking: (picking: Picking) => void;
   onNotice: Notices["show"];
+  // What was wrong with the place searched for isn't true any more.
+  onNoticeOver: Notices["over"];
   focusAfterBanner: () => void;
 }) {
   const { t } = useT();
@@ -182,6 +185,7 @@ export function usePlaceChoice({
 
   // The banner's Cancel, and Escape.
   function leaveMap() {
+    onNoticeOver("searched-place");
     focusAfterBanner();
     setWaiting(null);
     setPicking(null);

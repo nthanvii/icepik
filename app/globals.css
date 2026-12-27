@@ -1948,10 +1948,6 @@ input:placeholder-shown {
   bottom: 10rem;
 }
 
-.place-form ~ .notice {
-  bottom: 17rem;
-}
-
 /* Creating the anonymous account. */
 .starter {
   position: fixed;
@@ -3341,10 +3337,6 @@ input:placeholder-shown {
     bottom: auto;
   }
 
-  .place-form ~ .notice {
-    top: calc(var(--gutter) + var(--safe-top) + 19rem);
-  }
-
   /* Submit a report: the form, made to fit an iPhone-sized screen without
      scrolling (the owner chose this, 15 December 2026). "What did you see?"
      is two kinds to a row, icon and name, "Other" across the last row; the
@@ -3609,11 +3601,6 @@ input:placeholder-shown {
     right: calc(var(--gutter) + var(--safe-right));
   }
 
-  /* Below the form, also when its hints take two lines each. */
-  .place-form ~ .notice {
-    top: calc(var(--gutter) + var(--safe-top) + 22rem);
-  }
-
   /* Words too long for the room beside the locate button (in other languages)
      go onto a second line. */
   .report-label > span {
@@ -3781,10 +3768,6 @@ input:placeholder-shown {
   .pick-banner.place-form {
     top: var(--gutter);
     right: calc(var(--gutter) + var(--safe-right));
-  }
-
-  .place-form ~ .notice {
-    top: auto;
   }
 
   /* Log in and Save account, on its side: a centred column, not the full
@@ -5275,9 +5258,11 @@ input:placeholder-shown {
     transform: translateX(-50%);
   }
 
-  /* Search results open in the same spot: the notice waits until they close,
-     instead of covering them. Screen readers have heard its copy. */
-  .app:has(.search-results) > .notice {
+  /* Search results and the profile menu open in the same spot: the notice
+     waits until they close, instead of covering them. Screen readers have
+     heard its copy. */
+  .app:has(.search-results) > .notice,
+  .app:has(.profile-menu) > .notice {
     visibility: hidden;
   }
 
@@ -5292,6 +5277,44 @@ input:placeholder-shown {
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .app:has(.modal-layer:not([hidden])) > .notice {
     inset-block-start: calc(4.25rem + var(--safe-top));
+  }
+}
+
+/* Upright phones: the form that names a place is at the top of the map, and
+   the notice goes below it, also when its hint takes three lines. The account
+   set-up message stays above a step's three buttons, also on two lines. */
+@media (width < 768px) and (height >= 500px), (width < 480px) {
+  .app:has(.modal-layer:not([hidden]) .setup-actions > :nth-child(3)) > .starter {
+    bottom: calc(8.25rem + var(--safe-bottom));
+  }
+
+  .app:has(.place-form) > .notice {
+    inset-block-start: calc(var(--gutter) + var(--safe-top) + 19rem);
+  }
+}
+
+/* Phones: while the account set-up message, with Cloudflare's check in it, lies
+   over the setup, a step can be scrolled out from under it. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .app:has(> .starter) .setup > :has(+ .setup-actions) {
+    padding-bottom: 9.5rem;
+  }
+}
+
+/* Phones on their side: that form is at the top right, and the notice goes to
+   the bottom left, beside the rail. */
+@media (480px <= width < 1280px) and (height < 500px) {
+  .app:has(.place-form) > .notice {
+    inset-block: auto calc(var(--gutter) + var(--map-credits) + 3.75rem);
+    inset-inline: calc(var(--nav-left) + var(--gutter)) auto;
+    max-width: 40%;
+    transform: none;
+  }
+
+  /* The account set-up message stays above a dialog's Back and Next, as the
+     room for the tab bar makes it do on upright phones. */
+  .app:has(.modal-layer:not([hidden]) .sticky-actions) > .starter {
+    bottom: calc(4.75rem + var(--safe-bottom));
   }
 }
 

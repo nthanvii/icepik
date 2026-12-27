@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usernameOf } from "@/lib/accounts";
-import { alertSupport, useAlertSettings } from "@/lib/alerts/client";
+import { useAlertSettings, useAlertSupport } from "@/lib/alerts/client";
 import {
   CUSTOM_PLACES_MAX,
   removeCustomPlace,
@@ -131,6 +131,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   // Every screen on the way here, the one you're on last: Back returns to it.
   const [trail, setTrail] = useState<Screen[]>([{ step: "theme" }]);
   const alertsOn = useAlertSettings().on;
+  const support = useAlertSupport();
   const shown = (screen: Screen) => pageOf(screen, alertsOn, roomy);
   const { step } = trail[trail.length - 1];
   const page = shown(trail[trail.length - 1]);
@@ -193,7 +194,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     );
   }
 
-  const canTurnOn = alertSupport() === "ok" && savedPlaceIds(settings).length > 0;
+  const canTurnOn = support === "ok" && savedPlaceIds(settings).length > 0;
   const justTurnedOn = trail.some((screen) => screen.page === "warn");
   let pages: Page[] = [];
   if (step === "account" && !roomy) pages = ["choose", "risks"];
@@ -488,6 +489,8 @@ function AccountStep({
   // Save account needs this device's anonymous account, which is created a
   // moment after the terms are agreed.
   const waiting = choice === "create" && !user;
+  // Ready now: that it wasn't goes.
+  const said = message?.key === "error.setupAccountNotReady" && !waiting ? null : message;
 
   // A choice that isn't offered any more (the account was saved meanwhile).
   const chosen = choice && options.includes(choice) ? choice : options[0];
@@ -513,7 +516,7 @@ function AccountStep({
         {chosen === "login" && user?.is_anonymous ? <li>{t("setup.loginUnsavedRisk")}</li> : null}
       </ul>
       <p id={messageId} className="detail-hint" role="status">
-        {message ? t(message.key, message.values) : ""}
+        {said ? t(said.key, said.values) : ""}
       </p>
     </>
   );
@@ -524,7 +527,7 @@ function AccountStep({
       nextLabel={
         page === "choose" ? "setup.next" : chosen === "login" ? "setup.continueLogin" : chosen === "create" ? "setup.continueSave" : "setup.next"
       }
-      nextDescribedBy={message ? messageId : undefined}
+      nextDescribedBy={said ? messageId : undefined}
     />
   );
 
@@ -681,6 +684,11 @@ function PlacesStep({
   const { places, customPlaces } = settings;
   const demo = useDemo();
   const [status, setStatus] = useState<Line>(null);
+  // "Home removed" isn't true any more once it's set again.
+  const pick = (name: PlaceName | "custom") => {
+    setStatus(null);
+    onPickPlace(name);
+  };
 
   const note = (
     <>
@@ -727,7 +735,7 @@ function PlacesStep({
                     className="text-button"
                     data-setup-pick={name}
                     aria-label={place ? t("setup.placeMoveAria", { place: label }) : t("setup.placeSetOnMapAria", { place: label })}
-                    onClick={() => onPickPlace(name)}
+                    onClick={() => pick(name)}
                   >
                     {place ? t("setup.placeMove") : t("setup.placeSetOnMap")}
                   </button>
@@ -790,7 +798,7 @@ function PlacesStep({
               type="button"
               className="secondary-button"
               data-setup-pick="custom"
-              onClick={() => onPickPlace("custom")}
+              onClick={() => pick("custom")}
             >
               {t("setup.addPlace")}
             </button>

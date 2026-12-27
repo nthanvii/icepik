@@ -181,6 +181,11 @@ export function ReportForm({
   // Which field the message is about, so the field says it's invalid and
   // points at the message (null: the message is about the whole form).
   const [problem, setProblem] = useState<"category" | "counts" | null>(null);
+  // It goes once that field is right, not only at the next "Post sighting".
+  const solved =
+    (problem === "category" && category !== null) ||
+    (problem === "counts" && parseCount(agents) !== undefined && parseCount(vehicles) !== undefined);
+  const missing = solved ? null : problem;
   // Said to screen readers when the search icon has put the pin back.
   const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -487,7 +492,7 @@ export function ReportForm({
 
       <fieldset
         className="choice-group"
-        aria-describedby={problem === "category" ? errorId : undefined}
+        aria-describedby={missing === "category" ? errorId : undefined}
       >
         <legend>{t("report.categoryLegend")}</legend>
         <div className="choices">
@@ -498,7 +503,7 @@ export function ReportForm({
                 name="category"
                 value={option}
                 checked={category === option}
-                aria-invalid={problem === "category" || undefined}
+                aria-invalid={missing === "category" || undefined}
                 onChange={() => setCategory(option)}
               />
               <span className="icon-chip" aria-hidden="true">
@@ -649,7 +654,7 @@ export function ReportForm({
       {/* Always in view. A message about the report shows here too, so it's
           seen wherever the form is scrolled to. */}
       <div className="sticky-actions report-actions">
-        {message ? (
+        {message && !solved ? (
           <p id={errorId} className="form-error" role="alert">
             {t(errorKey(message))}
           </p>

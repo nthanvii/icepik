@@ -1771,6 +1771,26 @@ if (wants("screen")) {
     `subscription: ${await subscribed()}, ${(await mockRows()).length} rows, on: ${(await settings(page)).on}, ${await status()}`,
   );
   await alerts(page, "disableAlerts");
+
+  // Blocked, then allowed in the browser's settings, with this page open all
+  // the time: "then come back here" is enough.
+  await reload(page);
+  await page.evaluate(() => sessionStorage.setItem("__perm", "denied"));
+  await openSettings();
+  await page.click("#settings-tab-alerts");
+  const help = page.locator(".settings").getByText("Notifications are blocked for ICEPik.");
+  const button = page.getByRole("button", { name: either("Turn on alerts") });
+  await help.waitFor();
+  const none = (await button.count()) === 0;
+  await page.evaluate(() => {
+    sessionStorage.removeItem("__perm");
+    window.dispatchEvent(new Event("focus"));
+  });
+  await button.waitFor({ timeout: 5000 }).catch(() => undefined);
+  check("Notifications allowed in the browser's settings: Alerts can be turned on, without opening it again", none && (await button.count()) === 1 && (await help.count()) === 0);
+  await waitFor(async () => !(await page.locator(".settings").textContent()).includes("wait while alerts get ready"), 20000, "alerts to get ready").catch(() => undefined);
+  await page.locator(".settings input[type=checkbox]:not([role])").check();
+  check("...and nothing is still missing", (await page.locator(".settings").textContent()).includes("Ready to turn on"), (await page.locator(".settings .button-row + .detail-hint").textContent()));
   await context.close();
 
   const demoContext = await newContext();

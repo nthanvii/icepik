@@ -9,10 +9,11 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 type NoticeMessage = { key: MessageKey; values?: Values };
 export type Notice = string | NoticeMessage;
 export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
-// Which notice it is, where code needs to know: the demo's opening one, the
-// one that says the connection is lost, and one about the place searched for,
-// which goes once another one is chosen.
-type NoticeKind = "demo-about" | "connection-lost" | "searched-place";
+// Which notice it is, where code needs to know: the demo's opening one, and
+// those that can stop being true while they show (over): the connection is
+// lost, the account isn't ready, the location can't be seen, and what was wrong
+// with the place searched for or with the spot tapped for a report.
+type NoticeKind = "demo-about" | "connection-lost" | "account" | "location" | "searched-place" | "spot";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
@@ -49,6 +50,7 @@ export function useNotices(covered: boolean) {
   const missed = useRef(false);
   // The message on screen, and a pending re-show of it (see show).
   const onScreen = useRef("");
+  const kindOnScreen = useRef<NoticeKind | null>(null);
   const again = useRef<number | undefined>(undefined);
   const startTimer = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -56,6 +58,7 @@ export function useNotices(covered: boolean) {
     if (keepAllNow.current || kept.current || pointer || focus || modalOpen()) return;
     timer.current = window.setTimeout(() => {
       onScreen.current = "";
+      kindOnScreen.current = null;
       setNotice(null);
     }, NOTICE_MS);
   }, []);
@@ -73,6 +76,7 @@ export function useNotices(covered: boolean) {
         again.current = window.setTimeout(() => setNotice({ says, kind }), 150);
       } else setNotice({ says, kind });
       onScreen.current = signature;
+      kindOnScreen.current = kind;
       startTimer();
     },
     [startTimer],
@@ -114,6 +118,7 @@ export function useNotices(covered: boolean) {
     window.clearTimeout(again.current);
     const hadFocus = box.current?.contains(document.activeElement) ?? false;
     onScreen.current = "";
+    kindOnScreen.current = null;
     setNotice(null);
     if (hadFocus) {
       // The box can stay, for the line about the location. No blur event says
@@ -124,5 +129,14 @@ export function useNotices(covered: boolean) {
     }
   }, []);
 
-  return { notice, show, dismiss, used, keep, setBox };
+  // What these said isn't true any more: they go at once, also when messages
+  // stay until they're closed. Any other notice stays.
+  const over = useCallback(
+    (...kinds: NoticeKind[]) => {
+      if (kindOnScreen.current && kinds.includes(kindOnScreen.current)) dismiss();
+    },
+    [dismiss],
+  );
+
+  return { notice, show, dismiss, over, used, keep, setBox };
 }

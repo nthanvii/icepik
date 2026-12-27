@@ -1394,6 +1394,9 @@ for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
       await page.locator(".detail-photo").nth(1).click();
       await viewer(page).waitFor();
       const start = page.url();
+      // The photo has its own step in the history a few thousandths of a second
+      // after it shows: sooner than anyone can press Back, but not this test.
+      await page.waitForFunction(() => history.state?.icepikDepth === 2);
       await page.goBack();
       await page.waitForTimeout(700);
       const [photo, card] = [await viewer(page).count(), await page.locator(".detail-card").count()];
