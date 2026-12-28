@@ -321,10 +321,10 @@ async function switchedOnChecks() {
   const [first, blank, direct, second, failing, last] = rows;
   // Another sighting, posted by a new account: they have an hourly limit.
   let user;
-  const newSighting = async (text) => {
+  const newSighting = async (text, street = "Somewhere else") => {
     const session = await (await post(`${database}/auth/v1/signup`, {})).json();
     user = { Authorization: `Bearer ${session.access_token}`, apikey: "test-anon-key" };
-    const place = { lat: 40.05, lng: -75.05, category: "patrol", location_label: "Somewhere else" };
+    const place = { lat: 40.05, lng: -75.05, category: "patrol", location_label: street };
     return (await post(`${database}/rest/v1/sightings`, { ...place, description: text }, user)).json();
   };
   const crowd = await newSighting("Six readers want this one");
@@ -336,10 +336,11 @@ async function switchedOnChecks() {
     await newSighting("The database says nothing about this"), await newSighting("The database can't save this one"),
     await newSighting("The database refuses this one"),
   ];
+  const long = await newSighting("Two white vans outside the bakery and four people in vests near the corner. ".repeat(3).trim(), "Lehigh Avenue");
   const changed = "Shorter, without the name";
   sensitive.push(changed);
   descriptions.add(changed);
-  for (const row of [...rows, crowd, abandoned, stuck, expired, ...pair, unanswered, unsaved, refusing]) {
+  for (const row of [...rows, crowd, abandoned, stuck, expired, ...pair, unanswered, unsaved, refusing, long]) {
     sensitive.push(row.id);
     if (!row.description) continue;
     sensitive.push(row.description);
@@ -438,6 +439,15 @@ async function switchedOnChecks() {
   check("a sharp screen gets its own badge", await badge(sharp).evaluate((image) =>
     image.decode().then(() => image.naturalWidth === 176, () => false)) && badges.join() === "color-short.png,color-regular@3x.png");
   await sharp.context().close();
+  // Whoever has scrolled past its first line, down to the button.
+  const far = await openCard(long.location_label, { height: 664 });
+  nextAnswers.push("wordy");
+  await translateButton(far).click();
+  await originalButton(far).waitFor();
+  await badge(far).evaluate((image) => image.decode());
+  check("a press at the end of a long description leaves the button and the badge in view",
+    (await inView(button(far))) && (await inView(badge(far))));
+  await far.context().close();
 
   stage = "failing in every way";
   const unlucky = await openCard("Washington Avenue", { height: 664 });
