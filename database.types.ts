@@ -217,6 +217,13 @@ export type Database = {
         };
         Relationships: [];
       };
+      translation_usage: {
+        Row: { characters_used: number; utc_day: string };
+        ComputedFields: never;
+        Insert: { characters_used: number; utc_day: string };
+        Update: { characters_used?: number; utc_day?: string };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -298,6 +305,11 @@ export type Database = {
         Args: { photo_height: number; photo_width: number; target_sighting_id: string };
         Returns: string;
       };
+      reserve_translation_characters: {
+        Args: { p_characters: number; p_limit: number };
+        Returns: boolean;
+      };
+      translation_description: { Args: { p_sighting_id: string }; Returns: string | null };
       sighting_photo: {
         Args: { photo_position: number; target_sighting_id: string };
         Returns: { height: number; id: string; width: number }[];
