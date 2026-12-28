@@ -5,7 +5,7 @@
 //
 // Same rules as sightings.ts: check every argument, never console.log the
 // input (it holds a password and a recovery key), and return errors as values.
-// This is the only action that uses a secret key (lib/supabase/admin.ts).
+// This action uses the secret key through lib/supabase/admin.ts.
 //
 // Usage from the reset screen:
 //   const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword }, demo);

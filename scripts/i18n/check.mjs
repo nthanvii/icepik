@@ -88,8 +88,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pluralBases = (messages) =>
   [...new Set(Object.keys(messages).filter((k) => k.endsWith(".other")).map((k) => k.slice(0, -".other".length)))];
 const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
-// Words a translation may keep as they are.
-const SAME_OK = /^(?:ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$/u;
+// Words a translation may keep as they are. Google's two badges are pictures
+// with these words in English.
+const SAME_OK = /^(?:Powered by Google Translate|Translated by Google|ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$/u;
 
 const en = JSON.parse(read(path.join(dir, "en.json")));
 const notes = JSON.parse(read(path.join(dir, "en.notes.json")));

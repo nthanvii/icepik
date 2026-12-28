@@ -1621,6 +1621,13 @@ input:placeholder-shown {
   margin-top: 0.25rem;
 }
 
+/* Large text wraps, instead of making the card scroll sideways. */
+.translate-row .text-button {
+  flex-shrink: 1;
+  justify-content: flex-start;
+  text-align: start;
+}
+
 .translate-row .text-button[aria-disabled="true"] {
   color: var(--muted);
   text-decoration: none;

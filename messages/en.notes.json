@@ -1208,7 +1208,7 @@
     "refersTo": []
   },
   "error.translationFailed": {
-    "note": "The database or translation service failed. The original stays on the card.",
+    "note": "The translation could not be fetched: the connection, the database or the translation service failed. The original stays on the card.",
     "screen": "card",
     "tier": 2,
     "max": null,
@@ -1218,7 +1218,7 @@
     "refersTo": []
   },
   "error.translationTimeout": {
-    "note": "Google did not finish within the time limit.",
+    "note": "No answer in time: from Google, from another reader's request for the same description, or from ICEPik's own server. The original stays on the card.",
     "screen": "card",
     "tier": 2,
     "max": null,
@@ -2904,7 +2904,7 @@
     "refersTo": []
   },
   "card.alreadyInLanguage": {
-    "note": "Google detected the app’s current language. The original stays visible.",
+    "note": "Google found that the description is already in the app’s language. Name your own language here, not English: “ya está en español”. The original stays visible.",
     "screen": "card",
     "tier": 2,
     "max": null,
@@ -2914,7 +2914,7 @@
     "refersTo": []
   },
   "card.googleRegular": {
-    "note": "Alternative text for the full attribution badge linking to Google Translate. Keep Google Translate as written.",
+    "note": "The words in Google’s long badge, for screen readers and voice control. The picture stays English in every language, so copy them as they are. Don’t translate them.",
     "screen": "card",
     "tier": 2,
     "max": 50,
@@ -2924,7 +2924,7 @@
     "refersTo": []
   },
   "card.googleShort": {
-    "note": "Alternative text for the short attribution badge linking to Google Translate. Keep Google as written.",
+    "note": "The words in Google’s short badge, for screen readers and voice control. The picture stays English in every language, so copy them as they are. Don’t translate them.",
     "screen": "card",
     "tier": 2,
     "max": 40,

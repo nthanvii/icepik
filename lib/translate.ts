@@ -28,16 +28,23 @@ type TranslationResponse = {
 };
 
 /**
+ * Waits for a request until its signal says stop. fetch() has the signal too,
+ * but while it reads an answer that stopped halfway, Node's can miss it and
+ * wait for minutes.
+ */
+export function orTooLate<T>(request: PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  const tooLate = new Promise<never>((_, reject) => signal.addEventListener("abort", reject));
+  return Promise.race([request, tooLate]);
+}
+
+/**
  * Asks Google for one description in one language. Only call this after
  * start_translation() has counted its characters.
  */
 export async function askGoogle(description: string, target: LangCode, google: Google): Promise<GoogleAnswer> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  // The limit is kept here too: while Node's fetch reads an answer that
-  // stopped halfway, it can miss the signal and wait for minutes.
-  const tooLong = new Promise<never>((_, reject) => signal.addEventListener("abort", reject));
   try {
-    return await Promise.race([exchange(description, target, google, signal), tooLong]);
+    return await orTooLate(exchange(description, target, google, signal), signal);
   } catch {
     console.error(signal.aborted ? "Translate: Google took too long" : "Translate: no usable answer from Google");
     return { ok: false, code: signal.aborted ? "translationTimeout" : "translationFailed" };
@@ -51,6 +58,7 @@ async function exchange(q: string, target: LangCode, google: Google, signal: Abo
     // the host's logs and traces.
     headers: { "Content-Type": "application/json", "X-goog-api-key": google.key },
     body: JSON.stringify({ q, target, format: "text" }),
+    // Next must not keep a copy: translations go when their sighting does.
     cache: "no-store",
     redirect: "error",
     signal,
@@ -66,7 +74,9 @@ async function exchange(q: string, target: LangCode, google: Google, signal: Abo
   const result = answer?.data?.translations?.[0];
   if (
     typeof result?.detectedSourceLanguage !== "string" || !result.detectedSourceLanguage ||
-    typeof result.translatedText !== "string" || !result.translatedText.trim()
+    typeof result.translatedText !== "string" || !result.translatedText.trim() ||
+    // Nor one the table can't keep: every reader would have it paid for again.
+    result.translatedText.length > 4000 || result.translatedText.includes("\0")
   ) {
     throw new Error("no translation");
   }

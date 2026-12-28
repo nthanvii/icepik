@@ -43,6 +43,21 @@ export function SightingDescription({ id, original }: { id: string; original: st
   const translated = showing === "translation";
   // aria-disabled, not disabled, so keyboard focus stays on the button.
   const inactive = pending || notice === "same";
+  const text = useRef<HTMLParagraphElement>(null);
+  const message = useRef<HTMLDivElement>(null);
+
+  // On a phone the card's middle part scrolls. What a press changed comes
+  // into view, above the fade at the bottom: all of a message, or the row
+  // under the text, as far as the text's first line stays visible.
+  useLayoutEffect(() => {
+    const body = message.current?.closest(".detail-body");
+    if (!body || !message.current || !text.current || (translation === null && !notice)) return;
+    const { top, bottom } = body.getBoundingClientRect();
+    const fade = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const hidden = message.current.getBoundingClientRect().bottom + fade - bottom;
+    const room = text.current.getBoundingClientRect().top - top;
+    body.scrollTop += Math.max(0, notice ? hidden : Math.min(hidden, room));
+  }, [translated, translation, notice]);
 
   async function toggle() {
     if (inactive) return;
@@ -64,7 +79,7 @@ export function SightingDescription({ id, original }: { id: string; original: st
 
   return (
     <>
-      <p className="detail-description" lang={translated ? lang : undefined} aria-live="polite">
+      <p ref={text} className="detail-description" lang={translated ? lang : undefined} aria-live="polite">
         {translated ? translation : original}
       </p>
       <div className="translate-row">
@@ -79,7 +94,7 @@ export function SightingDescription({ id, original }: { id: string; original: st
         </button>
         {translated ? <GoogleBadge /> : null}
       </div>
-      <div id="translation-notice" className="detail-hint" role="status">
+      <div ref={message} id="translation-notice" className="detail-hint" role="status">
         {notice === "same" ? t("card.alreadyInLanguage") : notice ? t(errorKey(notice)) : null}
       </div>
     </>
@@ -104,7 +119,9 @@ function GoogleBadge() {
     if (!row || !button) return;
     const fit = () => {
       const gap = parseFloat(getComputedStyle(row).columnGap);
-      setShort(row.clientWidth - button.offsetWidth - gap < REGULAR);
+      const beside = row.clientWidth - button.offsetWidth - gap;
+      // If neither fits beside the button, the badge gets the next line.
+      setShort((beside < SHORT ? row.clientWidth : beside) < REGULAR);
     };
     fit();
     // The button's width depends on the language and on the text size.
@@ -115,7 +132,8 @@ function GoogleBadge() {
   }, []);
 
   // The PNGs, not the SVGs: those write "powered by" in the font Roboto,
-  // which iPhones and most computers don't have.
+  // which iPhones and most computers don't have. Their words are English in
+  // every language.
   const file = `/google-translate/${color}-${short ? "short" : "regular"}`;
   return (
     <a ref={link} href="http://translate.google.com" target="_blank" rel="noreferrer" className="translate-badge">
@@ -125,6 +143,7 @@ function GoogleBadge() {
         srcSet={`${file}@2x.png 2x, ${file}@3x.png 3x`}
         width={short ? SHORT : REGULAR}
         height={16}
+        lang="en"
         alt={t(short ? "card.googleShort" : "card.googleRegular")}
       />
       <span className="visually-hidden"> {t("rights.opensNewTab")}</span>
