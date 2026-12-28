@@ -74,8 +74,11 @@
 // GET /__mock/translation returns { used, kept }: the characters counted today
 // and, by "sighting id|language", whether a translation is kept or Google is
 // still being asked (never a text). POST /__mock/translation { used } sets
-// today's count, and { asked } makes every request under way that many
-// milliseconds older. MOCK_TRANSLATION=1 gives every fixture its own
+// today's count, { asked } makes every request under way that many
+// milliseconds older, { describe: { "sighting id": text } } changes a
+// description by hand, and { trouble: { "sighting id": how } } breaks a
+// sighting's translations: how names the function that never answers, or is
+// "error". MOCK_TRANSLATION=1 gives every fixture its own
 // description, except the second, which has none.
 // POST /__mock/renewals says how the next session renewals are answered:
 // { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
@@ -397,12 +400,17 @@ async function accounts(req, url) {
 // without a pause, as the SQL's row locks make it.
 const translationUsage = new Map();
 const translations = new Map(); // "sighting id|language" -> { text, askedAt, ticket }
+const described = new Map(); // sighting id -> the description after a change by hand
+let translationTrouble = {};
 const utcDay = () => new Date().toISOString().slice(0, 10);
 async function translation(req, url) {
   const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(start_translation|finish_translation)$/);
   if (!rpc || req.method !== "POST") return null;
   if (!isAdmin(req)) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const input = await readBody(req);
+  const trouble = translationTrouble[input.p_sighting_id];
+  if (trouble === "error") return dbError("an explanation that nobody should see", "PGRST202");
+  if (trouble === rpc[1]) return new Promise(() => {});
   const key = `${input.p_sighting_id}|${input.p_language}`;
   const kept = translations.get(key);
   if (rpc[1] === "finish_translation") {
@@ -704,7 +712,7 @@ FIXTURE_PHOTOS.forEach((bytes, i) => {
   bucket.set(`${id}.jpg`, bytes);
 });
 // Sightings on the map: the fixtures and the active posted ones.
-const activeRows = () => [...rows(), ...postedRows()];
+const activeRows = () => [...rows(), ...postedRows()].map((r) => (described.has(r.id) ? { ...r, description: described.get(r.id) } : r));
 const HOUR = 3600000;
 const postedRows = () => [...posted.values()].map((p) => p.row).filter((r) => Date.parse(r.expires_at) > Date.now());
 const readRaw = (req) =>
@@ -887,6 +895,11 @@ http
       if (req.method === "POST") {
         const input = await readBody(req);
         if ("used" in input) translationUsage.set(utcDay(), input.used);
+        if (input.trouble) translationTrouble = input.trouble;
+        for (const [id, text] of Object.entries(input.describe ?? {})) {
+          described.set(id, text);
+          for (const key of translations.keys()) if (key.startsWith(id)) translations.delete(key);
+        }
         for (const x of translations.values()) if (x.askedAt) x.askedAt -= input.asked ?? 0;
       }
       const kept = Object.fromEntries([...translations].map(([key, x]) => [key, x.askedAt ? "asking" : "kept"]));
@@ -947,7 +960,7 @@ http
     }
     if (url.pathname === "/rest/v1/sightings" && req.method === "GET") {
       clock = Date.now();
-      body = JSON.stringify([...rows(), ...postedRows()]);
+      body = JSON.stringify(activeRows());
     } else if (url.pathname === "/rest/v1/rpc/vote_on_sighting" && req.method === "POST") {
       // As the database's vote_on_sighting(): one vote per person (this
       // stand-in has one person), and the real map's 1 km check.

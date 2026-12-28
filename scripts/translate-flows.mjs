@@ -8,12 +8,17 @@
 //     reader looks and however many ask at once; a failed or an abandoned
 //     request doesn't stop the next one;
 //   - a vote doesn't wait for a slow translation;
-//   - every failure keeps the original on screen and says what happened;
+//   - every failure keeps the original on screen and says what happened,
+//     where it can be seen on a small phone; also when the database fails or
+//     says nothing;
+//   - a description that was changed by hand shows no old translation;
 //   - other websites, languages that are switched off and sightings that are
 //     off the map are refused, and the day's limit holds;
-//   - Google's badge is beside every translation, fits, and opens in a new tab;
-//   - the server's log says why Google failed, and nothing else; no key, text
-//     or id reaches a log, an address or the browser's storage;
+//   - Google's badge is beside every translation, fits, is in view, and opens
+//     in a new tab; large text wraps;
+//   - the server's "Translate:" lines say why something failed, and nothing
+//     else; no key, text, id or browser's name reaches a log, an address or
+//     the browser's storage;
 //   - with the switch off, or without the key or the address of a stand-in,
 //     nothing happens, and only the live site can reach Google itself.
 //
@@ -21,8 +26,8 @@
 //
 // Like alerts-flows it owns what it needs: the stand-in database, a stand-in
 // for Google, and `next dev`, started three times (switched on, without an
-// address for Google, switched off). Every description here is made up. It
-// never prints a request or an answer.
+// address for Google, switched off), whatever lib/features.ts ships. Every
+// description here is made up. It never prints a request or an answer.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -48,6 +53,7 @@ const secret = "test-secret-key";
 const googleKey = randomUUID();
 const LIMIT = 15000;
 const resultText = "Test result <strong>plain text</strong> & more";
+const explanation = "an explanation that nobody should see";
 const registry = readFileSync(new URL("../lib/i18n/languages.ts", import.meta.url), "utf8");
 const switchedOff = [...registry.matchAll(/^ {2}(\w+): \{.*enabled: false/gm)].map((m) => m[1]);
 
@@ -60,7 +66,7 @@ function check(name, passed) {
 }
 
 // What must never be in a log, an address or the browser's storage.
-const sensitive = [googleKey, resultText];
+const sensitive = [googleKey, resultText, explanation, "Mozilla/"];
 let leaked = false;
 const scan = (text) => {
   if (sensitive.some((value) => text.includes(value))) leaked = true;
@@ -137,10 +143,11 @@ const google = createServer(async (request, response) => {
   answered++;
   // A server that starts an answer but never finishes it must time out too.
   if (how === "timeout") return response.writeHead(200).flushHeaders();
-  if (how === "error") return response.writeHead(503).end("an explanation that nobody should see");
+  if (how === "error") return response.writeHead(503).end(explanation);
   if (how === "bad") return response.end("{}");
   if (how === "moved") return response.writeHead(307, { Location: `${database}/elsewhere` }).end();
-  const translation = { translatedText: resultText, detectedSourceLanguage: how === "same" ? sent.target : "fr" };
+  const translatedText = { empty: " ", tooLong: "x".repeat(4001), wordy: `${resultText}. `.repeat(12) }[how] ?? resultText;
+  const translation = { translatedText, detectedSourceLanguage: how === "same" ? sent.target : "fr" };
   response.end(JSON.stringify({ data: { translations: [translation] } }));
 });
 
@@ -152,7 +159,7 @@ async function startApp({ on = true, address = true }) {
     NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY: "",
     SUPABASE_SECRET_KEY: secret,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
-    NEXT_PUBLIC_FEATURES_FOR_CHECKS: on ? "descriptionTranslation" : "",
+    NEXT_PUBLIC_FEATURES_FOR_CHECKS: `${on ? "" : "-"}descriptionTranslation`,
     NEXT_TELEMETRY_DISABLED: "1",
     GOOGLE_TRANSLATE_API_KEY: googleKey,
     GOOGLE_TRANSLATE_URL: address ? `http://127.0.0.1:${google.address().port}` : "",
@@ -180,11 +187,12 @@ let browser;
 let pageError = false;
 let external = false;
 let keyInBrowser = false;
-async function openCard(street = "Market Street", { sameReader, width = 390, location } = {}) {
+async function openCard(street = "Market Street", { sameReader, width = 390, height = 844, sharpness = 1, location } = {}) {
   let context = sameReader;
   if (!context) {
     context = await browser.newContext({
-      viewport: { width, height: 844 },
+      viewport: { width, height },
+      deviceScaleFactor: sharpness,
       colorScheme: "light",
       ...(location && { geolocation: location, permissions: ["geolocation"] }),
     });
@@ -227,12 +235,31 @@ const look = async (page) => {
     return [s.color, s.cursor, s.textDecorationLine].join();
   });
 };
+// The names of everything the browser keeps for this site.
+const stored = async (page) => JSON.stringify([
+  (await page.context().cookies()).map(({ name }) => name).sort(),
+  await page.evaluate(() => [localStorage, sessionStorage].map((storage) => Object.keys(storage).sort())),
+]);
 async function expectNotice(page, key, original) {
   const notice = page.getByRole("status").and(page.locator("#translation-notice")).filter({ hasText: en[key] });
   const said = await notice.waitFor({ timeout: 15000 }).then(() => true, () => false);
-  check(`${key} is said, with the original and no badge`,
-    said && (await description(page).textContent()) === original && (await badge(page).count()) === 0);
+  check(`${key} is said in view, with the original and no badge`, said && (await inView(notice)) &&
+    (await description(page).textContent()) === original && (await badge(page).count()) === 0);
 }
+// Whether all of it shows in the card's middle part, above the fade (1rem)
+// where there is more to scroll to. Scrolling rounds to whole pixels.
+const inView = (locator) => locator.evaluate((element) => {
+  const body = element.closest(".detail-body");
+  const [a, box] = [element, body].map((e) => e.getBoundingClientRect());
+  const more = body.scrollHeight - body.clientHeight - body.scrollTop > 1;
+  return a.height > 0 && a.top >= box.top - 1 && a.bottom <= box.bottom - (more ? 16 : 0) + 1;
+});
+
+const wraps = (page) => page.evaluate(() => {
+  const body = document.querySelector(".detail-body");
+  const row = body.querySelector(".translate-row");
+  return body.scrollWidth <= body.clientWidth && row.scrollWidth <= row.clientWidth;
+});
 
 async function checkBadge(page, width, scheme, size, chosen = false) {
   stage = `checking the ${scheme} badge at ${width}`;
@@ -261,7 +288,8 @@ async function checkBadge(page, width, scheme, size, chosen = false) {
       rect.width === image.naturalWidth && rect.height === image.naturalHeight &&
       a.height >= 24 && b.height >= 24 && parseFloat(getComputedStyle(button).fontSize) >= 16 &&
       rect.top >= box.top && rect.bottom <= box.bottom && rect.left >= box.left && rect.right <= box.right &&
-      rect.left >= b.right && rect.top < b.bottom && card.scrollWidth <= card.clientWidth;
+      rect.left >= b.right && rect.top < b.bottom &&
+      [card, card.querySelector(".detail-body")].every((e) => e.scrollWidth <= e.clientWidth);
   });
   const name = `${en[size === "short" ? "card.googleShort" : "card.googleRegular"]} ${en["rights.opensNewTab"]}`;
   check(`the ${size} badge for ${scheme}${chosen ? " chosen in Settings" : ""} fits beside the button at ${width}`,
@@ -296,7 +324,14 @@ async function switchedOnChecks() {
   const stuck = await newSighting("Someone else is asking about this");
   const expired = await newSighting("Posted, then off the map");
   const pair = [await newSighting("The first of two"), await newSighting("The other of two")];
-  for (const row of [...rows, crowd, abandoned, stuck, expired, ...pair]) {
+  const [unanswered, unsaved, refusing] = [
+    await newSighting("The database says nothing about this"), await newSighting("The database can't save this one"),
+    await newSighting("The database refuses this one"),
+  ];
+  const changed = "Shorter, without the name";
+  sensitive.push(changed);
+  descriptions.add(changed);
+  for (const row of [...rows, crowd, abandoned, stuck, expired, ...pair, unanswered, unsaved, refusing]) {
     sensitive.push(row.id);
     if (!row.description) continue;
     sensitive.push(row.description);
@@ -330,6 +365,16 @@ async function switchedOnChecks() {
   }
   await checkBadge(page, 390, "light", "regular", true);
 
+  stage = "making the text twice as large";
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const large = [await wraps(page)];
+  await originalButton(page).click();
+  large.push(await wraps(page));
+  check("text at 200 percent: the button wraps, and nothing scrolls sideways", large.every(Boolean));
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  await translateButton(page).click();
+
   stage = "looking again";
   await originalButton(page).click();
   check("Show original brings the original back", (await description(page).textContent()) === first.description &&
@@ -339,8 +384,10 @@ async function switchedOnChecks() {
 
   // The vote gave this reader an account. A second tab has its session too.
   const tab = await openCard("Fairmount Avenue", { sameReader: page.context() });
+  const before = await stored(tab);
   await translateButton(tab).click();
   await originalButton(tab).waitFor();
+  check("a press adds nothing to what the browser keeps", (await stored(tab)) === before);
   const sent = requests.at(-1);
   const session = (await page.context().cookies(app)).some(({ name }) => name.startsWith("sb-"));
   check("a press sends the id and the language in the body, and not the reader's session", requests.length === 2 && session &&
@@ -348,11 +395,17 @@ async function switchedOnChecks() {
     sent.postData() === JSON.stringify({ id: second.id, language: "en" }) && !("cookie" in (await sent.allHeaders())));
   scan(JSON.stringify(await page.context().storageState({ indexedDB: true })));
   scan(await page.evaluate(() => JSON.stringify(sessionStorage)));
+  // Someone took a name out of the description while its card is open.
+  await books({ describe: { [second.id]: changed } });
+  await tab.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await description(tab).filter({ hasText: changed }).waitFor().catch(() => {});
+  check("a changed description shows no old translation", (await description(tab).textContent()) === changed &&
+    (await translateButton(tab).count()) === 1 && (await badge(tab).count()) === 0);
   await page.context().close();
 
   stage = "another reader";
   const badges = [];
-  const other = await openCard("Market Street", { width: 320 });
+  const other = await openCard("Market Street", { width: 320, height: 664 });
   other.on("request", (request) => { if (request.url().includes("/google-translate/")) badges.push(request.url()); });
   await translateButton(other).click();
   await originalButton(other).waitFor();
@@ -360,32 +413,53 @@ async function switchedOnChecks() {
   check("the next reader gets the same translation, already paid for", (await description(other).textContent()) === resultText &&
     calls === 2 && (await books()).used === spent);
   check("only the badge that fits is loaded", badges.length === 1 && badges[0].endsWith("/color-short.png"));
+  check("on a small phone the badge is in view after a press", await inView(badge(other)));
   await other.context().close();
+  const sharp = await openCard("Girard Avenue", { height: 664, sharpness: 3 });
+  nextAnswers.push("wordy");
+  await translateButton(sharp).click();
+  await originalButton(sharp).waitFor();
+  check("a long translation starts in view", await description(sharp).evaluate((text) =>
+    text.getBoundingClientRect().top >= text.closest(".detail-body").getBoundingClientRect().top));
+  check("a sharp screen gets its own badge", await badge(sharp).evaluate((image) =>
+    image.decode().then(() => image.currentSrc.endsWith("/color-regular@3x.png") && image.naturalWidth === 176, () => false)));
+  await sharp.context().close();
 
   stage = "failing in every way";
-  const unlucky = await openCard("Washington Avenue");
+  const unlucky = await openCard("Washington Avenue", { height: 664 });
   // The description disappeared after the reader opened the card.
   await unlucky.route(`${app}/api/translate`, (route) =>
     route.continue({ postData: JSON.stringify({ id: blank.id, language: "en" }) }), { times: 1 });
   await translateButton(unlucky).click();
   await expectNotice(unlucky, "error.translationGone", failing.description);
+  check("the button keeps the keyboard's focus", await button(unlucky).evaluate((e) => e === document.activeElement));
   await unlucky.context().setOffline(true);
   await translateButton(unlucky).click();
   await expectNotice(unlucky, "error.offline", failing.description);
   await unlucky.context().setOffline(false);
-  for (const how of ["error", "bad", "moved"]) {
+  for (const how of ["error", "bad", "empty", "tooLong", "moved"]) {
     nextAnswers.push(how);
     await translateButton(unlucky).click();
     await expectNotice(unlucky, "error.translationFailed", failing.description);
     check(`"${how}" is not kept, so the next press asks again`, !(`${failing.id}|en` in (await books()).kept));
   }
   check("Google can't send the key on to another address", (await asked(/elsewhere/)) === 0);
-  // At the same time: a server that stopped halfway left its request behind.
+  // At the same time: a server that stopped halfway left its request behind,
+  // and the database fails for three other sightings.
+  await books({ trouble: { [unanswered.id]: "start_translation", [unsaved.id]: "finish_translation", [refusing.id]: "error" } });
+  check("a database that refuses is said to have failed", refused(await ask(refusing.id), "translationFailed"));
   await rpc("start_translation", { p_sighting_id: stuck.id, p_language: "en", p_limit: LIMIT });
   spent += Array.from(stuck.description).length;
-  nextAnswers.push("timeout");
+  const callsBefore = calls;
   const began = Date.now();
+  const saving = ask(unsaved.id).then((answer) => check("a reader gets the translation although the database can't save it",
+    done(answer) && Date.now() - began < 7000));
+  await until(async () => calls > callsBefore, 5000);
+  nextAnswers.push("timeout");
   await Promise.all([
+    saving,
+    ask(unanswered.id).then((answer) => check("a database that doesn't answer is given up on",
+      refused(answer, "translationFailed") && Date.now() - began < 7000)),
     ask(stuck.id).then((answer) => check("a reader waits nine seconds for another's request, then gives up",
       refused(answer, "translationTimeout") && Date.now() - began >= 8900 && Date.now() - began < 13000)),
     (async () => {
@@ -395,13 +469,15 @@ async function switchedOnChecks() {
     })(),
   ]);
   nextAnswers.push("same");
+  const since = Date.now();
   await translateButton(unlucky).click();
   await expectNotice(unlucky, "card.alreadyInLanguage", failing.description);
-  const before = calls;
+  check("a request that took too long doesn't hold up the next one", Date.now() - since < 4000);
+  const soFar = calls;
   await button(unlucky).click({ force: true });
   const again = await ask(failing.id);
   check("a description already in the language is kept too, and its button looks and is inactive",
-    again.ok && again.data === null && calls === before && (await look(unlucky)) !== alive &&
+    again.ok && again.data === null && calls === soFar && (await look(unlucky)) !== alive &&
     (await button(unlucky).getAttribute("aria-disabled")) === "true");
   await unlucky.context().close();
   const empty = await openCard("Spring Garden Street");
@@ -528,8 +604,11 @@ async function run() {
   check("switched off, the route refuses", refused(await ask(row.id), "translationOff"));
   check("without a set-up or switched off, nobody is asked", calls === total && (await asked(/\/(start|finish)_translation$/)) === 0);
 
-  const known = ["Google answered 503", "Google took too long", "no usable answer from Google"].map((text) => `Translate: ${text}`);
-  check("the server's log says why Google failed, and nothing else", known.every((line) => translateLog.includes(line)) &&
+  const known = [
+    "Google answered 503", "Google took too long", "no usable answer from Google",
+    "the database answered PGRST202", "the database answered nothing", "not kept, the database answered nothing",
+  ].map((text) => `Translate: ${text}`);
+  check("the server's log says what failed, and nothing else", known.every((line) => translateLog.includes(line)) &&
     translateLog.every((line) => known.includes(line)));
   check("the reader's browser reached no outside service and had no error", !external && !pageError);
   check("the key stays out of pages, scripts and answers", !keyInBrowser);

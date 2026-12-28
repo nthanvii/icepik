@@ -3795,7 +3795,7 @@ Done on 24 December 2026 from this file, the notes, searches and two scratch too
 
 **Copied code**: under 1 percent in the app and the styles. What is worth sharing has an item: 1.24, 4.21, 5.19, 5.22, 6.11, 6.12, 6.13, 7.23, and 8.12 to 8.14 for the styles.
 
-**Dead code**: every unused export has an item (1.24, 3.20, 4.22, 5.23, 6.14, 7.24, 8.13, 9.10). The badges in `public/google-translate/` are not used yet. They wait for the Translate button.
+**Dead code**: every unused export has an item (1.24, 3.20, 4.22, 5.23, 6.14, 7.24, 8.13, 9.10). The color and white badges in `public/google-translate/` are used by the Translate button, which ships switched off. The greyscale ones and the SVGs aren't used.
 
 **Packages**: none is unused. `leaflet-providers` and its types go with 3.6. `react-dom` is named in no file, but Next.js needs it.
 

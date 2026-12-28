@@ -72,7 +72,7 @@ delete from public.sightings where description = 'TEST';
 
 ## Data model
 
-Only `sightings` is public, and only while a pin is active. Browsers can also read the signed-in person's own profile, posts and votes. Database functions handle recovery keys, push alerts, photo access and translated descriptions.
+Only `sightings` and the rows of their photos (`sighting_photos`: position and size) are public, and only while a pin is active; the photo rows not while it is Disputed. Browsers can also read the signed-in person's own profile, posts and votes. Database functions handle recovery keys, push alerts, photo access and translated descriptions.
 
 ![How the app reaches the database: 1 public table, 4 private](images/how-the-app-reaches-the-database.png)
 
@@ -132,6 +132,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `push_cell(p_lat, p_lng)`, `push_purge()` | Nobody through the API | The square id for a point (same as `cellOf()` in `lib/push-cells.ts`), and the daily cleanup of old subscriptions and expired tokens |
 | `start_translation(p_sighting_id, p_language, p_limit)` | Server only (secret key) | Says what to do about one sighting's description in one language: `saved` (with the translation), `ask` (with the description and a ticket, its characters already counted), `wait` (another request is asking Google right now), `limit` (it doesn't fit into today's `p_limit` characters) or `gone` (no such pin on the map, or no description) |
 | `finish_translation(p_sighting_id, p_language, p_ticket, p_answered, p_translated)` | Server only (secret key) | After `ask`: saves Google's answer, or lets the next request ask again if there was none. Does nothing if the ticket is no longer the newest |
+| `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
 
 ## How to call it
@@ -1068,9 +1069,11 @@ What happens when it's on:
 3. Only when the answer is `ask` does the server send the description and the language to Google (Cloud Translation Basic, `lib/translate.ts`). It gives up after 8 seconds.
 4. `finish_translation()` saves the answer with the ticket from step 2. A request that hasn't finished after 15 seconds loses its turn, and its answer is then ignored.
 
+The database gets 5 seconds for each question. If it can't save an answer from Google, the reader still sees the translation.
+
 What is kept:
 
-- **`sighting_translations`** holds the translated text for each sighting and language, and nothing about who asked. A translation goes when its sighting is deleted, when the hourly `purge_expired_links()` finds the sighting expired, and as soon as someone changes the description by hand. So a name that the owner takes out of a description doesn't live on in a translation.
+- **`sighting_translations`** holds the translated text for each sighting and language, and nothing about who asked. A translation goes when its sighting is deleted, when the hourly `purge_translations()` finds the sighting expired, and as soon as someone changes the description by hand. So a name that the owner takes out of a description doesn't live on in a translation.
 - **`translation_usage`** holds one number per UTC day. The characters are counted before Google is asked, in the same step that checks the limit, so many readers at the same moment can't pass **15,000 characters a day** together. That is at most 465,000 a month, under the 500,000 Google translates for free. Tries that fail stay counted. Saved translations cost nothing.
 
 What Vercel's logs can show. No line ever holds a text, an id or a language:
@@ -1078,10 +1081,12 @@ What Vercel's logs can show. No line ever holds a text, an id or a language:
 | Line | Meaning |
 | --- | --- |
 | `Translate: the database answered PGRST202` | The migration hasn't been run on this project |
+| `Translate: the database answered 401` or `403` | Supabase refused `SUPABASE_SECRET_KEY`: it's wrong or was replaced |
+| `Translate: the database answered <anything else>` | Supabase is down, paused or too busy. `nothing` means that no answer came within 5 seconds, or no connection |
 | `Translate: Google answered <number>` | Google refused. 403: Google's own daily limit, the billing, or a key that isn't allowed to use this API. Another number: look at the key first |
 | `Translate: Google took too long` | No answer within 8 seconds |
-| `Translate: no usable answer from Google` | The connection failed, or the answer had no translation in it |
-| `Translate: not kept, the database answered <code>` | The reader got the translation, but it couldn't be saved |
+| `Translate: no usable answer from Google` | The connection failed, or the answer had no translation in it that can be kept |
+| `Translate: not kept, the database answered <code>` | Google answered, but it couldn't be saved. The reader got the translation all the same |
 
 Google's [attribution rules](https://docs.cloud.google.com/translate/attribution): its badge stands beside every translation, unaltered, and links to `http://translate.google.com` (`public/google-translate/README.md`). Google's disclaimer has to be on the site or in the app: it's in the draft below. The HTML marking for machine translations is only for pages that search engines can read. ICEPik's translations appear only after a press, so they need none.
 
@@ -1096,7 +1101,7 @@ Google's [attribution rules](https://docs.cloud.google.com/translate/attribution
    - Set Google's own limit (IAM & Admin → [Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas?service=translate.googleapis.com) → "Characters sent to general model per project per day (v2 and v3)" → Edit) to 30,000. Without it there is no limit at Google. It only matters if ICEPik's own count ever fails, and is twice as high because Google's day starts at midnight Pacific time and ICEPik's at midnight UTC.
 4. **Vercel.** Add the key as `GOOGLE_TRANSLATE_API_KEY`, in **Production** only, with **Sensitive** turned on. `SUPABASE_SECRET_KEY` is already there. Don't add `GOOGLE_TRANSLATE_URL` or `NEXT_PUBLIC_FEATURES_FOR_CHECKS`: they are for checks, and the live site ignores them.
 5. **Approve the policy text** below, or change it.
-6. **Switch it on,** in one change together with Spanish and Indonesian: `descriptionTranslation: true`, the policy text and a new `POLICY_VERSION`, after which everyone agrees again. Run `node scripts/translate-flows.mjs` and the layout check first.
+6. **Switch it on,** in one change together with Spanish and Indonesian: `descriptionTranslation: true`, the policy text and a new `POLICY_VERSION`, after which everyone agrees again. In the policy's "What this device keeps", "these choices are never sent to us" then needs an exception: a press on Translate sends the language. Run `node scripts/translate-flows.mjs` before and after. The layout check will list the cards as taller, because of the button: look at them, and record its baseline again only with your OK.
 7. **Try it on the live site.** Translate a sighting, then translate it again on another phone. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. Vercel's logs should have no line that starts with `Translate:`.
 
 If tries with a wrong key have used up the day's characters, `delete from public.translation_usage;` in the SQL Editor starts the day's count again. To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud and make a new one.
@@ -1105,7 +1110,7 @@ If tries with a wrong key have used up the day's characters, `delete from public
 
 A draft: the owner decides on the words before it goes into `app/_components/policy.tsx`.
 
-> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description and your language to Google. We don't send Google your IP address, your account or the sighting's location. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
+> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description to Google as it was written, with any place or name in it, and the language you use ICEPik in. We don't send Google your IP address, your account or the pin's position. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
 
 Google's disclaimer, word for word, to go under it:
 
@@ -1150,7 +1155,7 @@ These are outside the MVP schema. Ask before building screens that need them.
 - **Anyone can check whether a username exists.** Supabase's own password-reset endpoint answers differently for a username that has an account, and so does saving ("That username is taken"). CAPTCHA, now required, guards the reset endpoint, account creation and password sign-in. Saving has no CAPTCHA: once someone has one anonymous account, only Supabase's per-IP rate limits (Authentication → Rate Limits) slow down checks made that way, so consider lowering the limit for user updates. Tell people not to pick a username that identifies them.
 - **"Verified" can be faked.** The voter's location is whatever the app sends, and anonymous accounts are free, so two throwaway accounts can verify a false pin or keep it on the map. This was true before the recovery-key changes. CAPTCHA on account creation and Supabase's per-IP limit on anonymous sign-ins are the only brakes; stronger checks, such as device attestation, would cost anonymity, so ask before adding them.
 - **Unsaved accounts may end after 30 days.** Supabase's docs say anonymous users aren't cleaned up automatically, but its Auth server's source deletes anonymous users created more than 30 days ago whenever anonymous sign-ins are on (`internal/models/cleanup.go`). If hosted Supabase runs that cleanup, every unsaved account, with its totals and its posts' private links, ends a month after it was made. Ask Supabase support which is true; until then, saving the account is the way to keep it.
-- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run the migration again to put the trigger back.
+- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run the migration again to put the trigger back. After running an older migration again, always run every later one again too, in the order of their dates: some of them replace the same functions.
 - **Two NIST rules ICEPik knowingly skips:** telling the user about a reset through a stored contact address (there is none; every session ends instead, so the owner notices), and disabling the recovery key after 100 failed tries (that would let anyone lock a user out, and a 128-bit key can't be guessed). Record both as deliberate exceptions.
 - **Optional recovery email (not built):** the most privacy-conscious fallback for people who lose their key stores only a slow, salted fingerprint of the address. But the email provider and the user's mailbox keep plaintext records, and ICEPik could be ordered to check a known address. Ask before building it.
 - **Passkeys (not built):** Supabase's are in beta, and passkeys synced through Chrome send ICEPik's domain, the username and the account id to Google.
