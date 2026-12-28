@@ -4,14 +4,14 @@ import type { Database } from "@/database.types";
 import { demoSupabaseUrl, supabaseUrl } from "./config";
 
 /**
- * Supabase clients with a SECRET key. They skip every database rule, so they
- * are used in exactly three places: account recovery (the password reset in
- * app/actions/recovery.ts), push alerts (app/actions/push.ts, which
- * app/api/push/renew/route.ts calls) and photos on reports
- * (lib/photo-server.ts, for app/actions/photos.ts: the private photo bucket,
- * only after the database has said yes with the person's own session). Never
- * import this file anywhere else, and never give a secret key a NEXT_PUBLIC_
- * name.
+ * Supabase clients with a SECRET key. They bypass row level security.
+ * Restrict imports to the following server modules.
+ * - app/actions/recovery.ts for a password reset
+ * - app/actions/push.ts for push alerts, including /api/push/renew
+ * - lib/photo-server.ts for the private photo bucket, after the database
+ *   has checked the person's own session
+ * - app/actions/translate.ts for the active description and daily counter
+ * Never give a secret key a NEXT_PUBLIC_ name.
  */
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -19,8 +19,7 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 /**
  * The real project. SUPABASE_SECRET_KEY is set in Vercel's Production
  * environment only, marked Sensitive. Preview deployments don't get it, so
- * there this returns null, and the reset, push alerts and photos say they
- * aren't available.
+ * there this returns null and the features above are unavailable.
  */
 export function createAdminClient() {
   const secretKey = process.env.SUPABASE_SECRET_KEY;
