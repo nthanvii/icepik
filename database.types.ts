@@ -283,6 +283,7 @@ export type Database = {
       };
       photos_to_delete: { Args: Record<PropertyKey, never>; Returns: string[] };
       purge_expired_links: { Args: Record<PropertyKey, never>; Returns: undefined };
+      purge_translations: { Args: Record<PropertyKey, never>; Returns: undefined };
       push_cell: { Args: { p_lat: number; p_lng: number }; Returns: number };
       push_clean_cells: { Args: { p_cells: number[] }; Returns: number[] };
       push_create: {

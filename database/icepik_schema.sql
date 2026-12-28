@@ -777,9 +777,8 @@ grant execute on function public.check_recovery_key(text, text) to service_role;
 
 -- Expired sightings keep their location, details and final counts (that's
 -- what the accuracy metric uses); only the person-to-sighting links go,
--- along with posting-limit hours that have already ended, translations of
--- the details, and the photos (their rows here, then their files: see
--- "Photos on reports" below).
+-- along with posting-limit hours that have already ended, and the photos
+-- (their rows here, then their files: see "Photos on reports" below).
 create function public.purge_expired_links()
 returns void
 language plpgsql
@@ -806,11 +805,6 @@ begin
   where s.id = p.sighting_id
     and (s.expires_at <= now()
          or (not p.ready and s.created_at <= now() - interval '20 minutes'));
-
-  -- Translations of descriptions that are off the map.
-  delete from public.sighting_translations t
-  using public.sightings s
-  where s.id = t.sighting_id and s.expires_at <= now();
 
   perform public.request_photo_purge();
 end;
@@ -1248,11 +1242,27 @@ begin
 end;
 $$;
 
+-- Every hour: forget the translations of sightings that are off the map. A
+-- job of its own, so that running an older migration again, which brings back
+-- its own purge_expired_links(), can't stop it.
+create function public.purge_translations()
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  delete from public.sighting_translations t
+  using public.sightings s
+  where s.id = t.sighting_id and s.expires_at <= now();
+$$;
+
 revoke execute on function public.forget_translations() from public, anon, authenticated;
+revoke execute on function public.purge_translations() from public, anon, authenticated;
 revoke execute on function public.start_translation(uuid, text, integer) from public, anon, authenticated;
 revoke execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) from public, anon, authenticated;
 grant execute on function public.start_translation(uuid, text, integer) to service_role;
 grant execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) to service_role;
+
+select cron.schedule('purge-translations', '0 * * * *', 'select public.purge_translations()');
 
 
 -- ---------------------------------------------------------------------
@@ -1612,5 +1622,5 @@ alter publication supabase_realtime add table public.sightings;
 -- =====================================================================
 
 -- drop table if exists public.sighting_translations, public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
--- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
+-- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;

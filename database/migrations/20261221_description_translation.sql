@@ -151,51 +151,27 @@ begin
 end;
 $$;
 
+-- Every hour: forget the translations of sightings that are off the map. A
+-- job of its own, so that running an older migration again, which brings back
+-- its own purge_expired_links(), can't stop it.
+create or replace function public.purge_translations()
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  delete from public.sighting_translations t
+  using public.sightings s
+  where s.id = t.sighting_id and s.expires_at <= now();
+$$;
+
 revoke execute on function public.forget_translations() from public, anon, authenticated;
+revoke execute on function public.purge_translations() from public, anon, authenticated;
 revoke execute on function public.start_translation(uuid, text, integer) from public, anon, authenticated;
 revoke execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) from public, anon, authenticated;
 grant execute on function public.start_translation(uuid, text, integer) to service_role;
 grant execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) to service_role;
 
--- The hourly cleanup, as in icepik_schema.sql, now also deletes the
--- translations of descriptions that are off the map.
-create or replace function public.purge_expired_links()
-returns void
-language plpgsql
-security definer set search_path = ''
-as $$
-begin
-  delete from public.sighting_votes v
-  using public.sightings s
-  where s.id = v.sighting_id and s.expires_at <= now();
-
-  delete from public.sighting_reporters r
-  using public.sightings s
-  where s.id = r.sighting_id and s.expires_at <= now();
-
-  update public.profiles
-  set post_limit_hour = null, post_limit_count = 0
-  where post_limit_hour < date_trunc('hour', now());
-
-  -- Photos of expired pins, and places reserved for uploads that never
-  -- finished. They could no longer be seen; now their rows go, and then
-  -- their files.
-  delete from public.sighting_photos p
-  using public.sightings s
-  where s.id = p.sighting_id
-    and (s.expires_at <= now()
-         or (not p.ready and s.created_at <= now() - interval '20 minutes'));
-
-  -- Translations of descriptions that are off the map.
-  delete from public.sighting_translations t
-  using public.sightings s
-  where s.id = t.sighting_id and s.expires_at <= now();
-
-  perform public.request_photo_purge();
-end;
-$$;
-
-revoke execute on function public.purge_expired_links() from public, anon, authenticated;
+select cron.schedule('purge-translations', '0 * * * *', 'select public.purge_translations()');
 
 commit;
 
