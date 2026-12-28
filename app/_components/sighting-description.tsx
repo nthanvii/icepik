@@ -47,16 +47,16 @@ export function SightingDescription({ id, original }: { id: string; original: st
   const message = useRef<HTMLDivElement>(null);
 
   // On a phone the card's middle part scrolls. What a press changed comes
-  // into view, above the fade at the bottom: all of a message, or the row
-  // under the text, as far as the text's first line stays visible if it was.
+  // into view, above the fade at the bottom: a message, or the row under the
+  // text, as far as the first line of either stays visible if it was.
   useLayoutEffect(() => {
     const body = message.current?.closest(".detail-body");
     if (!body || !message.current || !text.current || (translation === null && !notice)) return;
     const { top, bottom } = body.getBoundingClientRect();
     const fade = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const hidden = message.current.getBoundingClientRect().bottom + fade - bottom;
-    const room = text.current.getBoundingClientRect().top - top;
-    body.scrollTop += Math.max(0, notice || room < 0 ? hidden : Math.min(hidden, room));
+    const room = (notice ? message.current : text.current).getBoundingClientRect().top - top;
+    body.scrollTop += Math.max(0, room < 0 ? hidden : Math.min(hidden, room));
   }, [translated, translation, notice]);
 
   async function toggle() {

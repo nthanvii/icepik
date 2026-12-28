@@ -613,6 +613,16 @@ async function switchedOnChecks() {
   await translateButton(late).click();
   await expectNotice(late, "error.translationLimit", last.description);
   await late.context().close();
+  // The longest message, now taller than the card's middle part.
+  const enlarged = await openCard("Chestnut Street");
+  await enlarged.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await translateButton(enlarged).click();
+  await enlarged.locator("#translation-notice").filter({ hasText: en["error.translationLimit"] }).waitFor();
+  check("text at 200 percent: a message starts in view", await enlarged.locator("#translation-notice").evaluate((e) => {
+    const [message, box] = [e, e.closest(".detail-body")].map((element) => element.getBoundingClientRect());
+    return message.height > box.height && message.top >= box.top - 1 && message.top < box.bottom - 48;
+  }));
+  await enlarged.context().close();
 }
 
 async function run() {
