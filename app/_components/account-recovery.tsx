@@ -19,7 +19,7 @@ import {
   usernameOf,
 } from "@/lib/accounts";
 import { databaseErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
-import { focusInvalid } from "@/lib/focus";
+import { enterToNextEmpty, focusInvalid } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
@@ -112,6 +112,30 @@ export async function signInWithPasswordAgain(
   if (before) await supabase.auth.admin.signOut(before.access_token, "local").catch(() => undefined);
   return null;
 }
+
+// A recovery key is only in the answer to the request that makes it. While a
+// form waits for that answer, Close, Escape and Back don't close it (onBusy,
+// map-app.tsx), and the browser asks before the page is left. No request here
+// has a time limit of its own, so after a while closing works again: a
+// connection that hangs must not hold anybody.
+const KEEP_OPEN_MS = 30_000;
+export function useKeepOpen(busy: boolean, onBusy: (busy: boolean) => void) {
+  useEffect(() => {
+    if (!busy) return;
+    onBusy(true);
+    const timer = window.setTimeout(() => onBusy(false), KEEP_OPEN_MS);
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", stay);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("beforeunload", stay);
+      onBusy(false);
+    };
+  }, [busy, onBusy]);
+}
+
+// How long the new key waits for the log-in that follows a reset.
+const SIGN_IN_WAIT_MS = 10_000;
 
 // Why the key is on screen: just saved, after a reset, a replacement, or an
 // account's first key made later.
@@ -250,12 +274,14 @@ export function ForgotPassword({
   supabase,
   user,
   activePosts,
+  onBusy,
   onBack,
   onKey,
 }: {
   supabase: Client;
   user: User | null;
   activePosts: number;
+  onBusy: (busy: boolean) => void;
   onBack: () => void;
   onKey: (shown: ShownKey) => void;
 }) {
@@ -266,6 +292,7 @@ export function ForgotPassword({
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
   // The fields the message is about ("match": the username and the key).
   const [field, setField] = useState<"username" | "key" | "match" | "password" | "repeat" | null>(null);
@@ -315,19 +342,21 @@ export function ForgotPassword({
     }
     // The used key no longer works. Sign in with the new password and this
     // form's CAPTCHA token, which the reset didn't use, while the new key
-    // shows. If that fails, the key still shows and Done goes to Log in.
-    const signIn = await supabase.auth.signInWithPassword({
-      email: loginIdFor(name),
-      password,
-      options: captcha.options,
-    });
+    // shows. If that fails or takes too long, the key still shows and Done
+    // goes to Log in.
+    const signedIn = await Promise.race([
+      supabase.auth
+        .signInWithPassword({ email: loginIdFor(name), password, options: captcha.options })
+        .then(({ error }) => !error),
+      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), SIGN_IN_WAIT_MS)),
+    ]);
     captcha.used();
     setBusy(false);
-    onKey({ key: result.data.newRecoveryKey, reason: "reset", username: name, signedIn: !signIn.error });
+    onKey({ key: result.data.newRecoveryKey, reason: "reset", username: name, signedIn });
   }
 
   return (
-    <form className="form account-form" onSubmit={reset} noValidate>
+    <form className="form account-form" onSubmit={reset} onKeyDown={enterToNextEmpty} noValidate>
       <BrandLogo className="auth-logo" />
       <div className="account-card">
         <h3>{t("recovery.resetTitle")}</h3>
@@ -340,7 +369,9 @@ export function ForgotPassword({
         <label>
           {t("recovery.resetUsernameLabel")}
           <input
+            required
             autoComplete="username"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -353,7 +384,9 @@ export function ForgotPassword({
         <label>
           {t("recovery.resetKeyLabel")}
           <input
+            required
             autoComplete="off"
+            enterKeyHint="next"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
@@ -371,7 +404,9 @@ export function ForgotPassword({
           {t("recovery.resetNewPasswordLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="next"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid("password")}
@@ -382,7 +417,9 @@ export function ForgotPassword({
           {t("recovery.resetRepeatLabel")}
           <input
             type="password"
+            required
             autoComplete="new-password"
+            enterKeyHint="go"
             value={repeat}
             onChange={(event) => setRepeat(event.target.value)}
             {...invalid("repeat")}
@@ -413,12 +450,14 @@ export function MakeRecoveryKey({
   supabase,
   user,
   hasKey,
+  onBusy,
   onBack,
   onKey,
 }: {
   supabase: Client;
   user: User | null;
   hasKey: boolean | null;
+  onBusy: (busy: boolean) => void;
   onBack: () => void;
   onKey: (shown: ShownKey) => void;
 }) {
@@ -427,6 +466,7 @@ export function MakeRecoveryKey({
   const username = usernameOf(user) ?? loginId ?? "";
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
   const [wrongPassword, setWrongPassword] = useState(false);
   const captcha = useCaptcha("recovery-key", setMessage);
@@ -476,12 +516,13 @@ export function MakeRecoveryKey({
           <span>{tr("recovery.makePasswordLabel", { username }, { user: (c) => <span translate="no">{c}</span> })}</span>
           <input
             type="password"
+            required
             autoComplete="current-password"
+            enterKeyHint="go"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             {...invalid}
           />
-          <small>{t("recovery.makePasswordHint")}</small>
         </label>
         {captcha.widget}
         {message ? (
@@ -509,18 +550,21 @@ export function MakeRecoveryKey({
 export function AskForRecoveryKey({
   supabase,
   username,
+  onBusy,
   onLater,
   onKey,
   onNeedPassword,
 }: {
   supabase: Client;
   username: string;
+  onBusy: (busy: boolean) => void;
   onLater: () => void;
   onKey: (shown: ShownKey) => void;
   onNeedPassword: () => void;
 }) {
   const { t, tr } = useT();
   const [busy, setBusy] = useState(false);
+  useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
 
   async function make() {

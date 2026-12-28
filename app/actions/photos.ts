@@ -27,7 +27,7 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import { pickDemo } from '@/lib/supabase/config'
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient, createDemoAdminClient } from '@/lib/supabase/admin'
+import { photoClient } from '@/lib/photo-server'
 import { databaseErrorCode } from '@/lib/errors'
 import { cleanJpeg } from '@/lib/jpeg'
 import { PHOTO_LIMITS } from '@/lib/photos'
@@ -40,18 +40,6 @@ type Sighting = Database['public']['Tables']['sightings']['Row']
 const BUCKET = 'sighting-photos'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-function adminFor(useDemo: boolean) {
-  return useDemo ? createDemoAdminClient() : createAdminClient()
-}
-
-// Whether photos can be stored and shown here: false where the server has no
-// secret key (Vercel's preview deployments).
-export async function photosAvailable(demo?: boolean): Promise<boolean> {
-  if (!featureOn('photos')) return false
-  const useDemo = pickDemo(demo)
-  return useDemo !== null && photosOn(useDemo) && adminFor(useDemo) !== null
-}
-
 // form: sightingId, photo (the browser's JPEG copy), and demo = "1" on /demo.
 // Returns the sighting with its new photo count.
 export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sighting>> {
@@ -60,7 +48,7 @@ export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sig
   const useDemo = pickDemo(form.get('demo') === '1' ? true : undefined)
   if (useDemo === null) return { ok: false, code: 'noDemo' }
   if (!photosOn(useDemo)) return { ok: false, code: 'photosUnavailable' }
-  const admin = adminFor(useDemo)
+  const admin = photoClient(useDemo)
   if (!admin) return { ok: false, code: 'photosUnavailable' }
 
   const sightingId = form.get('sightingId')
@@ -110,7 +98,7 @@ export async function loadSightingPhoto(
   const useDemo = pickDemo(demo)
   if (useDemo === null) return { ok: false, code: 'noDemo' }
   if (!photosOn(useDemo)) return { ok: false, code: 'photosUnavailable' }
-  const admin = adminFor(useDemo)
+  const admin = photoClient(useDemo)
   if (!admin) return { ok: false, code: 'photosUnavailable' }
   if (typeof input !== 'object' || input === null) return { ok: false, code: 'generic' }
   const { sightingId, position } = input

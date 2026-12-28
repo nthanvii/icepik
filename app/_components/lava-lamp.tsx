@@ -8,7 +8,7 @@ import { PauseIcon, PlayIcon } from "./icons";
 const HIDE_AFTER_MS = 10_000;
 
 // The moving blue background of the consent screen and of Log in and Save
-// account (styles: "Lava lamp" in app/globals.css). Decoration only, so
+// account (styles: "Lava lamp" in app/base.css). Decoration only, so
 // screen readers skip it. Paused, it is a still picture.
 export function LavaLamp({ paused }: { paused: boolean }) {
   return (
@@ -26,7 +26,7 @@ export function LavaLamp({ paused }: { paused: boolean }) {
 // After 10 seconds it fades to half strength on devices with a mouse; hovering
 // its corner or tabbing to it brings it back to full (it never leaves the tab
 // order, and phones keep it at full strength, since they can't hover: see
-// "Pause button" in globals.css).
+// "Pause button" in base.css).
 export function LavaToggle({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
   const { t } = useT();
   const [idle, setIdle] = useState(false);

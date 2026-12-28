@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadSightingPhoto } from "@/app/actions/photos";
 import { photosOn } from "@/lib/features";
 import { formatNumber } from "@/lib/i18n/format";
@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import { statusOf, type Sighting } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
-import { CloseIcon } from "./icons";
+import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
 // A pin's photos on its card (keyed by the pin, so another pin starts
 // afresh): up to 3 thumbnails, each opening the photo
@@ -31,53 +31,43 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
     !photosOn(demo) || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
   const [slots, setSlots] = useState<Slot[]>([]);
   const [open, setOpen] = useState<number | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const urls = useRef<string[]>([]);
-  const titleId = useId();
 
-  // Load each photo once (the count rises while a new report's photos
-  // arrive). A slot not loaded yet shows "Loading photo…".
-  const asked = useRef(new Set<number>());
-  const mounted = useRef(true);
+  // Load each photo once, the next when the one before has arrived (the count
+  // rises while a new report's photos arrive). Next.js sends server actions
+  // one at a time: a vote or a report would wait behind all that were already
+  // asked for, also those of a card that is closed by then. A photo that
+  // hasn't arrived shows "Loading photo…".
+  const next = slots.length < count ? slots.length + 1 : null;
   useEffect(() => {
-    mounted.current = true;
-    for (let position = 1; position <= count; position++) {
-      if (asked.current.has(position)) continue;
-      asked.current.add(position);
-      void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position }, demo)).then((result) => {
-        if (!mounted.current) return;
-        let slot: Slot = { state: "failed" };
-        if (result.ok) {
-          const url = URL.createObjectURL(new Blob([result.data.bytes as BlobPart], { type: "image/jpeg" }));
-          urls.current.push(url);
-          slot = { state: "ready", url, width: result.data.width, height: result.data.height };
-        }
-        setSlots((current) => {
-          const next = [...current];
-          next[position - 1] = slot;
-          return next;
-        });
-      });
-    }
-  }, [sighting.id, count, demo]);
+    if (next === null) return;
+    let gone = false;
+    void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position: next }, demo)).then((result) => {
+      if (gone) return;
+      let slot: Slot = { state: "failed" };
+      if (result.ok) {
+        const url = URL.createObjectURL(new Blob([result.data.bytes as BlobPart], { type: "image/jpeg" }));
+        urls.current.push(url);
+        slot = { state: "ready", url, width: result.data.width, height: result.data.height };
+      }
+      setSlots((current) => [...current, slot]);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [sighting.id, next, demo]);
 
   // The card's photos go with it.
-  useEffect(
-    () => () => {
-      mounted.current = false;
-      urls.current.forEach((url) => URL.revokeObjectURL(url));
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (open !== null && !dialog.current?.open) dialog.current?.showModal();
-  }, [open]);
+  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   if (!count) return null;
   const shown = slots.slice(0, count);
   const values = (index: number) => ({ number: formatNumber(index + 1), count: formatNumber(count) });
   const opened = open !== null ? shown[open] : null;
+  // Previous and Next go to the nearest photo that has loaded.
+  const ready = (index: number) => shown[index]?.state === "ready";
+  const before = open !== null ? [...Array(open).keys()].reverse().find(ready) : undefined;
+  const after = open !== null ? [...Array(Math.max(0, count - open - 1)).keys()].map((i) => open + 1 + i).find(ready) : undefined;
 
   return (
     <>
@@ -108,36 +98,26 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
         })}
       </ul>
       {open !== null && opened?.state === "ready" ? (
-        <dialog
-          ref={dialog}
-          className="photo-viewer"
-          aria-labelledby={titleId}
+        <PhotoViewer
+          layer="card"
+          title={t("card.photoViewerTitle", values(open))}
+          closeLabel={t("card.photoClose")}
+          closeTitle={t("card.photoCloseTitle")}
           onClose={() => setOpen(null)}
-          // Escape closes only the photo, not the card under it.
-          onKeyDown={(event) => {
-            if (event.key === "Escape") event.stopPropagation();
-          }}
-          onClick={(event) => {
-            // A click on the dark backdrop around the photo closes it.
-            if (event.target === event.currentTarget) dialog.current?.close();
-          }}
         >
-          <div className="photo-viewer-head">
-            <h2 id={titleId}>{t("card.photoViewerTitle", values(open))}</h2>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("card.photoClose")}
-              title={t("card.photoCloseTitle")}
-              aria-keyshortcuts="Escape"
-              onClick={() => dialog.current?.close()}
-            >
-              <CloseIcon />
-            </button>
-          </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}
           <img src={opened.url} width={opened.width} height={opened.height} alt={t("card.photoAlt", values(open))} />
-        </dialog>
+          {before !== undefined || after !== undefined ? (
+            <PhotoNav
+              previousLabel={t("card.photoPrevious")}
+              nextLabel={t("card.photoNext")}
+              hasPrevious={before !== undefined}
+              hasNext={after !== undefined}
+              onPrevious={() => before !== undefined && setOpen(before)}
+              onNext={() => after !== undefined && setOpen(after)}
+            />
+          ) : null}
+        </PhotoViewer>
       ) : null}
     </>
   );

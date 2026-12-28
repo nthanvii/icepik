@@ -1,6 +1,6 @@
 import type { Database } from "@/database.types";
 import { t, tp } from "@/lib/i18n/core";
-import { formatNumber, formatTime } from "@/lib/i18n/format";
+import { formatList, formatNumber } from "@/lib/i18n/format";
 
 export type Sighting = Database["public"]["Tables"]["sightings"]["Row"];
 export type Category = Database["public"]["Enums"]["sighting_category"];
@@ -41,22 +41,12 @@ export function sightingTitle(sighting: Sighting) {
   return sighting.location_label || t(`sighting.fallbackTitle.${categoryKeyName(sighting.category)}`);
 }
 
-// Between the parts of a row of facts: decoration, not a word.
-export const META_SEPARATOR = " · ";
-
-// "Vehicle · 2 agents · 1 vehicle". Counts left empty mean "not sure".
+// "Vehicle, 2 agents, 1 vehicle". Counts left empty mean "not sure".
 export function sightingSummary(sighting: Sighting) {
   const parts = [categoryLabel(sighting.category)];
   if (sighting.agent_count != null) parts.push(tp("sighting.agents", sighting.agent_count));
   if (sighting.vehicle_count != null) parts.push(tp("sighting.vehicles", sighting.vehicle_count));
-  return parts.join(META_SEPARATOR);
-}
-
-export function voteCounts(sighting: Sighting) {
-  return t("sighting.votes", {
-    confirmations: tp("sighting.confirmations", sighting.confirm_count),
-    disputes: tp("sighting.disputes", sighting.dispute_count),
-  });
+  return formatList(parts, "unit");
 }
 
 export function isActive(sighting: Sighting, now: number) {
@@ -81,9 +71,4 @@ export function timeAgo(iso: string, now: number) {
       : tp("time.hoursAgo", hours);
   }
   return tp("time.daysAgo", Math.floor(hours / 24));
-}
-
-// "10:05 AM": the time of day in the app's language, not the browser's.
-export function clockTime(iso: string) {
-  return formatTime(iso);
 }

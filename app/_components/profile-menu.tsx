@@ -158,8 +158,6 @@ export function ProfileMenu({
             {status ? t(status) : ""}
           </p>
         </div>
-      ) : user ? (
-        <p className="detail-hint profile-menu-picture">{t("profile.saveForPicture")}</p>
       ) : null}
 
       {/* Settings' tabs, in the same order and words. */}

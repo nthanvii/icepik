@@ -21,22 +21,38 @@ const ICON = "/icons/icon-192.png";
 // Android draws the status-bar icon from this, using only its alpha.
 const BADGE = "/icons/badge-96.png";
 
-// One decimal, in the texts' format locale when the page stored one (copies
+// One decimal (or none), in the texts' format locale when the page stored one (copies
 // written before it existed have none: then as before). No thousands
 // separators, as the page (lib/i18n/format.ts).
-function formatMiles(miles, locale) {
+function formatAmount(value, digits, locale) {
   if (typeof locale === "string") {
     try {
       return new Intl.NumberFormat(locale, {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
         useGrouping: false,
-      }).format(miles);
+      }).format(value);
     } catch {
       // An unknown locale: as before.
     }
   }
-  return miles.toFixed(1);
+  return value.toFixed(digits);
+}
+
+// "0.4 mi", or "300 m" and "1.4 km" when the page stored units: "km". The
+// same sums as formatAlertDistance() in lib/i18n/format.ts. Keep in step.
+// up: beyond the alert distance, so rounded up. Else a sighting just past it
+// would read "1.0 mi from Home", "Farther than your 1 mi alert distance."
+function formatDistance(meters, texts, up) {
+  const round = up ? Math.ceil : Math.round;
+  if (texts.units === "km" && texts.distanceMeters && texts.distanceKilometers) {
+    const hundreds = Math.max(100, round(meters / 100) * 100);
+    return hundreds < 1000
+      ? fill(texts.distanceMeters, { n: formatAmount(hundreds, 0, texts.locale) })
+      : fill(texts.distanceKilometers, { n: formatAmount(hundreds / 1000, 1, texts.locale) });
+  }
+  const miles = Math.max(0.1, round(meters / METERS_PER_MILE / 0.1) * 0.1);
+  return fill(texts.distanceMiles, { n: formatAmount(miles, 1, texts.locale) });
 }
 
 // English fallback for the texts the page stores (lib/alerts/strings.ts,
@@ -49,12 +65,14 @@ const FALLBACK_TEXTS = {
   privateBody: "Open ICEPik to see where.",
   detailTitle: "{category} {distance} from {place}",
   detailBodyNear: "Open ICEPik to see it on the map.",
-  detailBodyFar: "Farther than your {limit} mi alert distance.",
+  detailBodyFar: "Farther than your {distance} alert distance.",
   noPlaceTitle: "{category} reported",
   noPlaceBody: "Open ICEPik for details.",
   brokenTitle: "New ICEPik alert",
   lastPlace: "where you last opened ICEPik",
   distanceMiles: "{n} mi",
+  distanceMeters: "{n} m",
+  distanceKilometers: "{n} km",
 };
 
 self.addEventListener("install", () => {
@@ -196,6 +214,12 @@ function isPoint(p) {
   return p && typeof p.lat === "number" && typeof p.lng === "number" && Number.isFinite(p.lat) && Number.isFinite(p.lng);
 }
 
+// The page fills in the alert distance when it stores the texts. Left to fill
+// here: the English fallback, and {limit} in copies from before kilometers.
+function farBody(texts, limit) {
+  return fill(texts.detailBodyFar, { limit, distance: fill(texts.distanceMiles, { n: limit }) });
+}
+
 // The notification for a message and the stored copy. Never throws for a
 // good message: missing pieces fall back to the shorter texts.
 function compose(message, copy) {
@@ -234,12 +258,11 @@ function compose(message, copy) {
     if (!nearest || meters < nearest.meters) nearest = { label: spot.label, meters };
   }
   const limit = typeof settings.distanceMiles === "number" ? settings.distanceMiles : 1;
-  const miles = Math.max(0.1, Math.round(nearest.meters / METERS_PER_MILE / 0.1) * 0.1);
-  const distance = fill(texts.distanceMiles, { n: formatMiles(miles, texts.locale) });
   const far = nearest.meters > limit * METERS_PER_MILE;
+  const distance = formatDistance(nearest.meters, texts, far);
   return {
     title: fill(texts.detailTitle, { category, distance, place: nearest.label }),
-    options: { ...options, body: far ? fill(texts.detailBodyFar, { limit }) : texts.detailBodyNear },
+    options: { ...options, body: far ? farBody(texts, limit) : texts.detailBodyNear },
   };
 }
 

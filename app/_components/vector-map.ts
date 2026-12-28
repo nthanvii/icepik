@@ -1,43 +1,22 @@
-// Leaflet with the leaflet-providers plugin, so one dynamic import downloads
-// both at once. leaflet-providers extends the global L that Leaflet sets, so
-// Leaflet has to be imported first.
-import * as L from "leaflet";
-import "leaflet-providers";
-import type { StyleSpecification } from "maplibre-gl";
+// MapLibre GL, its stylesheet, the bridge that draws a MapLibre map as a
+// Leaflet layer, and the colours of the map's names. A download of its own,
+// asked for only when the browser has WebGL2 (lib/webgl.ts), so
+// the raster map never loads it.
+import { MaplibreGL } from "@maplibre/maplibre-gl-leaflet";
+import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 
-export { L };
+// MapLibre works out its worker's address from import.meta.url, which the
+// bundle turns into a file:// path, so its workers fail to load. Point it
+// at the worker file the build copies to this site's static files instead.
+// A worker from this site is allowed by the CSP (worker-src 'self').
+export const WORKER_URL = new URL(
+  "../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs",
+  import.meta.url,
+).href;
+setWorkerUrl(WORKER_URL);
 
-// Whether MapLibre can draw the map here: it needs WebGL2, which some
-// browsers turn off (privacy settings, old or blocked graphics drivers). The
-// test context is released at once.
-export function hasWebGL2() {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    return gl !== null;
-  } catch {
-    return false;
-  }
-}
-
-// MapLibre GL, its stylesheet and the bridge that draws a MapLibre map as a
-// Leaflet layer, for the vector map. A separate download, fetched only when
-// the browser has WebGL2, so the raster fallback never loads it.
-export async function loadVectorMap() {
-  const [maplibre, bridge] = await Promise.all([
-    import("maplibre-gl"),
-    import("@maplibre/maplibre-gl-leaflet"),
-    import("maplibre-gl/dist/maplibre-gl.css"),
-  ]);
-  // MapLibre works out its worker's address from import.meta.url, which the
-  // bundle turns into a file:// path, so its workers fail to load. Point it
-  // at the worker file the build copies to this site's static files instead.
-  // A worker from this site is allowed by the CSP (worker-src 'self').
-  maplibre.setWorkerUrl(
-    new URL("../../node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
-  );
-  return { MaplibreGL: bridge.MaplibreGL };
-}
+export { MaplibreGL };
 
 // A MapLibre style transform (transformStyle) that makes every name on the
 // map readable against anything it can be drawn on: the land, streets and
@@ -73,13 +52,17 @@ export function readableLabels(
   }
   const dark = under.land.length > 0 && luminance(under.land[0]) < 0.5;
   const target = dark ? 7 : 5;
-  const ground = [...under.land, ...under.roads, ...under.buildings];
+  // Each brightness is worked out once: every name is compared with all of
+  // them many times over.
+  const brightness = (colors: RGBA[]) => [...new Set(colors.map(luminance))];
+  const ground = brightness([...under.land, ...under.roads, ...under.buildings]);
+  const water = brightness(under.water);
 
   return {
     ...next,
     layers: next.layers.map((layer) => {
       if (layer.type !== "symbol" || !layer.paint?.["text-color"]) return layer;
-      const backdrops = layer["source-layer"] === "water" ? [...ground, ...under.water] : ground;
+      const backdrops = layer["source-layer"] === "water" ? [...ground, ...water] : ground;
       const textColor = mapColors(layer.paint["text-color"], (color) =>
         readableOn(color, backdrops, dark, target),
       ) as typeof layer.paint["text-color"];
@@ -91,8 +74,8 @@ export function readableLabels(
 type RGBA = [number, number, number, number];
 
 // The colour moved towards white (dark map) or black (light map), just far
-// enough to reach the target contrast against every backdrop.
-function readableOn(color: RGBA, backdrops: RGBA[], dark: boolean, target: number): RGBA {
+// enough to reach the target contrast against every backdrop's brightness.
+function readableOn(color: RGBA, backdrops: number[], dark: boolean, target: number): RGBA {
   const towards = (t: number): RGBA => [
     ...(color.slice(0, 3).map((c) => (dark ? c + (255 - c) * t : c * (1 - t))) as [
       number,
@@ -101,7 +84,10 @@ function readableOn(color: RGBA, backdrops: RGBA[], dark: boolean, target: numbe
     ]),
     color[3],
   ];
-  const readable = (c: RGBA) => backdrops.every((b) => contrast(c, b) >= target);
+  const readable = (c: RGBA) => {
+    const own = luminance(c);
+    return backdrops.every((b) => (Math.max(own, b) + 0.05) / (Math.min(own, b) + 0.05) >= target);
+  };
   if (readable(color)) return color;
   let low = 0;
   let high = 1;
@@ -119,11 +105,6 @@ function luminance([r, g, b]: RGBA) {
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-}
-
-function contrast(a: RGBA, b: RGBA) {
-  const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (high + 0.05) / (low + 0.05);
 }
 
 // #rgb, #rgba, #rrggbb, #rrggbbaa, rgb() and rgba(); anything else is null.

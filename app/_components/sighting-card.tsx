@@ -4,23 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { translateSighting } from "@/app/actions/translate";
 import { featureOn } from "@/lib/features";
-import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
+import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
+import { useTheme } from "@/lib/theme";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { useUnits } from "@/lib/units";
+import { formatTime } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
-  clockTime,
   sightingSummary,
   sightingTitle,
   statusLabel,
   statusOf,
   timeAgo,
-  voteCounts,
   type Sighting,
   type VoteType,
 } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
-import { ChevronIcon, CloseIcon, PinIcon } from "./icons";
+import { ChevronIcon, CloseIcon } from "./icons";
 import { SightingPhotos } from "./sighting-photos";
 
 // Errors from the database that mean the pin should leave the map.
@@ -49,6 +50,8 @@ function currentPosition() {
 
 type Props = {
   sighting: Sighting;
+  // Where the map's blue dot is, if it's known: it moves along with the person.
+  position: Fix | null;
   now: number;
   isMine: boolean;
   myVote: VoteType | undefined;
@@ -61,6 +64,7 @@ type Props = {
 
 export function SightingCard({
   sighting,
+  position,
   now,
   isMine,
   myVote,
@@ -70,7 +74,7 @@ export function SightingCard({
   onGone,
   onDeleted,
 }: Props) {
-  const { t, tr, lang } = useT();
+  const { t, tp, tr, lang } = useT();
   const status = statusOf(sighting);
   const title = sightingTitle(sighting);
   // A long address is cut short (one line on desktop, two on phones and
@@ -112,11 +116,22 @@ export function SightingCard({
     return () => observer.disconnect();
   }, []);
   const expandable = truncated || expanded;
+  // Phones: a card with more text than fits scrolls it between the heading and
+  // the buttons. Then the keyboard has to reach it too.
+  const body = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const box = body.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => setScrolls(box.scrollHeight > box.clientHeight + 1));
+    observer.observe(box);
+    for (const child of box.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [myVote]);
 
   return (
     <section className="detail-card" aria-labelledby="detail-title">
       <header className="detail-head">
-        <PinIcon />
         <h2
           ref={heading}
           id="detail-title"
@@ -151,7 +166,14 @@ export function SightingCard({
         </button>
       </header>
 
-      <div className="detail-body">
+      <div
+        ref={body}
+        className="detail-body"
+        data-scrolls={scrolls || undefined}
+        tabIndex={scrolls ? 0 : undefined}
+        role={scrolls ? "region" : undefined}
+        aria-labelledby={scrolls ? "detail-title" : undefined}
+      >
         <p className="detail-summary">{sightingSummary(sighting)}</p>
         {sighting.description && featureOn("descriptionTranslation") && sighting.description.trim() ? (
           <Description key={`${sighting.id}:${lang}`} id={sighting.id} original={sighting.description} />
@@ -160,25 +182,34 @@ export function SightingCard({
         ) : null}
         <SightingPhotos key={sighting.id} sighting={sighting} />
         <p className="detail-status">
-          <span className={`badge badge-${status}`}>{statusLabel(status)}</span>
-          <span>{voteCounts(sighting)}</span>
+          <span className={`badge badge-${status}`}>{statusLabel(status)}</span>{" "}
+          <span>{tp("sighting.confirmations", sighting.confirm_count)}</span>{" "}
+          <span>{tp("sighting.disputes", sighting.dispute_count)}</span>
         </p>
-        <p className="detail-meta">
-          {tr(
-            "time.postedUntil",
-            { age: timeAgo(sighting.created_at, now), time: clockTime(sighting.expires_at) },
-            {
-              posted: (chunks) => (
-                <time
-                  dateTime={sighting.created_at}
-                  title={t("time.postedAt", { time: clockTime(sighting.created_at) })}
-                >
-                  {chunks}
-                </time>
-              ),
-              until: (chunks) => <time dateTime={sighting.expires_at}>{chunks}</time>,
-            },
-          )}
+        <p className="detail-meta facts">
+          <span>
+            {tr(
+              "time.postedAgo",
+              { age: timeAgo(sighting.created_at, now) },
+              {
+                posted: (chunks) => (
+                  <time
+                    dateTime={sighting.created_at}
+                    title={t("time.postedAt", { time: formatTime(sighting.created_at) })}
+                  >
+                    {chunks}
+                  </time>
+                ),
+              },
+            )}
+          </span>{" "}
+          <span>
+            {tr(
+              "time.onMapUntil",
+              { time: formatTime(sighting.expires_at) },
+              { until: (chunks) => <time dateTime={sighting.expires_at}>{chunks}</time> },
+            )}
+          </span>
         </p>
         {myVote ? (
           <p className="detail-meta">
@@ -202,7 +233,7 @@ export function SightingCard({
         {isMine ? (
           <OwnSighting sighting={sighting} onDeleted={onDeleted} />
         ) : signedIn ? (
-          <VoteControls sighting={sighting} myVote={myVote} onVoted={onVoted} onGone={onGone} />
+          <VoteControls sighting={sighting} position={position} myVote={myVote} onVoted={onVoted} onGone={onGone} />
         ) : (
           <p className="detail-note">{t("error.accountSettingUp")}</p>
         )}
@@ -261,6 +292,7 @@ function Description({ id, original }: { id: string; original: string }) {
 
 function TranslationBadge() {
   const { t } = useT();
+  const color = useTheme() === "dark" ? "white" : "color";
   const link = useRef<HTMLAnchorElement>(null);
   const [short, setShort] = useState(false);
 
@@ -285,34 +317,44 @@ function TranslationBadge() {
       ref={link}
       href="http://translate.google.com"
       rel="noreferrer"
-      className="flex min-h-6 shrink-0 items-center bg-(--text) dark:bg-transparent"
+      className="flex min-h-6 shrink-0 items-center"
     >
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcSet={`/google-translate/svg/white-${size}.svg`} />
-        <img
-          src={`/google-translate/svg/color-${size}.svg`}
-          width={short ? 122 : 176}
-          height={16}
-          alt={t(short ? "card.googleShort" : "card.googleRegular")}
-        />
-      </picture>
+      {/* The attribution SVG must be served unmodified. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/google-translate/svg/${color}-${size}.svg`}
+        width={short ? 122 : 176}
+        height={16}
+        alt={t(short ? "card.googleShort" : "card.googleRegular")}
+      />
     </a>
   );
 }
 
 function VoteControls({
   sighting,
+  position,
   myVote,
   onVoted,
   onGone,
-}: Pick<Props, "sighting" | "myVote" | "onVoted" | "onGone">) {
+}: Pick<Props, "sighting" | "position" | "myVote" | "onVoted" | "onGone">) {
   const { t } = useT();
-  const [fix, setFix] = useState<Fix | null>(null);
-  const [problem, setProblem] = useState<LocationProblem | null>(null);
+  const units = useUnits();
+  // What this card found when it looked, and where the blue dot was then.
+  const [found, setFound] = useState<{ fix: Fix | null; problem: LocationProblem | null; dot: Fix | null } | null>(null);
+  const dot = useRef(position);
+  useEffect(() => {
+    dot.current = position;
+  }, [position]);
+  const keepFix = (fix: Fix) => setFound({ fix, problem: null, dot: dot.current });
+  const keepProblem = (problem: LocationProblem) => setFound({ fix: null, problem, dot: dot.current });
+  // Once the dot has moved on, that is the newer one: somebody who was too far
+  // away and comes closer can vote, without opening the card again.
+  const moved = position !== null && position !== found?.dot;
+  const fix = moved ? { lat: roundCoord(position.lat), lng: roundCoord(position.lng) } : (found?.fix ?? null);
+  const problem = moved ? null : (found?.problem ?? null);
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
-  // The vote that just went through: its arrow plays a short bounce once.
-  const [landed, setLanded] = useState<VoteType | null>(null);
   const [message, setMessage] = useState<ErrorCode | null>(null);
   // The demo votes from anywhere: no location is asked for or sent.
   const demo = useDemo();
@@ -321,12 +363,10 @@ function VoteControls({
     setLocating(true);
     try {
       const here = await currentPosition();
-      setFix(here);
-      setProblem(null);
+      keepFix(here);
       return here;
     } catch (error) {
-      setFix(null);
-      setProblem((error as { code?: number }).code === 1 ? "denied" : "unavailable");
+      keepProblem((error as { code?: number }).code === 1 ? "denied" : "unavailable");
       return null;
     } finally {
       setLocating(false);
@@ -345,12 +385,9 @@ function VoteControls({
       setLocating(true);
       try {
         const here = await currentPosition();
-        if (!cancelled) {
-          setFix(here);
-          setProblem(null);
-        }
+        if (!cancelled) keepFix(here);
       } catch {
-        if (!cancelled) setProblem("unavailable");
+        if (!cancelled) keepProblem("unavailable");
       } finally {
         if (!cancelled) setLocating(false);
       }
@@ -374,7 +411,6 @@ function VoteControls({
 
   async function vote(choice: VoteType) {
     setVoting(choice);
-    setLanded(null);
     setMessage(null);
     const here = demo ? null : await locate();
     if (
@@ -391,10 +427,7 @@ function VoteControls({
       ),
     );
     setVoting(null);
-    if (result.ok) {
-      setLanded(choice);
-      onVoted(result.data, choice);
-    }
+    if (result.ok) onVoted(result.data, choice);
     else if (GONE.has(result.code)) onGone(sighting.id, result.code);
     else setMessage(result.code);
   }
@@ -409,8 +442,6 @@ function VoteControls({
         <VoteButtons
           myVote={myVote}
           voting={voting}
-          landed={landed}
-          onLanded={() => setLanded(null)}
           onVote={vote}
         />
         <p className="detail-hint">{t("card.demoHint")}</p>
@@ -448,13 +479,13 @@ function VoteControls({
         >
           {locating ? t("card.locating") : t("card.useLocation")}
         </button>
-        <p className="detail-hint">{t("card.within1km")}</p>
+        <p className="detail-hint">{t("card.within1km", { limit: units.voteLimit })}</p>
       </>
     );
   } else if (distance > VOTE_RADIUS_M) {
     body = (
       <p className="detail-note">
-        {t("error.voteTooFarDistance", { distance: formatDistance(distance) })}
+        {t("error.voteTooFarDistance", { limit: units.voteLimit, distance: units.tooFar(distance) })}
       </p>
     );
   } else {
@@ -464,8 +495,6 @@ function VoteControls({
         <VoteButtons
           myVote={myVote}
           voting={voting}
-          landed={landed}
-          onLanded={() => setLanded(null)}
           onVote={vote}
         />
         {myVote ? <p className="detail-hint">{t("card.switchVote")}</p> : null}
@@ -478,7 +507,7 @@ function VoteControls({
       {body}
       {message ? (
         <p className="form-error" role="alert">
-          {t(errorKey(message))}
+          {t(errorKey(message), { limit: units.voteLimit })}
         </p>
       ) : null}
     </>
@@ -488,14 +517,10 @@ function VoteControls({
 function VoteButtons({
   myVote,
   voting,
-  landed,
-  onLanded,
   onVote,
 }: {
   myVote: VoteType | undefined;
   voting: VoteType | null;
-  landed: VoteType | null;
-  onLanded: () => void;
   onVote: (choice: VoteType) => void;
 }) {
   const { t } = useT();
@@ -507,8 +532,6 @@ function VoteButtons({
         aria-pressed={myVote === "confirm"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("confirm")}
-        data-landed={landed === "confirm" || undefined}
-        onAnimationEnd={landed === "confirm" ? onLanded : undefined}
       >
         <ChevronIcon direction="up" />
         {voting === "confirm" ? t("card.confirming") : t("card.confirm")}
@@ -519,8 +542,6 @@ function VoteButtons({
         aria-pressed={myVote === "dispute"}
         aria-disabled={voting !== null || undefined}
         onClick={() => voting === null && onVote("dispute")}
-        data-landed={landed === "dispute" || undefined}
-        onAnimationEnd={landed === "dispute" ? onLanded : undefined}
       >
         <ChevronIcon direction="down" />
         {voting === "dispute" ? t("card.disputing") : t("card.dispute")}
@@ -550,10 +571,9 @@ function OwnSighting({
 
   return (
     <>
-      <p className="detail-note">{t("error.voteOwnPost")}</p>
       {confirming ? (
         <div className="confirm-row">
-          <span>{t("card.deleteQuestion")}</span>
+          <p>{t("card.deleteQuestion")}</p>
           <button
             type="button"
             className="danger-button"

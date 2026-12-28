@@ -53,6 +53,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "ok.english": {
+    "note": "A kind of sighting. The glossary keeps the English word on purpose.",
+    "screen": "report",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "ok.question": {
     "note": "Title.",
     "screen": "settings",

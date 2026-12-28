@@ -2,11 +2,14 @@
 // (docs/accessibility-checklist.md), on every screen state, at the seven
 // sizes of scripts/capture-layout.mjs, in light and dark mode:
 //
-//   1. Contrast on opaque surfaces (1.4.3, 1.4.11): text 4.5:1 (3:1 when
-//      large), icons 3:1, and the edges of text boxes and choice cards 3:1.
-//      Surfaces you can see through (glass, the lava lamp) can't be measured
-//      from the page: scripts/glass-contrast.mjs proves them, and this script
-//      runs it first. Text over the map is measured over white and over black.
+//   1. Contrast (1.4.3, 1.4.11): text 4.5:1 (3:1 when large), icons 3:1, and
+//      the edges of text boxes and choice cards 3:1. What is behind each is
+//      read from pictures of the page (scripts/lib/seen-behind.mjs), so glass
+//      and gradients count, over a white and over a black map and over every
+//      colour of the lava lamp, with the blur left out.
+//      scripts/glass-contrast.mjs proves the glass and lamp colours by
+//      calculation, hovered and pressed rows too, and this script runs it
+//      first.
 //   2. Target size (2.5.8): every pointer target is at least 24x24 CSS px,
 //      or a 24px circle on its centre touches no other target and no other
 //      small target's circle. Exceptions, as in the W3C Understanding page:
@@ -60,6 +63,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cli, summary } from "./lib/cli.mjs";
+import { seenBehind } from "./lib/seen-behind.mjs";
 
 cli({
   name: "scripts/a11y-audit.mjs",
@@ -93,7 +97,20 @@ const list = (value, all) => (value ? value.split(",").filter((v) => all.include
 
 const sizes = list(option("sizes"), [...SIZES, ...NARROW]);
 const schemes = list(option("schemes"), SCHEMES);
-const states = list(option("states"), STATES);
+// The map opens with a circle for all sightings of a city. "pins" is only for
+// this script: their pins, closer to. Before the states that allow location:
+// from then on the map flies to the city by itself.
+const states = list(option("states"), STATES.toSpliced(STATES.indexOf("map-only") + 1, 0, "pins"));
+async function showPins(page, { compact }) {
+  await STEPS["map-only"](page, { compact });
+  await settle(page);
+  // With the keyboard: on the smallest map a button lies over the circle.
+  await page.locator(".cluster-icon").first().focus();
+  await page.keyboard.press("Enter");
+  // Small maps keep some of the eight together.
+  await page.waitForFunction(() => document.querySelectorAll(".pin-icon").length >= 4, null, { timeout: 5000 });
+  await settle(page);
+}
 const verbose = process.argv.includes("--verbose");
 
 // Errors print their first line only: Playwright's call logs can hold
@@ -120,8 +137,13 @@ if (!process.argv.includes("--skip-glass")) {
 
 // --- The checks, run in the page -------------------------------------------
 
-// Contrast, targets and reflow. Returns { contrast, targets, reflow, counts }.
+// Contrast, targets and reflow. Returns { measure, small, reflow, counts }:
+// `measure` lists the texts, icons and edges with their colours and where they
+// are; seenBehind() then reads what is painted behind each.
 function inPageChecks() {
+  // Any colour the browser knows, oklch() included: painted on a canvas when
+  // it isn't written as rgb().
+  let canvas;
   const parse = (text) => {
     if (!text || text === "transparent") return { r: 0, g: 0, b: 0, a: 0 };
     let m = text.match(/^rgba?\(([^)]+)\)$/);
@@ -134,24 +156,14 @@ function inPageChecks() {
       const p = m[1].split(/[\s/]+/).filter(Boolean).map(Number);
       return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 };
     }
-    return null;
+    if (!CSS.supports("color", text)) return null;
+    canvas ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = text;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+    return { r: r / 255, g: g / 255, b: b / 255, a: a / 255 };
   };
-  const over = (top, bottom) => {
-    const ch = (c) => top.a * top[c] + (1 - top.a) * bottom[c];
-    return { r: ch("r"), g: ch("g"), b: ch("b"), a: 1 };
-  };
-  const lum = ({ r, g, b }) => {
-    const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  };
-  const ratio = (fg, bg) => {
-    const solid = fg.a < 1 ? over(fg, bg) : fg;
-    const [a, b] = [lum(solid), lum(bg)].sort((x, y) => y - x);
-    return (a + 0.05) / (b + 0.05);
-  };
-  const WHITE = { r: 1, g: 1, b: 1, a: 1 };
-  const BLACK = { r: 0, g: 0, b: 0, a: 1 };
-
   const name = (el) => {
     const parts = [];
     for (let e = el; e && e !== document.body && parts.length < 3; e = e.parentElement) {
@@ -180,42 +192,61 @@ function inPageChecks() {
   const inactive = (el) =>
     Boolean(el.closest("[inert], [aria-disabled='true'], :disabled, fieldset:disabled"));
 
-  // What's behind el: an opaque colour, or { see: "glass" | "map", layers }.
-  // Glass (a gradient or backdrop filter on the way) is proved by
-  // glass-contrast.mjs. The map is measured over white and over black.
-  const backdrop = (el) => {
-    const layers = [];
-    for (let e = el; e; e = e.parentElement) {
-      const s = getComputedStyle(e);
-      if (e.classList.contains("leaflet-container") || e.classList.contains("map-shell"))
-        return { see: "map", layers };
-      if (e.classList.contains("lava") || e.querySelector(":scope > .lava")) {
-        const bg = parse(s.backgroundColor);
-        if (!bg || bg.a < 1) return { see: "glass" };
-      }
-      const filter = s.backdropFilter || s.webkitBackdropFilter;
-      if ((filter && filter !== "none") || (s.backgroundImage !== "none" && !s.backgroundImage.startsWith("url(")))
-        return { see: "glass" };
-      const bg = parse(s.backgroundColor);
-      if (bg === null) return { see: "glass" };
-      if (bg.a > 0) layers.push(bg);
-      if (bg.a >= 1) break;
-    }
-    let color = layers.length && layers.at(-1).a >= 1 ? layers.at(-1) : null;
-    if (!color) return { see: "map", layers };
-    for (let i = layers.length - 2; i >= 0; i--) color = over(layers[i], color);
-    return { color };
+  // How solid el is: its own opacity and that of everything it's in.
+  const solidity = (el) => {
+    let all = 1;
+    for (let e = el; e; e = e.parentElement) all *= parseFloat(getComputedStyle(e).opacity);
+    return all;
   };
-  const ratios = (fg, back) => {
-    if (back.color) return [ratio(fg, back.color)];
-    const flat = (base) => back.layers.reduceRight((c, layer) => over(layer, c), base);
-    return [ratio(fg, flat(WHITE)), ratio(fg, flat(BLACK))];
-  };
+  const faded = (color, el) => ({ ...color, a: color.a * solidity(el) });
 
-  const contrast = [];
-  const counts = { text: 0, icon: 0, edge: 0, glass: 0, targets: 0 };
-  const report = (kind, el, value, need, extra) =>
-    contrast.push({ kind, at: name(el), value: Math.round(value * 100) / 100, need, extra });
+  // The widest line round a box that scrolls: the sighting card's, in CSS px.
+  const LINE = 2;
+  const measure = [];
+  const counts = { text: 0, icon: 0, edge: 0, targets: 0 };
+  // A line of text, an icon or a box is measured where it shows: cut to the
+  // boxes around it that scroll or hide what spills over, and only when no
+  // sheet or bar covers one of its corners.
+  const showing = (el, rect, ring = 0) => {
+    let { left, top, right, bottom } = rect;
+    const clip = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.overflowX === "visible" && s.overflowY === "visible") continue;
+      const box = a.getBoundingClientRect();
+      [left, top] = [Math.max(left, box.left), Math.max(top, box.top)];
+      [right, bottom] = [Math.min(right, box.right), Math.min(bottom, box.bottom)];
+      [clip.left, clip.top] = [Math.max(clip.left, box.left), Math.max(clip.top, box.top)];
+      [clip.right, clip.bottom] = [Math.min(clip.right, box.right), Math.min(clip.bottom, box.bottom)];
+    }
+    [left, top] = [Math.max(left, 0), Math.max(top, 0)];
+    [right, bottom] = [Math.min(right, innerWidth), Math.min(bottom, innerHeight)];
+    if (right - left < 2 || bottom - top < 2) return null;
+    const clear = [left + 1, right - 1].every((x) =>
+      [top + 1, bottom - 1].every((y) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit && (hit.contains(el) || el.contains(hit) || hit.closest("label")?.contains(el));
+      }),
+    );
+    // The sides that are cut off (scrolled out of a dialog, say), or that end
+    // so close to it that the pixels read beside a field (4 px, more with a
+    // focus ring: seen-behind.mjs) lie beyond it: what is there isn't next to it.
+    const cut = { left: clip.left > rect.left - 4 - ring, top: clip.top > rect.top - 4 - ring, right: clip.right < rect.right + 4 + ring, bottom: clip.bottom < rect.bottom + 4 + ring };
+    if (!clear) return null;
+    // Half scrolled out of sight: the last pixels are the line round the box
+    // that cuts it, which is gone once it is scrolled into view.
+    const x = left + (left > rect.left + 1 ? LINE : 0);
+    const y = top + (top > rect.top + 1 ? LINE : 0);
+    const x2 = right - (right < rect.right - 1 ? LINE : 0);
+    const y2 = bottom - (bottom < rect.bottom - 1 ? LINE : 0);
+    return x2 - x < 2 || y2 - y < 2 ? null : { x, y, width: x2 - x, height: y2 - y, cut };
+  };
+  const add = (kind, el, colors, need, rects, around, ring) => {
+    const seen = rects.map((rect) => showing(el, rect, ring)).filter(Boolean);
+    if (!seen.length) return;
+    counts[kind]++;
+    measure.push({ kind, at: name(el), colors, need, around, ring, rects: seen });
+  };
 
   // Text: every element with its own visible text.
   const seen = new Set();
@@ -225,7 +256,8 @@ function inPageChecks() {
     const el = node.parentElement;
     if (!el || seen.has(el)) continue;
     seen.add(el);
-    if (el.closest("script, style, noscript, svg, .visually-hidden")) continue;
+    // An emoji is a picture: its colours are its own, not the text's.
+    if (el.closest("script, style, noscript, svg, .visually-hidden, .avatar-emoji-glyph")) continue;
     if (!shown(el) || inactive(el)) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -234,17 +266,19 @@ function inPageChecks() {
     const s = getComputedStyle(el);
     const fg = parse(s.color);
     if (!fg) continue;
-    const back = backdrop(el);
-    if (back.see === "glass") {
-      counts.glass++;
-      continue;
-    }
-    counts.text++;
     const size = parseFloat(s.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
-    const need = large ? 3 : 4.5;
-    const value = Math.min(...ratios({ ...fg, a: fg.a * parseFloat(s.opacity) }, back));
-    if (value < need) report("text", el, value, need, back.color ? "" : "over the map");
+    add("text", el, [faded(fg, el)], large ? 3 : 4.5, [...range.getClientRects()]);
+  }
+  // The hints in empty text boxes.
+  for (const box of document.querySelectorAll("input[placeholder], textarea[placeholder]")) {
+    if (box.value || !box.placeholder.trim() || !shown(box) || inactive(box) || !onTop(box)) continue;
+    const fg = parse(getComputedStyle(box, "::placeholder").color);
+    const s = getComputedStyle(box);
+    const px = (side) => parseFloat(s[`padding${side}`]) + parseFloat(s[`border${side}Width`]) + 1;
+    const r = box.getBoundingClientRect();
+    const inside = new DOMRect(r.left + px("Left"), r.top + px("Top"), r.width - px("Left") - px("Right"), r.height - px("Top") - px("Bottom"));
+    if (fg) add("text", box, [faded(fg, box)], 4.5, [inside]);
   }
 
   // Icons: SVGs in controls and the status chips and dots.
@@ -259,30 +293,26 @@ function inPageChecks() {
     if (!chip && (!control || words)) continue;
     if (!shown(svg) || inactive(svg) || !onTop(svg)) continue;
     if (svg.closest(".leaflet-marker-icon, .leaflet-container .leaflet-pane")) continue;
-    const shape = svg.querySelector("path, circle, rect");
-    const ss = shape ? getComputedStyle(shape) : null;
-    const paint =
-      ss && ss.stroke !== "none" && parse(ss.stroke)?.a ? ss.stroke : ss && ss.fill !== "none" ? ss.fill : getComputedStyle(svg).color;
-    const fg = parse(paint) ?? parse(getComputedStyle(svg).color);
-    const back = backdrop(svg.parentElement);
-    if (!fg || back.see === "glass") {
-      counts.glass++;
-      continue;
+    // Every shape that is painted: not those that only cut (a clip path, a
+    // mask) and not the half of a morphing icon that is hidden now. The icon
+    // passes when one of its colours does: a yellow triangle has a dark edge.
+    const colors = [];
+    for (const shape of svg.querySelectorAll("path, circle, rect, line, polyline, polygon, ellipse, use")) {
+      if (shape.closest("defs, clipPath, mask, symbol")) continue;
+      const ss = getComputedStyle(shape);
+      if (ss.visibility === "hidden" || ss.display === "none") continue;
+      const strong = solidity(shape);
+      if (strong < 0.05) continue;
+      const stroke = ss.stroke !== "none" && parseFloat(ss.strokeWidth) > 0 ? parse(ss.stroke) : null;
+      const fill = ss.fill !== "none" ? parse(ss.fill) : null;
+      if (stroke?.a) colors.push({ ...stroke, a: stroke.a * strong * parseFloat(ss.strokeOpacity) });
+      if (fill?.a) colors.push({ ...fill, a: fill.a * strong * parseFloat(ss.fillOpacity) });
     }
-    counts.icon++;
-    const value = Math.min(...ratios(fg, back));
-    if (value < 3) report("icon", svg, value, 3, back.color ? "" : "over the map");
-  }
-  for (const dot of document.querySelectorAll(".stat-dot")) {
-    if (!shown(dot) || !onTop(dot)) continue;
-    const back = backdrop(dot.parentElement);
-    if (back.see === "glass") {
-      counts.glass++;
-      continue;
+    if (!colors.length) {
+      const fg = parse(getComputedStyle(svg).color);
+      if (fg) colors.push(faded(fg, svg));
     }
-    counts.icon++;
-    const value = Math.min(...ratios(parse(getComputedStyle(dot).backgroundColor), back));
-    if (value < 3) report("icon", dot, value, 3);
+    add("icon", svg, colors, 3, [svg.getBoundingClientRect()]);
   }
 
   // Edges of text boxes, choice cards, the search box and the switch (not the
@@ -311,24 +341,30 @@ function inPageChecks() {
     }
     return out;
   };
+  // How far a focused field's ring reaches: a shadow that only spreads.
+  const ringOf = (s) =>
+    Math.max(0, ...s.boxShadow.split(/,(?![^(]*\))/).map((part) => {
+      const [x, y, blur, spread] = (part.replace(/\([^)]*\)/g, "").match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+      return x || y || blur || part.includes("inset") ? 0 : Math.ceil(spread ?? 0);
+    }));
   const fields = document.querySelectorAll(
     'input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not([type="hidden"]), textarea, select, .report-form .choice, .search-field, .switch-track',
   );
   for (const field of fields) {
     if (!shown(field) || inactive(field) || !onTop(field)) continue;
     if (field.closest(".search-field") && field !== field.closest(".search-field")) continue;
-    const around = backdrop(field.parentElement);
-    if (around.see === "glass") {
-      counts.glass++;
-      continue;
-    }
-    counts.edge++;
     const s = getComputedStyle(field);
     const fill = parse(s.backgroundColor);
-    const candidates = [...edgeColors(s)];
-    if (fill?.a) candidates.push(fill);
-    const best = candidates.length ? Math.max(...candidates.map((c) => Math.min(...ratios(c, around)))) : 1;
-    if (best < 3) report("edge", field, best, 3, around.color ? "" : "over the map");
+    const colors = edgeColors(s);
+    if (fill?.a) colors.push(fill);
+    add("edge", field, colors.length ? colors.map((c) => faded(c, field)) : [{ r: 0, g: 0, b: 0, a: 0 }], 3, [field.getBoundingClientRect()], true, ringOf(s));
+  }
+  // The status dots, with the dark edge the yellow one has in light mode.
+  for (const dot of document.querySelectorAll(".stat-dot")) {
+    if (!shown(dot) || !onTop(dot)) continue;
+    const s = getComputedStyle(dot);
+    const colors = [parse(s.backgroundColor), ...edgeColors(s)].filter((c) => c?.a);
+    add("icon", dot, colors.map((c) => faded(c, dot)), 3, [dot.getBoundingClientRect()]);
   }
 
   // Targets (2.5.8).
@@ -403,7 +439,7 @@ function inPageChecks() {
       reflow.push(`${name(el)} scrolls sideways (${el.scrollWidth}px in ${el.clientWidth}px)`);
   }
 
-  return { contrast, small: targetFails, reflow, counts };
+  return { measure, small: targetFails, reflow, counts };
 }
 
 // Text that is cut off by its own box or by a box around it that doesn't
@@ -475,7 +511,7 @@ function clippedText() {
   return out;
 }
 
-// Phones: text a person reads is at least 16px (the rule in app/globals.css).
+// Phones: text a person reads is at least 16px (the rule in app/base.css and app/globals.css).
 // Its exceptions there: the tab labels and the map's credits.
 function smallText() {
   const out = [];
@@ -494,7 +530,7 @@ function smallText() {
     const el = node.parentElement;
     if (!el || done.has(el)) continue;
     done.add(el);
-    if (el.closest("script, style, svg, .visually-hidden, [inert], .leaflet-control-attribution, .rail, .panel-tabs, .skip-link:not(:focus)")) continue;
+    if (el.closest("script, style, svg, .visually-hidden, [inert], .leaflet-control-attribution, .rail, .skip-link:not(:focus)")) continue;
     if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden") continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < 15.95) out.push({ at: name(el), size: Math.round(size * 10) / 10, dialog: Boolean(el.closest(".modal-layer")) });
@@ -515,7 +551,7 @@ const SPACING = `
 
 const problems = [];
 const notes = new Map();
-const totals = { states: 0, text: 0, icon: 0, edge: 0, glass: 0, targets: 0 };
+const totals = { states: 0, text: 0, icon: 0, edge: 0, targets: 0 };
 
 async function audit(page, where, layout) {
   await settle(page);
@@ -531,10 +567,19 @@ async function audit(page, where, layout) {
       else note(`phone text ${t.size}px ${t.at}`);
     }
   }
+  // A focus ring or a fade caught halfway is not what people see: jump to its
+  // end. What moves forever (the lava lamp) goes on.
+  await page.evaluate(() => {
+    for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+  });
   const result = await page.evaluate(inPageChecks);
-  for (const key of ["text", "icon", "edge", "glass", "targets"]) totals[key] += result.counts[key];
-  for (const c of result.contrast)
-    problems.push(`${where}: contrast ${c.kind} ${c.value}:1 (needs ${c.need}:1) ${c.at}${c.extra ? `, ${c.extra}` : ""}`);
+  for (const key of ["text", "icon", "edge", "targets"]) totals[key] += result.counts[key];
+  const behind = await seenBehind(page, result.measure);
+  result.measure.forEach((item, i) => {
+    const { value, on, over } = behind[i];
+    if (value < item.need)
+      problems.push(`${where}: contrast ${item.kind} ${Math.round(value * 100) / 100}:1 (needs ${item.need}:1) ${item.at}, on ${on} (${over} behind)`);
+  });
   for (const t of result.small) {
     if (t.spaced) note(`target ${t.at} ${t.size}, spaced (2.5.8 spacing exception)`);
     else problems.push(`${where}: target ${t.size} ${t.at}, its 24px circle touches ${t.clash}`);
@@ -579,11 +624,11 @@ async function auditSize(browser, size, scheme) {
   page.on("pageerror", (error) => console.error(`  ${size} ${scheme}: page error: ${firstLine(error)}`));
 
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  if (lang) await waitForLanguage(page);
+  await waitForLanguage(page);
   await page.waitForSelector(".consent-card");
   if (states.includes("consent")) await audit(page, `${size} ${scheme} consent`, sizeLayout);
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   const layout = await page.evaluate(
     () => getComputedStyle(document.documentElement).getPropertyValue("--layout").trim() || "desktop",
   );
@@ -593,7 +638,7 @@ async function auditSize(browser, size, scheme) {
     if (state === "consent" || state === "starter") continue;
     await openApp(page);
     try {
-      if ((await STEPS[state](page, { layout, compact })) === false) {
+      if ((await (state === "pins" ? showPins : STEPS[state])(page, { layout, compact })) === false) {
         if (PHOTO_STATES.includes(state)) photosSkipped = true;
         continue;
       }
@@ -674,8 +719,8 @@ if (photosSkipped) console.log(PHOTOS_SKIPPED);
 
 console.log(
   `\n${totals.states} screen states${lang ? ` in ${lang}` : ""}: ${totals.text} text elements, ${totals.icon} icons and ` +
-    `${totals.edge} field edges measured on opaque surfaces (${totals.glass} on glass, ` +
-    `proved by glass-contrast.mjs); ${totals.targets} pointer targets.`,
+    `${totals.edge} field edges measured against what is painted behind them, over a white and a black map; ` +
+    `${totals.targets} pointer targets.`,
 );
 if (notes.size && verbose) {
   console.log(`\nNotes (not failures):`);

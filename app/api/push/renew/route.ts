@@ -15,6 +15,7 @@
 // proxy.ts skips /api/, so this route gets no page CSP and no session refresh.
 
 import { updatePushSubscription, type PushError } from "@/app/actions/push";
+import { fromThisSite } from "@/lib/same-origin";
 
 // Larger than any good body (a 1,024-character endpoint and the keys).
 const MAX_BODY_BYTES = 4096;
@@ -30,10 +31,7 @@ const STATUS: Record<PushError, number> = {
 };
 
 export async function POST(request: Request) {
-  // A browser always sends Sec-Fetch-Site; only the app's own pages and
-  // service worker may post here.
-  const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin") return empty(403);
+  if (!fromThisSite(request)) return empty(403);
   if (new URL(request.url).search !== "") return empty(400);
 
   const body = await readJson(request);

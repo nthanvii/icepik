@@ -1,9 +1,10 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ALERT_DISTANCES_MI, DEFAULT_ALERT_DISTANCE_MI, MAX_ALERT_PLACES } from "./push-cells";
+import { BACKGROUND_MOTION_KEY, LANGUAGE_KEY, POLICY_KEY } from "./start-script";
+import { THEME_KEY } from "./theme-script";
 
 // Things ICEPik keeps only in this browser's localStorage. Never cookies:
 // cookies travel to the server with every request.
-const POLICY_KEY = "icepik.policy-version";
 // Saved places are kept apart for the demo at /demo, so a demo shown on a
 // shared screen never draws the person's real home, work or named places, and
 // places added in the demo don't appear on the real map.
@@ -13,10 +14,12 @@ const LOCATION_KEY = "icepik.location";
 // Places people add and name themselves. Names can say a lot ("Mom's
 // house"), so like home and work they never leave this browser.
 const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.custom-places" };
-// "on" or "off": the moving background (Settings, "Moving background").
-const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 // "on": messages (the app's notices) stay until closed, with no time limit.
 const KEEP_NOTICES_KEY = "icepik.keep-notices";
+// "mi" or "km" (Settings, "Distances"). No key: as the language does.
+const UNITS_KEY = "icepik.units";
+// "closed": the Know Your Rights card in the desktop panel was closed for good.
+const RIGHTS_CARD_KEY = "icepik.rights-card";
 // Push alerts' settings (lib/alerts/client.ts). Real map only: /demo has no
 // alerts. No place or position in it, only which places are watched (ids).
 const ALERTS_KEY = "icepik.alerts";
@@ -28,12 +31,8 @@ const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
 // (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
 // for that account only. Kept apart for the demo, like saved places.
 const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
-// The language chosen in ICEPik: a code from lib/i18n/languages.ts. No key:
-// follow the phone's languages. Like everything here it never leaves this
-// browser: a language can hint at where someone is from.
-const LANGUAGE_KEY = "icepik.language";
 
-function onDemoPage() {
+export function onDemoPage() {
   if (typeof window === "undefined") return false;
   const path = window.location.pathname;
   return path === "/demo" || path.startsWith("/demo/");
@@ -53,7 +52,8 @@ export type CustomPlace = SavedPlace & { id: string; name: string };
 
 const listeners = new Set<() => void>();
 
-function subscribe(listener: () => void) {
+// Calls listener after every change to what's kept here, also in another tab.
+export function onDeviceStorage(listener: () => void) {
   listeners.add(listener);
   window.addEventListener("storage", listener);
   return () => {
@@ -88,14 +88,22 @@ function write(key: string, value: string | null) {
 // undefined while rendering on the server, where there's no localStorage.
 function useStored(key: string) {
   return useSyncExternalStore(
-    subscribe,
+    onDeviceStorage,
     () => read(key),
     () => undefined,
   );
 }
 
+export function readAcceptedPolicyVersion() {
+  return read(POLICY_KEY);
+}
+
 export function useAcceptedPolicyVersion() {
   return useStored(POLICY_KEY);
+}
+
+export function readStoredLanguage() {
+  return read(LANGUAGE_KEY);
 }
 
 export function useStoredLanguage() {
@@ -154,6 +162,22 @@ export function rememberBackgroundMotion(on: boolean) {
   return write(BACKGROUND_MOTION_KEY, on ? "on" : "off");
 }
 
+// null: the same as the device.
+export function readThemeChoice(): "light" | "dark" | null {
+  const raw = read(THEME_KEY);
+  return raw === "light" || raw === "dark" ? raw : null;
+}
+
+export function useThemeChoice(): "device" | "light" | "dark" {
+  const raw = useStored(THEME_KEY);
+  return raw === "light" || raw === "dark" ? raw : "device";
+}
+
+// False when it couldn't be stored: storage is blocked or full.
+export function rememberThemeChoice(choice: "device" | "light" | "dark") {
+  return write(THEME_KEY, choice === "device" ? null : choice);
+}
+
 // Off unless turned on in Settings: notices then have no time limit.
 export function useKeepNotices(): boolean {
   return useStored(KEEP_NOTICES_KEY) === "on";
@@ -161,6 +185,36 @@ export function useKeepNotices(): boolean {
 
 export function rememberKeepNotices(on: boolean) {
   return write(KEEP_NOTICES_KEY, on ? "on" : null);
+}
+
+export type UnitsChoice = "language" | "mi" | "km";
+
+function parseUnits(raw: string | null | undefined): UnitsChoice {
+  return raw === "mi" || raw === "km" ? raw : "language";
+}
+
+export function readUnitsChoice(): UnitsChoice {
+  return parseUnits(read(UNITS_KEY));
+}
+
+export function useUnitsChoice(): UnitsChoice {
+  return parseUnits(useStored(UNITS_KEY));
+}
+
+// False when it couldn't be stored: storage is blocked or full.
+export function rememberUnitsChoice(choice: UnitsChoice) {
+  return write(UNITS_KEY, choice === "language" ? null : choice);
+}
+
+// Shown until it's closed on this device. Not shown before storage can be
+// read, so a closed card never flashes up.
+export function useRightsCard(): boolean {
+  return useStored(RIGHTS_CARD_KEY) === null;
+}
+
+// False when it couldn't be stored: storage is blocked or full.
+export function closeRightsCard() {
+  return write(RIGHTS_CARD_KEY, "closed");
 }
 
 // undefined until storage can be read.
@@ -330,10 +384,17 @@ export function clearDeviceStorage() {
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
   write(KEEP_NOTICES_KEY, null);
+  write(UNITS_KEY, null);
+  write(RIGHTS_CARD_KEY, null);
   write(ALERTS_KEY, null);
   write(LANGUAGE_KEY, null);
+  write(THEME_KEY, null);
   write(POLICY_KEY, null);
 }
+
+// Places chosen on Guam used to be saved a whole turn too far west when the
+// map was dragged there across the date line.
+const wrapped = (lng: number) => (Math.abs(lng) <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180);
 
 function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
   if (!raw) return [];
@@ -348,7 +409,7 @@ function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
           typeof place?.lat === "number" &&
           typeof place?.lng === "number",
       )
-      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng }));
+      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng: wrapped(lng) }));
   } catch {
     return [];
   }
@@ -362,7 +423,7 @@ function parsePlaces(raw: string | null | undefined): SavedPlaces {
     for (const name of ["home", "work"] as const) {
       const place = value[name] as Partial<SavedPlace> | undefined;
       if (typeof place?.lat === "number" && typeof place?.lng === "number") {
-        places[name] = { lat: place.lat, lng: place.lng };
+        places[name] = { lat: place.lat, lng: wrapped(place.lng) };
       }
     }
     return places;

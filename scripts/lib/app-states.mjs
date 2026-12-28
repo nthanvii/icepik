@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "../stand-in-tile.mjs";
 import { pseudo } from "../i18n/pseudo.mjs";
+import { opened } from "./opened.mjs";
 
 function option(name, fallback) {
   const at = process.argv.indexOf(`--${name}`);
@@ -56,12 +57,17 @@ export async function showLanguage(context, code = lang, texts = {}) {
   );
 }
 
-// The screen is final once the splash is gone (the shell keeps it until
-// useLanguageSetup() has applied the language). Then <html lang> must be the
-// language asked for: a language that couldn't load falls back to English,
-// which must never pass as “no problems”.
+// The screen is final once the app shell has decided what to show: it takes
+// the inline script's marks off <html> (data-start, lib/start-script.ts), and
+// the splash is gone. Until then the terms are the server's, which don't
+// react yet. Then <html lang> must be the language asked for: a language that
+// couldn't load falls back to English, which must never pass as “no problems”.
 export async function waitForLanguage(page, code = lang) {
-  await page.waitForFunction(() => document.body && !document.querySelector(".splash"), null, { timeout: 30000 });
+  await page.waitForFunction(
+    () => document.body && !document.documentElement.hasAttribute("data-start") && !document.querySelector(".splash"),
+    null,
+    { timeout: 30000 },
+  );
   if (!code) return;
   const shown = await page.evaluate(() => document.documentElement.lang);
   if (shown !== code) {
@@ -118,6 +124,7 @@ export const STATES = [
   "report-form",
   "report-nearby",
   "report-error",
+  "report-check",
   "settings",
   "settings-places",
   "settings-alerts",
@@ -126,7 +133,9 @@ export const STATES = [
   "profile",
   "policy",
   "clear",
+  "clear-confirm",
   "delete",
+  "delete-confirm",
   "login",
   "login-error",
   "save",
@@ -135,9 +144,12 @@ export const STATES = [
   "rights-details",
   "rights-report",
   "starter",
-  // The setup's Account step on a device with no saved account: before the
-  // recovery states, which save one.
+  // The setup's first step (light or dark), and its Account step on a device
+  // with no saved account: before the recovery states, which save one.
+  "setup-theme",
   "setup-account",
+  "setup-risks",
+  "setup-login",
   "setup-create",
   // Account recovery: these save accounts on the stand-in, so they come last.
   "forgot",
@@ -154,6 +166,9 @@ export const STATES = [
   // older (on the stand-in, and logged in again).
   "report-photos-wait",
   "report-photos",
+  // A chosen photo opened large, by itself after choosing; then with a cover.
+  "report-photo-viewer",
+  "report-photo-cover",
   "nokey",
   // Alerts: they need the app built with a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY
   // (see the top). The "on" states come last: they turn alerts on.
@@ -162,16 +177,23 @@ export const STATES = [
   "alerts-ios",
   "alerts-blocked",
   "alerts-unsupported",
+  // The setup's pages before alerts are on.
+  "setup-alerts-ask",
+  "setup-alerts-distance",
+  "setup-alerts-warn",
+  "setup-alerts-warn-end",
   "alerts-on",
   "alerts-last",
   // The rest of the setup (setup-screen.tsx), opened from Settings. Last: by
   // then an account is saved (setup-saved: "Keep using this account") and
-  // alerts are on, so the Alerts step shows the test alert; setup-preview
+  // alerts are on, so the Alerts step opens on the test alert; setup-preview
   // allows location for the rest of the run.
   "setup-saved",
   "setup-location",
   "setup-places",
+  "setup-places-list",
   "setup-alerts",
+  "setup-alerts-options",
   "setup-done",
   "setup-preview",
 ];
@@ -226,9 +248,21 @@ export async function passConsent(page) {
   await page.click(".consent-agree");
 }
 
+// Holds the red button of Delete my account or Clear this device (0.5 s more
+// than its seconds) until the next step shows: the password or a question.
+export async function holdToTheEnd(page) {
+  const button = page.locator(".modal .hold-button");
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await button.waitFor({ state: "detached", timeout: 20000 });
+  await page.mouse.up();
+}
+
 export async function openApp(page) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   await page.waitForFunction(() => !document.querySelector(".starter"));
   await settle(page);
 }
@@ -249,7 +283,7 @@ async function openProfileMenu(page) {
 async function openSettings(page, tab = "account") {
   await openProfileMenu(page);
   await page.click(`#profile-menu [data-tab="${tab}"]`);
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 async function mapPoint(page) {
@@ -283,9 +317,33 @@ async function openReports(page, compact) {
 // build their steps return false (skipped), and the checks say so in one line.
 // The sign is the app's own: the photo row of the card or the form, which a
 // build with photos off never shows.
-export const PHOTO_STATES = ["card-photos", "photo-viewer", "report-photos-wait", "report-photos"];
+export const PHOTO_STATES = [
+  "card-photos",
+  "photo-viewer",
+  "report-photos-wait",
+  "report-photos",
+  "report-photo-viewer",
+  "report-photo-cover",
+];
 export const PHOTOS_SKIPPED =
   "Photo states skipped: this build has photos switched off (build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos to check them).";
+// The report form of an account saved over an hour ago (made in "key"),
+// with 3 photos chosen: the first is then open large.
+async function reportWithPhotos(page, layout) {
+  await fetch(`${STAND_IN}/__mock/age`, { method: "POST", body: JSON.stringify({ username: savedUsernames.get(page) }) });
+  await logInAgain(page);
+  await openApp(page);
+  await startReportAt(page, false, layout);
+  if (!(await shows(page, ".modal .photo-section"))) return false;
+  await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
+  await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
+    timeout: 30000,
+  });
+  await page.waitForSelector("dialog.photo-viewer[open] .cover-stage img");
+  await page.waitForFunction(() => document.querySelector("dialog.photo-viewer[open] .cover-stage img")?.complete);
+  return true;
+}
+
 async function shows(page, selector) {
   return page
     .waitForSelector(selector, { state: "attached", timeout: 5000 })
@@ -315,7 +373,6 @@ async function openCardWithPhotos(page, compact) {
 async function startReportAt(page, onPin, layout) {
   if (layout === "phone") {
     await openReports(page, true);
-    await page.click(".panel-tabs button:nth-child(2)");
   }
   await page.fill(".search input", onPin ? "city hall" : "rittenhouse square");
   await page.press(".search input", "Enter");
@@ -325,7 +382,7 @@ async function startReportAt(page, onPin, layout) {
   // Upright phones: the Reports sheet covers the map and its button.
   if (layout === "phone") await page.click(".rail-home");
   await page.click(".report-button");
-  await page.waitForSelector(".modal .report-form");
+  await opened(page, ".modal .report-form");
 }
 
 // --- Account recovery (as in scripts/capture-layout.mjs) --------------------
@@ -422,7 +479,7 @@ const RECOVERY_STEPS = {
   },
   async "forgot-demo"(page) {
     await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForFunction(() => !document.querySelector(".starter"));
     await settle(page);
     await openForgot(page);
@@ -477,16 +534,34 @@ const RECOVERY_STEPS = {
     if (!(await shows(page, ".modal .photo-section"))) return false;
     await page.waitForSelector(".modal .photo-locked");
   },
+  // Three photos chosen: the first opens large by itself, to cover what
+  // shouldn't be seen, and closing each shows the next. Escape on each, then
+  // the form with 3 tiles.
   async "report-photos"(page, { layout }) {
-    await fetch(`${STAND_IN}/__mock/age`, { method: "POST", body: JSON.stringify({ username: savedUsernames.get(page) }) });
-    await logInAgain(page);
-    await openApp(page);
-    await startReportAt(page, false, layout);
-    if (!(await shows(page, ".modal .photo-section"))) return false;
-    await page.setInputFiles('.modal .photo-section input[type="file"]', await testPhotos(page));
-    await page.waitForFunction(() => document.querySelectorAll(".modal .photo-previews img").length === 3, null, {
-      timeout: 30000,
-    });
+    if (!(await reportWithPhotos(page, layout))) return false;
+    for (let left = 3; left > 0; left--) {
+      const heading = await page.locator("dialog.photo-viewer[open] h2").textContent();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        (before) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent !== before,
+        heading,
+      );
+    }
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  },
+  async "report-photo-viewer"(page, { layout }) {
+    return reportWithPhotos(page, layout);
+  },
+  // A tap on the photo: a cover there, picked, with its four corners and
+  // Remove cover.
+  async "report-photo-cover"(page, { layout }) {
+    if (!(await reportWithPhotos(page, layout))) return false;
+    const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
+    const box = await photo.boundingBox();
+    // Just after it opened, a tap is taken for the rest of a double tap.
+    await page.waitForTimeout(550);
+    await photo.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
+    await page.waitForSelector('dialog.photo-viewer[open] .photo-cover[aria-pressed="true"]');
   },
   async nokey(page) {
     const username = await accountWithoutKey();
@@ -522,13 +597,12 @@ async function alertsState(page, flag) {
     { flag, places: ALERT_PLACES },
   );
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
 }
 
 async function openAlerts(page) {
   await openSettings(page, "alerts");
-  await page.click('[data-opens="alerts"]');
-  await page.waitForSelector("#alerts-view-title");
+  await page.waitForSelector("#alert-distance");
   await page.waitForTimeout(800);
 }
 
@@ -572,6 +646,8 @@ const ALERT_STEPS = {
   },
   async "alerts-on"(page) {
     await alertsOn(page);
+    // The switches fade back from being busy.
+    await page.waitForTimeout(400);
   },
   async "alerts-last"(page) {
     await alertsOn(page);
@@ -580,48 +656,89 @@ const ALERT_STEPS = {
   },
 };
 
-// The setup, from Settings' "Open setup", moved on to its nth step.
-async function openSetup(page, steps = 0) {
+// The setup, from Settings' "Open setup", moved on to a page of it (a step, or
+// step-page: data-page in setup-screen.tsx) with Next, as a person would.
+async function openSetup(page, target = "theme") {
   await openSettings(page, "general");
   await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
-  await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
-  for (let i = 0; i < steps; i++) {
-    const before = await page.textContent("[data-setup-heading]");
-    await page.click(".setup-actions .primary-button");
-    await page.waitForFunction((text) => document.querySelector("[data-setup-heading]")?.textContent !== text, before);
-  }
+  await opened(page, '.modal-layer[data-kind="setup"]:not([hidden]) .setup');
+  await setupTo(page, target);
   await page.waitForTimeout(300);
 }
 
+export const setupPage = (page) => page.getAttribute(".setup", "data-page");
+
+// Tablets and desktop show these as part of another page.
+const SHOWN_WITH = {
+  "account-risks": ["account-choose"],
+  "places-list": ["places-note"],
+  "alerts-distance": ["alerts-ask", "alerts-places"],
+  "alerts-options": ["alerts-on"],
+};
+
+export async function setupTo(page, target) {
+  const wide = (await page.locator('.setup[data-layout="wide"]').count()) > 0;
+  for (let i = 0; i < 20; i++) {
+    const now = await setupPage(page);
+    if (now === target || (wide && SHOWN_WITH[target]?.includes(now))) return;
+    // Alerts need a place, or else "Not now" passes over them.
+    const none = page.locator(".setup [data-setup-skip]");
+    if (now === "alerts-ask" && target === "done" && (await none.count())) await none.click();
+    else {
+      const watch = page.locator('.setup input[aria-labelledby^="alert-place-"]');
+      if (/^alerts-(ask|places)$/.test(now) && (await watch.count()) && !(await watch.and(page.locator(":checked")).count())) {
+        await watch.first().check();
+      }
+      await page.click("[data-setup-next]");
+    }
+    await page.waitForFunction((was) => document.querySelector(".setup")?.dataset.page !== was, now);
+  }
+  throw new Error(`The setup never got to ${target}`);
+}
+
+const setupStep = (target) => (page) => openSetup(page, target);
+// With alerts off and two saved places, as before alerts are turned on.
+const setupBeforeAlerts = (target) => async (page) => {
+  await alertsState(page, null);
+  await openSetup(page, target);
+};
+
 const SETUP_STEPS = {
-  async "setup-account"(page) {
-    await openSetup(page);
-  },
+  "setup-theme": setupStep("theme"),
+  "setup-account": setupStep("account-choose"),
+  "setup-risks": setupStep("account-risks"),
   async "setup-create"(page) {
-    await openSetup(page);
+    await openSetup(page, "account-choose");
     await page.locator(".setup-choice").filter({ hasText: either("Create an account") }).click();
+    await setupTo(page, "account-risks");
   },
-  async "setup-saved"(page) {
-    await openSetup(page);
+  async "setup-login"(page) {
+    await openSetup(page, "account-choose");
+    await page.locator(".setup-choice").filter({ hasText: either("Log in to an existing account") }).click();
+    await setupTo(page, "account-risks");
   },
-  async "setup-location"(page) {
-    await openSetup(page, 1);
+  "setup-saved": setupStep("account-choose"),
+  "setup-location": setupStep("location"),
+  "setup-places": setupStep("places-note"),
+  "setup-places-list": setupStep("places-list"),
+  "setup-alerts-ask": setupBeforeAlerts("alerts-ask"),
+  "setup-alerts-distance": setupBeforeAlerts("alerts-distance"),
+  "setup-alerts-warn": setupBeforeAlerts("alerts-warn"),
+  // The same page, scrolled to its button.
+  async "setup-alerts-warn-end"(page) {
+    await setupBeforeAlerts("alerts-warn")(page);
+    await page.locator(".setup .button-row").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
   },
-  async "setup-places"(page) {
-    await openSetup(page, 2);
-  },
-  async "setup-alerts"(page) {
-    await openSetup(page, 3);
-  },
-  async "setup-done"(page) {
-    await openSetup(page, 4);
-  },
+  "setup-alerts": setupStep("alerts-on"),
+  "setup-alerts-options": setupStep("alerts-options"),
+  "setup-done": setupStep("done"),
   // The map while the setup steps aside: the blue dot, its label and the
   // banner. The pointer rests on the banner, so the setup waits.
   async "setup-preview"(page) {
     await page.context().grantPermissions(["geolocation"], { origin: url });
     await page.context().setGeolocation({ latitude: 39.9526, longitude: -75.1652, accuracy: 20 });
-    await openSetup(page, 1);
+    await openSetup(page, "location");
     await page.click("[data-setup-location]");
     await page.waitForSelector(".pick-banner .primary-button");
     await page.hover(".pick-banner");
@@ -668,13 +785,11 @@ export const STEPS = {
   async "reports-search"(page, { layout }) {
     if (layout !== "phone") return false;
     await openReports(page, true);
-    await page.click(".panel-tabs button:nth-child(2)");
-    await page.waitForSelector(".search-pane", { state: "visible" });
+    await page.click(".search input");
   },
   async "search-results"(page, { layout }) {
     if (layout === "phone") {
       await openReports(page, true);
-      await page.click(".panel-tabs button:nth-child(2)");
     }
     await page.fill(".search input", "city hall");
     await page.press(".search input", "Enter");
@@ -682,12 +797,12 @@ export const STEPS = {
   },
   async pick(page) {
     await page.click(".report-button");
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
   },
   async name(page) {
     await openSettings(page, "places");
     await page.getByRole("button", { name: either("Add a place") }).click();
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");
@@ -703,6 +818,15 @@ export const STEPS = {
     await startReportAt(page, false, layout);
     await page.click(".report-submit");
     await page.waitForSelector(".modal .form-error");
+  },
+  // Phones only: the safety tip, asked after "Post sighting" is pressed.
+  async "report-check"(page, { layout }) {
+    if (layout !== "phone") return false;
+    await startReportAt(page, false, layout);
+    await page.locator(".modal .choice").first().click();
+    await page.click(".report-submit");
+    await page.waitForSelector(".post-check[open]");
+    await page.waitForTimeout(400);
   },
   async settings(page) {
     await openSettings(page);
@@ -735,10 +859,18 @@ export const STEPS = {
     await page.click('[data-opens="clear"]');
     await page.waitForSelector(".modal .form");
   },
+  async "clear-confirm"(page) {
+    await STEPS.clear(page);
+    await holdToTheEnd(page);
+  },
   async delete(page) {
     await openSettings(page, "privacy");
     await page.click('[data-opens="delete"]');
     await page.waitForSelector(".modal .form");
+  },
+  async "delete-confirm"(page) {
+    await STEPS.delete(page);
+    await holdToTheEnd(page);
   },
   async login(page) {
     await openSettings(page);
@@ -764,7 +896,7 @@ export const STEPS = {
   // the list of groups (phones).
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .rights");
+    await opened(page, ".modal .rights");
   },
   // The first group, with every resource's "What you'll find and languages"
   // opened (on phones, opened from the list). It has a highlighted DHS or

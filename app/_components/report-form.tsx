@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
-import { NEARBY_RADIUS_M, distanceMeters, formatDistance } from "@/lib/geo";
+import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import type { PhotoAccess } from "@/lib/photo-access";
 import type { PreparedPhoto } from "@/lib/photos";
 import { runAction } from "@/lib/run-action";
 import {
@@ -27,6 +29,7 @@ import { useLayout } from "@/lib/layout";
 import {
   BarrierIcon,
   CarIcon,
+  ChevronIcon,
   MoreIcon,
   PersonIcon,
   PlaceIcon,
@@ -35,14 +38,18 @@ import {
   StatusIcon,
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
-import { PhotoPicker, type PhotoAccess } from "./photo-picker";
+import { PhotoPicker } from "./photo-picker";
+import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
+
+// The Details counter shows once this many characters or fewer are left.
+const COUNTER_FROM = 40;
 
 type Props = {
   point: Point;
-  // The report started at a searched place. `moved`: the pin was moved away
-  // from the spot found for it; onReturn puts it back there.
-  searched?: { label: string; moved: boolean; onReturn: () => void } | null;
+  // The report is at a searched place. `spot`: the one found for it; `moved`:
+  // the pin was moved away from there; onReturn puts it back.
+  searched?: { label: string; spot: Point; moved: boolean; onReturn: () => void } | null;
   sightings: Sighting[];
   myPosts: ReadonlySet<string>;
   now: number;
@@ -50,11 +57,23 @@ type Props = {
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
   onTyped?: (typed: boolean) => void;
+  // The report is posted, and its photos are still to be sent.
+  onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
+  // Whether the report is being posted: the form stays open until it's done.
+  onBusy?: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
+  // "Move pin": the form is kept, but out of sight.
+  hidden: boolean;
   // Whether this account can add photos (photo-picker.tsx).
   photoAccess: PhotoAccess;
+  // The large photo's "Done" lies over "Post sighting", and on phones its
+  // "Remove this photo" and Close over the form's Cancel and Close. The rest
+  // of a double press on them lands there, and does nothing
+  // (lib/double-press.ts).
+  onPhotoOpen: (open: boolean) => void;
+  isStrayPress: (event: { timeStamp: number }) => boolean;
 };
 
 // "What did you see?": each kind's icon, in its chip, as Settings' sections.
@@ -82,17 +101,36 @@ export function ReportForm({
   onMoveSpot,
   onCancel,
   onTyped,
+  onSent,
   onPosted,
+  onBusy,
   onShowSighting,
+  hidden,
   photoAccess,
+  onPhotoOpen,
+  isStrayPress,
 }: Props) {
   const { t, tr } = useT();
+  const units = useUnits();
   const [category, setCategory] = useState<Category | null>(null);
   const [agents, setAgents] = useState("");
   const [vehicles, setVehicles] = useState("");
   // The suggested label fills the field until the person edits it.
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  // Another place searched for while the pin is moved: what was typed named the
+  // last one, so the street there fills the field again. A pin moved by hand
+  // keeps it: that is mostly the same corner, put right.
+  const searchedSpot = searched ? `${searched.spot.lat},${searched.spot.lng}` : null;
+  const [labelledSpot, setLabelledSpot] = useState(searchedSpot);
+  if (searchedSpot !== labelledSpot) {
+    setLabelledSpot(searchedSpot);
+    setTypedLabel(null);
+  }
+  // An example of a location, under the box: too long for the box itself on
+  // phones. It comes once the box is found empty, so the form stays short for
+  // everyone else, and then stays, so nothing moves while the person types.
+  const [showExample, setShowExample] = useState(false);
   const [description, setDescription] = useState("");
   // Phones: the details box opens when asked for, so the form fits the
   // screen without scrolling. Larger screens always show it.
@@ -104,10 +142,44 @@ export function ReportForm({
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
   const [busy, setBusy] = useState(false);
+  // The sightings when "Post sighting" was pressed: live updates bring this
+  // report too, while it's being posted, and it isn't one to confirm instead.
+  const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
   const [sending, setSending] = useState<{ number: number; count: number } | null>(null);
+  // A photo is being made ready, or is open large (photo-picker.tsx). A report
+  // sent meanwhile waits for it, so no photo is left out or sent uncovered.
+  // (A press on "Post sighting" just as a photo closes is ignored instead:
+  // isStrayPress.) A newly chosen photo that opens large, or a message
+  // about a photo, stops the wait: the person sees it first.
+  const [photoWork, setPhotoWork] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // Phones: the safety tip is on screen, after "Post sighting" was pressed.
+  // Once answered it isn't asked again for this report.
+  const [checking, setChecking] = useState(false);
+  const checked = useRef(false);
+  const stopWaiting = useCallback(() => setWaiting(false), []);
+  useEffect(() => {
+    if (photoWork || !waiting) return;
+    // Not at once: when "Post sighting" is pressed at the very moment a photo
+    // is ready, the browser is still sending the form for that press, and
+    // silently ignores being asked to send it again.
+    const timer = window.setTimeout(() => {
+      setWaiting(false);
+      form.current?.requestSubmit();
+    });
+    return () => window.clearTimeout(timer);
+  }, [photoWork, waiting]);
+  // Only while posting: waiting for a photo, Cancel still closes the form.
+  // The pin and the sightings nearby are held then too: the report is on its
+  // way with the pin as it was, and the form closes by itself.
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
   const photosRef = useRef(photos);
   useEffect(() => {
     photosRef.current = photos;
@@ -118,6 +190,11 @@ export function ReportForm({
   // Which field the message is about, so the field says it's invalid and
   // points at the message (null: the message is about the whole form).
   const [problem, setProblem] = useState<"category" | "counts" | null>(null);
+  // It goes once that field is right, not only at the next "Post sighting".
+  const solved =
+    (problem === "category" && category !== null) ||
+    (problem === "counts" && parseCount(agents) !== undefined && parseCount(vehicles) !== undefined);
+  const missing = solved ? null : problem;
   // Said to screen readers when the search icon has put the pin back.
   const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -161,7 +238,9 @@ export function ReportForm({
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { street?: string; block?: number | null } | null) => {
-        if (!cancelled && data?.street) {
+        if (cancelled) return;
+        if (!data?.street) setShowExample(true);
+        else {
           // The label is built here, from a message, so each language orders it its own way.
           const label =
             typeof data.block === "number"
@@ -173,7 +252,9 @@ export function ReportForm({
           setSuggested({ key: `${point.lat},${point.lng}`, label: label.slice(0, LIMITS.label) });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setShowExample(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -181,7 +262,7 @@ export function ReportForm({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [point.lat, point.lng]);
 
-  const nearby = sightings
+  const nearby = (sightingsBefore ?? sightings)
     .map((sighting) => ({
       sighting,
       distance: distanceMeters(point.lat, point.lng, sighting.lat, sighting.lng),
@@ -245,6 +326,7 @@ export function ReportForm({
   // The search icon replaces the "Searched" notice once the pin has moved.
   // It goes away when used, so focus moves on to "Move pin".
   function returnToSearch() {
+    if (busy) return;
     searched?.onReturn();
     setPinReturned(false);
     window.requestAnimationFrame(() => {
@@ -268,8 +350,19 @@ export function ReportForm({
       setProblem("counts");
       return setMessage("countsRange");
     }
+    if (phone && !checked.current) {
+      setMessage(null);
+      setProblem(null);
+      return setChecking(true);
+    }
+    if (photoWork) {
+      setMessage(null);
+      setProblem(null);
+      return setWaiting(true);
+    }
 
     setBusy(true);
+    setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
     const result = await runAction(() =>
@@ -286,20 +379,25 @@ export function ReportForm({
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
       setBusy(false);
+      setSightingsBefore(null);
       return setMessage(result.code);
     }
 
+    onSent(result.data.id);
     // The report is posted. Then each photo, one request each; one that
-    // fails leaves the report as it is.
+    // fails leaves the report as it is. None goes when the account changed
+    // (in another tab) to one that can't add photos: it would be refused, and
+    // a photo that was open then may not have its covers.
+    const allowed = photoAccess.kind === "allowed" ? photos : [];
     let sighting = result.data;
-    let failed = false;
-    for (const [index, photo] of photos.entries()) {
-      setSending({ number: index + 1, count: photos.length });
-      const form = new FormData();
-      form.set("sightingId", sighting.id);
-      form.set("photo", photo.blob, "photo.jpg");
-      if (demo) form.set("demo", "1");
-      const added = await runAction(() => addSightingPhoto(form));
+    let failed = allowed.length < photos.length;
+    for (const [index, photo] of allowed.entries()) {
+      setSending({ number: index + 1, count: allowed.length });
+      const data = new FormData();
+      data.set("sightingId", sighting.id);
+      data.set("photo", photo.blob, "photo.jpg");
+      if (demo) data.set("demo", "1");
+      const added = await runAction(() => addSightingPhoto(data));
       if (added.ok) sighting = added.data;
       else failed = true;
     }
@@ -309,17 +407,23 @@ export function ReportForm({
   }
 
   return (
-    <form className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
-      <div className="spot-row">
-        <div className="spot-text">
-          {searched && !searched.moved ? (
-            <div className="spot-searched" title={searched.label}>
-              <SearchIcon />
-              {/* The short name shows; screen readers get the full one. */}
+    <form ref={form} className="report-form" onSubmit={submit} onKeyDown={onKeyDown} noValidate>
+      <div className="spot">
+        {searched && !searched.moved ? (
+          <div className="spot-searched" title={searched.label}>
+            <SearchIcon />
+            {/* The short name shows; screen readers get the full one. */}
+            <span
+              className="spot-searched-name"
+              // Scrolled, the end of a long name shows instead of the "…".
+              onScroll={(event) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollLeft > 0)}
+            >
               <span aria-hidden="true">{t("place.searched", { name: searchedName })}</span>
               <span className="visually-hidden">{t("place.searched", { name: searched.label })}</span>
-            </div>
-          ) : null}
+            </span>
+          </div>
+        ) : null}
+        <div className="spot-row">
           <p className="spot-line">
             {searched?.moved ? (
               <button
@@ -327,22 +431,38 @@ export function ReportForm({
                 className="spot-searched-return"
                 aria-label={t("report.returnPin", { name: searchedName })}
                 title={t("report.returnPin", { name: searchedName })}
+                aria-disabled={busy || undefined}
                 onClick={returnToSearch}
               >
                 <SearchIcon />
               </button>
             ) : null}
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
-            <span>{t("report.pinPlaced")}</span>
+            <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
+          {/* Not while the report waits for a photo either: it would be sent
+              while the person is choosing another spot. */}
+          <button
+            ref={moveButton}
+            type="button"
+            className="text-button"
+            aria-disabled={busy || waiting || undefined}
+            onClick={() => {
+              if (!busy && !waiting) onMoveSpot();
+            }}
+          >
+            {t("report.movePin")}
+          </button>
         </div>
-        <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
-          {t("report.movePin")}
-        </button>
       </div>
       <p className="visually-hidden" role="status">
         {searched && !searched.moved && pinReturned ? t("report.pinReturned") : ""}
       </p>
+
+      {/* At the top: with the buttons always in view, a report can be posted
+          without scrolling to the end of the form. Phones have no room for it
+          here, so there it comes up when Post is pressed. */}
+      {phone ? null : <p className="form-tip">{t("report.safetyTip")}</p>}
 
       {nearby.length ? (
         <section className="nearby" aria-labelledby={nearbyTitleId}>
@@ -351,20 +471,27 @@ export function ReportForm({
           <ul>
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
-                <button type="button" className="nearby-row" onClick={() => onShowSighting(sighting.id)}>
+                <button
+                  type="button"
+                  className="nearby-row"
+                  aria-disabled={busy || undefined}
+                  onClick={() => {
+                    if (!busy) onShowSighting(sighting.id);
+                  }}
+                >
                   <span className={`row-icon status-${statusOf(sighting)}`}>
                     <StatusIcon status={statusOf(sighting)} />
                   </span>
                   <span className="row-text">
                     <span className="row-address">{sightingTitle(sighting)}</span>
-                    <span className="row-meta">
-                      {t(myPosts.has(sighting.id) ? "sighting.metaMine" : "sighting.meta", {
-                        status: statusLabel(statusOf(sighting)),
-                        age: timeAgo(sighting.created_at, now),
-                        distance: t("distance.away", { distance: formatDistance(distance) }),
-                      })}
+                    <span className="row-meta facts">
+                      <span>{statusLabel(statusOf(sighting))}</span>{" "}
+                      <span>{timeAgo(sighting.created_at, now)}</span>{" "}
+                      <span>{t("distance.away", { distance: units.distance(distance) })}</span>
+                      {myPosts.has(sighting.id) ? <> <span>{t("sighting.yourPost")}</span></> : null}
                     </span>
                   </span>
+                  <ChevronIcon direction="right" />
                 </button>
               </li>
             ))}
@@ -374,7 +501,7 @@ export function ReportForm({
 
       <fieldset
         className="choice-group"
-        aria-describedby={problem === "category" ? errorId : undefined}
+        aria-describedby={missing === "category" ? errorId : undefined}
       >
         <legend>{t("report.categoryLegend")}</legend>
         <div className="choices">
@@ -385,7 +512,7 @@ export function ReportForm({
                 name="category"
                 value={option}
                 checked={category === option}
-                aria-invalid={problem === "category" || undefined}
+                aria-invalid={missing === "category" || undefined}
                 onChange={() => setCategory(option)}
               />
               <span className="icon-chip" aria-hidden="true">
@@ -465,33 +592,39 @@ export function ReportForm({
           spellCheck={false}
           enterKeyHint="next"
           maxLength={LIMITS.label}
-          placeholder={t("report.locationPlaceholder")}
-          onChange={(event) => setTypedLabel(event.target.value)}
+          onChange={(event) => {
+            setTypedLabel(event.target.value);
+            if (!event.target.value) setShowExample(true);
+          }}
         />
         <small>{t("report.locationHelp")}</small>
+        {showExample ? <small>{t("report.locationPlaceholder")}</small> : null}
       </label>
 
       {showDetails ? (
         <label>
           {t("report.details")}
-          <textarea
-            ref={detailsBox}
-            rows={3}
-            value={description}
-            maxLength={LIMITS.description}
-            placeholder={t("report.detailsPlaceholder")}
-            autoComplete="off"
-            onBlur={() => {
-              if (phone) foldIfEmpty();
-            }}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-          <small>
-            {t("report.detailsHelp")}{" "}
-            <span className="counter">
-              {description.length}/{LIMITS.description}
-            </span>
-          </small>
+          <span className="details-box">
+            <textarea
+              ref={detailsBox}
+              rows={3}
+              value={description}
+              maxLength={LIMITS.description}
+              autoComplete="off"
+              onBlur={() => {
+                if (phone) foldIfEmpty();
+              }}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            {/* Only once it's of use: when the limit is near. Screen readers
+                hear it from the line below instead. */}
+            {charactersLeft <= COUNTER_FROM ? (
+              <span className="counter" aria-hidden="true">
+                {description.length}/{LIMITS.description}
+              </span>
+            ) : null}
+          </span>
+          <small>{t("report.detailsHelp")}</small>
           {/* The box stops taking letters at the limit without a sound:
               screen readers hear when it's near and when it's reached. */}
           <span className="visually-hidden" aria-live="polite">
@@ -516,28 +649,51 @@ export function ReportForm({
         </button>
       )}
 
-      <PhotoPicker access={photoAccess} photos={photos} onChange={setPhotos} busy={busy} />
+      <PhotoPicker
+        access={photoAccess}
+        photos={photos}
+        onChange={setPhotos}
+        busy={busy || waiting}
+        hidden={hidden}
+        onWorking={setPhotoWork}
+        onOpen={onPhotoOpen}
+        onAttention={stopWaiting}
+      />
 
-      <p className="form-tip">{t("report.safetyTip")}</p>
-
-      {message ? (
-        <p id={errorId} className="form-error" role="alert">
-          {t(errorKey(message))}
-        </p>
-      ) : null}
-
-      <div className="form-actions">
-        <button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>
-          {t("report.cancel")}
-        </button>
-        <button type="submit" className="primary-button report-submit" disabled={busy}>
-          {sending
-            ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
-            : busy
-              ? t("report.posting")
-              : t("report.post")}
-        </button>
+      {/* Always in view. A message about the report shows here too, so it's
+          seen wherever the form is scrolled to. */}
+      <div className="sticky-actions report-actions">
+        {message && !solved ? (
+          <p id={errorId} className="form-error" role="alert">
+            {t(errorKey(message))}
+          </p>
+        ) : null}
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={busy}>
+            {t("report.cancel")}
+          </button>
+          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
+            {sending
+              ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
+              : busy
+                ? t("report.posting")
+                : waiting
+                  ? t("report.photoPreparing")
+                  : t("report.post")}
+          </button>
+        </div>
       </div>
+
+      {checking ? (
+        <PostCheck
+          onBack={() => setChecking(false)}
+          onPost={() => {
+            checked.current = true;
+            setChecking(false);
+            form.current?.requestSubmit();
+          }}
+        />
+      ) : null}
     </form>
   );
 }

@@ -2,14 +2,15 @@
 // with a note in messages/en.notes.json saying where it appears and how much
 // room it has. This file reads them.
 //
-// {category}, {distance}, {place} and {limit} are filled in where the text
+// {category}, {distance} and {place} are filled in where the text
 // is used. The service worker (public/sw.js) can't import anything: the page
 // writes serviceWorkerTexts() into the alerts' IndexedDB copy
 // (lib/alerts/idb.ts), and sw.js keeps an English copy as its fallback.
 // scripts/i18n/check.mjs checks that the two stay in step.
 
 import { activeLanguage, t, translate, type ActiveLanguage, type MessageKey, type Values } from "@/lib/i18n/core";
-import { formatMiles as formatMilesIn, METERS_PER_MILE } from "@/lib/i18n/format";
+import { formatSetDistance, METERS_PER_MILE, type Units } from "@/lib/i18n/format";
+import { currentUnits } from "@/lib/units";
 
 export { METERS_PER_MILE };
 
@@ -36,18 +37,15 @@ export function alertCategory(category: string) {
   return t(categoryKey(category));
 }
 
-// "0.4 mi": miles with one decimal, at least 0.1.
-export function formatMiles(meters: number) {
-  return formatMilesIn(meters);
-}
-
 // What the service worker needs, already in the chosen language, stored in
 // IndexedDB as "texts". The version lets sw.js ignore a copy it can't read.
 // locale: the format locale for distances; sw.js copies made before it
-// existed have none, and sw.js then formats as it always did.
+// existed have none, and sw.js then formats as it always did. The same for
+// units: without them, miles.
 export type ServiceWorkerTexts = {
   v: 1;
   locale?: string;
+  units?: Units;
   categories: Record<string, string>;
   fallbackCategory: string;
   privateTitle: string;
@@ -60,14 +58,22 @@ export type ServiceWorkerTexts = {
   brokenTitle: string;
   lastPlace: string;
   distanceMiles: string;
+  distanceMeters: string;
+  distanceKilometers: string;
 };
 
-// language: the current one unless given.
-export function serviceWorkerTexts(language: ActiveLanguage = activeLanguage()): ServiceWorkerTexts {
+// alertMiles: the alert distance now. Its words are filled in here, so a
+// worker from before kilometers shows them right too.
+export function serviceWorkerTexts(
+  alertMiles: number,
+  language: ActiveLanguage = activeLanguage(),
+  units: Units = currentUnits(language),
+): ServiceWorkerTexts {
   const text = (key: AlertStringKey) => translate(language, `alerts.${key}` as MessageKey);
   return {
     v: 1,
     locale: language.locale,
+    units,
     categories: Object.fromEntries(
       ALERT_CATEGORIES.map((category) => [category, translate(language, categoryKey(category))]),
     ),
@@ -76,11 +82,15 @@ export function serviceWorkerTexts(language: ActiveLanguage = activeLanguage()):
     privateBody: text("privateBody"),
     detailTitle: text("detailTitle"),
     detailBodyNear: text("detailBodyNear"),
-    detailBodyFar: text("detailBodyFar"),
+    detailBodyFar: translate(language, "alerts.detailBodyFar", {
+      distance: formatSetDistance(alertMiles * METERS_PER_MILE, units, "short", language),
+    }),
     noPlaceTitle: text("noPlaceTitle"),
     noPlaceBody: text("noPlaceBody"),
     brokenTitle: text("brokenTitle"),
     lastPlace: text("lastPlace"),
     distanceMiles: text("distanceMiles"),
+    distanceMeters: text("distanceMeters"),
+    distanceKilometers: text("distanceKilometers"),
   };
 }

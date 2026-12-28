@@ -1,0 +1,30 @@
+{
+  "started": "2026-12-26T06:17:49.094Z",
+  "finished": "2026-12-26T06:23:45.828Z",
+  "builds": [
+    "0b2af95",
+    "01b2b52"
+  ],
+  "cpu": 5.3,
+  "network": "1.6 Mbps down, 750 Kbps up, 150 ms",
+  "screen": "390x844",
+  "chrome": "159.0.8154.112",
+  "warmUp": 3591.4,
+  "calibration": [],
+  "runs": [
+    {"build":"0b2af95","lang":"en","group":"drag","run":1,"move-shown":119,"move-shown-middle":66},
+    {"build":"01b2b52","lang":"en","group":"drag","run":1,"move-shown":123.4,"move-shown-middle":63.7},
+    {"build":"01b2b52","lang":"en","group":"drag","run":2,"move-shown":117.1,"move-shown-middle":63.9},
+    {"build":"0b2af95","lang":"en","group":"drag","run":2,"move-shown":130.1,"move-shown-middle":61.4},
+    {"build":"0b2af95","lang":"en","group":"drag","run":3,"move-shown":117.8,"move-shown-middle":61.9},
+    {"build":"01b2b52","lang":"en","group":"drag","run":3,"move-shown":122,"move-shown-middle":60.1},
+    {"build":"01b2b52","lang":"en","group":"drag","run":4,"move-shown":144.3,"move-shown-middle":67},
+    {"build":"0b2af95","lang":"en","group":"drag","run":4,"move-shown":127.9,"move-shown-middle":67.6},
+    {"build":"0b2af95","lang":"en","group":"drag","run":5,"move-shown":138.2,"move-shown-middle":70.4},
+    {"build":"01b2b52","lang":"en","group":"drag","run":5,"move-shown":139.7,"move-shown-middle":71.3},
+    {"build":"01b2b52","lang":"en","group":"drag","run":6,"move-shown":138.9,"move-shown-middle":71.4},
+    {"build":"0b2af95","lang":"en","group":"drag","run":6,"move-shown":165.2,"move-shown-middle":70.6},
+    {"build":"0b2af95","lang":"en","group":"drag","run":7,"move-shown":146.5,"move-shown-middle":73},
+    {"build":"01b2b52","lang":"en","group":"drag","run":7,"move-shown":140.1,"move-shown-middle":72.5}
+  ]
+}

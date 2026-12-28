@@ -3,5 +3,10 @@
     "es": "alertas",
     "id": "peringatan",
     "note": "The push notifications, never “avisos”."
+  },
+  "Checkpoint": {
+    "es": "Checkpoint",
+    "id": "Checkpoint",
+    "note": "The word people in the US say."
   }
 }

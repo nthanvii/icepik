@@ -247,7 +247,7 @@ async function runJob(config: Config, job: Job, startedAt: number): Promise<void
   try {
     const plaintext = buildPayload(job.sighting);
 
-    const targets = await fetchTargets(config, job);
+    const targets = await fetchTargets(config, job, startedAt);
     if (!targets) throw new Error("targets");
 
     // A full page means there may be more: have this function fetch the next
@@ -319,14 +319,22 @@ function buildPayload(sighting: Sighting): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(json);
 }
 
-async function fetchTargets(config: Config, job: Job): Promise<unknown[] | null> {
-  const result = await rpc(config, "push_targets", {
-    p_lat: job.sighting.lat,
-    p_lng: job.sighting.lng,
-    p_after: job.after,
-    p_limit: PAGE_SIZE,
-  });
-  return result.ok && Array.isArray(result.data) ? result.data : null;
+// Whom to alert, or null: the database didn't say. Everyone on the page depends
+// on this one answer, so it is asked for up to three times. Asking again can't
+// send an alert twice: it only reads, and nothing of this page is sent yet.
+async function fetchTargets(config: Config, job: Job, startedAt: number): Promise<unknown[] | null> {
+  for (let attempt = 0;; attempt++) {
+    const result = await rpc(config, "push_targets", {
+      p_lat: job.sighting.lat,
+      p_lng: job.sighting.lng,
+      p_after: job.after,
+      p_limit: PAGE_SIZE,
+    });
+    if (result.ok && Array.isArray(result.data)) return result.data;
+    if (attempt >= RETRY_WAITS_MS.length) return null;
+    await sleep(RETRY_WAITS_MS[attempt]);
+    if (Date.now() - startedAt >= GIVE_UP_MS) return null;
+  }
 }
 
 // Starts this function again for the page after `after`. The call is tried
