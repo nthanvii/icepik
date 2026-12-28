@@ -16,7 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { readStoredLanguage, useStoredLanguage } from "@/lib/device-storage";
+import { readAcceptedPolicyVersion, readStoredLanguage, rememberLanguage, useStoredLanguage } from "@/lib/device-storage";
 import { later } from "@/lib/later";
 import {
   activate,
@@ -174,6 +174,40 @@ export function useLanguageSetup(page: { lang: LangCode; messages: Messages }) {
   }, [wanted]);
 
   return { language, ready };
+}
+
+// The language picked in ICEPik (null: the device's own), and the one the
+// device asks for. For language-choice.tsx.
+export function useLanguageChoice() {
+  const stored = useStoredLanguage();
+  const preferred = useSyncExternalStore(subscribeNavigator, navigatorLanguages, () => "");
+  const choice = enabledLanguages().find((code) => code === stored) ?? null;
+  return { choice, device: deviceLanguage(preferred) };
+}
+
+const deviceLanguage = (preferred: string) =>
+  pickLang(null, preferred ? preferred.split(",") : [], enabledLanguages(), DEFAULT_LANG);
+
+let choices = 0;
+
+// Picks a language for this device (null: the device's own) and shows it.
+// It is remembered only once its texts are here: until then, and when they
+// can't be downloaded (false), the language on screen stays, not English.
+export async function chooseLanguage(code: LangCode | null): Promise<boolean> {
+  const turn = ++choices;
+  try {
+    await Promise.all([import("./english"), languageInfo(code ?? deviceLanguage(navigatorLanguages())).load?.()]);
+  } catch {
+    return false;
+  }
+  // Only the last one picked counts, and none once this device was cleared
+  // ("Clear this device", also in another tab).
+  if (turn !== choices || readAcceptedPolicyVersion() === null) return true;
+  rememberLanguage(code);
+  // Also when the wanted language stays the same: its file may have failed
+  // before, and then English is on screen.
+  await loadLanguage().catch(() => {});
+  return true;
 }
 
 // The server set <html lang> from Accept-Language; correct it when the

@@ -45,7 +45,7 @@ import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { either, holdToTheEnd } from "./lib/app-states.mjs";
+import { either, holdToTheEnd, setupTo } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
 import { opened } from "./lib/opened.mjs";
@@ -291,7 +291,7 @@ async function fillLogin(page, username, password) {
 async function setupForm(page, label) {
   const NEXT = '.modal-layer[data-kind="setup"] [data-setup-next]';
   await opened(page, NEXT);
-  await page.click(NEXT);
+  await setupTo(page, "account-choose");
   await page.locator(".setup-choice").filter({ hasText: either(label) }).click();
   // Phones show the choice's warnings on a page of their own.
   if (await page.locator(".setup-bar").count()) {
@@ -688,17 +688,17 @@ if (wants("late")) {
     // Phones: from the choice's warnings back to the choices.
     if (await setup.locator(".setup-bar").count()) await setup.click("[data-setup-back]");
     await setup.locator(".setup-choice").filter({ hasText: either("Stay anonymous") }).click();
-    for (let i = 0; i < 6 && (await step(setup)) !== "4"; i++) await setup.click(NEXT);
+    for (let i = 0; i < 6 && (await step(setup)) !== "5"; i++) await setup.click(NEXT);
     const before = await step(setup);
     held.letGo();
     const heard = await says(setup, `Logged in as ${account.username}`);
-    check(`In the setup, ${size}, a log-in that ends late says so and moves nobody to another step`, heard && before === "4" && (await step(setup)) === "4", `${heard ? "said so" : "said nothing"}, step ${before}, then ${await step(setup)}`);
+    check(`In the setup, ${size}, a log-in that ends late says so and moves nobody to another step`, heard && before === "5" && (await step(setup)) === "5", `${heard ? "said so" : "said nothing"}, step ${before}, then ${await step(setup)}`);
     await setup.context().close();
   }
   const usual = await newPage("/", "390x844", { setup: true });
   await setupForm(usual, "Log in to an existing account");
   await fillLogin(usual, account.username, account.password);
-  check("A log-in that nobody left goes on to the next step, as before", (await says(usual, `Logged in as ${account.username}`)) && (await step(usual)) === "3", `step ${await step(usual)}`);
+  check("A log-in that nobody left goes on to the next step, as before", (await says(usual, `Logged in as ${account.username}`)) && (await step(usual)) === "4", `step ${await step(usual)}`);
   await usual.context().close();
 }
 

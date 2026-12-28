@@ -64,6 +64,7 @@ import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
+import { LanguageChoice } from "./language-choice";
 import { ThemeChoice } from "./theme-choice";
 import { UnitsChoice } from "./units-choice";
 
@@ -720,6 +721,12 @@ function TabPane({
         <>
           <section className="pane-group" aria-labelledby="display-title">
             <h4 id="display-title">{t("settings.displayHeading")}</h4>
+            <div className="info-card theme-card">
+              <p id="language-label" className="switch-label">
+                {t("language.label")}
+              </p>
+              <LanguageChoice labelledBy="language-label" />
+            </div>
             <div className="info-card theme-card">
               <p id="theme-label" className="switch-label">
                 {t("theme.label")}

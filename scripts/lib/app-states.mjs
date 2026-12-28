@@ -144,8 +144,9 @@ export const STATES = [
   "rights-details",
   "rights-report",
   "starter",
-  // The setup's first step (light or dark), and its Account step on a device
+  // The setup's first steps (the language, light or dark), and its Account step on a device
   // with no saved account: before the recovery states, which save one.
+  "setup-language",
   "setup-theme",
   "setup-account",
   "setup-risks",
@@ -658,7 +659,7 @@ const ALERT_STEPS = {
 
 // The setup, from Settings' "Open setup", moved on to a page of it (a step, or
 // step-page: data-page in setup-screen.tsx) with Next, as a person would.
-async function openSetup(page, target = "theme") {
+async function openSetup(page, target = "language") {
   await openSettings(page, "general");
   await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
   await opened(page, '.modal-layer[data-kind="setup"]:not([hidden]) .setup');
@@ -704,6 +705,7 @@ const setupBeforeAlerts = (target) => async (page) => {
 };
 
 const SETUP_STEPS = {
+  "setup-language": setupStep("language"),
   "setup-theme": setupStep("theme"),
   "setup-account": setupStep("account-choose"),
   "setup-risks": setupStep("account-risks"),

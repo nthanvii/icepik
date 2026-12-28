@@ -608,9 +608,9 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 - **Where:** `map-app.tsx`, `map-buttons.tsx`, `search-box.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
 
 ### 4.3 Add a language switcher that names each language in itself (Deutsch, Français).
-- **Status:** Not in this pass (a new feature).
-- **Evidence:** **What it would need:** `app/[lang]/` routes with `generateStaticParams` (1.1), a switcher in Settings and on the consent screen listing languages by their own names with `lang` on each name, the choice kept on the device like the other settings (and added to the terms' "What this device keeps"), translated terms with their own `POLICY_VERSION`, and translated titles. Spanish would be the first to consider for Philadelphia; a person should decide which languages.
-- **Where:** none yet.
+- **Status:** Done on 28 December 2026, without `app/[lang]/` routes: a choice in the setup's first step and in Settings, General. Each language is named in itself, with its own `lang`. The choice is kept on the device only and named in the terms. The consent screen has none: the terms come in the browser's language, or the one chosen before.
+- **Evidence:** `scripts/setup-flows.mjs --only picker`. From before: **what it would need:** `app/[lang]/` routes with `generateStaticParams` (1.1), a switcher in Settings and on the consent screen listing languages by their own names with `lang` on each name, the choice kept on the device like the other settings (and added to the terms' "What this device keeps"), translated terms with their own `POLICY_VERSION`, and translated titles. Spanish would be the first to consider for Philadelphia; a person should decide which languages.
+- **Where:** `language-choice.tsx`, `lib/i18n/react.tsx`.
 
 ### 4.4 For right-to-left languages, set `dir="rtl"`, mirror the layout, and use CSS logical properties. Avoid fixed-size text boxes, because translations run long.
 - **Status:** Not in this pass.

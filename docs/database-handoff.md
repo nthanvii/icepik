@@ -76,7 +76,7 @@ The app works with four tables; a fifth, recovery\_keys, is reached only through
 
 ![How the app reaches the database: 1 public table, 4 private](images/how-the-app-reaches-the-database.png)
 
-Browsers read pins, receive live updates and manage their own account (language, recovery key, saving or deleting it). Posting, voting, deleting a pin and password resets run as server actions on Vercel, so those requests reach Supabase from Vercel's IP address instead of the user's. The private tables return only the signed-in user's own rows, and recovery\_keys returns nothing at all.
+Browsers read pins, receive live updates and manage their own account (recovery key, saving or deleting it). Posting, voting, deleting a pin and password resets run as server actions on Vercel, so those requests reach Supabase from Vercel's IP address instead of the user's. The private tables return only the signed-in user's own rows, and recovery\_keys returns nothing at all.
 
 ### sightings (public)
 
@@ -102,7 +102,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | --- | --- | --- |
 | `sighting_votes` | `sighting_id`, `voter_id`, `vote` (`confirm` or `dispute`), `created_at` | Read your own votes. Cast or change a vote only through `vote_on_sighting()` |
 | `sighting_reporters` | `sighting_id`, `reporter_id` | Read your own rows to list "my posts". The server writes them and deletes them after the pin expires |
-| `profiles` | `id` (the user's id), `preferred_language`, `sightings_posted`, `votes_cast`, `post_limit_hour`, `post_limit_count`, `created_at` | Read your own profile. Change `preferred_language` only through `set_my_language()` |
+| `profiles` | `id` (the user's id), `preferred_language`, `sightings_posted`, `votes_cast`, `post_limit_hour`, `post_limit_count`, `created_at` | Read your own profile. `preferred_language` is not used: it stays `en`, because the choice of language is kept on the device only |
 | `recovery_keys` | `user_id`, `key_hash` (SHA-256 of the key) | Nothing: the browser roles have no grants on it and there are no row policies. Only the recovery-key functions read or write it |
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `cells` (the ~2.2 km squares to alert for), `secret_hash` (SHA-256 of the device secret), `created_on`, `expires_on` (dates, no time of day) | Nothing: no grants for the browser roles and no row policies. Only the push functions, called with the secret key, read or write it. See "Push alerts" below |
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
@@ -114,7 +114,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `sightings_near(pin_lat, pin_lng, radius_m = 1609)` | Anyone | Active pins within `radius_m` meters, nearest first, each with `distance_m`. Only for a pin dropped on the map, never home or work |
 | `vote_on_sighting(target_sighting_id, my_vote, my_lat, my_lng)` | Signed in | Called by the voteOnSighting server action. Confirms or disputes after checking the voter is within 1 km; returns the updated pin |
 | `delete_my_sighting(target_sighting_id)` | Signed in | Called by the deleteSighting server action. Deletes your own active pin |
-| `set_my_language(new_language)` | Signed in | Changes your language setting |
+| `set_my_language(new_language)` | Signed in | Not used, and not to be: the choice of language stays on the device |
 | `delete_my_account()` | Signed in | Deletes the account and its private records; its pins stay on the map. A saved account needs a password sign-in in the last 10 minutes, from a session that still exists |
 | `create_recovery_key()` | Saved accounts, within 10 minutes of a password sign-in, from a session that still exists | Creates or replaces your recovery key and returns it once; any older key stops working |
 | `has_recovery_key()` | Signed in | Whether you have a recovery key; ask a saved account without one to make one |
@@ -542,8 +542,7 @@ const result = await deleteSighting(pinId) // your own active pin only
 
 ```ts
 const { data: profile } = await supabase
-  .from('profiles').select('preferred_language, sightings_posted, votes_cast').single()
-await supabase.rpc('set_my_language', { new_language: 'es' })
+  .from('profiles').select('sightings_posted, votes_cast').single()
 
 // Change password: "Require current password" is on, so send the current one too
 const { error } = await supabase.auth.updateUser({ password: newPassword, current_password: currentPassword })

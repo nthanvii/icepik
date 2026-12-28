@@ -5574,7 +5574,7 @@ input:placeholder-shown {
 }
 
 /* Same as this device, light or dark (theme-choice.tsx): the same rows, in the
-   setup's first step and in Settings, General. */
+   setup's second step and in Settings, General. */
 .theme-choice {
   display: grid;
   gap: 0.5rem;
@@ -5594,7 +5594,8 @@ input:placeholder-shown {
   margin-top: 0.5rem;
 }
 
-/* Miles or kilometers (units-choice.tsx): the same rows, without a picture. */
+/* The language (language-choice.tsx), and miles or kilometers
+   (units-choice.tsx): the same rows, without a picture. */
 .units-choice {
   display: grid;
   gap: 0.5rem;
