@@ -110,9 +110,12 @@ function GoogleBadge() {
   const { t } = useT();
   const color = useTheme() === "dark" ? "white" : "color";
   const link = useRef<HTMLAnchorElement>(null);
-  const [short, setShort] = useState(false);
+  // null until it is measured, before the first paint. The picture comes only
+  // then: Safari would load the wrong one too. And the link is as wide as the
+  // short one so far: a wide one could take a second line for a moment, and
+  // the card would scroll for that line.
+  const [short, setShort] = useState<boolean | null>(null);
 
-  // Before the first paint, so that only one of the two is ever loaded.
   useLayoutEffect(() => {
     const row = link.current?.parentElement;
     const button = row?.querySelector("button");
@@ -136,16 +139,18 @@ function GoogleBadge() {
   // every language.
   const file = `/google-translate/${color}-${short ? "short" : "regular"}`;
   return (
-    <a ref={link} href="http://translate.google.com" target="_blank" rel="noreferrer" className="translate-badge">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`${file}.png`}
-        srcSet={`${file}@2x.png 2x, ${file}@3x.png 3x`}
-        width={short ? SHORT : REGULAR}
-        height={16}
-        lang="en"
-        alt={t(short ? "card.googleShort" : "card.googleRegular")}
-      />
+    <a ref={link} href="http://translate.google.com" target="_blank" rel="noreferrer" className="translate-badge" style={{ minWidth: SHORT }}>
+      {short === null ? null : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`${file}.png`}
+          srcSet={`${file}@2x.png 2x, ${file}@3x.png 3x`}
+          width={short ? SHORT : REGULAR}
+          height={16}
+          lang="en"
+          alt={t(short ? "card.googleShort" : "card.googleRegular")}
+        />
+      )}
       <span className="visually-hidden"> {t("rights.opensNewTab")}</span>
     </a>
   );

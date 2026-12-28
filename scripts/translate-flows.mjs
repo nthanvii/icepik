@@ -255,6 +255,14 @@ const inView = (locator) => locator.evaluate((element) => {
   return a.height > 0 && a.top >= box.top - 1 && a.bottom <= box.bottom - (more ? 16 : 0) + 1;
 });
 
+// How far the card has scrolled, and the free room between the message's place
+// and the fade.
+const scroll = (page) => page.evaluate(() => {
+  const body = document.querySelector(".detail-body");
+  const end = document.getElementById("translation-notice").getBoundingClientRect().bottom;
+  return { top: body.scrollTop, spare: body.getBoundingClientRect().bottom - 16 - end };
+});
+
 const wraps = (page) => page.evaluate(() => {
   const body = document.querySelector(".detail-body");
   const row = body.querySelector(".translate-row");
@@ -405,24 +413,30 @@ async function switchedOnChecks() {
 
   stage = "another reader";
   const badges = [];
-  const other = await openCard("Market Street", { width: 320, height: 664 });
-  other.on("request", (request) => { if (request.url().includes("/google-translate/")) badges.push(request.url()); });
+  const loadsBadge = (request) => { if (request.url().includes("/google-translate/")) badges.push(request.url().split("/").pop()); };
+  const other = await openCard("Market Street", { width: 320, height: 740 });
+  other.on("request", loadsBadge);
+  await translateButton(other).scrollIntoViewIfNeeded();
+  const resting = await scroll(other);
   await translateButton(other).click();
   await originalButton(other).waitFor();
   await badge(other).evaluate((image) => image.decode());
   check("the next reader gets the same translation, already paid for", (await description(other).textContent()) === resultText &&
     calls === 2 && (await books()).used === spent);
-  check("only the badge that fits is loaded", badges.length === 1 && badges[0].endsWith("/color-short.png"));
+  check("only the badge that fits is loaded", badges.join() === "color-short.png");
   check("on a small phone the badge is in view after a press", await inView(badge(other)));
+  const moved = await scroll(other);
+  check("...and the card scrolled no further than that", moved.top === resting.top || moved.spare <= 1);
   await other.context().close();
   const sharp = await openCard("Girard Avenue", { height: 664, sharpness: 3 });
+  sharp.on("request", loadsBadge);
   nextAnswers.push("wordy");
   await translateButton(sharp).click();
   await originalButton(sharp).waitFor();
   check("a long translation starts in view", await description(sharp).evaluate((text) =>
     text.getBoundingClientRect().top >= text.closest(".detail-body").getBoundingClientRect().top));
   check("a sharp screen gets its own badge", await badge(sharp).evaluate((image) =>
-    image.decode().then(() => image.currentSrc.endsWith("/color-regular@3x.png") && image.naturalWidth === 176, () => false)));
+    image.decode().then(() => image.naturalWidth === 176, () => false)) && badges.join() === "color-short.png,color-regular@3x.png");
   await sharp.context().close();
 
   stage = "failing in every way";
