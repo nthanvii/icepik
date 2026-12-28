@@ -613,16 +613,31 @@ async function switchedOnChecks() {
   await translateButton(late).click();
   await expectNotice(late, "error.translationLimit", last.description);
   await late.context().close();
-  // The longest message, now taller than the card's middle part.
-  const enlarged = await openCard("Chestnut Street");
-  await enlarged.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  await translateButton(enlarged).click();
-  await enlarged.locator("#translation-notice").filter({ hasText: en["error.translationLimit"] }).waitFor();
-  check("text at 200 percent: a message starts in view", await enlarged.locator("#translation-notice").evaluate((e) => {
-    const [message, box] = [e, e.closest(".detail-body")].map((element) => element.getBoundingClientRect());
-    return message.height > box.height && message.top >= box.top - 1 && message.top < box.bottom - 48;
-  }));
-  await enlarged.context().close();
+  // The longest message, now taller than the card's middle part. The browser
+  // scrolls by whole pixels, so how near its top comes depends on the size.
+  for (const [width, height] of [[390, 844], [390, 664], [320, 568]]) {
+    const enlarged = await openCard("Chestnut Street", { width, height });
+    await enlarged.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+    await enlarged.waitForTimeout(600); // the card takes its new size
+    const button = translateButton(enlarged);
+    const notice = enlarged.locator("#translation-notice").filter({ hasText: en["error.translationLimit"] });
+    const inView = [];
+    // By keyboard, which doesn't scroll between the presses.
+    await button.focus();
+    for (let press = 0; press < 2; press++) {
+      const answer = enlarged.waitForResponse((response) => response.url().endsWith("/api/translate")).catch(() => null);
+      await enlarged.keyboard.press("Enter");
+      const pressed = (await answer) !== null;
+      await enlarged.waitForTimeout(300);
+      await notice.waitFor();
+      inView.push(pressed && await notice.evaluate((e) => {
+        const [message, box] = [e, e.closest(".detail-body")].map((element) => element.getBoundingClientRect());
+        return message.height > box.height && message.top >= box.top - 1 && message.top < box.bottom - 48;
+      }));
+    }
+    check(`${width}x${height}, text at 200 percent: a message starts in view, after a second press too`, inView.join() === "true,true");
+    await enlarged.context().close();
+  }
 }
 
 async function run() {

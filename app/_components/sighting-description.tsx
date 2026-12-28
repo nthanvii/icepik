@@ -56,7 +56,8 @@ export function SightingDescription({ id, original }: { id: string; original: st
     const fade = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const hidden = message.current.getBoundingClientRect().bottom + fade - bottom;
     const room = (notice ? message.current : text.current).getBoundingClientRect().top - top;
-    body.scrollTop += Math.max(0, room < 0 ? hidden : Math.min(hidden, room));
+    // The browser scrolls by whole pixels, so a line at the edge can be just over it.
+    body.scrollTop += Math.max(0, room < -1 ? hidden : Math.min(hidden, room));
   }, [translated, translation, notice]);
 
   async function toggle() {
