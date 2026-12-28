@@ -28,23 +28,13 @@ type TranslationResponse = {
 };
 
 /**
- * Waits for a request until its signal says stop. fetch() has the signal too,
- * but while it reads an answer that stopped halfway, Node's can miss it and
- * wait for minutes.
- */
-export function orTooLate<T>(request: PromiseLike<T>, signal: AbortSignal): Promise<T> {
-  const tooLate = new Promise<never>((_, reject) => signal.addEventListener("abort", reject));
-  return Promise.race([request, tooLate]);
-}
-
-/**
  * Asks Google for one description in one language. Only call this after
  * start_translation() has counted its characters.
  */
 export async function askGoogle(description: string, target: LangCode, google: Google): Promise<GoogleAnswer> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    return await orTooLate(exchange(description, target, google, signal), signal);
+    return await exchange(description, target, google, signal);
   } catch {
     console.error(signal.aborted ? "Translate: Google took too long" : "Translate: no usable answer from Google");
     return { ok: false, code: signal.aborted ? "translationTimeout" : "translationFailed" };
@@ -60,7 +50,9 @@ async function exchange(q: string, target: LangCode, google: Google, signal: Abo
     body: JSON.stringify({ q, target, format: "text" }),
     // Next must not keep a copy: translations go when their sighting does.
     cache: "no-store",
-    redirect: "error",
+    // The key goes to no other address. Not "error": with that, Node 22 can
+    // miss the signal while it reads an answer that stopped halfway.
+    redirect: "manual",
     signal,
   });
   if (!response.ok) {

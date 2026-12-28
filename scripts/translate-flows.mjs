@@ -629,7 +629,7 @@ async function run() {
   check("without a set-up or switched off, nobody is asked", calls === total && (await asked(/\/(start|finish)_translation$/)) === 0);
 
   const known = [
-    "Google answered 503", "Google took too long", "no usable answer from Google",
+    "Google answered 503", "Google answered 307", "Google took too long", "no usable answer from Google",
     "the database answered PGRST202", "the database answered nothing", "not kept, the database answered nothing",
   ].map((text) => `Translate: ${text}`);
   check("the server's log says what failed, and nothing else", known.every((line) => translateLog.includes(line)) &&

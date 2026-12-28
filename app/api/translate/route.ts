@@ -5,7 +5,7 @@ import { featureOn } from "@/lib/features";
 import { enabledLanguages, isLangCode, type LangCode } from "@/lib/i18n/languages";
 import { fromThisSite } from "@/lib/same-origin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { askGoogle, googleSetup, orTooLate } from "@/lib/translate";
+import { askGoogle, googleSetup } from "@/lib/translate";
 
 // For everybody together. At most 465,000 a month, under the 500,000 that
 // Google translates for free.
@@ -57,8 +57,10 @@ async function translate(id: string, language: LangCode): Promise<Result> {
   const sighting = { p_sighting_id: id, p_language: language };
   const giveUpAt = Date.now() + WAIT_MS;
   for (;;) {
-    const { data, error, status } = await inTime((signal) =>
-      database.rpc("start_translation", { ...sighting, p_limit: DAILY_LIMIT }).abortSignal(signal).single());
+    const { data, error, status } = await database
+      .rpc("start_translation", { ...sighting, p_limit: DAILY_LIMIT })
+      .abortSignal(AbortSignal.timeout(DATABASE_MS))
+      .single();
     if (error) {
       // The code alone (PGRST202: the migration hasn't been run), or the
       // number if it has none.
@@ -70,8 +72,9 @@ async function translate(id: string, language: LangCode): Promise<Result> {
     if (data.state === "ask" && data.original && data.ticket) {
       const result = await askGoogle(data.original, language, google);
       const saving = { p_ticket: data.ticket, p_answered: result.ok, p_translated: result.ok ? result.text : null };
-      const kept = await inTime((signal) =>
-        database.rpc("finish_translation", { ...sighting, ...saving }).abortSignal(signal));
+      const kept = await database
+        .rpc("finish_translation", { ...sighting, ...saving })
+        .abortSignal(AbortSignal.timeout(DATABASE_MS));
       // This reader still gets the translation.
       if (kept.error) {
         console.error(`Translate: not kept, the database answered ${kept.error.code || kept.status || "nothing"}`);
@@ -82,10 +85,4 @@ async function translate(id: string, language: LangCode): Promise<Result> {
     if (Date.now() >= giveUpAt) return { ok: false, code: "translationTimeout" };
     await sleep(LOOK_AGAIN_MS);
   }
-}
-
-// A database that doesn't answer in time counts as an error without a code.
-function inTime<T>(ask: (signal: AbortSignal) => PromiseLike<T>) {
-  const signal = AbortSignal.timeout(DATABASE_MS);
-  return orTooLate(ask(signal), signal).catch(() => ({ data: null, error: { code: "" }, status: 0 }));
 }
