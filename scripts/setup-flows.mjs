@@ -2844,7 +2844,7 @@ if (wants("outdated")) {
     await pressAgree(page);
     await waitSetupShown(page);
     await page.waitForSelector(".starter");
-    await page.click(NEXT);
+    await setupTo(page, "account-choose");
     await page.locator(".setup-choice").filter({ hasText: "Create an account" }).click();
     await page.click(NEXT);
     const line = () => page.locator(".setup [role=status]").allTextContents().then((all) => all.join(""));
@@ -3985,7 +3985,9 @@ if (wants("twice")) {
   }
   {
     const context = await returning({ size: "390x844" });
-    await context.addInitScript(() => localStorage.setItem("icepik.theme", "dark"));
+    // English is picked, so "Same as this device", which comes up under the
+    // finger, would change the choice.
+    await context.addInitScript(() => localStorage.setItem("icepik.language", "en"));
     const page = await openPage(context);
     await waitForMap(page);
     await page.waitForTimeout(2500);
@@ -3993,12 +3995,12 @@ if (wants("twice")) {
     const [x, y] = await middle(page, '#profile-menu [data-tab="general"]');
     await twice(page, x, y);
     await page.waitForTimeout(500);
-    const theme = () => page.evaluate(() => localStorage.getItem("icepik.theme"));
-    check("390x844: General pressed twice opens it, and changes no setting", (await page.locator(".modal .settings").count()) === 1 && (await theme()) === "dark", String(await theme()));
+    const language = () => page.evaluate(() => localStorage.getItem("icepik.language"));
+    check("390x844: General pressed twice opens it, and changes no setting", (await page.locator(".modal .settings").count()) === 1 && (await language()) === "en", String(await language()));
     await page.waitForTimeout(600);
     await page.mouse.click(x, y);
     await page.waitForTimeout(300);
-    check("390x844: ...and the choice under it works after half a second", (await theme()) !== "dark", String(await theme()));
+    check("390x844: ...and the choice under it works after half a second", (await language()) !== "en", String(await language()));
     await context.close();
   }
   // What comes back is held back too: the form after its pin was moved, and the
