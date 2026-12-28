@@ -217,6 +217,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      sighting_translations: {
+        Row: { asked_at: string | null; language: string; sighting_id: string; translated: string | null };
+        ComputedFields: never;
+        Insert: { asked_at?: string | null; language: string; sighting_id: string; translated?: string | null };
+        Update: { asked_at?: string | null; language?: string; sighting_id?: string; translated?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "sighting_translations_sighting_id_fkey";
+            columns: ["sighting_id"];
+            isOneToOne: false;
+            referencedRelation: "sightings";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      translation_usage: {
+        Row: { characters_used: number; utc_day: string };
+        ComputedFields: never;
+        Insert: { characters_used: number; utc_day: string };
+        Update: { characters_used?: number; utc_day?: string };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -261,6 +283,7 @@ export type Database = {
       };
       photos_to_delete: { Args: Record<PropertyKey, never>; Returns: string[] };
       purge_expired_links: { Args: Record<PropertyKey, never>; Returns: undefined };
+      purge_translations: { Args: Record<PropertyKey, never>; Returns: undefined };
       push_cell: { Args: { p_lat: number; p_lng: number }; Returns: number };
       push_clean_cells: { Args: { p_cells: number[] }; Returns: number[] };
       push_create: {
@@ -297,6 +320,20 @@ export type Database = {
       reserve_sighting_photo: {
         Args: { photo_height: number; photo_width: number; target_sighting_id: string };
         Returns: string;
+      };
+      start_translation: {
+        Args: { p_language: string; p_limit: number; p_sighting_id: string };
+        Returns: { original: string | null; state: string; ticket: string | null; translated: string | null }[];
+      };
+      finish_translation: {
+        Args: {
+          p_answered: boolean;
+          p_language: string;
+          p_sighting_id: string;
+          p_ticket: string;
+          p_translated: string | null;
+        };
+        Returns: undefined;
       };
       sighting_photo: {
         Args: { photo_position: number; target_sighting_id: string };

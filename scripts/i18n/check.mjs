@@ -103,6 +103,10 @@ const words = (text) => text.replace(/\{\w+\}/g, "").trim().toLowerCase();
 const chosenEnglish = (code, text) =>
   Object.values(glossary ?? {}).some((entry) => typeof entry?.[code] === "string" && words(entry[code]) === words(text));
 
+// A whole text whose note says so stays English, as in flag.mjs: the words in
+// Google's badge, for example.
+const keepsWhole = (note) => /\bkeep it as it is\b|\bstays untranslated\b/i.test(note?.note ?? "");
+
 // --- English and its notes -------------------------------------------------------
 
 for (const [key, text] of Object.entries(en)) {
@@ -153,7 +157,7 @@ function checkLanguage(code, formatLocale, messages) {
         problem(`${label} ${key}`, `placeholders ${JSON.stringify(placeholders(text))}, English has ${JSON.stringify(placeholders(en[key]))}`);
       }
       if (!same(tags(text), tags(en[key]))) problem(`${label} ${key}`, `tags ${JSON.stringify(tags(text))}, English has ${JSON.stringify(tags(en[key]))}`);
-      if (text === en[key] && !SAME_OK.test(text) && !chosenEnglish(code, text)) problem(`${label} ${key}`, "identical to English");
+      if (text === en[key] && !SAME_OK.test(text) && !chosenEnglish(code, text) && !keepsWhole(notes[key])) problem(`${label} ${key}`, "identical to English");
     }
     const note = notes[key];
     if (note?.max && text.length > note.max) problem(`${label} ${key}`, `${text.length} characters, more than ${note.max}`);

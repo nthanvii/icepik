@@ -1610,6 +1610,41 @@ input:placeholder-shown {
   white-space: pre-line;
 }
 
+/* "Translate with Google" under a description, and Google's badge beside it
+   once it is translated. Never under 24 px high, also where the page's text
+   is small. */
+.translate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+/* Large text wraps, instead of making the card scroll sideways. */
+.translate-row .text-button {
+  flex-shrink: 1;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.translate-row .text-button[aria-disabled="true"] {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.translate-badge,
+:where(.translate-row) .text-button {
+  min-height: max(1.5rem, 24px);
+}
+
+.translate-badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
 .detail-status {
   display: flex;
   flex-wrap: wrap;

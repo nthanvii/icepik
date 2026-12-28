@@ -8,7 +8,11 @@
 //     photo migration, as the steps say;
 //   - one confirmation makes a sighting Verified, one dispute Disputed;
 //   - anyone can still read the photos of a sighting on the map, and nobody
-//     those of a Disputed or an expired one.
+//     those of a Disputed or an expired one;
+//   - "Translate with Google" keeps its rules in the database, as the schema
+//     makes it and as its migration does: only the server may ask, one reader
+//     at a time and within the day's limit, and a translation goes with a
+//     change by hand and when its sighting leaves the map.
 //
 //   node scripts/demo-sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
@@ -47,11 +51,74 @@ create table auth.mfa_amr_claims (id uuid primary key default gen_random_uuid(),
   authentication_method text, created_at timestamptz default now(), updated_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
-create function cron.schedule(a text, b text, c text) returns bigint language sql as $$ select 1::bigint $$;
+create table cron.job (jobname text primary key, schedule text, command text);
+create function cron.schedule(a text, b text, c text) returns bigint language sql as $$
+  insert into cron.job values (a, b, c) on conflict (jobname) do update set schedule = b, command = c;
+  select 1::bigint $$;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
 create publication supabase_realtime;
-alter default privileges in schema public grant select on tables to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+`;
+
+// One made-up description of 7 characters (8 bytes), from the first request to
+// the cleanup, beside one that stays on the map. Prints an answer per line.
+const TRANSLATE = `
+set session_replication_role = replica;
+insert into public.sightings (lat, lng, category, description, created_at, expires_at)
+values (39.95, -75.16, 'patrol', 'uno dós', now(), now() + interval '1 hour') returning id \\gset
+insert into public.sightings (lat, lng, category, description, created_at, expires_at)
+values (39.95, -75.16, 'patrol', 'dos', now(), now() + interval '1 hour') returning id as other \\gset
+set session_replication_role = origin;
+select state from public.start_translation(:'id', 'es', 6);
+select state, original, ticket from public.start_translation(:'id', 'es', 10) \\gset
+select :'state', :'original';
+select 'late' from public.finish_translation(:'id', 'es', timestamptz :'ticket' - interval '1 second', true, 'late');
+select state from public.start_translation(:'id', 'es', 10);
+select state from public.start_translation(:'id', 'id', 10);
+select 'failed' from public.finish_translation(:'id', 'es', :'ticket', false, null);
+select state from public.start_translation(:'id', 'es', 14);
+update public.sighting_translations set asked_at = now() - interval '14 seconds';
+select state from public.start_translation(:'id', 'es', 21);
+update public.sighting_translations set asked_at = now() - interval '15 seconds';
+select state, ticket from public.start_translation(:'id', 'es', 21) \\gset
+select :'state';
+select 'in time' from public.finish_translation(:'id', 'es', :'ticket', true, 'one two');
+select state, translated from public.start_translation(:'id', 'es', 21);
+select state from public.start_translation(:'other', 'es', 24);
+update public.sightings set description = 'uno' where id = :'id';
+select count(*) from public.sighting_translations;
+select state, ticket from public.start_translation(:'id', 'es', 27) \\gset
+select :'state' from public.finish_translation(:'id', 'es', :'ticket', true, 'one');
+update public.sightings set expires_at = now() where id = :'id';
+select state from public.start_translation(:'id', 'es', 100);
+select count(*) from public.sighting_translations;
+select command from cron.job where jobname = 'purge-translations' and schedule = '0 * * * *' \\gset
+:command;
+select count(*), (select characters_used from public.translation_usage) from public.sighting_translations;
+delete from public.sightings where id = :'other';
+select count(*) from public.sighting_translations;
+select count(*) from pg_proc p, unnest(array['anon', 'authenticated']) r
+where p.proname ~ 'translation' and has_function_privilege(r, p.oid, 'execute');
+select count(*) from unnest(array['sighting_translations', 'translation_usage']) t, unnest(array['anon', 'authenticated', 'service_role']) r
+where has_table_privilege(r, 'public.' || t, 'select, insert, update, delete');
+select has_function_privilege('service_role', 'public.start_translation(uuid, text, integer)', 'execute'),
+  has_function_privilege('service_role', 'public.finish_translation(uuid, text, timestamptz, boolean, text)', 'execute');
+select bool_and(relrowsecurity) from pg_class where relname in ('sighting_translations', 'translation_usage');
+`;
+const TRANSLATED = [
+  "limit", "ask|uno dós", "late", "wait", "limit", "failed", "ask", "wait", "ask", "in time", "saved|one two", "ask", "1", "ask", "gone", "2", "", "1|27", "0", "0", "0", "t|t", "t",
+];
+// How the database would write it all down again.
+const PARTS = `
+select pg_get_functiondef(oid), proacl from pg_proc where proname ~ 'translation' order by proname;
+select pg_get_constraintdef(oid) from pg_constraint where conrelid::regclass::text ~ 'translation' order by conname;
+select table_name, column_name, data_type, column_default, is_nullable from information_schema.columns where table_name ~ 'translation' order by 1, 2;
+select pg_get_triggerdef(oid) from pg_trigger where tgname = 'after_description_change';
+select relname, relrowsecurity, relacl from pg_class where relkind = 'r' and relname ~ 'translation' order by 1;
+select pg_get_functiondef('public.purge_expired_links'::regproc);
+select * from cron.job order by 1;
 `;
 // The two extensions only Supabase has.
 const withoutExtensions = (sql) =>
@@ -117,6 +184,21 @@ try {
 
   check("icepik_schema.sql runs on an empty project", runs(read("icepik_schema.sql")));
   const real = rule();
+
+  const translates = (database) => () => {
+    const said = sql(TRANSLATE, database).split("\n");
+    return said.join() === TRANSLATED.join() || said.join(", ");
+  };
+  execFileSync(program("createdb"), ["-h", dir, "-U", "postgres", "-T", "icepik", "older"], options);
+  check("Translations: who may ask, one at a time, the limit, and when they go", translates());
+  check("The translation migration, on a project without it and run twice, makes the same", () => {
+    sql(`drop table public.sighting_translations, public.translation_usage;
+         drop function public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations cascade;
+         delete from cron.job where jobname = 'purge-translations';`, "older");
+    for (let time = 0; time < 2; time++) sql(read("migrations/20261221_description_translation.sql"), "older");
+    return sql(PARTS, "older") === sql(PARTS) || "not the same as icepik_schema.sql";
+  });
+  check("...and keeps the same rules", translates("older"));
   check("The demo's file stops when nobody said it is the demo project", () => {
     try {
       sql(demo);

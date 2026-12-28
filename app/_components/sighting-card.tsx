@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
+import { featureOn } from "@/lib/features";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
@@ -19,6 +20,7 @@ import {
 } from "@/lib/sightings";
 import { useDemo } from "./demo-context";
 import { ChevronIcon, CloseIcon } from "./icons";
+import { SightingDescription } from "./sighting-description";
 import { SightingPhotos } from "./sighting-photos";
 
 // Errors from the database that mean the pin should leave the map.
@@ -71,7 +73,8 @@ export function SightingCard({
   onGone,
   onDeleted,
 }: Props) {
-  const { t, tp, tr } = useT();
+  const { t, tp, tr, lang } = useT();
+  const demo = useDemo();
   const status = statusOf(sighting);
   const title = sightingTitle(sighting);
   // A long address is cut short (one line on desktop, two on phones and
@@ -172,7 +175,15 @@ export function SightingCard({
         aria-labelledby={scrolls ? "detail-title" : undefined}
       >
         <p className="detail-summary">{sightingSummary(sighting)}</p>
-        {sighting.description ? <p className="detail-description">{sighting.description}</p> : null}
+        {sighting.description?.trim() && !demo && featureOn("descriptionTranslation") ? (
+          <SightingDescription
+            key={`${sighting.id} ${lang} ${sighting.description}`}
+            id={sighting.id}
+            original={sighting.description}
+          />
+        ) : sighting.description ? (
+          <p className="detail-description">{sighting.description}</p>
+        ) : null}
         <SightingPhotos key={sighting.id} sighting={sighting} />
         <p className="detail-status">
           <span className={`badge badge-${status}`}>{statusLabel(status)}</span>{" "}

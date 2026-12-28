@@ -62,7 +62,8 @@
 // POST /__mock/age makes every account an hour older ({ username }: only
 // that one); POST /__mock/expire
 // expires every posted sighting (or { id }); POST /__mock/purge runs the
-// hourly cleanup's photo part and deletes the files nothing points to.
+// hourly cleanup's photo and translation parts and deletes the files nothing
+// points to.
 // GET /__mock/photos lists stored files as { name, bytes, markers, width,
 // height } (the JPEG markers up to the image data, never the bytes).
 // GET /__mock/requests lists the requests this project received (method,
@@ -70,6 +71,15 @@
 // Authorization: never a body or a header), so a check can prove the demo's
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
+// GET /__mock/translation returns { used, kept }: the characters counted today
+// and, by "sighting id|language", whether a translation is kept or Google is
+// still being asked (never a text). POST /__mock/translation { used } sets
+// today's count, { asked } makes every request under way that many
+// milliseconds older, { describe: { "sighting id": text } } changes a
+// description by hand, and { trouble: { "sighting id": how } } breaks a
+// sighting's translations: how names the function that never answers, or is
+// "error". MOCK_TRANSLATION=1 gives every fixture its own
+// description, except the second, which has none.
 // POST /__mock/renewals says how the next session renewals are answered:
 // { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
 // it has too much to do, { answer: "409" } as when several ask at once and wait
@@ -141,6 +151,9 @@ const rows = () =>
       lat,
       lng,
       location_label: label,
+      ...(process.env.MOCK_TRANSLATION === "1" && {
+        description: i === 1 ? null : `Map fixture ${i} 🌎`,
+      }),
       photo_count: i === FIXTURE_WITH_PHOTOS - 1 ? FIXTURE_PHOTOS.length : 0,
       confirm_count: v.confirm,
       dispute_count: v.dispute,
@@ -380,6 +393,46 @@ async function accounts(req, url) {
     return dbError("Enter your password again to make a recovery key.");
   }
   return [200, replaceKey(u)];
+}
+
+// Server-only translation functions (start_translation, finish_translation in
+// database/icepik_schema.sql). Everything after the request body is in runs
+// without a pause, as the SQL's row locks make it.
+const translationUsage = new Map();
+const translations = new Map(); // "sighting id|language" -> { text, askedAt, ticket }
+const described = new Map(); // sighting id -> the description after a change by hand
+let translationTrouble = {};
+const utcDay = () => new Date().toISOString().slice(0, 10);
+async function translation(req, url) {
+  const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(start_translation|finish_translation)$/);
+  if (!rpc || req.method !== "POST") return null;
+  if (!isAdmin(req)) return dbError(`permission denied for function ${rpc[1]}`, "42501");
+  const input = await readBody(req);
+  const trouble = translationTrouble[input.p_sighting_id];
+  if (trouble === "error") return dbError("an explanation that nobody should see", "PGRST202");
+  if (trouble === rpc[1]) return new Promise(() => {});
+  const key = `${input.p_sighting_id}|${input.p_language}`;
+  const kept = translations.get(key);
+  if (rpc[1] === "finish_translation") {
+    if (kept?.ticket === input.p_ticket) {
+      if (input.p_answered) translations.set(key, { text: input.p_translated, askedAt: null, ticket: null });
+      else translations.delete(key);
+    }
+    return [204, null];
+  }
+  // supabase-js asks for a single object (Accept: application/vnd.pgrst.object+json).
+  const say = (state, more = {}) => [200, { state, original: null, translated: null, ticket: null, ...more }];
+  const text = activeRows().find((r) => r.id === input.p_sighting_id)?.description;
+  if (!text?.trim()) return say("gone");
+  if (kept && !kept.askedAt) return say("saved", { translated: kept.text });
+  if (kept && kept.askedAt > Date.now() - 15000) return say("wait");
+  const count = Array.from(text).length;
+  const used = translationUsage.get(utcDay()) ?? 0;
+  if (used + count > input.p_limit) return say("limit");
+  translationUsage.set(utcDay(), used + count);
+  const ticket = randomUUID();
+  translations.set(key, { text: null, askedAt: Date.now(), ticket });
+  return say("ask", { original: text, ticket });
 }
 
 // Push alerts (push_subscriptions in database/icepik_schema.sql).
@@ -659,7 +712,7 @@ FIXTURE_PHOTOS.forEach((bytes, i) => {
   bucket.set(`${id}.jpg`, bytes);
 });
 // Sightings on the map: the fixtures and the active posted ones.
-const activeRows = () => [...rows(), ...postedRows()];
+const activeRows = () => [...rows(), ...postedRows()].map((r) => (described.has(r.id) ? { ...r, description: described.get(r.id) } : r));
 const HOUR = 3600000;
 const postedRows = () => [...posted.values()].map((p) => p.row).filter((r) => Date.parse(r.expires_at) > Date.now());
 const readRaw = (req) =>
@@ -838,6 +891,21 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
     }
+    if (url.pathname === "/__mock/translation") {
+      if (req.method === "POST") {
+        const input = await readBody(req);
+        if ("used" in input) translationUsage.set(utcDay(), input.used);
+        if (input.trouble) translationTrouble = input.trouble;
+        for (const [id, text] of Object.entries(input.describe ?? {})) {
+          described.set(id, text);
+          for (const key of translations.keys()) if (key.startsWith(id)) translations.delete(key);
+        }
+        for (const x of translations.values()) if (x.askedAt) x.askedAt -= input.asked ?? 0;
+      }
+      const kept = Object.fromEntries([...translations].map(([key, x]) => [key, x.askedAt ? "asking" : "kept"]));
+      res.writeHead(200, h);
+      return res.end(JSON.stringify({ used: translationUsage.get(utcDay()) ?? 0, kept }));
+    }
     if (url.pathname === "/__mock/renewals" && req.method === "POST") {
       renewals = await readBody(req);
       res.writeHead(200, h);
@@ -866,6 +934,7 @@ http
       for (const x of photoRows.values()) if (!live.has(x.sightingId)) photoRows.delete(x.id);
       const names = toDelete();
       names.forEach((name) => bucket.delete(name));
+      for (const key of translations.keys()) if (!live.has(key.split("|")[0])) translations.delete(key);
       res.writeHead(200, h);
       return res.end(JSON.stringify({ deleted: names.length }));
     }
@@ -881,6 +950,7 @@ http
     requests.push({ method: req.method, path: url.pathname, secretKey: isAdmin(req) });
     if (requests.length > 5000) requests.shift();
     const answer =
+      (await translation(req, url)) ??
       (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
       const [code, json, raw, type = "image/jpeg"] = answer;
@@ -890,7 +960,7 @@ http
     }
     if (url.pathname === "/rest/v1/sightings" && req.method === "GET") {
       clock = Date.now();
-      body = JSON.stringify([...rows(), ...postedRows()]);
+      body = JSON.stringify(activeRows());
     } else if (url.pathname === "/rest/v1/rpc/vote_on_sighting" && req.method === "POST") {
       // As the database's vote_on_sighting(): one vote per person (this
       // stand-in has one person), and the real map's 1 km check.

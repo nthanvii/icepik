@@ -4,7 +4,7 @@ Nov 19, 2026 · @Juan
 
 ## Overview
 
-The ICEPik backend is ready for the MVP: a Supabase Postgres database with seven tables (two of them for push alerts), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
+The ICEPik backend is ready for the MVP: a Supabase Postgres database with ten tables (two of them for translated descriptions), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
 
 **The one rule everything follows:** nothing another user can read may connect a person to a place. Pins are public. Who posted or voted on a pin is private to that person, and those records are deleted within an hour after the pin expires. The section "What we need from you" lists how the app keeps this rule too.
 
@@ -19,7 +19,7 @@ The ICEPik backend is ready for the MVP: a Supabase Postgres database with seven
 
 ## Before you start
 
-Confirm these nine Supabase settings with the backend owner, then set up the client. The browser uses only the project URL and the publishable key. The secret key (sb\_secret\_…) stays on the server for the password reset; the older service\_role key isn't used.
+Confirm these nine Supabase settings with the backend owner, then set up the client. The browser uses only the project URL and the publishable key. The secret key stays on the server. See [Keep the server actions safe](#keep-the-server-actions-safe) for its permitted uses.
 
 | Setting (Authentication section) | Value | Why |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Confirm these nine Supabase settings with the backend owner, then set up the cli
 | Sign In / Providers → Email → Password Requirements | No required characters | The app suggests a few random words; requiring capitals, digits or symbols refuses those (the live checks' step 2a fails), and NIST advises against such rules |
 | Sign In / Providers → Email → Require current password when changing password | On | Someone holding an unlocked phone can't change the password without knowing it |
 
-**Secret key.** The password reset needs Supabase's secret key (`sb_secret_…`; the older service\_role keys are being retired at the end of 2026). Add it in Vercel as `SUPABASE_SECRET_KEY` to the **Production** environment only, with **Sensitive** turned on: never to Preview or Development or a developer's .env.local (use a scratch project's keys to try the reset locally), and never with a `NEXT_PUBLIC_` name. Only `lib/supabase/admin.ts` reads it, for the password reset, push alerts (`app/actions/push.ts`) and photos (`app/actions/photos.ts`); on a deployment without it, the reset answers that it isn't available and push alerts that they aren't. The key skips every database rule, so a leak would expose the private links between people and pins, and every account. If it leaks, make a new secret key in Supabase and delete the old one. The demo project's secret key, `DEMO_SUPABASE_SECRET_KEY`, follows the same rules (Production only, Sensitive, never `NEXT_PUBLIC_`); only the demo's reset uses it.
+**Secret key.** Set Supabase's secret key as `SUPABASE_SECRET_KEY` in Vercel **Production** only, with **Sensitive** turned on. Keep it out of Preview, Development, local files and all `NEXT_PUBLIC_` variables. Only `lib/supabase/admin.ts` reads it, for password resets, push alerts, photos and sighting description translation. Without it, these features are unavailable. The key bypasses row level security, so a leak would expose accounts and the private links between people and pins. If it leaks, replace it in Supabase and revoke the old key. The same safeguards apply to `DEMO_SUPABASE_SECRET_KEY`.
 
 **Existing project.** ICEPik's own Supabase project had no real users, so it was started over instead: its ICEPik tables, functions and accounts were deleted and the whole schema was run fresh. A project that still runs the earlier schema and holds real data upgrades with `database/migrations/20261116_recovery_keys.sql`, never the whole schema or its "Starting over" lines, which delete every pin, vote and profile total. The file's header has the steps; do them in this order. (0) Run `scripts/supabase-live-checks.mjs` on a scratch project, and stop unless every check passes. (1) Make sure the Turnstile widget's hostname list includes the live domain, and deploy the app version that ships with the migration (ICEPik's Turnstile site key is built into `app/_components/captcha.tsx`; a production build stops if `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set to an empty value, which would turn the check off). Its "Delete my account" asks a saved account for its password, which the migration starts to require, and it works with the old database too. Open the site in a private window, accept the terms, and check that the Turnstile check completes and a new anonymous user appears. (2) Count the saved accounts whose login ID breaks the username rule, and delete or rename them: once the migration has run they can be deleted but no longer renamed. The app can't log them in or reset their password (one already signed in on a device can still delete itself). (3) Run the migration. (4) Turn on the settings above, CAPTCHA last. (5) Repeat the private-window check with CAPTCHA on.
 
@@ -72,7 +72,7 @@ delete from public.sightings where description = 'TEST';
 
 ## Data model
 
-The app works with four tables; a fifth, recovery\_keys, is reached only through database functions, and so are the two push alert tables (see "Push alerts"). Only `sightings` is public, and only while a pin is active; the other three return just the signed-in user's own rows.
+Only `sightings` and the rows of their photos (`sighting_photos`: position and size) are public, and only while a pin is active; the photo rows not while it is Disputed. Browsers can also read the signed-in person's own profile, posts and votes. Database functions handle recovery keys, push alerts, photo access and translated descriptions.
 
 ![How the app reaches the database: 1 public table, 4 private](images/how-the-app-reaches-the-database.png)
 
@@ -106,6 +106,8 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `recovery_keys` | `user_id`, `key_hash` (SHA-256 of the key) | Nothing: the browser roles have no grants on it and there are no row policies. Only the recovery-key functions read or write it |
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `cells` (the ~2.2 km squares to alert for), `secret_hash` (SHA-256 of the device secret), `created_on`, `expires_on` (dates, no time of day) | Nothing: no grants for the browser roles and no row policies. Only the push functions, called with the secret key, read or write it. See "Push alerts" below |
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
+| `sighting_translations` | `sighting_id`, `language`, `translated` (null if the description was already in that language), `asked_at` (only while Google is being asked) | Nothing: no grants and no row policies, for the secret key either. Only the two translation functions read or write it. It never says who asked. See "Sighting description translation" below |
+| `translation_usage` | `utc_day` (primary key), `characters_used` | Nothing: the same. `start_translation()` counts the characters sent to Google each day |
 
 ### Server functions
 
@@ -128,6 +130,10 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `push_vapid_get(p_origin, p_public_key, p_subject)` | Server only (secret key) | For the sender: the stored `Authorization` value for a push service, or null unless it was signed with that public key and subject and has at least 15 minutes left |
 | `push_vapid_put(p_origin, p_public_key, p_subject, p_header, p_expires_at)` | Server only (secret key) | For the sender: stores a newly signed `Authorization` value for a push service, replacing the one before (the last write wins); `push_invalid` for an expiry that is missing, past or more than 24 hours ahead |
 | `push_cell(p_lat, p_lng)`, `push_purge()` | Nobody through the API | The square id for a point (same as `cellOf()` in `lib/push-cells.ts`), and the daily cleanup of old subscriptions and expired tokens |
+| `start_translation(p_sighting_id, p_language, p_limit)` | Server only (secret key) | Says what to do about one sighting's description in one language: `saved` (with the translation), `ask` (with the description and a ticket, its characters already counted), `wait` (another request is asking Google right now), `limit` (it doesn't fit into today's `p_limit` characters) or `gone` (no such pin on the map, or no description) |
+| `finish_translation(p_sighting_id, p_language, p_ticket, p_answered, p_translated)` | Server only (secret key) | After `ask`: saves Google's answer, or lets the next request ask again if there was none. Does nothing if the ticket is no longer the newest |
+| `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
+| `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
 
 ## How to call it
 
@@ -135,7 +141,7 @@ Reads and live updates use supabase-js in the browser. The first read of the sig
 
 ### Server actions (copy these four files)
 
-`lib/supabase/server.ts` is Supabase's official server client for Next.js. `lib/supabase/admin.ts` is the only client that holds the secret key, and only the password reset uses it. `app/actions/sightings.ts` holds posting, voting and deleting; `app/actions/recovery.ts` holds the password reset. All of them import the generated types from `database.types.ts` at the project root; change that path if yours differs. They pass a type-check against Next.js 16.4, `@supabase/ssr` 0.12 and `@supabase/supabase-js` 2.118, plus tests that call them with missing, wrong-type and oversized input. Run `npm install server-only` for the guard at the top of both `lib` files.
+`lib/supabase/server.ts` is Supabase's official server client for Next.js. `lib/supabase/admin.ts` is the only client that holds the secret key (see [Keep the server actions safe](#keep-the-server-actions-safe)). `app/actions/sightings.ts` holds posting, voting and deleting; `app/actions/recovery.ts` holds the password reset. All of them import the generated types from `database.types.ts` at the project root; change that path if yours differs. They pass a type-check against Next.js 16.4, `@supabase/ssr` 0.12 and `@supabase/supabase-js` 2.118, plus tests that call them with missing, wrong-type and oversized input. Run `npm install server-only` for the guard at the top of both `lib` files.
 
 These copies are for one Supabase project. ICEPik's own files in this repository add the demo at `/demo` on top: each action takes a `demo` flag that only picks the demo project (`pickDemo()` in `lib/supabase/config.ts`), and `lib/supabase/admin.ts` also has `createDemoAdminClient()`, for the demo's own password reset (see "Demo project" above). Its browser and server clients also use the `fetch` in `lib/supabase/renewals.ts`: the client deletes a session after nearly every refusal of its renewal, "too many requests" too, and an unsaved account can't be recovered. With that `fetch` a session only ends when Supabase says that it is over.
 
@@ -340,15 +346,13 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/database.types'
 
 /**
- * Supabase client with the SECRET key. It skips every database rule, so it is
- * used in exactly two places: account recovery (the password reset in
- * app/actions/recovery.ts) and push alerts (app/actions/push.ts, which
- * app/api/push/renew/route.ts calls). Never import it anywhere else, and never
- * give the key a NEXT_PUBLIC_ name.
+ * The secret key bypasses row level security. Its only uses are password
+ * resets, push alerts, photos and translation of sighting descriptions.
+ * Keep it in this server-only client. Never use a NEXT_PUBLIC_ name.
  *
  * SUPABASE_SECRET_KEY is set in Vercel's Production environment only, marked
  * Sensitive. Preview deployments don't get it, so there this returns null, and
- * the reset and push alerts say they aren't available.
+ * the features that need this key are unavailable.
  */
 export function createAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -369,7 +373,7 @@ export function createAdminClient() {
 //
 // Same rules as sightings.ts: check every argument, never console.log the
 // input (it holds a password and a recovery key), and return errors as values.
-// This is the only action that uses the secret key (lib/supabase/admin.ts).
+// This action uses the secret key through lib/supabase/admin.ts.
 //
 // Usage from the reset page:
 //   const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword })
@@ -714,7 +718,7 @@ Supabase, Vercel and CARTO's tile servers all see every visitor's IP address and
 - **Load the map only after the user agrees to the privacy policy.** Leaflet fetches CARTO's Positron tiles from `*.basemaps.cartocdn.com` (with the free key in `NEXT_PUBLIC_CARTO_KEY`), whose servers record each visitor's IP and which tiles, and so which area, they load. Keep the OpenStreetMap and CARTO attribution visible. CARTO's terms forbid proxying or caching tiles on a server.
 - **The vector map.** Where the browser has WebGL 2, MapLibre GL draws the map from CARTO's vector tiles instead of the Positron images, and lets it zoom in two steps further. Bundle MapLibre from npm like Leaflet, with its worker served from your own origin; the worker is a static file the page's policy doesn't reach, so `next.config.ts` gives it its own Content-Security-Policy allowing only CARTO's two vector hosts. The Content-Security-Policy's `connect-src` then also allows `https://basemaps.cartocdn.com` and `https://tiles.basemaps.cartocdn.com`, for the map's style, tiles, fonts and icons, which carry no key. Without WebGL 2, or when the style or the vector tiles can't be loaded, the map falls back to the images.
 - **Keep the browser's default referrer policy.** `strict-origin-when-cross-origin` sends other sites only your domain, never the page path. Don't use `no-referrer`: a CARTO key restricted to your website is checked against the Referer.
-- **Geocode on the server.** Call the reverse geocoder (and Google Translate, later) from a route handler with only the rounded point, so the provider sees Vercel's IP. Never `console.log` request bodies or coordinates: Vercel keeps runtime logs.
+- **Geocode on the server.** Call the reverse geocoder from a route handler with only the rounded point, so the provider sees Vercel's IP. The Translate button has a route handler of its own (`app/api/translate/route.ts`), for the same reason. Never `console.log` request bodies or coordinates: Vercel keeps runtime logs.
 - **Protect shared devices.** Add "Clear this device" in Settings to delete saved places and sign out. Once push alerts exist, it turns them off too, as "Keep the server in step" under "Push alerts" says, before it clears anything. If the account isn't saved, say that this ends it for good and offer Save account first. Keep street names out of page titles, which show in tabs and history.
 - **Don't drop new pins on the reporter's GPS position.** Let them place the pin, and suggest posting after they've left the area: a fresh pin shows roughly where its reporter is standing.
 - **Snap every new pin in the browser, and send only the snapped spot.** `snapToPinnable()` (`lib/pinnable.ts`) moves a tapped, dragged or searched point to the nearest point on the 0.001° grid that is on land and within 200 m of a road or footpath, using CARTO's vector map tiles for that area. Before checking, the map zooms in to the spot (Leaflet zoom 16) and waits for the vector map to load it, so the check reads the same tile URLs from the browser's cache. In testing at 375 px wide and up, every check's tiles came from the cache. On a 320 px wide phone, a check that reads the whole 500 m box (the nearest grid point isn't pinnable) fetched 1 or 2 of its 4 tiles from CARTO, because that screen shows less than the box. Without WebGL 2 the map shows images and has no vector tiles, so each check downloads CARTO's style once and up to about nine zoom-15 vector tiles around the spot at the moment a pin is placed: CARTO and its CDN could then link an IP address to the area of a pin that goes public moments later. If CARTO's vector tiles can't be reached, the check fails closed ("Couldn't check this spot. Try again.") and no pin is placed. It sends CARTO tile numbers only, never coordinates. The exact point, including a searched address's coordinates, never leaves the browser: only the snapped spot goes to `/api/reverse` and `postSighting`. Existing pins are left as they are.
@@ -727,7 +731,7 @@ Server actions are public endpoints: anyone can call one directly with any input
 - **Check every argument at runtime.** TypeScript types aren't enforced when a request arrives. `sightings.ts` checks types, ranges and lengths before touching the database; any new action must do the same.
 - **Build database rows field by field.** Never pass the caller's object into `.insert()` or `.update()`, or they could set fields such as `expires_at`.
 - **Take the user from the session, never from the input.** Don't add a `userId` argument: the database already knows who is calling. If an action ever needs the user on the server, use `supabase.auth.getClaims()`, never `getSession()`.
-- **Keep the secret key in one place.** Only the password reset (`app/actions/recovery.ts`) and push alerts (`app/actions/push.ts`, which `app/api/push/renew/route.ts` calls) may use a secret key, through lib/supabase/admin.ts (`createAdminClient()` for the real project, `createDemoAdminClient()` for the demo's reset); never create a secret-key client anywhere else, and never use the cookie client for push. It skips every database rule, so a mistake there lets any visitor do anything.
+- **Keep the secret key in one place.** Only password resets (`app/actions/recovery.ts`), push alerts (`app/actions/push.ts`, which `app/api/push/renew/route.ts` calls), private photos (`lib/photo-server.ts`) and description translation (`app/api/translate/route.ts`) may use a secret key, through `lib/supabase/admin.ts` (`createAdminClient()` for the real project, `createDemoAdminClient()` for the demo's reset and photos); never create a secret-key client anywhere else, and never use the cookie client for push. It skips every database rule, so a mistake there lets any visitor do anything.
 - **Return only what the screen needs**, and pass on only ICEPik's own error messages (`P0001`). Everything else becomes "Something went wrong."
 - **Keep Next.js's defaults.** Don't add `serverActions.allowedOrigins` or raise `bodySizeLimit` without checking with the backend owner.
 - **Keep server code out of the browser.** `lib/supabase/server.ts` starts with `import 'server-only'`, so the build fails if a client component imports it.
@@ -1053,6 +1057,74 @@ Done on the real project on 17 December 2026. Still to do on the demo project; t
    It returns a request number. After a few seconds, `select status_code, content from net._http_response where id = <that number>;` should be `200` and `ok`, and the function's log should show `{"event":"purge-photos","deleted":0,"failed":0}`. `401 unauthorized`: the Vault secret and `PURGE_PHOTOS_SECRET` differ (watch for a trailing space or newline). `404`: the URL is wrong or the function isn't deployed. `500 error`: see the function's log (`not_configured`: its secret isn't set; `list_failed`: the migration hasn't run). No row at all: `pg_net` isn't on, or the URL secret is missing.
 6. **The app.** `SUPABASE_SECRET_KEY` (and `DEMO_SUPABASE_SECRET_KEY` for `/demo`) are already set for the password reset; photos use the same keys, so nothing new goes into Vercel. Without the key, the form says photos can't be added here and cards show none.
 
+## Sighting description translation
+
+**Switched off** (`descriptionTranslation: false` in `lib/features.ts`) until the owner has approved the new privacy policy and the steps below are done. While it's off, no card shows the button and the server answers every request with `translationOff`. `/demo` never has the button.
+
+What happens when it's on:
+
+1. A reader presses “Translate with Google”. The page sends the sighting's id and the app's language to `POST /api/translate` (`app/api/translate/route.ts`), in the body and without the session cookie. The browser never sends the text. It's a route handler and not a server action, because a browser sends its server actions one at a time: a vote would wait for a slow translation.
+2. The server calls `start_translation()`. A saved translation goes straight back to the reader. If another request is asking Google for the same one right now, the server looks again every half second, for up to 9 seconds.
+3. Only when the answer is `ask` does the server send the description and the language to Google (Cloud Translation Basic, `lib/translate.ts`). It gives up after 8 seconds.
+4. `finish_translation()` saves the answer with the ticket from step 2. A request that hasn't finished after 15 seconds loses its turn, and its answer is then ignored.
+
+The database gets 5 seconds for each question. If it can't save an answer from Google, the reader still sees the translation.
+
+What is kept:
+
+- **`sighting_translations`** holds the translated text for each sighting and language, and nothing about who asked. A translation goes when its sighting is deleted, when the hourly `purge_translations()` finds the sighting expired, and as soon as someone changes the description by hand. So a name that the owner takes out of a description doesn't live on in a translation.
+- **`translation_usage`** holds one number per UTC day. The characters are counted before Google is asked, in the same step that checks the limit, so many readers at the same moment can't pass **15,000 characters a day** together. That is at most 465,000 a month, under the 500,000 Google translates for free. Tries that fail stay counted. Saved translations cost nothing.
+
+What Vercel's logs can show. No line ever holds a text, an id or a language:
+
+| Line | Meaning |
+| --- | --- |
+| `Translate: the database answered PGRST202` | The migration hasn't been run on this project |
+| `Translate: the database answered 401` or `403` | Supabase refused `SUPABASE_SECRET_KEY`: it's wrong or was replaced |
+| `Translate: the database answered 42501` | The key in `SUPABASE_SECRET_KEY` isn't a secret key, but for example the publishable one |
+| `Translate: the database answered <anything else>` | Supabase is down, paused or too busy. `nothing` means that no answer came within 5 seconds, or no connection |
+| `Translate: Google answered <number>` | Google refused. 403: Google's own daily limit, the billing, or a key that isn't allowed to use this API. Another number: look at the key first |
+| `Translate: Google took too long` | No answer within 8 seconds |
+| `Translate: no usable answer from Google` | The connection failed, or the answer had no translation in it that can be kept |
+| `Translate: not kept, the database answered <code>` | Google answered, but it couldn't be saved. The reader got the translation all the same |
+
+Google's [attribution rules](https://docs.cloud.google.com/translate/attribution): its badge stands beside every translation, unaltered, and links to `http://translate.google.com` (`public/google-translate/README.md`). Google's disclaimer has to be on the site or in the app: it's in the draft below. The HTML marking for machine translations is only for pages that search engines can read. ICEPik's translations appear only after a press, so they need none.
+
+### Owner steps for translation
+
+1. **Merge it switched off.** Nothing changes on the site.
+2. **Supabase, real project only.** SQL Editor → New query → paste `database/migrations/20261221_description_translation.sql` → Run. It is one transaction, and running it twice is safe. The last result must say `true` three times: `anon_blocked`, `signed_in_blocked`, `server_allowed`. A fresh project gets the same from `database/icepik_schema.sql`. The demo project doesn't need it.
+3. **Google Cloud,** in a project of its own:
+   - Turn on billing: Google requires it for Cloud Translation. The first 500,000 characters a month stay free.
+   - Turn on the Cloud Translation API (APIs & Services → Library).
+   - Make a key (APIs & Services → Credentials → Create credentials → API key), and under "API restrictions" allow only the Cloud Translation API.
+   - Set Google's own limit (IAM & Admin → [Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas?service=translate.googleapis.com) → "Characters sent to general model per project per day (v2 and v3)" → Edit) to 30,000. Without it there is no limit at Google. It only matters if ICEPik's own count ever fails, and is twice as high because Google's day starts at midnight Pacific time and ICEPik's at midnight UTC.
+4. **Vercel.** Add the key as `GOOGLE_TRANSLATE_API_KEY`, in **Production** only, with **Sensitive** turned on. Vercel uses it from the next deployment on, which step 6 brings. `SUPABASE_SECRET_KEY` is already there. Don't add `GOOGLE_TRANSLATE_URL` or `NEXT_PUBLIC_FEATURES_FOR_CHECKS`: they are for checks, and the live site ignores them.
+5. **Approve the policy text** below, or change it.
+6. **Switch it on,** in one change:
+   - First the button's 13 texts have to be there in Spanish and Indonesian (`npm run i18n:check` names what's missing). Until then those readers would see the button in English, and "This description is already in English." under a Spanish text.
+   - `descriptionTranslation: true` in `lib/features.ts`.
+   - The policy text in every language, directly after "What our providers see", because the item after that says who can be made to hand over what they have. In "What this device keeps", "these choices are never sent to us" needs an exception: a press on Translate sends the language.
+   - Google's disclaimer directly under that policy text, word for word, so in English in every language: with `lang="en"`, and with "stays untranslated" in its note, which `npm run i18n:check` then accepts.
+   - The line "Your choices stay on this device." in Settings, General (`settings.leadGeneral` and its note), in every language. It stands above the choice of language, so it needs the same exception, or should only say that the choices are saved on this device.
+   - A new `POLICY_VERSION`, after which everyone agrees again.
+   - For the changed Spanish and Indonesian texts, as in "A translation pass" (`docs/translation.md`): make each change with `decisions.mjs add`, which logs it and writes it into the language file (it refuses a text that was already changed by hand). After the approval run `npm run i18n:stamp -- --lang es` and `npm run i18n:stamp -- --lang id`. Otherwise the check refuses them.
+   - `node scripts/translate-flows.mjs` before and after. It starts `next dev`, which changes `AGENTS.md`: leave that file out of the commit.
+   - The layout check will list the cards as taller, because of the button: look at them, and record its baseline again only with your OK.
+7. **Try it on the live site.** Translate a sighting, then translate it again on another phone in the same language. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. (Another language is asked for and counted once more, and other readers' translations of that day are in the same number.) Vercel's logs should have no line that starts with `Translate:`.
+
+If tries with a wrong key have used up the day's characters, `delete from public.translation_usage;` in the SQL Editor starts the day's count again. To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud, make a new one, change it in Vercel and redeploy (Deployments > ⋯ > Redeploy).
+
+### Draft for the privacy policy
+
+A draft: the owner decides on the words before it goes into `app/_components/policy.tsx`.
+
+> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description to Google as it was written, with any place or name in it, and the language you use ICEPik in. We don't send Google your IP address, your account or the pin's position. Google's badge beside a translation is a link: if you open it, Google sees your IP address, as any website does. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
+
+Google's disclaimer, word for word, to go under it:
+
+> THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
 ## Done when
 
 Run these on two real phones (A and B) against the Supabase project before calling the frontend done.
@@ -1083,7 +1155,8 @@ These are outside the MVP schema. Ask before building screens that need them.
 
 - **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (since 17 December 2026 it is `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
 - **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up, so photos are off on `/demo` (`demoPhotos`). What a photo shows is sent as it is, apart from the black covers the reporter puts on it in the form (since 21 December 2026): nothing finds faces or licence plates by itself, so the form asks people to cover them, and the policy says the picture is sent as it shows. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
-- **Stretch features with no tables yet:** local news, live streaming and translated text. Only `preferred_language` is stored. Light mode needs nothing from the database.
+- **Description translation: built, switched off.** See [Sighting description translation](#sighting-description-translation) for what the owner still has to do.
+- **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.
 - **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.
 - **Run the live checks before upgrading the live project.** The database was tested on a local copy, not on Supabase itself. `scripts/supabase-live-checks.mjs` runs against a scratch Supabase project set up like production (its header lists the settings) and checks what this design depends on: CAPTCHA and "Require current password" really on, anonymous sign-in with the new trigger on `auth.users`, saving an anonymous account, the `amr` claim after a sign-in and after a refresh, that a reset ends every session and that the old tokens of those sessions can't make a key or delete the account, that Supabase's own "forgot password" is refused by the hook and stores no code, and the delete rules. Supabase Auth's source already shows two of these: the current-password check applies only to users who already have a password (`internal/api/user.go`), and an admin password change logs out every session (`internal/api/admin.go` calls `UpdatePassword` with no session, which runs `Logout`). The hourly cleanup job also hasn't run on Supabase yet.
@@ -1091,7 +1164,7 @@ These are outside the MVP schema. Ask before building screens that need them.
 - **Anyone can check whether a username exists.** Supabase's own password-reset endpoint answers differently for a username that has an account, and so does saving ("That username is taken"). CAPTCHA, now required, guards the reset endpoint, account creation and password sign-in. Saving has no CAPTCHA: once someone has one anonymous account, only Supabase's per-IP rate limits (Authentication → Rate Limits) slow down checks made that way, so consider lowering the limit for user updates. Tell people not to pick a username that identifies them.
 - **"Verified" can be faked.** The voter's location is whatever the app sends, and anonymous accounts are free, so two throwaway accounts can verify a false pin or keep it on the map. This was true before the recovery-key changes. CAPTCHA on account creation and Supabase's per-IP limit on anonymous sign-ins are the only brakes; stronger checks, such as device attestation, would cost anonymity, so ask before adding them.
 - **Unsaved accounts may end after 30 days.** Supabase's docs say anonymous users aren't cleaned up automatically, but its Auth server's source deletes anonymous users created more than 30 days ago whenever anonymous sign-ins are on (`internal/models/cleanup.go`). If hosted Supabase runs that cleanup, every unsaved account, with its totals and its posts' private links, ends a month after it was made. Ask Supabase support which is true; until then, saving the account is the way to keep it.
-- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run the migration again to put the trigger back.
+- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run the migration again to put the trigger back. After running an older migration again, always run every later one again too, in the order of their dates: some of them replace the same functions.
 - **Two NIST rules ICEPik knowingly skips:** telling the user about a reset through a stored contact address (there is none; every session ends instead, so the owner notices), and disabling the recovery key after 100 failed tries (that would let anyone lock a user out, and a 128-bit key can't be guessed). Record both as deliberate exceptions.
 - **Optional recovery email (not built):** the most privacy-conscious fallback for people who lose their key stores only a slow, salted fingerprint of the address. But the email provider and the user's mailbox keep plaintext records, and ICEPik could be ordered to check a known address. Ask before building it.
 - **Passkeys (not built):** Supabase's are in beta, and passkeys synced through Chrome send ICEPik's domain, the username and the account id to Google.
