@@ -153,7 +153,8 @@ async function openCard(path = "/", street = "Market Street") {
   await guard(page);
   await page.goto(app + path, { waitUntil: "domcontentloaded" });
   await passConsent(page);
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+  await page.waitForFunction(() => !document.querySelector(".starter"));
   await page.click(".rail-reports");
   await page.locator(".report-list .report-row").filter({ hasText: street }).first().click();
   await page.waitForSelector(".detail-card");
@@ -166,17 +167,25 @@ const description = (page) => page.locator(".detail-description");
 async function expectNotice(page, key) {
   await page.getByRole("status").filter({ hasText: en[key] }).waitFor({ timeout: 15000 });
   check(key + " keeps the original and omits attribution",
-    await description(page).textContent() === expectedText && await page.locator(".detail-body picture").count() === 0);
+    await description(page).textContent() === expectedText && await page.locator(".detail-body a img").count() === 0);
 }
 
-async function checkBadge(page, width, scheme, size) {
-  stage = "checking attribution at " + width;
+async function checkBadge(page, width, scheme, size, override = false) {
+  stage = "checking " + scheme + " attribution at " + width;
   await page.setViewportSize({ width, height: 844 });
-  await page.emulateMedia({ colorScheme: scheme });
+  if (override) {
+    // An explicit setting wins over the device, even in an already open card.
+    await page.evaluate((theme) => {
+      localStorage.setItem("icepik.theme", theme);
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.theme", newValue: theme }));
+    }, scheme);
+  } else {
+    await page.emulateMedia({ colorScheme: scheme });
+  }
   const color = scheme === "dark" ? "white" : "color";
-  const badge = page.locator(".detail-body picture img");
+  const badge = page.locator(".detail-body a img");
   await page.waitForFunction((file) => {
-    const image = document.querySelector(".detail-body picture img");
+    const image = document.querySelector(".detail-body a img");
     return image?.complete && image.naturalWidth && image.currentSrc.endsWith(file);
   }, "/google-translate/svg/" + color + "-" + size + ".svg", { timeout: 5000 });
   await badge.scrollIntoViewIfNeeded();
@@ -247,6 +256,7 @@ async function run() {
     await checkBadge(page, 320, theme, "short");
     await checkBadge(page, 390, theme, "regular");
   }
+  await checkBadge(page, 390, "light", "regular", true);
   scan(JSON.stringify(await page.context().storageState({ indexedDB: true })));
   scan(await page.evaluate(() => JSON.stringify(sessionStorage)));
   await originalButton(page).click();
