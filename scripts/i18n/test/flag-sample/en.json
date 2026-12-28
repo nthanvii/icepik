@@ -5,6 +5,8 @@
   "ok.count.other": "{count} sightings",
   "ok.glossary": "Turn on alerts",
   "ok.english": "Checkpoint",
+  "ok.english.count": "{count} no",
+  "ok.english.stop": "Stop: {seconds}",
   "ok.question": "Delete this place?",
   "ok.time": "Within 5 min",
   "ok.link": "Read <link>the policy</link>.",

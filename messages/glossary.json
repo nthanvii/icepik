@@ -122,7 +122,7 @@
   "Patrol": {
     "es": "Patrulla",
     "id": "Patroli",
-    "note": "The line under the buttons explains it: “ICE keliling, jalan atau naik mobil”, “agentes a pie o en carro”. In alerts and titles “ICE patrullando”, because “una patrulla” is a police car to many people."
+    "note": "The line under the buttons explains it: “ICE berkeliling, jalan atau naik mobil”, “agentes a pie o en carro”. In alerts and titles “ICE patrullando”, because “una patrulla” is a police car to many people."
   },
   "Vehicle": {
     "es": "Carro",
@@ -211,7 +211,7 @@
   },
   "mile (distance)": {
     "es": "millas",
-    "id": "mil",
+    "id": "mile",
     "note": "Never “mi”: it means “my” in Spanish and noodles in Indonesian. Only where the number can be 1 and there is no plural key (alerts.distanceOption), Spanish keeps “mi”. Indonesian readers see kilometers unless they choose miles."
   },
   "Distances": {
@@ -226,7 +226,7 @@
   },
   "Miles": {
     "es": "Millas",
-    "id": "Mil",
+    "id": "Mile",
     "note": "Choice in that setting."
   },
   "Kilometers": {
@@ -386,12 +386,12 @@
   },
   "Also alert near where I last opened ICEPik": {
     "es": "Alertas también cerca del último lugar donde abrí ICEPik",
-    "id": "Kabari juga dekat lokasi terakhir saya buka ICEPik",
+    "id": "Kabari saya juga di sekitar lokasi saya saat terakhir buka ICEPik",
     "note": "Switch. People will ask who can see that place. The warning that opens before it turns on says so. “Lokasi”, not “tempat”: on this screen “tempat” is a saved place."
   },
   "Alerts near where you last opened ICEPik": {
     "es": "Alertas cerca del último lugar donde abrió ICEPik",
-    "id": "Notifikasi dekat lokasi terakhir Anda buka ICEPik",
+    "id": "Notifikasi di sekitar lokasi Anda saat terakhir buka ICEPik",
     "note": "Title of the warning for that switch. The privacy notice uses the same words."
   },
   "Send a test alert": {
@@ -416,7 +416,7 @@
   },
   "data breach": {
     "es": "robo de datos",
-    "id": "data bocor",
+    "id": "kebocoran data",
     "note": "“Filtración” is a leak in a roof, and “fuga” is a gas leak."
   },
   "agent (ICE)": {
@@ -527,7 +527,7 @@
   "device (phone, tablet or computer)": {
     "es": "teléfono o computadora",
     "id": "perangkat",
-    "note": "Indonesian: “perangkat” everywhere, the owner's choice. Spanish: “dispositivo” is stiff. Short of room: “este teléfono/PC”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
+    "note": "Indonesian: “perangkat”, the owner's choice; “HP” only in the texts about alerts, which go to a phone. Spanish: “dispositivo” is stiff. Short of room: “este teléfono/PC”. In the terms and the privacy notice, where every kind of device counts, use “dispositivo”."
   },
   "setup (first steps)": {
     "es": "primeros pasos",

@@ -105,8 +105,10 @@ function mayStaySame(english, note) {
 
 // The glossary's form for this language is the English word itself: readers in
 // the US say it (“Checkpoint”).
+// Placeholders don't count, on either side: “{count} no” is the glossary's “no”.
+const words = (text) => text.replace(/\{\w+\}/g, "").trim().toLowerCase();
 const chosenEnglish = (text) =>
-  Object.values(glossary ?? {}).some((entry) => typeof entry?.[lang] === "string" && entry[lang].toLowerCase() === text.toLowerCase());
+  Object.values(glossary ?? {}).some((entry) => typeof entry?.[lang] === "string" && words(entry[lang]) === words(text));
 
 // Informal address. Spanish: tú forms; Indonesian: kamu and the -mu suffix
 // (words that merely end in "mu", such as ilmu or bertemu, are left alone).

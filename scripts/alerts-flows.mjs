@@ -1259,8 +1259,8 @@ if (wants("stop")) {
   await watchNotices(page);
   await waitFor(async () => (await settings(page)).on === false, 10000, "alerts off").catch(() => undefined);
   check("not_found on open turns alerts off ('expired')", (await settings(page)).on === false);
-  await waitFor(async () => (await notices(page)).some((t) => /subscription ended/.test(t)), 5000, "the notice").catch(() => undefined);
-  check("...and a notice says they can be turned on again in Settings", (await notices(page)).some((t) => /subscription ended.*Settings/.test(t)));
+  await waitFor(async () => (await notices(page)).some((t) => /no longer signed up/.test(t)), 5000, "the notice").catch(() => undefined);
+  check("...and a notice says they can be turned on again in Settings", (await notices(page)).some((t) => /no longer signed up.*Settings/.test(t)));
   let seen = await footprint(page);
   check("...and no worker or database is left", !seen.workers && !seen.database, JSON.stringify(seen));
 

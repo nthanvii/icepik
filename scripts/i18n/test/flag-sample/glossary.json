@@ -8,5 +8,15 @@
     "es": "Checkpoint",
     "id": "Checkpoint",
     "note": "The word people in the US say."
+  },
+  "no (vote count)": {
+    "es": "no",
+    "id": "tidak",
+    "note": "The number and one word."
+  },
+  "Stop: {seconds} (deleting)": {
+    "es": "Stop: {seconds}",
+    "id": "Stop: {seconds}",
+    "note": "On the button while it counts."
   }
 }

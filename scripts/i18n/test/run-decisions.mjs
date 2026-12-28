@@ -41,6 +41,8 @@ const shift = (text) =>
     .join("");
 const es = Object.fromEntries(Object.entries(en).map(([key, text]) => [key, shift(text)]));
 write(esPath, es);
+// Indonesian is on in the app too, so check.mjs asks for its file.
+write(path.join(tmp, "id.json"), es);
 write(logPath, { causes: [] });
 
 // Two plain keys: no plural, placeholder, tag, limit or link to another text.

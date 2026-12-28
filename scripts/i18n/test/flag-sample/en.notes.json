@@ -63,6 +63,30 @@
     "labelOf": null,
     "refersTo": []
   },
+  "ok.english.count": {
+    "note": "The count of no votes: the glossary's word is the same in Spanish, and the number stands beside it.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "count": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "ok.english.stop": {
+    "note": "The glossary's own form has the placeholder.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {
+      "seconds": "a number"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "ok.question": {
     "note": "Title.",
     "screen": "settings",
