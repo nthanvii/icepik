@@ -4,6 +4,8 @@
 //     language, in the request body, without the reader's session;
 //   - Google is sent the description from the database, the language and our
 //     key in a header, and nothing else, after the characters were counted;
+//   - a reader in every other language that is switched on gets that language,
+//     and the button in it;
 //   - each description is paid for once per language, however often one
 //     reader looks and however many ask at once; a failed or an abandoned
 //     request doesn't stop the next one;
@@ -55,7 +57,8 @@ const LIMIT = 15000;
 const resultText = "Test result <strong>plain text</strong> & more";
 const explanation = "an explanation that nobody should see";
 const registry = readFileSync(new URL("../lib/i18n/languages.ts", import.meta.url), "utf8");
-const switchedOff = [...registry.matchAll(/^ {2}(\w+): \{.*enabled: false/gm)].map((m) => m[1]);
+const languages = (enabled) => [...registry.matchAll(/^ {2}(\w+): \{.*enabled: (\w+)/gm)].filter((m) => m[2] === String(enabled)).map((m) => m[1]);
+const [switchedOn, switchedOff] = [languages(true), languages(false)];
 
 const failures = [];
 let checks = 0;
@@ -123,6 +126,7 @@ let slow = 0;
 let calls = 0;
 let answered = 0;
 let spent = 0;
+let target = "";
 let rightRequests = true;
 let countedFirst = true;
 const google = createServer(async (request, response) => {
@@ -132,9 +136,10 @@ const google = createServer(async (request, response) => {
   request.setEncoding("utf8");
   for await (const part of request) body += part;
   const sent = JSON.parse(body);
+  target = sent.target;
   rightRequests &&= request.method === "POST" && request.url === "/language/translate/v2" &&
     request.headers["x-goog-api-key"] === googleKey &&
-    Object.keys(sent).sort().join() === "format,q,target" && sent.format === "text" && sent.target === "en" &&
+    Object.keys(sent).sort().join() === "format,q,target" && sent.format === "text" && switchedOn.includes(target) &&
     descriptions.has(sent.q) &&
     !["cookie", "authorization", "x-forwarded-for", "referer", "origin"].some((name) => name in request.headers);
   spent += Array.from(sent.q).length;
@@ -187,13 +192,14 @@ let browser;
 let pageError = false;
 let external = false;
 let keyInBrowser = false;
-async function openCard(street = "Market Street", { sameReader, width = 390, height = 844, sharpness = 1, location } = {}) {
+async function openCard(street = "Market Street", { sameReader, width = 390, height = 844, sharpness = 1, location, language = "en" } = {}) {
   let context = sameReader;
   if (!context) {
     context = await browser.newContext({
       viewport: { width, height },
       deviceScaleFactor: sharpness,
       colorScheme: "light",
+      locale: language,
       ...(location && { geolocation: location, permissions: ["geolocation"] }),
     });
     await installInitScripts(context);
@@ -448,6 +454,27 @@ async function switchedOnChecks() {
   check("a press at the end of a long description leaves the button and the badge in view",
     (await inView(button(far))) && (await inView(badge(far))));
   await far.context().close();
+
+  for (const language of switchedOn.filter((code) => code !== "en")) {
+    stage = `reading in ${language}`;
+    // A text that isn't translated yet shows in English.
+    const texts = { ...en, ...require(`../messages/${language}.json`) };
+    const from = calls;
+    const reader = await openCard("Market Street", { width: 320, height: 740, language });
+    const before = await button(reader).textContent();
+    const press = reader.waitForRequest(`${app}/api/translate`);
+    await button(reader).click();
+    const { language: asksFor } = (await press).postDataJSON();
+    await badge(reader).waitFor();
+    check(`${language}: the reader's language goes to our server and to Google, and marks the translation`,
+      (await reader.locator("html").getAttribute("lang")) === language && asksFor === language && target === language &&
+      (await description(reader).getAttribute("lang")) === language && (await description(reader).textContent()) === resultText);
+    check(`${language}: the button speaks the language, and it and the badge fit and are in view`,
+      before === texts["card.translate"] && (await button(reader).textContent()) === texts["card.showOriginal"] &&
+      (await wraps(reader)) && (await inView(button(reader))) && (await inView(badge(reader))));
+    check(`${language}: paid for once, beside the English one`, done(await ask(first.id, language)) && done(await ask(first.id)) && calls === from + 1);
+    await reader.context().close();
+  }
 
   stage = "failing in every way";
   const unlucky = await openCard("Washington Avenue", { height: 664 });
