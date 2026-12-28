@@ -462,9 +462,9 @@ async function switchedOnChecks() {
     const from = calls;
     const reader = await openCard("Market Street", { width: 320, height: 740, language });
     const before = await button(reader).textContent();
-    const press = reader.waitForRequest(`${app}/api/translate`);
+    const press = reader.waitForRequest(`${app}/api/translate`).catch(() => null);
     await button(reader).click();
-    const { language: asksFor } = (await press).postDataJSON();
+    const asksFor = (await press)?.postDataJSON().language;
     await badge(reader).waitFor();
     check(`${language}: the reader's language goes to our server and to Google, and marks the translation`,
       (await reader.locator("html").getAttribute("lang")) === language && asksFor === language && target === language &&
@@ -479,10 +479,10 @@ async function switchedOnChecks() {
       window.dispatchEvent(new StorageEvent("storage", { key: "icepik.language", newValue: "en" }));
     });
     const back = await translateButton(reader).waitFor().then(() => description(reader).textContent(), () => null);
-    const second = reader.waitForRequest(`${app}/api/translate`);
+    const second = reader.waitForRequest(`${app}/api/translate`).catch(() => null);
     await button(reader).click();
     check(`${language}: another language starts the card fresh, and the next press asks for that one`,
-      back === first.description && (await second).postDataJSON().language === "en");
+      back === first.description && (await second)?.postDataJSON().language === "en");
     await reader.context().close();
   }
 
