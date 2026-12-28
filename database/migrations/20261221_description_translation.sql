@@ -80,11 +80,14 @@ as $$
 declare
   v_original text;
 begin
+  -- for share: a change of the description waits until this is done, and
+  -- then finds the new row and deletes it.
   select s.description into v_original
   from public.sightings s
   where s.id = p_sighting_id
     and s.expires_at > now()
-    and s.description ~ '[^[:space:]]';
+    and s.description ~ '[^[:space:]]'
+  for share;
   if not found then
     return query select 'gone', null::text, null::text, null::timestamptz;
     return;

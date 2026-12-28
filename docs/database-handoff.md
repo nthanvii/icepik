@@ -1099,7 +1099,7 @@ Google's [attribution rules](https://docs.cloud.google.com/translate/attribution
 6. **Switch it on,** in one change together with Spanish and Indonesian: `descriptionTranslation: true`, the policy text and a new `POLICY_VERSION`, after which everyone agrees again. Run `node scripts/translate-flows.mjs` and the layout check first.
 7. **Try it on the live site.** Translate a sighting, then translate it again on another phone. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. Vercel's logs should have no line that starts with `Translate:`.
 
-To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud and make a new one.
+If tries with a wrong key have used up the day's characters, `delete from public.translation_usage;` in the SQL Editor starts the day's count again. To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud and make a new one.
 
 ### Draft for the privacy policy
 
