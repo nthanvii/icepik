@@ -2914,7 +2914,7 @@
     "refersTo": []
   },
   "card.googleRegular": {
-    "note": "The words in Google’s long badge, for screen readers and voice control. The picture stays English in every language, so copy them as they are. Don’t translate them.",
+    "note": "The words in Google’s long badge, for screen readers and voice control. The picture is in English in every language, so this text stays untranslated.",
     "screen": "card",
     "tier": 2,
     "max": 50,
@@ -2924,7 +2924,7 @@
     "refersTo": []
   },
   "card.googleShort": {
-    "note": "The words in Google’s short badge, for screen readers and voice control. The picture stays English in every language, so copy them as they are. Don’t translate them.",
+    "note": "The words in Google’s short badge, for screen readers and voice control. The picture is in English in every language, so this text stays untranslated.",
     "screen": "card",
     "tier": 2,
     "max": 40,
