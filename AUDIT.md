@@ -381,6 +381,109 @@ The first pin was a tie with its target until the font came later for people who
 
 All checks pass on the final build, except the four known failures of the accessibility check (10.2 and 10.3; 10.3 is there in dark mode too when it is asked for). Five agents with only the repository and `PROOF.md` ran the commands for stage 2 again: four on the build before the later font, one on the last build. The numbers of the checks, the bugs and the sizes were the same (the bug row of 7.5 and 7.28 depends on chance). The times fit within 10 percent, except those of the taps, of "I agree" and of the blocked main thread, which change by 10 to 40 percent from one sitting to the next. They corrected many sentences of `PROOF.md`, above all what the bug table shows and what it doesn't, and which problems stage 2 caused that are still there (1.9, 1.39, 1.41, 3.1, 3.14, 3.23, 7.30, 7.31).
 
+## The Translate button
+
+"Translate with Google" under a sighting's description, on the branch `translate-descriptions` (pull request nthanvii/icepik#42). It isn't one of the items below: it was made during this work. The owner asked for it to be finished so that it needs no audit later, so its audit is here. It ships switched off (`descriptionTranslation` in `lib/features.ts`). How it works and the owner's steps to switch it on: `docs/database-handoff.md`, "Sighting description translation".
+
+### What was found, and what was done
+
+"First version" is `da58aa7`. The reviews were made by new agents that hadn't seen the reasons for the code, and further agents tried to refute each finding. Everything here was seen in a browser, a database or the server's log before it was called real.
+
+| ID | Found | How often | Done |
+|---|---|---|---|
+| T.1 | First version: a vote waited until the translation was there (4.8 of 5 seconds), because a browser sends server actions one at a time | often | a route of its own, `POST /api/translate` |
+| T.2 | First version: each look at the same sighting was paid for again (three looks, three requests to Google) | often | each translation is saved once per sighting and language, without who asked, and goes when its sighting does |
+| T.3 | First version: Google's badge needed the font Roboto, which iPhones and most computers don't have | often | the PNGs instead of the SVGs |
+| T.4 | First version: the badge replaced ICEPik with Google's page | sometimes | a new tab, and screen readers say so |
+| T.5 | First version: after "already in your language" the button looked usable, but a press did nothing | sometimes | it looks and says that it is off |
+| T.6 | First version: on a computer the button was 19 px high | often | at least 24 px |
+| T.7 | First version: when something failed, nothing was written down, so nobody could have found out why | rare | one line in the log for each failure, never with a text, an id or a language |
+| T.8 | First version: Google's key was in the address it was sent to, where logs show it | always | in a header |
+| T.9 | Before the first review: an answer from Google that stopped halfway kept the reader waiting for minutes. Node 22's `fetch` can miss the signal to stop when it is told to refuse redirects (`redirect: "error"`) | rare | `redirect: "manual"`: the key still goes to no other address, and the signal works. A second timer around every request was there for a while and isn't needed any more |
+| T.10 | Before the first review: a description changed by hand in the moment a translation began could get the old text's translation | practically never | the sighting's row is locked for that moment |
+| T.11 | First review: running the photo migration again stopped the deletion of translations, without an error | rare | the deletion is a function and an hourly job of its own |
+| T.12 | First review: on many phones the message after a press, and Google's badge, came up below the visible part of the card | sometimes | the card scrolls them into view |
+| T.13 | First review: with large text the button didn't wrap, and the card scrolled sideways | sometimes | it wraps |
+| T.14 | First review: "This description is already in your language" isn't true for people who use ICEPik in another language than their own | sometimes | the text names the language: "already in English" |
+| T.15 | First review: a database that said nothing kept the reader waiting, and lost a translation that was ready | rare | 5 seconds for each question. A ready translation is shown even if it can't be saved |
+| T.16 | First review: the log didn't say why the database failed when it gave no code | rare | the number, or "nothing" |
+| T.17 | First review: an answer that the table can't hold was paid for again by every reader | practically never | it counts as no answer |
+| T.18 | First review: where the badge had a line of its own, it was still the short one | often | the long one, if it fits |
+| T.19 | First review: the button's check failed as soon as the button ships switched on, and some checks passed on broken copies | always | checks can switch a shipped feature off, and there are 17 more checks |
+| T.20 | First review: no check in the repository ran the new SQL | always | `scripts/demo-sql-check.mjs` runs it on a throwaway Postgres |
+| T.21 | First review: sentences in the handoff that weren't true, or missing, and a policy draft that could be misread | always | corrected |
+| T.22 | While taking the pictures for the owner: on narrow phones the card scrolled 22 to 32 px further than it had to | sometimes | the badge gets its picture only once its size is known, before anything is painted. That also keeps Safari from loading both badges |
+| T.23 | Second review: whoever had scrolled past the first line of a long description, down to the button, got no scrolling at all. A longer translation then pushed the badge and the button under the bottom edge (390x664: from about 160 characters) | sometimes | the card scrolls to the row under the text |
+| T.24 | Second review: the SQL check missed 13 of 34 deliberate mistakes, for example a cleanup that deletes everything, or tables open for the secret key | always | it misses 2 now: a day that isn't counted in UTC (Supabase's database runs on UTC), and the lock of T.10 (seen only with many connections at once, which was tried separately) |
+| T.25 | While merging: Spanish and Indonesian were switched on on 28 December 2026, and no check pressed the button as a reader of either | always | the check opens a card in each language that is on: its language goes to our server and to Google, the button and the badge fit on a small phone, and another language picked meanwhile starts the card fresh |
+| T.26 | Last review: at 200 percent text an error message can be taller than the visible part of the card, and then its first line was cut off (390x844: 35 of 179 px, in Indonesian 80 of 224; on very small phones from 150 percent on, on their side from 125) | rare | the card stops at the message's first line, also after a second press by keyboard, which the first repair had missed |
+| T.27 | Last review: the owner's steps for switching on left out where the policy text goes, that Google's disclaimer stays English and how the check accepts that, that changed translations are logged and stamped, and that "Your choices stay on this device." in Settings stops being true for the language | always | the steps name them; `scripts/i18n/check.mjs` accepts a text that stays English if its note says so |
+
+A review looked only at the fixes T.22 to T.24 and at T.9's second repair. It found no fault in them; what it saw besides is in the next table. Two more agents then reviewed the button together with Spanish, Indonesian and the choice of language on `main`, others tried to refute what they found, and one more reviewed the repairs: T.26, T.27, and some rows of the next table.
+
+### Rare problems that were left
+
+None of them loses a report or shows anything to the wrong person.
+
+| What has to happen | What goes wrong | Advice |
+|---|---|---|
+| The owner turns on Vercel's Attack Challenge Mode | The button probably fails with "try again", because its request carries no cookies. Not tried | know it, nothing to do |
+| The owner changes a description by hand, or somebody picks another language in a second tab, while the card is open and the keyboard's focus is on the button | the focus is lost once. The next Tab brings it to the new button | leave |
+| Google goes on sending after the 8 seconds | the connection stays open a little longer. The reader has the message long before | leave |
+| The description's first line and the row under it don't fit on the screen together: a phone on its side, a very low one (320x568, 375x553), or large text on a small phone | the text's start stays in view, so the badge, or part of the button, waits below until the reader scrolls | leave: the reader wants to read first |
+| Text at 150 percent or more in a computer window less than about 600 px high, or at 200 percent on a phone of 320x568 | the badge, or a third of a message, stays below the visible part, because there the whole card scrolls and not its middle part. The same at 1024x768 with 200 percent, under descriptions of about 200 characters or more | leave |
+| Indonesian at 200 percent on a small phone on its side (568x320, 667x375) | the word "Terjemahkan" is wider than the button may be, so the text part scrolls 43 px sideways, or the word sticks out by 33 px. For the moment of waiting, "Menerjemahkan…" does it at 320x568 too (34 px), and English at 568x320. The whole card scrolls sideways on its side without the button too, by 87 and 41 px | leave. Tried and works: `min-width: 0; overflow-wrap: anywhere` on `.translate-row .text-button` |
+| A second tap in the same moment and on the same place, on the right part of the button | "Show original" is shorter than "Translate with Google", so Google's badge lies under the finger by then, and Google's page opens in a new tab. The link says nothing about the sighting | leave |
+| A phone exactly 387 px wide with text at 125 percent, or 353 px with 137 percent (no common phone) | the badge takes a line of its own although a shorter one fits beside the button | leave |
+| Safari on a screen with one pixel per point (an old external monitor) | it loads the sharper badge too, 6 KB | leave |
+| Google answers with half an emoji | the reader sees it, but it can't be saved: the next reader waits up to 15 seconds and pays for it again | leave |
+| A vote extends a sighting in the same milliseconds in which the hourly cleanup deletes the links of expired ones (older than this feature) | the links and photos of that sighting go, though it stays on the map. 0 of 40 aimed tries | leave: the simple fix would break "deleted within an hour" |
+
+On `main`, and over by itself: between 19:46 and 20:04 UTC on 28 December 2026, while the Spanish and Indonesian files were in the app but switched off, returning visitors downloaded both for nothing, about 45 KB (`app/api/map-files/route.ts` counts the languages that are on, not the files). `setup-flows.mjs --only loading` fails on `c82d612` because of it. Since both languages are on (`287d4f1`), the start script asks for no language file. It can only come back if every language but English is switched off again.
+
+Seen in other code on the way, for stage 3: `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it, so that change can slip into a commit (`agentRules: false` in `next.config.ts` would stop it). After a vote, the line "Your vote" is below the visible part of the card on phones; the pressed button and the thanks are in view. The searches for an address (`app/api/search`, `app/api/reverse`) set no time limit for Nominatim (read, not tried). At very large text the card itself scrolls sideways, also without the button: by 4 px at 320x640 and 39 px at 667x375 with 200 percent, by 15 px at 568x320 with 160 percent. On the demo's screen for a forgotten password, one line reads at 4.11 to 1 at 360x667 in light mode, and at 320x200 the screen can't be reached: both go with the demo. At 320x200 the search field's shadow lies over the card's grey text, which reads at 4.35 to 1 on a black map (the same kind as 10.3: the real map is light there).
+
+`lib/turnstile.ts` asks Cloudflare in the same way as T.9, but isn't affected: about 50 stuck, silent and half-finished answers in production builds all ended after 5 seconds.
+
+### Tried without finding anything
+
+- The database: 13,023 random changes on 24 connections at once. No deadlock, and every character was counted once. Twelve readers at the same moment make one request to Google.
+- Google silent, stuck halfway, dripping or endless: the reader has an answer after 8.1 to 8.2 seconds. An answer of 60 MB: 4.9 seconds.
+- Requests from other sites, with other methods, with odd ids or languages: refused. No key, text or id in the server's log.
+- Double presses, closing the card, another language or theme halfway, a sighting that goes meanwhile, no connection, errors 403, 429 and 500.
+- Keyboard, accessibility tree and announcements, widths from 320 to 1920 px, 400 percent zoom, more space between letters and lines, forced colors, and long, Arabic, emoji and HTML texts.
+- With the button off, the page has the same HTML as on `main`.
+- Safari's engine (WebKit 26.6) and Firefox 155: pressing, scrolling, the badge, the dark mode and the keyboard.
+- Google and the database slow, silent, refusing or stuck halfway in 45 combinations, in a production build: the longest request took 27.4 of its 30 seconds. 12,000 requests for a saved translation left nothing behind on the server.
+- Every order of the four newer migrations, each run twice: the same database each time.
+
+`alerts-flows.mjs --only teardown` stopped once on this branch, with the button off, and passed in both repeats. Probably a race in the check itself; not proven.
+
+Not tried: the real Google, Vercel and Supabase, real phones, and real screen readers.
+
+### Still missing
+
+The button's 13 texts in Spanish and Indonesian. `npm run i18n:check` therefore reports 26 problems once this branch is on `main`. Nobody sees them while the button is off. They have to be there before it is switched on, and before stage 3 starts.
+
+### Checks on the last version
+
+| Check | Result |
+|---|---|
+| `scripts/translate-flows.mjs`, the button's own check | 105 of 105 |
+| Setup, recovery, photos and alerts, button off | 1,126 checks; 1,125 passed at once. The other, the double tap below, passed in all three repeats |
+| `scripts/demo-sql-check.mjs` | 10 of 10 |
+| Layout, button off, 7 sizes | 286 screens, no difference |
+| Accessibility, button on, 9 sizes, light and dark, with three pressed states | 1,398 screens. 10 failures, all known or outside the button: 10.2, 10.3, the demo's screen and the search field's shadow (above) |
+| Glass colours | 566 of 566 |
+| The database on a private Supabase, up to 24 connections at once | 80 of 80 |
+| The whole way: browser, server, private Supabase, stand-in for Google | 14 of 14 |
+| Safari's engine and Firefox | 34 and 32 of 35. One is the extra 6 KB above; the three in Firefox come from the test tool (it can't simulate dark mode there, and shows no focus ring after a scripted focus) and passed when tried by hand |
+| Types and lint | clean |
+| `npm run i18n:check` | only the 13 texts above, in both languages |
+| Size with the button off | 1.2 KB more JavaScript (compressed, all pages together) |
+
+Two of these checks fail on `main` alone. "The choice under it works after half a second" (`setup-flows.mjs --only twice`) pressed the choice of light or dark, but since 28 December 2026 the choice of language is in that place; and `--only outdated` expected the account right after the terms. ICEPik does the right thing in both, and both checks were repaired on this branch. A third, the double tap on a photo's tile, fails now and then on `main` too: it depends on how fast the test presses (known since stage 1).
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
