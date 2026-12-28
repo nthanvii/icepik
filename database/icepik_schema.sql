@@ -5,7 +5,7 @@
 -- Run it once on a fresh project. A project that already runs an earlier
 -- version keeps its data with the files in database/migrations instead
 -- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql, then
--- 20261217_sighting_photos.sql); never
+-- 20261217_sighting_photos.sql, then 20261221_description_translation.sql); never
 -- use the "Starting over" lines at the bottom on real data.
 --
 -- Dashboard settings this schema expects (Authentication section):
@@ -66,6 +66,7 @@
 --   recovery_keys       a hash of each saved account's recovery key
 --   push_subscriptions  push endpoints for alerts, by coarse square only
 --   push_vapid_tokens   the alert sender's signed token for each push service
+--   translation_usage   total description characters reserved per UTC day
 --   sighting_photos     up to 3 photos per sighting, no user id (files in Storage)
 --
 -- Privacy model (PRD Part 5):
@@ -1106,6 +1107,60 @@ select cron.schedule('purge-push-subscriptions', '17 4 * * *', 'select public.pu
 
 
 -- ---------------------------------------------------------------------
+-- Sighting description translation
+-- ---------------------------------------------------------------------
+
+-- The server looks up the text in the project that owns the sighting. An
+-- RPC keeps the sighting id in the POST body, out of request URLs and logs.
+create function public.translation_description(p_sighting_id uuid)
+returns text
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select s.description
+  from public.sightings s
+  where s.id = p_sighting_id
+    and s.expires_at > now()
+    and s.description ~ '[^[:space:]]';
+$$;
+
+-- Both maps charge the real project's counter. Only the UTC day and its
+-- total are stored, with no link to a sighting, language or reader.
+create table public.translation_usage (
+  utc_day          date primary key,
+  characters_used  integer not null check (characters_used > 0)
+);
+alter table public.translation_usage enable row level security;   -- and no policies
+revoke all on public.translation_usage from public, anon, authenticated, service_role;
+
+-- Reserve before contacting Google. On conflict, Postgres locks the day's
+-- row and checks the latest total. FOUND is false if neither the insert
+-- nor the update ran, including when the first request exceeds the limit.
+create function public.reserve_translation_characters(p_characters integer, p_limit integer)
+returns boolean
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+begin
+  insert into public.translation_usage as usage (utc_day, characters_used)
+  select (statement_timestamp() at time zone 'UTC')::date, p_characters
+  where p_characters between 1 and p_limit
+  on conflict (utc_day) do update
+  set characters_used = usage.characters_used + excluded.characters_used
+  where usage.characters_used <= p_limit - excluded.characters_used;
+  return found;
+end;
+$$;
+
+revoke execute on function public.translation_description(uuid) from public, anon, authenticated;
+revoke execute on function public.reserve_translation_characters(integer, integer) from public, anon, authenticated;
+grant execute on function public.translation_description(uuid) to service_role;
+grant execute on function public.reserve_translation_characters(integer, integer) to service_role;
+
+
+-- ---------------------------------------------------------------------
 -- Photos on reports
 -- ---------------------------------------------------------------------
 
@@ -1461,6 +1516,6 @@ alter publication supabase_realtime add table public.sightings;
 -- database/migrations/20261116_recovery_keys.sql instead.
 -- =====================================================================
 
--- drop table if exists public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
--- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
+-- drop table if exists public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
+-- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.translation_description, public.reserve_translation_characters, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;

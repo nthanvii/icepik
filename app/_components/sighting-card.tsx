@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
+import { translateSighting } from "@/app/actions/translate";
+import { featureOn } from "@/lib/features";
 import { VOTE_RADIUS_M, distanceMeters, formatDistance, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useT } from "@/lib/i18n/react";
@@ -68,7 +70,7 @@ export function SightingCard({
   onGone,
   onDeleted,
 }: Props) {
-  const { t, tr } = useT();
+  const { t, tr, lang } = useT();
   const status = statusOf(sighting);
   const title = sightingTitle(sighting);
   // A long address is cut short (one line on desktop, two on phones and
@@ -151,7 +153,11 @@ export function SightingCard({
 
       <div className="detail-body">
         <p className="detail-summary">{sightingSummary(sighting)}</p>
-        {sighting.description ? <p className="detail-description">{sighting.description}</p> : null}
+        {sighting.description && featureOn("descriptionTranslation") && sighting.description.trim() ? (
+          <Description key={`${sighting.id}:${lang}`} id={sighting.id} original={sighting.description} />
+        ) : sighting.description ? (
+          <p className="detail-description">{sighting.description}</p>
+        ) : null}
         <SightingPhotos key={sighting.id} sighting={sighting} />
         <p className="detail-status">
           <span className={`badge badge-${status}`}>{statusLabel(status)}</span>
@@ -202,6 +208,95 @@ export function SightingCard({
         )}
       </div>
     </section>
+  );
+}
+
+// Translation lives only in this card. A different sighting or language
+// mounts a fresh component, even if the previous request is still pending.
+function Description({ id, original }: { id: string; original: string }) {
+  const { t, lang } = useT();
+  const demo = useDemo();
+  const [pending, setPending] = useState(false);
+  const [translated, setTranslated] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ErrorCode | "same" | null>(null);
+
+  async function toggle() {
+    if (pending || notice === "same") return;
+    if (translated) {
+      setTranslated(null);
+      return;
+    }
+    setPending(true);
+    setNotice(null);
+    const result = await runAction(() => translateSighting(id, lang, demo));
+    setPending(false);
+    if (!result.ok) setNotice(result.code);
+    else if (result.data === null) setNotice("same");
+    else setTranslated(result.data);
+  }
+
+  return (
+    <>
+      <p className="detail-description" lang={translated ? lang : undefined} aria-live="polite">
+        {translated ?? original}
+      </p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="text-button min-h-6"
+          aria-disabled={pending || notice === "same" || undefined}
+          aria-describedby={notice ? "translation-notice" : undefined}
+          onClick={toggle}
+        >
+          {pending ? t("card.translating") : translated ? t("card.showOriginal") : t("card.translate")}
+        </button>
+        {translated ? <TranslationBadge /> : null}
+      </div>
+      <div id="translation-notice" className="detail-hint" role="status">
+        {notice === "same" ? t("card.alreadyInLanguage") : notice ? t(errorKey(notice)) : null}
+      </div>
+    </>
+  );
+}
+
+function TranslationBadge() {
+  const { t } = useT();
+  const link = useRef<HTMLAnchorElement>(null);
+  const [short, setShort] = useState(false);
+
+  useEffect(() => {
+    const row = link.current?.parentElement;
+    const button = row?.querySelector("button");
+    if (!row || !button) return;
+    // Measure the actual translated button, including any text zoom. The
+    // unscaled regular SVG is 176px wide and the short one is 122px.
+    const observer = new ResizeObserver(() => {
+      const gap = parseFloat(getComputedStyle(row).columnGap);
+      setShort(row.clientWidth - button.offsetWidth - gap < 176);
+    });
+    observer.observe(row);
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, []);
+
+  const size = short ? "short" : "regular";
+  return (
+    <a
+      ref={link}
+      href="http://translate.google.com"
+      rel="noreferrer"
+      className="flex min-h-6 shrink-0 items-center bg-(--text) dark:bg-transparent"
+    >
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcSet={`/google-translate/svg/white-${size}.svg`} />
+        <img
+          src={`/google-translate/svg/color-${size}.svg`}
+          width={short ? 122 : 176}
+          height={16}
+          alt={t(short ? "card.googleShort" : "card.googleRegular")}
+        />
+      </picture>
+    </a>
   );
 }
 

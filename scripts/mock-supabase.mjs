@@ -69,6 +69,8 @@
 // Authorization: never a body or a header), so a check can prove the demo's
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
+// GET /__mock/translation returns today's reserved character count. Set
+// MOCK_TRANSLATION=1 for distinct map and demo descriptions and a blank one.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
 // the server would alert for; POST /__mock/push deletes them all, as the
@@ -133,6 +135,9 @@ const rows = () =>
       lat,
       lng,
       location_label: label,
+      ...(process.env.MOCK_TRANSLATION === "1" && {
+        description: i === 1 ? null : DEMO ? "Demo fixture 🌎" : "Map fixture 🌎",
+      }),
       photo_count: i === FIXTURE_WITH_PHOTOS - 1 ? FIXTURE_PHOTOS.length : 0,
       confirm_count: v.confirm,
       dispute_count: v.dispute,
@@ -337,6 +342,29 @@ async function accounts(req, url) {
     return dbError("Enter your password again to make a recovery key.");
   }
   return [200, replaceKey(u)];
+}
+
+// Server-only translation RPCs. The check and increment run synchronously
+// once the request body is in, just as the SQL reserves in one statement.
+const translationUsage = new Map();
+const utcDay = () => new Date().toISOString().slice(0, 10);
+async function translation(req, url) {
+  const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(translation_description|reserve_translation_characters)$/);
+  if (!rpc || req.method !== "POST") return null;
+  if (!isAdmin(req)) return dbError(`permission denied for function ${rpc[1]}`, "42501");
+  const input = await readBody(req);
+  if (rpc[1] === "translation_description") {
+    const row = activeRows().find((r) => r.id === input.p_sighting_id);
+    return [200, row?.description?.trim() ? row.description : null];
+  }
+  const { p_characters: count, p_limit: limit } = input;
+  const day = utcDay();
+  const used = translationUsage.get(day) ?? 0;
+  if (!Number.isInteger(count) || !Number.isInteger(limit) || count < 1 || used + count > limit) {
+    return [200, false];
+  }
+  translationUsage.set(day, used + count);
+  return [200, true];
 }
 
 // Push alerts (push_subscriptions in database/icepik_schema.sql).
@@ -795,6 +823,10 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
     }
+    if (url.pathname === "/__mock/translation" && req.method === "GET") {
+      res.writeHead(200, h);
+      return res.end(JSON.stringify(translationUsage.get(utcDay()) ?? 0));
+    }
     if (url.pathname === "/__mock/age" && req.method === "POST") {
       const input = await readBody(req);
       const email = input.username ? `${input.username}${LOGIN_DOMAIN}` : null;
@@ -833,7 +865,8 @@ http
     requests.push({ method: req.method, path: url.pathname, secretKey: isAdmin(req) });
     if (requests.length > 5000) requests.shift();
     const answer =
-      (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
+      (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ??
+      (await translation(req, url)) ?? (await photos(req, url));
     if (answer) {
       const [code, json, raw] = answer;
       res.writeHead(code, raw ? { ...h, "Content-Type": "image/jpeg" } : h);

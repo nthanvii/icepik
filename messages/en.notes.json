@@ -1173,6 +1173,76 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.translationOff": {
+    "note": "The feature is switched off. The server refuses even a direct request.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationNotConfigured": {
+    "note": "The server lacks a required key. Do not name any credential.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationLanguage": {
+    "note": "The requested language is outside ICEPik’s list.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationGone": {
+    "note": "The sighting has expired, disappeared or has no description.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationLimit": {
+    "note": "The shared daily limit would be exceeded. It resets at midnight UTC.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationFailed": {
+    "note": "The database or translation service failed. The original stays on the card.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.translationTimeout": {
+    "note": "Google did not finish within the time limit.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "error.sightingMissing": {
     "note": "Database: a vote on a deleted sighting. The card then closes.",
     "screen": "error",
@@ -2789,6 +2859,66 @@
     "placeholders": {
       "name": "a short place name from the search result"
     },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.translate": {
+    "note": "Button under a sighting description. Sends just the description to Google for translation into the reader’s current language. Keep Google as written.",
+    "screen": "card",
+    "tier": 1,
+    "max": 32,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.translating": {
+    "note": "The translation request is in progress. The original stays visible.",
+    "screen": "card",
+    "tier": 2,
+    "max": 25,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.showOriginal": {
+    "note": "Button beside the Google attribution badge. Restores the description as posted. Keep short for narrow phones.",
+    "screen": "card",
+    "tier": 2,
+    "max": 22,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.alreadyInLanguage": {
+    "note": "Google detected the app’s current language. The original stays visible.",
+    "screen": "card",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.googleRegular": {
+    "note": "Alternative text for the full attribution badge linking to Google Translate. Keep Google Translate as written.",
+    "screen": "card",
+    "tier": 2,
+    "max": 50,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "card.googleShort": {
+    "note": "Alternative text for the short attribution badge linking to Google Translate. Keep Google as written.",
+    "screen": "card",
+    "tier": 2,
+    "max": 40,
+    "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
