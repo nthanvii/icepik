@@ -481,7 +481,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 1.1 Set `<html lang>` in the root layout. For more than one language, use `app/[lang]/layout.tsx` with `<html lang={lang}>` and `generateStaticParams`.
 - **Status:** Pass (one language).
-- **Evidence:** `<html lang="en">`. ICEPik is English only in this pass, so there is no `[lang]` segment. A second language is under 4.1–4.3.
+- **Evidence:** `<html lang="en">`. ICEPik is English only in this pass, so there is no `[lang]` segment. A second language is under 4.1–4.3. Since 28 December 2026 Spanish and Indonesian are on: the server sets `en`, `es` or `id` from Accept-Language, and the browser corrects it.
 - **Where:** `app/layout.tsx`.
 
 ### 1.2 Give every route a unique, descriptive, translated `<title>` with the Metadata API. The route announcer reads `document.title`, then `<h1>`, then the URL path.
@@ -599,11 +599,11 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 4.1 Set `lang` on the page and on passages in another language (WCAG 3.1.1 and 3.1.2).
 - **Status:** Pass.
-- **Evidence:** `lang="en"`; all text is English. Street names and organisation names are proper names, which 3.1.2 exempts. Text people type (descriptions, place names) has no language marked; it is user content.
+- **Evidence:** `lang="en"`; all text is English. Street names and organisation names are proper names, which 3.1.2 exempts. Text people type (descriptions, place names) has no language marked; it is user content. Since 28 December 2026 Spanish and Indonesian are on: `<html lang>` is `en`, `es` or `id`.
 - **Where:** `app/layout.tsx`.
 
 ### 4.2 Translate hidden strings too (aria-labels, alt text, titles), and prefer visible labels.
-- **Status:** Not in this pass (English only, decision 3).
+- **Status:** Done on 28 December 2026: hidden and visible texts come from `messages/<code>.json`. The evidence is from before.
 - **Evidence:** Hidden strings in use: aria-labels on icon buttons (Settings, Search, Clear search, Save this place, Close, Close sighting, Show where I am, Zoom in, Zoom out, Pause/Play background motion, Show/Remove/Delete <place>), pin titles from `map-pins.ts`, the hidden `<h1>`, the skip link, the hidden status lines (search, notices, searched place, pick hint, "opens in a new tab"), `alt="ICEPik"`, `nav aria-label`. **What it would need:** all of these, and every visible string, moved into per-language message files; most icon buttons have no visible label (Ask first if visible labels are wanted).
 - **Where:** `map-app.tsx`, `map-buttons.tsx`, `search-box.tsx`, `settings-dialog.tsx`, `sighting-card.tsx`, `lava-lamp.tsx`, `map-pins.ts`.
 
