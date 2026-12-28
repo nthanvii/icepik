@@ -88,9 +88,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const pluralBases = (messages) =>
   [...new Set(Object.keys(messages).filter((k) => k.endsWith(".other")).map((k) => k.slice(0, -".other".length)))];
 const PLURAL_SUFFIX = /\.(zero|one|two|few|many|other)$/;
-// Words a translation may keep as they are. Google's two badges are pictures
-// with these words in English.
-const SAME_OK = /^(?:Powered by Google Translate|Translated by Google|ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$/u;
+// Words a translation may keep as they are.
+const SAME_OK = /^(?:ICEPik|ICE|mi|km|m|[\d.,:]+|\{\w+\}|<\/?\w+>|[\s\p{P} ])*$/u;
 
 const en = JSON.parse(read(path.join(dir, "en.json")));
 const notes = JSON.parse(read(path.join(dir, "en.notes.json")));
@@ -103,6 +102,10 @@ const glossary = fs.existsSync(glossaryFile) ? JSON.parse(read(glossaryFile)) : 
 const words = (text) => text.replace(/\{\w+\}/g, "").trim().toLowerCase();
 const chosenEnglish = (code, text) =>
   Object.values(glossary ?? {}).some((entry) => typeof entry?.[code] === "string" && words(entry[code]) === words(text));
+
+// A whole text whose note says so stays English, as in flag.mjs: the words in
+// Google's badge, for example.
+const keepsWhole = (note) => /\bkeep it as it is\b|\bstays untranslated\b/i.test(note?.note ?? "");
 
 // --- English and its notes -------------------------------------------------------
 
@@ -154,7 +157,7 @@ function checkLanguage(code, formatLocale, messages) {
         problem(`${label} ${key}`, `placeholders ${JSON.stringify(placeholders(text))}, English has ${JSON.stringify(placeholders(en[key]))}`);
       }
       if (!same(tags(text), tags(en[key]))) problem(`${label} ${key}`, `tags ${JSON.stringify(tags(text))}, English has ${JSON.stringify(tags(en[key]))}`);
-      if (text === en[key] && !SAME_OK.test(text) && !chosenEnglish(code, text)) problem(`${label} ${key}`, "identical to English");
+      if (text === en[key] && !SAME_OK.test(text) && !chosenEnglish(code, text) && !keepsWhole(notes[key])) problem(`${label} ${key}`, "identical to English");
     }
     const note = notes[key];
     if (note?.max && text.length > note.max) problem(`${label} ${key}`, `${text.length} characters, more than ${note.max}`);

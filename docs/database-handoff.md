@@ -1101,8 +1101,16 @@ Google's [attribution rules](https://docs.cloud.google.com/translate/attribution
    - Set Google's own limit (IAM & Admin → [Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas?service=translate.googleapis.com) → "Characters sent to general model per project per day (v2 and v3)" → Edit) to 30,000. Without it there is no limit at Google. It only matters if ICEPik's own count ever fails, and is twice as high because Google's day starts at midnight Pacific time and ICEPik's at midnight UTC.
 4. **Vercel.** Add the key as `GOOGLE_TRANSLATE_API_KEY`, in **Production** only, with **Sensitive** turned on. Vercel uses it from the next deployment on, which step 6 brings. `SUPABASE_SECRET_KEY` is already there. Don't add `GOOGLE_TRANSLATE_URL` or `NEXT_PUBLIC_FEATURES_FOR_CHECKS`: they are for checks, and the live site ignores them.
 5. **Approve the policy text** below, or change it.
-6. **Switch it on,** in one change: `descriptionTranslation: true`, the policy text in every language and a new `POLICY_VERSION`, after which everyone agrees again. First the button's 13 texts have to be there in Spanish and Indonesian (`npm run i18n:check` names what's missing): until then those readers would see the button in English. In the policy's "What this device keeps", "these choices are never sent to us" then needs an exception: a press on Translate sends the language. Run `node scripts/translate-flows.mjs` before and after. It starts `next dev`, which changes a block in `AGENTS.md`: leave that out of the commit. The layout check will list the cards as taller, because of the button: look at them, and record its baseline again only with your OK.
-7. **Try it on the live site.** Translate a sighting, then translate it again on another phone. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. Vercel's logs should have no line that starts with `Translate:`.
+6. **Switch it on,** in one change:
+   - First the button's 13 texts have to be there in Spanish and Indonesian (`npm run i18n:check` names what's missing). Until then those readers would see the button in English.
+   - `descriptionTranslation: true` in `lib/features.ts`.
+   - The policy text in every language, directly after "What our providers see", because the item after that says who can be made to hand over what they have. In "What this device keeps", "these choices are never sent to us" needs an exception: a press on Translate sends the language.
+   - Google's disclaimer under it, word for word, so in English in every language: with `lang="en"`, and with "stays untranslated" in its note, which `npm run i18n:check` then accepts.
+   - A new `POLICY_VERSION`, after which everyone agrees again.
+   - When the translations of the changed texts are approved: `npm run i18n:stamp -- --lang es` and `npm run i18n:stamp -- --lang id`, or the check calls them stale.
+   - `node scripts/translate-flows.mjs` before and after. It starts `next dev`, which changes a block in `AGENTS.md`: leave that out of the commit.
+   - The layout check will list the cards as taller, because of the button: look at them, and record its baseline again only with your OK.
+7. **Try it on the live site.** Translate a sighting, then translate it again on another phone in the same language. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. (Another language is asked for and counted once more.) Vercel's logs should have no line that starts with `Translate:`.
 
 If tries with a wrong key have used up the day's characters, `delete from public.translation_usage;` in the SQL Editor starts the day's count again. To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud, make a new one, change it in Vercel and redeploy (Deployments > ⋯ > Redeploy).
 
@@ -1110,7 +1118,7 @@ If tries with a wrong key have used up the day's characters, `delete from public
 
 A draft: the owner decides on the words before it goes into `app/_components/policy.tsx`.
 
-> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description to Google as it was written, with any place or name in it, and the language you use ICEPik in. We don't send Google your IP address, your account or the pin's position. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
+> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description to Google as it was written, with any place or name in it, and the language you use ICEPik in. We don't send Google your IP address, your account or the pin's position. Google's badge beside a translation is a link: if you open it, Google sees your IP address, as any website does. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
 
 Google's disclaimer, word for word, to go under it:
 
