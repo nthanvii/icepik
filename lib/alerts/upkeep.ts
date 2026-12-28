@@ -3,6 +3,8 @@
 //   - each open, and on coming back after an hour: refreshAlerts() registers
 //     the worker again, checks permission and the subscription, and sends
 //     the current squares (which renews the server's 30 days);
+//   - each open with alerts off: releaseLeftover() ends what an ICEPik that was
+//     closed while turning them on left behind;
 //   - back online: sends a change the server hasn't confirmed;
 //   - saved places added, moved, renamed or removed: sends the new squares;
 //   - the last-opened option: the first position within 30 s of opening (or
@@ -21,6 +23,7 @@ import {
   msSinceRefresh,
   recordLastSpot,
   refreshAlerts,
+  releaseLeftover,
   retryPending,
   writeAlertTexts,
   syncPlaces,
@@ -67,7 +70,8 @@ export function useAlertsUpkeep({
 
   // Each open, and on coming back after an hour or more.
   useEffect(() => {
-    if (!enabled || !on) return;
+    if (!enabled) return;
+    if (!on) return void releaseLeftover();
     if (msSinceRefresh() >= HOUR_MS) void refreshAlerts();
     const onVisible = () => {
       if (document.visibilityState === "visible" && msSinceRefresh() >= HOUR_MS) void refreshAlerts();
@@ -94,14 +98,15 @@ export function useAlertsUpkeep({
   }, [enabled, on, wording]);
 
   // Saved places changed (not on the first render: the refresh covers it).
-  const signature = JSON.stringify([places, customPlaces]);
-  const seen = useRef<string | null>(null);
+  // Both stay the same object until what is stored changes (device-storage.ts).
+  const seen = useRef<{ places: SavedPlaces; customPlaces: CustomPlace[] } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     const previous = seen.current;
-    seen.current = signature;
-    if (previous !== null && previous !== signature && on) void syncPlaces();
-  }, [enabled, on, signature]);
+    seen.current = { places, customPlaces };
+    if (!previous || (previous.places === places && previous.customPlaces === customPlaces)) return;
+    if (on) void syncPlaces();
+  }, [enabled, on, places, customPlaces]);
 
   // The last-opened spot: once per open (or per turning the option on).
   const fixDeadline = useRef(0);

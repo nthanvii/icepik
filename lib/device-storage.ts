@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ALERT_DISTANCES_MI, DEFAULT_ALERT_DISTANCE_MI, MAX_ALERT_PLACES } from "./push-cells";
+import { BACKGROUND_MOTION_KEY, LANGUAGE_KEY, POLICY_KEY } from "./start-script";
 import { THEME_KEY } from "./theme-script";
 
 // Things ICEPik keeps only in this browser's localStorage. Never cookies:
 // cookies travel to the server with every request.
-const POLICY_KEY = "icepik.policy-version";
 // Saved places are kept apart for the demo at /demo, so a demo shown on a
 // shared screen never draws the person's real home, work or named places, and
 // places added in the demo don't appear on the real map.
@@ -14,8 +14,6 @@ const LOCATION_KEY = "icepik.location";
 // Places people add and name themselves. Names can say a lot ("Mom's
 // house"), so like home and work they never leave this browser.
 const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.custom-places" };
-// "on" or "off": the moving background (Settings, "Moving background").
-const BACKGROUND_MOTION_KEY = "icepik.background-motion";
 // "on": messages (the app's notices) stay until closed, with no time limit.
 const KEEP_NOTICES_KEY = "icepik.keep-notices";
 // "mi" or "km" (Settings, "Distances"). No key: as the language does.
@@ -33,12 +31,8 @@ const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
 // (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
 // for that account only. Kept apart for the demo, like saved places.
 const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
-// The language chosen in ICEPik: a code from lib/i18n/languages.ts. No key:
-// follow the phone's languages. Like everything here it never leaves this
-// browser: a language can hint at where someone is from.
-const LANGUAGE_KEY = "icepik.language";
 
-function onDemoPage() {
+export function onDemoPage() {
   if (typeof window === "undefined") return false;
   const path = window.location.pathname;
   return path === "/demo" || path.startsWith("/demo/");
@@ -100,8 +94,16 @@ function useStored(key: string) {
   );
 }
 
+export function readAcceptedPolicyVersion() {
+  return read(POLICY_KEY);
+}
+
 export function useAcceptedPolicyVersion() {
   return useStored(POLICY_KEY);
+}
+
+export function readStoredLanguage() {
+  return read(LANGUAGE_KEY);
 }
 
 export function useStoredLanguage() {
@@ -390,6 +392,10 @@ export function clearDeviceStorage() {
   write(POLICY_KEY, null);
 }
 
+// Places chosen on Guam used to be saved a whole turn too far west when the
+// map was dragged there across the date line.
+const wrapped = (lng: number) => (Math.abs(lng) <= 180 ? lng : ((((lng + 180) % 360) + 360) % 360) - 180);
+
 function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
   if (!raw) return [];
   try {
@@ -403,7 +409,7 @@ function parseCustomPlaces(raw: string | null | undefined): CustomPlace[] {
           typeof place?.lat === "number" &&
           typeof place?.lng === "number",
       )
-      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng }));
+      .map(({ id, name, lat, lng }) => ({ id, name: cleanName(name), lat, lng: wrapped(lng) }));
   } catch {
     return [];
   }
@@ -417,7 +423,7 @@ function parsePlaces(raw: string | null | undefined): SavedPlaces {
     for (const name of ["home", "work"] as const) {
       const place = value[name] as Partial<SavedPlace> | undefined;
       if (typeof place?.lat === "number" && typeof place?.lng === "number") {
-        places[name] = { lat: place.lat, lng: place.lng };
+        places[name] = { lat: place.lat, lng: wrapped(place.lng) };
       }
     }
     return places;

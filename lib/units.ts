@@ -53,7 +53,11 @@ export function useUnits() {
       within: (meters: number) => formatSetDistance(meters, units, "words", language),
       short: (meters: number) => formatSetDistance(meters, units, "short", language),
       // How near someone must be to confirm or dispute: "0.6 miles", "1 km".
-      voteLimit: formatSetDistance(VOTE_RADIUS_M, units, "words", language),
+      // Worked out only when asked for: a phone's first number format takes
+      // long, and the map's first pins don't need one.
+      get voteLimit() {
+        return formatSetDistance(VOTE_RADIUS_M, units, "words", language);
+      },
     };
   }, [choice, language]);
 }

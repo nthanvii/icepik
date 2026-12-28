@@ -69,16 +69,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Pages only: skip Next.js assets, images and the map search API.
   matcher: [
-    // Pages only: skip Next.js assets, images, the map search API and
-    // link prefetches.
-    {
-      source:
-        "/((?!_next/static|_next/image|api/|favicon.ico|brand/|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
+    "/((?!_next/static|_next/image|api/|favicon.ico|brand/|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

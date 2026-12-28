@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/database.types";
 import { projectFor } from "./config";
+import { sessionFetch } from "./renewals";
 
 /**
  * Supabase client for server code (server actions, route handlers).
@@ -18,6 +19,7 @@ export async function createClient(demo = false) {
   const { url, key, cookieName } = projectFor(demo);
 
   return createServerClient<Database>(url!, key!, {
+    global: { fetch: sessionFetch },
     ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
     cookies: {
       getAll() {

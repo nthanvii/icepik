@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  alertSupport,
+  useAlertSupport,
   disableAlerts,
   enableAlerts,
   prepareAlerts,
@@ -62,7 +62,7 @@ export function AlertsSettings({
   const shows = (...pages: AlertsPage[]) => !page || pages.some((name) => here.includes(name));
   const settings = useAlertSettings();
   const location = useLocationAnswer();
-  const [support, setSupport] = useState(alertSupport);
+  const support = useAlertSupport();
   const [ready, setReady] = useState(false);
   // The warning's box: unticked each time the screen opens.
   const [understood, setUnderstood] = useState(false);
@@ -77,7 +77,9 @@ export function AlertsSettings({
   const [said, setSaid] = useState<{ key: MessageKey | null; page?: AlertsPage }>({ key: null });
   const setStatus = (key: MessageKey | null) => setSaid({ key, page });
   // In the setup, only on the page where it was done.
-  const status = said.page === page ? said.key : null;
+  // The security check has finished: the wait for it is over.
+  const waited = said.key === "alerts.captchaWait" && token !== null;
+  const status = said.page === page && !waited ? said.key : null;
   const { t, tr } = useT();
   const units = useUnits();
   const statusId = useId();
@@ -89,7 +91,7 @@ export function AlertsSettings({
   useEffect(() => {
     clearTimeout(releaseTimer);
     let cancelled = false;
-    if (alertSupport() === "ok") {
+    if (support === "ok") {
       void prepareAlerts().then((ok) => {
         if (!cancelled) setReady(ok);
       });
@@ -98,7 +100,7 @@ export function AlertsSettings({
       cancelled = true;
       releaseTimer = setTimeout(() => void releaseAlerts(), 0);
     };
-  }, []);
+  }, [support]);
 
   // After alerts turn on or off, the button that was used is gone: focus
   // moves to the heading of the new state, once it has rendered.
@@ -146,7 +148,6 @@ export function AlertsSettings({
     void pending.then((result) => {
       setBusy(false);
       setStatus(result.status);
-      setSupport(alertSupport());
       if (result.ok) {
         focusState();
       } else if (captchaEnabled) {

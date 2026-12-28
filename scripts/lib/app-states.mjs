@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blockCarto } from "../stand-in-tile.mjs";
 import { pseudo } from "../i18n/pseudo.mjs";
+import { opened } from "./opened.mjs";
 
 function option(name, fallback) {
   const at = process.argv.indexOf(`--${name}`);
@@ -56,12 +57,17 @@ export async function showLanguage(context, code = lang, texts = {}) {
   );
 }
 
-// The screen is final once the splash is gone (the shell keeps it until
-// useLanguageSetup() has applied the language). Then <html lang> must be the
-// language asked for: a language that couldn't load falls back to English,
-// which must never pass as “no problems”.
+// The screen is final once the app shell has decided what to show: it takes
+// the inline script's marks off <html> (data-start, lib/start-script.ts), and
+// the splash is gone. Until then the terms are the server's, which don't
+// react yet. Then <html lang> must be the language asked for: a language that
+// couldn't load falls back to English, which must never pass as “no problems”.
 export async function waitForLanguage(page, code = lang) {
-  await page.waitForFunction(() => document.body && !document.querySelector(".splash"), null, { timeout: 30000 });
+  await page.waitForFunction(
+    () => document.body && !document.documentElement.hasAttribute("data-start") && !document.querySelector(".splash"),
+    null,
+    { timeout: 30000 },
+  );
   if (!code) return;
   const shown = await page.evaluate(() => document.documentElement.lang);
   if (shown !== code) {
@@ -256,7 +262,7 @@ export async function holdToTheEnd(page) {
 
 export async function openApp(page) {
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
   await page.waitForFunction(() => !document.querySelector(".starter"));
   await settle(page);
 }
@@ -277,7 +283,7 @@ async function openProfileMenu(page) {
 async function openSettings(page, tab = "account") {
   await openProfileMenu(page);
   await page.click(`#profile-menu [data-tab="${tab}"]`);
-  await page.waitForSelector(".modal .settings");
+  await opened(page, ".modal .settings");
 }
 
 async function mapPoint(page) {
@@ -376,7 +382,7 @@ async function startReportAt(page, onPin, layout) {
   // Upright phones: the Reports sheet covers the map and its button.
   if (layout === "phone") await page.click(".rail-home");
   await page.click(".report-button");
-  await page.waitForSelector(".modal .report-form");
+  await opened(page, ".modal .report-form");
 }
 
 // --- Account recovery (as in scripts/capture-layout.mjs) --------------------
@@ -473,7 +479,7 @@ const RECOVERY_STEPS = {
   },
   async "forgot-demo"(page) {
     await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon", { state: "attached" });
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     await page.waitForFunction(() => !document.querySelector(".starter"));
     await settle(page);
     await openForgot(page);
@@ -552,6 +558,8 @@ const RECOVERY_STEPS = {
     if (!(await reportWithPhotos(page, layout))) return false;
     const photo = page.locator("dialog.photo-viewer[open] .cover-stage img");
     const box = await photo.boundingBox();
+    // Just after it opened, a tap is taken for the rest of a double tap.
+    await page.waitForTimeout(550);
     await photo.click({ position: { x: box.width * 0.62, y: box.height * 0.42 } });
     await page.waitForSelector('dialog.photo-viewer[open] .photo-cover[aria-pressed="true"]');
   },
@@ -589,7 +597,7 @@ async function alertsState(page, flag) {
     { flag, places: ALERT_PLACES },
   );
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForSelector(".pin-icon", { state: "attached" });
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
 }
 
 async function openAlerts(page) {
@@ -653,7 +661,7 @@ const ALERT_STEPS = {
 async function openSetup(page, target = "theme") {
   await openSettings(page, "general");
   await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
-  await page.waitForSelector('.modal-layer[data-kind="setup"]:not([hidden]) .setup');
+  await opened(page, '.modal-layer[data-kind="setup"]:not([hidden]) .setup');
   await setupTo(page, target);
   await page.waitForTimeout(300);
 }
@@ -789,12 +797,12 @@ export const STEPS = {
   },
   async pick(page) {
     await page.click(".report-button");
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
   },
   async name(page) {
     await openSettings(page, "places");
     await page.getByRole("button", { name: either("Add a place") }).click();
-    await page.waitForSelector(".pick-banner");
+    await opened(page, ".pick-banner");
     const { x, y } = await mapPoint(page);
     await page.mouse.click(x, y);
     await page.waitForSelector(".place-form");
@@ -888,7 +896,7 @@ export const STEPS = {
   // the list of groups (phones).
   async rights(page) {
     await page.click(".rail-rights");
-    await page.waitForSelector(".modal .rights");
+    await opened(page, ".modal .rights");
   },
   // The first group, with every resource's "What you'll find and languages"
   // opened (on phones, opened from the list). It has a highlighted DHS or

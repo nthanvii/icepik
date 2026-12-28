@@ -20,8 +20,8 @@ Branch: `claude/friendly-mayer-yr7kj8`, from `origin/main` (`b674278`), with `ma
 - [x] Phase 2. Build against the mock (built before approval, at the owner's request to try it; the
       recommended answers to the questions below are what was built)
   - [x] Layout baseline compared (on this branch: see "Results" below for what moved and why)
-  - [x] Database: migration, schema, types, handoff (the demo file needs no change: the demo runs
-        the same schema and the same hour)
+  - [x] Database: migration, schema, types, handoff (the demo runs the same schema and the same
+        hour; its own file did need a change, made later: `AUDIT.md`, 9.2)
   - [x] Server: `app/actions/photos.ts`, `lib/jpeg.ts`, the `purge-photos` Edge Function
   - [x] Browser: re-encoding (`lib/photos.ts`), the report form, the sighting card, the photo viewer
   - [x] Texts in `messages/en.json` and notes; the policy text drafted (now kept under "Policy text

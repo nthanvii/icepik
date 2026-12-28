@@ -8,6 +8,7 @@ import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import type { PhotoAccess } from "@/lib/photo-access";
 import type { PreparedPhoto } from "@/lib/photos";
 import { runAction } from "@/lib/run-action";
 import {
@@ -37,7 +38,7 @@ import {
   StatusIcon,
 } from "./icons";
 import { shortPlaceName } from "./map-pins";
-import { PhotoPicker, type PhotoAccess } from "./photo-picker";
+import { PhotoPicker } from "./photo-picker";
 import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
 
@@ -46,9 +47,9 @@ const COUNTER_FROM = 40;
 
 type Props = {
   point: Point;
-  // The report started at a searched place. `moved`: the pin was moved away
-  // from the spot found for it; onReturn puts it back there.
-  searched?: { label: string; moved: boolean; onReturn: () => void } | null;
+  // The report is at a searched place. `spot`: the one found for it; `moved`:
+  // the pin was moved away from there; onReturn puts it back.
+  searched?: { label: string; spot: Point; moved: boolean; onReturn: () => void } | null;
   sightings: Sighting[];
   myPosts: ReadonlySet<string>;
   now: number;
@@ -56,6 +57,8 @@ type Props = {
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
   onTyped?: (typed: boolean) => void;
+  // The report is posted, and its photos are still to be sent.
+  onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
   // Whether the report is being posted: the form stays open until it's done.
@@ -98,6 +101,7 @@ export function ReportForm({
   onMoveSpot,
   onCancel,
   onTyped,
+  onSent,
   onPosted,
   onBusy,
   onShowSighting,
@@ -114,6 +118,15 @@ export function ReportForm({
   // The suggested label fills the field until the person edits it.
   const [suggested, setSuggested] = useState<{ key: string; label: string } | null>(null);
   const [typedLabel, setTypedLabel] = useState<string | null>(null);
+  // Another place searched for while the pin is moved: what was typed named the
+  // last one, so the street there fills the field again. A pin moved by hand
+  // keeps it: that is mostly the same corner, put right.
+  const searchedSpot = searched ? `${searched.spot.lat},${searched.spot.lng}` : null;
+  const [labelledSpot, setLabelledSpot] = useState(searchedSpot);
+  if (searchedSpot !== labelledSpot) {
+    setLabelledSpot(searchedSpot);
+    setTypedLabel(null);
+  }
   // An example of a location, under the box: too long for the box itself on
   // phones. It comes once the box is found empty, so the form stays short for
   // everyone else, and then stays, so nothing moves while the person types.
@@ -129,6 +142,9 @@ export function ReportForm({
   const showDetails = !phone || detailsOpen || description !== "";
   const charactersLeft = LIMITS.description - description.length;
   const [busy, setBusy] = useState(false);
+  // The sightings when "Post sighting" was pressed: live updates bring this
+  // report too, while it's being posted, and it isn't one to confirm instead.
+  const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -158,6 +174,8 @@ export function ReportForm({
     return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
   // Only while posting: waiting for a photo, Cancel still closes the form.
+  // The pin and the sightings nearby are held then too: the report is on its
+  // way with the pin as it was, and the form closes by itself.
   useEffect(() => {
     onBusy?.(busy);
   }, [busy, onBusy]);
@@ -172,6 +190,11 @@ export function ReportForm({
   // Which field the message is about, so the field says it's invalid and
   // points at the message (null: the message is about the whole form).
   const [problem, setProblem] = useState<"category" | "counts" | null>(null);
+  // It goes once that field is right, not only at the next "Post sighting".
+  const solved =
+    (problem === "category" && category !== null) ||
+    (problem === "counts" && parseCount(agents) !== undefined && parseCount(vehicles) !== undefined);
+  const missing = solved ? null : problem;
   // Said to screen readers when the search icon has put the pin back.
   const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -239,7 +262,7 @@ export function ReportForm({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [point.lat, point.lng]);
 
-  const nearby = sightings
+  const nearby = (sightingsBefore ?? sightings)
     .map((sighting) => ({
       sighting,
       distance: distanceMeters(point.lat, point.lng, sighting.lat, sighting.lng),
@@ -303,6 +326,7 @@ export function ReportForm({
   // The search icon replaces the "Searched" notice once the pin has moved.
   // It goes away when used, so focus moves on to "Move pin".
   function returnToSearch() {
+    if (busy) return;
     searched?.onReturn();
     setPinReturned(false);
     window.requestAnimationFrame(() => {
@@ -338,6 +362,7 @@ export function ReportForm({
     }
 
     setBusy(true);
+    setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
     const result = await runAction(() =>
@@ -354,9 +379,11 @@ export function ReportForm({
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
       setBusy(false);
+      setSightingsBefore(null);
       return setMessage(result.code);
     }
 
+    onSent(result.data.id);
     // The report is posted. Then each photo, one request each; one that
     // fails leaves the report as it is. None goes when the account changed
     // (in another tab) to one that can't add photos: it would be refused, and
@@ -404,6 +431,7 @@ export function ReportForm({
                 className="spot-searched-return"
                 aria-label={t("report.returnPin", { name: searchedName })}
                 title={t("report.returnPin", { name: searchedName })}
+                aria-disabled={busy || undefined}
                 onClick={returnToSearch}
               >
                 <SearchIcon />
@@ -412,7 +440,17 @@ export function ReportForm({
             {/* The message has a no-break space in "100 m", which keeps it together on narrow screens. */}
             <span>{t("report.pinPlaced", { distance: units.distance(PIN_ROUNDING_M) })}</span>
           </p>
-          <button ref={moveButton} type="button" className="text-button" onClick={onMoveSpot}>
+          {/* Not while the report waits for a photo either: it would be sent
+              while the person is choosing another spot. */}
+          <button
+            ref={moveButton}
+            type="button"
+            className="text-button"
+            aria-disabled={busy || waiting || undefined}
+            onClick={() => {
+              if (!busy && !waiting) onMoveSpot();
+            }}
+          >
             {t("report.movePin")}
           </button>
         </div>
@@ -433,7 +471,14 @@ export function ReportForm({
           <ul>
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
-                <button type="button" className="nearby-row" onClick={() => onShowSighting(sighting.id)}>
+                <button
+                  type="button"
+                  className="nearby-row"
+                  aria-disabled={busy || undefined}
+                  onClick={() => {
+                    if (!busy) onShowSighting(sighting.id);
+                  }}
+                >
                   <span className={`row-icon status-${statusOf(sighting)}`}>
                     <StatusIcon status={statusOf(sighting)} />
                   </span>
@@ -456,7 +501,7 @@ export function ReportForm({
 
       <fieldset
         className="choice-group"
-        aria-describedby={problem === "category" ? errorId : undefined}
+        aria-describedby={missing === "category" ? errorId : undefined}
       >
         <legend>{t("report.categoryLegend")}</legend>
         <div className="choices">
@@ -467,7 +512,7 @@ export function ReportForm({
                 name="category"
                 value={option}
                 checked={category === option}
-                aria-invalid={problem === "category" || undefined}
+                aria-invalid={missing === "category" || undefined}
                 onChange={() => setCategory(option)}
               />
               <span className="icon-chip" aria-hidden="true">
@@ -618,7 +663,7 @@ export function ReportForm({
       {/* Always in view. A message about the report shows here too, so it's
           seen wherever the form is scrolled to. */}
       <div className="sticky-actions report-actions">
-        {message ? (
+        {message && !solved ? (
           <p id={errorId} className="form-error" role="alert">
             {t(errorKey(message))}
           </p>

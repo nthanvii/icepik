@@ -5,10 +5,10 @@ import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { useUnits } from "@/lib/units";
+import { formatTime } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import {
-  clockTime,
   sightingSummary,
   sightingTitle,
   statusLabel,
@@ -47,6 +47,8 @@ function currentPosition() {
 
 type Props = {
   sighting: Sighting;
+  // Where the map's blue dot is, if it's known: it moves along with the person.
+  position: Fix | null;
   now: number;
   isMine: boolean;
   myVote: VoteType | undefined;
@@ -59,6 +61,7 @@ type Props = {
 
 export function SightingCard({
   sighting,
+  position,
   now,
   isMine,
   myVote,
@@ -185,7 +188,7 @@ export function SightingCard({
                 posted: (chunks) => (
                   <time
                     dateTime={sighting.created_at}
-                    title={t("time.postedAt", { time: clockTime(sighting.created_at) })}
+                    title={t("time.postedAt", { time: formatTime(sighting.created_at) })}
                   >
                     {chunks}
                   </time>
@@ -196,7 +199,7 @@ export function SightingCard({
           <span>
             {tr(
               "time.onMapUntil",
-              { time: clockTime(sighting.expires_at) },
+              { time: formatTime(sighting.expires_at) },
               { until: (chunks) => <time dateTime={sighting.expires_at}>{chunks}</time> },
             )}
           </span>
@@ -223,7 +226,7 @@ export function SightingCard({
         {isMine ? (
           <OwnSighting sighting={sighting} onDeleted={onDeleted} />
         ) : signedIn ? (
-          <VoteControls sighting={sighting} myVote={myVote} onVoted={onVoted} onGone={onGone} />
+          <VoteControls sighting={sighting} position={position} myVote={myVote} onVoted={onVoted} onGone={onGone} />
         ) : (
           <p className="detail-note">{t("error.accountSettingUp")}</p>
         )}
@@ -234,14 +237,26 @@ export function SightingCard({
 
 function VoteControls({
   sighting,
+  position,
   myVote,
   onVoted,
   onGone,
-}: Pick<Props, "sighting" | "myVote" | "onVoted" | "onGone">) {
+}: Pick<Props, "sighting" | "position" | "myVote" | "onVoted" | "onGone">) {
   const { t } = useT();
   const units = useUnits();
-  const [fix, setFix] = useState<Fix | null>(null);
-  const [problem, setProblem] = useState<LocationProblem | null>(null);
+  // What this card found when it looked, and where the blue dot was then.
+  const [found, setFound] = useState<{ fix: Fix | null; problem: LocationProblem | null; dot: Fix | null } | null>(null);
+  const dot = useRef(position);
+  useEffect(() => {
+    dot.current = position;
+  }, [position]);
+  const keepFix = (fix: Fix) => setFound({ fix, problem: null, dot: dot.current });
+  const keepProblem = (problem: LocationProblem) => setFound({ fix: null, problem, dot: dot.current });
+  // Once the dot has moved on, that is the newer one: somebody who was too far
+  // away and comes closer can vote, without opening the card again.
+  const moved = position !== null && position !== found?.dot;
+  const fix = moved ? { lat: roundCoord(position.lat), lng: roundCoord(position.lng) } : (found?.fix ?? null);
+  const problem = moved ? null : (found?.problem ?? null);
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
   const [message, setMessage] = useState<ErrorCode | null>(null);
@@ -252,12 +267,10 @@ function VoteControls({
     setLocating(true);
     try {
       const here = await currentPosition();
-      setFix(here);
-      setProblem(null);
+      keepFix(here);
       return here;
     } catch (error) {
-      setFix(null);
-      setProblem((error as { code?: number }).code === 1 ? "denied" : "unavailable");
+      keepProblem((error as { code?: number }).code === 1 ? "denied" : "unavailable");
       return null;
     } finally {
       setLocating(false);
@@ -276,12 +289,9 @@ function VoteControls({
       setLocating(true);
       try {
         const here = await currentPosition();
-        if (!cancelled) {
-          setFix(here);
-          setProblem(null);
-        }
+        if (!cancelled) keepFix(here);
       } catch {
-        if (!cancelled) setProblem("unavailable");
+        if (!cancelled) keepProblem("unavailable");
       } finally {
         if (!cancelled) setLocating(false);
       }

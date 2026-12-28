@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useTheme } from "@/lib/theme";
+import { currentTheme, type Theme } from "@/lib/theme";
 
 // Cloudflare Turnstile, one of the two CAPTCHA providers Supabase Auth
 // supports. Supabase checks each token on its own server with the widget's
@@ -60,27 +60,46 @@ function loadTurnstile() {
   return loading;
 }
 
+type Report = {
+  action: string;
+  onToken: (token: string | null) => void;
+  onError: () => void;
+};
+
+type Widget = { turnstile: Turnstile; id: string; theme: Theme };
+
+// Draws the check in the mode showing now, and starts it.
+function draw(turnstile: Turnstile, box: HTMLElement, latest: { current: Report }): Widget {
+  const theme = currentTheme();
+  const id = turnstile.render(box, {
+    sitekey: SITE_KEY,
+    action: latest.current.action,
+    theme,
+    callback: (token) => latest.current.onToken(token),
+    "expired-callback": () => latest.current.onToken(null),
+    "error-callback": () => {
+      latest.current.onToken(null);
+      latest.current.onError();
+    },
+  });
+  return { turnstile, id, theme };
+}
+
 // Shows the check and reports each new token, or null when it expires or
 // fails. A token works once: change resetKey after using one to get another.
 // onError means the check couldn't run: the script is blocked, or the widget
 // failed (offline, or this site isn't one of the widget's hostnames).
 // Mounting it again tries again. action names the form in Cloudflare's
 // analytics (letters, numbers, _ and -, up to 32).
-export function Captcha({
-  action,
-  onToken,
-  onError,
-  resetKey = 0,
-}: {
-  action: string;
-  onToken: (token: string | null) => void;
-  onError: () => void;
-  resetKey?: number;
-}) {
+//
+// The check can't change its own colours, and drawing it again starts it
+// over. So it keeps the mode it was drawn in when the mode changes: the
+// setup asks "light or dark?" while the check for the new account runs. It
+// takes the new mode when a new check starts anyway.
+export function Captcha({ action, onToken, onError, resetKey = 0 }: Report & { resetKey?: number }) {
   const box = useRef<HTMLDivElement>(null);
-  const widget = useRef<{ turnstile: Turnstile; id: string } | null>(null);
-  const latest = useRef({ action, onToken, onError });
-  const theme = useTheme();
+  const widget = useRef<Widget | null>(null);
+  const latest = useRef<Report>({ action, onToken, onError });
 
   useEffect(() => {
     latest.current = { action, onToken, onError };
@@ -91,18 +110,7 @@ export function Captcha({
     loadTurnstile().then(
       (turnstile) => {
         if (cancelled || !box.current) return;
-        const id = turnstile.render(box.current, {
-          sitekey: SITE_KEY,
-          action: latest.current.action,
-          theme,
-          callback: (token) => latest.current.onToken(token),
-          "expired-callback": () => latest.current.onToken(null),
-          "error-callback": () => {
-            latest.current.onToken(null);
-            latest.current.onError();
-          },
-        });
-        widget.current = { turnstile, id };
+        widget.current = draw(turnstile, box.current, latest);
       },
       () => {
         if (!cancelled) latest.current.onError();
@@ -113,18 +121,22 @@ export function Captcha({
       cancelled = true;
       if (widget.current) {
         widget.current.turnstile.remove(widget.current.id);
-        // Its token went with it: the mode changed, so a new check follows.
+        // Its token goes with it.
         latest.current.onToken(null);
       }
       widget.current = null;
     };
-    // The check can't change its own colours, so a new mode draws it again.
-  }, [theme]);
+  }, []);
 
   useEffect(() => {
-    if (resetKey && widget.current) {
-      latest.current.onToken(null);
-      widget.current.turnstile.reset(widget.current.id);
+    const now = widget.current;
+    if (!resetKey || !now || !box.current) return;
+    latest.current.onToken(null);
+    if (now.theme === currentTheme()) {
+      now.turnstile.reset(now.id);
+    } else {
+      now.turnstile.remove(now.id);
+      widget.current = draw(now.turnstile, box.current, latest);
     }
   }, [resetKey]);
 

@@ -5,6 +5,7 @@
 // reads exactly as before ("1234.5 km").
 
 import { activeLanguage, translate, translatePlural, type ActiveLanguage } from "./core";
+import { listFormat, numberFormat } from "./formatters";
 
 export const METERS_PER_MILE = 1609.344;
 
@@ -18,7 +19,7 @@ export function formatNumber(
   options?: Intl.NumberFormatOptions,
   language: ActiveLanguage = activeLanguage(),
 ) {
-  return new Intl.NumberFormat(language.locale, options).format(value);
+  return numberFormat(language.locale, options).format(value);
 }
 
 function oneDecimal(value: number, language: ActiveLanguage) {
@@ -89,5 +90,5 @@ export function formatList(
   type: Intl.ListFormatType = "conjunction",
   language: ActiveLanguage = activeLanguage(),
 ) {
-  return new Intl.ListFormat(language.locale, { style: "long", type }).format(items);
+  return listFormat(language.locale, type).format(items);
 }
