@@ -62,7 +62,8 @@
 // POST /__mock/age makes every account an hour older ({ username }: only
 // that one); POST /__mock/expire
 // expires every posted sighting (or { id }); POST /__mock/purge runs the
-// hourly cleanup's photo part and deletes the files nothing points to.
+// hourly cleanup's photo and translation parts and deletes the files nothing
+// points to.
 // GET /__mock/photos lists stored files as { name, bytes, markers, width,
 // height } (the JPEG markers up to the image data, never the bytes).
 // GET /__mock/requests lists the requests this project received (method,
@@ -70,8 +71,12 @@
 // Authorization: never a body or a header), so a check can prove the demo's
 // reset never reached the real project.
 // POST /__mock/requests clears that list.
-// GET /__mock/translation returns today's reserved character count. Set
-// MOCK_TRANSLATION=1 for distinct map and demo descriptions and a blank one.
+// GET /__mock/translation returns { used, kept }: the characters counted today
+// and, by "sighting id|language", whether a translation is kept or Google is
+// still being asked (never a text). POST /__mock/translation { used } sets
+// today's count, and { asked } makes every request under way that many
+// milliseconds older. MOCK_TRANSLATION=1 gives every fixture its own
+// description, except the second, which has none.
 // POST /__mock/renewals says how the next session renewals are answered:
 // { answer: "503" } as while Supabase Auth is down, { answer: "429" } as while
 // it has too much to do, { answer: "409" } as when several ask at once and wait
@@ -144,7 +149,7 @@ const rows = () =>
       lng,
       location_label: label,
       ...(process.env.MOCK_TRANSLATION === "1" && {
-        description: i === 1 ? null : DEMO ? "Demo fixture 🌎" : "Map fixture 🌎",
+        description: i === 1 ? null : `Map fixture ${i} 🌎`,
       }),
       photo_count: i === FIXTURE_WITH_PHOTOS - 1 ? FIXTURE_PHOTOS.length : 0,
       confirm_count: v.confirm,
@@ -387,27 +392,39 @@ async function accounts(req, url) {
   return [200, replaceKey(u)];
 }
 
-// Server-only translation RPCs. The check and increment run synchronously
-// once the request body is in, just as the SQL reserves in one statement.
+// Server-only translation functions (start_translation, finish_translation in
+// database/icepik_schema.sql). Everything after the request body is in runs
+// without a pause, as the SQL's row locks make it.
 const translationUsage = new Map();
+const translations = new Map(); // "sighting id|language" -> { text, askedAt, ticket }
 const utcDay = () => new Date().toISOString().slice(0, 10);
 async function translation(req, url) {
-  const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(translation_description|reserve_translation_characters)$/);
+  const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(start_translation|finish_translation)$/);
   if (!rpc || req.method !== "POST") return null;
   if (!isAdmin(req)) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const input = await readBody(req);
-  if (rpc[1] === "translation_description") {
-    const row = activeRows().find((r) => r.id === input.p_sighting_id);
-    return [200, row?.description?.trim() ? row.description : null];
+  const key = `${input.p_sighting_id}|${input.p_language}`;
+  const kept = translations.get(key);
+  if (rpc[1] === "finish_translation") {
+    if (kept?.ticket === input.p_ticket) {
+      if (input.p_answered) translations.set(key, { text: input.p_translated, askedAt: null, ticket: null });
+      else translations.delete(key);
+    }
+    return [204, null];
   }
-  const { p_characters: count, p_limit: limit } = input;
-  const day = utcDay();
-  const used = translationUsage.get(day) ?? 0;
-  if (!Number.isInteger(count) || !Number.isInteger(limit) || count < 1 || used + count > limit) {
-    return [200, false];
-  }
-  translationUsage.set(day, used + count);
-  return [200, true];
+  // supabase-js asks for a single object (Accept: application/vnd.pgrst.object+json).
+  const say = (state, more = {}) => [200, { state, original: null, translated: null, ticket: null, ...more }];
+  const text = activeRows().find((r) => r.id === input.p_sighting_id)?.description;
+  if (!text?.trim()) return say("gone");
+  if (kept && !kept.askedAt) return say("saved", { translated: kept.text });
+  if (kept && kept.askedAt > Date.now() - 15000) return say("wait");
+  const count = Array.from(text).length;
+  const used = translationUsage.get(utcDay()) ?? 0;
+  if (used + count > input.p_limit) return say("limit");
+  translationUsage.set(utcDay(), used + count);
+  const ticket = randomUUID();
+  translations.set(key, { text: null, askedAt: Date.now(), ticket });
+  return say("ask", { original: text, ticket });
 }
 
 // Push alerts (push_subscriptions in database/icepik_schema.sql).
@@ -866,9 +883,15 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify(requests));
     }
-    if (url.pathname === "/__mock/translation" && req.method === "GET") {
+    if (url.pathname === "/__mock/translation") {
+      if (req.method === "POST") {
+        const input = await readBody(req);
+        if ("used" in input) translationUsage.set(utcDay(), input.used);
+        for (const x of translations.values()) if (x.askedAt) x.askedAt -= input.asked ?? 0;
+      }
+      const kept = Object.fromEntries([...translations].map(([key, x]) => [key, x.askedAt ? "asking" : "kept"]));
       res.writeHead(200, h);
-      return res.end(JSON.stringify(translationUsage.get(utcDay()) ?? 0));
+      return res.end(JSON.stringify({ used: translationUsage.get(utcDay()) ?? 0, kept }));
     }
     if (url.pathname === "/__mock/renewals" && req.method === "POST") {
       renewals = await readBody(req);
@@ -898,6 +921,7 @@ http
       for (const x of photoRows.values()) if (!live.has(x.sightingId)) photoRows.delete(x.id);
       const names = toDelete();
       names.forEach((name) => bucket.delete(name));
+      for (const key of translations.keys()) if (!live.has(key.split("|")[0])) translations.delete(key);
       res.writeHead(200, h);
       return res.end(JSON.stringify({ deleted: names.length }));
     }

@@ -66,7 +66,8 @@
 --   recovery_keys       a hash of each saved account's recovery key
 --   push_subscriptions  push endpoints for alerts, by coarse square only
 --   push_vapid_tokens   the alert sender's signed token for each push service
---   translation_usage   total description characters reserved per UTC day
+--   sighting_translations  a description in another language, while it is on the map
+--   translation_usage   characters sent to Google per UTC day, one total
 --   sighting_photos     up to 3 photos per sighting, no user id (files in Storage)
 --
 -- Privacy model (PRD Part 5):
@@ -776,8 +777,9 @@ grant execute on function public.check_recovery_key(text, text) to service_role;
 
 -- Expired sightings keep their location, details and final counts (that's
 -- what the accuracy metric uses); only the person-to-sighting links go,
--- along with posting-limit hours that have already ended, and the photos
--- (their rows here, then their files: see "Photos on reports" below).
+-- along with posting-limit hours that have already ended, translations of
+-- the details, and the photos (their rows here, then their files: see
+-- "Photos on reports" below).
 create function public.purge_expired_links()
 returns void
 language plpgsql
@@ -804,6 +806,11 @@ begin
   where s.id = p.sighting_id
     and (s.expires_at <= now()
          or (not p.ready and s.created_at <= now() - interval '20 minutes'));
+
+  -- Translations of descriptions that are off the map.
+  delete from public.sighting_translations t
+  using public.sightings s
+  where s.id = t.sighting_id and s.expires_at <= now();
 
   perform public.request_photo_purge();
 end;
@@ -1107,26 +1114,25 @@ select cron.schedule('purge-push-subscriptions', '17 4 * * *', 'select public.pu
 
 
 -- ---------------------------------------------------------------------
--- Sighting description translation
+-- Sighting description translation ("Translate with Google")
 -- ---------------------------------------------------------------------
 
--- The server looks up the text in the project that owns the sighting. An
--- RPC keeps the sighting id in the POST body, out of request URLs and logs.
-create function public.translation_description(p_sighting_id uuid)
-returns text
-language sql
-stable
-security definer set search_path = ''
-as $$
-  select s.description
-  from public.sightings s
-  where s.id = p_sighting_id
-    and s.expires_at > now()
-    and s.description ~ '[^[:space:]]';
-$$;
+-- Each description is translated once per language and kept while the
+-- sighting is on the map, so more readers, or the same one again, cost
+-- nothing more. Nothing here says who asked. asked_at is set only while
+-- Google is being asked. A finished row has none, and no text either if
+-- the description was already in that language.
+create table public.sighting_translations (
+  sighting_id  uuid not null references public.sightings (id) on delete cascade,
+  language     text not null check (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'),
+  translated   text check (char_length(translated) <= 4000),
+  asked_at     timestamptz default now(),
+  primary key (sighting_id, language)
+);
+alter table public.sighting_translations enable row level security;   -- and no policies
+revoke all on public.sighting_translations from public, anon, authenticated, service_role;
 
--- Both maps charge the real project's counter. Only the UTC day and its
--- total are stored, with no link to a sighting, language or reader.
+-- What Google was sent, as one total per UTC day.
 create table public.translation_usage (
   utc_day          date primary key,
   characters_used  integer not null check (characters_used > 0)
@@ -1134,30 +1140,116 @@ create table public.translation_usage (
 alter table public.translation_usage enable row level security;   -- and no policies
 revoke all on public.translation_usage from public, anon, authenticated, service_role;
 
--- Reserve before contacting Google. On conflict, Postgres locks the day's
--- row and checks the latest total. FOUND is false if neither the insert
--- nor the update ran, including when the first request exceeds the limit.
-create function public.reserve_translation_characters(p_characters integer, p_limit integer)
-returns boolean
+-- Nobody can edit a sighting in the app. If the owner takes something out of
+-- a description by hand, its translations go at the same moment.
+create function public.forget_translations()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  delete from public.sighting_translations t where t.sighting_id = new.id;
+  return null;
+end;
+$$;
+
+create trigger after_description_change
+  after update of description on public.sightings
+  for each row when (old.description is distinct from new.description)
+  execute function public.forget_translations();
+
+-- What the server should do about one description in one language:
+--   gone   no such sighting on the map, or it has no description
+--   saved  here is the translation (null: already in that language)
+--   wait   someone else is asking Google right now; look again soon
+--   limit  the day's characters are used up
+--   ask    send `original` to Google, then call finish_translation()
+-- Only one caller at a time gets `ask`, and its characters are counted
+-- before Google is asked. They are never given back: even a request that
+-- timed out may have been billed. If the server stopped halfway, someone
+-- else may ask again after 15 seconds, longer than it waits for Google.
+create function public.start_translation(p_sighting_id uuid, p_language text, p_limit integer)
+returns table (state text, original text, translated text, ticket timestamptz)
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  v_original text;
+begin
+  select s.description into v_original
+  from public.sightings s
+  where s.id = p_sighting_id
+    and s.expires_at > now()
+    and s.description ~ '[^[:space:]]';
+  if not found then
+    return query select 'gone', null::text, null::text, null::timestamptz;
+    return;
+  end if;
+
+  insert into public.sighting_translations as t (sighting_id, language)
+  values (p_sighting_id, p_language)
+  on conflict (sighting_id, language) do update
+  set asked_at = now()
+  where t.asked_at <= now() - interval '15 seconds';
+  if not found then
+    return query
+      select case when t.asked_at is null then 'saved' else 'wait' end, null::text, t.translated, null::timestamptz
+      from public.sighting_translations t
+      where t.sighting_id = p_sighting_id and t.language = p_language;
+    -- The other request failed at this very moment.
+    if not found then
+      return query select 'wait', null::text, null::text, null::timestamptz;
+    end if;
+    return;
+  end if;
+
+  insert into public.translation_usage as u (utc_day, characters_used)
+  select (now() at time zone 'UTC')::date, char_length(v_original)
+  where char_length(v_original) <= p_limit
+  on conflict (utc_day) do update
+  set characters_used = u.characters_used + excluded.characters_used
+  where u.characters_used + excluded.characters_used <= p_limit;
+  if not found then
+    delete from public.sighting_translations t
+    where t.sighting_id = p_sighting_id and t.language = p_language;
+    return query select 'limit', null::text, null::text, null::timestamptz;
+    return;
+  end if;
+
+  return query select 'ask', v_original, null::text, now();
+end;
+$$;
+
+-- Keeps Google's answer (p_translated null: already in that language), or,
+-- if there was none, lets the next reader ask again. p_ticket is the one
+-- start_translation() gave, so an answer that comes after someone else has
+-- taken over, or after the description has changed, is dropped.
+create function public.finish_translation(
+  p_sighting_id uuid, p_language text, p_ticket timestamptz, p_answered boolean, p_translated text
+)
+returns void
 language plpgsql
 volatile
 security definer set search_path = ''
 as $$
 begin
-  insert into public.translation_usage as usage (utc_day, characters_used)
-  select (statement_timestamp() at time zone 'UTC')::date, p_characters
-  where p_characters between 1 and p_limit
-  on conflict (utc_day) do update
-  set characters_used = usage.characters_used + excluded.characters_used
-  where usage.characters_used <= p_limit - excluded.characters_used;
-  return found;
+  if p_answered then
+    update public.sighting_translations t
+    set translated = p_translated, asked_at = null
+    where t.sighting_id = p_sighting_id and t.language = p_language and t.asked_at = p_ticket;
+  else
+    delete from public.sighting_translations t
+    where t.sighting_id = p_sighting_id and t.language = p_language and t.asked_at = p_ticket;
+  end if;
 end;
 $$;
 
-revoke execute on function public.translation_description(uuid) from public, anon, authenticated;
-revoke execute on function public.reserve_translation_characters(integer, integer) from public, anon, authenticated;
-grant execute on function public.translation_description(uuid) to service_role;
-grant execute on function public.reserve_translation_characters(integer, integer) to service_role;
+revoke execute on function public.forget_translations() from public, anon, authenticated;
+revoke execute on function public.start_translation(uuid, text, integer) from public, anon, authenticated;
+revoke execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) from public, anon, authenticated;
+grant execute on function public.start_translation(uuid, text, integer) to service_role;
+grant execute on function public.finish_translation(uuid, text, timestamptz, boolean, text) to service_role;
 
 
 -- ---------------------------------------------------------------------
@@ -1516,6 +1608,6 @@ alter publication supabase_realtime add table public.sightings;
 -- database/migrations/20261116_recovery_keys.sql instead.
 -- =====================================================================
 
--- drop table if exists public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
--- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.translation_description, public.reserve_translation_characters, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
+-- drop table if exists public.sighting_translations, public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
+-- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;

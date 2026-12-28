@@ -10,7 +10,9 @@ import { demoSupabaseUrl, supabaseUrl } from "./config";
  * - app/actions/push.ts for push alerts, including /api/push/renew
  * - lib/photo-server.ts for the private photo bucket, after the database
  *   has checked the person's own session
- * - app/actions/translate.ts for the active description and daily counter
+ * - app/api/translate/route.ts for translated descriptions, through two
+ *   database functions that only answer for sightings on the map
+ * Never create a secret-key client anywhere else.
  * Never give a secret key a NEXT_PUBLIC_ name.
  */
 

@@ -1,59 +1,74 @@
 import "server-only";
-
-import { request as httpRequest, type IncomingMessage } from "node:http";
-import { request as httpsRequest } from "node:https";
-import { json } from "node:stream/consumers";
-import type { ActionResult } from "@/app/actions/sightings";
 import type { LangCode } from "@/lib/i18n/languages";
 
 const GOOGLE = "https://translation.googleapis.com";
 const TIMEOUT_MS = 8000;
 
-// Next's fetch traces include the full URL. Keep the API key out of those
-// traces, never follow redirects, and time out the body as well as the headers.
-function post(url: URL, body: string, signal: AbortSignal) {
-  const request = url.protocol === "http:" ? httpRequest : httpsRequest;
-  return new Promise<IncomingMessage>((resolve, reject) => {
-    const headers = { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) };
-    const req = request(url, { method: "POST", headers, signal }, resolve);
-    req.on("error", reject);
-    req.end(body);
-  });
+export type Google = { address: string; key: string };
+
+/**
+ * Google's address and our key, or null if translation isn't set up here.
+ * Only the live site uses Google's real address by itself. Anywhere else
+ * GOOGLE_TRANSLATE_URL has to name one, so that a check, a preview or a
+ * laptop that has a key can't send it a description by accident.
+ */
+export function googleSetup(): Google | null {
+  const address = process.env.VERCEL_ENV === "production" ? GOOGLE : process.env.GOOGLE_TRANSLATE_URL?.trim();
+  const key = process.env.GOOGLE_TRANSLATE_API_KEY?.trim();
+  return address && key ? { address, key } : null;
 }
+
+// text null: the description was already in the reader's language.
+export type GoogleAnswer =
+  | { ok: true; text: string | null }
+  | { ok: false; code: "translationFailed" | "translationTimeout" };
 
 type TranslationResponse = {
   data?: { translations?: { translatedText?: unknown; detectedSourceLanguage?: unknown }[] };
 };
 
-// A null result means the source was already in the reader's language.
-// Only call this after reserving the cost, even for language detection.
-export async function translateDescription(
-  description: string,
-  target: LangCode,
-  key: string,
-): Promise<ActionResult<string | null>> {
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+/**
+ * Asks Google for one description in one language. Only call this after
+ * start_translation() has counted its characters.
+ */
+export async function askGoogle(description: string, target: LangCode, google: Google): Promise<GoogleAnswer> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  // The limit is kept here too: while Node's fetch reads an answer that
+  // stopped halfway, it can miss the signal and wait for minutes.
+  const tooLong = new Promise<never>((_, reject) => signal.addEventListener("abort", reject));
   try {
-    const base = process.env.VERCEL_ENV === "production" ? GOOGLE : process.env.GOOGLE_TRANSLATE_URL || GOOGLE;
-    const url = new URL("/language/translate/v2", base);
-    url.searchParams.set("key", key);
-    const body = JSON.stringify({ q: description, target, format: "text" });
-    const response = await post(url, body, timeout);
-    if (response.statusCode !== 200) {
-      response.destroy();
-      return { ok: false, code: "translationFailed" };
-    }
-    const answer = (await json(response)) as TranslationResponse;
-    const result = answer?.data?.translations?.[0];
-    if (
-      typeof result?.detectedSourceLanguage !== "string" || !result.detectedSourceLanguage ||
-      typeof result.translatedText !== "string" || !result.translatedText.trim()
-    ) {
-      return { ok: false, code: "translationFailed" };
-    }
-    return { ok: true, data: result.detectedSourceLanguage === target ? null : result.translatedText };
+    return await Promise.race([exchange(description, target, google, signal), tooLong]);
   } catch {
-    // Network errors can contain the URL (including the key). Never pass them on.
-    return { ok: false, code: timeout.aborted ? "translationTimeout" : "translationFailed" };
+    console.error(signal.aborted ? "Translate: Google took too long" : "Translate: no usable answer from Google");
+    return { ok: false, code: signal.aborted ? "translationTimeout" : "translationFailed" };
   }
+}
+
+async function exchange(q: string, target: LangCode, google: Google, signal: AbortSignal): Promise<GoogleAnswer> {
+  const response = await fetch(new URL("/language/translate/v2", google.address), {
+    method: "POST",
+    // The key goes in a header, never in the address: addresses end up in
+    // the host's logs and traces.
+    headers: { "Content-Type": "application/json", "X-goog-api-key": google.key },
+    body: JSON.stringify({ q, target, format: "text" }),
+    cache: "no-store",
+    redirect: "error",
+    signal,
+  });
+  if (!response.ok) {
+    // The number alone, so that a refused key or a used-up quota shows in
+    // the logs. Never the request or the answer.
+    console.error(`Translate: Google answered ${response.status}`);
+    await response.body?.cancel();
+    return { ok: false, code: "translationFailed" };
+  }
+  const answer = (await response.json()) as TranslationResponse;
+  const result = answer?.data?.translations?.[0];
+  if (
+    typeof result?.detectedSourceLanguage !== "string" || !result.detectedSourceLanguage ||
+    typeof result.translatedText !== "string" || !result.translatedText.trim()
+  ) {
+    throw new Error("no translation");
+  }
+  return { ok: true, text: result.detectedSourceLanguage === target ? null : result.translatedText };
 }
