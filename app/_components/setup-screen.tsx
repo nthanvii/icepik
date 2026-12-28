@@ -14,29 +14,33 @@ import {
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings, type AlertsPage } from "./alerts-settings";
 import { useDemo } from "./demo-context";
-import { ArrowIcon, BellIcon, CheckIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
+import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import { keepFocusInList } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
+import { languageInfo } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 import { ALERT_SQUARE_M, ONE_MILE_M } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
+import { LanguageChoice } from "./language-choice";
 import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 
-// The setup: light or dark, account, location, saved places and alerts, one
-// step at a time. A long step has short pages, so a phone shows each whole:
-// nobody has to scroll to find what to do or what a choice can reveal. Light or dark comes first, so the rest already shows in it.
+// The setup: language, light or dark, account, location, saved places and
+// alerts, one step at a time. A long step has short pages, so a phone shows
+// each whole: nobody has to scroll to find what to do or what a choice can
+// reveal. The language comes first, then light or dark, so the rest already shows in them.
 // It opens by itself once, after the terms are agreed, and again from
 // Settings ("Open setup"). It sits over the live map, which it steps away
 // from to show the person where they are and to let them place their home,
 // work and other places. Nothing here is sent anywhere that the same choice
 // in Settings or on the map wouldn't send: each step uses the same code.
 
-type Step = "theme" | "account" | "location" | "places" | "alerts" | "done";
+type Step = "language" | "theme" | "account" | "location" | "places" | "alerts" | "done";
 
 const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
+  language: "setup.stepLanguage",
   theme: "setup.stepTheme",
   account: "setup.stepAccount",
   location: "setup.stepLocation",
@@ -87,6 +91,7 @@ type Line = { key: MessageKey; values?: Values } | null;
 
 // The steps' icons in the sidebar (tablets and desktop), as in Settings.
 const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
+  language: <GlobeIcon />,
   theme: <ThemeIcon />,
   account: <PersonIcon />,
   location: <LocateIcon />,
@@ -126,10 +131,10 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const roomy = !compact;
   // The demo has no alerts.
   const steps: Step[] = demo
-    ? ["theme", "account", "location", "places", "done"]
-    : ["theme", "account", "location", "places", "alerts", "done"];
+    ? ["language", "theme", "account", "location", "places", "done"]
+    : ["language", "theme", "account", "location", "places", "alerts", "done"];
   // Every screen on the way here, the one you're on last: Back returns to it.
-  const [trail, setTrail] = useState<Screen[]>([{ step: "theme" }]);
+  const [trail, setTrail] = useState<Screen[]>([{ step: "language" }]);
   const alertsOn = useAlertSettings().on;
   const support = useAlertSupport();
   const shown = (screen: Screen) => pageOf(screen, alertsOn, roomy);
@@ -208,7 +213,8 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
 
   const content = (
     <StepPlace value={place}>
-      {step === "theme" ? <ThemeStep onNext={next} /> : null}
+      {step === "language" ? <LanguageStep onNext={next} /> : null}
+      {step === "theme" ? <ThemeStep onBack={back} onNext={next} /> : null}
       {step === "account" ? (
         <AccountStep
           settings={settings}
@@ -313,11 +319,11 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   );
 }
 
-// "Step 3 of 5: Location", for the step's heading. null on the summary.
+// "Step 4 of 6: Location", for the step's heading. null on the summary.
 const StepPlace = createContext<string | null>(null);
 
 // The step's heading: it takes focus when the step opens. Screen readers read
-// "Step 3 of 5: Location" with it, every time. On the first step, where the
+// "Step 4 of 6: Location" with it, every time. On the first step, where the
 // dialog itself takes focus, it's the dialog's description (map-app.tsx). The
 // id is on the visible words alone, which name the step's section.
 function StepHeading({ children }: { children: React.ReactNode }) {
@@ -403,9 +409,24 @@ function NotConnected({ title, onBack, onNext }: { title: string; onBack: () => 
   );
 }
 
+// --- Language ------------------------------------------------------------
+
+function LanguageStep({ onNext }: { onNext: () => void }) {
+  const { t } = useT();
+  return (
+    <>
+      <section className="settings-section" aria-labelledby="setup-step-title">
+        <StepHeading>{t("setup.languageHeading")}</StepHeading>
+        <LanguageChoice labelledBy="setup-step-title" />
+      </section>
+      <StepButtons onNext={onNext} />
+    </>
+  );
+}
+
 // --- Light or dark -------------------------------------------------------
 
-function ThemeStep({ onNext }: { onNext: () => void }) {
+function ThemeStep({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const { t } = useT();
   return (
     <>
@@ -413,7 +434,7 @@ function ThemeStep({ onNext }: { onNext: () => void }) {
         <StepHeading>{t("setup.themeHeading")}</StepHeading>
         <ThemeChoice labelledBy="setup-step-title" />
       </section>
-      <StepButtons onNext={onNext} />
+      <StepButtons onBack={onBack} onNext={onNext} />
     </>
   );
 }
@@ -901,7 +922,7 @@ function DoneStep({
   onBack: () => void;
   onFinish: () => void;
 }) {
-  const { t, tp } = useT();
+  const { t, tp, lang } = useT();
   const demo = useDemo();
   const alerts = useAlertSettings();
   const themeChoice = useThemeChoice();
@@ -914,6 +935,10 @@ function DoneStep({
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{t("setup.doneHeading")}</StepHeading>
         <dl className="setup-summary">
+          <div>
+            <dt>{t("setup.doneLanguage")}</dt>
+            <dd>{languageInfo(lang).name}</dd>
+          </div>
           <div>
             <dt>{t("setup.doneTheme")}</dt>
             <dd>{t(THEME_LABEL[themeChoice])}</dd>

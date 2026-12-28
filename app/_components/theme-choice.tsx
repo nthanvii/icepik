@@ -37,7 +37,7 @@ function MiniMap({ option }: { option: Choice }) {
   );
 }
 
-// Same as this device, light or dark: the setup's first step and Settings,
+// Same as this device, light or dark: the setup's second step and Settings,
 // General. The app and the map behind it change as soon as one is tapped.
 export function ThemeChoice({ labelledBy }: { labelledBy: string }) {
   const { t } = useT();

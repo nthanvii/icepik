@@ -243,6 +243,18 @@ export function PersonIcon() {
   );
 }
 
+// The language: a globe.
+export function GlobeIcon() {
+  return (
+    <MorphIcon
+      weight={LINE}
+      reach={9.75}
+      body="M12 2.25a9.75 9.75 0 1 1 0 19.5 9.75 9.75 0 0 1 0-19.5Z"
+      details={<path d="M2.25 12h19.5M12 2.25c-5.5 5.75-5.5 13.75 0 19.5M12 2.25c5.5 5.75 5.5 13.75 0 19.5" {...ink} />}
+    />
+  );
+}
+
 // Light or dark: half and half. Filled, the two halves have changed places.
 export function ThemeIcon() {
   return (

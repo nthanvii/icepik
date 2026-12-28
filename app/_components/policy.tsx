@@ -8,7 +8,8 @@ import type { MessageKey } from "@/lib/i18n/core";
 // keeping messages on 15 December 2026, photos on reports on 17 December 2026,
 // the choice of light or dark on 22 December 2026, the closed Know Your
 // Rights card, the choice of miles or kilometers and the distances in both units
-// on 23 December 2026. The words live in messages/en.json (one message per list item, tier
+// on 23 December 2026, the choice of language and what Vercel can tell from its
+// download on 28 December 2026. The words live in messages/en.json (one message per list item, tier
 // 1); changing them changes the terms, so it needs the owner's approval and a
 // new POLICY_VERSION (policy-version.ts).
 const TERMS: MessageKey[] = [

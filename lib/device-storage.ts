@@ -110,9 +110,8 @@ export function useStoredLanguage() {
   return useStored(LANGUAGE_KEY);
 }
 
-// code null: follow the phone again. False when it couldn't be stored. The
-// language picker calls this; the consent screen only when "I agree" is
-// tapped.
+// code null: follow the phone again. False when it couldn't be stored. Only
+// for chooseLanguage() (lib/i18n/react.tsx), which downloads its texts first.
 export function rememberLanguage(code: string | null) {
   return write(LANGUAGE_KEY, code);
 }

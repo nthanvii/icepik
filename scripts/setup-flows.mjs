@@ -8,7 +8,7 @@
 //   - it never asks for location by itself: the Location step asks, "Not
 //     now" is remembered and nothing asks after it, and closing the setup
 //     early leaves the map's own first-visit ask as it was;
-//   - light or dark comes first: the app, the map (pictures and vectors) and
+//   - the language comes first, light or dark second: the app, the map (pictures and vectors) and
 //     the browser bar change at once and follow the device until one is
 //     picked, the choice is there from the first frame of the next visit,
 //     and Settings and "Clear this device" change and forget it;
@@ -70,7 +70,7 @@
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
 //            places,alerts,pages,finish,settings,demo,phone,loading,outline,
 //            waiting,late,position,map,messages,outdated,cards,twice,
-//            pins,moves,gestures,drawing,search,spot,sea,language
+//            pins,moves,gestures,drawing,search,spot,sea,language,picker
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
@@ -87,7 +87,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { either, guard, holdToTheEnd, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
+import { either, guard, holdToTheEnd, languageMessages, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
 import { opened } from "./lib/opened.mjs";
@@ -294,7 +294,7 @@ async function waitSetupShown(page, timeout) {
 }
 const waitSetupAway = (page) => page.waitForSelector(`${SETUP}[hidden]`, { state: "attached", timeout: 15000 });
 const heading = (page) => page.evaluate(() => document.querySelector("#setup-step-title")?.textContent ?? "");
-// "Step 2 of 5: Account": read by screen readers with the heading that takes focus.
+// "Step 3 of 6: Account": read by screen readers with the heading that takes focus.
 const progress = (page) => page.evaluate(() => document.querySelector("[data-setup-heading] #setup-step-place")?.textContent ?? "");
 // Focus moves a frame after the screen changes: wait up to a second for it.
 const activeIs = (page, selector) =>
@@ -522,7 +522,7 @@ if (wants("first")) {
   const page = await firstVisit();
   await waitSetupShown(page);
   check("The setup opens by itself after the terms", await setupOpen(page));
-  check("It starts at Step 1 of 5: Light or dark", (await progress(page)) === "Step 1 of 5: Light or dark");
+  check("It starts at Step 1 of 6: Language", (await progress(page)) === "Step 1 of 6: Language");
   const focus = await page.evaluate(() => {
     const dialog = document.activeElement?.closest('[role="dialog"]');
     return dialog ? document.getElementById(dialog.getAttribute("aria-labelledby"))?.textContent : null;
@@ -532,7 +532,7 @@ if (wants("first")) {
   await page.waitForTimeout(2500);
   check("Nothing asks for location while the setup is open", (await geoCalls(page)) === 0);
   check("The map's location line isn't shown over the setup", !(await notice(page)).includes("asks for your location"));
-  await shot(page, "setup-theme");
+  await shot(page, "setup-language");
 
   // Close (X): remembered, and the map asks for location as a first visit does.
   await page.click(`${SETUP} .modal-head .icon-button`);
@@ -575,7 +575,7 @@ if (wants("first")) {
   await slow.context().close();
 }
 
-// Light or dark: the setup's first step, Settings, the device's own setting,
+// Light or dark: the setup's second step, Settings, the device's own setting,
 // the browser bar's colour and the map, drawn both ways.
 if (wants("theme")) {
   const shown = (page) => page.evaluate(() => document.documentElement.dataset.theme);
@@ -609,6 +609,7 @@ if (wants("theme")) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await agree(page);
   await waitSetupShown(page);
+  await toStep(page, "Light or dark");
   check("Same as this device is picked at the start", (await picked(page)) === "device" && (await shown(page)) === "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForFunction(() => document.documentElement.dataset.theme === "dark", null, { timeout: 3000 }).catch(() => {});
@@ -622,7 +623,7 @@ if (wants("theme")) {
   await shot(page, "setup-theme-light");
   await toStep(page, "Alerts");
   await toSummary(page);
-  check("The last step lists the choice", (await page.locator(".setup-summary div").first().textContent()) === "Light or darkLight");
+  check("The last step lists the choice", (await page.locator(".setup-summary div").nth(1).textContent()) === "Light or darkLight");
   await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
 
@@ -685,6 +686,7 @@ if (wants("theme")) {
   await page.emulateMedia({ colorScheme: "dark" });
   await agree(page);
   await waitSetupShown(page);
+  await toStep(page, "Light or dark");
   await page.waitForFunction(() => document.querySelectorAll(".leaflet-tile-loaded").length > 3, null, { timeout: 15000 });
   check("The map's pictures are the dark ones in dark mode", asked.some((p) => p.includes("dark_nolabels")) && !asked.some((p) => p.includes("light_all")));
   let release;
@@ -718,6 +720,7 @@ if (wants("theme")) {
   await page.emulateMedia({ colorScheme: "dark" });
   await agree(page);
   await waitSetupShown(page);
+  await toStep(page, "Light or dark");
   await page.waitForSelector(".leaflet-gl-layer canvas", { timeout: 15000 }).catch(() => {});
   if (await page.locator(".leaflet-gl-layer canvas").count()) {
     await page.waitForTimeout(500);
@@ -776,7 +779,7 @@ if (wants("account")) {
     await page.waitForSelector(`${SETUP} .setup-choices`);
   }
   check("Each choice has its own warnings on the next page, named and focused for screen readers", labels.every((l) => risks[l].title.includes(l) && risks[l].items >= 2 && risks[l].named && risks[l].focused));
-  check("That page says where it is", labels.every((l) => risks[l].place === "Step 2 of 5: Account, part 2 of 2"), risks[labels[0]].place);
+  check("That page says where it is", labels.every((l) => risks[l].place === "Step 3 of 6: Account, part 2 of 2"), risks[labels[0]].place);
   check("Back keeps the choice", (await page.locator(".setup-choice:has(input:checked) .choice-label").textContent()) === labels.at(-1));
 
   await choice(page, "Log in to an existing account");
@@ -805,7 +808,7 @@ if (wants("account")) {
   await choice(page, "Stay anonymous");
   await next(page);
   await next(page);
-  check("Stay anonymous goes on to Location", (await progress(page)) === "Step 3 of 5: Location");
+  check("Stay anonymous goes on to Location", (await progress(page)) === "Step 4 of 6: Location");
   check("Each new step's heading takes focus", await activeIs(page, "[data-setup-heading]"));
   await page.context().close();
 
@@ -892,7 +895,7 @@ if (wants("preview")) {
   check("While the keyboard is in the banner, the setup waits", !(await setupOpen(page)));
   await page.keyboard.press("Escape");
   await waitSetupShown(page, 3000);
-  check("Escape returns to the setup, not out of it", (await progress(page)) === "Step 3 of 5: Location");
+  check("Escape returns to the setup, not out of it", (await progress(page)) === "Step 4 of 6: Location");
 
   // The pointer on the banner holds it too.
   await page.click("[data-setup-location]");
@@ -1152,7 +1155,7 @@ if (wants("pages")) {
       const over = await scrolls(page);
       if (over > 0) tall.push(`${await setupPage(page)} by ${over} px`);
     };
-    for (const name of ["theme", "account-choose"]) {
+    for (const name of ["language", "theme", "account-choose"]) {
       await setupTo(page, name);
       await look();
     }
@@ -1212,7 +1215,7 @@ if (wants("settings")) {
   await opened(page, ".modal .settings");
   await page.click('.settings button:text-is("Open setup")');
   await waitSetupShown(page);
-  check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 5: Light or dark" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
+  check("Settings' Open setup opens it in Settings' place", (await progress(page)) === "Step 1 of 6: Language" && !(await page.locator('.modal-layer[data-kind="settings"]').count()));
   await page.keyboard.press("Escape");
   await page.waitForSelector(SETUP, { state: "detached" });
   check("Escape closes it, and focus goes back to Settings", await activeIs(page, ".rail-settings"));
@@ -1386,7 +1389,7 @@ if (wants("demo")) {
   await agree(page);
   await waitSetupShown(page);
   check("The demo has its own setup, even after the real map's", await setupOpen(page));
-  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 4: Light or dark");
+  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 5: Language");
   await toStep(page, "Location");
   await page.click("[data-setup-location]");
   await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("demo"), null, { timeout: 15000 });
@@ -4133,6 +4136,132 @@ if (wants("language")) {
     check("...and changes the words, the dialog's and the map's", kept.words && (await page.locator(".report-button").innerText()).startsWith("["), JSON.stringify(kept));
   }
   await context.close();
+}
+
+// Choosing a language, in the setup and in Settings (language-choice.tsx).
+if (wants("picker")) {
+  const SPANISH = languageMessages("es");
+  const INDONESIAN = languageMessages("id");
+  const pick = (page, value) => page.click(`[data-language-option="${value}"]`);
+  const picked = (page) => page.evaluate(() => document.querySelector("[data-language-option] input:checked")?.value);
+  const htmlLang = (page, lang) =>
+    page.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 5000 }).then(() => true, () => false);
+  const kept = (page) => stored(page, "icepik.language");
+  const context = await newContext();
+  let page = await openPage(context);
+  await agree(page);
+  await waitSetupShown(page);
+  const names = await page.locator("[data-language-option] .choice-label").allTextContents();
+  check("The first step names each language in itself", names.includes("English") && names.includes("Español") && names.includes("Bahasa Indonesia"), names.join());
+  check("...marked with its own language", await page.evaluate(() => [...document.querySelectorAll("[data-language-option]:not([data-language-option=device]) .choice-label")].every((el) => el.lang === el.closest("label").dataset.languageOption)));
+  check("Same as this device is picked at the start, and nothing is stored", (await picked(page)) === "device" && (await kept(page)) === null);
+
+  // Its texts can't be downloaded: what is on screen stays.
+  const before = new Set(await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name)));
+  await context.setOffline(true);
+  await pick(page, "es");
+  await page.waitForSelector(`${SETUP} .form-error`, { timeout: 5000 }).catch(() => {});
+  check("Offline, it says so, and ICEPik stays as it was", (await page.locator(`${SETUP} .form-error`).textContent().catch(() => "")) === ENGLISH["error.languageLoadFailed"] && (await picked(page)) === "device" && (await kept(page)) === null && (await page.evaluate(() => document.documentElement.lang)) === "en");
+  await context.setOffline(false);
+  await pick(page, "es");
+  check("Back online, picking it again works", (await htmlLang(page, "es")) && (await kept(page)) === "es" && !(await page.locator(`${SETUP} .form-error`).count()));
+  const asked = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
+  const fresh = [...new Set(asked)].filter((name) => !before.has(name));
+  const spanishFiles = [];
+  for (const name of fresh.filter((name) => name.includes("/chunks/"))) if ((await (await fetch(name)).text()).includes(SPANISH["setup.languageHeading"])) spanishFiles.push(name);
+  check("The choice is in no address", spanishFiles.length === 1 && !fresh.some((name) => /[?&/](lang|language|locale|es)([=/&]|$)/.test(name)));
+  check("...and in no cookie", !(await context.cookies()).some(({ name, value }) => /lang|locale/i.test(name) || value === "es"));
+  check("The setup is in Spanish, still on its first step, with Español picked", (await page.locator("#setup-step-title").textContent()) === SPANISH["setup.languageHeading"] && (await picked(page)) === "es" && (await setupPage(page)) === "language");
+  check("Focus stays on the language", await activeIs(page, '[data-language-option="es"] input'));
+  await shot(page, "picker-setup-es");
+  await setupTo(page, "done");
+  check("The last step lists the language first", (await page.locator(".setup-summary div").first().textContent()) === `${SPANISH["setup.doneLanguage"]}Español`);
+  await page.click(NEXT);
+  await page.waitForSelector(SETUP, { state: "detached" });
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForMap(page);
+  check("The next visit is in the chosen language", await htmlLang(page, "es"));
+  await page.click(".rail-settings");
+  await page.click('#profile-menu [data-tab="general"]');
+  await opened(page, "[data-language-option]");
+  check("Settings shows the same choice", (await picked(page)) === "es");
+  await shot(page, "picker-settings-es");
+  await page.evaluate(() => (document.querySelector(".leaflet-container").dataset.kept = "yes"));
+  await pick(page, "id");
+  check("Settings changes it, with the map and Settings kept open", (await htmlLang(page, "id")) && (await page.locator("#language-label").textContent()) === INDONESIAN["language.label"] && (await page.evaluate(() => document.querySelector(".leaflet-container").dataset.kept === "yes")));
+  check("Distances follow the language: kilometers", (await page.locator('[data-units-option="language"] .choice-hint').textContent()) === INDONESIAN["units.kilometers"]);
+  // Quickly, one after another: the last one counts.
+  await page.locator('[data-language-option="id"] input').focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  check("The arrow keys move the choice, and the last one counts", (await htmlLang(page, "en")) && (await picked(page)) === "en" && (await kept(page)) === "en");
+  await pick(page, "es");
+  await htmlLang(page, "es");
+  await pick(page, "device");
+  check("Same as this device forgets the choice", (await htmlLang(page, "en")) && (await kept(page)) === null && (await picked(page)) === "device");
+  await pick(page, "es");
+  await htmlLang(page, "es");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".modal .settings", { state: "detached" });
+  await page.click(".rail-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .form .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 60000 });
+  check("Clear this device removes the choice", (await kept(page)) === null && (await htmlLang(page, "en")));
+  await context.close();
+
+  // The Spanish texts fail as ICEPik opens: English, and a tap on Español,
+  // which is picked already, asks for them again.
+  const [spanishFile] = spanishFiles;
+  const failing = await returning();
+  await failing.addInitScript(() => localStorage.setItem("icepik.language", "es"));
+  await failing.route(spanishFile, (route) => route.abort());
+  page = await openPage(failing);
+  await waitForMap(page);
+  const openGeneral = async () => {
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await opened(page, "[data-language-option]");
+  };
+  await openGeneral();
+  const english = (await page.locator("#language-label").textContent()) === ENGLISH["language.label"] && (await picked(page)) === "es";
+  await failing.unroute(spanishFile);
+  await pick(page, "es");
+  check("A language that failed as ICEPik opened comes with a tap on it", english && (await htmlLang(page, "es")), `in English before: ${english}`);
+  await failing.close();
+
+  // "Clear this device" while the texts of the choice are on their way.
+  const slow = await returning();
+  let letGo;
+  const until = new Promise((resolve) => (letGo = resolve));
+  await slow.route(spanishFile, async (route) => {
+    await until;
+    await route.continue().catch(() => {});
+  });
+  page = await openPage(slow);
+  await waitForMap(page);
+  await openGeneral();
+  await pick(page, "es");
+  await page.click("#settings-tab-privacy");
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .form .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 60000 });
+  letGo();
+  await page.waitForTimeout(2000);
+  check("A choice still on its way isn't kept after Clear this device", (await kept(page)) === null && (await page.evaluate(() => document.documentElement.lang)) === "en", String(await kept(page)));
+  await slow.close();
+  for (const size of ["320x640", "390x844"]) {
+    page = await firstVisit({ size });
+    await waitSetupShown(page);
+    check(`${size}: the language step fits without scrolling, up or sideways`, (await scrolls(page)) <= 0 && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
+    await shot(page, `picker-setup-${size}`);
+    await page.context().close();
+  }
 }
 
 if (wants("phone")) {

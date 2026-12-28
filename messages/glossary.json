@@ -507,7 +507,7 @@
   "Light or dark": {
     "es": "Claro u oscuro",
     "id": "Terang atau gelap",
-    "note": "Name of the choice, and of the first step. At most 18 characters. Never “ICEPik gelap”: “gelap” also means illegal, as in “imigran gelap”."
+    "note": "Name of the choice, and of the second setup step. At most 18 characters. Never “ICEPik gelap”: “gelap” also means illegal, as in “imigran gelap”."
   },
   "Light": {
     "es": "Claro",
