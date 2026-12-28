@@ -473,6 +473,16 @@ async function switchedOnChecks() {
       before === texts["card.translate"] && (await button(reader).textContent()) === texts["card.showOriginal"] &&
       (await wraps(reader)) && (await inView(button(reader))) && (await inView(badge(reader))));
     check(`${language}: paid for once, beside the English one`, done(await ask(first.id, language)) && done(await ask(first.id)) && calls === from + 1);
+    // English is picked in Settings, in another tab, with the translation open.
+    await reader.evaluate(() => {
+      localStorage.setItem("icepik.language", "en");
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.language", newValue: "en" }));
+    });
+    const back = await translateButton(reader).waitFor().then(() => description(reader).textContent(), () => null);
+    const second = reader.waitForRequest(`${app}/api/translate`);
+    await button(reader).click();
+    check(`${language}: another language starts the card fresh, and the next press asks for that one`,
+      back === first.description && (await second).postDataJSON().language === "en");
     await reader.context().close();
   }
 
