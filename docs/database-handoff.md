@@ -4,7 +4,7 @@ Nov 19, 2026 · @Juan
 
 ## Overview
 
-The ICEPik backend is ready for the MVP: a Supabase Postgres database with nine tables (including the daily translation counter), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
+The ICEPik backend is ready for the MVP: a Supabase Postgres database with ten tables (two of them for translated descriptions), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
 
 **The one rule everything follows:** nothing another user can read may connect a person to a place. Pins are public. Who posted or voted on a pin is private to that person, and those records are deleted within an hour after the pin expires. The section "What we need from you" lists how the app keeps this rule too.
 
@@ -72,7 +72,7 @@ delete from public.sightings where description = 'TEST';
 
 ## Data model
 
-Only `sightings` is public, and only while a pin is active. Browsers can also read the signed-in person's own profile, posts and votes. Database functions handle recovery keys, push alerts, photo access and the daily translation counter.
+Only `sightings` is public, and only while a pin is active. Browsers can also read the signed-in person's own profile, posts and votes. Database functions handle recovery keys, push alerts, photo access and translated descriptions.
 
 ![How the app reaches the database: 1 public table, 4 private](images/how-the-app-reaches-the-database.png)
 
@@ -106,7 +106,8 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `recovery_keys` | `user_id`, `key_hash` (SHA-256 of the key) | Nothing: the browser roles have no grants on it and there are no row policies. Only the recovery-key functions read or write it |
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `cells` (the ~2.2 km squares to alert for), `secret_hash` (SHA-256 of the device secret), `created_on`, `expires_on` (dates, no time of day) | Nothing: no grants for the browser roles and no row policies. Only the push functions, called with the secret key, read or write it. See "Push alerts" below |
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
-| `translation_usage` | `utc_day` (primary key), `characters_used` | No direct API access. The server reserves characters through `reserve_translation_characters`. |
+| `sighting_translations` | `sighting_id`, `language`, `translated` (null if the description was already in that language), `asked_at` (only while Google is being asked) | Nothing: no grants and no row policies, for the secret key either. Only the two translation functions read or write it. It never says who asked. See "Sighting description translation" below |
+| `translation_usage` | `utc_day` (primary key), `characters_used` | Nothing: the same. `start_translation()` counts the characters sent to Google each day |
 
 ### Server functions
 
@@ -129,8 +130,9 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `push_vapid_get(p_origin, p_public_key, p_subject)` | Server only (secret key) | For the sender: the stored `Authorization` value for a push service, or null unless it was signed with that public key and subject and has at least 15 minutes left |
 | `push_vapid_put(p_origin, p_public_key, p_subject, p_header, p_expires_at)` | Server only (secret key) | For the sender: stores a newly signed `Authorization` value for a push service, replacing the one before (the last write wins); `push_invalid` for an expiry that is missing, past or more than 24 hours ahead |
 | `push_cell(p_lat, p_lng)`, `push_purge()` | Nobody through the API | The square id for a point (same as `cellOf()` in `lib/push-cells.ts`), and the daily cleanup of old subscriptions and expired tokens |
-| `translation_description(p_sighting_id)` | Server only (secret key) | Returns the description of an active sighting, or null for a missing, expired or blank description |
-| `reserve_translation_characters(p_characters, p_limit)` | Server only (secret key) | Adds to today's UTC total only if the request fits. Returns true if reserved. |
+| `start_translation(p_sighting_id, p_language, p_limit)` | Server only (secret key) | Says what to do about one sighting's description in one language: `saved` (with the translation), `ask` (with the description and a ticket, its characters already counted), `wait` (another request is asking Google right now), `limit` (it doesn't fit into today's `p_limit` characters) or `gone` (no such pin on the map, or no description) |
+| `finish_translation(p_sighting_id, p_language, p_ticket, p_answered, p_translated)` | Server only (secret key) | After `ask`: saves Google's answer, or lets the next request ask again if there was none. Does nothing if the ticket is no longer the newest |
+| `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
 
 ## How to call it
 
@@ -716,7 +718,7 @@ Supabase, Vercel and CARTO's tile servers all see every visitor's IP address and
 - **Load the map only after the user agrees to the privacy policy.** Leaflet fetches CARTO's Positron tiles from `*.basemaps.cartocdn.com` (with the free key in `NEXT_PUBLIC_CARTO_KEY`), whose servers record each visitor's IP and which tiles, and so which area, they load. Keep the OpenStreetMap and CARTO attribution visible. CARTO's terms forbid proxying or caching tiles on a server.
 - **The vector map.** Where the browser has WebGL 2, MapLibre GL draws the map from CARTO's vector tiles instead of the Positron images, and lets it zoom in two steps further. Bundle MapLibre from npm like Leaflet, with its worker served from your own origin; the worker is a static file the page's policy doesn't reach, so `next.config.ts` gives it its own Content-Security-Policy allowing only CARTO's two vector hosts. The Content-Security-Policy's `connect-src` then also allows `https://basemaps.cartocdn.com` and `https://tiles.basemaps.cartocdn.com`, for the map's style, tiles, fonts and icons, which carry no key. Without WebGL 2, or when the style or the vector tiles can't be loaded, the map falls back to the images.
 - **Keep the browser's default referrer policy.** `strict-origin-when-cross-origin` sends other sites only your domain, never the page path. Don't use `no-referrer`: a CARTO key restricted to your website is checked against the Referer.
-- **Geocode on the server.** The reverse geocoder receives only the rounded point and sees Vercel's IP. Description translation is a separate server action. Never log request bodies or coordinates.
+- **Geocode on the server.** Call the reverse geocoder from a route handler with only the rounded point, so the provider sees Vercel's IP. The Translate button has a route handler of its own (`app/api/translate/route.ts`), for the same reason. Never `console.log` request bodies or coordinates: Vercel keeps runtime logs.
 - **Protect shared devices.** Add "Clear this device" in Settings to delete saved places and sign out. Once push alerts exist, it turns them off too, as "Keep the server in step" under "Push alerts" says, before it clears anything. If the account isn't saved, say that this ends it for good and offer Save account first. Keep street names out of page titles, which show in tabs and history.
 - **Don't drop new pins on the reporter's GPS position.** Let them place the pin, and suggest posting after they've left the area: a fresh pin shows roughly where its reporter is standing.
 - **Snap every new pin in the browser, and send only the snapped spot.** `snapToPinnable()` (`lib/pinnable.ts`) moves a tapped, dragged or searched point to the nearest point on the 0.001° grid that is on land and within 200 m of a road or footpath, using CARTO's vector map tiles for that area. Before checking, the map zooms in to the spot (Leaflet zoom 16) and waits for the vector map to load it, so the check reads the same tile URLs from the browser's cache. In testing at 375 px wide and up, every check's tiles came from the cache. On a 320 px wide phone, a check that reads the whole 500 m box (the nearest grid point isn't pinnable) fetched 1 or 2 of its 4 tiles from CARTO, because that screen shows less than the box. Without WebGL 2 the map shows images and has no vector tiles, so each check downloads CARTO's style once and up to about nine zoom-15 vector tiles around the spot at the moment a pin is placed: CARTO and its CDN could then link an IP address to the area of a pin that goes public moments later. If CARTO's vector tiles can't be reached, the check fails closed ("Couldn't check this spot. Try again.") and no pin is placed. It sends CARTO tile numbers only, never coordinates. The exact point, including a searched address's coordinates, never leaves the browser: only the snapped spot goes to `/api/reverse` and `postSighting`. Existing pins are left as they are.
@@ -729,7 +731,7 @@ Server actions are public endpoints: anyone can call one directly with any input
 - **Check every argument at runtime.** TypeScript types aren't enforced when a request arrives. `sightings.ts` checks types, ranges and lengths before touching the database; any new action must do the same.
 - **Build database rows field by field.** Never pass the caller's object into `.insert()` or `.update()`, or they could set fields such as `expires_at`.
 - **Take the user from the session, never from the input.** Don't add a `userId` argument: the database already knows who is calling. If an action ever needs the user on the server, use `supabase.auth.getClaims()`, never `getSession()`.
-- **Keep the secret key in one place.** Use only the clients in `lib/supabase/admin.ts`. They bypass row level security. The permitted uses are password resets (`app/actions/recovery.ts`), push alerts (`app/actions/push.ts`, including renewals), private photos (`lib/photo-server.ts`) and description translation (`app/actions/translate.ts`). Never use the cookie client for push.
+- **Keep the secret key in one place.** Only password resets (`app/actions/recovery.ts`), push alerts (`app/actions/push.ts`, which `app/api/push/renew/route.ts` calls), private photos (`lib/photo-server.ts`) and description translation (`app/api/translate/route.ts`) may use a secret key, through `lib/supabase/admin.ts` (`createAdminClient()` for the real project, `createDemoAdminClient()` for the demo's reset and photos); never create a secret-key client anywhere else, and never use the cookie client for push. It skips every database rule, so a mistake there lets any visitor do anything.
 - **Return only what the screen needs**, and pass on only ICEPik's own error messages (`P0001`). Everything else becomes "Something went wrong."
 - **Keep Next.js's defaults.** Don't add `serverActions.allowedOrigins` or raise `bodySizeLimit` without checking with the backend owner.
 - **Keep server code out of the browser.** `lib/supabase/server.ts` starts with `import 'server-only'`, so the build fails if a client component imports it.
@@ -1057,18 +1059,57 @@ Done on the real project on 17 December 2026. Still to do on the demo project; t
 
 ## Sighting description translation
 
-**Off by default.** With `descriptionTranslation: false` in `lib/features.ts`, the card shows no translation control and the server refuses all requests. Keep it off until the owner approves the privacy policy update.
+**Switched off** (`descriptionTranslation: false` in `lib/features.ts`) until the owner has approved the new privacy policy and the steps below are done. While it's off, no card shows the button and the server answers every request with `translationOff`. `/demo` never has the button.
 
-When enabled, a press sends the sighting ID, target language and project flag to `translateSighting` in `app/actions/translate.ts`. It checks the language against `lib/i18n/languages.ts` and reads the active description with `translation_description`. The browser cannot supply the text. Only the server contacts Google Cloud Translation Basic v2, sending the description and target language. It stops waiting after eight seconds.
+What happens when it's on:
 
-The primary project's `translation_usage` table holds one total per UTC day. Before each call, `reserve_translation_characters` checks and increments that total in one statement, so simultaneous requests share the **15,000-character daily limit**. A request that would exceed it spends nothing and never reaches Google. Timeouts, provider failures and descriptions already in the target language still count. The card keeps the original visible in those cases. No reader, sighting ID, language or translated text is stored with the count.
+1. A reader presses “Translate with Google”. The page sends the sighting's id and the app's language to `POST /api/translate` (`app/api/translate/route.ts`), in the body and without the session cookie. The browser never sends the text. It's a route handler and not a server action, because a browser sends its server actions one at a time: a vote would wait for a slow translation.
+2. The server calls `start_translation()`. A saved translation goes straight back to the reader. If another request is asking Google for the same one right now, the server looks again every half second, for up to 9 seconds.
+3. Only when the answer is `ask` does the server send the description and the language to Google (Cloud Translation Basic, `lib/translate.ts`). It gives up after 8 seconds.
+4. `finish_translation()` saves the answer with the ticket from step 2. A request that hasn't finished after 15 seconds loses its turn, and its answer is then ignored.
+
+What is kept:
+
+- **`sighting_translations`** holds the translated text for each sighting and language, and nothing about who asked. A translation goes when its sighting is deleted, when the hourly `purge_expired_links()` finds the sighting expired, and as soon as someone changes the description by hand. So a name that the owner takes out of a description doesn't live on in a translation.
+- **`translation_usage`** holds one number per UTC day. The characters are counted before Google is asked, in the same step that checks the limit, so many readers at the same moment can't pass **15,000 characters a day** together. That is at most 465,000 a month, under the 500,000 Google translates for free. Tries that fail stay counted. Saved translations cost nothing.
+
+What Vercel's logs can show. No line ever holds a text, an id or a language:
+
+| Line | Meaning |
+| --- | --- |
+| `Translate: the database answered PGRST202` | The migration hasn't been run on this project |
+| `Translate: Google answered <number>` | Google refused. 403: Google's own daily limit, the billing, or a key that isn't allowed to use this API. Another number: look at the key first |
+| `Translate: Google took too long` | No answer within 8 seconds |
+| `Translate: no usable answer from Google` | The connection failed, or the answer had no translation in it |
+| `Translate: not kept, the database answered <code>` | The reader got the translation, but it couldn't be saved |
+
+Google's [attribution rules](https://docs.cloud.google.com/translate/attribution): its badge stands beside every translation, unaltered, and links to `http://translate.google.com` (`public/google-translate/README.md`). Google's disclaimer has to be on the site or in the app: it's in the draft below. The HTML marking for machine translations is only for pages that search engines can read. ICEPik's translations appear only after a press, so they need none.
 
 ### Owner steps for translation
 
-1. For an existing installation, run `database/migrations/20261221_description_translation.sql` in the Supabase SQL Editor. It can be run again safely. New installations get the same definitions from `database/icepik_schema.sql`.
-2. Confirm that the final query returns true for `anon_blocked`, `signed_in_blocked` and `server_allowed`. Both functions grant execution only to `service_role` among the API roles. The table has row level security enabled and no policies.
-3. Restrict a Google key to the Cloud Translation API. Set `GOOGLE_TRANSLATE_API_KEY` as a sensitive server variable in Vercel Production only. Verify that `SUPABASE_SECRET_KEY` is present. These keys alone never turn the button on.
-4. Run `node scripts/translate-flows.mjs` with Playwright and Chromium available. The script starts local stand-ins and Next.js, supplies a throwaway key, points `GOOGLE_TRANSLATE_URL` at the local provider and sets `NEXT_PUBLIC_FEATURES_FOR_CHECKS=descriptionTranslation` for the enabled cases. Leave both overrides unset on deployments. Production ignores them.
+1. **Merge it switched off.** Nothing changes on the site.
+2. **Supabase, real project only.** SQL Editor → New query → paste `database/migrations/20261221_description_translation.sql` → Run. It is one transaction, and running it twice is safe. The last result must say `true` three times: `anon_blocked`, `signed_in_blocked`, `server_allowed`. A fresh project gets the same from `database/icepik_schema.sql`. The demo project doesn't need it.
+3. **Google Cloud,** in a project of its own:
+   - Turn on billing: Google requires it for Cloud Translation. The first 500,000 characters a month stay free.
+   - Turn on the Cloud Translation API (APIs & Services → Library).
+   - Make a key (APIs & Services → Credentials → Create credentials → API key), and under "API restrictions" allow only the Cloud Translation API.
+   - Set Google's own limit (IAM & Admin → [Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas?service=translate.googleapis.com) → "Characters sent to general model per project per day (v2 and v3)" → Edit) to 30,000. Without it there is no limit at Google. It only matters if ICEPik's own count ever fails, and is twice as high because Google's day starts at midnight Pacific time and ICEPik's at midnight UTC.
+4. **Vercel.** Add the key as `GOOGLE_TRANSLATE_API_KEY`, in **Production** only, with **Sensitive** turned on. `SUPABASE_SECRET_KEY` is already there. Don't add `GOOGLE_TRANSLATE_URL` or `NEXT_PUBLIC_FEATURES_FOR_CHECKS`: they are for checks, and the live site ignores them.
+5. **Approve the policy text** below, or change it.
+6. **Switch it on,** in one change together with Spanish and Indonesian: `descriptionTranslation: true`, the policy text and a new `POLICY_VERSION`, after which everyone agrees again. Run `node scripts/translate-flows.mjs` and the layout check first.
+7. **Try it on the live site.** Translate a sighting, then translate it again on another phone. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. Vercel's logs should have no line that starts with `Translate:`.
+
+To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud and make a new one.
+
+### Draft for the privacy policy
+
+A draft: the owner decides on the words before it goes into `app/_components/policy.tsx`.
+
+> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description and your language to Google. We don't send Google your IP address, your account or the sighting's location. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
+
+Google's disclaimer, word for word, to go under it:
+
+> THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
 ## Done when
 
@@ -1100,7 +1141,8 @@ These are outside the MVP schema. Ask before building screens that need them.
 
 - **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (since 17 December 2026 it is `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
 - **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up, so photos are off on `/demo` (`demoPhotos`). What a photo shows is sent as it is, apart from the black covers the reporter puts on it in the form (since 21 December 2026): nothing finds faces or licence plates by itself, so the form asks people to cover them, and the policy says the picture is sent as it shows. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
-- **Stretch features with no tables yet** include local news and live streaming. The description translation counter is covered under [Sighting description translation](#sighting-description-translation).
+- **Description translation: built, switched off.** See [Sighting description translation](#sighting-description-translation) for what the owner still has to do.
+- **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.
 - **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.
 - **Run the live checks before upgrading the live project.** The database was tested on a local copy, not on Supabase itself. `scripts/supabase-live-checks.mjs` runs against a scratch Supabase project set up like production (its header lists the settings) and checks what this design depends on: CAPTCHA and "Require current password" really on, anonymous sign-in with the new trigger on `auth.users`, saving an anonymous account, the `amr` claim after a sign-in and after a refresh, that a reset ends every session and that the old tokens of those sessions can't make a key or delete the account, that Supabase's own "forgot password" is refused by the hook and stores no code, and the delete rules. Supabase Auth's source already shows two of these: the current-password check applies only to users who already have a password (`internal/api/user.go`), and an admin password change logs out every session (`internal/api/admin.go` calls `UpdatePassword` with no session, which runs `Logout`). The hourly cleanup job also hasn't run on Supabase yet.

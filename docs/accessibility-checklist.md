@@ -599,7 +599,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 4.1 Set `lang` on the page and on passages in another language (WCAG 3.1.1 and 3.1.2).
 - **Status:** Pass.
-- **Evidence:** `lang="en"`; all text is English. Street names and organisation names are proper names, which 3.1.2 exempts. Text people type (descriptions, place names) has no language marked; it is user content.
+- **Evidence:** `lang="en"`; all text is English. Street names and organisation names are proper names, which 3.1.2 exempts. Text people type (descriptions, place names) has no language marked; it is user content. A description that a reader has translated (`sighting-description.tsx`, switched off for now) is marked with the reader's language.
 - **Where:** `app/layout.tsx`.
 
 ### 4.2 Translate hidden strings too (aria-labels, alt text, titles), and prefer visible labels.
