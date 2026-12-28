@@ -58,16 +58,18 @@ create function cron.schedule(a text, b text, c text) returns bigint language sq
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
 create publication supabase_realtime;
-alter default privileges in schema public grant select on tables to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 `;
 
-// One made-up description of 7 characters, from the first request to the
-// cleanup. Prints an answer per line.
+// One made-up description of 7 characters (8 bytes), from the first request to
+// the cleanup, beside one that stays on the map. Prints an answer per line.
 const TRANSLATE = `
 set session_replication_role = replica;
 insert into public.sightings (lat, lng, category, description, created_at, expires_at)
-values (39.95, -75.16, 'patrol', 'uno dos', now(), now() + interval '1 hour') returning id \\gset
+values (39.95, -75.16, 'patrol', 'uno dós', now(), now() + interval '1 hour') returning id \\gset
+insert into public.sightings (lat, lng, category, description, created_at, expires_at)
+values (39.95, -75.16, 'patrol', 'dos', now(), now() + interval '1 hour') returning id as other \\gset
 set session_replication_role = origin;
 select state from public.start_translation(:'id', 'es', 6);
 select state, original, ticket from public.start_translation(:'id', 'es', 10) \\gset
@@ -75,11 +77,19 @@ select :'state', :'original';
 select 'late' from public.finish_translation(:'id', 'es', timestamptz :'ticket' - interval '1 second', true, 'late');
 select state from public.start_translation(:'id', 'es', 10);
 select state from public.start_translation(:'id', 'id', 10);
+select 'failed' from public.finish_translation(:'id', 'es', :'ticket', false, null);
+select state from public.start_translation(:'id', 'es', 14);
+update public.sighting_translations set asked_at = now() - interval '14 seconds';
+select state from public.start_translation(:'id', 'es', 21);
+update public.sighting_translations set asked_at = now() - interval '15 seconds';
+select state, ticket from public.start_translation(:'id', 'es', 21) \\gset
+select :'state';
 select 'in time' from public.finish_translation(:'id', 'es', :'ticket', true, 'one two');
-select state, translated from public.start_translation(:'id', 'es', 10);
+select state, translated from public.start_translation(:'id', 'es', 21);
+select state from public.start_translation(:'other', 'es', 24);
 update public.sightings set description = 'uno' where id = :'id';
 select count(*) from public.sighting_translations;
-select state, ticket from public.start_translation(:'id', 'es', 10) \\gset
+select state, ticket from public.start_translation(:'id', 'es', 27) \\gset
 select :'state' from public.finish_translation(:'id', 'es', :'ticket', true, 'one');
 update public.sightings set expires_at = now() where id = :'id';
 select state from public.start_translation(:'id', 'es', 100);
@@ -87,20 +97,27 @@ select count(*) from public.sighting_translations;
 select command from cron.job where jobname = 'purge-translations' and schedule = '0 * * * *' \\gset
 :command;
 select count(*), (select characters_used from public.translation_usage) from public.sighting_translations;
-delete from public.sightings where id = :'id';
+delete from public.sightings where id = :'other';
+select count(*) from public.sighting_translations;
 select count(*) from pg_proc p, unnest(array['anon', 'authenticated']) r
 where p.proname ~ 'translation' and has_function_privilege(r, p.oid, 'execute');
 select count(*) from unnest(array['sighting_translations', 'translation_usage']) t, unnest(array['anon', 'authenticated', 'service_role']) r
 where has_table_privilege(r, 'public.' || t, 'select, insert, update, delete');
-select has_function_privilege('service_role', 'public.start_translation(uuid, text, integer)', 'execute');
+select has_function_privilege('service_role', 'public.start_translation(uuid, text, integer)', 'execute'),
+  has_function_privilege('service_role', 'public.finish_translation(uuid, text, timestamptz, boolean, text)', 'execute');
+select bool_and(relrowsecurity) from pg_class where relname in ('sighting_translations', 'translation_usage');
 `;
-const TRANSLATED = ["limit", "ask|uno dos", "late", "wait", "limit", "in time", "saved|one two", "0", "ask", "gone", "1", "", "0|10", "0", "0", "t"];
+const TRANSLATED = [
+  "limit", "ask|uno dós", "late", "wait", "limit", "failed", "ask", "wait", "ask", "in time", "saved|one two", "ask", "1", "ask", "gone", "2", "", "1|27", "0", "0", "0", "t|t", "t",
+];
 // How the database would write it all down again.
 const PARTS = `
 select pg_get_functiondef(oid), proacl from pg_proc where proname ~ 'translation' order by proname;
 select pg_get_constraintdef(oid) from pg_constraint where conrelid::regclass::text ~ 'translation' order by conname;
 select table_name, column_name, data_type, column_default, is_nullable from information_schema.columns where table_name ~ 'translation' order by 1, 2;
 select pg_get_triggerdef(oid) from pg_trigger where tgname = 'after_description_change';
+select relname, relrowsecurity, relacl from pg_class where relkind = 'r' and relname ~ 'translation' order by 1;
+select pg_get_functiondef('public.purge_expired_links'::regproc);
 select * from cron.job order by 1;
 `;
 // The two extensions only Supabase has.
