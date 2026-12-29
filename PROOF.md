@@ -1,13 +1,13 @@
 # Proof: ICEPik loads faster
 
-**In Spanish the first pin misses its target of 2.5 s by 15 thousandths of a second. In English and Indonesian every required target is met.** In English the first pin, the hardest one, comes after 2.47 s instead of 3.71, and none of the 7 runs was over the target. See "Speed".
+**All three required speed targets are met, in English, Spanish and Indonesian.** In English the first pin, the hardest target, comes after 2.36 s instead of 3.65; it may take 2.5. See "Speed".
 
 Three stages are done. "Before" is `0b2af95` (24 December 2026), where all this work started. So the difference also holds pull request 38, the photo covers.
 
 - Stage 1, loading: from `c328fd0` to `fd76638`, merged with pull request 40 (`2e7cdc9`).
 - Stage 2, the map: from `2e7cdc9` to `d572e19`, merged with pull request 41.
 - Between them and stage 3, pull requests 42 and 43 brought the Translate button (switched off until it has its key) and what came with it.
-- Stage 3, bugs, texts and styles: from `704cf87` to `d1cb5fa`, the last commit that changes the app or a check. What came after it are documents. It has four branches: `refactor/3-database`, `refactor/3-reports`, `refactor/3-accounts` and `refactor/3-styles`. Each of the last three holds the one before it; the database's is on its own, and its bugs have rows of their own.
+- Stage 3, bugs, texts and styles: from `704cf87` to `86a9a64`, the last commit that changes the app or a check. What came after it are documents. It has four branches: `refactor/3-database`, `refactor/3-reports`, `refactor/3-accounts` and `refactor/3-styles`. Each of the last three holds the one before it; the database's is on its own, and its bugs have rows of their own.
 
 This file starts with the last version. The tables of stage 2 and stage 1 are further down, as they were.
 
@@ -27,7 +27,7 @@ You need Node.js 22, git, curl and Playwright with Chromium, installed where `re
 # Paste into bash, in a fresh clone of the repository. Everything goes to
 # ../proof/<commit>; the layout check also writes pictures to /tmp/icepik-capture. END is the end of stage 3,
 # TOOLS the commit that the measuring script is taken from.
-END=d1cb5fa TOOLS=d1cb5fa
+END=86a9a64 TOOLS=86a9a64
 export NEXT_TELEMETRY_DISABLED=1
 unset NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY NEXT_PUBLIC_CARTO_KEY
 REPO=$(git rev-parse --show-toplevel); P=$(dirname "$REPO")/proof; mkdir -p "$P"
@@ -113,158 +113,198 @@ largest() {
 }
 ```
 
-`try A B "command"` builds the commit A in a folder of its own, takes the check from the commit B, starts the app and the stand-ins, and prints the totals (checks, passed, failed), then what failed, then the exit code. A check that stops before its end prints `NO TOTALS` and what had failed until then. The tables below call that "stops". The details of a failure are in `../proof/check.log`, until the next command writes over it. If the stand-ins or the app don't answer, look at `mock.log`, `demo.log` and `app-3000.log` beside it.
+`try A B "command"` builds the commit A in a folder of its own, takes the check from the commit B, starts the app and the stand-ins, and prints the totals (checks, passed, failed), then what failed, then the exit code. A check that stops before its end prints `NO TOTALS` and what had failed until then. The tables below call that "stops". The details of a failure are in `../proof/check.log`, until the next command writes over it. If it says that the stand-ins don't answer, another program may have taken one of their ports for a moment (54321 and 54322): wait a minute and repeat it. Otherwise look at `mock.log`, `demo.log` and `app-3000.log` beside it.
 
-The checks for alerts and for the glass colours start `next dev`, not the production build. `next dev` adds some lines to `AGENTS.md` in the copy under `../proof`; your clone stays as it is.
+The checks for alerts and for the Translate button start `next dev`, not the production build. `next dev` adds some lines to `AGENTS.md` in the copy under `../proof`; your clone stays as it is.
 
 ## Speed
 
-The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 4.8 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-3/`: mine in `en.json`, the checker's in `checker.json`. "Stage 2" is the middle of that stage's own sitting, so compare it only roughly.
+The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 5.2 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-3/`: mine in `en.json`, the checker's in the files that begin with `checker`. "Stage 2" is the middle of that stage's own sitting, so compare it only roughly.
 
 ```bash
 speed --calibrate --runs 7
 ```
 
-This takes about 17 minutes, and nothing else may run meanwhile. The number before `true` in its line `ran` is the slowdown it found. It ends with 1 as long as a goal is missed. Every run is in `../proof/speed.json`, until the next `speed` writes over it. Calibrating is loose, because 100 ms more or less are accepted, and a slowdown fits only one computer at one hour. So the times for tapping and `blocked` are only good to 20 to 40 percent from one sitting to the next, and `move` can be off by half. Compare the two builds of one sitting, not one build with a number from another.
+This takes about 17 minutes, and nothing else may run meanwhile. The number before `true` in its line `ran` is the slowdown it found. If it finds none it says `not-calibrated` and ends with 2: run it again (an older `speed.json` is still there then). It ends with 1 as long as a goal is missed. Every run is in `../proof/speed.json`, until the next `speed` writes over it. Calibrating is loose, because 100 ms more or less are accepted, and a slowdown fits only one computer at one hour. So the times for tapping and `blocked` are only good to 20 to 40 percent from one sitting to the next, and `move` can be off by half. Compare the two builds of one sitting, not one build with a number from another.
 
-| Name | What | `0b2af95` | Stage 2 | `3263550` |  | The checker, `d1cb5fa` | Target |
+| Name | What | `0b2af95` | Stage 2 | `86a9a64` |  | The checker, `86a9a64` | Target |
 |---|---|---|---|---|---|---|---|
-| `pin` | First pin, returning person, empty cache | 3710 (3596 to 3773) ms | 2461 ms | 2468 (2436 to 2483) ms | faster | to come | 2500: met |
-| `terms` | The terms and "I agree" are painted | 2793 (2720 to 2804) ms | 661 ms | 633 (622 to 658) ms | faster | to come | 1500: met |
-| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 239.9 KB | 244.1 KB | smaller | to come | 275: met |
-| `js` | Scripts among `kb` | 316.0 KB | 152.3 KB | 155.1 KB | smaller | to come | 185: met |
-| `reacts` | "I agree" reacts to a tap | 2830 (2747 to 2848) ms | 2282 ms | 2061 (2012 to 2115) ms | faster | to come | not slower: met |
-| `agree` | From "I agree", tapped at once, to the first pin | 1248 (1182 to 1297) ms | 1027 ms | 1015 (994 to 1078) ms | faster | to come | not slower: met |
-| `agree-read` | ...tapped after 5 seconds of reading | 968 (933 to 1011) ms | 836 ms | 506 (468 to 563) ms | faster | to come | not slower: met |
-| `blocked` | Main thread blocked until the page is quiet, returning person, empty cache | 1086 (1004 to 1178) ms | 1309 ms | 1082 (1038 to 1140) ms | no proven difference | to come | 300: missed |
-| `key` | A key in the search | 224 (208 to 248) ms | 64 ms | 112 (104 to 120) ms | faster | to come | 200: met |
-| `move` | Moving the map with 200 pins | 192 (175 to 370) ms | 252 ms | 257 (173 to 368) ms | no proven difference | to come | 200: missed |
-| `card` | Opening a pin | 520 (472 to 560) ms | 384 ms | 328 (320 to 416) ms | faster | to come | 200: missed |
-| `settings` | Opening Settings | 264 (240 to 312) ms | 280 ms | 256 (224 to 288) ms | no proven difference | to come | 200: missed |
-| `form` | Opening the report form | 120 (112 to 152) ms | 144 ms | 128 (112 to 144) ms | no proven difference | to come | 200: met |
-| `menu` | Opening the profile menu | 120 (112 to 216) ms | 136 ms | 168 (136 to 184) ms | no proven difference | to come | 200: met |
-| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | not compared | 133.8 KB | more | to come |  |
-| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | not compared | 419.2 KB | smaller | to come |  |
-| `pin-cached` | First pin, full cache | 2386 (2271 to 2606) ms | 1495 ms | 1262 (1214 to 1409) ms | faster | to come |  |
+| `pin` | First pin, returning person, empty cache | 3645 (3555 to 3704) ms | 2461 ms | 2360 (2258 to 2414) ms | faster | to come | 2500: met |
+| `terms` | The terms and "I agree" are painted | 2742 (2693 to 2800) ms | 661 ms | 616 (604 to 643) ms | faster | to come | 1500: met |
+| `kb` | Every file asked for until then and until "I agree" reacts | 575.5 KB | 239.9 KB | 244.5 KB | smaller | to come | 275: met |
+| `js` | Scripts among `kb` | 316.0 KB | 152.3 KB | 155.5 KB | smaller | to come | 185: met |
+| `reacts` | "I agree" reacts to a tap | 2779 (2718 to 2833) ms | 2282 ms | 1980 (1928 to 2062) ms | faster | to come | not slower: met |
+| `agree` | From "I agree", tapped at once, to the first pin | 1205 (1108 to 1271) ms | 1027 ms | 950 (905 to 983) ms | faster | to come | not slower: met |
+| `agree-read` | ...tapped after 5 seconds of reading | 900 (860 to 949) ms | 836 ms | 464 (379 to 892) ms | no proven difference | to come | not slower: met |
+| `blocked` | Main thread blocked until the page is quiet, returning person, empty cache | 899 (785 to 1111) ms | 1309 ms | 1012 (814 to 1094) ms | no proven difference | to come | 300: missed |
+| `key` | A key in the search | 232 (192 to 248) ms | 64 ms | 112 (88 to 144) ms | faster | to come | 200: met |
+| `move` | Moving the map with 200 pins | 181 (156 to 194) ms | 252 ms | 233 (187 to 365) ms | no proven difference | to come | 200: missed |
+| `card` | Opening a pin | 488 (416 to 512) ms | 384 ms | 304 (248 to 344) ms | faster | to come | 200: missed |
+| `settings` | Opening Settings | 240 (208 to 256) ms | 280 ms | 224 (176 to 256) ms | no proven difference | to come | 200: missed |
+| `form` | Opening the report form | 128 (96 to 136) ms | 144 ms | 120 (104 to 136) ms | no proven difference | to come | 200: met |
+| `menu` | Opening the profile menu | 120 (112 to 152) ms | 136 ms | 128 (120 to 160) ms | no proven difference | to come | 200: met |
+| `later` | Downloaded in the background after `kb`, before the tap on "I agree" | 0.0 KB | not compared | 125.4 KB | more | to come |  |
+| `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | not compared | 410.1 KB | smaller | to come |  |
+| `pin-cached` | First pin, full cache | 2106 (1976 to 2424) ms | 1495 ms | 1257 (1052 to 1400) ms | faster | to come |  |
 
-- Stage 3 was about bugs, texts and styles. It didn't make the start faster than at the end of stage 2, and not slower either.
+- Stage 3 was about bugs, texts and styles. Only its last change made the start faster: see "The first pin".
 - Goals missed: `blocked`, `move`, `card` and `settings`. They are goals, not required targets.
 - `move` is the slowest single picture of a drag, so it jumps around. In this sitting the new build is the slower one again, as in stage 2, and the ranges overlap. What was found out about it then is under "Stage 2: the speed table of its end". Stage 3 didn't touch the drawing of the map.
-- `menu` looks slower, but the ranges overlap, it meets its goal, and in Spanish and Indonesian it is as fast as before stage 3.
-- My numbers are from `3263550`. What came after it in the app are three short texts and the code that decides when they show (4.7, 6.29), so I didn't measure again. The checker measured `d1cb5fa`.
+- In English and Spanish `move` misses its goal; in Indonesian it meets it. The runs of one sitting go from 187 to 365 ms.
+- Opening a pin is faster than on `0b2af95`. For `settings` and `blocked` no difference is proven; `blocked` looks a little worse.
+
+### The first pin
+
+An earlier version of this file, for `d1cb5fa`, called this target met: my own sitting gave 2,468 ms. The checker's three sittings then gave 2,512 to 2,535 ms, and in Spanish and Indonesian 2,511 and 2,520. So the first pin was right on the line, and the time between my sitting and theirs decided it. I looked for the reason and found three:
+
+- Since Spanish and Indonesian are switched on, the page no longer asked early for its texts, in any language (1.12).
+- Stage 3's styles had grown past Leaflet, the map's largest file. So Leaflet was asked for among the first again (1.47).
+- The texts of Settings, the setup, the recovery key, the report form and Know Your Rights came before the first pin, although nobody can see them yet (1.48). They come with the code of those dialogs now. Nobody is shown less: a dialog opens only once both are there, as before.
+
+Together that is 9 to 10 KB less before the first pin, and about 0.1 seconds. Every sitting since then, and those before:
+
+| Who, file | Slowdown | Language | Compared with | It | The last version of stage 3 before this repair, `d1cb5fa` | `86a9a64` |
+|---|---|---|---|---|---|---|
+| The checker, `checker-before-en.json` | 6 | English | `0b2af95` | 3758 (3725 to 3839) ms | 2535 (2495 to 2580) ms |  |
+| The checker, `checker-before-calibrated.json` | 7.05 | English | `0b2af95` | 3759 (3758 to 3760) ms | 2530 (2487 to 2531) ms |  |
+| The checker, `checker-before-short.json` | 5.4 | English | `0b2af95` | 3690 (3632 to 3895) ms | 2512 (2455 to 2542) ms |  |
+| The checker, `checker-before-es.json` | 7.05 | Spanish | `704cf87` | 2511 (2487 to 2585) ms | 2511 (2471 to 2590) ms |  |
+| The checker, `checker-before-id.json` | 7.05 | Indonesian | `704cf87` | 2555 (2518 to 2793) ms | 2520 (2470 to 2776) ms |  |
+| I, `en.json` | 5.2 | English | `0b2af95` | 3645 (3555 to 3704) ms |  | 2360 (2258 to 2414) ms |
+| I, `es.json` | 5.2 | Spanish | `704cf87` | 2498 (2461 to 2559) ms |  | 2380 (2334 to 2474) ms |
+| I, `id.json` | 5.2 | Indonesian | `704cf87` | 2473 (2406 to 2524) ms |  | 2360 (2308 to 2445) ms |
+| I, in turns, `first-pin.json` | 5.2 | English |  |  | 2413 (2355 to 2525) ms | 2352 (2296 to 2424) ms |
+| I, in turns, `first-pin.json` | 5.2 | Spanish |  |  | 2430 (2356 to 2486) ms | 2355 (2255 to 2421) ms |
+| I, in turns, `first-pin.json` | 5.2 | Indonesian |  |  | 2450 (2396 to 2549) ms | 2369 (2324 to 2412) ms |
+| The checker, `checker-en.json` | to come | | | | | |
+| The checker, `checker-es.json` | to come | | | | | |
+| The checker, `checker-id.json` | to come | | | | | |
+
+```bash
+speed --calibrate --runs 7 --only return
+BASE=d1cb5fa speed --runs 7 --lang en,es,id --only return --cpu <n>
+```
+
+The checks for the three are in `setup-flows.mjs --only loading`. On `d1cb5fa` it fails 10 checks, three in each language and one more, and then it stops:
+
+```bash
+try d1cb5fa 86a9a64 "node scripts/setup-flows.mjs --only loading --server-log ../app-3000.log"
+```
 
 ### In Spanish and Indonesian
 
-Both languages came with the translation, between stage 2 and stage 3. `0b2af95` has only English, so here the version just before stage 3, `704cf87`, stands in its place. First a short calibrated sitting in English found the slowdown, 5.25; then 7 runs for each language with it (`docs/speed/stage-3/es.json` and `id.json`).
+Both languages came with the translation, between stage 2 and stage 3. `0b2af95` has only English, so here the version just before stage 3, `704cf87`, stands in its place. With the slowdown that the sitting above had found, 7 runs for each language, right after it (`docs/speed/stage-3/es.json` and `id.json`).
 
 ```bash
-speed --calibrate --runs 3 --only return
 BASE=704cf87 speed --runs 7 --lang es --cpu <n>
 BASE=704cf87 speed --runs 7 --lang id --cpu <n>
 ```
 
-| Name | Spanish, `704cf87` | Spanish, `3263550` |  | Indonesian, `704cf87` | Indonesian, `3263550` |  | Target |
+| Name | Spanish, `704cf87` | Spanish, `86a9a64` |  | Indonesian, `704cf87` | Indonesian, `86a9a64` |  | Target |
 |---|---|---|---|---|---|---|---|
-| `pin` | 2549 (2448 to 2603) ms | 2515 (2415 to 2550) ms | no proven difference | 2474 (2442 to 2500) ms | 2452 (2396 to 2549) ms | no proven difference | Spanish 2500: missed; Indonesian 2500: met |
-| `terms` | 660 (643 to 670) ms | 664 (637 to 668) ms | no proven difference | 638 (624 to 658) ms | 642 (602 to 661) ms | no proven difference | 1500: met |
-| `kb` | 243.1 KB | 245.4 KB | more | 242.2 KB | 244.5 KB | more | 275: met |
-| `js` | 152.8 KB | 155.1 KB | more | 152.8 KB | 155.1 KB | more | 185: met |
-| `reacts` | 2124 (2086 to 2174) ms | 2130 (2018 to 2201) ms | no proven difference | 2075 (1963 to 2126) ms | 2025 (1939 to 2152) ms | no proven difference | not slower: met |
-| `agree` | 1136 (1075 to 1183) ms | 1051 (1039 to 1150) ms | no proven difference | 1112 (1054 to 1162) ms | 1018 (985 to 1205) ms | no proven difference | not slower: met |
-| `agree-read` | 554 (390 to 990) ms | 583 (555 to 611) ms | no proven difference | 497 (390 to 837) ms | 491 (410 to 597) ms | no proven difference | not slower: met |
-| `blocked` | 1288 (1030 to 1325) ms | 1212 (1111 to 1322) ms | no proven difference | 1036 (894 to 1242) ms | 1028 (917 to 1353) ms | no proven difference | 300: missed |
-| `key` | 120 (96 to 168) ms | 120 (120 to 136) ms | no proven difference | 104 (96 to 128) ms | 112 (96 to 120) ms | no proven difference | 200: met |
-| `move` | 358 (176 to 392) ms | 272 (140 to 384) ms | no proven difference | 289 (271 to 404) ms | 330 (182 to 373) ms | no proven difference | 200: missed |
-| `card` | 400 (352 to 432) ms | 344 (312 to 408) ms | no proven difference | 320 (296 to 392) ms | 304 (264 to 344) ms | no proven difference | 200: missed |
-| `settings` | 272 (240 to 288) ms | 256 (208 to 344) ms | no proven difference | 232 (224 to 264) ms | 232 (208 to 248) ms | no proven difference | 200: missed |
-| `form` | 136 (136 to 144) ms | 136 (120 to 160) ms | no proven difference | 128 (112 to 144) ms | 128 (112 to 136) ms | no proven difference | 200: met |
-| `menu` | 160 (152 to 200) ms | 152 (136 to 184) ms | no proven difference | 152 (136 to 176) ms | 144 (128 to 160) ms | no proven difference | 200: met |
-| `later` | 155.8 KB | 135.6 KB | smaller | 154.3 KB | 134.1 KB | smaller |  |
-| `pin-kb` | 439.1 KB | 422.2 KB | smaller | 436.8 KB | 419.8 KB | smaller |  |
-| `pin-cached` | 1464 (1286 to 1544) ms | 1473 (1423 to 1536) ms | no proven difference | 1209 (1137 to 1395) ms | 1262 (1139 to 1322) ms | no proven difference |  |
+| `pin` | 2498 (2461 to 2559) ms | 2380 (2334 to 2474) ms | no proven difference | 2473 (2406 to 2524) ms | 2360 (2308 to 2445) ms | no proven difference | 2500: met |
+| `terms` | 643 (613 to 654) ms | 634 (619 to 703) ms | no proven difference | 638 (620 to 683) ms | 642 (618 to 660) ms | no proven difference | 1500: met |
+| `kb` | 243.1 KB | 245.7 KB | more | 242.2 KB | 244.8 KB | more | 275: met |
+| `js` | 152.8 KB | 155.5 KB | more | 152.8 KB | 155.5 KB | more | 185: met |
+| `reacts` | 2011 (1953 to 2124) ms | 2065 (1994 to 2123) ms | no proven difference | 2014 (1998 to 2111) ms | 2059 (1974 to 2108) ms | no proven difference | not slower: met |
+| `agree` | 1089 (1020 to 1283) ms | 1002 (929 to 1052) ms | no proven difference | 1084 (1052 to 1110) ms | 973 (963 to 1057) ms | no proven difference | not slower: met |
+| `agree-read` | 512 (422 to 1014) ms | 508 (419 to 569) ms | no proven difference | 473 (434 to 514) ms | 455 (433 to 489) ms | no proven difference | not slower: met |
+| `blocked` | 1116 (960 to 1258) ms | 1071 (1031 to 1264) ms | no proven difference | 1059 (971 to 1123) ms | 1082 (945 to 1155) ms | no proven difference | 300: missed |
+| `key` | 112 (96 to 136) ms | 120 (104 to 144) ms | no proven difference | 112 (88 to 120) ms | 120 (96 to 144) ms | no proven difference | 200: met |
+| `move` | 276 (184 to 354) ms | 334 (177 to 377) ms | no proven difference | 174 (141 to 372) ms | 182 (140 to 358) ms | no proven difference | Spanish 200: missed; Indonesian 200: met |
+| `card` | 384 (344 to 400) ms | 336 (296 to 376) ms | no proven difference | 344 (256 to 400) ms | 336 (296 to 392) ms | no proven difference | 200: missed |
+| `settings` | 248 (224 to 256) ms | 256 (232 to 288) ms | no proven difference | 240 (216 to 280) ms | 248 (176 to 288) ms | no proven difference | 200: missed |
+| `form` | 144 (120 to 160) ms | 120 (112 to 160) ms | no proven difference | 128 (104 to 136) ms | 120 (104 to 152) ms | no proven difference | 200: met |
+| `menu` | 160 (144 to 192) ms | 152 (136 to 160) ms | no proven difference | 160 (120 to 168) ms | 144 (128 to 216) ms | no proven difference | 200: met |
+| `later` | 155.8 KB | 125.9 KB | smaller | 154.3 KB | 125.0 KB | smaller |  |
+| `pin-kb` | 439.1 KB | 411.9 KB | smaller | 436.8 KB | 410.0 KB | smaller |  |
+| `pin-cached` | 1311 (1252 to 1377) ms | 1292 (1226 to 1463) ms | no proven difference | 1257 (1130 to 1321) ms | 1305 (1242 to 1352) ms | no proven difference |  |
 
-- **In Spanish the first pin comes after 2,515 ms, 15 over the target of 2,500.** Two of the 7 runs were under it. Before stage 3 it was 2,549, so stage 3 didn't cause it. In English, a short sitting at the same slowdown gave 2,464 ms. A part of the difference is the length of the texts: in Spanish 3 KB more come before the first pin, about 15 ms on this connection.
-- Stage 3 changed no time in these two languages that this can prove. 2.3 KB more come until "I agree" reacts, and 17 KB less before the first pin.
+- All 14 runs of `86a9a64` in these two languages show the first pin in less than 2.5 seconds; the slowest took 2,474 ms.
+- 2.6 KB more come until "I agree" reacts, and 27 KB less before the first pin.
+
 ## Every check on the last version
 
 Run on 29 December 2026 with these commands. The numbers are checks, passed, failed. The scripts have more checks after each stage, so the columns differ. For the numbers of an older commit, put it in place of both commits (`0b2af95`, `fd76638` for stage 1, `d572e19` for stage 2; the database's check was called `demo-sql-check.mjs` then). One is different: the layout of `0b2af95` needs `try 0b2af95 fd76638 "node scripts/capture-layout.mjs --compare"`, because the approved pictures were recorded anew after that commit, for a redesign that `0b2af95` has already.
 
-The first one takes about 22 minutes, the next three 10 to 15 each, the layout 5 for a language, and the accessibility check about two hours for a language. With `--only <part>` a flow script runs a part of itself (`--help` lists them). The layout and the accessibility check take `--sizes`, `--schemes` and `--states` instead.
+The first one takes about 22 minutes, `recovery-flows.mjs` 6, `photo-flows.mjs` 10, `alerts-flows.mjs` and the layout 4 each, and the accessibility check about two hours for a language. `setup-flows.mjs` prints `SKIP language`: that part needs a build with every language open, `try 86a9a64dev 86a9a64 "node scripts/setup-flows.mjs --only language --server-log ../app-3000.log"` (9, 9, 0). With `--only <part>` a flow script runs a part of itself (`--help` lists them). The layout and the accessibility check take `--sizes`, `--schemes` and `--states` instead.
 
-| Check | `0b2af95` | `fd76638` | `d572e19` | `d1cb5fa` | Command |
+| Check | `0b2af95` | `fd76638` | `d572e19` | `86a9a64` | Command |
 |---|---|---|---|---|---|
-| `setup-flows.mjs` | 135, 135, 0 | 207, 207, 0 | 434, 434, 0 | 630, 630, 0 | `try d1cb5fa d1cb5fa "node scripts/setup-flows.mjs --server-log ../app-3000.log"` |
-| `recovery-flows.mjs` | 47, 47, 0 | 87, 87, 0 | 122, 122, 0 | 143, 143, 0 | `try d1cb5fa d1cb5fa "node scripts/recovery-flows.mjs --server-log ../app-3000.log"` |
-| ...with Cloudflare's security check (a stand-in for it) | | | new | 8, 8, 0 | `try d1cb5fakey d1cb5fa "node scripts/recovery-flows.mjs --only security --server-log ../app-3000.log"` |
-| `photo-flows.mjs` | 92, 92, 0 | 147, 147, 0 | 170, 170, 0 | 271, 271, 0 | `try d1cb5fa d1cb5fa "node scripts/photo-flows.mjs"` |
-| `alerts-flows.mjs` | 131, 131, 0 | 132, 132, 0 | 170, 170, 0 | 195, 195, 0 | `alone d1cb5fa d1cb5fa "node scripts/alerts-flows.mjs"` |
-| `style-flows.mjs`: selected, pressed and switched-off things, and settings of the device | | | new | 20, 20, 0 | `try d1cb5fa d1cb5fa "node scripts/style-flows.mjs"` |
-| `translate-flows.mjs`: the Translate button, with a stand-in for Google | | | new | 105, 105, 0 | `alone d1cb5fa d1cb5fa "node scripts/translate-flows.mjs"` |
-| `push-check.mjs`: the server that sends alerts | | | new | 11, 11, 0 | `alone d1cb5fa d1cb5fa "node scripts/push-check.mjs"` |
-| The database's files | new | 7, 7, 0 | 7, 7, 0 | 7, 7, 0. On the database's own branch 26, 26, 0 | `alone d1cb5fa d1cb5fa "node scripts/sql-check.mjs"`, and `alone 76b6248 76b6248 "node scripts/demo-sql-check.mjs"` |
-| Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | `alone d1cb5fa d1cb5fa "node scripts/glass-contrast.mjs"` |
-| Layout in English, 7 sizes, light and dark | 0 differences in 286 screens | 0 in 286 | 0 in 286 | 0 differences in 272 screens | `try d1cb5fa d1cb5fa "node scripts/capture-layout.mjs --compare"` |
-| Layout in Spanish and Indonesian, against `704cf87`, the start of stage 3 | | | | In 272 screens for each language: Indonesian 0 differences, Spanish 9, all on one screen (see below) | below the table |
-| Accessibility in English, 9 sizes, light and dark | 4 failures in fewer screens: 10.2 and 10.3 | the same 4 in 1,162 screens | the same 4 in 1,178 screens | 0 failures in 1,328 screens | `try d1cb5fa d1cb5fa "node scripts/a11y-audit.mjs --schemes light,dark --sizes 1280x800,1024x768,820x1180,768x1024,390x844,844x390,360x667,320x568,320x200"` |
-| ...in Spanish and in Indonesian | | | | 3 failures each in 1,328 screens: 10.2 on one size | the same with `d1cb5fadev` for the first commit and `--lang es` or `--lang id` |
-| The build | passes | passes | passes | passes | `build d1cb5fa` |
-| Linter, types and texts | pass | pass | pass | pass | `(cd "$P/d1cb5fa" && npm run -s lint && npx tsc --noEmit && npm run -s i18n:check; echo "exit $?")`, after the build |
+| `setup-flows.mjs` | 135, 135, 0 | 207, 207, 0 | 434, 434, 0 | 646, 646, 0 | `try 86a9a64 86a9a64 "node scripts/setup-flows.mjs --server-log ../app-3000.log"` |
+| `recovery-flows.mjs` | 47, 47, 0 | 87, 87, 0 | 122, 122, 0 | 143, 143, 0 | `try 86a9a64 86a9a64 "node scripts/recovery-flows.mjs --server-log ../app-3000.log"` |
+| ...with Cloudflare's security check (a stand-in for it) | | | new | 8, 8, 0 | `try 86a9a64key 86a9a64 "node scripts/recovery-flows.mjs --only security --server-log ../app-3000.log"` |
+| `photo-flows.mjs` | 92, 92, 0 | 147, 147, 0 | 170, 170, 0 | 271, 271, 0 | `try 86a9a64 86a9a64 "node scripts/photo-flows.mjs"` |
+| `alerts-flows.mjs` | 131, 131, 0 | 132, 132, 0 | 170, 170, 0 | 195, 195, 0 | `alone 86a9a64 86a9a64 "node scripts/alerts-flows.mjs"` |
+| `style-flows.mjs`: selected, pressed and switched-off things, and settings of the device | | | new | 20, 20, 0 | `try 86a9a64 86a9a64 "node scripts/style-flows.mjs"` |
+| `translate-flows.mjs`: the Translate button, with a stand-in for Google | | | new | 105, 105, 0 | `alone 86a9a64 86a9a64 "node scripts/translate-flows.mjs"` |
+| `push-check.mjs`: the server that sends alerts | | | new | 11, 11, 0 | `alone 86a9a64 86a9a64 "node scripts/push-check.mjs"` |
+| The database's files | new | 7, 7, 0 | 7, 7, 0 | 7, 7, 0. On the database's own branch 26, 26, 0 | `alone 86a9a64 86a9a64 "node scripts/sql-check.mjs"`, and `alone 76b6248 76b6248 "node scripts/demo-sql-check.mjs"` |
+| Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | `alone 86a9a64 86a9a64 "node scripts/glass-contrast.mjs"` |
+| Layout in English, 7 sizes, light and dark | 0 differences in 286 screens | 0 in 286 | 0 in 286 | 0 differences in 272 screens | `try 86a9a64 86a9a64 "node scripts/capture-layout.mjs --compare"` |
+| Layout in Spanish and Indonesian, against `704cf87`, the start of stage 3 | | | | In 272 screens for each language: Indonesian 0 differences, Spanish 5, all on the screens with a recovery key (see below) | below the table |
+| Accessibility in English, 9 sizes, light and dark | 4 failures in fewer screens: 10.2 and 10.3 | the same 4 in 1,162 screens | the same 4 in 1,178 screens | 0 failures in 1,328 screens | `try 86a9a64 86a9a64 "node scripts/a11y-audit.mjs --schemes light,dark --sizes 1280x800,1024x768,820x1180,768x1024,390x844,844x390,360x667,320x568,320x200"` |
+| ...in Spanish and in Indonesian | | | | 3 failures each in 1,328 screens: 10.2 on one size | the same with `86a9a64dev` for the first commit and `--lang es` or `--lang id` |
+| The build | passes | passes | passes | passes | `build 86a9a64` |
+| Linter, types and texts | pass | pass | pass | pass | `(cd "$P/86a9a64" && npm run -s lint && npx tsc --noEmit && npm run -s i18n:check; echo "exit $?")`, after the build |
 
-My own runs were on `124b065` where a check has nothing to do with the messages about a report: what came between it and `d1cb5fa` changes only those messages (4.7) and their checks. The photo script ran on `d1cb5fa`. The accessibility check ran in full on `5a1ef64`, before the last repair of the lamp behind Log in; after that I ran it again on the 18 screens with that lamp, in all three languages, without a failure. The checker ran the scripts on `d1cb5fa`.
+My own runs were on `8a629a4`, and `setup-flows.mjs` on `86a9a64`: what came between the two changes only how the build finds the files that the page asks for early, and that script. The accessibility check ran in full on `5a1ef64`; after that I ran it again on the screens with the lamp behind Log in, in all three languages, without a failure (no command here repeats exactly that). What came later doesn't change how a screen looks or reads. The checker ran the scripts on `86a9a64`.
 
-The differences in Spanish are the screen with a new recovery key at 820x1180. It shows the made-up username, and a long one takes a line more. I repeated that size five times: twice without a difference, three times with these same nine.
+There are 272 screens instead of 286, because the demo's screen for a forgotten password went with the demo (7 sizes, light and dark).
+
+In Spanish the number of differences is chance. They are all on the two screens with a recovery key (`key` and `nokey`), which show a made-up username: a long one takes a line more. It happens on `704cf87` against itself too, and not every time.
 
 The layout in Spanish and Indonesian has no approved record in the repository. So this records it on `704cf87` and compares the last version with that:
 
 ```bash
-build d1cb5fa dev
+build 86a9a64 dev
 for l in es id; do
-  try 704cf87dev d1cb5fa "node scripts/capture-layout.mjs --lang $l --record"
-  cp "$P/704cf87dev/scripts/layout-baseline.$l.json" "$P/d1cb5fadev/scripts/"
-  try d1cb5fadev d1cb5fa "node scripts/capture-layout.mjs --lang $l --compare"
+  try 704cf87dev 86a9a64 "node scripts/capture-layout.mjs --lang $l --record"
+  cp "$P/704cf87dev/scripts/layout-baseline.$l.json" "$P/86a9a64dev/scripts/"
+  try 86a9a64dev 86a9a64 "node scripts/capture-layout.mjs --lang $l --compare"
 done
 ```
 
 ## Bugs fixed in stage 3
 
-Each row is one part of a check script, taken from `d1cb5fa`. It fails on `704cf87`, the start of the stage, and passes on `d1cb5fa`. The numbers are checks, passed, failed. "Stops" means that the old build never gets to where the script goes on. Where a row names something that its failures don't show, it says "not shown"; `AUDIT.md` then says what was seen, and in which commit it was fixed. The failures themselves are in `../proof/check.log`.
+Each row is one part of a check script, taken from `86a9a64`. It fails on `704cf87`, the start of the stage, and passes on `86a9a64`. The numbers are checks, passed, failed. "Stops" means that the old build never gets to where the script goes on. Where a row names something that its failures don't show, it says "not shown"; `AUDIT.md` then says what was seen, and in which commit it was fixed. The failures themselves are in `../proof/check.log`.
 
-| Item | Bug | On `704cf87` | On `d1cb5fa` | Command, with the commit in place of C |
+| Item | Bug | On `704cf87` | On `86a9a64` | Command, with the commit in place of C |
 |---|---|---|---|---|
-| 1.13 | A language file that failed to load left the whole visit in English | 6, 4, 2 | 6, 6, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only language --server-log ../app-3000.log"` |
-| 1.14 | A crash in any part took the whole screen away (it waits in vain for the message that takes the place of the crashed part. The failures before that are 1.15's) | stops, 6 fail | 26, 26, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only crash --server-log ../app-3000.log"` |
-| 1.15 | When the app's code didn't arrive, the screen stayed empty for good; the same without JavaScript | 55, 50, 5 | 55, 55, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only loading --server-log ../app-3000.log"` |
-| 1.17, 1.18, 2.55, 5.17, 6.1, 6.9, 6.18, 6.27, 7.19 | Lost focus and wrong names: the tab still said "Settings" after "Clear this device", the terms came and went without focus, a saved account was called anonymous at first, the profile menu jumped to the corner when a phone was turned, most lists weren't lists to VoiceOver, the keyboard's Back in Settings switched tabs, and a finger that began to scroll on a row played its icon | 22, 6, 16 | 22, 22, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only focus --server-log ../app-3000.log"` |
-| 2.61 | On phones and tablets a double press on "Cancel" above the map started a new report | stops, 1 fail | 39, 39, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only twice --server-log ../app-3000.log"` |
-| 6.5 | After Remove or Delete in the setup, the line kept the place's name in the old language | 43, 41, 2 | 43, 43, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only places --server-log ../app-3000.log"` |
-| 6.6 | The setup's last page said "Location: Off" while the location was being found | 8, 7, 1 | 8, 8, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only finish --server-log ../app-3000.log"` |
-| 6.23 to 6.26, 6.29 | The setup's Alerts step: it couldn't be passed when alerts watched only the last-opened spot, lost focus when notifications were blocked, never said that alerts were off, counted its pages wrongly, and had two or three areas with one name | 46, 25, 21 | 48, 48, 0 | `try C d1cb5fa "node scripts/setup-flows.mjs --only alerts --server-log ../app-3000.log"` |
-| 1.26 | The account's cookie could also travel over an unencrypted connection | 5, 2, 3 | 5, 5, 0 | `try C d1cb5fa "node scripts/recovery-flows.mjs --only https --server-log ../app-3000.log"` |
-| 5.4, 5.10, 5.24, 5.27 | Log in and Forgot password left the replaced session on the server; a phone that was logged out by a reset elsewhere quietly got a new, empty account; a late sign-up could take the place of a log-in; a deleted account's emoji stayed | 9, 3, 6 | 12, 12, 0 | `try C d1cb5fa "node scripts/recovery-flows.mjs --only sessions --server-log ../app-3000.log"` |
-| 5.6, 5.7 | After an error, focus didn't go to the field with the mistake, and buttons that switched off lost it | 5, 3, 2 | 5, 5, 0 | `try C d1cb5fa "node scripts/recovery-flows.mjs --only focus --server-log ../app-3000.log"` |
-| 5.9, 5.24 | When the answer to a reset, save, new key or deletion got lost, the person was told that it had failed | 11, 6, 5 | 13, 13, 0 | `try C d1cb5fa "node scripts/recovery-flows.mjs --only lost --server-log ../app-3000.log"` |
-| 5.11, 5.12, 5.14, 5.28 | Wrong words: "still being set up" for good, "log back in" to a person without an account, "Something went wrong" without a connection, and a recovery key that nobody had | 8, 4, 4 | 8, 8, 0 | `try C d1cb5fa "node scripts/recovery-flows.mjs --only words --server-log ../app-3000.log"` |
-| 5.15, 5.16 | The security check pushed the buttons down, was too wide for small phones, and left the forms off for good when it hung | 7, 2, 5 | 8, 8, 0 | `try Ckey d1cb5fa "node scripts/recovery-flows.mjs --only security --server-log ../app-3000.log"` |
-| 2.19, 4.7, 4.8 | Every failed action was called "Too many tries"; on a connection that hangs the report form couldn't be left; and nobody heard how a report ended whose form was closed | stops, 4 fail | 38, 38, 0 | `try C d1cb5fa "node scripts/photo-flows.mjs --only slow"` |
-| 2.47, 4.7, 4.17, 4.18, 4.23, 4.24 | When the answer got lost, a report could be posted twice; the sightings were read without an order; a failed photo stayed failed; a vote went on after its card was closed; a tap on a nearby sighting threw the report away; Details could go to the browser's online spellcheck | 30, 8, 22 | 30, 30, 0 | `try C d1cb5fa "node scripts/photo-flows.mjs --only lost"` |
-| 4.12, 4.13, 4.15, 4.27, 4.32 | The report form: lost focus and progress words while posting, "Preparing photo…" that screen readers never said, an unreadable count posted as "Not sure", a message about a refused photo out of sight, and a message said only once | 39, 9, 30 | 39, 39, 0 | `try C d1cb5fa "node scripts/photo-flows.mjs --only form"` |
-| 4.16 | After a refused photo the next ones were still uploaded | 5, 4, 1 | 5, 5, 0 | `try C d1cb5fa "node scripts/photo-flows.mjs --only refused"` |
-| 7.6, 7.7, 7.11 | The last-opened spot was watched although location was refused, and didn't move when ICEPik came back; after a change of the server's key, phones said "Alerts are on" and got none | 31, 27, 4 | 31, 31, 0 | `alone C d1cb5fa "node scripts/alerts-flows.mjs --only sync"` |
-| 7.12, 7.13 | Notifications blocked while ICEPik was open went unnoticed, and a subscription dropped by the browser was called blocked | 27, 20, 7 | 27, 27, 0 | `alone C d1cb5fa "node scripts/alerts-flows.mjs --only stop"` |
-| 7.15 | "Turning on…" had no end on a connection that hangs | 23, 19, 4 | 23, 23, 0 | `alone C d1cb5fa "node scripts/alerts-flows.mjs --only enable"` |
-| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: they could stay on (not shown: the moment alerts are turned on) | 13, 12, 1 | 13, 13, 0 | `alone C d1cb5fa "node scripts/alerts-flows.mjs --only teardown"` |
-| 6.22, 7.4, 7.14 | Alerts turned off couldn't be turned on again before leaving the screen; the screen looked only once whether alerts are possible; focus was lost after three buttons | 51, 42, 9 | 51, 51, 0 | `alone C d1cb5fa "node scripts/alerts-flows.mjs --only screen"` |
-| 8.3 to 8.5, 8.7 to 8.10 | Styles: selected text dark on blue in light mode, a search box without a sign of focus in high contrast, "Remove this photo" white on light grey while pressed, a cover that springs with less motion asked for, a hint of 14 px on phones, two dialogs still see-through with less transparency, and hover colours that stayed after a tap | 20, 8, 12 | 20, 20, 0 | `try C d1cb5fa "node scripts/style-flows.mjs"` |
-| 4.33, 9.1, 9.4, 9.5, 9.7, 9.10 | The database: photos and votes sent updates that changed nothing to every open map; photos of a Disputed report stayed until the report expired; the files never gave the app the right to read the tables; removing a house number also removed the number of a numbered street; two votes at the same moment could make one fail; parts that nothing calls | 26, 13, 13 | 26, 26, 0 (on `76b6248`) | `alone C 76b6248 "node scripts/demo-sql-check.mjs"` |
+| 1.13 | A language file that failed to load left the whole visit in English | 6, 4, 2 | 6, 6, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only language --server-log ../app-3000.log"` |
+| 1.14 | A crash in any part took the whole screen away (it waits in vain for the message that takes the place of the crashed part. The failures before that are 1.15's) | stops, 6 fail | 26, 26, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only crash --server-log ../app-3000.log"` |
+| 1.15 | When the app's code didn't arrive, the screen stayed empty for good (without JavaScript: in the row above) | 55, 50, 5 | 55, 55, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only loading --server-log ../app-3000.log"` |
+| 1.17, 1.18, 2.55, 5.17, 6.1, 6.7, 6.9, 6.18, 6.27, 7.19 | Lost focus and wrong names: the tab still said "Settings" after "Clear this device", the terms came and went without focus, a saved account was called anonymous at first, the profile menu jumped to the corner when a phone was turned, most lists weren't lists to VoiceOver, the keyboard's Back in Settings switched tabs, the lamp's pause button was already faded when it first appeared, and a finger that began to scroll on a row played its icon | 22, 6, 16 | 22, 22, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only focus --server-log ../app-3000.log"` |
+| 2.61 | On phones and tablets a double press on "Cancel" above the map started a new report | stops, 1 fail | 39, 39, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only twice --server-log ../app-3000.log"` |
+| 6.5 | After Remove or Delete in the setup, the line kept the place's name in the old language | 43, 41, 2 | 43, 43, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only places --server-log ../app-3000.log"` |
+| 6.6 | The setup's last page said "Location: Off" while the location was being found | 8, 7, 1 | 8, 8, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only finish --server-log ../app-3000.log"` |
+| 6.23 to 6.26, 6.29 | The setup's Alerts step: it couldn't be passed when alerts watched only the last-opened spot, lost focus when notifications were blocked, never said that alerts were off, counted its pages wrongly, and had two or three areas with one name | 46, 25, 21 | 48, 48, 0 | `try C 86a9a64 "node scripts/setup-flows.mjs --only alerts --server-log ../app-3000.log"` |
+| 1.26 | The account's cookie could also travel over an unencrypted connection | 5, 2, 3 | 5, 5, 0 | `try C 86a9a64 "node scripts/recovery-flows.mjs --only https --server-log ../app-3000.log"` |
+| 5.4, 5.10, 5.24, 5.27 | Log in and Forgot password left the replaced session on the server; a phone that was logged out by a reset elsewhere quietly got a new, empty account; a late sign-up could take the place of a log-in; a deleted account's emoji stayed | 9, 3, 6 | 12, 12, 0 | `try C 86a9a64 "node scripts/recovery-flows.mjs --only sessions --server-log ../app-3000.log"` |
+| 5.6, 5.7 | After an error, focus didn't go to the field with the mistake, and buttons that switched off lost it | 5, 3, 2 | 5, 5, 0 | `try C 86a9a64 "node scripts/recovery-flows.mjs --only focus --server-log ../app-3000.log"` |
+| 5.9, 5.24 | When the answer to a reset, save, new key or deletion got lost, the person was told that it had failed | 11, 6, 5 | 13, 13, 0 | `try C 86a9a64 "node scripts/recovery-flows.mjs --only lost --server-log ../app-3000.log"` |
+| 5.11, 5.12, 5.14, 5.28 | Wrong words: "still being set up" for good, "log back in" to a person without an account, "Something went wrong" without a connection, and a recovery key that nobody had | 8, 4, 4 | 8, 8, 0 | `try C 86a9a64 "node scripts/recovery-flows.mjs --only words --server-log ../app-3000.log"` |
+| 5.15, 5.16 | The security check pushed the buttons down, was too wide for small phones, and left the forms off for good when it hung | 7, 2, 5 | 8, 8, 0 | `try Ckey 86a9a64 "node scripts/recovery-flows.mjs --only security --server-log ../app-3000.log"` |
+| 2.19, 4.7, 4.8 | Every failed action was called "Too many tries"; on a connection that hangs the report form couldn't be left; and nobody heard how a report ended whose form was closed. (Not shown: "Too many tries", and that nobody heard it) | stops, 4 fail | 38, 38, 0 | `try C 86a9a64 "node scripts/photo-flows.mjs --only slow"` |
+| 2.47, 4.7, 4.17, 4.18, 4.23, 4.24 | When the answer got lost, a report could be posted twice; the sightings were read without an order; a failed photo stayed failed; a vote went on after its card was closed; a tap on a nearby sighting threw the report away; Details could go to the browser's online spellcheck | 30, 8, 22 | 30, 30, 0 | `try C 86a9a64 "node scripts/photo-flows.mjs --only lost"` |
+| 4.12 to 4.15, 4.27, 4.32 | The report form: lost focus and progress words while posting, "Preparing photo…" that screen readers never said, an unreadable count posted as "Not sure", a message that stayed after Cancel, a message about a refused photo out of sight, and a message said only once | 39, 9, 30 | 39, 39, 0 | `try C 86a9a64 "node scripts/photo-flows.mjs --only form"` |
+| 4.16 | After a refused photo the next ones were still uploaded | 5, 4, 1 | 5, 5, 0 | `try C 86a9a64 "node scripts/photo-flows.mjs --only refused"` |
+| 7.6, 7.7 | The last-opened spot was watched although location was refused, and didn't move when ICEPik came back | 31, 27, 4 | 31, 31, 0 | `alone C 86a9a64 "node scripts/alerts-flows.mjs --only sync"` |
+| 7.11, 7.12, 7.13, 7.25 | After a change of the server's key, or with a damaged copy in the browser's database, phones said "Alerts are on" and got none; notifications blocked while ICEPik was open went unnoticed, and a subscription dropped by the browser was called blocked | 27, 20, 7 | 27, 27, 0 | `alone C 86a9a64 "node scripts/alerts-flows.mjs --only stop"` |
+| 7.15 | "Turning on…" had no end on a connection that hangs | 23, 19, 4 | 23, 23, 0 | `alone C 86a9a64 "node scripts/alerts-flows.mjs --only enable"` |
+| 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: they could stay on (not shown: the moment alerts are turned on) | 13, 12, 1 | 13, 13, 0 | `alone C 86a9a64 "node scripts/alerts-flows.mjs --only teardown"` |
+| 6.22, 7.4, 7.14 | Alerts turned off couldn't be turned on again before leaving the screen; the screen looked only once whether alerts are possible; focus was lost after three buttons | 51, 42, 9 | 51, 51, 0 | `alone C 86a9a64 "node scripts/alerts-flows.mjs --only screen"` |
+| 8.3 to 8.5, 8.7 to 8.10 | Styles: selected text dark on blue in light mode, a search box without a sign of focus in high contrast, "Remove this photo" white on light grey while pressed, a cover that springs with less motion asked for, a hint of 14 px on phones, two dialogs still see-through with less transparency, and hover colours that stayed after a tap | 20, 8, 12 | 20, 20, 0 | `try C 86a9a64 "node scripts/style-flows.mjs"` |
+| 4.33, 9.1, 9.4, 9.5, 9.7, 9.10 | The database: photos and votes sent updates that changed nothing to every open map; photos of a Disputed report stayed until the report expired; the files never gave the app the right to read the tables; removing a house number also removed the number of a numbered street; two votes at the same moment could make one fail. (Not shown: 9.10, parts that nothing calls) | 26, 13, 13 | 26, 26, 0 (on `76b6248`) | `alone C 76b6248 "node scripts/demo-sql-check.mjs"` |
 | 9.6, 9.12 | Details given to the owner | in the row above | in the row above | the same |
 
-Fixed or changed in stage 3 without a check of their own, or without one that this file can run: 3.11 (a time limit for the address search: against a stand-in that never answers, nothing came after 25 seconds before, and an answer after 10 now), 6.28, 7.18 and 7.16 (texts and pictures), 8.6 and 8.11 to 8.15 (leftovers in the styles), 9.3 (the order of the database's files, in `docs/database-handoff.md`), and 10.2 to 10.4 (accessibility, see the checks above).
+Fixed or changed in stage 3 without a check of their own, or without one that this file can run: 3.11 (a time limit for the address search: against a stand-in that never answers, nothing came after 25 seconds before, and an answer after 10 now), 1.19 (the headings of the terms), 6.28, 7.18 and 7.16 (texts and pictures), 8.6 and 8.11 to 8.15 (leftovers in the styles), 9.3 (the order of the database's files, in `docs/database-handoff.md`), and 10.2 to 10.4 (accessibility, see the checks above). Tidying that nobody should notice: 1.23 to 1.25, 5.18 to 5.23, 6.11 to 6.16, 7.22 to 7.24, 7.26, 9.11, and the demo, which is deleted.
 
 Not in the table, because stage 3 caused them itself and fixed them before its end. The commit is the one just before the fix:
 
-- After "You were logged out", Settings opened at Log in every time, and Back led to the wrong section (5.10). `try 01c5ed6 d1cb5fa "node scripts/recovery-flows.mjs --only sessions --server-log ../app-3000.log"` fails 3 checks.
-- A new report was taken for a lost one, or a lost one was posted twice, in two rare orders of presses (4.7). `try 0691077 d1cb5fa "node scripts/photo-flows.mjs --only lost"` fails 6 checks: one about the second pin, and five about messages that ICEPik only has since then.
-- A very faint line across the lamp behind Log in, on phones with 2.625 pixels to a point and on Windows at 125 percent (8.2). `try 5a1ef64 d1cb5fa "node scripts/style-flows.mjs"` fails 2 checks.
+- After "You were logged out", Settings opened at Log in every time, and Back led to the wrong section (5.10). `try 01c5ed6 86a9a64 "node scripts/recovery-flows.mjs --only sessions --server-log ../app-3000.log"` fails 3 checks.
+- A new report was taken for a lost one, or a lost one was posted twice, in two rare orders of presses (4.7). `try 0691077 86a9a64 "node scripts/photo-flows.mjs --only lost"` fails 6 checks: one about the second pin, and five about messages that ICEPik only has since then.
+- A very faint line across the lamp behind Log in, on phones with 2.625 pixels to a point and on Windows at 125 percent (8.2). `try 5a1ef64 86a9a64 "node scripts/style-flows.mjs"` fails 2 checks.
 
 ## Bugs fixed in stage 2
 
@@ -351,9 +391,9 @@ for c in 08d4609 f217439; do (cd "$P/$c" && npm audit --omit=dev --json | node -
 
 The eight longest, in lines:
 
-| `0b2af95` | `fd76638` | `d572e19` | `d1cb5fa` |
+| `0b2af95` | `fd76638` | `d572e19` | `86a9a64` |
 |---|---|---|---|
-| 8,075 `app/globals.css` | 7,075 `app/globals.css` | 7,075 `app/globals.css` | 4,918 `scripts/setup-flows.mjs` |
+| 8,075 `app/globals.css` | 7,075 `app/globals.css` | 7,075 `app/globals.css` | 5,026 `scripts/setup-flows.mjs` |
 | 2,839 `app/_components/map-app.tsx` | 2,957 `app/_components/map-app.tsx` | 3,781 `scripts/setup-flows.mjs` | 2,626 `scripts/photo-flows.mjs` |
 | 1,378 `scripts/alerts-flows.mjs` | 1,629 `scripts/setup-flows.mjs` | 1,865 `scripts/alerts-flows.mjs` | 2,120 `scripts/alerts-flows.mjs` |
 | 1,321 `app/_components/settings-dialog.tsx` | 1,551 `scripts/photo-flows.mjs` | 1,835 `scripts/photo-flows.mjs` | 2,030 `app/globals.css` |
@@ -368,7 +408,7 @@ What left `map-app.tsx` in stage 2, and where it is now, is in `AUDIT.md` ("Wher
 largest 0b2af95
 largest fd76638
 largest d572e19
-largest d1cb5fa
+largest 86a9a64
 ```
 
 ## What went badly in stage 3
@@ -377,7 +417,7 @@ Most of this is history, so no command shows it. Where one does, it is named abo
 
 - **Goals still missed:** `blocked`, `move`, `card` and `settings`, see "Speed". Stage 3 had no item for them.
 - **Bugs that these changes caused and that are fixed.** The reviews found: two pins, or none, after reports whose answer got lost (4.7, three rounds of repairs, and three more for the messages that say how such a report ended); seven seconds of waiting at each press without a connection; a missing logo that brought up "Couldn't load"; an error message carried from one dialog to the next (all 1.14, 1.15); two mistakes after "You were logged out" (5.10); and the line across the lamp (8.2). `main` never had any of them.
-- **My first repair of that line didn't work, and my check passed anyway**, because it looked at too few rows of pixels. The reviewer's script showed it. The check looks at more now, and fails on that first repair.
+- **My first repair of that line didn't work, and my check passed anyway**, because it looked at too few rows of pixels. The reviewer's script showed it. The check looks at more now.
 - **10.2 is only done for English.** In Spanish and Indonesian the profile menu is taller, so on a phone of 360x667 in light mode, over a black map, the links of the map's credit read at 4.17 to 1 instead of 4.5 (3.1 before). Light mode's map is light, so it was left.
 - **Really rare problems that stay** are listed in `AUDIT.md`: "Part 2", "Part 3" and "Part 4 of stage 3".
 - **The photo script stopped when it ran in one go,** though each of its parts passed alone. After the part "twice" it pressed a photo 0.47 seconds after the form came back, and ICEPik takes that for a double press. I first blamed a busy computer, wrongly. The check waits now, as the others do.
