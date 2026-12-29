@@ -1766,6 +1766,34 @@ if (wants("lost")) {
     await page.context().close();
   }
   {
+    // The first form is cancelled after the lost answer, and its pin comes only
+    // while a second form is open: whoever filled that one in hadn't seen it.
+    const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 }, before: sooner });
+    page.on("dialog", (dialog) => dialog.accept());
+    await openReportForm(page);
+    await fillIn(page);
+    const answers = await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    answers.lose = false;
+    await page.waitForTimeout(550);
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    await openReportForm(page);
+    await fillIn(page);
+    const early = await own(page);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => [...document.querySelectorAll(".report-list .report-row")].some((row) => row.textContent.includes("Your post")), null, { timeout: 5000 }).catch(() => {});
+    const late = await own(page);
+    await pressPost(page);
+    const said = await waitNotice(page, /posted/i).then(() => true, () => false);
+    await page.waitForTimeout(500);
+    const seen = { early, late, said, sent: answers.sent, own: await own(page) };
+    check("A lost report whose pin comes while a new form is open isn't posted twice", early === 0 && late === 1 && said && answers.sent === 1 && seen.own === 1, JSON.stringify(seen));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
     // Without a connection the message comes back at once, at every press.
     const page = await newPage();
     await openReportForm(page);
