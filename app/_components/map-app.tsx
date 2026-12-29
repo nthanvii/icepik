@@ -27,6 +27,7 @@ import {
   type PlaceName,
 } from "@/lib/device-storage";
 import { usePressUnderPhoto, useSecondPress } from "@/lib/double-press";
+import { usernameOf } from "@/lib/accounts";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { useNearbyNotice } from "@/lib/alerts/nearby";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -44,6 +45,7 @@ import { setTileTemplate } from "@/lib/pin-check";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { endedElsewhere } from "@/lib/supabase/renewals";
 import { findReport } from "@/lib/find-report";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
@@ -437,6 +439,7 @@ export function MapApp() {
     if (!endChoosing()) return;
     closeGuard.current = null;
     noticeOver("logged-out");
+    focusInDialog.current = ".settings h3";
     openModal("settings");
     setAtLogin((count) => count + 1);
   }

@@ -12,6 +12,11 @@
 //     close Settings or the setup, for 30 seconds at most, and the key shows;
 //   - a log-in or a deletion that ends after the person has gone on to
 //     something else says so, and neither closes nor moves what is open then;
+//   - a reset, a save, a new key or a deletion whose answer gets lost isn't
+//     called a failure when the server did it (stand-in only);
+//   - Log in and a reset end the session they replace, a sign-up that is
+//     answered late replaces no log-in, and a saved account that was logged
+//     out on another device says so (stand-in only);
 //   - while Supabase's sign-in service is down or silent, the page still comes
 //     within seconds, and the account is there afterwards (stand-in only);
 //   - Clear this device: no cookie of an account is left at the moment the terms show, whatever the sign-in service does,
@@ -38,7 +43,7 @@
 // It prints only what passed and failed: never a password, a recovery key or
 // a request's headers or body. Test usernames start with rktest_.
 import { createRequire } from "node:module";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -123,7 +128,7 @@ async function blockServices(page) {
   );
 }
 
-async function newPage(size = "1280x800", { setup = false, here = false, at = url } = {}) {
+async function newPage(size = "1280x800", { setup = false, here = false, at = url, before = false } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -138,6 +143,13 @@ async function newPage(size = "1280x800", { setup = false, here = false, at = ur
   if (here) await context.setGeolocation({ latitude: 39.9526, longitude: -75.1652 });
   // No location prompt, and the setup (scripts/setup-flows.mjs) done, or not.
   await context.addInitScript((setup) => {
+    // A computer whose only network is its own counts as offline.
+    let online = true;
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => online });
+    window.__online = (now) => {
+      online = now;
+      window.dispatchEvent(new Event(now ? "online" : "offline"));
+    };
     localStorage.setItem("icepik.location", "denied");
     if (setup) return;
     localStorage.setItem("icepik.setup", "done");
@@ -146,6 +158,13 @@ async function newPage(size = "1280x800", { setup = false, here = false, at = ur
   await blockServices(page);
   page.on("request", (request) => requestUrls.push(request.url()));
   page.on("pageerror", (error) => console.error(`      page error: ${firstLine(error)}`));
+  // before: the caller goes on with enter().
+  if (!before) await enter(page, { at });
+  return page;
+}
+
+// Agrees to the terms. account: waits until there is one.
+async function enter(page, { at = url, account = true } = {}) {
   await page.goto(at, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".consent-text");
   await page.waitForFunction(
@@ -160,8 +179,7 @@ async function newPage(size = "1280x800", { setup = false, here = false, at = ur
   );
   await page.click(".consent-agree");
   await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
-  await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
-  return page;
+  if (account) await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
 }
 
 async function openSettings(page) {
@@ -724,6 +742,316 @@ if (wants("late")) {
   await fillLogin(usual, account.username, account.password);
   check("A log-in that nobody left goes on to the next step, as before", (await says(usual, `Logged in as ${account.username}`)) && (await step(usual)) === "4", `step ${await step(usual)}`);
   await usual.context().close();
+}
+
+// Answers that never arrive, though the server did the work: a tunnel, a lift.
+if (wants("lost") && !liveRun) {
+  // Loses the answers to the next `times` requests like this.
+  const lose = async (page, address, { method = "POST", times = 1, isIt = () => true } = {}) => {
+    let left = times;
+    const handler = async (route) => {
+      const request = route.request();
+      if (request.method() !== method || !left || !isIt(request)) return route.fallback();
+      left--;
+      await route.fetch().catch(() => null);
+      await route.abort().catch(() => {});
+    };
+    await page.route(address, handler);
+  };
+  const isReset = (request) => /recoveryKey/.test(request.postData() ?? "");
+  const said = (page) => formError(page).catch(() => "nothing");
+  const keyShown = (page) => appears(page, ".recovery-key", 15000);
+  const newAccount = async () => {
+    const account = { username: newUsername(), password: newPassword() };
+    const page = await newPage();
+    await save(page, account.username, account.password);
+    account.key = (await readKey(page)).key;
+    await finishKey(page);
+    return { page, account };
+  };
+  const again = (page) => page.click('.account-form button[type="submit"]');
+  await Promise.all([
+    (async () => {
+      // Save account.
+      const page = await newPage();
+      const account = { username: newUsername(), password: newPassword() };
+      await lose(page, "**/auth/v1/user", { method: "PUT" });
+      await save(page, account.username, account.password);
+      const shown = await keyShown(page);
+      check("Save account whose answer got lost goes on to the recovery key", shown, shown ? "" : await said(page));
+      await page.context().close();
+      // The log-in after it gets no answer either: the second press goes on.
+      const second = await newPage();
+      const other = { username: newUsername(), password: newPassword() };
+      await lose(second, "**/auth/v1/user", { method: "PUT" });
+      await second.route("**/auth/v1/token?grant_type=password", (route) => route.abort());
+      await save(second, other.username, other.password);
+      await said(second);
+      await second.unroute("**/auth/v1/token?grant_type=password");
+      await again(second);
+      const later = await keyShown(second);
+      check("...also at the second press, instead of \"Your current password is wrong\"", later, later ? "" : await said(second));
+      await second.context().close();
+    })(),
+    (async () => {
+      // Forgot password.
+      const { page: first, account } = await newAccount();
+      await first.context().close();
+      const page = await newPage();
+      await lose(page, page.url(), { isIt: isReset });
+      await openForgot(page);
+      await forgot(page, account.username, account.key, newPassword());
+      const shown = await keyShown(page);
+      const key = shown ? (await readKey(page)).key : null;
+      check("A reset whose answer got lost logs in and shows a new key", shown && key !== account.key, shown ? "" : await said(page));
+      if (shown) await finishKey(page);
+      await page.context().close();
+      if (!key) return;
+      // Nothing answers any more: nobody knows whether the password is new.
+      const lost = await newPage();
+      await lose(lost, lost.url(), { isIt: isReset });
+      await lost.route("**/auth/v1/token?grant_type=password", (route) => route.abort());
+      await openForgot(lost);
+      const password = newPassword();
+      await forgot(lost, account.username, key, password);
+      const text = await said(lost);
+      check("...and when the log-in gets no answer either, it says that the password may be new", /may already be changed/.test(text), text);
+      await lost.unroute("**/auth/v1/token?grant_type=password");
+      await again(lost);
+      const later = await keyShown(lost);
+      check("...the same key again then goes on, instead of \"don't match\"", later, later ? "" : await said(lost));
+      await lost.context().close();
+    })(),
+    (async () => {
+      // A reset that didn't happen: the usual message, and the key still works.
+      const { page: first, account } = await newAccount();
+      await first.context().close();
+      const page = await newPage();
+      const stop = (route) => (route.request().method() === "POST" && isReset(route.request()) ? route.abort() : route.fallback());
+      await page.route(page.url(), stop);
+      await openForgot(page);
+      await forgot(page, account.username, account.key, newPassword());
+      const text = await said(page);
+      check("A reset that never arrived says nothing about a changed password", !/changed/.test(text) && /Too many tries/.test(text), text);
+      await page.unroute(page.url(), stop);
+      await again(page);
+      check("...and works at the next press", await keyShown(page));
+      await page.context().close();
+    })(),
+    (async () => {
+      // Make a new recovery key, then delete the account.
+      const { page, account } = await newAccount();
+      await page.click('[data-opens="newkey"]');
+      await page.waitForSelector(".account-form");
+      await lose(page, "**/rest/v1/rpc/create_recovery_key");
+      await page.locator('.account-form input[type="password"]').fill(account.password);
+      await again(page);
+      const text = await said(page);
+      check("A new key whose answer got lost: the old one may no longer work", /old key may no longer work/.test(text), text);
+      await again(page);
+      check("...and the next press shows a new one", await keyShown(page));
+      await finishKey(page);
+
+      // Its emoji goes with it.
+      await page.evaluate(() => localStorage.setItem("icepik.avatar-emoji", JSON.stringify({ for: "0011223344556677", emoji: "🐢" })));
+      await lose(page, "**/rest/v1/rpc/delete_my_account");
+      await page.click("#settings-tab-privacy");
+      await page.click('[data-opens="delete"]');
+      await page.clock.install();
+      await page.press(".modal .hold-button", "Enter");
+      await page.clock.fastForward(11000);
+      await page.locator('.modal input[type="password"]').fill(account.password);
+      await page.click('.modal button[type="submit"].danger-button');
+      const gone = await page.waitForFunction(() => /account was deleted/.test([...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent), null, { timeout: 8000 }).then(() => true, () => false);
+      check("A deletion whose answer got lost ends like any other", gone, gone ? "" : await page.locator(".modal .form-error").textContent().catch(() => ""));
+      check("...and leaves the emoji of another account alone", await page.evaluate(() => localStorage.getItem("icepik.avatar-emoji") !== null));
+      await page.context().close();
+    })(),
+  ]);
+}
+
+// Which session and which account a device ends up with.
+if (wants("sessions") && !liveRun) {
+  const says = (page, pattern) =>
+    page.waitForFunction((source) => new RegExp(source).test([...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent), pattern.source, { timeout: 8000 }).then(() => true, () => false);
+  const account = { username: newUsername(), password: newPassword() };
+  const main = await newPage();
+  await save(main, account.username, account.password);
+  account.key = (await readKey(main)).key;
+  await finishKey(main);
+  const works = (token) => fetch(`${MOCK}/auth/v1/user`, { headers: { authorization: `Bearer ${token}` } }).then((r) => r.ok);
+
+  await Promise.all([
+    (async () => {
+      const page = await newPage();
+      const before = (await accountIn(page)).access_token;
+      await login(page, account.username, account.password);
+      await says(page, /Logged in as/);
+      await page.waitForTimeout(300);
+      check("Log in ends the session it replaces on the server", !(await works(before)) && (await works((await sessionOf(page)).access_token)));
+      await page.context().close();
+
+      const other = await newPage();
+      const old = (await accountIn(other)).access_token;
+      const mine = { username: newUsername(), password: newPassword() };
+      const maker = await newPage();
+      await save(maker, mine.username, mine.password);
+      const { key } = await readKey(maker);
+      await maker.context().close();
+      await openForgot(other);
+      await forgot(other, mine.username, key, newPassword());
+      await readKey(other);
+      await other.waitForTimeout(300);
+      check("...and so does a reset", !(await works(old)));
+      await other.context().close();
+    })(),
+    (async () => {
+      // The first visit's sign-up is answered after the log-in.
+      const page = await newPage("1280x800", { before: true });
+      let letGo;
+      const until = new Promise((resolve) => (letGo = resolve));
+      await page.route("**/auth/v1/signup", async (route) => {
+        const response = await route.fetch();
+        await until;
+        await route.fulfill({ response }).catch(() => {});
+      });
+      await enter(page, { account: false });
+      await login(page, account.username, account.password);
+      const heard = await says(page, /Logged in as/);
+      letGo();
+      await page.waitForTimeout(800);
+      const session = await sessionOf(page);
+      check("A sign-up that is answered after a log-in doesn't take its place", heard && session?.user.email.startsWith(account.username), JSON.stringify({ heard, saved: !session?.user.is_anonymous }));
+      await page.context().close();
+    })(),
+    (async () => {
+      // Logged out on another device, while ICEPik is open here.
+      const mine = { username: newUsername(), password: newPassword() };
+      const page = await newPage("390x844");
+      await save(page, mine.username, mine.password);
+      await readKey(page);
+      await finishKey(page);
+      await page.waitForSelector('[data-opens="newkey"]');
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".modal", { state: "detached" });
+      const token = (await sessionOf(page)).access_token;
+      await fetch(`${MOCK}/auth/v1/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      await runOut(page);
+      // Coming back to ICEPik: the session is renewed, and refused.
+      await page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        window.dispatchEvent(new Event("visibilitychange"));
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+      const heard = await says(page, /logged out of your saved account/);
+      check("A saved account that was logged out elsewhere: ICEPik says so", heard, await notice(page));
+      await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 15000 }).catch(() => {});
+      await shot(page, "logged-out-390x844");
+      const action = page.locator(".notice .notice-action");
+      if (heard && (await action.count())) {
+        await page.waitForTimeout(600);
+        await action.click();
+        const form = await appears(page, '.account-form input[autocomplete="current-password"]');
+        const focus = await page.evaluate(() => document.activeElement?.closest(".settings") !== null && /^H/.test(document.activeElement?.tagName));
+        check("...with a button that leads to Log in", form && focus && !(await page.locator(".notice").count()), JSON.stringify({ form, focus }));
+        await page.goBack();
+        check("...from which Back leads to Settings", await appears(page, '.modal [data-opens="login"]'));
+      } else check("...with a button that leads to Log in", false);
+      await page.context().close();
+    })(),
+    (async () => {
+      // Logged out on purpose, in another tab: nothing to say.
+      const mine = { username: newUsername(), password: newPassword() };
+      const page = await newPage();
+      await save(page, mine.username, mine.password);
+      await readKey(page);
+      await finishKey(page);
+      const { user } = await sessionOf(page);
+      const tag = createHash("sha256").update(`icepik-avatar-v1:${user.id}`).digest("hex").slice(40, 56);
+      await page.evaluate((tag) => localStorage.setItem("icepik.avatar-emoji", JSON.stringify({ for: tag, emoji: "🐢" })), tag);
+      const tab = await page.context().newPage();
+      await blockServices(tab);
+      await tab.goto(url, { waitUntil: "domcontentloaded" });
+      await tab.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
+      await page.click("#settings-tab-privacy");
+      await page.click('[data-opens="delete"]');
+      await page.clock.install();
+      await page.press(".modal .hold-button", "Enter");
+      await page.clock.fastForward(11000);
+      await page.locator('.modal input[type="password"]').fill(mine.password);
+      await page.click('.modal button[type="submit"].danger-button');
+      await says(page, /account was deleted/);
+      check("A deleted account's emoji goes with it", await page.evaluate(() => localStorage.getItem("icepik.avatar-emoji") === null));
+      await tab.waitForTimeout(1500);
+      check("An account deleted in another tab isn't called logged out", !/logged out/.test((await notice(tab)) + (await notice(page))));
+      await page.context().close();
+    })(),
+  ]);
+  await main.context().close();
+}
+
+// Small things the account's screens said wrongly.
+if (wants("words") && !liveRun) {
+  const account = { username: newUsername(), password: newPassword() };
+  await Promise.all([
+    (async () => {
+      const page = await newPage();
+      await openSettings(page);
+      await page.click('[data-opens="login"]');
+      await page.waitForSelector(".account-form");
+      await page.context().setOffline(true);
+      await page.evaluate(() => window.__online(false));
+      await fillLogin(page, account.username, account.password);
+      const text = await formError(page);
+      check("Without a connection, Log in says so", /offline/i.test(text), text);
+      await page.context().close();
+    })(),
+    (async () => {
+      // Settings asks whether there is a key, and gets no answer at first.
+      const page = await newPage();
+      await save(page, account.username, account.password);
+      await readKey(page);
+      await finishKey(page);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".modal", { state: "detached" });
+      const asks = "**/rest/v1/rpc/has_recovery_key";
+      await page.route(asks, (route) => route.abort());
+      await openSettings(page);
+      await page.waitForTimeout(500);
+      const group = page.locator('section[aria-labelledby="recovery-title"]');
+      const text = await group.innerText();
+      check("While nobody knows whether there is a recovery key, Settings says neither", !/lets you set|has no recovery key/.test(text) && !/new recovery key/.test(text), text.replace(/\n/g, " | "));
+      await page.unroute(asks);
+      await page.evaluate(() => window.__online(true));
+      check("...and says it once the connection is back", await group.locator("p").waitFor({ timeout: 5000 }).then(async () => /lets you set/.test(await group.innerText()), () => false));
+      await page.context().close();
+    })(),
+    (async () => {
+      // The first account can't be set up: "Just view the map", then Settings.
+      const page = await newPage("1280x800", { before: true });
+      const refuse = (route) => route.fulfill({ status: 500, json: { code: "unexpected_failure", message: "no" }, headers: { "access-control-allow-origin": "*" } });
+      await page.route("**/auth/v1/signup", refuse);
+      await enter(page, { account: false });
+      await page.locator(".starter .secondary-button").click();
+      await page.waitForSelector(".starter", { state: "detached" });
+      const rail = await page.locator(".rail-settings").isVisible();
+      await page.click(rail ? ".rail-settings" : ".panel-settings");
+      await page.click('#profile-menu [data-tab="privacy"]');
+      await opened(page, ".modal .settings");
+      await page.click('[data-opens="clear"]');
+      await page.waitForSelector(".modal .hold-button");
+      const words = await page.locator(".modal .settings").innerText();
+      check("Clear this device promises no password to a person without an account", !/username and password/.test(words), words.slice(0, 200));
+      await page.goBack();
+      await page.unroute("**/auth/v1/signup");
+      check("After \"Just view the map\", the other sections of Settings leave it at that", !(await page.locator(".starter").count()));
+      await page.click("#settings-tab-account");
+      const button = await page.waitForSelector('[data-opens="save"]:not([disabled])', { timeout: 6000 }).then(() => true, () => false);
+      check("...and the Account section sets the account up after all", button);
+      await page.context().close();
+    })(),
+  ]);
 }
 
 if (wants("sizes")) {

@@ -1972,7 +1972,7 @@
           "why": "Meaning review: “recibir uno” suggests that a code is sent; the glossary asks for “muestra”.",
           "predicted": "No new flag, and no more lines than the English in fit.mjs.",
           "observed": "No screen state shows this text, so fit.mjs did not measure it. It keeps to its note's max, if it has one. No new flag; i18n:check passes.",
-          "result": "kept",
+          "result": "revised",
           "by": "Claude Opus 5.6",
           "stage": "task 8",
           "date": "2026-12-25",
@@ -3180,6 +3180,36 @@
           "stage": "the demo deleted",
           "date": "2026-12-29",
           "seq": 209
+        },
+        {
+          "n": 17,
+          "lang": "es",
+          "key": "error.recoveryKeyNotReplaced",
+          "from": "Su contraseña cambió, pero ICEPik no pudo crear su nuevo código de recuperación. Cambie la contraseña otra vez con el mismo código para que ICEPik le muestre uno.",
+          "to": "Su contraseña cambió, pero ICEPik no pudo mostrarle su nuevo código de recuperación. Entre con su contraseña nueva y cambie el código en Ajustes.",
+          "why": "The used key may no longer work, so the English now sends people to Log in and Settings instead of a second reset.",
+          "predicted": "No flag, and it fits: messages in the account forms wrap freely.",
+          "observed": "No flag after the stamp; the message wraps in the form at 390x844.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 210
+        },
+        {
+          "n": 18,
+          "lang": "id",
+          "key": "error.recoveryKeyNotReplaced",
+          "from": "Password Anda sudah diganti, tapi ICEPik tidak bisa membuat kode cadangan Anda yang baru. Ganti password sekali lagi dengan kode yang sama untuk mendapatkannya.",
+          "to": "Password Anda sudah diganti, tapi ICEPik tidak bisa menampilkan kode cadangan Anda yang baru. Login dengan password baru Anda, lalu buat kode baru di Setting.",
+          "why": "The used key may no longer work, so the English now sends people to Log in and Settings instead of a second reset.",
+          "predicted": "No flag, and it fits: messages in the account forms wrap freely.",
+          "observed": "No flag after the stamp; the message wraps in the form at 390x844.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 211
         }
       ]
     }

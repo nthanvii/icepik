@@ -72,8 +72,8 @@ async function setPasswordAndReplaceKey(
   }
 
   // Replace the used key, trying twice. The password has already changed, so
-  // if both tries fail, say so: the used key still works, and resetting again
-  // with it gives a new one.
+  // if both tries fail, say so. Whether the used key still works isn't known:
+  // the first try may have replaced it, and only its answer got lost.
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data: newRecoveryKey, error: keyError } = await admin.rpc("replace_recovery_key", {
       p_user_id: userId,

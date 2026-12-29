@@ -5269,7 +5269,7 @@ input:placeholder-shown {
   color: var(--notice-ink);
 }
 
-/* 4.8:1 on the light notice, 5.0:1 on the dark one. */
+/* "Log in", in the message about being logged out elsewhere. */
 .notice-action {
   flex: none;
   min-height: 2.75rem;

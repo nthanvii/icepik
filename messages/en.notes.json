@@ -1520,7 +1520,27 @@
     "refersTo": []
   },
   "error.recoveryKeyNotReplaced": {
-    "note": "Password reset: the password changed, but the new key couldn't be made.",
+    "note": "Password reset: the password changed, but the new key couldn't be made or shown. The key the person used may no longer work, so the text must not tell them to use it again. “Settings” is the Settings menu.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.resetUnsure": {
+    "note": "Forgot password: ICEPik's answer never arrived, so nobody knows whether the new password is set. It must not say that the reset failed.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.recoveryKeyUnsure": {
+    "note": "“Make a new recovery key”: the answer with the new key never arrived. The old key may have been replaced already.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -4917,6 +4937,16 @@
     "screen": "map",
     "tier": 1,
     "max": 60,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.loggedOutElsewhere": {
+    "note": "Message on the map, with a “Log in” button beside it (settings.loginButton): the saved account's session ended while ICEPik was open, without the person asking for it here. ICEPik goes on with a new, empty account.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
