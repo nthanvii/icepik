@@ -87,7 +87,6 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import textParts from "../lib/i18n/text-parts.cjs";
 import { either, guard, holdToTheEnd, languageMessages, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
@@ -1622,11 +1621,13 @@ async function namedFiles(context, lang) {
 // A long text that only this language has, in letters that a build leaves as
 // they are: one of those the map brings, and one of those that come with the
 // dialogs (lib/i18n/text-parts.cjs).
+// (An older version has one file, with the recovery key's texts in it.)
+const { isLater } = await import("../lib/i18n/text-parts.cjs").then((m) => m.default, () => ({ isLater: (key) => key.startsWith("recovery.") }));
 const TEXTS_OF = ["en", "es", "id"].map((code) => [code, JSON.parse(readFileSync(new URL(`../messages/${code}.json`, import.meta.url), "utf8"))]);
 const longText = (withDialogs) =>
   Object.fromEntries(
     TEXTS_OF.map(([code, texts]) => {
-      const own = Object.entries(texts).filter(([key, text]) => textParts.isLater(key) === withDialogs && /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
+      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
       return [code, own.map(([, text]) => text).sort((a, b) => b.length - a.length)[0]];
     }),
   );
@@ -2241,7 +2242,7 @@ if (wants("loading")) {
     // The later texts that it shows now.
     const inDialog = async () => (open ? await page.locator(".modal").evaluate((el) => el.textContent) : "");
     const text = await inDialog();
-    const shown = Object.keys(texts.es).filter((key) => textParts.isLater(key) && texts.es[key].length > 6 && text.includes(texts.es[key]));
+    const shown = Object.keys(texts.es).filter((key) => isLater(key) && texts.es[key].length > 6 && text.includes(texts.es[key]));
     check("...the next press asks again and opens it, with all its texts", open && shown.length > 5 && !(await keys()).length, `${open}, ${shown.length} texts, keys: ${await keys()}`);
     if (open) {
       await page.waitForTimeout(600); // Sooner, it would be the rest of a double press.
@@ -4549,7 +4550,7 @@ if (wants("language")) {
     const context = await newContext({ locale: "es-US" });
     let refused = 0;
     let refuse = true;
-    await holdFile(context, new RegExp(SPANISH["setup.languageHeading"].slice(0, 12)), () => (refuse ? (refused++, "fail") : undefined));
+    await holdFile(context, new RegExp(MAP_TEXT.es.slice(0, 80)), () => (refuse ? (refused++, "fail") : undefined));
     const page = await openPage(context);
     await page.waitForSelector(".consent-text");
     for (let i = 0; i < 60 && !refused; i++) await page.waitForTimeout(100);
@@ -4821,9 +4822,14 @@ if (wants("picker")) {
   check("Back online, picking it again works", (await htmlLang(page, "es")) && (await kept(page)) === "es" && !(await page.locator(`${SETUP} .form-error`).count()));
   const asked = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
   const fresh = [...new Set(asked)].filter((name) => !before.has(name));
+  // The texts for the map, and those for the dialogs.
   const spanishFiles = [];
-  for (const name of fresh.filter((name) => name.includes("/chunks/"))) if ((await (await fetch(name)).text()).includes(SPANISH["setup.languageHeading"])) spanishFiles.push(name);
-  check("The choice is in no address", spanishFiles.length === 1 && !fresh.some((name) => /[?&/](lang|language|locale|es)([=/&]|$)/.test(name)));
+  for (const name of fresh.filter((name) => name.includes("/chunks/"))) {
+    const body = await (await fetch(name)).text();
+    if (body.includes(MAP_TEXT.es) || body.includes(DIALOG_TEXT.es)) spanishFiles.push(name);
+  }
+  const spanish = ({ href }) => spanishFiles.includes(href);
+  check("The choice is in no address", spanishFiles.length > 0 && !fresh.some((name) => /[?&/](lang|language|locale|es)([=/&]|$)/.test(name)));
   check("...and in no cookie", !(await context.cookies()).some(({ name, value }) => /lang|locale/i.test(name) || value === "es"));
   check("The setup is in Spanish, still on its first step, with Español picked", (await page.locator("#setup-step-title").textContent()) === SPANISH["setup.languageHeading"] && (await picked(page)) === "es" && (await setupPage(page)) === "language");
   check("Focus stays on the language", await activeIs(page, '[data-language-option="es"] input'));
@@ -4870,10 +4876,9 @@ if (wants("picker")) {
 
   // The Spanish texts fail as ICEPik opens: English, and a tap on Español,
   // which is picked already, asks for them again.
-  const [spanishFile] = spanishFiles;
   const failing = await returning();
   await failing.addInitScript(() => localStorage.setItem("icepik.language", "es"));
-  await failing.route(spanishFile, (route) => route.abort());
+  await failing.route(spanish, (route) => route.abort());
   page = await openPage(failing);
   await waitForMap(page);
   const openGeneral = async () => {
@@ -4883,7 +4888,7 @@ if (wants("picker")) {
   };
   await openGeneral();
   const english = (await page.locator("#language-label").textContent()) === ENGLISH["language.label"] && (await picked(page)) === "es";
-  await failing.unroute(spanishFile);
+  await failing.unroute(spanish);
   await pick(page, "es");
   check("A language that failed as ICEPik opened comes with a tap on it", english && (await htmlLang(page, "es")), `in English before: ${english}`);
   await failing.close();
@@ -4892,7 +4897,7 @@ if (wants("picker")) {
   const slow = await returning();
   let letGo;
   const until = new Promise((resolve) => (letGo = resolve));
-  await slow.route(spanishFile, async (route) => {
+  await slow.route(spanish, async (route) => {
     await until;
     await route.continue().catch(() => {});
   });
