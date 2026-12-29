@@ -9,6 +9,7 @@ import { loadPinCheck, ROAD_RANGE_M } from "@/lib/pin-check";
 import type { SnapResult } from "@/lib/pinnable";
 import { useUnits } from "@/lib/units";
 import { msg, type Notices } from "@/lib/use-notices";
+import { KeepApart } from "./broken-part";
 import { ReportForm } from "./dialogs";
 import { DETAIL_ZOOM, mapPadding } from "./free-map";
 import { CloseIcon } from "./icons";
@@ -435,26 +436,34 @@ export function ReportDialog({
             <CloseIcon />
           </button>
         </header>
-        <ReportForm
-          {...form}
-          point={draft}
-          searched={
-            searched
-              ? {
-                  label: searched.label,
-                  spot: searched.spot,
-                  moved: draft.lat !== searched.spot.lat || draft.lng !== searched.spot.lng,
-                  onReturn: report.returnToSearched,
-                }
-              : null
-          }
-          onMoveSpot={report.movePin}
-          onCancel={report.cancel}
-          onTyped={report.setTyped}
-          onBusy={report.setBusy}
-          hidden={aside}
-          isStrayPress={isStrayPress}
-        />
+        <KeepApart
+          onBroken={() => {
+            // What was typed is gone, and nothing is being sent any more.
+            report.setTyped(false);
+            report.setBusy(false);
+          }}
+        >
+          <ReportForm
+            {...form}
+            point={draft}
+            searched={
+              searched
+                ? {
+                    label: searched.label,
+                    spot: searched.spot,
+                    moved: draft.lat !== searched.spot.lat || draft.lng !== searched.spot.lng,
+                    onReturn: report.returnToSearched,
+                  }
+                : null
+            }
+            onMoveSpot={report.movePin}
+            onCancel={report.cancel}
+            onTyped={report.setTyped}
+            onBusy={report.setBusy}
+            hidden={aside}
+            isStrayPress={isStrayPress}
+          />
+        </KeepApart>
       </section>
     </div>
   );

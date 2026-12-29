@@ -32,6 +32,7 @@ const TERMS_TEXTS = /^(policy|consent|lava)\./;
 const MORE_TEXTS: string[] = [
   "page.title",
   "error.consentScrollFirst",
+  "error.generic",
   "error.siteDataBlocked",
   "error.listLoadFailedTitle",
   "error.listLoadFailed",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { featureOn } from "@/lib/features";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
@@ -59,6 +59,29 @@ type Props = {
   onGone: (id: string, code: ErrorCode) => void;
   onDeleted: (id: string) => void;
 };
+
+// In the card's place when drawing it went wrong (broken-part.tsx).
+export function BrokenCard({ message, onClose }: { message: ReactNode; onClose: () => void }) {
+  const { t } = useT();
+  return (
+    <section className="detail-card" aria-labelledby="detail-title">
+      <header className="detail-head">
+        <h2 id="detail-title">{t("alerts.fallbackCategory")}</h2>
+        <CloseCard onClose={onClose} />
+      </header>
+      {message}
+    </section>
+  );
+}
+
+function CloseCard({ onClose }: { onClose: () => void }) {
+  const { t } = useT();
+  return (
+    <button type="button" className="icon-button" onClick={onClose} aria-label={t("card.closeLabel")} title={t("card.closeTitle")} aria-keyshortcuts="Escape">
+      <CloseIcon />
+    </button>
+  );
+}
 
 export function SightingCard({
   sighting,
@@ -159,9 +182,7 @@ export function SightingCard({
             <ChevronIcon direction="down" />
           </button>
         ) : null}
-        <button type="button" className="icon-button" onClick={onClose} aria-label={t("card.closeLabel")} title={t("card.closeTitle")} aria-keyshortcuts="Escape">
-          <CloseIcon />
-        </button>
+        <CloseCard onClose={onClose} />
       </header>
 
       <div

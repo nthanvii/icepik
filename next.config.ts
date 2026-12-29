@@ -45,6 +45,15 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_I18N_DEV: process.env.NEXT_PUBLIC_I18N_DEV ?? "",
     NEXT_PUBLIC_COMPLETE_LANGUAGES: completeLanguages.join(","),
+    // For app/global-error.tsx, which can't count on any file of texts.
+    NEXT_PUBLIC_CRASH_TEXTS: JSON.stringify(
+      Object.fromEntries(
+        files.map((code) => {
+          const own = { ...texts("en"), ...texts(code) };
+          return [code, { sentence: own["error.generic"], retry: own["map.list.retry"] }];
+        }),
+      ),
+    ),
     NEXT_PUBLIC_FEATURES_FOR_CHECKS:
       process.env.VERCEL_ENV === "production" ? "" : (process.env.NEXT_PUBLIC_FEATURES_FOR_CHECKS ?? ""),
   },

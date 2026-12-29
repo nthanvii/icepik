@@ -52,6 +52,7 @@ import { modalOpen, msg, useNotices } from "@/lib/use-notices";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
+import { KeepApart } from "./broken-part";
 import {
   RightsResources,
   SettingsDialog,
@@ -84,7 +85,7 @@ import { PhotoServerContext } from "./photo-server-context";
 import { GroupCard, useCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
 import { PickBanner, ReportDialog, useReport } from "./reporting";
-import { SightingCard } from "./sighting-card";
+import { BrokenCard, SightingCard } from "./sighting-card";
 import type {
   Bounds,
   MapApi,
@@ -1189,19 +1190,23 @@ export function MapApp() {
         </div>
 
         {selected ? (
-          <SightingCard
+          <KeepApart
             key={selected.id}
-            sighting={selected}
-            now={now}
-            isMine={activity.posts.has(selected.id)}
-            myVote={activity.votes.get(selected.id)}
-            signedIn={Boolean(user)}
-            position={me.position}
-            onClose={card.close}
-            onVoted={voted}
-            onGone={gone}
-            onDeleted={deleted}
-          />
+            frame={(message) => <BrokenCard message={message} onClose={card.close} />}
+          >
+            <SightingCard
+              sighting={selected}
+              now={now}
+              isMine={activity.posts.has(selected.id)}
+              myVote={activity.votes.get(selected.id)}
+              signedIn={Boolean(user)}
+              position={me.position}
+              onClose={card.close}
+              onVoted={voted}
+              onGone={gone}
+              onDeleted={deleted}
+            />
+          </KeepApart>
         ) : card.group.length ? (
           <GroupCard
             sightings={card.group}
@@ -1305,14 +1310,16 @@ export function MapApp() {
                 <CloseIcon />
               </button>
             </header>
-            <SetupScreen
-              settings={settingsProps}
-              location={{ status: me.status, answer: locationAnswer, outside: me.outside }}
-              onShowLocation={me.showForSetup}
-              onDeclineLocation={me.decline}
-              onPickPlace={pickPlaceFromSetup}
-              onFinish={finishSetup}
-            />
+            <KeepApart>
+              <SetupScreen
+                settings={settingsProps}
+                location={{ status: me.status, answer: locationAnswer, outside: me.outside }}
+                onShowLocation={me.showForSetup}
+                onDeclineLocation={me.decline}
+                onPickPlace={pickPlaceFromSetup}
+                onFinish={finishSetup}
+              />
+            </KeepApart>
           </section>
           {setupShown ? movingBackground : null}
         </div>
@@ -1355,13 +1362,15 @@ export function MapApp() {
               </button>
             </header>
 
-            {modal === "rights" ? (
-              <RightsResources />
-            ) : settingsProps ? (
-              <SettingsDialog {...settingsProps} />
-            ) : isSupabaseConfigured ? null : (
-              <p>{t("error.notConnected")}</p>
-            )}
+            <KeepApart>
+              {modal === "rights" ? (
+                <RightsResources />
+              ) : settingsProps ? (
+                <SettingsDialog {...settingsProps} />
+              ) : isSupabaseConfigured ? null : (
+                <p>{t("error.notConnected")}</p>
+              )}
+            </KeepApart>
           </section>
           {/* Shown only with Log in or Save account (CSS :has). */}
           {modal === "settings" ? movingBackground : null}
