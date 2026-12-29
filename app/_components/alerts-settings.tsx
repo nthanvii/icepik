@@ -298,12 +298,12 @@ export function AlertsSettings({
       </p>
     ) : null,
     page === "ask" && !settings.on ? <p key="what">{alertText("whatAlertsDo")}</p> : null,
-    page === "ask" && !anySaved ? <p key="places">{alertText("noSavedPlacesSetup")}</p> : null,
+    inSetup && !anySaved ? <p key="places">{alertText("noSavedPlacesSetup")}</p> : null,
   ].filter((part) => part && support === "ok");
 
   return (
     <>
-      {shows("ask") && intro.length ? <section className="settings-section">{intro}</section> : null}
+      {shows("ask", "places") && intro.length ? <section className="settings-section">{intro}</section> : null}
       {beside ? (
         <div className="setup-columns">
           {placesToWatch}

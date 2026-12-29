@@ -1226,6 +1226,25 @@ if (wants("alerts")) {
     await page.click(NEXT);
     await page.waitForTimeout(500);
     check("With alerts only for where ICEPik was last opened, Next goes on from the places", (await setupPage(page)) === (size === "390x844" ? "alerts-distance" : "done"), await setupPage(page));
+    // The same page for somebody who has deleted every saved place since.
+    const savedPlaces = (values) =>
+      page.evaluate((values) => {
+        const old = {};
+        for (const [key, value] of Object.entries(values)) {
+          old[key] = localStorage.getItem(key);
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+          window.dispatchEvent(new StorageEvent("storage", { key }));
+        }
+        return old;
+      }, values);
+    const had = await savedPlaces({ "icepik.places": null, "icepik.custom-places": null });
+    while ((await setupPage(page)) !== "alerts-places") await page.click(`${SETUP} [data-setup-back]`);
+    await page.waitForTimeout(300);
+    const says = await page.locator(`${SETUP} .settings-section`).allTextContents();
+    check("Without a saved place, the setup's page about places says so", says.some((text) => text.includes("You haven't saved any places yet.")), JSON.stringify(says));
+    await savedPlaces(had);
+    await page.waitForTimeout(300);
 
     while ((await setupPage(page)) !== "alerts-on") await page.click(`${SETUP} [data-setup-back]`);
     await page.getByRole("button", { name: either("Turn off alerts") }).click();
