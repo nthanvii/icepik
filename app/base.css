@@ -618,12 +618,14 @@ summary {
 
 /* First visit: the terms and privacy, before the map. */
 .splash,
+.start-failed,
 .consent {
   min-height: 100dvh;
   background: var(--surface);
 }
 
-.map-failed {
+.map-failed,
+.start-failed {
   display: grid;
   place-content: center;
 }
@@ -662,7 +664,9 @@ summary {
 /* The server draws the terms before anyone knows who they are for. Until the
    app has started, the marks of the inline script (lib/start-script.ts) say
    what to show. */
-[data-start~="hold"] .consent {
+[data-start~="hold"] .consent,
+[data-start~="failed"] .consent,
+:root:not([data-start~="failed"]) .start-failed {
   display: none;
 }
 

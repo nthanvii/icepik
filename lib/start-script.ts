@@ -11,6 +11,7 @@
 //             this phone's language isn't the one the server picked
 //   updated   the person agreed to an earlier version
 //   still     the moving background is turned off
+//   failed    the app's code hasn't come (start-failed.tsx)
 import { DEFAULT_LANG, enabledLanguages, type LangCode } from "./i18n/languages";
 import { pickLang } from "./i18n/pick";
 import { THEME_SCRIPT } from "./theme-script";
@@ -33,6 +34,11 @@ const DEV = process.env.NEXT_PUBLIC_I18N_DEV === "1";
 // script also adds app/api/map-files/route.ts to the page, which asks for the
 // map's files early.
 //
+// It also watches over the app's code. "failed" comes 3 seconds after a file
+// that the browser couldn't get, or when no file has arrived for 30 seconds.
+// On a slow connection each one that does starts the 30 seconds anew. Code that
+// comes after all takes the mark away with the others.
+//
 // lang: the language of the page. policyVersion: today's.
 export function startScript(lang: LangCode, policyVersion: string) {
   const js = JSON.stringify;
@@ -50,6 +56,11 @@ var p=get(${js(POLICY_KEY)}),m=[];
 if(p===${js(policyVersion)}||${otherLanguage})m.push("hold");
 if(p!==null)m.push("updated");
 if(get(${js(BACKGROUND_MOTION_KEY)})==="off")m.push("still");
-document.documentElement.setAttribute("data-start",m.join(" "));
+var r=document.documentElement,w,x;
+function mark(){r.setAttribute("data-start",m.join(" "))}
+function wait(ms){clearTimeout(w);w=setTimeout(function(){if(r.hasAttribute("data-start")){m.push("failed");mark()}},ms)}
+mark();wait(30000);
+addEventListener("load",function(e){if(e.target.src&&!x)wait(30000)},true);
+addEventListener("error",function(e){if(e.target.src&&!x){x=1;wait(3000)}},true);
 if(p===${js(policyVersion)}&&location.pathname==="/"){var s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
 }

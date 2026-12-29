@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { pageLanguage } from "@/lib/i18n/server";
 import { photosAvailable } from "@/lib/photo-server";
 import { IcepikApp } from "./_components/icepik-app";
+import { StartFailed } from "./_components/start-failed";
 
 // The title is in the page, not in its metadata. React writes the title once
 // more while it takes over what the server sent, and the metadata's comes
@@ -14,6 +15,7 @@ export default async function Home() {
     <>
       <title>ICEPik</title>
       <IcepikApp photos={photosAvailable()} language={await pageLanguage()} />
+      <StartFailed />
     </>
   );
 }
