@@ -29,7 +29,8 @@ import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 // The setup: language, light or dark, account, location, saved places and
 // alerts, one step at a time. A long step has short pages, so a phone shows
 // each whole: nobody has to scroll to find what to do or what a choice can
-// reveal. The language comes first, then light or dark, so the rest already shows in them.
+// reveal. The language comes first, then light or dark, so the rest already
+// shows in them.
 // It opens by itself once, after the terms are agreed, and again from
 // Settings ("Open setup"). It sits over the live map, which it steps away
 // from to show the person where they are and to let them place their home,
@@ -103,7 +104,7 @@ type AccountChoice = "anonymous" | "login" | "create" | "keep";
 
 // Where location stands, for the Location step. outside: the last "Show where
 // I am" found a place the map doesn't cover.
-export type SetupLocation = {
+type SetupLocation = {
   status: LocationStatus;
   answer: LocationAnswer | null | undefined;
   outside: boolean;

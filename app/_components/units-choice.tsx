@@ -1,10 +1,10 @@
 "use client";
 
 import { useId } from "react";
-import { rememberUnitsChoice } from "@/lib/device-storage";
+import { rememberUnitsChoice, useUnitsChoice } from "@/lib/device-storage";
 import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
-import { languageUnits, useUnits, type Units, type UnitsChoice as Choice } from "@/lib/units";
+import { languageUnits, type Units, type UnitsChoice as Choice } from "@/lib/units";
 
 const CHOICES: Choice[] = ["language", "mi", "km"];
 
@@ -14,7 +14,7 @@ const UNITS_LABEL: Record<Units, MessageKey> = { mi: "units.miles", km: "units.k
 // distance changes as soon as one is tapped, in the alerts too.
 export function UnitsChoice({ labelledBy }: { labelledBy: string }) {
   const { t, language } = useT();
-  const { choice } = useUnits();
+  const choice = useUnitsChoice();
   const name = useId();
   return (
     <div className="units-choice" role="radiogroup" aria-labelledby={labelledBy}>

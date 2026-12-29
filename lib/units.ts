@@ -6,14 +6,14 @@
 import { useMemo } from "react";
 import { readUnitsChoice, useUnitsChoice, type UnitsChoice } from "./device-storage";
 import { activeLanguage, type ActiveLanguage } from "./i18n/core";
-import { formatAlertDistance, formatDistance, formatSetDistance, METERS_PER_MILE, type Units } from "./i18n/format";
+import { formatDistance, formatSetDistance, METERS_PER_MILE, type Units } from "./i18n/format";
 import { languageInfo } from "./i18n/languages";
 import { useActiveLanguage } from "./i18n/react";
 import { VOTE_RADIUS_M } from "./geo";
 
 export type { Units, UnitsChoice };
 
-export function languageUnits(language: ActiveLanguage = activeLanguage()): Units {
+export function languageUnits(language: ActiveLanguage): Units {
   return languageInfo(language.lang).units;
 }
 
@@ -41,13 +41,10 @@ export function useUnits() {
   return useMemo(() => {
     const units = unitsFor(choice, language);
     return {
-      choice,
       units,
       // "400 ft", "0.4 mi", "120 m", "1.4 km": how far a sighting is.
       distance: (meters: number) => formatDistance(meters, units, language),
       tooFar: (meters: number) => formatTooFar(meters, units, language),
-      // "0.4 mi", "300 m": as in the alerts, where places are rounded more.
-      alertDistance: (meters: number) => formatAlertDistance(meters, units, language),
       // A distance ICEPik sets itself: "1 mile" or "1.6 km" in a sentence,
       // "1 mi" or "1.6 km" where there is little room.
       within: (meters: number) => formatSetDistance(meters, units, "words", language),
