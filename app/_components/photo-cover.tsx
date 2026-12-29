@@ -5,6 +5,7 @@ import { pressedSoonAfter } from "@/lib/double-press";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { clamp, type Cover, type PreparedPhoto } from "@/lib/photos";
+import { useSaid } from "@/lib/use-said";
 import { PlusIcon, TrashIcon, UndoIcon } from "./icons";
 import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
@@ -108,7 +109,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
   const [selected, setSelected] = useState<number | null>(null);
   // A corner tapped (not dragged): the next tap on the photo puts it there.
   const [armed, setArmed] = useState<Corner | null>(null);
-  const [said, setSaid] = useState("");
+  const [said, say] = useSaid();
   const stage = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const coverButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -170,13 +171,13 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
     return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
   }
 
-  function change(next: Cover[], pick: number | null, say: string, keepHistory = false) {
+  function change(next: Cover[], pick: number | null, text: string, keepHistory = false) {
     const before = coversRef.current;
     if (!keepHistory) setHistory((past) => [...past, before]);
     setCovers(next);
     setSelected(pick);
     setArmed(null);
-    setSaid(say);
+    say(text);
   }
   const replace = (index: number, cover: Cover) => coversRef.current.map((other, i) => (i === index ? cover : other));
 
@@ -239,7 +240,7 @@ export function PhotoCover({ photo, shown, start, number, count, hasNext, hasPre
     setSelected(null);
     setArmed(null);
     moving.current = null;
-    setSaid(tp("report.coverCount", previous.length, { count: formatNumber(previous.length) }));
+    say(tp("report.coverCount", previous.length, { count: formatNumber(previous.length) }));
   }
 
   function pick(index: number) {
