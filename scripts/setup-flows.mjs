@@ -47,7 +47,7 @@
 //     the covered places, the first position moves the map however late
 //     Leaflet arrives, the sightings are asked for before the map's code
 //     is here, the map behind the pins starts after them, and a dialog opens only
-//     with its code, or says that it couldn't be downloaded;
+//     with its code and texts, or says that they couldn't be downloaded;
 //   - pressed in the first moments: a dialog or a report comes once its code and
 //     the account are here, or a message does, and never over what the person
 //     went on to do; without live updates the list says so;
@@ -87,6 +87,7 @@ import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import textParts from "../lib/i18n/text-parts.cjs";
 import { either, guard, holdToTheEnd, languageMessages, setupPage, setupTo, STEPS } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
 import { liveFeed } from "./lib/live-feed.mjs";
@@ -1615,18 +1616,22 @@ async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|j
 // their order. A file of texts stands there once for each language.
 async function namedFiles(context, lang) {
   const answer = await (await context.request.get(`${url}/api/map-files`)).text();
-  const names = JSON.parse(answer.match(/\((\[[^\]]*\])\)\s*$/)[1]);
+  const names = JSON.parse(answer.match(/\}\)\((\[.*\])\)\s*$/)[1]);
   return names.flatMap((name) => (typeof name === "string" ? name : (name[lang] ?? []))).map((name) => `/_next/${name}`);
 }
 // A long text that only this language has, in letters that a build leaves as
-// they are.
-const TEXTS_OF = ["en", "es", "id"].map((code) => [code, Object.values(JSON.parse(readFileSync(new URL(`../messages/${code}.json`, import.meta.url), "utf8")))]);
-const LONG_TEXTS = Object.fromEntries(
-  TEXTS_OF.map(([code, texts]) => {
-    const own = texts.filter((text) => /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && others.includes(text)));
-    return [code, own.sort((a, b) => b.length - a.length)[0]];
-  }),
-);
+// they are: one of those the map brings, and one of those that come with the
+// dialogs (lib/i18n/text-parts.cjs).
+const TEXTS_OF = ["en", "es", "id"].map((code) => [code, JSON.parse(readFileSync(new URL(`../messages/${code}.json`, import.meta.url), "utf8"))]);
+const longText = (withDialogs) =>
+  Object.fromEntries(
+    TEXTS_OF.map(([code, texts]) => {
+      const own = Object.entries(texts).filter(([key, text]) => textParts.isLater(key) === withDialogs && /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
+      return [code, own.map(([, text]) => text).sort((a, b) => b.length - a.length)[0]];
+    }),
+  );
+const MAP_TEXT = longText(false);
+const DIALOG_TEXT = longText(true);
 const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
@@ -2007,12 +2012,15 @@ if (wants("loading")) {
       // The screen can be prepared without Leaflet, but not without its texts
       // and styles.
       const kinds = [];
+      let dialogs = 0;
       for (const name of asked.filter((name) => names.includes(name))) {
         const body = await (await context.request.get(url + name)).text();
-        const texts = Object.keys(LONG_TEXTS).find((code) => body.includes(LONG_TEXTS[code]));
+        const texts = Object.keys(MAP_TEXT).find((code) => body.includes(MAP_TEXT[code]));
+        dialogs += Object.values(DIALOG_TEXT).filter((text) => body.includes(text)).length;
         kinds.push(texts ? `texts ${texts}` : LEAFLET.test(body) ? "Leaflet" : name.split("?")[0].endsWith(".css") ? "styles" : "code");
       }
       check("...with the texts of this phone's language, and no others", kinds.filter((kind) => kind.startsWith("texts")).join() === `texts ${lang}`, kinds.join(", "));
+      check("...without the texts of the dialogs, which nobody sees yet", dialogs === 0, String(dialogs));
       const first = kinds.slice(0, kinds.indexOf("Leaflet"));
       check("...and Leaflet, the largest, after the styles and the texts", first.includes("styles") && first.includes(`texts ${lang}`), kinds.join(", "));
       release();
@@ -2201,6 +2209,51 @@ if (wants("loading")) {
     const early = await page.locator(".modal").count();
     const open = await page.waitForSelector(dialog, { timeout: 5000 }).then(() => true, () => false);
     check(`...the next press asks again, and it opens once it is all there, with focus in it`, !early && open && (await activeIs(page, focus)), JSON.stringify({ early, open }));
+    await context.close();
+  }
+
+  {
+    // The dialogs' texts are a download of their own, in the language on
+    // screen. Without them a dialog doesn't open, or it would show their keys.
+    const before = await returning();
+    const context = await newContext({ state: await before.storageState(), locale: "es-MX" });
+    await before.close();
+    let broken = true;
+    let asked = 0;
+    await holdFile(context, new RegExp(DIALOG_TEXT.es.slice(0, 80)), () => (asked++, broken && "fail"));
+    const texts = Object.fromEntries(TEXTS_OF);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1500);
+    const pressSettings = async () => {
+      await page.click(".rail-settings");
+      await page.click('#profile-menu [data-tab="general"]');
+    };
+    await pressSettings();
+    const told = await page.waitForFunction((texts) => texts.some((text) => document.querySelector(".notice")?.textContent.includes(text)), [texts.es["error.generic"], texts.es["error.offline"]], { timeout: 5000 }).then(() => true, () => false);
+    check("If the dialogs' texts can't be downloaded, a message says so in the language on screen", told && asked > 0 && !(await page.locator(".modal").count()), `${asked} requests, "${await notice(page)}"`);
+    broken = false;
+    await page.waitForTimeout(550); // Sooner, it would be the rest of a double press.
+    await pressSettings();
+    const open = await page.waitForSelector(".modal .settings", { timeout: 5000 }).then(() => true, () => false);
+    // A text that isn't here shows its key.
+    const keys = () => page.evaluate(() => document.body.innerText.match(/\b[a-z]+\.[a-z]\w*(\.\w+)*\b/gi)?.filter((word) => /^(settings|setup|report|rights|recovery|alerts|map|error)\./.test(word)) ?? []);
+    // The later texts that it shows now.
+    const inDialog = async () => (open ? await page.locator(".modal").evaluate((el) => el.textContent) : "");
+    const text = await inDialog();
+    const shown = Object.keys(texts.es).filter((key) => textParts.isLater(key) && texts.es[key].length > 6 && text.includes(texts.es[key]));
+    check("...the next press asks again and opens it, with all its texts", open && shown.length > 5 && !(await keys()).length, `${open}, ${shown.length} texts, keys: ${await keys()}`);
+    if (open) {
+      await page.waitForTimeout(600); // Sooner, it would be the rest of a double press.
+      await page.click('.modal [data-language-option="id"]');
+      let missing = shown;
+      for (let i = 0; i < 50 && missing.length; i++) {
+        await page.waitForTimeout(100);
+        const now = await inDialog();
+        missing = shown.filter((key) => !now.includes(texts.id[key]));
+      }
+      check("...and another language picked there comes with them too", !missing.length && !(await keys()).length, `missing: ${missing}, keys: ${await keys()}`);
+    }
     await context.close();
   }
 

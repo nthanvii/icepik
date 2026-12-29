@@ -30,10 +30,10 @@ The owner's rules for the words themselves. They come before what a dictionary s
 The fit and review tools run a development build against the stand-in database. Before the first build, add the language to `lib/i18n/languages.ts` with its file, keeping `enabled: false`:
 
 ```ts
-es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
+es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: (part) => (part === "first" ? import("@/messages/es.json?first") : import("@/messages/es.json?later")).then((m) => m.default) },
 ```
 
-Add the `load` line and the file together, because a `load` line without its file breaks the build. Then build and start the app:
+Add the `load` line and the file together, because a `load` line without its file breaks the build. The file stays one file: the build makes two downloads of it, the texts that the map can show at once and those that come with the dialogs (`lib/i18n/text-parts.cjs`). Then build and start the app:
 
 ```sh
 npm run i18n:pseudo                      # the fake language en-XA, for layout tests

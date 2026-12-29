@@ -57,8 +57,18 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_FEATURES_FOR_CHECKS:
       process.env.VERCEL_ENV === "production" ? "" : (process.env.NEXT_PUBLIC_FEATURES_FOR_CHECKS ?? ""),
   },
-  // Only the parts of Leaflet that the map uses.
-  turbopack: { resolveAlias: { leaflet: "./lib/leaflet-parts.js" } },
+  turbopack: {
+    // Only the parts of Leaflet that the map uses.
+    resolveAlias: { leaflet: "./lib/leaflet-parts.js" },
+    // A language's texts in two downloads. If this ever stops matching, both
+    // are the whole file: nothing is missing, but the first pins come later.
+    rules: {
+      "*.json": ["first", "later"].map((part) => ({
+        condition: { query: `?${part}` },
+        loaders: [{ loader: "./lib/i18n/text-parts.cjs", options: { part } }],
+      })),
+    },
+  },
   // `next dev` logs every Server Function call with its arguments by default,
   // which would print places, push keys and device secrets to the terminal
   // (AGENTS.md: never log them). Production never logs them.

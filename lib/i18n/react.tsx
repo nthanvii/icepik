@@ -3,8 +3,9 @@
 //
 // The page comes in the language the server picked from Accept-Language, with
 // the texts of the terms (server.ts). The phone has the last word: its choice
-// and its settings are read only here, never on the server. All the texts of
-// its language come with the map screen's code (loadLanguage).
+// and its settings are read only here, never on the server. The texts of its
+// language come with the map screen's code (loadLanguage), and those of the
+// dialogs with theirs (loadDialogTexts).
 
 import {
   createContext,
@@ -33,7 +34,7 @@ import {
   type PluralKey,
   type Values,
 } from "./core";
-import { DEFAULT_LANG, enabledLanguages, languageInfo, type LangCode, type Messages } from "./languages";
+import { DEFAULT_LANG, enabledLanguages, languageInfo, type LangCode, type LoadTexts, type Messages } from "./languages";
 import { pickLang } from "./pick";
 
 // Builds with NEXT_PUBLIC_I18N_DEV=1 load lib/i18n/dev.ts (the fake language
@@ -126,15 +127,27 @@ let complete: string | null = null;
 // The languages that need no English texts beside their own (next.config.ts).
 const COMPLETE = (process.env.NEXT_PUBLIC_COMPLETE_LANGUAGES ?? "").split(",");
 
+// Whether the dialogs' texts are wanted too (text-parts.cjs). From the first
+// time on, every language comes with them.
+let dialogs = false;
+
+// A file of texts. The dialogs' are added to the first ones, so whatever has
+// those has both.
+async function fileOf(load: LoadTexts) {
+  const [first, later] = await Promise.all([load("first"), dialogs ? load("later") : null]);
+  return later ? Object.assign(first, later) : first;
+}
+const englishFile = () => import("./english").then(({ loadEnglish }) => fileOf(loadEnglish));
+
 // A language's texts: its own file (null for English itself), and English
 // where it falls back to that. Fails if one can't be downloaded.
 async function textsOf(lang: LangCode) {
   const load = languageInfo(lang).load;
   const [own, english] = await Promise.all([
-    load?.() ?? null,
-    load && COMPLETE.includes(lang) && !DEV ? null : import("./english"),
+    load ? fileOf(load) : null,
+    load && COMPLETE.includes(lang) && !DEV ? null : englishFile(),
   ]);
-  return { own, english: english?.EN ?? null };
+  return { own, english };
 }
 
 // The phone's language couldn't be downloaded, and the app went on in English.
@@ -147,6 +160,7 @@ let missing = false;
 export async function loadLanguage(): Promise<void> {
   if (dev) await dev.load();
   const wanted = wantedLanguage(readStoredLanguage(), navigatorLanguages());
+  const withDialogs = dialogs;
   if (wanted.key === complete) return;
   const loaded = await textsOf(wanted.lang).catch((error: unknown) => {
     if (readAcceptedPolicyVersion() !== POLICY_VERSION) throw error;
@@ -154,9 +168,10 @@ export async function loadLanguage(): Promise<void> {
   });
   // The texts, or null to go on in English.
   const own = loaded && (loaded.own ?? loaded.english);
-  const texts = own ?? (await import("./english")).EN;
-  // Another choice was made while the files were on their way.
-  if (wantedLanguage(readStoredLanguage(), navigatorLanguages()).key !== wanted.key) return loadLanguage();
+  const texts = own ?? (await englishFile());
+  // Another choice was made while the files were on their way, or the dialogs'
+  // texts are wanted now.
+  if (wantedLanguage(readStoredLanguage(), navigatorLanguages()).key !== wanted.key || dialogs !== withDialogs) return loadLanguage();
   if (wanted.key === complete) return;
   // Without its own file the next call asks for it again.
   missing = own === null;
@@ -166,6 +181,22 @@ export async function loadLanguage(): Promise<void> {
   // override.
   activate(lang, wanted.texts ? { ...texts, ...wanted.texts } : texts);
   syncHtmlLang(lang);
+}
+
+// The dialogs' texts, in the language on screen, for dialogs.tsx: it opens none
+// before they are here. Fails if they can't be downloaded, like the dialogs'
+// code; the next call asks again.
+export async function loadDialogTexts(): Promise<void> {
+  dialogs = true;
+  const { lang } = activeLanguage();
+  await textsOf(lang);
+  // Another language came on screen meanwhile.
+  if (activeLanguage().lang !== lang) return loadDialogTexts();
+  // An override (dev.ts) is on screen as a copy of the texts, made before.
+  if (dev) {
+    complete = null;
+    await loadLanguage();
+  }
 }
 
 // For the app shell, once. language: for PageLanguageContext. ready: the texts

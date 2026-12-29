@@ -676,6 +676,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2, corrected in stage 3 |
+| 1.48 | The dialogs' texts are downloaded before the first pins | A | 3 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 3 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -1360,6 +1361,14 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20). At the end of the stage five more, none with a gain except the font: see "The first pin" in `PROOF.md`.
 - Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
 - Corrected in stage 3: the order was worked out from the sizes, and stage 3's styles grew past Leaflet by 806 bytes (107,969 against 107,163). So Leaflet was asked for among the first again. The order now goes by what is in the files, not by their size. Check: `setup-flows.mjs --only loading`, "...and Leaflet, the largest, after the styles and the texts"; it fails on `d1cb5fa`.
+
+### 1.48 The dialogs' texts are downloaded before the first pins
+- Group: A. Stage: 3. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while checking `PROOF.md`, 29 December 2026.
+- Where: `lib/i18n/languages.ts` (`load`), `lib/i18n/english.ts`, `app/_components/dialogs.tsx`.
+- Problem: since stage 2 the dialogs' code comes after the first pins, but their texts still came before them: 9 to 10 KB of the 22 to 24 KB of each language.
+- Done: `messages/<code>.json` stays one file. A small loader (`lib/i18n/text-parts.cjs`, used by `next.config.ts`) makes two downloads of it while the app is built. The later one holds the texts of Settings, the setup, the recovery key, the report form and Know Your Rights, and comes with their code. A dialog opens only with both, so none shows without its texts; if they can't be downloaded, the message is the one for a dialog's code.
+- Checks: `setup-flows.mjs --only loading` ("...without the texts of the dialogs, which nobody sees yet", "If the dialogs' texts can't be downloaded…", "...the next press asks again and opens it, with all its texts", "...and another language picked there comes with them too"). `npm run i18n:check` follows the code that is there before the dialogs and says when it names a text that comes later, or when a text needn't come early any more.
+- Numbers, with the corrections of 1.12 and 1.47: see "The first pin" in `PROOF.md`.
 
 ## Looked at and left alone (area 1)
 

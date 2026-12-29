@@ -10,7 +10,7 @@
 // for as usual (instrumentation-client.ts), only later.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { EN } from "@/lib/i18n/english";
+import { loadEnglish } from "@/lib/i18n/english";
 import { enabledLanguages, languageInfo, type LangCode } from "@/lib/i18n/languages";
 
 export const dynamic = "force-static";
@@ -22,8 +22,8 @@ export async function GET() {
   });
 }
 
-// A file, or one for each language.
-type MapFile = string | Partial<Record<LangCode, string>>;
+// A file, or the files of one language's texts.
+type MapFile = string | Partial<Record<LangCode, string[]>>;
 
 // What the shell's code downloads for the imports in map-code.tsx and
 // lib/i18n/languages.ts: the lists of files in it.
@@ -36,38 +36,44 @@ async function mapFiles(): Promise<MapFile[]> {
     const lists = shell
       .flatMap((code) => code.match(/\["static\/chunks\/[^\]]+\](?=\.map\()/g) ?? [])
       .map((list) => JSON.parse(list) as string[]);
-    // A list of one file is a language's texts.
-    const texts: Partial<Record<LangCode, string>> = {};
-    const markers = await textsToFind();
-    for (const [file] of lists.filter((list) => list.length === 1)) {
-      const code = await read(file);
-      const lang = enabledLanguages().find((lang) => markers[lang] && code.includes(markers[lang]));
-      if (lang) texts[lang] = file;
+    const texts: Partial<Record<LangCode, string[]>> = {};
+    const screen: string[] = [];
+    const leaflet: string[] = [];
+    const parts = await textsToFind();
+    for (const list of lists) {
+      const code = (await Promise.all(list.map(read))).join("");
+      const part = parts.find(({ text }) => code.includes(text));
+      // The later texts come with the dialogs: nothing waits for them here.
+      if (part?.part === "first") texts[part.lang] = list;
+      // The screen's code has the styles with it.
+      else if (!part) (list.some((file) => file.endsWith(".css")) ? screen : leaflet).push(...list);
     }
     // Leaflet and the map in it last: the screen can be prepared without them
-    // (icepik-app.tsx), but not without its texts and styles. The screen's list
-    // is the one with a stylesheet.
-    const map = lists.filter((list) => list.length > 1);
-    const screen = map.filter((list) => list.some((file) => file.endsWith(".css")));
-    const rest = map.filter((list) => !screen.includes(list));
-    return [...new Set([...screen.flat(), texts, ...rest.flat()])];
+    // (icepik-app.tsx), but not without its texts and styles.
+    return [...new Set([...screen, texts, ...leaflet])];
   } catch {
     return [];
   }
 }
 
-// For each language, a long text that no other has. In plain letters, which
-// the build leaves as they are.
+// For each part of each language's texts, a long one that is nowhere else. In
+// plain letters, which the build leaves as they are.
 async function textsToFind() {
   const all = await Promise.all(
-    enabledLanguages().map(async (lang) => ({ lang, texts: Object.values((await languageInfo(lang).load?.()) ?? EN) })),
+    enabledLanguages().flatMap((lang) =>
+      (["first", "later"] as const).map(async (part) => ({
+        lang,
+        part,
+        texts: Object.values(await (languageInfo(lang).load ?? loadEnglish)(part)),
+      })),
+    ),
   );
-  return Object.fromEntries(
-    all.map(({ lang, texts }) => {
-      const own = texts.filter((text) => /^[\w ,.]+$/.test(text) && !all.some((other) => other.lang !== lang && other.texts.includes(text)));
-      return [lang, own.sort((a, b) => b.length - a.length)[0]];
-    }),
-  );
+  return all.map((one) => {
+    const own = one.texts.filter((text) => /^[\w ,.]+$/.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
+    const [text] = own.sort((a, b) => b.length - a.length);
+    if (!text) throw new Error(`No text that is only in ${one.lang}, ${one.part}`);
+    return { lang: one.lang, part: one.part, text };
+  });
 }
 
 // Runs in the page, on its own: nothing from outside this function.
@@ -88,9 +94,7 @@ function askForFiles(files: MapFile[]) {
     const [, before, after] = scripts.map(({ src }) => /^(.*\/_next\/)static\/[^?]*(.*)$/.exec(src)).find(Boolean) ?? [];
     if (before === undefined) return;
     const known = [...scripts.map(({ src }) => src), ...[...document.querySelectorAll("link")].map(({ href }) => href)];
-    for (const entry of files) {
-      const file = typeof entry === "string" ? entry : entry[lang as LangCode];
-      if (!file) continue;
+    for (const file of files.flatMap((entry) => (typeof entry === "string" ? entry : (entry[lang as LangCode] ?? [])))) {
       const href = `${before}${file}${after}`;
       if (known.includes(href)) continue;
       const link = document.createElement("link");

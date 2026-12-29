@@ -8,6 +8,8 @@
 
 export type Messages = Record<string, string>;
 
+export type LoadTexts = (part: "first" | "later") => Promise<Messages>;
+
 export type LanguageInfo = {
   // Its name in its own language, for the language picker.
   name: string;
@@ -17,16 +19,16 @@ export type LanguageInfo = {
   units: "mi" | "km";
   // Only enabled languages are picked from the phone's or browser's settings.
   enabled: boolean;
-  // Its file. English has none here: its texts are what the others fall back
-  // to (english.ts). A phone downloads only its own language, once that has
-  // every text (next.config.ts).
-  load?: () => Promise<Messages>;
+  // Its file, in the two parts of text-parts.cjs. English has none here: its
+  // texts are what the others fall back to (english.ts). A phone downloads only
+  // its own language, once that has every text (next.config.ts).
+  load?: LoadTexts;
 };
 
 const BASE = {
   en: { name: "English", formatLocale: "en-US", units: "mi", enabled: true },
-  es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: true, load: () => import("@/messages/es.json").then((m) => m.default) },
-  id: { name: "Bahasa Indonesia", formatLocale: "id", units: "km", enabled: true, load: () => import("@/messages/id.json").then((m) => m.default) },
+  es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: true, load: (part) => (part === "first" ? import("@/messages/es.json?first") : import("@/messages/es.json?later")).then((m) => m.default) },
+  id: { name: "Bahasa Indonesia", formatLocale: "id", units: "km", enabled: true, load: (part) => (part === "first" ? import("@/messages/id.json?first") : import("@/messages/id.json?later")).then((m) => m.default) },
 } satisfies Record<string, LanguageInfo>;
 
 export type LangCode = keyof typeof BASE;
