@@ -10,9 +10,11 @@
 --   2. New query: paste this file, remove the "-- " in front of the
 --      set_config line just below this header, and run it. It is safe to
 --      run again (it also resets the demo, as in step 5). A demo project
---      made from an earlier schema: run the files of database/migrations/
---      that are newer than it first, in the order of their dates, then this
---      file.
+--      made from an earlier schema: first run the files of
+--      database/migrations/ that are newer than it, in the order of their
+--      dates, but never 20261125_push_subscriptions.sql (the demo sends no
+--      alerts); 20261221_description_translation.sql isn't needed either.
+--      Then run this file.
 --   3. Turn on every dashboard setting listed at the top of
 --      icepik_schema.sql, the same as the real project, CAPTCHA last:
 --      CAPTCHA is required, with provider Turnstile and the same widget's
