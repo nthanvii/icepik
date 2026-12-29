@@ -1584,6 +1584,45 @@ if (wants("slow")) {
     }
   }
   {
+    // Closed, and the same thing reported again before the first answer.
+    const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
+    const reportIt = async () => {
+      await openReportForm(page);
+      await page.waitForTimeout(600);
+      await page.locator(".modal .choice").first().click();
+      await pressPost(page);
+    };
+    await openReportForm(page);
+    const state = { sent: 0, answer: gate() };
+    // On its way: it reaches the server only when the gate opens.
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !isReport(request)) return route.fallback();
+      state.sent++;
+      await state.answer.opened;
+      await route.fallback().catch(() => {});
+    });
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    await wait(page).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    await reportIt();
+    const again = await wait(page).waitFor({ timeout: 5000 }).then(() => true, () => false);
+    state.answer.open();
+    await waitNotice(page, /posted/i).catch(() => {});
+    await page.waitForTimeout(1500);
+    check("The same report from a new form waits for the first one's answer, and makes no second pin", again && state.sent === 1 && (await ownPosts(page)) === 1 && !(await page.locator(".modal .report-form").count()), JSON.stringify({ again, sent: state.sent, own: await ownPosts(page) }));
+    // A later report on the same spot is a new one.
+    await page.waitForTimeout(600);
+    await reportIt();
+    await page.waitForFunction(() => !document.querySelector(".modal .report-form"), null, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    check("...and a report made after that is posted", state.sent === 2 && (await ownPosts(page)) === 2, `${state.sent} sent, ${await ownPosts(page)} own`);
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
     const page = await newPage({ before: sooner });
     const account = await saveAccount(page);
     await mock("age", { method: "POST", body: { username: account.username } });
@@ -1667,6 +1706,40 @@ if (wants("lost")) {
     await page.waitForTimeout(500);
     check(`A report whose answer got lost isn't posted twice (${size})`, said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
     await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
+    // Something is changed before the second press: still the same report.
+    const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 } });
+    await openReportForm(page);
+    await fillIn(page);
+    const answers = await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    answers.lose = false;
+    await page.locator(".modal .choice").nth(2).click();
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    const said = await waitNotice(page, /posted/i).then(() => true, () => false);
+    await page.waitForTimeout(500);
+    check("...not with another kind chosen before the second press either", said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
+    // Without a connection the message comes back at once, at every press.
+    const page = await newPage();
+    await openReportForm(page);
+    await fillIn(page);
+    await page.route(page.url(), (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await page.route(/\/rest\/v1\/sighting/, (route) => route.abort());
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    await page.waitForTimeout(550);
+    const start = Date.now();
+    await page.click(".modal .report-submit");
+    await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
+    check("The second press without a connection is answered within 2 seconds", Date.now() - start < 2000, `${Date.now() - start} ms`);
     await page.context().close();
   }
   {

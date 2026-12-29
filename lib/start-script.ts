@@ -60,7 +60,7 @@ var r=document.documentElement,w,x;
 function mark(){r.setAttribute("data-start",m.join(" "))}
 function wait(ms){clearTimeout(w);w=setTimeout(function(){if(r.hasAttribute("data-start")){m.push("failed");mark()}},ms)}
 mark();wait(30000);
-addEventListener("load",function(e){if(e.target.src&&!x)wait(30000)},true);
-addEventListener("error",function(e){if(e.target.src&&!x){x=1;wait(3000)}},true);
+addEventListener("load",function(e){if(e.target.tagName==="SCRIPT"&&!x)wait(30000)},true);
+addEventListener("error",function(e){if(e.target.tagName==="SCRIPT"){x=1;wait(3000)}},true);
 if(p===${js(policyVersion)}&&location.pathname==="/"){var s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
 }
