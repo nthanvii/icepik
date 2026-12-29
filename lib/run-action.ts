@@ -1,4 +1,4 @@
-import type { ActionResult } from "@/app/actions/sightings";
+import type { ActionResult } from "@/lib/action-result";
 
 // Server actions return their errors as values. They throw only when the
 // request itself fails: most often Vercel's firewall rate limit, or no

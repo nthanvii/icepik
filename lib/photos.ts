@@ -115,7 +115,7 @@ export async function preparePhoto(file: File): Promise<PrepareResult> {
   return { ok: true, photo: { ...copy, url: URL.createObjectURL(copy.blob), original: copy.blob, covers: [] } };
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 // The photo with these covers burned in: a new JPEG made from the uncovered
 // copy (not from the last covered one, so nothing is lost each time), with

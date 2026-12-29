@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { pressedSoonAfter } from "@/lib/double-press";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
-import type { Cover, PreparedPhoto } from "@/lib/photos";
+import { clamp, type Cover, type PreparedPhoto } from "@/lib/photos";
 import { PlusIcon, TrashIcon, UndoIcon } from "./icons";
 import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
@@ -67,8 +67,6 @@ type Drag = {
   start: Cover;
   moved: boolean;
 };
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 // One side of a cover whose other edge stays at `fixed`, reaching to `to`
 // (both fractions), at least `min` long and inside the photo.

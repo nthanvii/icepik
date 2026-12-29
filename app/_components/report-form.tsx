@@ -91,6 +91,44 @@ function parseCount(value: string): number | null | undefined {
   return Number.isInteger(count) && count >= 0 && count <= LIMITS.count ? count : undefined;
 }
 
+// How many agents or vehicles. errorId: the message about a count is on screen.
+function CountField({
+  label,
+  value,
+  onChange,
+  errorId,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  errorId?: string;
+}) {
+  const { t } = useT();
+  const wrong = errorId !== undefined && parseCount(value) === undefined;
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={LIMITS.count}
+        step={1}
+        placeholder={t("report.countPlaceholder")}
+        aria-invalid={wrong || undefined}
+        aria-describedby={wrong ? errorId : undefined}
+        value={value}
+        autoComplete="off"
+        enterKeyHint="next"
+        // A focused number box would change under the mouse wheel as the
+        // page scrolls; letting go of it keeps the count.
+        onWheel={(event) => event.currentTarget.blur()}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
 export function ReportForm({
   point,
   searched,
@@ -530,50 +568,8 @@ export function ReportForm({
       </fieldset>
 
       <div className="count-row">
-        <label>
-          {t("report.agents")}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={LIMITS.count}
-            step={1}
-            placeholder={t("report.countPlaceholder")}
-            aria-invalid={(problem === "counts" && parseCount(agents) === undefined) || undefined}
-            aria-describedby={
-              problem === "counts" && parseCount(agents) === undefined ? errorId : undefined
-            }
-            value={agents}
-            autoComplete="off"
-            enterKeyHint="next"
-            // A focused number box would change under the mouse wheel as the
-            // page scrolls; letting go of it keeps the count.
-            onWheel={(event) => event.currentTarget.blur()}
-            onChange={(event) => setAgents(event.target.value)}
-          />
-        </label>
-        <label>
-          {t("report.vehicles")}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={LIMITS.count}
-            step={1}
-            placeholder={t("report.countPlaceholder")}
-            aria-invalid={(problem === "counts" && parseCount(vehicles) === undefined) || undefined}
-            aria-describedby={
-              problem === "counts" && parseCount(vehicles) === undefined ? errorId : undefined
-            }
-            value={vehicles}
-            autoComplete="off"
-            enterKeyHint="next"
-            // A focused number box would change under the mouse wheel as the
-            // page scrolls; letting go of it keeps the count.
-            onWheel={(event) => event.currentTarget.blur()}
-            onChange={(event) => setVehicles(event.target.value)}
-          />
-        </label>
+        <CountField label={t("report.agents")} value={agents} onChange={setAgents} errorId={problem === "counts" ? errorId : undefined} />
+        <CountField label={t("report.vehicles")} value={vehicles} onChange={setVehicles} errorId={problem === "counts" ? errorId : undefined} />
       </div>
 
       <label>

@@ -28,10 +28,6 @@ export function PostCheck({ onBack, onPost }: { onBack: () => void; onPost: () =
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-tip`}
       onClose={onBack}
-      // Escape closes only this, not the report under it.
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
     >
       <h2 id={`${id}-title`}>{t("report.checkTitle")}</h2>
       <p id={`${id}-tip`}>{t("report.safetyTip")}</p>

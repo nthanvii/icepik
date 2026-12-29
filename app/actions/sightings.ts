@@ -24,19 +24,13 @@
 //   const result = await voteOnSighting({ sightingId, vote: 'confirm', myLat, myLng })
 //   if (!result.ok) showMessage(t(errorKey(result.code)))
 
-import type { PostgrestError } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { inServiceArea } from '@/lib/service-area'
-import { databaseErrorCode, type ErrorCode } from '@/lib/errors'
-import type { Database } from '@/database.types'
+import { failure, UUID, type ActionResult } from '@/lib/action-result'
+import type { ErrorCode } from '@/lib/errors'
+import { CATEGORIES, LIMITS, type Category, type Sighting, type VoteType } from '@/lib/sightings'
 
-type Sighting = Database['public']['Tables']['sightings']['Row']
-type Category = Database['public']['Enums']['sighting_category']
-type Vote = Database['public']['Enums']['vote_type']
-
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode }
-
-export type NewSighting = {
+type NewSighting = {
   lat: number
   lng: number
   category: Category
@@ -46,9 +40,7 @@ export type NewSighting = {
   description?: string | null
 }
 
-const CATEGORIES: readonly Category[] = ['patrol', 'vehicle', 'checkpoint', 'raid', 'other']
-const VOTES: readonly Vote[] = ['confirm', 'dispute']
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const VOTES: readonly VoteType[] = ['confirm', 'dispute']
 
 export async function postSighting(input: NewSighting): Promise<ActionResult<Sighting>> {
   const problem = checkNewSighting(input)
@@ -84,7 +76,7 @@ function tidyLines(text: string | null | undefined) {
 
 export async function voteOnSighting(input: {
   sightingId: string
-  vote: Vote
+  vote: VoteType
   myLat: number
   myLng: number
 }): Promise<ActionResult<Sighting>> {
@@ -129,8 +121,8 @@ function checkNewSighting(input: unknown): ErrorCode | null {
   if (!isCount(input.agentCount) || !isCount(input.vehicleCount)) {
     return 'countsRange'
   }
-  if (!isOptionalText(input.locationLabel, 120)) return 'labelTooLong'
-  if (!isOptionalText(input.description, 280)) return 'descriptionTooLong'
+  if (!isOptionalText(input.locationLabel, LIMITS.label)) return 'labelTooLong'
+  if (!isOptionalText(input.description, LIMITS.description)) return 'descriptionTooLong'
   return null
 }
 
@@ -147,14 +139,5 @@ function isInRange(value: unknown, min: number, max: number): value is number {
 }
 
 function isCount(value: unknown): boolean {
-  return value == null || (Number.isInteger(value) && isInRange(value, 0, 99))
-}
-
-function failure(error: PostgrestError): ActionResult<never> {
-  // P0001 = a message from ICEPik's own database checks: its code.
-  if (error.code === 'P0001') return { ok: false, code: databaseErrorCode(error) }
-  // 42501 = no session: the function's permission check or row-level
-  // security refused it, usually because the session cookie expired.
-  if (error.code === '42501') return { ok: false, code: 'sessionExpired' }
-  return { ok: false, code: 'generic' }
+  return value == null || (Number.isInteger(value) && isInRange(value, 0, LIMITS.count))
 }

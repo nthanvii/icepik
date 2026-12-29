@@ -12,7 +12,7 @@
 //   if (result.ok) show result.data.newRecoveryKey once, then sign in with the
 //   new password (with a fresh CAPTCHA token: each token works only once).
 
-import type { ActionResult } from "@/app/actions/sightings";
+import type { ActionResult } from "@/lib/action-result";
 import type { ErrorCode } from "@/lib/errors";
 import { checkPassword, checkUsername, normalizeUsername } from "@/lib/accounts";
 import { createAdminClient } from "@/lib/supabase/admin";

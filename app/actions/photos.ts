@@ -23,20 +23,15 @@
 // Photos ship switched off (lib/features.ts): then every action here answers
 // photosUnavailable and touches neither the database nor the bucket.
 
-import type { PostgrestError } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { databaseErrorCode } from '@/lib/errors'
+import { failure, UUID, type ActionResult } from '@/lib/action-result'
 import { cleanJpeg } from '@/lib/jpeg'
 import { PHOTO_LIMITS } from '@/lib/photos'
 import { featureOn } from '@/lib/features'
-import type { ActionResult } from './sightings'
-import type { Database } from '@/database.types'
-
-type Sighting = Database['public']['Tables']['sightings']['Row']
+import type { Sighting } from '@/lib/sightings'
 
 const BUCKET = 'sighting-photos'
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // form: sightingId and photo (the browser's JPEG copy).
 // Returns the sighting with its new photo count.
@@ -81,7 +76,7 @@ export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sig
   return { ok: true, data }
 }
 
-export type SightingPhoto = { bytes: Uint8Array; width: number; height: number }
+type SightingPhoto = { bytes: Uint8Array; width: number; height: number }
 
 // One photo of a pin on the map (position 1 to 3), or photoGone when it can't
 // be seen any more.
@@ -112,10 +107,4 @@ export async function loadSightingPhoto(input: {
   const { data: file, error: downloadError } = await admin.storage.from(BUCKET).download(`${row.id}.jpg`)
   if (downloadError || !file) return { ok: false, code: 'photoGone' }
   return { ok: true, data: { bytes: new Uint8Array(await file.arrayBuffer()), width: row.width, height: row.height } }
-}
-
-function failure(error: PostgrestError): ActionResult<never> {
-  if (error.code === 'P0001') return { ok: false, code: databaseErrorCode(error) }
-  if (error.code === '42501') return { ok: false, code: 'sessionExpired' }
-  return { ok: false, code: 'generic' }
 }

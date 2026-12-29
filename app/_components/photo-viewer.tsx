@@ -54,10 +54,6 @@ export function PhotoViewer({ layer, title, closeLabel, closeTitle, onClose, ign
       className={className ? `photo-viewer ${className}` : "photo-viewer"}
       aria-labelledby={titleId}
       onClose={onClose}
-      // Escape closes only the photo, not the card or the form under it.
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
       // A tap on the dark backdrop closes the photo. Not a tap on the dialog's
       // own edge, which is the dialog too, and not a press that began inside
       // and slid out (drawing a cover past the edge, or selecting text): the

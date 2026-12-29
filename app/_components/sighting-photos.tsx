@@ -5,6 +5,7 @@ import { loadSightingPhoto } from "@/app/actions/photos";
 import { featureOn } from "@/lib/features";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import { PHOTO_LIMITS } from "@/lib/photos";
 import { runAction } from "@/lib/run-action";
 import { statusOf, type Sighting } from "@/lib/sightings";
 import { PhotoNav, PhotoViewer } from "./photo-viewer";
@@ -26,7 +27,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   // None while photos are switched off (lib/features.ts): no thumbnails and no
   // photo requests.
   const count =
-    !featureOn("photos") || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
+    !featureOn("photos") || statusOf(sighting) === "disputed" ? 0 : Math.min(PHOTO_LIMITS.count, Math.max(0, sighting.photo_count ?? 0));
   const [slots, setSlots] = useState<Slot[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
