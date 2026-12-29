@@ -1935,25 +1935,14 @@ input:placeholder-shown {
   font-weight: 400;
 }
 
+/* Its look; where it stands is with "A and B. Notices" below. */
 .notice {
-  position: absolute;
-  bottom: 2rem;
-  left: 50%;
-  z-index: 1003;
-  width: max-content;
-  max-width: min(28rem, calc(100% - 2rem));
-  padding: 0.75rem 1.25rem;
   border-radius: 1rem;
   background: var(--notice);
   color: var(--notice-ink);
   font-weight: 600;
   line-height: 1.4;
   box-shadow: 0 0.75rem 2rem color-mix(in srgb, var(--shadow) 30%, transparent);
-  transform: translateX(-50%);
-}
-
-.notice:empty {
-  display: none;
 }
 
 /* Read by screen readers but not shown. */
@@ -1964,10 +1953,6 @@ input:placeholder-shown {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.pick-banner ~ .notice {
-  bottom: 10rem;
 }
 
 /* Creating the anonymous account. */
@@ -3063,19 +3048,6 @@ input:placeholder-shown {
     }
   }
 
-  /* Notices sit under the search box, clear of the map buttons and of
-     whatever is docked at the bottom. */
-  .notice,
-  .pick-banner ~ .notice {
-    top: calc(var(--gutter) + var(--safe-top) + 3.5rem);
-    right: calc(var(--gutter) + 3.5rem + var(--safe-right));
-    bottom: auto;
-    left: calc(var(--gutter) + var(--safe-left));
-    width: auto;
-    max-width: none;
-    transform: none;
-  }
-
   /* Above the tab bar, and wide enough for the captcha (300px) on a 360px phone. */
   .starter {
     bottom: calc(var(--tabbar) + var(--gutter));
@@ -3603,8 +3575,6 @@ input:placeholder-shown {
     right: 0;
   }
 
-  .notice,
-  .pick-banner ~ .notice,
   .pick-banner.place-form {
     right: calc(var(--gutter) + var(--safe-right));
   }
@@ -3739,14 +3709,6 @@ input:placeholder-shown {
   .map-control-group .map-control + .map-control {
     border-top: 0;
     border-left: 0.0625rem solid var(--line);
-  }
-
-  .notice,
-  .pick-banner ~ .notice {
-    top: auto;
-    right: auto;
-    bottom: calc(var(--gutter) + var(--map-credits) + 3.75rem);
-    max-width: min(28rem, 52%);
   }
 
   /* Reports, on its side: a sheet down the left, the map still showing. */
@@ -3931,17 +3893,9 @@ input:placeholder-shown {
     left: var(--map-left);
   }
 
-  .pick-banner,
-  .notice {
-    left: calc(var(--map-left) + (100% - var(--map-left)) / 2);
-  }
-
   .pick-banner {
+    left: calc(var(--map-left) + (100% - var(--map-left)) / 2);
     width: min(30rem, calc(100% - var(--map-left) - 2rem));
-  }
-
-  .notice {
-    max-width: min(28rem, calc(100% - var(--map-left) - 2rem));
   }
 
   /* The map buttons move up, out from under the banner. */
