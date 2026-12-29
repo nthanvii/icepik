@@ -11,7 +11,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnglish } from "@/lib/i18n/english";
-import { DEFAULT_LANG, LANGUAGES, languageInfo, type LangCode } from "@/lib/i18n/languages";
+import { enabledLanguages, languageInfo, type LangCode } from "@/lib/i18n/languages";
 
 export const dynamic = "force-static";
 
@@ -36,17 +36,19 @@ async function mapFiles(): Promise<MapFile[]> {
     const lists = shell
       .flatMap((code) => code.match(/\["static\/chunks\/[^\]]+\](?=\.map\()/g) ?? [])
       .map((list) => JSON.parse(list) as string[]);
-    const texts: Partial<Record<LangCode, string[]>> = {};
     const screen: string[] = [];
+    const texts: Partial<Record<LangCode, string[]>> = {};
     const leaflet: string[] = [];
-    const parts = await textsToFind();
+    const known = await knownTexts();
     for (const list of lists) {
       const code = (await Promise.all(list.map(read))).join("");
-      const part = parts.find(({ text }) => code.includes(text));
-      // The later texts come with the dialogs: nothing waits for them here.
-      if (part?.part === "first") texts[part.lang] = list;
+      const lang = known.find(({ text }) => text && code.includes(text))?.lang;
+      if (lang) texts[lang] = list;
       // The screen's code has the styles with it.
-      else if (!part) (list.some((file) => file.endsWith(".css")) ? screen : leaflet).push(...list);
+      else if (list.some((file) => file.endsWith(".css"))) screen.push(...list);
+      else if (code.includes("leaflet-container")) leaflet.push(...list);
+      // Nobody waits for the others: the dialogs' texts, and the texts of a
+      // language that is switched off.
     }
     // Leaflet and the map in it last: the screen can be prepared without them
     // (icepik-app.tsx), but not without its texts and styles.
@@ -56,21 +58,15 @@ async function mapFiles(): Promise<MapFile[]> {
   }
 }
 
-// For each part of each language's texts, a long one that is nowhere else. Of
-// letters and digits, which the build leaves as they are. Also for a language
-// that is switched off: its files are in the build too, and nobody wants them.
-async function textsToFind() {
+// For each language a long text that no other has, to know its file by. Of
+// letters and digits, which the build leaves as they are.
+async function knownTexts() {
   const all = await Promise.all(
-    (Object.keys(LANGUAGES) as LangCode[]).flatMap((lang) => {
-      const load = lang === DEFAULT_LANG ? loadEnglish : languageInfo(lang).load;
-      return load ? (["first", "later"] as const).map(async (part) => ({ lang, part, texts: Object.values(await load(part)) })) : [];
-    }),
+    enabledLanguages().map(async (lang) => ({ lang, texts: Object.values(await (languageInfo(lang).load ?? loadEnglish)("first")) })),
   );
-  return all.map((one) => {
-    const own = one.texts.filter((text) => /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
-    const [text] = own.sort((a, b) => b.length - a.length);
-    if (!text) throw new Error(`No text that is only in ${one.lang}, ${one.part}`);
-    return { lang: one.lang, part: one.part, text };
+  return all.map(({ lang, texts }) => {
+    const own = texts.filter((text) => /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !all.some((other) => other.lang !== lang && other.texts.includes(text)));
+    return { lang, text: own.sort((a, b) => b.length - a.length).at(0) };
   });
 }
 
