@@ -543,5 +543,15 @@
     "es": "imagen de perfil",
     "id": "gambar profil",
     "note": "An emoji or a pattern. Not “foto”: nobody should think that they have to show their face."
+  },
+  "Powered by Google Translate": {
+    "es": "Powered by Google Translate",
+    "id": "Powered by Google Translate",
+    "note": "The words in Google's long badge. The picture is in English in every language, so the text that screen readers hear stays in English too."
+  },
+  "Translated by Google": {
+    "es": "Translated by Google",
+    "id": "Translated by Google",
+    "note": "The words in Google's short badge. Stays in English, as “Powered by Google Translate”."
   }
 }
