@@ -1,13 +1,13 @@
 # Proof: ICEPik loads faster
 
-**All three required speed targets are met, in English, Spanish and Indonesian, but the first pin only by a little.** In English the first pin, the hardest target, comes after 2.36 s instead of 3.65; it may take 2.5. In eleven of fourteen sittings the middle was under 2.5 s in every language. In the other three, the checker's, with the computer a little slower than the brief asks for, it was up to 2.57 s. See "Speed".
+**All three required speed targets are met, in English, Spanish and Indonesian, but the first pin only by a little.** In English the first pin, the hardest target, comes after 2.36 s instead of 3.65; it may take 2.5. In eleven of fourteen sittings the middle was under 2.5 s, in every language measured in them. In the other three, all the checker's, it was between 2.50 and 2.57 s; the computer was then probably at the slow end of what the brief allows. See "Speed".
 
 Three stages are done. "Before" is `0b2af95` (24 December 2026), where all this work started. So the difference also holds pull request 38, the photo covers.
 
 - Stage 1, loading: from `c328fd0` to `fd76638`, merged with pull request 40 (`2e7cdc9`).
 - Stage 2, the map: from `2e7cdc9` to `d572e19`, merged with pull request 41.
 - Between them and stage 3, pull requests 42 and 43 brought the Translate button (switched off until it has its key) and what came with it.
-- Stage 3, bugs, texts and styles: from `704cf87` to `86a9a64`, the last commit that changes the app. What came after it are documents and a correction in one check, `ced97fd`. It has four branches: `refactor/3-database`, `refactor/3-reports`, `refactor/3-accounts` and `refactor/3-styles`. Each of the last three holds the one before it; the database's is on its own, and its bugs have rows of their own.
+- Stage 3, bugs, texts and styles: from `704cf87` to `86a9a64`, the last commit that changes the app itself. After it came documents, a correction in one check (`ced97fd`), and `main` with pull request 44, the database's part: its files, the function that deletes photo files, the stand-in database and the types that go with them. It has four branches: `refactor/3-database`, `refactor/3-reports`, `refactor/3-accounts` and `refactor/3-styles`. Each of the last three holds the one before it; the database's is on its own, and its bugs have rows of their own.
 
 This file starts with the last version. The tables of stage 2 and stage 1 are further down, as they were.
 
@@ -119,7 +119,7 @@ The checks for alerts and for the Translate button start `next dev`, not the pro
 
 ## Speed
 
-The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 5.2 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-3/`: mine in `en.json`, the checker's in the files that begin with `checker`. "Stage 2" is the middle of that stage's own sitting, so compare it only roughly.
+The middle of 7 runs, and the range. "Faster" means that the two ranges don't overlap. "Not slower" means at most 5 percent or 50 ms more, whichever is larger. Both builds were measured in the same sitting, taking turns, at a slowdown of 5.2 found by calibration: at that slowdown the first pin of `0b2af95` comes after about 3,700 ms, as the brief says. Every run is in `docs/speed/stage-3/`: mine for this table in `en.json`, the checker's in the files that begin with `checker`, and the others where they are named below. "Stage 2" is the middle of that stage's own sitting, so compare it only roughly.
 
 ```bash
 speed --calibrate --runs 7
@@ -147,7 +147,7 @@ This takes about 17 minutes, and nothing else may run meanwhile. The number befo
 | `pin-kb` | Asked for before the first pin, returning person, empty cache | 987.4 KB | not compared | 410.1 KB | smaller | 987.4 → 410.1 KB |  |
 | `pin-cached` | First pin, full cache | 2106 (1976 to 2424) ms | 1495 ms | 1257 (1052 to 1400) ms | faster | 2690 → 1569 ms |  |
 
-- Stage 3 was about bugs, texts and styles. Only its last change made the start faster: see "The first pin".
+- Stage 3 was about bugs, texts and styles. Only its last change was meant to make the start faster: see "The first pin".
 - Goals missed: `blocked`, `move`, `card` and `settings`. They are goals, not required targets.
 - `move` is the slowest single picture of a drag, so it jumps around. In this sitting the new build is the slower one again, as in stage 2, and the ranges overlap. What was found out about it then is under "Stage 2: the speed table of its end". Stage 3 didn't touch the drawing of the map.
 - `move` misses its goal in English and Spanish. In Indonesian it met it in my sitting (182 ms) and missed it in the checker's (334 ms). The runs of one sitting go from 187 to 365 ms.
@@ -162,7 +162,7 @@ An earlier version of this file, for `d1cb5fa`, called this target met: my own s
 - Stage 3's styles had grown past Leaflet, the map's largest file. So Leaflet was asked for among the first again (1.47).
 - The texts of Settings, the setup, the recovery key, the report form and Know Your Rights came before the first pin, although nobody can see them yet (1.48). They come with the code of those dialogs now. Nobody is shown less: a dialog opens only once both are there, as before.
 
-Together that is 9 to 10 KB less before the first pin, and less time: in turns with `d1cb5fa`, 61 to 81 ms in my sitting and 17 to 61 ms in the checker's. Every sitting since then, by the slowdown and by what `0b2af95` took in it. The middle, and the range:
+Together that is 9 to 10 KB less before the first pin, and a little less time: in turns with `d1cb5fa`, 61 to 81 ms in my sitting and 17 to 61 ms in the checker's. It was less in all six comparisons, but the ranges overlap in each, so by the rule of this file it isn't proven. Every sitting since then, by the slowdown and by what `0b2af95` took in it. The middle, and the range:
 
 | Who, when (UTC), file | Slowdown | `0b2af95` in the same sitting | English | Spanish | Indonesian | Over 2,500 |
 |---|---|---|---|---|---|---|
@@ -179,15 +179,15 @@ Together that is 9 to 10 KB less before the first pin, and less time: in turns w
 | I, 21:22, `quiet-all.json` | 5.6 | 3635 (3543 to 3729) ms | 2302 (2256 to 2363) ms | 2325 (2242 to 2424) ms | 2348 (2276 to 2473) ms | 0 of 27 |
 | I, 21:37, `late-en.json` | 6 | 3690 (3619 to 3750) ms | 2452 (2366 to 2512) ms |  |  | 1 of 7 |
 | I, 21:42, `late-all.json` | 6 | not in it | 2448 (2399 to 2597) ms | 2363 (2306 to 2467) ms | 2438 (2333 to 2532) ms | 7 of 27 |
-| I, 22:12, `last-turns.json` | 6 | 3681 (3554 to 3806) ms | 2351 (2276 to 2479) ms |  |  | 0 of 24 |
+| I, 22:11, `last-turns.json` | 6 | 3681 (3554 to 3806) ms | 2351 (2276 to 2479) ms |  |  | 0 of 24 |
 
 What this shows:
 
-- **In eleven of the fourteen sittings the middle was under 2.5 seconds, in every language that was in them.** Single runs were over it: 13 of 148.
-- **In three it was mostly over:** the checker's from 19:56 to 20:21, with 2,499 to 2,572 ms. The brief asks for conditions in which `0b2af95` takes 3.6 to 3.8 seconds. That version wasn't in those three; at the same slowdown, just before, it had taken 3,804 ms. So the computer was at the slow end of what the brief allows, or just past it.
-- So under the brief's conditions the target is met, but there is little to spare: 7 to 198 ms in the seven sittings that had `0b2af95`. As a share of the same sitting, the last version needs 63 to 66 percent of the time of `0b2af95`, in all three languages; 2,500 of 3,700 ms would be 67.6.
-- In `last-turns.json` half of the runs are with the commands of this file and half in a separate network on the same computer, as my own scripts do it, because I had thought that this made the difference between the sittings. It doesn't: 2,328 and 2,366 ms, with `0b2af95` at 3,656 and 3,716. What differs is how fast the computer is at that hour.
-- In `quiet-all.json` the rows for `0b2af95` are its English page each time, because it has no other language. `8d608ed` in the two files that begin with `quiet` is `86a9a64` with documents only.
+- **In eleven of the fourteen sittings the middle was under 2.5 seconds, in every language that was in them.** Single runs were over it: 13 of 148; over all fourteen sittings 36 of 183.
+- **In three it was mostly over:** the checker's from 19:56 to 20:21, with 2,499 to 2,572 ms. The brief asks for conditions in which `0b2af95` takes 3.6 to 3.8 seconds. That version wasn't in those three; at the same slowdown, just before, it had taken 3,804 ms. So the computer was probably at the slow end of what the brief allows, or just past it.
+- So under the brief's conditions the target is met, but there is little to spare: 7 to 198 ms in the seven sittings that had `0b2af95`. As a share of the same sitting, the last version needs 63 to 66 percent of the time of `0b2af95`; 2,500 of 3,700 ms would be 67.6. Spanish and Indonesian were measured beside `0b2af95` only in `quiet-all.json`: 64 and 65 percent.
+- In `last-turns.json` half of the runs are with the commands of this file and half in a separate network on the same computer, as my own scripts do it, because I had thought that this made the difference between the sittings. It doesn't: 2,328 and 2,365 ms, with `0b2af95` at 3,656 and 3,716. What differs is how fast the computer is at that hour.
+- In `quiet-all.json` the rows for `0b2af95` are its English page each time, because it has no other language. `8d608ed` in the two files that begin with `quiet` is `86a9a64` with pull request 44 merged in, which changes nothing in the app itself (see the start of this file).
 - Two more sittings were for trying things out, and aren't in the table: a build without four more parts of the page that nobody sees at the start (2,254 against 2,294 ms, the ranges overlap, so I left it), and one with a key for the map's tiles (2,380 against 2,374 ms).
 
 ```bash
@@ -231,7 +231,7 @@ BASE=704cf87 speed --runs 7 --lang id --cpu <n>
 | `pin-cached` | 1311 (1252 to 1377) ms | 1292 (1226 to 1463) ms | no proven difference | 1257 (1130 to 1321) ms | 1305 (1242 to 1352) ms | no proven difference |  |
 
 - The first pin of `86a9a64` in these two languages, in every sitting, is in the table under "The first pin". Compared with `704cf87` in turns, Spanish was between 139 ms faster and 4 ms slower, Indonesian between 28 and 113 ms faster. Stage 3 didn't slow it down; that it made it faster is not proven.
-- The checker's own sittings are in `checker-es.json` and `checker-id.json`. Its times are 2 to 40 percent longer than mine, because its slowdown was 6.25 and not 5.2; the sizes are the same. No target or goal changes sides but two: the first pin, and `move` in Indonesian, 334 ms there and missed.
+- The checker's own sittings are in `checker-es.json` and `checker-id.json`. Its times are 2 to 27 percent longer than mine, because its slowdown was 6.25 and not 5.2. Only `move` jumps around: 21 percent shorter in Spanish, 84 longer in Indonesian. The sizes are the same, `pin-kb` within 1.2 KB. No target or goal changes sides but two: the first pin, and `move` in Indonesian, 334 ms there and missed.
 - 2.6 KB more come until "I agree" reacts, and 27 KB less before the first pin. In one of the checker's 7 first visits in Indonesian, `kb` was 370 KB instead of 245: there the download in the background began before "I agree" reacted.
 
 ## Every check on the last version
@@ -250,7 +250,7 @@ The first one takes about 22 minutes, `recovery-flows.mjs` 6, `photo-flows.mjs` 
 | `style-flows.mjs`: selected, pressed and switched-off things, and settings of the device | | | new | 20, 20, 0 | `try 86a9a64 86a9a64 "node scripts/style-flows.mjs"` |
 | `translate-flows.mjs`: the Translate button, with a stand-in for Google | | | new | 105, 105, 0 | `alone 86a9a64 86a9a64 "node scripts/translate-flows.mjs"` |
 | `push-check.mjs`: the server that sends alerts | | | new | 11, 11, 0 | `alone 86a9a64 86a9a64 "node scripts/push-check.mjs"` |
-| The database's files | new | 7, 7, 0 | 7, 7, 0 | 7, 7, 0. On the database's own branch 26, 26, 0 | `alone 86a9a64 86a9a64 "node scripts/sql-check.mjs"`, and `alone 76b6248 76b6248 "node scripts/demo-sql-check.mjs"` |
+| The database's files | new | 7, 7, 0 | 7, 7, 0 | 7, 7, 0. On the database's own branch 26, 26, 0. With both together 25, 25, 0 | `alone 86a9a64 86a9a64 "node scripts/sql-check.mjs"`, `alone 76b6248 76b6248 "node scripts/demo-sql-check.mjs"` and `alone ced97fd ced97fd "node scripts/sql-check.mjs"` |
 | Glass and lamp colours | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | 566, 566, 0 | `alone 86a9a64 86a9a64 "node scripts/glass-contrast.mjs"` |
 | Layout in English, 7 sizes, light and dark | 0 differences in 286 screens | 0 in 286 | 0 in 286 | 0 differences in 272 screens | `try 86a9a64 86a9a64 "node scripts/capture-layout.mjs --compare"` |
 | Layout in Spanish and Indonesian, against `704cf87`, the start of stage 3 | | | | In 272 screens for each language: Indonesian 0 differences, Spanish 5, all on the screens with a recovery key (see below) | below the table |
