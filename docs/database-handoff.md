@@ -47,7 +47,7 @@ Then run the files that came later, each on its own, in this order. Every one is
 | `20261221_description_translation.sql` | Yes ("Owner steps for translation") | Not needed |
 | `20261229_database_fixes.sql` | Yes | Yes, and then `database/icepik_demo_changes.sql` again |
 
-After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
+The owner ran the last one on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
 
 ```sql
 select '20261116 recovery keys' as file, to_regclass('public.recovery_keys') is not null as is_there
