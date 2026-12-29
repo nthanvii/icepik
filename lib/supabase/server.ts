@@ -1,8 +1,8 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Database } from "@/database.types";
-import { supabaseKey, supabaseUrl } from "./config";
+import { sessionCookieOptions, supabaseKey, supabaseUrl } from "./config";
 import { sessionFetch } from "./renewals";
 
 /**
@@ -14,9 +14,11 @@ import { sessionFetch } from "./renewals";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  const protocol = (await headers()).get("x-forwarded-proto");
 
   return createServerClient<Database>(supabaseUrl!, supabaseKey!, {
     global: { fetch: sessionFetch },
+    cookieOptions: sessionCookieOptions(protocol),
     cookies: {
       getAll() {
         return cookieStore.getAll();

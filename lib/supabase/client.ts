@@ -1,6 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "@/database.types";
-import { sessionCookieName, supabaseKey, supabaseUrl } from "./config";
+import { sessionCookieName, sessionCookieOptions, supabaseKey, supabaseUrl } from "./config";
 import { sessionFetch } from "./renewals";
 
 // Supabase client for Client Components: one per page. Call only when the
@@ -10,6 +10,7 @@ export function createClient() {
   return createBrowserClient<Database>(supabaseUrl!, supabaseKey!, {
     isSingleton: true,
     global: { fetch: sessionFetch },
+    cookieOptions: sessionCookieOptions(location.protocol),
   });
 }
 

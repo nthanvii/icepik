@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "./config";
+import { isSupabaseConfigured, sessionCookieOptions, supabaseKey, supabaseUrl } from "./config";
 import { sessionFetch } from "./renewals";
 
 // The longest a page waits for Supabase Auth. A renewal takes a fraction of a
@@ -61,6 +61,7 @@ export async function updateSession(request: NextRequest) {
   const limit = request.method === "GET" ? patience() : null;
   const supabase = createServerClient(supabaseUrl!, supabaseKey!, {
     global: { fetch: limit ? limit.fetch : sessionFetch },
+    cookieOptions: sessionCookieOptions(request.headers.get("x-forwarded-proto")),
     cookies: {
       getAll() {
         return request.cookies.getAll();

@@ -16,6 +16,8 @@
 //     within seconds, and the account is there afterwards (stand-in only);
 //   - Clear this device: no cookie of an account is left at the moment the terms show, whatever the sign-in service does,
 //     and none comes back (stand-in only);
+//   - over https the account's cookie is marked for https only (stand-in only,
+//     with a certificate that openssl makes for the run);
 //   - no key is ever in localStorage, sessionStorage, IndexedDB, cookies, a
 //     request URL or the server's output.
 //
@@ -37,7 +39,11 @@
 // a request's headers or body. Test usernames start with rktest_.
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { either, holdToTheEnd, setupTo } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
@@ -117,7 +123,7 @@ async function blockServices(page) {
   );
 }
 
-async function newPage(size = "1280x800", { setup = false, here = false } = {}) {
+async function newPage(size = "1280x800", { setup = false, here = false, at = url } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -125,8 +131,9 @@ async function newPage(size = "1280x800", { setup = false, here = false } = {}) 
     hasTouch: width < 1280,
     timezoneId: "UTC",
     locale: "en-US",
+    ignoreHTTPSErrors: at !== url,
   });
-  await context.grantPermissions(["clipboard-read", "clipboard-write", ...(here ? ["geolocation"] : [])], { origin: url });
+  await context.grantPermissions(["clipboard-read", "clipboard-write", ...(here ? ["geolocation"] : [])], { origin: at });
   // Beside the stand-in's first sighting, near enough to vote.
   if (here) await context.setGeolocation({ latitude: 39.9526, longitude: -75.1652 });
   // No location prompt, and the setup (scripts/setup-flows.mjs) done, or not.
@@ -139,7 +146,7 @@ async function newPage(size = "1280x800", { setup = false, here = false } = {}) 
   await blockServices(page);
   page.on("request", (request) => requestUrls.push(request.url()));
   page.on("pageerror", (error) => console.error(`      page error: ${firstLine(error)}`));
-  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.goto(at, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".consent-text");
   await page.waitForFunction(
     () => {
@@ -339,7 +346,7 @@ const sessionIn = (value) => {
     return null;
   }
 };
-const cookies = async (page) => (await page.context().cookies(url)).filter((c) => c.name.startsWith("sb-"));
+const cookies = async (page) => (await page.context().cookies(page.url())).filter((c) => c.name.startsWith("sb-"));
 // The account this browser keeps, or null.
 const sessionOf = async (page) => sessionIn((await cookies(page)).find((c) => c.name === COOKIE)?.value);
 // A new account comes a moment after the map.
@@ -959,6 +966,47 @@ if (wants("clear") && !liveRun) {
     await renewals({});
     await page.context().close();
   }
+}
+
+if (wants("https") && !liveRun) {
+  // As on the live site: the app behind https, with a certificate made for
+  // this run. The account's cookie then never travels over plain http.
+  const folder = mkdtempSync(join(tmpdir(), "icepik-https-"));
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "key.pem", "-out", "cert.pem", "-days", "2", "-subj", "/CN=127.0.0.1"], { cwd: folder, stdio: "ignore" });
+  const app = new URL(url);
+  const front = createServer({ key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "cert.pem")) }, (request, response) => {
+    const headers = { ...request.headers, "x-forwarded-proto": "https", "x-forwarded-host": request.headers.host };
+    const onward = httpRequest({ host: app.hostname, port: app.port, path: request.url, method: request.method, headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+    onward.on("error", () => response.destroy());
+    request.pipe(onward);
+  });
+  await new Promise((ready) => front.listen(0, "127.0.0.1", ready));
+  const safe = `https://127.0.0.1:${front.address().port}`;
+  const page = await newPage("1280x800", { at: safe });
+  const first = await accountIn(page);
+  const marks = async () => (await cookies(page)).filter((c) => c.name.startsWith(COOKIE)).map((c) => c.secure);
+  const all = (list) => list.length > 0 && list.every(Boolean);
+  check("Over https the account's cookie is marked for https only", Boolean(first) && all(await marks()), JSON.stringify(await marks()));
+
+  // A cookie from before, without the mark, whose session has to be renewed:
+  // the server does that before the page comes.
+  const session = { ...first, expires_at: Math.floor(Date.now() / 1000) - 60 };
+  const old = { name: COOKIE, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, domain: "127.0.0.1", path: "/", secure: false, sameSite: "Lax" };
+  await page.context().clearCookies();
+  await page.context().addCookies([old]);
+  const answer = await page.request.get(`${safe}/`);
+  const set = answer.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie" && h.value.startsWith(COOKIE));
+  check("...also when the server renews the session", set.length > 0 && set.every((h) => /;\s*secure/i.test(h.value)), `${set.length} cookies set`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const now = await accountIn(page);
+  check("...and nobody is signed out by it", now?.user.id === first?.user.id && all(await marks()), JSON.stringify(await marks()));
+  await page.context().close();
+  front.close();
+  front.closeAllConnections();
+  rmSync(folder, { recursive: true, force: true });
 }
 
 if (wants("vote") && !liveRun) {
