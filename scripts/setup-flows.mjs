@@ -208,7 +208,7 @@ function pageStubs() {
 // One grey dot, for the map's pictures.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
-async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state } = {}) {
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state, locale = "en-US" } = {}) {
   const [width, height] = size.split("x").map(Number);
   if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
   const context = await (notifications ? fullBrowser : browser).newContext({
@@ -216,7 +216,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
     deviceScaleFactor: 1,
     hasTouch: width < 1280,
     timezoneId: "UTC",
-    locale: "en-US",
+    locale,
     reducedMotion,
     storageState: state,
   });
@@ -4076,6 +4076,51 @@ if (wants("twice")) {
     check(`${size}: a place chosen with two taps: the setup is back where it was, and nothing in it was pressed`, now.shown && now.list && (await progress(page)) === step, JSON.stringify(now));
     await page.context().close();
   }
+  // The other way round: what closes leaves the map, and the second press of a
+  // double press lands on what is there.
+  for (const size of ["390x844", "820x1180"]) {
+    const page = await visit(size);
+    const cancel = async () => {
+      await page.click(".report-button");
+      await page.waitForSelector(".pick-banner");
+      await page.waitForTimeout(700);
+      return middle(page, ".pick-banner .secondary-button");
+    };
+    await twice(page, ...(await cancel()), 130);
+    await page.waitForTimeout(500);
+    check(`${size}: Cancel over the map pressed twice starts no new report`, !(await picking(page)) && !(await dialog(page)));
+    const [x, y] = await cancel();
+    const settings = await middle(page, (await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(130);
+    await page.mouse.click(...settings);
+    await page.waitForTimeout(300);
+    check(`${size}: ...but a quick press somewhere else still works`, (await page.locator("#profile-menu").count()) === 1);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    await page.mouse.click(...(await middle(page, ".report-button")));
+    await page.waitForTimeout(300);
+    check(`${size}: ...and so does the button there a moment later`, await picking(page));
+    await page.context().close();
+  }
+  for (const button of ["secondary", "primary"]) {
+    const page = await visit("820x1180");
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page, ".modal .settings");
+    await page.click('.settings button:text-is("Add a place")');
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(700);
+    const point = await mapPoint(page);
+    await page.mouse.click(point.x, point.y);
+    await opened(page, ".place-form input");
+    await page.fill(".place-form input", "Clinic");
+    await page.waitForTimeout(700);
+    await twice(page, ...(await middle(page, `.place-form .${button}-button`)), 130);
+    await page.waitForTimeout(700);
+    check(`820x1180: ${button === "primary" ? "Save" : "Cancel"} of a new place's name pressed twice opens no report`, !(await page.locator(".report-form, .place-form").count()) && !(await picking(page)));
+    await page.context().close();
+  }
   {
     // The keyboard is never held back. Enter on a button that has just come up:
     const page = await visit("1280x800", { position: PHILADELPHIA });
@@ -4100,6 +4145,30 @@ if (wants("twice")) {
 }
 
 if (wants("language")) {
+  // This phone's language can't be downloaded at first. The terms, which the
+  // server sent in it, stay in it.
+  {
+    const SPANISH = languageMessages("es");
+    const context = await newContext({ locale: "es-US" });
+    let refused = 0;
+    let refuse = true;
+    await holdFile(context, new RegExp(SPANISH["setup.languageHeading"].slice(0, 12)), () => (refuse ? (refused++, "fail") : undefined));
+    const page = await openPage(context);
+    await page.waitForSelector(".consent-text");
+    for (let i = 0; i < 60 && !refused; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(500);
+    const title = await page.locator("#consent-title").textContent();
+    check("The terms stay in the phone's language when its other texts can't be downloaded", refused > 0 && title === SPANISH["consent.titleFirst"], `${refused} refused, ${title}`);
+    await agree(page);
+    const lang = () => page.evaluate(() => document.documentElement.lang);
+    check("...and the map opens in English", (await lang()) === "en", await lang());
+    refuse = false;
+    await backOnline(page);
+    const back = await page.waitForFunction(() => document.documentElement.lang === "es", null, { timeout: 5000 }).then(() => true, () => false);
+    check("Back online, the phone's language comes by itself", back && (await page.locator(".report-button").innerText()).includes(SPANISH["report.open"] ?? SPANISH["map.report"] ?? ""), await lang());
+    await context.close();
+  }
+
   const context = await returning();
   const probe = await context.newPage();
   await probe.goto(url, { waitUntil: "domcontentloaded" });
@@ -4136,6 +4205,77 @@ if (wants("language")) {
     check("...and changes the words, the dialog's and the map's", kept.words && (await page.locator(".report-button").innerText()).startsWith("["), JSON.stringify(kept));
   }
   await context.close();
+}
+
+// Where focus and the page's title go, and small things around the dialogs.
+if (wants("focus")) {
+  const titled = (page) => page.title().then((title) => title.replace(/ · /g, " | "));
+  const settingsButton = async (page) => ((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+  const openSettings = async (page, name) => {
+    await page.click(await settingsButton(page));
+    await page.click(`#profile-menu [data-tab="${name}"]`);
+    await opened(page, ".modal-layer:not([hidden]) .modal .settings");
+  };
+
+  // The terms come back: "Clear this device", here and in another tab.
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await waitForMap(page);
+    const other = await openPage(context);
+    await waitForMap(other);
+    await other.click(".rail-rights");
+    await opened(other);
+    check("The tab is called Know Your Rights", /Know Your Rights/.test(await titled(other)), await titled(other));
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="clear"]');
+    await holdToTheEnd(page);
+    await page.click(".modal .danger-button");
+    for (const [tab, where] of [[page, "in this tab"], [other, "in another tab"]]) {
+      await tab.waitForSelector(".consent-text");
+      await tab.waitForTimeout(300);
+      check(`After Clear this device, the tab is called ICEPik again (${where})`, (await titled(tab)) === ENGLISH["page.title"].replace(/ · /g, " | "), await titled(tab));
+      check(`...and the terms' heading has focus (${where})`, await activeIs(tab, "#consent-title"), await tab.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    }
+    await context.close();
+  }
+  // The terms on an ordinary first visit don't take focus. New terms, agreed
+  // to again: the map takes it, as no setup opens.
+  {
+    const context = await returning();
+    const fresh = await openPage(await newContext());
+    await fresh.waitForSelector(".consent-text");
+    await fresh.waitForTimeout(1000);
+    check("On a first visit the terms leave focus at the start of the page", await activeIs(fresh, "body"));
+    await fresh.context().close();
+    await context.addInitScript(() => sessionStorage.getItem("older") || (sessionStorage.setItem("older", "1"), localStorage.setItem("icepik.policy-version", "2020-01-01")));
+    const page = await openPage(context);
+    await agree(page);
+    check("After agreeing to new terms, focus is at the start of the map", await activeIs(page, "#main"), await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    await context.close();
+  }
+
+  // The profile menu before the saved account has been read.
+  {
+    const context = await returning();
+    const read = {};
+    read.wait = new Promise((go) => (read.go = go));
+    await holdFile(context, CLIENT, () => read.wait);
+    const page = await openPage(context);
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    await page.click(".rail-settings");
+    await page.waitForSelector("#profile-menu");
+    const head = () => page.locator(".profile-menu-head").innerText().then((text) => text.replace(/\s+/g, " ").trim());
+    const before = await head();
+    const height = () => page.locator(".profile-menu-head").evaluate((el) => el.getBoundingClientRect().height);
+    const high = await height();
+    const name = await page.locator("#profile-menu").evaluate((el) => el.getAttribute("aria-label") || el.getAttribute("aria-labelledby").split(" ").map((id) => document.getElementById(id)?.textContent.trim()).join(" "));
+    check("Until the account has been read, the profile menu says nothing about it", before === "" && name.trim() !== "", JSON.stringify({ before, name }));
+    read.go();
+    const known = await page.waitForFunction(() => /Anonymous account/.test(document.querySelector(".profile-menu-head")?.textContent ?? ""), null, { timeout: 10000 }).then(() => true, () => false);
+    check("...and then whose it is, in the same place", known && Math.abs((await height()) - high) < 1, `${high} ${await height()}`);
+    await context.close();
+  }
 }
 
 // Choosing a language, in the setup and in Settings (language-choice.tsx).
