@@ -468,6 +468,8 @@
   "place.savedCustom": "{name} disimpan di perangkat ini.",
   "notice.posted": "Laporan sudah di peta. Semua orang bisa lihat.",
   "notice.photosNotAdded": "Laporan sudah di peta, tapi tidak semua fotonya bisa masuk.",
+  "notice.postedUnchanged": "Laporan Anda sudah ada di peta, tanpa perubahan terakhir Anda. Untuk memperbaikinya, hapus laporan itu lalu laporkan lagi.",
+  "notice.maybeNotPosted": "Laporan Anda mungkin belum masuk ke peta. Kalau tidak ada di peta, laporkan lagi.",
   "notice.loggedOutElsewhere": "Anda sudah keluar dari akun tersimpan Anda. Mungkin password-nya diganti, atau akunnya dihapus, di perangkat lain.",
   "notice.thanksConfirm": "Terima kasih atas jawabannya.",
   "notice.thanksDispute": "Terima kasih. Jawaban Anda dihitung.",

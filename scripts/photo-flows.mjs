@@ -514,9 +514,10 @@ const shows = (page, text) =>
 async function pressPost(page) {
   await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
   await page.waitForTimeout(550);
+  // Looked up before the press: it can close the form at once.
+  const phone = !(await page.locator(".report-form > .form-tip").count());
   await page.click(".modal .report-submit");
-  if (await page.locator(".report-form > .form-tip").count()) return;
-  await page.click(".post-check .primary-button");
+  if (phone) await page.click(".post-check .primary-button");
 }
 
 async function fillAndPost(page, description) {
@@ -1586,6 +1587,49 @@ if (wants("slow")) {
       await page.context().close();
     }
   }
+  for (const then of ["nothing", "the same again", "another kind"]) {
+    // Closed, and then it fails: nobody knows whether it is on the map.
+    const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
+    const answer = gate();
+    let sent = 0;
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST" || !isReport(route.request())) return route.fallback();
+      if (sent++) return route.fallback();
+      await answer.opened;
+      await route.abort().catch(() => {});
+    });
+    await openReportForm(page);
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    await wait(page).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    await page.evaluate(() => {
+      window.told = [];
+      const read = () => {
+        const text = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent;
+        if (text && text !== window.told.at(-1)) window.told.push(text);
+      };
+      new MutationObserver(read).observe(document.querySelector(".app"), { subtree: true, childList: true, characterData: true });
+    });
+    if (then !== "nothing") {
+      await openReportForm(page);
+      await page.waitForTimeout(600);
+      await page.locator(".modal .choice").nth(then === "another kind" ? 1 : 0).click();
+      await pressPost(page);
+      if (then === "another kind") await page.waitForSelector(".modal .report-form", { state: "detached" });
+      else await wait(page).waitFor({ timeout: 5000 });
+    }
+    answer.open();
+    await waitNotice(page, then === "the same again" ? /posted\./i : /may not have been posted/).catch(() => {});
+    await page.waitForTimeout(1500);
+    const told = (await page.evaluate(() => window.told)).join(" | ");
+    const own = await ownPosts(page);
+    if (then === "nothing") check("A slow report that was left and then fails: ICEPik says that it may not be on the map", /may not have been posted/.test(told) && own === 0, `${own}: ${told}`);
+    else if (then === "another kind") check("...also when another one was posted since", /Sighting posted\..*may not have been posted/.test(told) && own === 1, `${own}: ${told}`);
+    else check("...but not when it is being posted again already", /Sighting posted\./.test(told) && !/may not/.test(told) && own === 1, `${own}: ${told}`);
+    await page.context().close();
+  }
   {
     // Closed, and the same thing reported again before the first answer.
     const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
@@ -1707,6 +1751,8 @@ if (wants("lost")) {
       await page.click(".rail-reports");
     }
     await page.waitForTimeout(500);
+    const told = await notice(page);
+    check(`A report whose answer got lost is called posted, and nothing else, when nothing was changed (${size})`, /^Sighting posted\./.test(told), told);
     check(`A report whose answer got lost isn't posted twice (${size})`, said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
@@ -1726,6 +1772,7 @@ if (wants("lost")) {
     const said = await waitNotice(page, /posted/i).then(() => true, () => false);
     await page.waitForTimeout(500);
     check("...not with another kind chosen before the second press either", said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
+    check("...and ICEPik says that this change is missing", /without your last changes/.test(await notice(page)), await notice(page));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   }
