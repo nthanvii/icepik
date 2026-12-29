@@ -279,11 +279,6 @@
     "id": "Buat akun",
     "note": "Choice in the setup. It adds a username and password to the account this device already has."
   },
-  "demo": {
-    "es": "de práctica",
-    "id": "latihan",
-    "note": "The practice copy: “ICEPik de práctica”, “ICEPik latihan”. “Demo” is a street protest in Indonesian, and “de prueba” or “versi coba” sound like a free trial. Keep it very clear that its reports aren't real."
-  },
   "username (for logging in)": {
     "es": "usuario",
     "id": "username",

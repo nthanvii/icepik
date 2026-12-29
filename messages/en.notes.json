@@ -1017,16 +1017,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "error.noDemo": {
-    "note": "On /demo, when the demo's database isn't configured. Rare.",
-    "screen": "error",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "error.sessionExpired": {
     "note": "The database refused the request because the sign-in session ended.",
     "screen": "error",
@@ -1359,16 +1349,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "error.recoveryKeyDemoFormat": {
-    "note": "Password reset on /demo: a key with other characters.",
-    "screen": "error",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "error.recoveryKeyFormat": {
     "note": "Password reset: a key of the wrong form.",
     "screen": "error",
@@ -1524,16 +1504,6 @@
     "screen": "error",
     "tier": 2,
     "max": 70,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.demoResetUnavailable": {
-    "note": "Password reset on /demo without the demo's server key. Rare.",
-    "screen": "error",
-    "tier": 2,
-    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -2558,7 +2528,7 @@
     "refersTo": []
   },
   "status.verified": {
-    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2650,7 +2620,7 @@
     "refersTo": []
   },
   "status.disputed": {
-    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -3111,19 +3081,6 @@
     "tags": [],
     "labelOf": null,
     "refersTo": []
-  },
-  "card.demoHint": {
-    "note": "Hint under the vote buttons in the demo only (a practice version of the app). Up to three lines. Use the same words as the status badges.",
-    "screen": "card",
-    "tier": 2,
-    "max": 140,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": [
-      "status.verified",
-      "status.disputed"
-    ]
   },
   "card.locating": {
     "note": "Text of the location button on a sighting card while the phone is finding the person's position. Replaces card.useLocation or card.tryAgain; one line.",
@@ -3898,33 +3855,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "page.titleDemo": {
-    "note": "Title of the browser tab on the demo map (a practice version of the app), when no dialog is open. It is also the title the server sends before the app opens.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "page.titleSettings": {
     "note": "Title of the browser tab while Settings is open. Settings is the dialog with the person's account, places and choices.",
     "screen": "meta",
     "tier": 3,
     "max": 35,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": [
-      "nav.settings"
-    ]
-  },
-  "page.titleSettingsDemo": {
-    "note": "Title of the browser tab while Settings is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 40,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3942,31 +3877,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "page.titleRightsDemo": {
-    "note": "Title of the browser tab while the Know Your Rights page is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 45,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "page.titleSetup": {
     "note": "Title of the browser tab while the first-run setup is open.",
     "screen": "meta",
     "tier": 3,
     "max": 35,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "page.titleSetupDemo": {
-    "note": "Title of the browser tab while the first-run setup is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 40,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -4027,16 +3942,6 @@
     "screen": "map",
     "tier": 3,
     "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "map.headingDemo": {
-    "note": "Heading for screen readers only (not shown) at the top of the demo page.",
-    "screen": "map",
-    "tier": 3,
-    "max": 25,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -5065,16 +4970,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "recovery.demoKeyNote": {
-    "note": "Second hint under the Recovery key box, shown only on the demo. Warns that the demo accepts any key while the real app accepts only the account's own key. Must stay accurate.",
-    "screen": "settings",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "recovery.copiedStatus": {
     "note": "Status line read aloud, and shown under the Copy button, after the person copies their recovery key. Advises not leaving the key on the clipboard.",
     "screen": "settings",
@@ -5522,7 +5417,7 @@
     "refersTo": []
   },
   "settings.tabAlerts": {
-    "note": "Name of the Alerts section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Not on the demo. Doesn't wrap: one line, beside an icon.",
+    "note": "Name of the Alerts section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
     "screen": "settings",
     "tier": 2,
     "max": 26,
@@ -5719,16 +5614,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "settings.profileDemo": {
-    "note": "Status line of the profile card on the demo.",
-    "screen": "settings",
-    "tier": 2,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "settings.profileSaved": {
     "note": "Status line of the profile card for a saved account.",
     "screen": "settings",
@@ -5754,16 +5639,6 @@
     "screen": "settings",
     "tier": 2,
     "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.demoAccountNote": {
-    "note": "Box at the top of the Account section on the demo. Says what the demo is and that its account is separate from the real map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
-    "screen": "settings",
-    "tier": 1,
-    "max": null,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6266,16 +6141,6 @@
   },
   "settings.setupIntro": {
     "note": "Paragraph in the Setup group (real map). Lists the setup's steps.",
-    "screen": "settings",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.setupIntroDemo": {
-    "note": "Paragraph in the Setup group on the demo, which has no alerts step.",
     "screen": "settings",
     "tier": 2,
     "max": null,
@@ -6933,26 +6798,6 @@
   "alerts.lastHintNoLocation": {
     "note": "Hint under the last-opened switch when location isn't allowed for ICEPik: the usual hint (alerts.lastHint) followed by what to do. Three lines.",
     "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "demo.about": {
-    "note": "What the demo says about itself: at the top of the demo's terms screen and as the demo's opening message at the top of the map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
-    "screen": "demo",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "demo.aboutWithLocationAsk": {
-    "note": "The demo's opening message on a first visit, when the browser is also about to ask for location: demo.about followed by the reason for the location prompt (map.locationAsk). Says location stays on this device. Shown at the top of the map.",
-    "screen": "demo",
     "tier": 1,
     "max": null,
     "placeholders": {},
@@ -7710,16 +7555,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.locationOnDemo": {
-    "note": "Status line in the demo once location is on.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 110,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.locationOn": {
     "note": "Status line once location is on.",
     "screen": "setup",
@@ -7784,18 +7619,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.placesIntroDemo": {
-    "note": "Fifth setup step, first paragraph, in the demo (which has no alerts).",
-    "screen": "setup",
-    "tier": 2,
-    "max": 110,
-    "placeholders": {
-      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.placesNoteTitle": {
     "note": "Heading of the note box on the fifth setup step.",
     "screen": "setup",
@@ -7814,16 +7637,6 @@
     "placeholders": {
       "size": "how wide a square is: 1.4 miles or 2.2 km"
     },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placesNoteDemo": {
-    "note": "Note box on the fifth setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
-    "screen": "setup",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -8199,7 +8012,7 @@
     "refersTo": []
   },
   "setup.doneAlerts": {
-    "note": "Label in the summary list on the last setup step, above the alerts' state. Not shown in the demo.",
+    "note": "Label in the summary list on the last setup step, above the alerts' state.",
     "screen": "setup",
     "tier": 2,
     "max": 18,

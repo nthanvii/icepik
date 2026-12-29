@@ -6,9 +6,8 @@ import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
 import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
-import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
-import { SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
+import { SETTINGS_TABS, SettingsTabIcon, type SettingsTab } from "./settings-tabs";
 
 export const PROFILE_MENU_ID = "profile-menu";
 // The buttons that open it: the rail's Settings, and the phone's beside the search.
@@ -57,7 +56,6 @@ export function ProfileMenu({
   onClose: (refocus: boolean) => void;
 }) {
   const { t } = useT();
-  const demo = useDemo();
   const menu = useRef<HTMLDivElement>(null);
   // Placed from the first paint, so focus can move into it at once.
   const [place, setPlace] = useState<CSSProperties>(() => placeBeside(anchor));
@@ -163,7 +161,7 @@ export function ProfileMenu({
       {/* Settings' tabs, in the same order and words. */}
       <nav aria-label={t("profile.navLabel")}>
         <ul className="profile-menu-list">
-          {settingsTabs(demo).map((tab) => (
+          {SETTINGS_TABS.map((tab) => (
             <li key={tab.id}>
               <button type="button" data-tab={tab.id} onClick={() => onOpenSettings(tab.id)}>
                 <span className="icon-chip">

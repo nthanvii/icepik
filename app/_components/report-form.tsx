@@ -24,7 +24,6 @@ import {
   type Category,
   type Sighting,
 } from "@/lib/sightings";
-import { useDemo } from "./demo-context";
 import { useLayout } from "@/lib/layout";
 import {
   BarrierIcon,
@@ -199,7 +198,6 @@ export function ReportForm({
   const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const demo = useDemo();
   const errorId = `${id}-error`;
   const nearbyTitleId = `${id}-nearby-title`;
 
@@ -374,7 +372,7 @@ export function ReportForm({
         vehicleCount,
         locationLabel: label.trim() || null,
         description: description.trim() || null,
-      }, demo),
+      }),
     );
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
@@ -396,7 +394,6 @@ export function ReportForm({
       const data = new FormData();
       data.set("sightingId", sighting.id);
       data.set("photo", photo.blob, "photo.jpg");
-      if (demo) data.set("demo", "1");
       const added = await runAction(() => addSightingPhoto(data));
       if (added.ok) sighting = added.data;
       else failed = true;

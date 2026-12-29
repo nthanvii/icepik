@@ -1,20 +1,17 @@
-// Runs the database's SQL files on a throwaway Postgres on this machine, the
-// way the demo project is set up (the steps at the top of
-// database/icepik_demo_changes.sql), and checks what comes out:
+// Runs the database's SQL files on a throwaway Postgres on this machine and
+// checks what comes out:
 //
-//   - without its "this is the demo project" line, the demo's file stops
-//     before changing anything;
-//   - after icepik_schema.sql it runs, runs again, and runs again after the
-//     photo migration, as the steps say;
-//   - one confirmation makes a sighting Verified, one dispute Disputed;
-//   - anyone can still read the photos of a sighting on the map, and nobody
-//     those of a Disputed or an expired one;
+//   - icepik_schema.sql runs on an empty project, and the photo migration
+//     after it, twice;
+//   - two confirmations make a sighting Verified, two disputes Disputed;
+//   - anyone can read the photos of a sighting on the map, and nobody those of
+//     a Disputed or an expired one;
 //   - "Translate with Google" keeps its rules in the database, as the schema
 //     makes it and as its migration does: only the server may ask, one reader
 //     at a time and within the day's limit, and a translation goes with a
 //     change by hand and when its sighting leaves the map.
 //
-//   node scripts/demo-sql-check.mjs
+//   node scripts/sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
 //
 // Needs Postgres 15 or newer installed on this machine. It makes a new, empty
@@ -30,10 +27,10 @@ import { join } from "node:path";
 import { cli, fail, summary } from "./lib/cli.mjs";
 
 const args = cli({
-  name: "scripts/demo-sql-check.mjs",
-  about: "runs the schema and the demo's SQL file on a throwaway local Postgres.",
+  name: "scripts/sql-check.mjs",
+  about: "runs the schema and its migrations on a throwaway local Postgres.",
   flags: { bin: "dir:Postgres's programs (default: the newest in /usr/lib/postgresql, or the PATH)" },
-  example: "node scripts/demo-sql-check.mjs",
+  example: "node scripts/sql-check.mjs",
 });
 
 const DEBIAN = "/usr/lib/postgresql";
@@ -177,13 +174,7 @@ try {
   execFileSync(program("createdb"), ["-h", dir, "-U", "postgres", "icepik"], options);
   sql(SUPABASE);
 
-  const demo = read("icepik_demo_changes.sql");
-  const line = "-- select set_config('icepik.this_is_the_demo_project', 'yes', false);";
-  const confirmed = demo.replace(line, line.slice(3));
-  const rule = () => sql("select pg_get_expr(adbin, adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum where attname = 'verification_status'");
-
   check("icepik_schema.sql runs on an empty project", runs(read("icepik_schema.sql")));
-  const real = rule();
 
   const translates = (database) => () => {
     const said = sql(TRANSLATE, database).split("\n");
@@ -199,34 +190,27 @@ try {
     return sql(PARTS, "older") === sql(PARTS) || "not the same as icepik_schema.sql";
   });
   check("...and keeps the same rules", translates("older"));
-  check("The demo's file stops when nobody said it is the demo project", () => {
-    try {
-      sql(demo);
-    } catch (error) {
-      return error.message.includes("Stopped before changing anything") && rule() === real ? true : error.message;
-    }
-    return "it ran";
-  });
-  check("The demo's file runs after the schema", runs(confirmed));
-  check("...and again", runs(confirmed));
-  check("...and again after the photo migration", () => {
-    sql(read("migrations/20261217_sighting_photos.sql"));
-    sql(confirmed);
+  check("The photo migration runs after the schema, and again", () => {
+    for (let time = 0; time < 2; time++) sql(read("migrations/20261217_sighting_photos.sql"));
     return true;
   });
 
-  check("One confirmation makes a sighting Verified, one dispute Disputed", () => {
-    const counts = sql("select verification_status || ' ' || count(*) from public.sightings group by verification_status order by 1").replace(/\n/g, ", ");
-    return counts === "disputed 1, unverified 2, verified 1" || counts;
+  check("Two confirmations make a sighting Verified, two disputes Disputed", () => {
+    sql(`set session_replication_role = replica;
+         insert into public.sightings (lat, lng, category, description, confirm_count, dispute_count, expires_at)
+         select 39.95, -75.16, 'patrol', 'votes', c, d, now() + interval '1 hour'
+         from (values (0, 0), (1, 0), (2, 0), (0, 1), (0, 2)) votes (c, d);`);
+    const counts = sql("select string_agg(verification_status, ' ' order by confirm_count, dispute_count) from public.sightings where description = 'votes'");
+    return counts === "unverified unverified disputed unverified verified" || counts;
   });
   check("Anyone can read the photos of a sighting on the map, but not of a Disputed or an expired one", () => {
     sql(`insert into public.sighting_photos (sighting_id, position, width, height, ready)
-         select id, 1, 100, 100, true from public.sightings;
+         select id, 1, 100, 100, true from public.sightings where description = 'votes';
          update public.sightings set expires_at = now() - interval '1 minute' where verification_status = 'verified';`);
     const seen = ["anon", "authenticated"].map((role) =>
       sql(`set local role ${role}; select string_agg(s.verification_status, ' ' order by s.verification_status) from public.sighting_photos p join public.sightings s on s.id = p.sighting_id;`),
     );
-    return seen.every((s) => s === "unverified unverified") || seen.join(" | ");
+    return seen.every((s) => s === "unverified unverified unverified") || seen.join(" | ");
   });
 } finally {
   try {

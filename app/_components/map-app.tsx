@@ -43,7 +43,7 @@ import { photoAccessFor } from "@/lib/photo-access";
 import { setTileTemplate } from "@/lib/pin-check";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
-import { projectFor } from "@/lib/supabase/config";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -51,7 +51,6 @@ import { modalOpen, msg, useNotices } from "@/lib/use-notices";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_AREA, PhotoServerContext, useDemo } from "./demo-context";
 import {
   RightsResources,
   SettingsDialog,
@@ -80,6 +79,7 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
+import { PhotoServerContext } from "./photo-server-context";
 import { GroupCard, useCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
 import { PickBanner, ReportDialog, useReport } from "./reporting";
@@ -110,14 +110,10 @@ function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
 export function MapApp() {
   const { t } = useT();
   const units = useUnits();
-  // The demo at /demo has its own database (demo-context.tsx).
-  const demo = useDemo();
-  const connected = projectFor(demo).configured;
-  const supabase = useClient(demo);
+  const supabase = useClient();
   // undefined until the saved session (if any) has been read.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync } = useLiveSightings(
-    demo,
     supabase,
     onNewSighting,
   );
@@ -211,7 +207,6 @@ export function MapApp() {
     focusInDialog.current = selector;
   }, []);
   const me = useMyLocation({
-    demo,
     mapApi,
     setupOpen: setupDue,
     busy: Boolean(card.open || searchResult || picking || naming),
@@ -234,12 +229,12 @@ export function MapApp() {
   // (it shows in tabs and history).
   const pageTitleKey: MessageKey =
     modal === "settings"
-      ? demo ? "page.titleSettingsDemo" : "page.titleSettings"
+      ? "page.titleSettings"
       : modal === "rights"
-        ? demo ? "page.titleRightsDemo" : "page.titleRights"
+        ? "page.titleRights"
         : setupShown
-          ? demo ? "page.titleSetupDemo" : "page.titleSetup"
-          : demo ? "page.titleDemo" : "page.title";
+          ? "page.titleSetup"
+          : "page.title";
   useEffect(() => {
     document.title = t(pageTitleKey);
   }, [pageTitleKey, t]);
@@ -261,14 +256,6 @@ export function MapApp() {
     });
     return () => data.subscription.unsubscribe();
   }, [supabase]);
-
-  // The demo says what it is when it opens: a frame later, because screen
-  // readers announce only what changes in a line that was there before.
-  useEffect(() => {
-    if (!demo) return;
-    const frame = window.requestAnimationFrame(() => showNotice(msg("demo.about"), "demo-about"));
-    return () => window.cancelAnimationFrame(frame);
-  }, [demo, showNotice]);
 
   // Said once each time the list stops being live, not again until it's
   // back. Only after a first load: before that there's nothing out of date.
@@ -300,12 +287,11 @@ export function MapApp() {
     if (searchOver) noticeOver("searched-place");
   }, [searchOver, noticeOver]);
 
-  // Push alerts (lib/alerts): on the real map only, never on /demo.
+  // Push alerts (lib/alerts).
   const alertSettings = useAlertSettings();
   // caughtUp: whether the list was up to date once it had caught up.
   const [openRequest, setOpenRequest] = useState<(OpenRequest & { caughtUp?: boolean }) | null>(null);
   useAlertsUpkeep({
-    enabled: !demo,
     on: alertSettings.on,
     lastLocation: alertSettings.lastLocation,
     turnedOffReason: alertSettings.turnedOffReason,
@@ -316,7 +302,6 @@ export function MapApp() {
     onOpen: setOpenRequest,
   });
   const nearbyNotice = useNearbyNotice({
-    enabled: !demo,
     position: me.position,
     posts: activity.posts,
     onNotice: showNotice,
@@ -460,7 +445,7 @@ export function MapApp() {
   function openSetup() {
     if (!endChoosing()) return;
     setModal(null);
-    me.forgetProblem();
+    me.forgetOutside();
     setSetupOpen(true);
   }
 
@@ -470,7 +455,7 @@ export function MapApp() {
     if (!dialogOpener.current) focusAfterDialog.current = "#main";
     rememberSetupDone();
     setSetupOpen(false);
-    me.forgetProblem();
+    me.forgetOutside();
   }
 
   // Close and Escape. Like Settings, it asks first while a recovery key is on
@@ -898,7 +883,7 @@ export function MapApp() {
   }
 
   function startReport() {
-    if (!connected) return showNotice(msg("error.notConnected"));
+    if (!isSupabaseConfigured) return showNotice(msg("error.notConnected"));
     if (user === undefined) return waitForAccount();
     if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
@@ -974,7 +959,7 @@ export function MapApp() {
     () => (bounds ? sightings.filter((s) => inBounds(s, bounds)) : []),
     [sightings, bounds],
   );
-  const listState: ListState = !connected
+  const listState: ListState = !isSupabaseConfigured
     ? "not-connected"
     : loadState === "loading" || !bounds
       ? "loading"
@@ -1004,14 +989,9 @@ export function MapApp() {
       }
     : null;
 
-  // On a first visit to /demo, the demo's opening notice and the reason for
-  // the location prompt show together, so the prompt is never unexplained.
   const says = notice?.says ?? "";
   const noticeContent = typeof says === "string" ? says : t(says.key, says.values);
-  const noticeText =
-    notice?.kind === "demo-about" && me.status === "asking"
-      ? t("demo.aboutWithLocationAsk")
-      : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
+  const noticeText = noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
   // Behind Log in and Save account, in Settings and in the setup.
   const movingBackground = (
@@ -1115,11 +1095,11 @@ export function MapApp() {
             setMapKeyboardFocus(false);
         }}
       >
-        <h1 className="visually-hidden">{t(demo ? "map.headingDemo" : "map.heading")}</h1>
+        <h1 className="visually-hidden">{t("map.heading")}</h1>
         <MapWhenHere
           ref={mapApi}
           sightings={sightings}
-          settled={!connected || loadState !== "loading"}
+          settled={!isSupabaseConfigured || loadState !== "loading"}
           selectedId={card.selectedId}
           onSelect={selectSighting}
           onSelectGroup={card.selectGroup}
@@ -1140,8 +1120,7 @@ export function MapApp() {
           onVectorTiles={setTileTemplate}
           // The map keeps part of the U.S. in the part people can see.
           visibleArea={mapPadding}
-          label={t(demo ? "map.headingDemo" : "map.heading")}
-          openOn={demo ? DEMO_AREA : undefined}
+          label={t("map.heading")}
           covered={sheetCovers}
           // While the map waits for a spot, focusing it reads the banner's words.
           describedBy={picking && !naming ? "pick-help" : undefined}
@@ -1290,7 +1269,7 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
-        photoAccess={photoAccessFor(user, demo, photoServer, now)}
+        photoAccess={photoAccessFor(user, photoServer, now)}
         onPhotoOpen={onPhotoOpen}
         isStrayPress={isStrayPress}
         onShowSighting={(id) => {
@@ -1323,7 +1302,7 @@ export function MapApp() {
             </header>
             <SetupScreen
               settings={settingsProps}
-              location={{ status: me.status, answer: locationAnswer, problem: me.problem }}
+              location={{ status: me.status, answer: locationAnswer, outside: me.outside }}
               onShowLocation={me.showForSetup}
               onDeclineLocation={me.decline}
               onPickPlace={pickPlaceFromSetup}
@@ -1375,7 +1354,7 @@ export function MapApp() {
               <RightsResources />
             ) : settingsProps ? (
               <SettingsDialog {...settingsProps} />
-            ) : connected ? null : (
+            ) : isSupabaseConfigured ? null : (
               <p>{t("error.notConnected")}</p>
             )}
           </section>

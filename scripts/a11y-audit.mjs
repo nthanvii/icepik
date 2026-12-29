@@ -35,9 +35,8 @@
 // real key); without one they fail with "state could not be reached".
 //
 // Needs the app on --url, built and started against the stand-in database
-// (scripts/mock-supabase.mjs on port 54321), like scripts/capture-layout.mjs,
-// and the demo's stand-in on port 54322 for the forgot-demo state. The
-// account-recovery states save accounts on the stand-in, so they run last.
+// (scripts/mock-supabase.mjs on port 54321), like scripts/capture-layout.mjs.
+// The account-recovery states save accounts on the stand-in, so they run last.
 // Map tiles are blocked (the pin-spot check gets a local stand-in tile, see
 // scripts/stand-in-tile.mjs), and the place search and reverse lookup are
 // stubbed, so nothing here reaches CARTO or Nominatim. Nothing about the network is
@@ -669,7 +668,6 @@ async function auditSize(browser, size, scheme) {
         localStorage.setItem("icepik.policy-version", version);
         localStorage.setItem("icepik.location", "denied");
         localStorage.setItem("icepik.setup", "done");
-        localStorage.setItem("icepik.demo.setup", "done");
       },
       { version: policy?.value ?? "" },
     );

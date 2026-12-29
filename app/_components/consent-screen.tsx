@@ -5,7 +5,6 @@ import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 import { useT } from "@/lib/i18n/react";
 import { BothLogos } from "./brand-logo";
-import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import { loadAhead } from "./map-code";
 import { PolicyText } from "./policy";
@@ -30,7 +29,6 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
   // person agrees. Pausing lasts until the page is left.
   const motion = useBackgroundMotion();
   const [paused, setPaused] = useState(false);
-  const demo = useDemo();
 
   useEffect(() => {
     const box = textBox.current;
@@ -57,7 +55,7 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
     if (!readToEnd) return;
     const kept = acceptPolicy(POLICY_VERSION);
     // The map screen comes next: the sightings are on their way before it.
-    if (kept) askForSightings(demo);
+    if (kept) askForSightings();
     setBlocked(!kept);
   }
 
@@ -70,7 +68,6 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
           {updated !== false ? <span className="consent-title-updated">{t("consent.titleUpdated")}</span> : null}
         </h1>
         <p className="consent-intro">{t("consent.intro")}</p>
-        {demo ? <p className="consent-intro">{t("demo.about")}</p> : null}
         {/* A region, so its name is read when it takes focus (it takes
             focus so the keyboard can scroll it). */}
         <div

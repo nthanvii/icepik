@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadSightingPhoto } from "@/app/actions/photos";
-import { photosOn } from "@/lib/features";
+import { featureOn } from "@/lib/features";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { runAction } from "@/lib/run-action";
 import { statusOf, type Sighting } from "@/lib/sightings";
-import { useDemo } from "./demo-context";
 import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
 // A pin's photos on its card (keyed by the pin, so another pin starts
@@ -24,11 +23,10 @@ type Slot =
 
 export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   const { t } = useT();
-  const demo = useDemo();
-  // None while photos are switched off here (lib/features.ts; on /demo,
-  // "demoPhotos"): no thumbnails and no photo requests.
+  // None while photos are switched off (lib/features.ts): no thumbnails and no
+  // photo requests.
   const count =
-    !photosOn(demo) || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
+    !featureOn("photos") || statusOf(sighting) === "disputed" ? 0 : Math.min(3, Math.max(0, sighting.photo_count ?? 0));
   const [slots, setSlots] = useState<Slot[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
@@ -42,7 +40,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   useEffect(() => {
     if (next === null) return;
     let gone = false;
-    void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position: next }, demo)).then((result) => {
+    void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position: next })).then((result) => {
       if (gone) return;
       let slot: Slot = { state: "failed" };
       if (result.ok) {
@@ -55,7 +53,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
     return () => {
       gone = true;
     };
-  }, [sighting.id, next, demo]);
+  }, [sighting.id, next]);
 
   // The card's photos go with it.
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);

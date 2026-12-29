@@ -1,8 +1,7 @@
 'use server'
 
 // Photos on reports. The same rules as app/actions/sightings.ts apply here:
-// every argument is checked, nothing is logged, errors are codes, and the
-// demo flag only picks the demo database.
+// every argument is checked, nothing is logged, and errors are codes.
 //
 // How a photo is stored (database/icepik_schema.sql, "Photos on reports"):
 //   1. The browser sends only its own JPEG copy of the photo (lib/photos.ts).
@@ -25,13 +24,12 @@
 // photosUnavailable and touches neither the database nor the bucket.
 
 import type { PostgrestError } from '@supabase/supabase-js'
-import { pickDemo } from '@/lib/supabase/config'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { photoClient } from '@/lib/photo-server'
 import { databaseErrorCode } from '@/lib/errors'
 import { cleanJpeg } from '@/lib/jpeg'
 import { PHOTO_LIMITS } from '@/lib/photos'
-import { featureOn, photosOn } from '@/lib/features'
+import { featureOn } from '@/lib/features'
 import type { ActionResult } from './sightings'
 import type { Database } from '@/database.types'
 
@@ -40,15 +38,12 @@ type Sighting = Database['public']['Tables']['sightings']['Row']
 const BUCKET = 'sighting-photos'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// form: sightingId, photo (the browser's JPEG copy), and demo = "1" on /demo.
+// form: sightingId and photo (the browser's JPEG copy).
 // Returns the sighting with its new photo count.
 export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sighting>> {
   if (!featureOn('photos')) return { ok: false, code: 'photosUnavailable' }
   if (!(form instanceof FormData)) return { ok: false, code: 'generic' }
-  const useDemo = pickDemo(form.get('demo') === '1' ? true : undefined)
-  if (useDemo === null) return { ok: false, code: 'noDemo' }
-  if (!photosOn(useDemo)) return { ok: false, code: 'photosUnavailable' }
-  const admin = photoClient(useDemo)
+  const admin = createAdminClient()
   if (!admin) return { ok: false, code: 'photosUnavailable' }
 
   const sightingId = form.get('sightingId')
@@ -63,7 +58,7 @@ export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sig
   }
 
   // The database decides, with the reporter's own session.
-  const supabase = await createClient(useDemo)
+  const supabase = await createClient()
   const { data: photoId, error } = await supabase.rpc('reserve_sighting_photo', {
     target_sighting_id: sightingId,
     photo_width: jpeg.width,
@@ -90,15 +85,12 @@ export type SightingPhoto = { bytes: Uint8Array; width: number; height: number }
 
 // One photo of a pin on the map (position 1 to 3), or photoGone when it can't
 // be seen any more.
-export async function loadSightingPhoto(
-  input: { sightingId: string; position: number },
-  demo?: boolean,
-): Promise<ActionResult<SightingPhoto>> {
+export async function loadSightingPhoto(input: {
+  sightingId: string
+  position: number
+}): Promise<ActionResult<SightingPhoto>> {
   if (!featureOn('photos')) return { ok: false, code: 'photosUnavailable' }
-  const useDemo = pickDemo(demo)
-  if (useDemo === null) return { ok: false, code: 'noDemo' }
-  if (!photosOn(useDemo)) return { ok: false, code: 'photosUnavailable' }
-  const admin = photoClient(useDemo)
+  const admin = createAdminClient()
   if (!admin) return { ok: false, code: 'photosUnavailable' }
   if (typeof input !== 'object' || input === null) return { ok: false, code: 'generic' }
   const { sightingId, position } = input
@@ -108,7 +100,7 @@ export async function loadSightingPhoto(
 
   // Row level security, with the viewer's own session: only while the pin is
   // on the map.
-  const supabase = await createClient(useDemo)
+  const supabase = await createClient()
   const { data: rows, error } = await supabase.rpc('sighting_photo', {
     target_sighting_id: sightingId,
     photo_position: position,

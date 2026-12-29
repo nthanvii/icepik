@@ -13,7 +13,7 @@ export default async function Home() {
   return (
     <>
       <title>ICEPik</title>
-      <IcepikApp photos={photosAvailable(false)} language={await pageLanguage()} />
+      <IcepikApp photos={photosAvailable()} language={await pageLanguage()} />
     </>
   );
 }

@@ -23,7 +23,7 @@
 // about the network is recorded: only element boxes. Screenshots go outside
 // the repo (to --shots, default <tmp>/icepik-capture/<baseline|current>).
 //
-// The account-recovery screens are states too (forgot, forgot-demo, key,
+// The account-recovery screens are states too (forgot, key,
 // settings-saved, newkey, nokey). They save accounts on the stand-in, so they
 // run after the others. A recovery key on screen is replaced by a
 // placeholder of the same width before anything is measured or pictured.
@@ -91,7 +91,6 @@ const STATES = [
   "starter",
   // Account recovery: these save accounts, so they come last.
   "forgot",
-  "forgot-demo",
   "key",
   "settings-saved",
   "newkey",
@@ -336,13 +335,6 @@ const RECOVERY_STEPS = {
   async forgot(page) {
     await openForgot(page);
   },
-  async "forgot-demo"(page) {
-    await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
-    await page.waitForFunction(() => !document.querySelector(".starter"));
-    await settle(page);
-    await openForgot(page);
-  },
   async key(page) {
     await saveAccount(page);
   },
@@ -490,7 +482,6 @@ async function captureSize(browser, size, scheme) {
   const noLocation = () => {
     localStorage.setItem("icepik.location", "denied");
     localStorage.setItem("icepik.setup", "done");
-    localStorage.setItem("icepik.demo.setup", "done");
   };
 
   const context = await browser.newContext(contextOptions);
@@ -545,7 +536,6 @@ async function captureSize(browser, size, scheme) {
         localStorage.setItem("icepik.policy-version", version);
         localStorage.setItem("icepik.location", "denied");
         localStorage.setItem("icepik.setup", "done");
-        localStorage.setItem("icepik.demo.setup", "done");
       },
       { version: policy?.value ?? "" },
     );

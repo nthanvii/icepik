@@ -1,5 +1,4 @@
-// Drives the photos on reports in Chromium, on the real map (/) and on the
-// demo (/demo), against the stand-ins, and checks:
+// Drives the photos on reports in Chromium, against the stand-in, and checks:
 //
 //   - an anonymous account sees one line saying to save the account, and no
 //     button; a saved account newer than an hour sees when it can add them;
@@ -46,12 +45,7 @@
 //     enough but isn't), the report is still posted and the notice says the
 //     photos weren't added;
 //   - once the pin expires a photo can't be loaded, and the hourly cleanup
-//     deletes its file;
-//   - on /demo, while "demoPhotos" is off (lib/features.ts): no photo line
-//     or button in the form, no photos and no photo requests on the card, and
-//     the server refuses a photo request made for the demo; with it on (a
-//     build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=demoPhotos), everything above
-//     works on /demo, which stores its photos in the demo project only.
+//     deletes its file.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,card,allowed
@@ -62,9 +56,8 @@
 // (exit 2) and says so; NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos turns them on
 // for a check.
 //
-// Stand-ins: build the app as in scripts/mock-supabase.mjs, with the demo on
-// a second stand-in (MOCK_DEMO=1 MOCK_PORT=54322), and start it with
-// SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key.
+// Stand-in: build the app as in scripts/mock-supabase.mjs, and start it with
+// SUPABASE_SECRET_KEY=test-secret-key.
 // The test photos are made here, in memory, by the browser: no file is read.
 //
 // It prints only what passed and failed: never a password, an id or a
@@ -80,7 +73,7 @@ import { opened } from "./lib/opened.mjs";
 
 const args = cli({
   name: "scripts/photo-flows.mjs",
-  about: "drives the photos on reports in Chromium, on the map and the demo, against the stand-ins (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
+  about: "drives the photos on reports in Chromium, against the stand-in (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
     only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, card, allowed)",
@@ -95,7 +88,7 @@ const url = args.url ?? "http://127.0.0.1:3000";
 const shots = args.shots;
 const only = args.only?.split(",");
 const wants = (name) => !only || only.includes(name);
-const MOCKS = { "/": "http://127.0.0.1:54321", "/demo": "http://127.0.0.1:54322" };
+const MOCK = "http://127.0.0.1:54321";
 const MINUTE = 60 * 1000;
 
 const results = [];
@@ -110,8 +103,8 @@ const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
 const newPassword = () => `${randomBytes(9).toString("base64url")} ph test words`;
 const newUsername = () => `phtest_${randomBytes(5).toString("hex")}`;
 
-const mock = async (path, name, { method = "GET", body } = {}) => {
-  const response = await fetch(`${MOCKS[path]}/__mock/${name}`, {
+const mock = async (name, { method = "GET", body } = {}) => {
+  const response = await fetch(`${MOCK}/__mock/${name}`, {
     method,
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : method === "POST" ? "{}" : undefined,
@@ -274,7 +267,7 @@ const refusedWith = (text, code) => text.includes(`"${code}"`) && !text.includes
 const browser = await chromium.launch();
 const pageErrors = [];
 
-async function newPage(path = "/", { size = "1280x800", clockOffset = 0, position = null, before = null } = {}) {
+async function newPage({ size = "1280x800", clockOffset = 0, position = null, before = null } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -292,7 +285,6 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0, positio
   await context.addInitScript((location) => {
     localStorage.setItem("icepik.location", location);
     localStorage.setItem("icepik.setup", "done");
-    localStorage.setItem("icepik.demo.setup", "done");
   }, position ? "granted" : "denied");
   if (clockOffset) {
     // This browser's clock runs ahead; the server's doesn't.
@@ -312,7 +304,7 @@ async function newPage(path = "/", { size = "1280x800", clockOffset = 0, positio
   const page = await context.newPage();
   await guard(page);
   page.on("pageerror", (error) => pageErrors.push(firstLine(error)));
-  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".consent-text");
   await page.waitForFunction(
     () => {
@@ -546,18 +538,18 @@ async function testPhotos() {
   return photos;
 }
 
-// Before anything: the app and both stand-ins answer, and this build shows
+// Before anything: the app and the stand-in answer, and this build shows
 // photos (the stand-in's Spring Garden Street pin has two; a build with
 // photos switched off shows none on its card).
-for (const target of [url, `${MOCKS["/"]}/__mock/photos`, `${MOCKS["/demo"]}/__mock/photos`]) {
+for (const target of [url, `${MOCK}/__mock/photos`]) {
   const up = await fetch(target).then((r) => r.ok, () => false);
   if (!up) {
     await browser.close();
-    fail("not-running", `Nothing answers at ${target}`, "Start the app and both stand-ins (see the top of this file)");
+    fail("not-running", `Nothing answers at ${target}`, "Start the app and the stand-in (see the top of this file)");
   }
 }
 {
-  const page = await newPage("/");
+  const page = await newPage();
   await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
   await page.waitForSelector(".detail-card");
   const shown = await page
@@ -570,1263 +562,1197 @@ for (const target of [url, `${MOCKS["/"]}/__mock/photos`, `${MOCKS["/demo"]}/__m
   }
 }
 
-// Whether the demo has photos ("demoPhotos" in lib/features.ts): its stand-in
-// has the same Spring Garden Street pin with two photos.
-const demoOn = await (async () => {
-  const page = await newPage("/demo");
-  await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
-  await page.waitForSelector(".detail-card");
-  const shown = await page
-    .waitForSelector(".detail-card .detail-photos", { state: "attached", timeout: 5000 })
-    .then(() => true, () => false);
+if (wants("anonymous")) {
+  const page = await newPage();
+  await openReportForm(page);
+  const text = await page.locator(".modal .photo-locked").textContent();
+  check("An anonymous account sees the line about saving the account", text.includes("To add photos, save your account."));
+  check("An anonymous account has no photo button or file input", (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
+  await shot(page, "report-anonymous");
   await page.context().close();
-  return shown;
-})();
-console.log(demoOn ? "Photos are on for /demo too." : "Photos are off for /demo (demoPhotos): checking that it shows and accepts none.");
 
-// The card's photo request on /, kept to ask again for the demo.
-let mapPhotoRequest = null;
+  // On a poor connection: whatever the page asks ICEPik's server for at the
+  // start fails.
+  let failed = 0;
+  const poor = await newPage({
+    before: (context) => context.route((address) => address.origin === url && address.pathname === "/", (route) => (route.request().method() === "POST" ? (failed++, route.abort()) : route.fallback())),
+  });
+  await poor.waitForTimeout(1000);
+  await openReportForm(poor);
+  await poor.waitForTimeout(500);
+  check("The report form knows about photos without asking at the start", failed === 0 && (await poor.locator(".modal .photo-locked").count()) === 1, `${failed} requests`);
+  await poor.context().close();
+}
 
-for (const path of demoOn ? ["/", "/demo"] : ["/"]) {
-  const demo = path === "/demo";
-  const label = (text) => (demo ? `Demo: ${text}` : text);
+if (wants("new")) {
+  const page = await newPage();
+  await saveAccount(page);
+  await openReportForm(page);
+  const text = await page.locator(".modal .photo-locked").textContent();
+  check("A just-saved account sees when it can add photos", /^You can add photos from \d{1,2}:\d{2}/.test(text.trim()), text);
+  check("A just-saved account has no photo button", (await page.locator(".modal .add-photos").count()) === 0);
+  await shot(page, "report-wait");
+  await page.context().close();
+}
 
-  if (wants("anonymous")) {
-    const page = await newPage(path);
-    await openReportForm(page);
-    const text = await page.locator(".modal .photo-locked").textContent();
-    check(label("An anonymous account sees the line about saving the account"), text.includes("To add photos, save your account."));
-    check(label("An anonymous account has no photo button or file input"), (await page.locator('.modal .add-photos, .modal input[type="file"]').count()) === 0);
-    await shot(page, `${demo ? "demo-" : ""}report-anonymous`);
-    await page.context().close();
+if (wants("refused")) {
+  // The browser's clock is two hours ahead, so the form offers photos to
+  // a just-saved account; the database refuses them. The report posts.
+  const page = await newPage({ clockOffset: 2 * 60 * MINUTE });
+  await saveAccount(page);
+  await openReportForm(page);
+  const { blue } = await testPhotos();
+  await choose(page, [file("blue.jpg", "image/jpeg", blue)]);
+  check("A browser with a wrong clock offers photos", (await previews(page)) === 1);
+  const before = (await mock("photos")).length;
+  await fillAndPost(page, "Photo check: refused by the database");
+  await waitNotice(page, /posted/i);
+  check("The database refuses a just-saved account's photo; the report still posts", (await notice(page)).includes("not all its photos could be added"), await notice(page));
+  check("Nothing was stored for the refused photo", (await mock("photos")).length === before);
+  await page.context().close();
+}
 
-    // On a poor connection: whatever the page asks ICEPik's server for at the
-    // start fails.
-    let failed = 0;
-    const poor = await newPage(path, {
-      before: (context) => context.route((address) => address.origin === url && address.pathname === path, (route) => (route.request().method() === "POST" ? (failed++, route.abort()) : route.fallback())),
-    });
-    await poor.waitForTimeout(1000);
-    await openReportForm(poor);
-    await poor.waitForTimeout(500);
-    check(label("The report form knows about photos without asking at the start"), failed === 0 && (await poor.locator(".modal .photo-locked").count()) === 1, `${failed} requests`);
-    await poor.context().close();
-  }
+if (wants("ready")) {
+  // Post pressed at the very moment a photo is ready: the picker is done,
+  // but the form hasn't heard yet. The browser ignores a form that is sent
+  // again while it handles the first press, so nothing used to happen.
+  const page = await newPage();
+  const account = await saveAccount(page);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  await openReportForm(page);
+  await canHold(page);
+  await page.locator(".modal .choice").first().click();
+  await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+  await tapPhoto(page, 0.85, 0.15);
+  // A real press has to arrive just then (a script's click() is handled
+  // differently), so the page is held for a moment while it's on its way.
+  const button = await page.locator(".modal .report-submit").boundingBox();
+  await page.evaluate(() => {
+    const section = document.querySelector(".modal .photo-section");
+    let working = false;
+    new MutationObserver((_, observer) => {
+      if (section.hasAttribute("aria-busy")) working = true;
+      else if (working) {
+        observer.disconnect();
+        console.debug("photo-flows: ready");
+        const until = performance.now() + 700;
+        while (performance.now() < until);
+      }
+    }).observe(section, { attributes: true, attributeFilter: ["aria-busy"] });
+  });
+  const ready = page.waitForEvent("console", (message) => message.text() === "photo-flows: ready");
+  // The photo takes a while: a press sooner than half a second after Done
+  // would be ignored.
+  await hold(page);
+  await lookAt(page);
+  await viewerButton(page, "Done").click();
+  await held(page, 1);
+  await page.waitForTimeout(600);
+  await release(page);
+  await ready;
+  const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
+  await Promise.all([page.mouse.move(x, y), page.mouse.down(), page.mouse.up()]);
+  const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
+  check("Post pressed at the moment a photo is ready posts the report", posted, await notice(page));
+  await page.context().close();
+}
 
-  if (wants("new")) {
-    const page = await newPage(path);
-    await saveAccount(page);
-    await openReportForm(page);
-    const text = await page.locator(".modal .photo-locked").textContent();
-    check(label("A just-saved account sees when it can add photos"), /^You can add photos from \d{1,2}:\d{2}/.test(text.trim()), text);
-    check(label("A just-saved account has no photo button"), (await page.locator(".modal .add-photos").count()) === 0);
-    await shot(page, `${demo ? "demo-" : ""}report-wait`);
-    await page.context().close();
-  }
+if (wants("covers")) {
+  // A photo is never sent without the covers drawn on it, whatever ends at
+  // the same moment. The covered place is light in the photo itself.
+  const page = await newPage();
+  const account = await saveAccount(page);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  await openReportForm(page);
+  await canHold(page);
+  await page.locator(".modal .choice").first().click();
+  const set = await testPhotos();
+  const blue = file("blue.jpg", "image/jpeg", set.blue);
+  const green = file("green.webp", "image/webp", set.webp);
+  const input = '.modal .photo-section input[type="file"]';
+  const spot = [0.8, 0.3];
+  const coveredTile = async (n) => {
+    const pixel = await tilePixel(page, n, ...spot);
+    return pixel !== null && black(pixel);
+  };
+  const emptyForm = async () => {
+    while (await previews(page)) {
+      await openTile(page, 0);
+      await lookAt(page);
+      await viewerButton(page, "Remove this photo").click();
+      await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    }
+  };
 
-  if (wants("refused")) {
-    // The browser's clock is two hours ahead, so the form offers photos to
-    // a just-saved account; the database refuses them. The report posts.
-    const page = await newPage(path, { clockOffset: 2 * 60 * MINUTE });
-    await saveAccount(page);
-    await openReportForm(page);
-    const { blue } = await testPhotos();
-    await choose(page, [file("blue.jpg", "image/jpeg", blue)]);
-    check(label("A browser with a wrong clock offers photos"), (await previews(page)) === 1);
-    const before = (await mock(path, "photos")).length;
-    await fillAndPost(page, "Photo check: refused by the database");
-    await waitNotice(page, /posted/i);
-    check(label("The database refuses a just-saved account's photo; the report still posts"), (await notice(page)).includes("not all its photos could be added"), await notice(page));
-    check(label("Nothing was stored for the refused photo"), (await mock(path, "photos")).length === before);
-    await page.context().close();
-  }
+  // Another photo becomes ready while one is open and being covered.
+  await choose(page, [blue]);
+  check("The place to cover is light before it's covered", !(await coveredTile(0)));
+  await hold(page);
+  await page.setInputFiles(input, [green]);
+  await held(page, 1);
+  await openTile(page, 0);
+  await tapPhoto(page, ...spot);
+  await release(page);
+  await page.waitForFunction(() => document.querySelectorAll(".modal .photo-tile").length === 2);
+  check("A photo that gets ready doesn't replace the open one, or its covers",
+    (await shows(page, "Photo 1 of 2")) && (await coverBoxes(page)).length === 1, await viewer(page).locator("h2").textContent().catch(() => "closed"));
+  check("...and Done becomes Next photo", (await viewerButton(page, "Next photo").count()) === 1);
+  await lookAt(page);
+  await viewer(page).locator(".cover-actions .primary-button").click();
+  check("...which shows the new photo large", await shows(page, "Photo 2 of 2"));
+  if (await viewer(page).count()) await closeViewer(page);
+  await idle(page);
+  check("...and the first photo is covered", await coveredTile(0));
+  await emptyForm();
 
-  if (wants("ready")) {
-    // Post pressed at the very moment a photo is ready: the picker is done,
-    // but the form hasn't heard yet. The browser ignores a form that is sent
-    // again while it handles the first press, so nothing used to happen.
-    const page = await newPage(path);
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    await login(page, account);
-    await openReportForm(page);
-    await canHold(page);
-    await page.locator(".modal .choice").first().click();
-    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-stage img").waitFor();
-    await tapPhoto(page, 0.85, 0.15);
-    // A real press has to arrive just then (a script's click() is handled
-    // differently), so the page is held for a moment while it's on its way.
-    const button = await page.locator(".modal .report-submit").boundingBox();
-    await page.evaluate(() => {
-      const section = document.querySelector(".modal .photo-section");
-      let working = false;
-      new MutationObserver((_, observer) => {
-        if (section.hasAttribute("aria-busy")) working = true;
-        else if (working) {
-          observer.disconnect();
-          console.debug("photo-flows: ready");
-          const until = performance.now() + 700;
-          while (performance.now() < until);
-        }
-      }).observe(section, { attributes: true, attributeFilter: ["aria-busy"] });
-    });
-    const ready = page.waitForEvent("console", (message) => message.text() === "photo-flows: ready");
-    // The photo takes a while: a press sooner than half a second after Done
-    // would be ignored.
+  // The open photo is closed at the very moment the other is ready: before
+  // it, and just after it.
+  for (const when of ["before", "after"]) {
+    await choose(page, [blue]);
     await hold(page);
+    await page.setInputFiles(input, [green]);
+    await held(page, 1);
+    await openTile(page, 0);
+    await tapPhoto(page, ...spot);
+    await lookAt(page);
+    await page.evaluate((when) => {
+      const done = () => document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button")?.click();
+      if (when === "before") {
+        done();
+        window.__photos.release();
+      } else {
+        new MutationObserver((_, observer) => {
+          if (document.querySelectorAll(".modal .photo-tile").length < 2) return;
+          observer.disconnect();
+          done();
+        }).observe(document.querySelector(".modal .photo-section"), { childList: true, subtree: true });
+        window.__photos.release();
+      }
+    }, when);
+    const seen = await shows(page, "Photo 2 of 2");
+    if (await viewer(page).count()) await closeViewer(page);
+    await idle(page);
+    check(`Done just ${when} another photo is ready: the new one is still shown large, and the first is covered`,
+      seen && (await coveredTile(0)), `shown ${seen}, covered ${await coveredTile(0)}`);
+    await emptyForm();
+  }
+
+  // A cover is painted at the moment another photo is ready.
+  for (const order of ["oldest", "newest"]) {
+    await choose(page, [blue]);
+    await hold(page);
+    await page.setInputFiles(input, [green]);
+    await held(page, 1);
+    await openTile(page, 0);
+    await tapPhoto(page, ...spot);
     await lookAt(page);
     await viewerButton(page, "Done").click();
-    await held(page, 1);
-    await page.waitForTimeout(600);
-    await release(page);
-    await ready;
-    const [x, y] = [button.x + button.width / 2, button.y + button.height / 2];
-    await Promise.all([page.mouse.move(x, y), page.mouse.down(), page.mouse.up()]);
-    const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
-    check(label("Post pressed at the moment a photo is ready posts the report"), posted, await notice(page));
-    await page.context().close();
+    await held(page, 2);
+    await page.evaluate((order) => window.__photos.release(order), order);
+    const seen = await shows(page, "Photo 2 of 2");
+    if (await viewer(page).count()) await closeViewer(page);
+    await idle(page);
+    check(`A cover painted just ${order === "oldest" ? "after" : "before"} another photo is ready stays`,
+      seen && (await previews(page)) === 2 && (await coveredTile(0)), `shown ${seen}, photos ${await previews(page)}`);
+    await emptyForm();
   }
 
-  if (wants("covers")) {
-    // A photo is never sent without the covers drawn on it, whatever ends at
-    // the same moment. The covered place is light in the photo itself.
-    const page = await newPage(path);
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
+  // Two photos chosen together: the first is covered, and while the cover is
+  // painted the second is removed, or "Previous" goes back to the first.
+  for (const button of ["Remove this photo", "Previous"]) {
+    const name = button === "Previous" ? ".photo-nav-button" : ".cover-quiet";
+    // The browser tells of a photo's closing at its next frame. The page is
+    // held until that is due, so the cover ends just before it and the tile
+    // isn't drawn again in between. On a slow machine that can take longer:
+    // then once more, held for longer.
+    let inTime = false;
+    for (const ms of [100, 250, 500, 1000]) {
+      await choose(page, [blue, green], { keep: true });
+      await viewer(page).locator(".cover-stage img").waitFor();
+      await tapPhoto(page, ...spot);
+      await hold(page);
+      await lookAt(page);
+      await viewerButton(page, "Next photo").click();
+      await shows(page, "Photo 2 of 2");
+      await held(page, 1);
+      await lookAt(page);
+      await page.evaluate(([name, ms]) => {
+        const tile = () => document.querySelector(".modal .photo-tile img")?.src;
+        const before = tile();
+        window.__inTime = null;
+        document.addEventListener("close", () => (window.__inTime = tile() === before), { capture: true, once: true });
+        document.querySelector(`dialog.photo-viewer[open] ${name}`).click();
+        const until = performance.now() + ms;
+        while (performance.now() < until);
+        window.__photos.release();
+      }, [name, ms]);
+      await page.waitForFunction(() => window.__inTime !== null);
+      inTime = await page.evaluate(() => window.__inTime);
+      if (inTime) break;
+      if (button === "Previous") {
+        await shows(page, "Photo 1 of 2");
+        await closeViewer(page);
+      }
+      await idle(page);
+      await emptyForm();
+    }
+    check(`${button}: the photo closes just after the other one is covered (needed for the next check)`, inTime);
+    if (!inTime) continue;
+    if (button === "Previous") {
+      await shows(page, "Photo 1 of 2");
+      await viewer(page).locator(".cover-stage img").waitFor();
+      check("Previous, just as the photo before it is covered, shows its covers", (await coverBoxes(page)).length === 1);
+      await closeViewer(page);
+    } else {
+      await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    }
+    await idle(page);
+    const left = await previews(page);
+    check(`${button}, just as the other photo is covered: it stays covered`,
+      left === (button === "Previous" ? 2 : 1) && (await coveredTile(0)), `photos ${left}`);
+    await emptyForm();
+  }
+
+  // "Move pin" hides the form while a photo is being prepared: the photo
+  // waits, and opens once the form is back.
+  await hold(page);
+  await page.setInputFiles(input, [blue]);
+  await held(page, 1);
+  await page.locator(".modal .spot-row .text-button").click();
+  await page.waitForSelector(".pick-banner");
+  await release(page);
+  await page.waitForTimeout(600);
+  const hiddenPhoto = await page.locator("dialog.photo-viewer[open]").count();
+  await page.locator(".pick-banner button").first().click({ timeout: 3000 }).catch(() => {});
+  // The form takes presses half a second after it came back.
+  const returned = await opened(page, ".modal .report-form").then(() => true, () => false);
+  check("A photo that gets ready while the pin is being moved doesn't open out of sight; the map still works", hiddenPhoto === 0 && returned, `open ${hiddenPhoto}, back ${returned}`);
+  if (!returned) {
+    await page.keyboard.press("Escape");
+    await page.locator(".pick-banner button").first().click();
+    await page.waitForSelector(".modal .report-form");
+  }
+  check("...and it opens large when the form is back", await shows(page, "Photo 1 of 1"));
+  if (await viewer(page).count()) await closeViewer(page);
+  await emptyForm();
+  // Back to the form with Escape: that key press doesn't close the photo.
+  await hold(page);
+  await page.setInputFiles(input, [blue]);
+  await held(page, 1);
+  await page.locator(".modal .spot-row .text-button").click();
+  await page.waitForSelector(".pick-banner");
+  await release(page);
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  check("...also after Escape, which doesn't close it too", (await viewer(page).count()) === 1 && (await page.locator(".modal .report-form").isVisible()));
+  if (await viewer(page).count()) await closeViewer(page);
+  check("...until Escape is pressed again, which keeps the form", (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
+  await emptyForm();
+
+  // By keyboard on "Next" when another photo gets ready: "Next photo" takes
+  // its place, and focus goes there. Focus elsewhere stays where it is.
+  for (const [from, to] of [["Next", "Next photo"], ["Add cover", "Add cover"]]) {
+    await choose(page, [blue]);
+    await choose(page, [green]);
+    await hold(page);
+    await page.setInputFiles(input, [blue]);
+    await held(page, 1);
+    await openTile(page, 0);
+    await viewerButton(page, from).focus();
+    await release(page);
+    await viewerButton(page, "Next photo").waitFor();
+    await settle(page);
+    const focusOn = await page.evaluate(() => document.activeElement?.textContent ?? "");
+    check(from === to ? "...and focus on another button stays" : "Focus on Next moves to Next photo, which takes its place", focusOn === to, focusOn.slice(0, 40));
+    await page.keyboard.press("Escape");
+    await shows(page, "Photo 3 of 3");
+    await closeViewer(page);
+    await emptyForm();
+  }
+
+  // The report is sent in the moment between Done and the photo's end. A
+  // press then is ignored (below), so the form is sent as its own code does.
+  await choose(page, [blue]);
+  await openTile(page, 0);
+  await tapPhoto(page, ...spot);
+  await lookAt(page);
+  await page.evaluate(() => {
+    document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
+    document.querySelector(".modal .report-form").requestSubmit();
+  });
+  await waitNotice(page, /posted/i);
+  await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
+  const sent = await cardPixel(page, 0, ...spot);
+  check("A report sent just as a photo closes waits for its covers", black(sent), `${sent}`);
+  await page.context().close();
+}
+
+if (wants("accounts")) {
+  // Another tab logs in to an account that can't add photos, while a photo
+  // is open here with a cover on it, and then to the first one again.
+  const page = await newPage();
+  const account = await saveAccount(page);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  const other = await newPage();
+  const newer = await saveAccount(other);
+  await other.context().close();
+  const uploads = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) uploads.push(1);
+  });
+  await openReportForm(page);
+  const { blue } = await testPhotos();
+  await choose(page, [file("blue.jpg", "image/jpeg", blue)], { keep: true });
+  await tapPhoto(page, 0.8, 0.3);
+  const tab = await page.context().newPage();
+  await guard(tab);
+  await tab.goto(url);
+  await tab.waitForSelector(".account-button, [data-opens], .search input");
+  await settle(tab);
+  await login(tab, newer);
+  await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
+  check("Another tab logs in to an account without photos: the open photo goes", (await viewer(page).count()) === 0);
+  await login(tab, account);
+  await viewer(page).locator(".cover-stage img").waitFor({ timeout: 15000 });
+  check("...and with the first account again it is back, with the covers drawn on it", (await coverBoxes(page)).length === 1);
+  await closeViewer(page);
+  const pixel = await tilePixel(page, 0, 0.8, 0.3);
+  check("...which are on the photo that is sent", pixel !== null && black(pixel), `${pixel}`);
+  await login(tab, newer);
+  await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
+  await page.bringToFront();
+  await fillAndPost(page, "Photo check: another account");
+  await waitNotice(page, /posted/i);
+  await page.waitForTimeout(500);
+  check("An account that can't add photos sends none, and the notice says so",
+    uploads.length === 0 && (await notice(page)).includes("not all its photos could be added"), `sent ${uploads.length}; ${await notice(page)}`);
+  await page.context().close();
+}
+
+if (wants("twice")) {
+  const first = await newPage();
+  const account = await saveAccount(first);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await first.context().close();
+  const set = await testPhotos();
+
+  // A double press on the other buttons that close a photo: the next photo
+  // stays open until it's seen, and the report stays when the second press
+  // lands on the form's Cancel or Close.
+  // On a tablet only the double tap on a tile: there the second tap lands on
+  // the photo itself, at the other sizes there or on "Add cover".
+  await Promise.all(["1280x800", "390x844", "820x1180"].map(async (size) => {
+    const tablet = size === "820x1180";
+    const page = await newPage({ size });
     await login(page, account);
-    await openReportForm(page);
-    await canHold(page);
-    await page.locator(".modal .choice").first().click();
-    const set = await testPhotos();
-    const blue = file("blue.jpg", "image/jpeg", set.blue);
-    const green = file("green.webp", "image/webp", set.webp);
-    const input = '.modal .photo-section input[type="file"]';
-    const spot = [0.8, 0.3];
-    const coveredTile = async (n) => {
-      const pixel = await tilePixel(page, n, ...spot);
-      return pixel !== null && black(pixel);
-    };
-    const emptyForm = async () => {
+    const two = [file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)];
+    const formOpen = async () => (await page.locator(".modal .report-form").count()) === 1;
+    const fresh = async (files) => {
+      if (!(await formOpen())) await openReportForm(page);
       while (await previews(page)) {
         await openTile(page, 0);
         await lookAt(page);
         await viewerButton(page, "Remove this photo").click();
         await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
       }
-    };
-
-    // Another photo becomes ready while one is open and being covered.
-    await choose(page, [blue]);
-    check(label("The place to cover is light before it's covered"), !(await coveredTile(0)));
-    await hold(page);
-    await page.setInputFiles(input, [green]);
-    await held(page, 1);
-    await openTile(page, 0);
-    await tapPhoto(page, ...spot);
-    await release(page);
-    await page.waitForFunction(() => document.querySelectorAll(".modal .photo-tile").length === 2);
-    check(label("A photo that gets ready doesn't replace the open one, or its covers"),
-      (await shows(page, "Photo 1 of 2")) && (await coverBoxes(page)).length === 1, await viewer(page).locator("h2").textContent().catch(() => "closed"));
-    check(label("...and Done becomes Next photo"), (await viewerButton(page, "Next photo").count()) === 1);
-    await lookAt(page);
-    await viewer(page).locator(".cover-actions .primary-button").click();
-    check(label("...which shows the new photo large"), await shows(page, "Photo 2 of 2"));
-    if (await viewer(page).count()) await closeViewer(page);
-    await idle(page);
-    check(label("...and the first photo is covered"), await coveredTile(0));
-    await emptyForm();
-
-    // The open photo is closed at the very moment the other is ready: before
-    // it, and just after it.
-    for (const when of ["before", "after"]) {
-      await choose(page, [blue]);
-      await hold(page);
-      await page.setInputFiles(input, [green]);
-      await held(page, 1);
-      await openTile(page, 0);
-      await tapPhoto(page, ...spot);
-      await lookAt(page);
-      await page.evaluate((when) => {
-        const done = () => document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button")?.click();
-        if (when === "before") {
-          done();
-          window.__photos.release();
-        } else {
-          new MutationObserver((_, observer) => {
-            if (document.querySelectorAll(".modal .photo-tile").length < 2) return;
-            observer.disconnect();
-            done();
-          }).observe(document.querySelector(".modal .photo-section"), { childList: true, subtree: true });
-          window.__photos.release();
-        }
-      }, when);
-      const seen = await shows(page, "Photo 2 of 2");
-      if (await viewer(page).count()) await closeViewer(page);
-      await idle(page);
-      check(label(`Done just ${when} another photo is ready: the new one is still shown large, and the first is covered`),
-        seen && (await coveredTile(0)), `shown ${seen}, covered ${await coveredTile(0)}`);
-      await emptyForm();
-    }
-
-    // A cover is painted at the moment another photo is ready.
-    for (const order of ["oldest", "newest"]) {
-      await choose(page, [blue]);
-      await hold(page);
-      await page.setInputFiles(input, [green]);
-      await held(page, 1);
-      await openTile(page, 0);
-      await tapPhoto(page, ...spot);
-      await lookAt(page);
-      await viewerButton(page, "Done").click();
-      await held(page, 2);
-      await page.evaluate((order) => window.__photos.release(order), order);
-      const seen = await shows(page, "Photo 2 of 2");
-      if (await viewer(page).count()) await closeViewer(page);
-      await idle(page);
-      check(label(`A cover painted just ${order === "oldest" ? "after" : "before"} another photo is ready stays`),
-        seen && (await previews(page)) === 2 && (await coveredTile(0)), `shown ${seen}, photos ${await previews(page)}`);
-      await emptyForm();
-    }
-
-    // Two photos chosen together: the first is covered, and while the cover is
-    // painted the second is removed, or "Previous" goes back to the first.
-    for (const button of ["Remove this photo", "Previous"]) {
-      const name = button === "Previous" ? ".photo-nav-button" : ".cover-quiet";
-      // The browser tells of a photo's closing at its next frame. The page is
-      // held until that is due, so the cover ends just before it and the tile
-      // isn't drawn again in between. On a slow machine that can take longer:
-      // then once more, held for longer.
-      let inTime = false;
-      for (const ms of [100, 250, 500, 1000]) {
-        await choose(page, [blue, green], { keep: true });
-        await viewer(page).locator(".cover-stage img").waitFor();
-        await tapPhoto(page, ...spot);
-        await hold(page);
-        await lookAt(page);
-        await viewerButton(page, "Next photo").click();
-        await shows(page, "Photo 2 of 2");
-        await held(page, 1);
-        await lookAt(page);
-        await page.evaluate(([name, ms]) => {
-          const tile = () => document.querySelector(".modal .photo-tile img")?.src;
-          const before = tile();
-          window.__inTime = null;
-          document.addEventListener("close", () => (window.__inTime = tile() === before), { capture: true, once: true });
-          document.querySelector(`dialog.photo-viewer[open] ${name}`).click();
-          const until = performance.now() + ms;
-          while (performance.now() < until);
-          window.__photos.release();
-        }, [name, ms]);
-        await page.waitForFunction(() => window.__inTime !== null);
-        inTime = await page.evaluate(() => window.__inTime);
-        if (inTime) break;
-        if (button === "Previous") {
-          await shows(page, "Photo 1 of 2");
-          await closeViewer(page);
-        }
-        await idle(page);
-        await emptyForm();
-      }
-      check(label(`${button}: the photo closes just after the other one is covered (needed for the next check)`), inTime);
-      if (!inTime) continue;
-      if (button === "Previous") {
-        await shows(page, "Photo 1 of 2");
-        await viewer(page).locator(".cover-stage img").waitFor();
-        check(label("Previous, just as the photo before it is covered, shows its covers"), (await coverBoxes(page)).length === 1);
-        await closeViewer(page);
-      } else {
-        await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-      }
-      await idle(page);
-      const left = await previews(page);
-      check(label(`${button}, just as the other photo is covered: it stays covered`),
-        left === (button === "Previous" ? 2 : 1) && (await coveredTile(0)), `photos ${left}`);
-      await emptyForm();
-    }
-
-    // "Move pin" hides the form while a photo is being prepared: the photo
-    // waits, and opens once the form is back.
-    await hold(page);
-    await page.setInputFiles(input, [blue]);
-    await held(page, 1);
-    await page.locator(".modal .spot-row .text-button").click();
-    await page.waitForSelector(".pick-banner");
-    await release(page);
-    await page.waitForTimeout(600);
-    const hiddenPhoto = await page.locator("dialog.photo-viewer[open]").count();
-    await page.locator(".pick-banner button").first().click({ timeout: 3000 }).catch(() => {});
-    // The form takes presses half a second after it came back.
-    const returned = await opened(page, ".modal .report-form").then(() => true, () => false);
-    check(label("A photo that gets ready while the pin is being moved doesn't open out of sight; the map still works"), hiddenPhoto === 0 && returned, `open ${hiddenPhoto}, back ${returned}`);
-    if (!returned) {
-      await page.keyboard.press("Escape");
-      await page.locator(".pick-banner button").first().click();
-      await page.waitForSelector(".modal .report-form");
-    }
-    check(label("...and it opens large when the form is back"), await shows(page, "Photo 1 of 1"));
-    if (await viewer(page).count()) await closeViewer(page);
-    await emptyForm();
-    // Back to the form with Escape: that key press doesn't close the photo.
-    await hold(page);
-    await page.setInputFiles(input, [blue]);
-    await held(page, 1);
-    await page.locator(".modal .spot-row .text-button").click();
-    await page.waitForSelector(".pick-banner");
-    await release(page);
-    await page.waitForTimeout(500);
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(600);
-    check(label("...also after Escape, which doesn't close it too"), (await viewer(page).count()) === 1 && (await page.locator(".modal .report-form").isVisible()));
-    if (await viewer(page).count()) await closeViewer(page);
-    check(label("...until Escape is pressed again, which keeps the form"), (await previews(page)) === 1 && (await page.locator(".modal .report-form").isVisible()));
-    await emptyForm();
-
-    // By keyboard on "Next" when another photo gets ready: "Next photo" takes
-    // its place, and focus goes there. Focus elsewhere stays where it is.
-    for (const [from, to] of [["Next", "Next photo"], ["Add cover", "Add cover"]]) {
-      await choose(page, [blue]);
-      await choose(page, [green]);
-      await hold(page);
-      await page.setInputFiles(input, [blue]);
-      await held(page, 1);
-      await openTile(page, 0);
-      await viewerButton(page, from).focus();
-      await release(page);
-      await viewerButton(page, "Next photo").waitFor();
+      await choose(page, files, { keep: true });
       await settle(page);
-      const focusOn = await page.evaluate(() => document.activeElement?.textContent ?? "");
-      check(label(from === to ? "...and focus on another button stays" : "Focus on Next moves to Next photo, which takes its place"), focusOn === to, focusOn.slice(0, 40));
-      await page.keyboard.press("Escape");
-      await shows(page, "Photo 3 of 3");
-      await closeViewer(page);
-      await emptyForm();
-    }
-
-    // The report is sent in the moment between Done and the photo's end. A
-    // press then is ignored (below), so the form is sent as its own code does.
-    await choose(page, [blue]);
-    await openTile(page, 0);
-    await tapPhoto(page, ...spot);
-    await lookAt(page);
-    await page.evaluate(() => {
-      document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
-      document.querySelector(".modal .report-form").requestSubmit();
-    });
-    await waitNotice(page, /posted/i);
-    await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
-    const sent = await cardPixel(page, 0, ...spot);
-    check(label("A report sent just as a photo closes waits for its covers"), black(sent), `${sent}`);
-    await page.context().close();
-  }
-
-  if (wants("accounts")) {
-    // Another tab logs in to an account that can't add photos, while a photo
-    // is open here with a cover on it, and then to the first one again.
-    const page = await newPage(path);
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    await login(page, account);
-    const other = await newPage(path);
-    const newer = await saveAccount(other);
-    await other.context().close();
-    const uploads = [];
-    page.on("request", (request) => {
-      if (request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) uploads.push(1);
-    });
-    await openReportForm(page);
-    const { blue } = await testPhotos();
-    await choose(page, [file("blue.jpg", "image/jpeg", blue)], { keep: true });
-    await tapPhoto(page, 0.8, 0.3);
-    const tab = await page.context().newPage();
-    await guard(tab);
-    await tab.goto(new URL(path, page.url()).href);
-    await tab.waitForSelector(".account-button, [data-opens], .search input");
-    await settle(tab);
-    await login(tab, newer);
-    await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
-    check(label("Another tab logs in to an account without photos: the open photo goes"), (await viewer(page).count()) === 0);
-    await login(tab, account);
-    await viewer(page).locator(".cover-stage img").waitFor({ timeout: 15000 });
-    check(label("...and with the first account again it is back, with the covers drawn on it"), (await coverBoxes(page)).length === 1);
-    await closeViewer(page);
-    const pixel = await tilePixel(page, 0, 0.8, 0.3);
-    check(label("...which are on the photo that is sent"), pixel !== null && black(pixel), `${pixel}`);
-    await login(tab, newer);
-    await page.waitForSelector(".modal .photo-locked", { timeout: 15000 });
-    await page.bringToFront();
-    await fillAndPost(page, "Photo check: another account");
-    await waitNotice(page, /posted/i);
-    await page.waitForTimeout(500);
-    check(label("An account that can't add photos sends none, and the notice says so"),
-      uploads.length === 0 && (await notice(page)).includes("not all its photos could be added"), `sent ${uploads.length}; ${await notice(page)}`);
-    await page.context().close();
-  }
-
-  if (wants("twice")) {
-    const first = await newPage(path);
-    const account = await saveAccount(first);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    await first.context().close();
-    const set = await testPhotos();
-
-    // A double press on the other buttons that close a photo: the next photo
-    // stays open until it's seen, and the report stays when the second press
-    // lands on the form's Cancel or Close.
-    // On a tablet only the double tap on a tile: there the second tap lands on
-    // the photo itself, at the other sizes there or on "Add cover".
-    await Promise.all(["1280x800", "390x844", "820x1180"].map(async (size) => {
-      const tablet = size === "820x1180";
-      const page = await newPage(path, { size });
-      await login(page, account);
-      const two = [file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)];
-      const formOpen = async () => (await page.locator(".modal .report-form").count()) === 1;
-      const fresh = async (files) => {
-        if (!(await formOpen())) await openReportForm(page);
-        while (await previews(page)) {
-          await openTile(page, 0);
-          await lookAt(page);
-          await viewerButton(page, "Remove this photo").click();
-          await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-        }
-        await choose(page, files, { keep: true });
-        await settle(page);
-        await lookAt(page);
-      };
-      const twice = async (css) => {
-        const box = await viewer(page).locator(css).first().boundingBox();
-        const [x, y] = [box.x + box.width * 0.4, box.y + box.height / 2];
-        const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
-        await press();
-        await page.waitForTimeout(120);
-        await press();
-        await page.waitForTimeout(700);
-      };
-      for (const [what, css, heading] of [
-        ["Next photo", ".cover-actions .primary-button", "Photo 2 of 2"],
-        ["Remove this photo", ".cover-actions .cover-quiet", "Photo 1 of 1"],
-        ["Close", ".photo-viewer-head .icon-button", "Photo 2 of 2"],
-      ]) {
-        if (tablet) break;
-        await fresh(two);
-        await twice(css);
-        const now = await viewer(page).locator("h2").textContent({ timeout: 500 }).catch(() => "closed");
-        check(label(`A double press on ${what} leaves the next photo open (${size})`), now === heading, now);
-        while (await viewer(page).count()) {
-          await page.keyboard.press("Escape");
-          await page.waitForTimeout(300);
-        }
-      }
-      for (const [what, css, left] of [["Remove this photo", ".cover-actions .cover-quiet", 0], ["Close", ".photo-viewer-head .icon-button", 1]]) {
-        if (tablet) break;
-        await fresh([two[0]]);
-        await twice(css);
-        check(label(`A double press on ${what} of the last photo keeps the report (${size})`), (await formOpen()) && (await viewer(page).count()) === 0 && (await previews(page)) === left, `form ${await formOpen()}`);
-      }
-      // A double tap on a tile: the first opens the photo, and the second
-      // lands on it or on "Add cover".
-      {
-        await fresh([two[0]]);
-        await closeViewer(page);
-        await page.waitForTimeout(550);
-        const box = await page.locator(".modal .photo-tile").first().boundingBox();
-        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-        const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
-        await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
-        await press();
-        await page.waitForTimeout(120);
-        await viewer(page).locator(".cover-stage img").waitFor();
-        await press();
-        await page.waitForTimeout(700);
-        const covers = await viewer(page).locator(".photo-cover").count();
-        const hit = await page.evaluate(() => window.__hit);
-        check(label(`A double tap on a photo's tile opens it without a cover (${size})`), (await viewer(page).count()) === 1 && covers === 0 && (hit === ".cover-stage" || (!tablet && hit === ".cover-tool")), `${covers} covers, second tap on ${hit}`);
-        await page.waitForTimeout(550);
-        await viewerButton(page, "Add cover").click();
-        check(label(`...and a moment later a press adds one (${size})`), (await viewer(page).locator(".photo-cover").count()) === covers + 1);
-        await closeViewer(page);
-      }
-      if (size === "1280x800") {
-        await fresh(two);
-        await viewerButton(page, "Next photo").focus();
-        await page.keyboard.press("Enter");
-        await page.waitForTimeout(120);
-        await page.keyboard.press("Enter");
-        await page.waitForTimeout(700);
-        check(label("Enter pressed twice on Next photo leaves the next photo open"), (await viewer(page).count()) === 1);
-        if (await viewer(page).count()) await closeViewer(page);
-      }
-      // A moment later both work.
-      for (const button of [".modal-head .icon-button", ".form-actions .secondary-button"]) {
-        if (tablet) break;
-        await fresh([two[0]]);
-        await closeViewer(page);
-        await page.waitForTimeout(550);
-        await page.locator(`.modal ${button}`).click();
-        check(label(`${button.startsWith(".modal") ? "Close" : "Cancel"} works half a second after a photo closed (${size})`), await page.waitForSelector(".modal .report-form", { state: "detached", timeout: 3000 }).then(() => true, () => false));
-      }
-      await page.context().close();
-    }));
-  }
-
-  if (wants("presses")) {
-    const first = await newPage(path);
-    const account = await saveAccount(first);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    await first.context().close();
-    const set = await testPhotos();
-
-    // A double press on Done, which lies over "Post sighting": on a large
-    // screen, and on a phone, where the safety tip would open.
-    for (const size of ["1280x800", "390x844"]) {
-      const page = await newPage(path, { size });
-      await login(page, account);
-      await openReportForm(page);
-      await page.locator(".modal .choice").first().click();
-      await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
-      const done = await viewer(page).locator(".cover-actions .primary-button").boundingBox();
-      const post = await page.locator(".modal .report-submit").boundingBox();
-      const from = Math.max(done.x, post.x);
-      const to = Math.min(done.x + done.width, post.x + post.width);
-      const top = Math.max(done.y, post.y);
-      const bottom = Math.min(done.y + done.height, post.y + post.height);
-      const [x, y] = [(from + to) / 2, (top + bottom) / 2];
-      await page.evaluate(() => {
-        document.addEventListener("close", () => (window.__closed = performance.now()), { capture: true, once: true });
-        document.addEventListener("click", (event) => {
-          if (event.target.closest?.(".report-submit")) window.__gap ??= Math.round(event.timeStamp - window.__closed);
-        }, true);
-      });
-      const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
       await lookAt(page);
+    };
+    const twice = async (css) => {
+      const box = await viewer(page).locator(css).first().boundingBox();
+      const [x, y] = [box.x + box.width * 0.4, box.y + box.height / 2];
+      const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
       await press();
       await page.waitForTimeout(120);
       await press();
-      await page.waitForTimeout(1200);
-      const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && !/posted/i.test(await notice(page));
-      check(label(`A double press on Done posts nothing (${size})`), to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}, second press ${await page.evaluate(() => window.__gap ?? "?")} ms after the photo closed (over 500: the machine was too slow, run it again)`);
-      if (quiet) {
-        await openTile(page, 0);
-        await closeViewer(page);
-        await pressPost(page);
-        check(label(`...and Post works half a second after a photo closed (${size})`), await waitNotice(page, /posted/i).then(() => true, () => false));
+      await page.waitForTimeout(700);
+    };
+    for (const [what, css, heading] of [
+      ["Next photo", ".cover-actions .primary-button", "Photo 2 of 2"],
+      ["Remove this photo", ".cover-actions .cover-quiet", "Photo 1 of 1"],
+      ["Close", ".photo-viewer-head .icon-button", "Photo 2 of 2"],
+    ]) {
+      if (tablet) break;
+      await fresh(two);
+      await twice(css);
+      const now = await viewer(page).locator("h2").textContent({ timeout: 500 }).catch(() => "closed");
+      check(`A double press on ${what} leaves the next photo open (${size})`, now === heading, now);
+      while (await viewer(page).count()) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
       }
-      await page.context().close();
     }
-
-    // The end of a drag and Done on a busy phone: the browser hands them over
-    // one after the other, and tells that the photo closed, before the drag
-    // is drawn. Held for longer each time until it comes in that order.
+    for (const [what, css, left] of [["Remove this photo", ".cover-actions .cover-quiet", 0], ["Close", ".photo-viewer-head .icon-button", 1]]) {
+      if (tablet) break;
+      await fresh([two[0]]);
+      await twice(css);
+      check(`A double press on ${what} of the last photo keeps the report (${size})`, (await formOpen()) && (await viewer(page).count()) === 0 && (await previews(page)) === left, `form ${await formOpen()}`);
+    }
+    // A double tap on a tile: the first opens the photo, and the second
+    // lands on it or on "Add cover".
     {
-      const page = await newPage(path);
-      await login(page, account);
-      await openReportForm(page);
-      await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
-      await tapPhoto(page, 0.3, 0.3);
-      let inTime = false;
-      for (const ms of [100, 250, 500, 1000]) {
-        const photo = await viewer(page).locator(".cover-stage img").boundingBox();
-        const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
-        await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(photo.x + photo.width * 0.6, photo.y + photo.height * 0.6, { steps: 4 });
-        await settle(page);
-        await lookAt(page);
-        await page.evaluate(([x, y, ms]) => {
-          const corner = document.querySelector('.cover-handle[data-corner="se"]');
-          const width = () => document.querySelector("dialog.photo-viewer .photo-cover")?.style.width;
-          const before = width();
-          window.__inTime = null;
-          document.addEventListener("close", () => (window.__inTime = width() === before), { capture: true, once: true });
-          for (const type of ["pointermove", "pointerup"]) {
-            corner.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y }));
-          }
-          document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
-          const until = performance.now() + ms;
-          while (performance.now() < until);
-        }, [photo.x + photo.width * 0.9, photo.y + photo.height * 0.8, ms]);
-        await page.mouse.up();
-        await page.waitForFunction(() => window.__inTime !== null);
-        inTime = await page.evaluate(() => window.__inTime);
-        await openTile(page, 0);
-        if (inTime) break;
-        await viewer(page).locator(".photo-cover").first().click();
-      }
-      check(label("Done comes just after a drag, before it is drawn (needed for the next check)"), inTime);
-      const [kept] = await coverBoxes(page);
-      const [right, bottom] = [percent(kept.left) + percent(kept.width), percent(kept.top) + percent(kept.height)];
-      check(label("...and the end of the drag is kept"), Math.abs(right - 90) < 1.5 && Math.abs(bottom - 80) < 1.5, `${right.toFixed(1)}% ${bottom.toFixed(1)}%`);
-      await page.context().close();
+      await fresh([two[0]]);
+      await closeViewer(page);
+      await page.waitForTimeout(550);
+      const box = await page.locator(".modal .photo-tile").first().boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
+      await page.evaluate(() => document.addEventListener("click", (event) => (window.__hit = [".cover-stage", ".cover-tool"].find((css) => event.target.closest?.(css)) ?? "something else"), true));
+      await press();
+      await page.waitForTimeout(120);
+      await viewer(page).locator(".cover-stage img").waitFor();
+      await press();
+      await page.waitForTimeout(700);
+      const covers = await viewer(page).locator(".photo-cover").count();
+      const hit = await page.evaluate(() => window.__hit);
+      check(`A double tap on a photo's tile opens it without a cover (${size})`, (await viewer(page).count()) === 1 && covers === 0 && (hit === ".cover-stage" || (!tablet && hit === ".cover-tool")), `${covers} covers, second tap on ${hit}`);
+      await page.waitForTimeout(550);
+      await viewerButton(page, "Add cover").click();
+      check(`...and a moment later a press adds one (${size})`, (await viewer(page).locator(".photo-cover").count()) === covers + 1);
+      await closeViewer(page);
     }
-
-    // A phone and a wide photo: the smallest cover, centred on the tap.
-    {
-      const page = await newPage(path, { size: "390x844" });
-      await login(page, account);
-      await openReportForm(page);
-      await choose(page, [file("wide.jpg", "image/jpeg", set.wide)], { keep: true });
-      // In CSS px, from the covers' own numbers: a new one grows as it comes,
-      // and so does the photo.
-      await settle(page);
-      const photo = await viewer(page).locator(".cover-stage img").boundingBox();
-      const boxes = async () =>
-        (await coverBoxes(page)).map((c) => ({
-          x: (percent(c.left) / 100) * photo.width,
-          y: (percent(c.top) / 100) * photo.height,
-          w: (percent(c.width) / 100) * photo.width,
-          h: (percent(c.height) / 100) * photo.height,
-        }));
-      await tapPhoto(page, 0.5, 0.5);
-      const [cover] = await boxes();
-      const off = [cover.x + cover.w / 2 - photo.width / 2, cover.y + cover.h / 2 - photo.height / 2];
-      check(label("A new cover is centred on the tap, also when it has the smallest size"),
-        off.every((far) => Math.abs(far) < 1.5) && Math.abs(cover.w - 44) < 0.5 && Math.abs(cover.h - 44) < 0.5,
-        `off by ${off.map((far) => far.toFixed(1)).join(" and ")} px, ${cover.w.toFixed(1)}x${cover.h.toFixed(1)}`);
-      await tapPhoto(page, 0.97, 0.04);
-      const edge = (await boxes())[1];
-      check(label("...and at the photo's edge it stays whole and inside the photo"),
-        edge.x + edge.w <= photo.width + 0.5 && edge.y >= -0.5 && Math.abs(edge.w - 44) < 0.5 && Math.abs(edge.h - 44) < 0.5, `${edge.w.toFixed(1)}x${edge.h.toFixed(1)}`);
-      await page.context().close();
+    if (size === "1280x800") {
+      await fresh(two);
+      await viewerButton(page, "Next photo").focus();
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(120);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(700);
+      check("Enter pressed twice on Next photo leaves the next photo open", (await viewer(page).count()) === 1);
+      if (await viewer(page).count()) await closeViewer(page);
     }
-  }
+    // A moment later both work.
+    for (const button of [".modal-head .icon-button", ".form-actions .secondary-button"]) {
+      if (tablet) break;
+      await fresh([two[0]]);
+      await closeViewer(page);
+      await page.waitForTimeout(550);
+      await page.locator(`.modal ${button}`).click();
+      check(`${button.startsWith(".modal") ? "Close" : "Cancel"} works half a second after a photo closed (${size})`, await page.waitForSelector(".modal .report-form", { state: "detached", timeout: 3000 }).then(() => true, () => false));
+    }
+    await page.context().close();
+  }));
+}
 
-  // (The demo has no notice of new sightings nearby.)
-  if (wants("live") && !demo) {
-    let feed;
-    const page = await newPage(path, {
-      position: { latitude: 39.9526, longitude: -75.1652 },
-      before: async (context) => (feed = await liveFeed(context)),
-    });
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
+if (wants("presses")) {
+  const first = await newPage();
+  const account = await saveAccount(first);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await first.context().close();
+  const set = await testPhotos();
+
+  // A double press on Done, which lies over "Post sighting": on a large
+  // screen, and on a phone, where the safety tip would open.
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await newPage({ size });
     await login(page, account);
-    // Every notice about a new sighting nearby.
+    await openReportForm(page);
+    await page.locator(".modal .choice").first().click();
+    await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
+    const done = await viewer(page).locator(".cover-actions .primary-button").boundingBox();
+    const post = await page.locator(".modal .report-submit").boundingBox();
+    const from = Math.max(done.x, post.x);
+    const to = Math.min(done.x + done.width, post.x + post.width);
+    const top = Math.max(done.y, post.y);
+    const bottom = Math.min(done.y + done.height, post.y + post.height);
+    const [x, y] = [(from + to) / 2, (top + bottom) / 2];
     await page.evaluate(() => {
-      window.__near = [];
-      new MutationObserver(() => {
-        const text = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "";
-        if (text.startsWith("New sighting near you") && !window.__near.includes(text)) window.__near.push(text);
-      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      document.addEventListener("close", () => (window.__closed = performance.now()), { capture: true, once: true });
+      document.addEventListener("click", (event) => {
+        if (event.target.closest?.(".report-submit")) window.__gap ??= Math.round(event.timeStamp - window.__closed);
+      }, true);
     });
-    // The server has the report, but its answer waits, and then the photo does.
-    const [answer, photo] = [gate(), gate()];
-    await page.route(page.url(), async (route) => {
-      const request = route.request();
-      if (request.method() !== "POST") return route.fallback();
-      if ((request.headers()["content-type"] ?? "").startsWith("multipart/")) {
-        await photo.opened;
-        return route.fallback();
-      }
-      // Still under way when the check closes its page: nothing to answer.
-      const response = await route.fetch().catch(() => null);
-      await answer.opened;
-      if (response) await route.fulfill({ response }).catch(() => {});
-    });
-    await openReportForm(page);
-    // Other flows have posted at this spot too.
-    const listed = () => page.locator(".modal .nearby-row").count();
-    const others = await listed();
-    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
-    await fillAndPost(page, "Photo check: live");
-    let own;
-    for (let i = 0; i < 50 && !own; i++) {
-      await page.waitForTimeout(100);
-      const rows = await (await fetch(`${MOCKS[path]}/rest/v1/sightings`)).json();
-      own = rows.find((row) => row.description === "Photo check: live");
+    const press = () => (size === "1280x800" ? page.mouse.click(x, y) : page.touchscreen.tap(x, y));
+    await lookAt(page);
+    await press();
+    await page.waitForTimeout(120);
+    await press();
+    await page.waitForTimeout(1200);
+    const quiet = (await page.locator(".modal .report-form").count()) === 1 && (await page.locator("dialog.post-check").count()) === 0 && !/posted/i.test(await notice(page));
+    check(`A double press on Done posts nothing (${size})`, to > from && bottom > top && quiet, `${to > from && bottom > top ? "" : "the buttons don't overlap; "}form ${await page.locator(".modal .report-form").count()}, second press ${await page.evaluate(() => window.__gap ?? "?")} ms after the photo closed (over 500: the machine was too slow, run it again)`);
+    if (quiet) {
+      await openTile(page, 0);
+      await closeViewer(page);
+      await pressPost(page);
+      check(`...and Post works half a second after a photo closed (${size})`, await waitNotice(page, /posted/i).then(() => true, () => false));
     }
-    feed.insert(own);
-    await page.waitForTimeout(500);
-    const early = await listed();
-    answer.open();
-    await page.waitForTimeout(3000);
-    const sending = /Adding photo|Posting/.test(await page.locator(".modal .report-submit").textContent());
-    const later = await listed();
-    check("While its photo is sent, the form doesn't list your own report as one nearby", sending && early === others && later === others, JSON.stringify({ sending, others, early, later }));
-    const near = () => page.evaluate(() => window.__near);
-    check("...and no notice says there is a new sighting near you", !(await near()).length, (await near()).join(" | "));
-    feed.insert({ ...own, id: "00000000-0000-4000-8000-000000000801", lat: 39.956, lng: -75.163, description: null });
-    await page.waitForTimeout(2500);
-    check("...but there still is one for somebody else's", (await near()).length === 1, (await near()).join(" | "));
-    photo.open();
-    await waitNotice(page, /posted/i);
-    check("The report then opens as your own, with its photo", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1 && (await notice(page)) === "Sighting posted. Everyone can see it now.", await notice(page));
     await page.context().close();
   }
 
-  if (wants("posting")) {
-    // A report at a searched place, its pin moved, with sightings nearby.
-    const page = await newPage(path);
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    await login(page, account);
-    await canHold(page);
-    const formShown = () => page.locator('.modal-layer[data-kind="report"]:not([hidden]) .report-form').isVisible();
-    const move = page.locator(".modal .spot-row .text-button");
-    const icon = page.locator(".modal .spot-searched-return");
-    const row = page.locator(".modal .nearby-row").first();
-    // Pressed where it is, whether it's switched off or not.
-    const press = async (button) => {
-      await button.scrollIntoViewIfNeeded();
-      const box = await button.boundingBox();
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await page.waitForTimeout(300);
-    };
-    const off = (button) => button.getAttribute("aria-disabled").then((value) => value === "true");
-    // If the form did step aside, it comes back, so the next check can run.
-    const formBack = async () => {
-      if (await formShown()) return;
-      await opened(page, ".pick-banner");
-      await page.locator(".pick-banner .secondary-button").click();
-    };
-    await openReportForm(page, { nearby: true });
-    await press(move);
-    await opened(page, ".pick-banner");
-    await page.locator(".map-shell .leaflet-container").focus();
-    await page.keyboard.press("ArrowLeft");
-    await settle(page);
-    await page.keyboard.press("Enter");
-    await page.locator(".pick-banner .primary-button:not([disabled])").click();
-    await icon.waitFor();
-    await row.waitFor();
-    await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
-
-    // "Post sighting" while a cover is being painted: the report waits for it.
-    await openTile(page, 0);
-    await tapPhoto(page, 0.8, 0.3);
-    await hold(page);
-    await lookAt(page);
-    await viewerButton(page, "Done").click();
-    await held(page, 1);
-    await page.locator(".modal .choice").first().click();
-    await pressPost(page);
-    const waits = /Preparing photo/.test(await page.locator(".modal .report-submit").textContent());
-    const offWaiting = await off(move);
-    await press(move);
-    check(label("While a report waits for a photo, Move pin does nothing"), waits && offWaiting && (await formShown()), JSON.stringify({ waits, offWaiting, form: await formShown() }));
-    await formBack();
-
-    // The report is on its way, and its answer waits.
-    const answer = gate();
-    await page.route(page.url(), async (route) => {
-      if (route.request().method() !== "POST") return route.fallback();
-      const response = await route.fetch();
-      await answer.opened;
-      await route.fulfill({ response });
-    });
-    await release(page);
-    await page.waitForFunction(() => /Posting/.test(document.querySelector(".modal .report-submit")?.textContent ?? ""));
-    const offPosting = [await off(move), await off(icon), await off(row)];
-    await press(move);
-    check(label("While a report is being posted, Move pin does nothing"), offPosting[0] && (await formShown()), JSON.stringify({ off: offPosting[0], form: await formShown() }));
-    await formBack();
-    await press(icon);
-    check(label("...nor does the search icon, so the pin on screen is the one that was sent"), offPosting[1] && (await icon.count()) === 1, JSON.stringify({ off: offPosting[1], icon: await icon.count() }));
-    await press(row);
-    check(label("...nor do the sightings nearby"), offPosting[2] && (await formShown()) && (await page.locator(".detail-card").count()) === 0, JSON.stringify({ off: offPosting[2], form: await formShown() }));
-    answer.open();
-    await waitNotice(page, /posted/i);
-    await page.unrouteAll({ behavior: "wait" });
-    check(label("...and the report opens when it is posted"), (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1);
-    await page.context().close();
-  }
-
-  if (wants("card")) {
-    // The card of somebody else's sighting, which has two photos.
-    const nearIt = { latitude: 39.958, longitude: -75.158 };
-    const openCard = async (page) => {
-      await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
-      await opened(page, ".detail-card");
-    };
-    const loaded = (page, count) =>
-      page.waitForFunction((count) => document.querySelectorAll(".detail-photo img").length === count, count, { timeout: 5000 }).then(() => true, () => false);
-    // The photos and votes the server is asked for, in order. Each photo's
-    // answer waits for its gate.
-    const holdPhotos = async (page) => {
-      const asked = [];
-      const answers = [gate(), gate()];
-      await page.route(page.url(), async (route) => {
-        const request = route.request();
-        const body = request.method() === "POST" ? (request.postData() ?? "") : "";
-        const position = Number(body.match(/"position":(\d)/)?.[1]);
-        if (position) asked.push(`photo ${position}`);
-        else if (body.includes('"vote"')) asked.push("vote");
-        if (!position) return route.fallback();
-        const response = await route.fetch().catch(() => null);
-        await answers[position - 1].opened;
-        if (response) await route.fulfill({ response }).catch(() => {});
-      });
-      return { asked, answers };
-    };
-    {
-      const page = await newPage(path, { position: nearIt });
-      const { asked, answers } = await holdPhotos(page);
-      await openCard(page);
-      await page.locator(".vote-up").click();
-      await page.waitForTimeout(500);
-      answers[0].open();
-      const thanked = await page.waitForFunction(() => document.querySelector(".notice")?.textContent.startsWith("Thanks for confirming"), null, { timeout: 5000 }).then(() => true, () => false);
-      check(label("A vote on a card that is loading its photos waits for one photo, not for all"), thanked, asked.join(", "));
-      answers[1].open();
-      check(label("...and then both photos show"), await loaded(page, 2), asked.join(", "));
-      await page.context().close();
-    }
-    {
-      const page = await newPage(path);
-      const { asked, answers } = await holdPhotos(page);
-      await openCard(page);
-      await page.locator(".detail-card .icon-button").first().click();
-      await page.waitForSelector(".detail-card", { state: "detached" });
-      await page.waitForTimeout(500);
-      answers[0].open();
-      await page.waitForTimeout(1500);
-      check(label("A card that is closed asks for no more photos"), asked.join(", ") === "photo 1", asked.join(", "));
-      answers[1].open();
-      await openCard(page);
-      check(label("...and opened again it shows them all"), await loaded(page, 2), asked.join(", "));
-      await page.context().close();
-    }
-    for (const size of ["1280x800", "390x844"]) {
-      const page = await newPage(path, { size });
-      if (size === "390x844") await page.click(".rail-reports");
-      await openCard(page);
-      await loaded(page, 2);
-      await page.locator(".detail-photo").nth(1).click();
-      await viewer(page).waitFor();
-      const start = page.url();
-      // The photo has its own step in the history a few thousandths of a second
-      // after it shows: sooner than anyone can press Back, but not this test.
-      await page.waitForFunction(() => history.state?.icepikDepth === 2);
-      await page.goBack();
-      await page.waitForTimeout(700);
-      const [photo, card] = [await viewer(page).count(), await page.locator(".detail-card").count()];
-      check(label(`Back closes the photo and keeps the card (${size})`), !photo && card === 1, JSON.stringify({ photo, card }));
-      check(label("...with focus on that photo's button"), await page.evaluate(() => document.activeElement === document.querySelectorAll(".detail-photo")[1]));
-      await page.goBack();
-      await page.waitForTimeout(700);
-      check(label("...and a second Back closes the card, not ICEPik"), page.url() === start && (await page.locator(".detail-card").count()) === 0 && (await page.locator(".report-button").count()) === 1, JSON.stringify({ same: page.url() === start }));
-      await page.context().close();
-    }
-    {
-      // A notice's 20 seconds, in 1.5.
-      const page = await newPage(path, {
-        size: "390x844",
-        before: (context) =>
-          context.addInitScript(() => {
-            const real = window.setTimeout;
-            window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
-          }),
-      });
-      await page.click(".rail-reports");
-      await openCard(page);
-      await loaded(page, 2);
-      await page.locator(".detail-photo").first().click();
-      await viewer(page).waitFor();
-      await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
-      await waitNotice(page, /^Connection lost/);
-      await page.waitForTimeout(2500);
-      // What screen readers are told from here on.
-      await page.evaluate(() => {
-        window.__told = "";
-        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
-        new MutationObserver(() => (window.__told += line.textContent)).observe(line, { subtree: true, childList: true, characterData: true });
-      });
-      await page.keyboard.press("Escape");
-      await viewer(page).waitFor({ state: "detached" });
-      await page.waitForTimeout(500);
-      check(label("A notice that came while a photo was open is there when it closes"), await page.locator(".notice").isVisible());
-      check(label("...and screen readers hear it then"), /^Connection lost/.test(await page.evaluate(() => window.__told)));
-      await page.waitForTimeout(2000);
-      check(label("...and it goes by itself after its time"), (await page.locator(".notice").count()) === 0);
-      await page.context().close();
-    }
-  }
-
-  if (wants("allowed")) {
-    const page = await newPage(path);
-    const account = await saveAccount(page);
-    await mock(path, "age", { method: "POST", body: { username: account.username } });
-    // The browser learns the account's age from a new sign-in.
+  // The end of a drag and Done on a busy phone: the browser hands them over
+  // one after the other, and tells that the photo closed, before the drag
+  // is drawn. Held for longer each time until it comes in that order.
+  {
+    const page = await newPage();
     await login(page, account);
     await openReportForm(page);
-    const add = page.locator(".modal .add-photos");
-    check(label("An account saved over an hour ago sees Add photos"), await add.isVisible());
-    const warning = await page.locator(".modal .photo-section small").first().textContent();
-    check(label("The form asks to cover faces and license plates"), /faces/.test(warning) && /license plates/.test(warning), warning);
-    check(label("Add photos is described by the warning"), (await add.getAttribute("aria-describedby"))?.length > 0);
-    await shot(page, `${demo ? "demo-" : ""}report-photos-empty`);
-
-    // The rest of the form is kept through every refused file.
-    await page.locator(".modal .choice").first().click();
-    const details = page.locator(".modal .add-details:not(.add-photos)");
-    if (await details.count()) await details.click();
-    await page.locator(".modal textarea").fill("Photo check: three photos");
-
-    const set = await testPhotos();
-    await choose(page, [file("street.jpg", "image/jpeg", set.exif)], { keep: true });
-    check(label("A JPEG with camera and GPS data is taken"), (await previews(page)) === 1);
-    check(label("A chosen photo opens large by itself"), (await viewer(page).count()) === 1);
-    check(label("The photo's heading says which it is"), (await viewer(page).locator("h2").textContent()) === "Photo 1 of 1");
-    check(label("The photo says to tap faces and license plates"), /faces and license plates/.test(await viewer(page).locator(".cover-help").textContent()));
-    await shot(page, `${demo ? "demo-" : ""}report-photo-viewer`);
-    await lookAt(page);
-    await viewerButton(page, "Done").click();
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-    const onTile = await page.waitForFunction(() => document.activeElement?.matches(".photo-tile"), null, { timeout: 2000 }).then(() => true, () => false);
-    check(label("Done closes the photo; focus goes to its tile"), onTile);
-    await choose(page, [file("notes.jpg", "image/jpeg", Buffer.from("not an image at all"))]);
-    check(label("A file that isn't a picture is refused with a message"), (await previews(page)) === 1 && /Choose a photo/.test(await pickerError(page)), await pickerError(page));
-    await choose(page, [file("IMG_0001.HEIC", "image/heic", set.heic)]);
-    check(label("A HEIC photo in a browser that can't open it gets its message"), (await previews(page)) === 1 && /can’t be opened here/.test(await pickerError(page)) && /screenshot/.test(await pickerError(page)), await pickerError(page));
-    await choose(page, [file("big.jpg", "image/jpeg", set.big)]);
-    check(label("An 11 MB file is refused with a message"), (await previews(page)) === 1 && /too big/.test(await pickerError(page)), await pickerError(page));
-    await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)], { keep: true });
-    check(label("A 4th photo is refused with a message; 3 are kept"), (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
-    check(label("With 3 photos, the add button is gone"), (await page.locator(".modal .add-photos").count()) === 0);
-    check(label("The first new photo opens, with Next photo"), (await viewer(page).locator("h2").textContent()) === "Photo 2 of 3" && (await viewerButton(page, "Next photo").count()) === 1);
-    // Closing it (here with Escape) goes on to the next new one, as Next
-    // photo does: none is sent without being shown.
-    await page.keyboard.press("Escape");
-    const following = await page
-      .waitForFunction(() => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === "Photo 3 of 3", null, { timeout: 5000 })
-      .then(() => true, () => false);
-    check(label("Closing a new photo shows the next new one, with Done"), following && (await viewerButton(page, "Done").count()) === 1);
-    await closeViewer(page);
-    check(label("Escape closes the photo and keeps the form"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
-
-    // Previous and Next go through the report's photos, keeping the covers.
-    const heading = (page) => viewer(page).locator("h2").textContent();
-    const atPhoto = (page, text) =>
-      page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
-    const has = async (page, english) => (await viewerButton(page, english).count()) === 1;
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-stage img").waitFor();
-    check(label("The first photo has Next and no Previous"), !(await has(page, "Previous")) && (await has(page, "Next")));
-    await viewerButton(page, "Next").click();
-    check(label("Next shows the next photo of the report"), await atPhoto(page, "Photo 2 of 3"));
-    await viewerButton(page, "Next").click();
-    check(label("Next again shows the last photo, with Previous and no Next"), (await atPhoto(page, "Photo 3 of 3")) && (await has(page, "Previous")) && !(await has(page, "Next")));
-    await viewer(page).locator(".cover-stage img").waitFor();
-    await tapPhoto(page, 0.4, 0.4);
-    await viewerButton(page, "Previous").click();
-    check(label("Previous shows the photo before"), await atPhoto(page, "Photo 2 of 3"));
-    await viewerButton(page, "Next").click();
-    await atPhoto(page, "Photo 3 of 3");
-    await viewer(page).locator(".cover-stage img").waitFor();
-    check(label("A cover is kept when moving to another photo and back"), (await coverBoxes(page)).length === 1);
-    // Undo starts afresh with each opening; the cover is picked and removed.
-    await viewer(page).locator(".photo-cover").first().click();
-    await viewerButton(page, "Remove cover").click();
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-    check(label("Escape after moving between photos closes only the photo"), (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
-    check(label("The description and category stay through refused files"),
-      (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
-    await shot(page, `${demo ? "demo-" : ""}report-photos-three`);
-
-    // Only a press that starts on the backdrop closes the photo: one that
-    // starts on the photo and slips past the edge doesn't.
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-stage img").waitFor();
-    await lookAt(page);
-    const card = await viewer(page).boundingBox();
-    const beside = { x: card.x / 2, y: card.y + card.height / 2 };
-    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(beside.x, beside.y, { steps: 5 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    check(label("A press on the photo that ends outside it leaves it open"), card.x > 20 && (await viewer(page).count()) === 1 && (await heading(page)) === "Photo 1 of 3");
-    if (await viewer(page).count()) await page.mouse.click(beside.x, beside.y);
-    check(label("A tap outside the photo closes it"), await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).then(() => true, () => false));
-
-    // Cover the first photo with a tap; Bigger, then Undo.
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-stage img").waitFor();
-    await tapPhoto(page, 0.5, 0.5);
-    const tapped = await coverBoxes(page);
-    check(label("A tap on the photo puts a cover there"), tapped.length === 1);
-    check(label("The new cover is picked"), (await viewer(page).locator('.photo-cover[aria-pressed="true"]').count()) === 1);
-    check(label("Screen readers hear that the cover was added"), (await viewer(page).locator('[role="status"]').textContent()) === "Cover 1 added.");
-    await shot(page, `${demo ? "demo-" : ""}report-photo-cover`);
-    check(label("The picked cover shows its four corners"), (await viewer(page).locator(".cover-handle").count()) === 4);
-    // Drag its bottom right corner: wider and taller, by different amounts.
-    const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
-    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2 + 15, { steps: 5 });
-    await page.mouse.up();
-    const dragged = await coverBoxes(page);
-    const wider = percent(dragged[0].width) - percent(tapped[0].width);
-    const taller = percent(dragged[0].height) - percent(tapped[0].height);
-    check(label("Dragging a corner changes the width and the height by hand"), wider > 0 && taller > 0 && Math.abs(wider - taller) > 2, `${wider.toFixed(1)}% ${taller.toFixed(1)}%`);
-    check(label("The opposite corner stays where it was"), dragged[0].left === tapped[0].left && dragged[0].top === tapped[0].top);
-    await viewerButton(page, "Undo").click();
-    check(label("Undo takes the change back"), (await coverBoxes(page))[0]?.width === tapped[0].width);
-    // Without dragging: tap a corner, then the photo where it should go.
-    await viewer(page).locator(".photo-cover").first().click();
-    await viewer(page).locator('.cover-handle[data-corner="nw"]').click();
-    check(label("A tapped corner says to tap where it should go"), /tap where this corner should go/.test(await viewer(page).locator(".cover-help").textContent()));
+    await choose(page, [file("green.webp", "image/webp", set.webp)], { keep: true });
     await tapPhoto(page, 0.3, 0.3);
-    const placed = await coverBoxes(page);
-    check(label("The next tap puts that corner there, without dragging"),
-      placed.length === 1 && Math.abs(percent(placed[0].left) - 30) < 1 && Math.abs(percent(placed[0].top) - 30) < 1, `${placed[0]?.left} ${placed[0]?.top}`);
-    // A corner tapped, then a spot inside the cover: smaller, still without
-    // dragging.
-    await viewer(page).locator('.cover-handle[data-corner="se"]').click();
-    const stage = await viewer(page).locator(".cover-stage img").boundingBox();
-    await page.mouse.click(stage.x + stage.width * 0.5, stage.y + stage.height * 0.5);
-    const shrunk = await coverBoxes(page);
-    const edge = (c, a, b) => percent(c[a]) + percent(c[b]);
-    check(label("Tapping inside the cover puts that corner there, so it gets smaller"),
-      shrunk.length === 1 && Math.abs(edge(shrunk[0], "left", "width") - 50) < 1 && Math.abs(edge(shrunk[0], "top", "height") - 50) < 1,
-      `${shrunk[0]?.width} ${shrunk[0]?.height}`);
-    await viewerButton(page, "Undo").click();
-    await viewerButton(page, "Undo").click();
-    const coveredFrom = await page.locator(".modal .photo-tile img").first().getAttribute("src");
-    await viewerButton(page, "Done").click();
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-    const repainted = await page
-      .waitForFunction((from) => document.querySelector(".modal .photo-tile img")?.getAttribute("src") !== from, coveredFrom, { timeout: 10000 })
-      .then(() => true, () => false);
-    check(label("Done paints the cover into a new copy of the photo"), repainted);
-    // The new copy replaces the tile's picture, not the tile: focus stays.
-    check(label("Focus stays on its tile once the cover is painted in"), await page.evaluate(() => document.activeElement === document.querySelector(".modal .photo-tile")));
-    // Escape after a click on the photo's words, which takes focus off its
-    // buttons: only the photo closes, and nothing asks to throw the report away.
-    let asked = 0;
-    const onDialog = (dialog) => {
-      asked++;
-      void dialog.dismiss();
-    };
-    page.on("dialog", onDialog);
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-help").click();
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
-    page.off("dialog", onDialog);
-    check(label("Escape after a click on the photo closes only the photo, without asking"),
-      asked === 0 && (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()), `asked ${asked}`);
-
-    // By keyboard, on the second photo: Add cover, an arrow, +, Delete.
-    await page.locator(".modal .photo-tile").nth(1).focus();
-    await page.keyboard.press("Enter");
-    await viewer(page).locator(".cover-stage img").waitFor();
-    await lookAt(page);
-    await viewerButton(page, "Add cover").focus();
-    await page.keyboard.press("Enter");
-    check(label("Add cover puts a cover on and focuses it"), await page.evaluate(() => document.activeElement?.matches(".photo-cover")));
-    const added = await coverBoxes(page);
-    await page.keyboard.press("ArrowRight");
-    const moved = await coverBoxes(page);
-    check(label("An arrow key moves the cover"), parseFloat(moved[0].left) > parseFloat(added[0].left), `${added[0].left} → ${moved[0].left}`);
-    await page.keyboard.press("Alt+ArrowRight");
-    const stretched = await coverBoxes(page);
-    check(label("Alt and an arrow key change only the width"), percent(stretched[0].width) > percent(moved[0].width) && stretched[0].height === moved[0].height);
-    await page.keyboard.press("+");
-    check(label("+ makes the cover bigger"), percent((await coverBoxes(page))[0].width) > percent(stretched[0].width));
-    await page.keyboard.press("Delete");
-    check(label("Delete removes the cover; focus goes to Add cover"),
-      (await coverBoxes(page)).length === 0 && (await page.evaluate(() => document.activeElement?.textContent)) === "Add cover");
-    check(label("Screen readers hear how many covers are left"), (await viewer(page).locator('[role="status"]').textContent()) === "0 covers on this photo.");
-    // Back closes only the photo.
-    await page.goBack();
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
-    check(label("Back closes the photo and keeps the form"), (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()));
-
-    // Remove this photo, then add it back.
-    await page.locator(".modal .photo-tile").nth(1).click();
-    await lookAt(page);
-    await viewerButton(page, "Remove this photo").click();
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-    check(label("Remove this photo takes it out"), (await previews(page)) === 2);
-    await page.waitForFunction(() => document.activeElement?.matches(".add-photos"), null, { timeout: 2000 }).catch(() => {});
-    const focused = await page.evaluate(() => document.activeElement?.matches(".add-photos"));
-    check(label("After Remove, focus moves to Add another photo"), focused);
-    await choose(page, [file("green.webp", "image/webp", set.webp)]);
-
-    // A second cover on the first photo, and Post pressed while it is still
-    // being painted: the report waits for it.
-    await page.locator(".modal .photo-tile").first().click();
-    await viewer(page).locator(".cover-stage img").waitFor();
-    check(label("A photo opened again keeps its covers"), (await coverBoxes(page)).length === 1);
-    await tapPhoto(page, 0.85, 0.15);
-    await canHold(page);
-    await hold(page);
-    await lookAt(page);
-    await viewerButton(page, "Done").click();
-    await held(page, 1);
-    const before = new Set((await mock(path, "photos")).map((p) => p.name));
-    // The card's request for a photo, kept to send again later as a saved
-    // link would be (only the server action can fetch a photo).
-    let photoRequest = null;
-    page.on("request", (request) => {
-      const action = request.headers()["next-action"];
-      if (!photoRequest && action && request.postData()?.includes('"position"')) {
-        photoRequest = { url: request.url(), headers: request.headers(), body: request.postData() };
-      }
-    });
-    const replay = async () => {
-      const response = await page.request.post(photoRequest.url, { headers: photoRequest.headers, data: photoRequest.body });
-      return response.text();
-    };
-    await pressPost(page);
-    await page.waitForTimeout(1000);
-    const waits = (await page.locator(".modal .report-submit").count()) === 1 && !/posted/i.test(await notice(page));
-    check(label("Post pressed while a cover is being painted waits for it"), waits && (await mock(path, "photos")).every((p) => before.has(p.name)), await notice(page));
-    await release(page);
-    await waitNotice(page, /posted/i);
-    check(label("The report posts with its photos"), /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
-    const stored = (await mock(path, "photos")).filter((p) => !before.has(p.name));
-    check(label("3 files were stored"), stored.length === 3, `${stored.length}`);
-    check(label("Every stored file is a JPEG no larger than 1600 px"), stored.every((p) => p.markers[0] === "SOI" && Math.max(p.width, p.height) <= 1600 && p.width > 0));
-    check(label("No stored file has EXIF, GPS or any other metadata segment"), stored.every((p) => !p.markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m))), stored.map((p) => p.markers.join(" ")).join(" | "));
-    check(label("No stored file is the original"), stored.every((p) => p.bytes !== set.exif.length));
-
-    // The card.
-    await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 3, null, { timeout: 30000 });
-    const sources = await page.locator(".detail-photos img").evaluateAll((imgs) => imgs.map((i) => i.src));
-    check(label("The card shows the 3 photos, from blob: addresses"), sources.length === 3 && sources.every((s) => s.startsWith("blob:")));
-    const centre = await cardPixel(page, 0, 0.5, 0.5);
-    const corner = await cardPixel(page, 0, 0.85, 0.15);
-    const open = await cardPixel(page, 0, 0.8, 0.5);
-    check(label("The stored photo is black where it was covered"), black(centre) && black(corner), `${centre} ${corner}`);
-    check(label("The stored photo isn't black where it wasn't covered"), !black(open), `${open}`);
-    await shot(page, `${demo ? "demo-" : ""}card-photos`);
-    await page.locator(".detail-photos .detail-photo").first().click();
-    await page.waitForSelector("dialog.photo-viewer[open]");
-    await shot(page, `${demo ? "demo-" : ""}photo-viewer`);
-    const cardHeading = () => page.locator("dialog.photo-viewer[open] h2").textContent();
-    check(label("The card's first photo has Next and no Previous"),
-      (await viewerButton(page, "Previous").count()) === 0 && (await viewerButton(page, "Next").count()) === 1 && (await cardHeading()) === "Photo 1 of 3");
-    await viewerButton(page, "Next").click();
-    check(label("Next shows the card's next photo, in the same view"), (await cardHeading()) === "Photo 2 of 3" && (await viewer(page).count()) === 1);
-    await viewerButton(page, "Next").click();
-    check(label("On the last photo Next is gone, and focus is on Previous"),
-      (await cardHeading()) === "Photo 3 of 3" && (await viewerButton(page, "Next").count()) === 0 && (await page.evaluate(() => document.activeElement?.matches(".photo-nav-button"))));
-    await viewerButton(page, "Previous").click();
-    await viewerButton(page, "Previous").click();
-    check(label("Previous goes back to the first"), (await cardHeading()) === "Photo 1 of 3");
-    await page.keyboard.press("Escape");
-    await page.waitForSelector("dialog.photo-viewer", { state: "detached" }).catch(() => {});
-    const viewerClosed = await page.evaluate(() => !document.querySelector("dialog.photo-viewer[open]"));
-    const cardOpen = await page.locator(".detail-photos").isVisible();
-    check(label("Escape closes the photo and keeps the card"), viewerClosed && cardOpen);
-    const back = await page.evaluate(() => document.activeElement?.matches(".detail-photo"));
-    check(label("Focus returns to the photo that was opened"), back);
-
-    const posted = stored.map((p) => p.name);
-    check(label("Stored files are named by a random id"), posted.every((n) => /^[0-9a-f-]{36}\.jpg$/.test(n)));
-    const anonymous = await Promise.all(
-      posted.map((name) =>
-        fetch(`${MOCKS[path]}/storage/v1/object/sighting-photos/${name}`, { headers: { apikey: "test-anon-key", Authorization: "Bearer test-anon-key" } }).then((r) => r.status),
-      ),
-    );
-    check(label("Storage gives the files to nobody but the server"), anonymous.every((status) => status === 404 || status === 400), anonymous.join(","));
-    check(label("The card's photo request was seen"), photoRequest !== null);
-    if (!demo) mapPhotoRequest = photoRequest;
-    const live = photoRequest ? await replay() : "";
-    check(label("Sent again while the pin is on the map, it returns the photo"), live.length > 1000 && !live.includes("photoGone"));
-
-    // Hand-made uploads, sent as the app's own request with other contents.
-    // A second report with one photo, whose upload request is kept.
-    let upload = null;
-    page.on("request", (request) => {
-      if (!upload && request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) {
-        upload = keepRequest(request);
-      }
-    });
-    await page.keyboard.press("Escape");
-    await page.waitForSelector(".detail-card", { state: "detached" }).catch(() => {});
-    await openReportForm(page);
-    await choose(page, [file("blue.jpg", "image/jpeg", set.blue)]);
-    await fillAndPost(page, "Photo check: hand-made uploads");
-    await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 1, null, { timeout: 30000 });
-    check(label("The app's upload request was seen"), upload !== null);
-    if (upload) {
-      const known = new Set((await mock(path, "photos")).map((p) => p.name));
-      const gps = await sendUpload(page, upload, file("street.jpg", "image/jpeg", set.smallExif));
-      const added = (await mock(path, "photos")).filter((p) => !known.has(p.name));
-      check(label("A hand-made upload of a JPEG with GPS is stored without its EXIF segment"),
-        gps.includes('"ok":true') && added.length === 1 && !added[0].markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m)),
-        added.map((p) => p.markers.join(" ")).join(" | "));
-      check(label("A hand-made PNG is refused"), refusedWith(await sendUpload(page, upload, file("red.png", "image/png", set.png)), "photoInvalid"));
-      check(label("A hand-made 950 KB JPEG is refused by the server's check"), refusedWith(await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.overLimit)), "photoInvalid"));
-      const before2Mb = (await mock(path, "photos")).length;
-      const twoMb = await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.twoMb));
-      check(label("A hand-made 2 MB JPEG is stopped by the server action's body limit"), !twoMb.includes('"ok":true') && (await mock(path, "photos")).length === before2Mb);
-      check(label("A hand-made 2000 px JPEG is refused"), refusedWith(await sendUpload(page, upload, file("wide.jpg", "image/jpeg", set.wide)), "photoInvalid"));
-      check(label("A hand-made file that isn't a picture is refused"), refusedWith(await sendUpload(page, upload, file("x.jpg", "image/jpeg", Buffer.from("not an image at all"))), "photoInvalid"));
-      await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue));
-      check(label("A hand-made 4th photo is refused by the database"), refusedWith(await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoLimit"));
-      const anonymous = await newPage(path);
-      check(label("A hand-made upload from an anonymous account is refused by the database"),
-        refusedWith(await sendUpload(anonymous, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNeedsAccount"));
-      const stranger = await newPage(path);
-      const strangerAccount = await saveAccount(stranger);
-      await mock(path, "age", { method: "POST", body: { username: strangerAccount.username } });
-      await login(stranger, strangerAccount);
-      check(label("A hand-made upload to someone else's report is refused by the database"),
-        refusedWith(await sendUpload(stranger, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNotYours"));
-      await anonymous.context().close();
-      await stranger.context().close();
+    let inTime = false;
+    for (const ms of [100, 250, 500, 1000]) {
+      const photo = await viewer(page).locator(".cover-stage img").boundingBox();
+      const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(photo.x + photo.width * 0.6, photo.y + photo.height * 0.6, { steps: 4 });
+      await settle(page);
+      await lookAt(page);
+      await page.evaluate(([x, y, ms]) => {
+        const corner = document.querySelector('.cover-handle[data-corner="se"]');
+        const width = () => document.querySelector("dialog.photo-viewer .photo-cover")?.style.width;
+        const before = width();
+        window.__inTime = null;
+        document.addEventListener("close", () => (window.__inTime = width() === before), { capture: true, once: true });
+        for (const type of ["pointermove", "pointerup"]) {
+          corner.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y }));
+        }
+        document.querySelector("dialog.photo-viewer[open] .cover-actions .primary-button").click();
+        const until = performance.now() + ms;
+        while (performance.now() < until);
+      }, [photo.x + photo.width * 0.9, photo.y + photo.height * 0.8, ms]);
+      await page.mouse.up();
+      await page.waitForFunction(() => window.__inTime !== null);
+      inTime = await page.evaluate(() => window.__inTime);
+      await openTile(page, 0);
+      if (inTime) break;
+      await viewer(page).locator(".photo-cover").first().click();
     }
+    check("Done comes just after a drag, before it is drawn (needed for the next check)", inTime);
+    const [kept] = await coverBoxes(page);
+    const [right, bottom] = [percent(kept.left) + percent(kept.width), percent(kept.top) + percent(kept.height)];
+    check("...and the end of the drag is kept", Math.abs(right - 90) < 1.5 && Math.abs(bottom - 80) < 1.5, `${right.toFixed(1)}% ${bottom.toFixed(1)}%`);
+    await page.context().close();
+  }
 
-    // The pin expires: the same request fails at once, and the cleanup
-    // deletes the files.
-    await mock(path, "expire", { method: "POST" });
-    const after = photoRequest ? await replay() : "";
-    check(label("Sent again after the pin expires, it fails"), after.includes("photoGone") && after.length < 1000);
-    const purged = await mock(path, "purge", { method: "POST" });
-    const left = (await mock(path, "photos")).filter((p) => posted.includes(p.name));
-    check(label("After the pin expires, the cleanup deletes its photos"), left.length === 0, JSON.stringify(purged));
-    const fixtures = (await mock(path, "photos")).filter((p) => p.name.startsWith("00000000-0000-4000-9000-"));
-    check(label("The cleanup keeps the photos of pins still on the map"), fixtures.length === 2);
+  // A phone and a wide photo: the smallest cover, centred on the tap.
+  {
+    const page = await newPage({ size: "390x844" });
+    await login(page, account);
+    await openReportForm(page);
+    await choose(page, [file("wide.jpg", "image/jpeg", set.wide)], { keep: true });
+    // In CSS px, from the covers' own numbers: a new one grows as it comes,
+    // and so does the photo.
+    await settle(page);
+    const photo = await viewer(page).locator(".cover-stage img").boundingBox();
+    const boxes = async () =>
+      (await coverBoxes(page)).map((c) => ({
+        x: (percent(c.left) / 100) * photo.width,
+        y: (percent(c.top) / 100) * photo.height,
+        w: (percent(c.width) / 100) * photo.width,
+        h: (percent(c.height) / 100) * photo.height,
+      }));
+    await tapPhoto(page, 0.5, 0.5);
+    const [cover] = await boxes();
+    const off = [cover.x + cover.w / 2 - photo.width / 2, cover.y + cover.h / 2 - photo.height / 2];
+    check("A new cover is centred on the tap, also when it has the smallest size",
+      off.every((far) => Math.abs(far) < 1.5) && Math.abs(cover.w - 44) < 0.5 && Math.abs(cover.h - 44) < 0.5,
+      `off by ${off.map((far) => far.toFixed(1)).join(" and ")} px, ${cover.w.toFixed(1)}x${cover.h.toFixed(1)}`);
+    await tapPhoto(page, 0.97, 0.04);
+    const edge = (await boxes())[1];
+    check("...and at the photo's edge it stays whole and inside the photo",
+      edge.x + edge.w <= photo.width + 0.5 && edge.y >= -0.5 && Math.abs(edge.w - 44) < 0.5 && Math.abs(edge.h - 44) < 0.5, `${edge.w.toFixed(1)}x${edge.h.toFixed(1)}`);
     await page.context().close();
   }
 }
 
-if (!demoOn) {
-  const label = (text) => `Demo: ${text}`;
-  // An account saved over an hour ago, which on / may add photos.
-  const page = await newPage("/demo");
+if (wants("live")) {
+  let feed;
+  const page = await newPage({
+    position: { latitude: 39.9526, longitude: -75.1652 },
+    before: async (context) => (feed = await liveFeed(context)),
+  });
   const account = await saveAccount(page);
-  await mock("/demo", "age", { method: "POST", body: { username: account.username } });
+  await mock("age", { method: "POST", body: { username: account.username } });
   await login(page, account);
-  const photoAsks = [];
-  page.on("request", (request) => {
-    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
+  // Every notice about a new sighting nearby.
+  await page.evaluate(() => {
+    window.__near = [];
+    new MutationObserver(() => {
+      const text = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent ?? "";
+      if (text.startsWith("New sighting near you") && !window.__near.includes(text)) window.__near.push(text);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  // The server has the report, but its answer waits, and then the photo does.
+  const [answer, photo] = [gate(), gate()];
+  await page.route(page.url(), async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST") return route.fallback();
+    if ((request.headers()["content-type"] ?? "").startsWith("multipart/")) {
+      await photo.opened;
+      return route.fallback();
+    }
+    // Still under way when the check closes its page: nothing to answer.
+    const response = await route.fetch().catch(() => null);
+    await answer.opened;
+    if (response) await route.fulfill({ response }).catch(() => {});
   });
   await openReportForm(page);
-  await page.waitForTimeout(1500);
-  check(label("Photos off: an account saved over an hour ago sees no photo line or button"),
-    (await page.locator('.modal .photo-section, .modal .add-photos, .modal input[type="file"]').count()) === 0);
-  await shot(page, "demo-report-photos-off");
-  await page.context().close();
-
-  const card = await newPage("/demo");
-  card.on("request", (request) => {
-    if (request.headers()["next-action"] && /"position"/.test(request.postData() ?? "")) photoAsks.push(request.url());
-  });
-  await card.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
-  await card.waitForSelector(".detail-card");
-  await card.waitForTimeout(2000);
-  check(label("Photos off: the card of a pin with 2 photos shows none"), (await card.locator(".detail-photos, .detail-photo").count()) === 0);
-  check(label("Photos off: nothing asks the server for a photo"), photoAsks.length === 0, `${photoAsks.length}`);
-  // The app's own photo request from /, sent again for the demo: refused
-  // before anything is looked up.
-  if (mapPhotoRequest && /,false\]$/.test(mapPhotoRequest.body)) {
-    const response = await card.request.post(mapPhotoRequest.url, {
-      headers: mapPhotoRequest.headers,
-      data: mapPhotoRequest.body.replace(/,false\]$/, ",true]"),
-    });
-    const text = await response.text();
-    check(label("Photos off: the server refuses a photo request for the demo"), text.includes("photosUnavailable"), text.slice(0, 120));
-  } else {
-    console.log("Skipped: the server's refusal on the demo (needs the allowed flow on / to run first).");
+  // Other flows have posted at this spot too.
+  const listed = () => page.locator(".modal .nearby-row").count();
+  const others = await listed();
+  await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+  await fillAndPost(page, "Photo check: live");
+  let own;
+  for (let i = 0; i < 50 && !own; i++) {
+    await page.waitForTimeout(100);
+    const rows = await (await fetch(`${MOCK}/rest/v1/sightings`)).json();
+    own = rows.find((row) => row.description === "Photo check: live");
   }
-  await card.context().close();
+  feed.insert(own);
+  await page.waitForTimeout(500);
+  const early = await listed();
+  answer.open();
+  await page.waitForTimeout(3000);
+  const sending = /Adding photo|Posting/.test(await page.locator(".modal .report-submit").textContent());
+  const later = await listed();
+  check("While its photo is sent, the form doesn't list your own report as one nearby", sending && early === others && later === others, JSON.stringify({ sending, others, early, later }));
+  const near = () => page.evaluate(() => window.__near);
+  check("...and no notice says there is a new sighting near you", !(await near()).length, (await near()).join(" | "));
+  feed.insert({ ...own, id: "00000000-0000-4000-8000-000000000801", lat: 39.956, lng: -75.163, description: null });
+  await page.waitForTimeout(2500);
+  check("...but there still is one for somebody else's", (await near()).length === 1, (await near()).join(" | "));
+  photo.open();
+  await waitNotice(page, /posted/i);
+  check("The report then opens as your own, with its photo", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1 && (await notice(page)) === "Sighting posted. Everyone can see it now.", await notice(page));
+  await page.context().close();
+}
+
+if (wants("posting")) {
+  // A report at a searched place, its pin moved, with sightings nearby.
+  const page = await newPage();
+  const account = await saveAccount(page);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  await login(page, account);
+  await canHold(page);
+  const formShown = () => page.locator('.modal-layer[data-kind="report"]:not([hidden]) .report-form').isVisible();
+  const move = page.locator(".modal .spot-row .text-button");
+  const icon = page.locator(".modal .spot-searched-return");
+  const row = page.locator(".modal .nearby-row").first();
+  // Pressed where it is, whether it's switched off or not.
+  const press = async (button) => {
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+  };
+  const off = (button) => button.getAttribute("aria-disabled").then((value) => value === "true");
+  // If the form did step aside, it comes back, so the next check can run.
+  const formBack = async () => {
+    if (await formShown()) return;
+    await opened(page, ".pick-banner");
+    await page.locator(".pick-banner .secondary-button").click();
+  };
+  await openReportForm(page, { nearby: true });
+  await press(move);
+  await opened(page, ".pick-banner");
+  await page.locator(".map-shell .leaflet-container").focus();
+  await page.keyboard.press("ArrowLeft");
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await page.locator(".pick-banner .primary-button:not([disabled])").click();
+  await icon.waitFor();
+  await row.waitFor();
+  await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
+
+  // "Post sighting" while a cover is being painted: the report waits for it.
+  await openTile(page, 0);
+  await tapPhoto(page, 0.8, 0.3);
+  await hold(page);
+  await lookAt(page);
+  await viewerButton(page, "Done").click();
+  await held(page, 1);
+  await page.locator(".modal .choice").first().click();
+  await pressPost(page);
+  const waits = /Preparing photo/.test(await page.locator(".modal .report-submit").textContent());
+  const offWaiting = await off(move);
+  await press(move);
+  check("While a report waits for a photo, Move pin does nothing", waits && offWaiting && (await formShown()), JSON.stringify({ waits, offWaiting, form: await formShown() }));
+  await formBack();
+
+  // The report is on its way, and its answer waits.
+  const answer = gate();
+  await page.route(page.url(), async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    await answer.opened;
+    await route.fulfill({ response });
+  });
+  await release(page);
+  await page.waitForFunction(() => /Posting/.test(document.querySelector(".modal .report-submit")?.textContent ?? ""));
+  const offPosting = [await off(move), await off(icon), await off(row)];
+  await press(move);
+  check("While a report is being posted, Move pin does nothing", offPosting[0] && (await formShown()), JSON.stringify({ off: offPosting[0], form: await formShown() }));
+  await formBack();
+  await press(icon);
+  check("...nor does the search icon, so the pin on screen is the one that was sent", offPosting[1] && (await icon.count()) === 1, JSON.stringify({ off: offPosting[1], icon: await icon.count() }));
+  await press(row);
+  check("...nor do the sightings nearby", offPosting[2] && (await formShown()) && (await page.locator(".detail-card").count()) === 0, JSON.stringify({ off: offPosting[2], form: await formShown() }));
+  answer.open();
+  await waitNotice(page, /posted/i);
+  await page.unrouteAll({ behavior: "wait" });
+  check("...and the report opens when it is posted", (await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).count()) === 1);
+  await page.context().close();
+}
+
+if (wants("card")) {
+  // The card of somebody else's sighting, which has two photos.
+  const nearIt = { latitude: 39.958, longitude: -75.158 };
+  const openCard = async (page) => {
+    await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+    await opened(page, ".detail-card");
+  };
+  const loaded = (page, count) =>
+    page.waitForFunction((count) => document.querySelectorAll(".detail-photo img").length === count, count, { timeout: 5000 }).then(() => true, () => false);
+  // The photos and votes the server is asked for, in order. Each photo's
+  // answer waits for its gate.
+  const holdPhotos = async (page) => {
+    const asked = [];
+    const answers = [gate(), gate()];
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      const body = request.method() === "POST" ? (request.postData() ?? "") : "";
+      const position = Number(body.match(/"position":(\d)/)?.[1]);
+      if (position) asked.push(`photo ${position}`);
+      else if (body.includes('"vote"')) asked.push("vote");
+      if (!position) return route.fallback();
+      const response = await route.fetch().catch(() => null);
+      await answers[position - 1].opened;
+      if (response) await route.fulfill({ response }).catch(() => {});
+    });
+    return { asked, answers };
+  };
+  {
+    const page = await newPage({ position: nearIt });
+    const { asked, answers } = await holdPhotos(page);
+    await openCard(page);
+    await page.locator(".vote-up").click();
+    await page.waitForTimeout(500);
+    answers[0].open();
+    const thanked = await page.waitForFunction(() => document.querySelector(".notice")?.textContent.startsWith("Thanks for confirming"), null, { timeout: 5000 }).then(() => true, () => false);
+    check("A vote on a card that is loading its photos waits for one photo, not for all", thanked, asked.join(", "));
+    answers[1].open();
+    check("...and then both photos show", await loaded(page, 2), asked.join(", "));
+    await page.context().close();
+  }
+  {
+    const page = await newPage();
+    const { asked, answers } = await holdPhotos(page);
+    await openCard(page);
+    await page.locator(".detail-card .icon-button").first().click();
+    await page.waitForSelector(".detail-card", { state: "detached" });
+    await page.waitForTimeout(500);
+    answers[0].open();
+    await page.waitForTimeout(1500);
+    check("A card that is closed asks for no more photos", asked.join(", ") === "photo 1", asked.join(", "));
+    answers[1].open();
+    await openCard(page);
+    check("...and opened again it shows them all", await loaded(page, 2), asked.join(", "));
+    await page.context().close();
+  }
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await newPage({ size });
+    if (size === "390x844") await page.click(".rail-reports");
+    await openCard(page);
+    await loaded(page, 2);
+    await page.locator(".detail-photo").nth(1).click();
+    await viewer(page).waitFor();
+    const start = page.url();
+    // The photo has its own step in the history a few thousandths of a second
+    // after it shows: sooner than anyone can press Back, but not this test.
+    await page.waitForFunction(() => history.state?.icepikDepth === 2);
+    await page.goBack();
+    await page.waitForTimeout(700);
+    const [photo, card] = [await viewer(page).count(), await page.locator(".detail-card").count()];
+    check(`Back closes the photo and keeps the card (${size})`, !photo && card === 1, JSON.stringify({ photo, card }));
+    check("...with focus on that photo's button", await page.evaluate(() => document.activeElement === document.querySelectorAll(".detail-photo")[1]));
+    await page.goBack();
+    await page.waitForTimeout(700);
+    check("...and a second Back closes the card, not ICEPik", page.url() === start && (await page.locator(".detail-card").count()) === 0 && (await page.locator(".report-button").count()) === 1, JSON.stringify({ same: page.url() === start }));
+    await page.context().close();
+  }
+  {
+    // A notice's 20 seconds, in 1.5.
+    const page = await newPage({
+      size: "390x844",
+      before: (context) =>
+        context.addInitScript(() => {
+          const real = window.setTimeout;
+          window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 1500 : ms, ...rest);
+        }),
+    });
+    await page.click(".rail-reports");
+    await openCard(page);
+    await loaded(page, 2);
+    await page.locator(".detail-photo").first().click();
+    await viewer(page).waitFor();
+    await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+    await waitNotice(page, /^Connection lost/);
+    await page.waitForTimeout(2500);
+    // What screen readers are told from here on.
+    await page.evaluate(() => {
+      window.__told = "";
+      const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
+      new MutationObserver(() => (window.__told += line.textContent)).observe(line, { subtree: true, childList: true, characterData: true });
+    });
+    await page.keyboard.press("Escape");
+    await viewer(page).waitFor({ state: "detached" });
+    await page.waitForTimeout(500);
+    check("A notice that came while a photo was open is there when it closes", await page.locator(".notice").isVisible());
+    check("...and screen readers hear it then", /^Connection lost/.test(await page.evaluate(() => window.__told)));
+    await page.waitForTimeout(2000);
+    check("...and it goes by itself after its time", (await page.locator(".notice").count()) === 0);
+    await page.context().close();
+  }
+}
+
+if (wants("allowed")) {
+  const page = await newPage();
+  const account = await saveAccount(page);
+  await mock("age", { method: "POST", body: { username: account.username } });
+  // The browser learns the account's age from a new sign-in.
+  await login(page, account);
+  await openReportForm(page);
+  const add = page.locator(".modal .add-photos");
+  check("An account saved over an hour ago sees Add photos", await add.isVisible());
+  const warning = await page.locator(".modal .photo-section small").first().textContent();
+  check("The form asks to cover faces and license plates", /faces/.test(warning) && /license plates/.test(warning), warning);
+  check("Add photos is described by the warning", (await add.getAttribute("aria-describedby"))?.length > 0);
+  await shot(page, "report-photos-empty");
+
+  // The rest of the form is kept through every refused file.
+  await page.locator(".modal .choice").first().click();
+  const details = page.locator(".modal .add-details:not(.add-photos)");
+  if (await details.count()) await details.click();
+  await page.locator(".modal textarea").fill("Photo check: three photos");
+
+  const set = await testPhotos();
+  await choose(page, [file("street.jpg", "image/jpeg", set.exif)], { keep: true });
+  check("A JPEG with camera and GPS data is taken", (await previews(page)) === 1);
+  check("A chosen photo opens large by itself", (await viewer(page).count()) === 1);
+  check("The photo's heading says which it is", (await viewer(page).locator("h2").textContent()) === "Photo 1 of 1");
+  check("The photo says to tap faces and license plates", /faces and license plates/.test(await viewer(page).locator(".cover-help").textContent()));
+  await shot(page, "report-photo-viewer");
+  await lookAt(page);
+  await viewerButton(page, "Done").click();
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  const onTile = await page.waitForFunction(() => document.activeElement?.matches(".photo-tile"), null, { timeout: 2000 }).then(() => true, () => false);
+  check("Done closes the photo; focus goes to its tile", onTile);
+  await choose(page, [file("notes.jpg", "image/jpeg", Buffer.from("not an image at all"))]);
+  check("A file that isn't a picture is refused with a message", (await previews(page)) === 1 && /Choose a photo/.test(await pickerError(page)), await pickerError(page));
+  await choose(page, [file("IMG_0001.HEIC", "image/heic", set.heic)]);
+  check("A HEIC photo in a browser that can't open it gets its message", (await previews(page)) === 1 && /can’t be opened here/.test(await pickerError(page)) && /screenshot/.test(await pickerError(page)), await pickerError(page));
+  await choose(page, [file("big.jpg", "image/jpeg", set.big)]);
+  check("An 11 MB file is refused with a message", (await previews(page)) === 1 && /too big/.test(await pickerError(page)), await pickerError(page));
+  await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)], { keep: true });
+  check("A 4th photo is refused with a message; 3 are kept", (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
+  check("With 3 photos, the add button is gone", (await page.locator(".modal .add-photos").count()) === 0);
+  check("The first new photo opens, with Next photo", (await viewer(page).locator("h2").textContent()) === "Photo 2 of 3" && (await viewerButton(page, "Next photo").count()) === 1);
+  // Closing it (here with Escape) goes on to the next new one, as Next
+  // photo does: none is sent without being shown.
+  await page.keyboard.press("Escape");
+  const following = await page
+    .waitForFunction(() => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === "Photo 3 of 3", null, { timeout: 5000 })
+    .then(() => true, () => false);
+  check("Closing a new photo shows the next new one, with Done", following && (await viewerButton(page, "Done").count()) === 1);
+  await closeViewer(page);
+  check("Escape closes the photo and keeps the form", (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
+
+  // Previous and Next go through the report's photos, keeping the covers.
+  const heading = (page) => viewer(page).locator("h2").textContent();
+  const atPhoto = (page, text) =>
+    page.waitForFunction((want) => document.querySelector("dialog.photo-viewer[open] h2")?.textContent === want, text, { timeout: 5000 }).then(() => true, () => false);
+  const has = async (page, english) => (await viewerButton(page, english).count()) === 1;
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+  check("The first photo has Next and no Previous", !(await has(page, "Previous")) && (await has(page, "Next")));
+  await viewerButton(page, "Next").click();
+  check("Next shows the next photo of the report", await atPhoto(page, "Photo 2 of 3"));
+  await viewerButton(page, "Next").click();
+  check("Next again shows the last photo, with Previous and no Next", (await atPhoto(page, "Photo 3 of 3")) && (await has(page, "Previous")) && !(await has(page, "Next")));
+  await viewer(page).locator(".cover-stage img").waitFor();
+  await tapPhoto(page, 0.4, 0.4);
+  await viewerButton(page, "Previous").click();
+  check("Previous shows the photo before", await atPhoto(page, "Photo 2 of 3"));
+  await viewerButton(page, "Next").click();
+  await atPhoto(page, "Photo 3 of 3");
+  await viewer(page).locator(".cover-stage img").waitFor();
+  check("A cover is kept when moving to another photo and back", (await coverBoxes(page)).length === 1);
+  // Undo starts afresh with each opening; the cover is picked and removed.
+  await viewer(page).locator(".photo-cover").first().click();
+  await viewerButton(page, "Remove cover").click();
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  check("Escape after moving between photos closes only the photo", (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
+  check("The description and category stay through refused files",
+    (await page.locator(".modal textarea").inputValue()) === "Photo check: three photos" && (await page.locator(".modal .choice input:checked").count()) === 1);
+  await shot(page, "report-photos-three");
+
+  // Only a press that starts on the backdrop closes the photo: one that
+  // starts on the photo and slips past the edge doesn't.
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+  await lookAt(page);
+  const card = await viewer(page).boundingBox();
+  const beside = { x: card.x / 2, y: card.y + card.height / 2 };
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(beside.x, beside.y, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  check("A press on the photo that ends outside it leaves it open", card.x > 20 && (await viewer(page).count()) === 1 && (await heading(page)) === "Photo 1 of 3");
+  if (await viewer(page).count()) await page.mouse.click(beside.x, beside.y);
+  check("A tap outside the photo closes it", await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).then(() => true, () => false));
+
+  // Cover the first photo with a tap; Bigger, then Undo.
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+  await tapPhoto(page, 0.5, 0.5);
+  const tapped = await coverBoxes(page);
+  check("A tap on the photo puts a cover there", tapped.length === 1);
+  check("The new cover is picked", (await viewer(page).locator('.photo-cover[aria-pressed="true"]').count()) === 1);
+  check("Screen readers hear that the cover was added", (await viewer(page).locator('[role="status"]').textContent()) === "Cover 1 added.");
+  await shot(page, "report-photo-cover");
+  check("The picked cover shows its four corners", (await viewer(page).locator(".cover-handle").count()) === 4);
+  // Drag its bottom right corner: wider and taller, by different amounts.
+  const handle = await viewer(page).locator('.cover-handle[data-corner="se"]').boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + handle.height / 2 + 15, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await coverBoxes(page);
+  const wider = percent(dragged[0].width) - percent(tapped[0].width);
+  const taller = percent(dragged[0].height) - percent(tapped[0].height);
+  check("Dragging a corner changes the width and the height by hand", wider > 0 && taller > 0 && Math.abs(wider - taller) > 2, `${wider.toFixed(1)}% ${taller.toFixed(1)}%`);
+  check("The opposite corner stays where it was", dragged[0].left === tapped[0].left && dragged[0].top === tapped[0].top);
+  await viewerButton(page, "Undo").click();
+  check("Undo takes the change back", (await coverBoxes(page))[0]?.width === tapped[0].width);
+  // Without dragging: tap a corner, then the photo where it should go.
+  await viewer(page).locator(".photo-cover").first().click();
+  await viewer(page).locator('.cover-handle[data-corner="nw"]').click();
+  check("A tapped corner says to tap where it should go", /tap where this corner should go/.test(await viewer(page).locator(".cover-help").textContent()));
+  await tapPhoto(page, 0.3, 0.3);
+  const placed = await coverBoxes(page);
+  check("The next tap puts that corner there, without dragging",
+    placed.length === 1 && Math.abs(percent(placed[0].left) - 30) < 1 && Math.abs(percent(placed[0].top) - 30) < 1, `${placed[0]?.left} ${placed[0]?.top}`);
+  // A corner tapped, then a spot inside the cover: smaller, still without
+  // dragging.
+  await viewer(page).locator('.cover-handle[data-corner="se"]').click();
+  const stage = await viewer(page).locator(".cover-stage img").boundingBox();
+  await page.mouse.click(stage.x + stage.width * 0.5, stage.y + stage.height * 0.5);
+  const shrunk = await coverBoxes(page);
+  const edge = (c, a, b) => percent(c[a]) + percent(c[b]);
+  check("Tapping inside the cover puts that corner there, so it gets smaller",
+    shrunk.length === 1 && Math.abs(edge(shrunk[0], "left", "width") - 50) < 1 && Math.abs(edge(shrunk[0], "top", "height") - 50) < 1,
+    `${shrunk[0]?.width} ${shrunk[0]?.height}`);
+  await viewerButton(page, "Undo").click();
+  await viewerButton(page, "Undo").click();
+  const coveredFrom = await page.locator(".modal .photo-tile img").first().getAttribute("src");
+  await viewerButton(page, "Done").click();
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  const repainted = await page
+    .waitForFunction((from) => document.querySelector(".modal .photo-tile img")?.getAttribute("src") !== from, coveredFrom, { timeout: 10000 })
+    .then(() => true, () => false);
+  check("Done paints the cover into a new copy of the photo", repainted);
+  // The new copy replaces the tile's picture, not the tile: focus stays.
+  check("Focus stays on its tile once the cover is painted in", await page.evaluate(() => document.activeElement === document.querySelector(".modal .photo-tile")));
+  // Escape after a click on the photo's words, which takes focus off its
+  // buttons: only the photo closes, and nothing asks to throw the report away.
+  let asked = 0;
+  const onDialog = (dialog) => {
+    asked++;
+    void dialog.dismiss();
+  };
+  page.on("dialog", onDialog);
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-help").click();
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
+  page.off("dialog", onDialog);
+  check("Escape after a click on the photo closes only the photo, without asking",
+    asked === 0 && (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()), `asked ${asked}`);
+
+  // By keyboard, on the second photo: Add cover, an arrow, +, Delete.
+  await page.locator(".modal .photo-tile").nth(1).focus();
+  await page.keyboard.press("Enter");
+  await viewer(page).locator(".cover-stage img").waitFor();
+  await lookAt(page);
+  await viewerButton(page, "Add cover").focus();
+  await page.keyboard.press("Enter");
+  check("Add cover puts a cover on and focuses it", await page.evaluate(() => document.activeElement?.matches(".photo-cover")));
+  const added = await coverBoxes(page);
+  await page.keyboard.press("ArrowRight");
+  const moved = await coverBoxes(page);
+  check("An arrow key moves the cover", parseFloat(moved[0].left) > parseFloat(added[0].left), `${added[0].left} → ${moved[0].left}`);
+  await page.keyboard.press("Alt+ArrowRight");
+  const stretched = await coverBoxes(page);
+  check("Alt and an arrow key change only the width", percent(stretched[0].width) > percent(moved[0].width) && stretched[0].height === moved[0].height);
+  await page.keyboard.press("+");
+  check("+ makes the cover bigger", percent((await coverBoxes(page))[0].width) > percent(stretched[0].width));
+  await page.keyboard.press("Delete");
+  check("Delete removes the cover; focus goes to Add cover",
+    (await coverBoxes(page)).length === 0 && (await page.evaluate(() => document.activeElement?.textContent)) === "Add cover");
+  check("Screen readers hear how many covers are left", (await viewer(page).locator('[role="status"]').textContent()) === "0 covers on this photo.");
+  // Back closes only the photo.
+  await page.goBack();
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached", timeout: 5000 }).catch(() => {});
+  check("Back closes the photo and keeps the form", (await viewer(page).count()) === 0 && (await page.locator(".modal .report-form").isVisible()));
+
+  // Remove this photo, then add it back.
+  await page.locator(".modal .photo-tile").nth(1).click();
+  await lookAt(page);
+  await viewerButton(page, "Remove this photo").click();
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+  check("Remove this photo takes it out", (await previews(page)) === 2);
+  await page.waitForFunction(() => document.activeElement?.matches(".add-photos"), null, { timeout: 2000 }).catch(() => {});
+  const focused = await page.evaluate(() => document.activeElement?.matches(".add-photos"));
+  check("After Remove, focus moves to Add another photo", focused);
+  await choose(page, [file("green.webp", "image/webp", set.webp)]);
+
+  // A second cover on the first photo, and Post pressed while it is still
+  // being painted: the report waits for it.
+  await page.locator(".modal .photo-tile").first().click();
+  await viewer(page).locator(".cover-stage img").waitFor();
+  check("A photo opened again keeps its covers", (await coverBoxes(page)).length === 1);
+  await tapPhoto(page, 0.85, 0.15);
+  await canHold(page);
+  await hold(page);
+  await lookAt(page);
+  await viewerButton(page, "Done").click();
+  await held(page, 1);
+  const before = new Set((await mock("photos")).map((p) => p.name));
+  // The card's request for a photo, kept to send again later as a saved
+  // link would be (only the server action can fetch a photo).
+  let photoRequest = null;
+  page.on("request", (request) => {
+    const action = request.headers()["next-action"];
+    if (!photoRequest && action && request.postData()?.includes('"position"')) {
+      photoRequest = { url: request.url(), headers: request.headers(), body: request.postData() };
+    }
+  });
+  const replay = async () => {
+    const response = await page.request.post(photoRequest.url, { headers: photoRequest.headers, data: photoRequest.body });
+    return response.text();
+  };
+  await pressPost(page);
+  await page.waitForTimeout(1000);
+  const waits = (await page.locator(".modal .report-submit").count()) === 1 && !/posted/i.test(await notice(page));
+  check("Post pressed while a cover is being painted waits for it", waits && (await mock("photos")).every((p) => before.has(p.name)), await notice(page));
+  await release(page);
+  await waitNotice(page, /posted/i);
+  check("The report posts with its photos", /posted/i.test(await notice(page)) && !/not all its photos/.test(await notice(page)), await notice(page));
+  const stored = (await mock("photos")).filter((p) => !before.has(p.name));
+  check("3 files were stored", stored.length === 3, `${stored.length}`);
+  check("Every stored file is a JPEG no larger than 1600 px", stored.every((p) => p.markers[0] === "SOI" && Math.max(p.width, p.height) <= 1600 && p.width > 0));
+  check("No stored file has EXIF, GPS or any other metadata segment", stored.every((p) => !p.markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m))), stored.map((p) => p.markers.join(" ")).join(" | "));
+  check("No stored file is the original", stored.every((p) => p.bytes !== set.exif.length));
+
+  // The card.
+  await page.waitForSelector(".detail-photos .detail-photo img", { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 3, null, { timeout: 30000 });
+  const sources = await page.locator(".detail-photos img").evaluateAll((imgs) => imgs.map((i) => i.src));
+  check("The card shows the 3 photos, from blob: addresses", sources.length === 3 && sources.every((s) => s.startsWith("blob:")));
+  const centre = await cardPixel(page, 0, 0.5, 0.5);
+  const corner = await cardPixel(page, 0, 0.85, 0.15);
+  const open = await cardPixel(page, 0, 0.8, 0.5);
+  check("The stored photo is black where it was covered", black(centre) && black(corner), `${centre} ${corner}`);
+  check("The stored photo isn't black where it wasn't covered", !black(open), `${open}`);
+  await shot(page, "card-photos");
+  await page.locator(".detail-photos .detail-photo").first().click();
+  await page.waitForSelector("dialog.photo-viewer[open]");
+  await shot(page, "photo-viewer");
+  const cardHeading = () => page.locator("dialog.photo-viewer[open] h2").textContent();
+  check("The card's first photo has Next and no Previous",
+    (await viewerButton(page, "Previous").count()) === 0 && (await viewerButton(page, "Next").count()) === 1 && (await cardHeading()) === "Photo 1 of 3");
+  await viewerButton(page, "Next").click();
+  check("Next shows the card's next photo, in the same view", (await cardHeading()) === "Photo 2 of 3" && (await viewer(page).count()) === 1);
+  await viewerButton(page, "Next").click();
+  check("On the last photo Next is gone, and focus is on Previous",
+    (await cardHeading()) === "Photo 3 of 3" && (await viewerButton(page, "Next").count()) === 0 && (await page.evaluate(() => document.activeElement?.matches(".photo-nav-button"))));
+  await viewerButton(page, "Previous").click();
+  await viewerButton(page, "Previous").click();
+  check("Previous goes back to the first", (await cardHeading()) === "Photo 1 of 3");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog.photo-viewer", { state: "detached" }).catch(() => {});
+  const viewerClosed = await page.evaluate(() => !document.querySelector("dialog.photo-viewer[open]"));
+  const cardOpen = await page.locator(".detail-photos").isVisible();
+  check("Escape closes the photo and keeps the card", viewerClosed && cardOpen);
+  const back = await page.evaluate(() => document.activeElement?.matches(".detail-photo"));
+  check("Focus returns to the photo that was opened", back);
+
+  const posted = stored.map((p) => p.name);
+  check("Stored files are named by a random id", posted.every((n) => /^[0-9a-f-]{36}\.jpg$/.test(n)));
+  const anonymous = await Promise.all(
+    posted.map((name) =>
+      fetch(`${MOCK}/storage/v1/object/sighting-photos/${name}`, { headers: { apikey: "test-anon-key", Authorization: "Bearer test-anon-key" } }).then((r) => r.status),
+    ),
+  );
+  check("Storage gives the files to nobody but the server", anonymous.every((status) => status === 404 || status === 400), anonymous.join(","));
+  check("The card's photo request was seen", photoRequest !== null);
+  const live = photoRequest ? await replay() : "";
+  check("Sent again while the pin is on the map, it returns the photo", live.length > 1000 && !live.includes("photoGone"));
+
+  // Hand-made uploads, sent as the app's own request with other contents.
+  // A second report with one photo, whose upload request is kept.
+  let upload = null;
+  page.on("request", (request) => {
+    if (!upload && request.headers()["next-action"] && (request.headers()["content-type"] ?? "").startsWith("multipart/")) {
+      upload = keepRequest(request);
+    }
+  });
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".detail-card", { state: "detached" }).catch(() => {});
+  await openReportForm(page);
+  await choose(page, [file("blue.jpg", "image/jpeg", set.blue)]);
+  await fillAndPost(page, "Photo check: hand-made uploads");
+  await page.waitForFunction(() => document.querySelectorAll(".detail-photos .detail-photo img").length === 1, null, { timeout: 30000 });
+  check("The app's upload request was seen", upload !== null);
+  if (upload) {
+    const known = new Set((await mock("photos")).map((p) => p.name));
+    const gps = await sendUpload(page, upload, file("street.jpg", "image/jpeg", set.smallExif));
+    const added = (await mock("photos")).filter((p) => !known.has(p.name));
+    check("A hand-made upload of a JPEG with GPS is stored without its EXIF segment",
+      gps.includes('"ok":true') && added.length === 1 && !added[0].markers.some((m) => /^APP([1-9]|1[0-5])$|^COM$/.test(m)),
+      added.map((p) => p.markers.join(" ")).join(" | "));
+    check("A hand-made PNG is refused", refusedWith(await sendUpload(page, upload, file("red.png", "image/png", set.png)), "photoInvalid"));
+    check("A hand-made 950 KB JPEG is refused by the server's check", refusedWith(await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.overLimit)), "photoInvalid"));
+    const before2Mb = (await mock("photos")).length;
+    const twoMb = await sendUpload(page, upload, file("big.jpg", "image/jpeg", set.twoMb));
+    check("A hand-made 2 MB JPEG is stopped by the server action's body limit", !twoMb.includes('"ok":true') && (await mock("photos")).length === before2Mb);
+    check("A hand-made 2000 px JPEG is refused", refusedWith(await sendUpload(page, upload, file("wide.jpg", "image/jpeg", set.wide)), "photoInvalid"));
+    check("A hand-made file that isn't a picture is refused", refusedWith(await sendUpload(page, upload, file("x.jpg", "image/jpeg", Buffer.from("not an image at all"))), "photoInvalid"));
+    await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue));
+    check("A hand-made 4th photo is refused by the database", refusedWith(await sendUpload(page, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoLimit"));
+    const anonymous = await newPage();
+    check("A hand-made upload from an anonymous account is refused by the database",
+      refusedWith(await sendUpload(anonymous, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNeedsAccount"));
+    const stranger = await newPage();
+    const strangerAccount = await saveAccount(stranger);
+    await mock("age", { method: "POST", body: { username: strangerAccount.username } });
+    await login(stranger, strangerAccount);
+    check("A hand-made upload to someone else's report is refused by the database",
+      refusedWith(await sendUpload(stranger, upload, file("blue.jpg", "image/jpeg", set.blue)), "photoNotYours"));
+    await anonymous.context().close();
+    await stranger.context().close();
+  }
+
+  // The pin expires: the same request fails at once, and the cleanup
+  // deletes the files.
+  await mock("expire", { method: "POST" });
+  const after = photoRequest ? await replay() : "";
+  check("Sent again after the pin expires, it fails", after.includes("photoGone") && after.length < 1000);
+  const purged = await mock("purge", { method: "POST" });
+  const left = (await mock("photos")).filter((p) => posted.includes(p.name));
+  check("After the pin expires, the cleanup deletes its photos", left.length === 0, JSON.stringify(purged));
+  const fixtures = (await mock("photos")).filter((p) => p.name.startsWith("00000000-0000-4000-9000-"));
+  check("The cleanup keeps the photos of pins still on the map", fixtures.length === 2);
+  await page.context().close();
 }
 
 await browser.close();

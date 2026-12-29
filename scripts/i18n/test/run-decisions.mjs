@@ -167,7 +167,7 @@ try {
   mutate("an unknown result", (l) => { l.causes[0].attempts[0].result = "done"; }, 1, "result must be one of");
   mutate("a missing field", (l) => { delete l.causes[0].attempts[0].why; }, 1, "why must be a text");
   mutate("a bad date", (l) => { l.causes[0].attempts[0].date = "yesterday"; }, 1, "date must be YYYY-MM-DD");
-  mutate("a key not in English", (l) => { l.causes[0].attempts[0].key = "no.such.key"; }, 1, "is not a key in messages/en.json");
+  mutate("a text deleted since", (l) => { l.causes[0].attempts[0].key = "no.such.key"; }, 0, "0 problems");
   mutate("a language not in the registry", (l) => { l.causes[0].attempts[0].lang = "xx"; }, 1, "is not in lib/i18n/languages.ts");
 
   // A decided wording overwritten without a record.

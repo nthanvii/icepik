@@ -26,7 +26,6 @@ import { runAction } from "@/lib/run-action";
 import type { Client } from "@/lib/supabase/client";
 import { BrandLogo } from "./brand-logo";
 import { Captcha, captchaEnabled } from "./captcha";
-import { useDemo } from "./demo-context";
 import { CheckIcon } from "./icons";
 
 // The recovery-key screens in Settings: the key shown once, "Forgot
@@ -268,8 +267,7 @@ export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: (
   );
 }
 
-// "Forgot password?" on Log in. On /demo, the demo's own reset: any letters
-// and numbers work as the key, and the screen says so.
+// "Forgot password?" on Log in.
 export function ForgotPassword({
   supabase,
   user,
@@ -286,7 +284,6 @@ export function ForgotPassword({
   onKey: (shown: ShownKey) => void;
 }) {
   const { t, tp } = useT();
-  const demo = useDemo();
   const [username, setUsername] = useState("");
   const [key, setKey] = useState("");
   const [password, setPassword] = useState("");
@@ -310,7 +307,7 @@ export function ForgotPassword({
     const code = (problem: ErrorCode | null) => (problem ? errorMsg(problem) : null);
     const problems: [typeof field, Msg | null][] = [
       ["username", code(checkUsername(username))],
-      ["key", code(checkRecoveryKey(key, demo))],
+      ["key", code(checkRecoveryKey(key))],
       ["password", code(checkPassword(password))],
       ["repeat", password === repeat ? null : errorMsg("passwordsDontMatch")],
     ];
@@ -326,10 +323,11 @@ export function ForgotPassword({
     setField(null);
     const name = normalizeUsername(username);
     const result = await runAction(() =>
-      resetPasswordWithRecoveryKey(
-        { username: name, recoveryKey: normalizeRecoveryKey(key), newPassword: password },
-        demo,
-      ),
+      resetPasswordWithRecoveryKey({
+        username: name,
+        recoveryKey: normalizeRecoveryKey(key),
+        newPassword: password,
+      }),
     );
     if (!result.ok) {
       setBusy(false);
@@ -398,7 +396,6 @@ export function ForgotPassword({
           <small>
             {t("account.recoveryKeyRules", { groups: RECOVERY_KEY_GROUPS, size: RECOVERY_KEY_GROUP_SIZE })}
           </small>
-          {demo ? <small>{t("recovery.demoKeyNote")}</small> : null}
         </label>
         <label>
           {t("recovery.resetNewPasswordLabel")}

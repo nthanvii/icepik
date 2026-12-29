@@ -5,15 +5,14 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 
 // A message at the top of the screen: the key of its text and the values to
 // fill in, so it follows a change of language while it shows. A string is a
-// finished text from elsewhere (the demo's opening notice, other files' notices).
+// finished text from elsewhere (lib/alerts/upkeep.ts).
 type NoticeMessage = { key: MessageKey; values?: Values };
 export type Notice = string | NoticeMessage;
 export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
-// Which notice it is, where code needs to know: the demo's opening one, and
-// those that can stop being true while they show (over): the connection is
-// lost, the account isn't ready, the location can't be seen, and what was wrong
+// Which notice it is, for those that can stop being true while they show
+// (over): the connection is lost, the account isn't ready, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-type NoticeKind = "demo-about" | "connection-lost" | "account" | "location" | "searched-place" | "spot";
+type NoticeKind = "connection-lost" | "account" | "location" | "searched-place" | "spot";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).

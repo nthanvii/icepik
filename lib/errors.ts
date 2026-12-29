@@ -18,9 +18,9 @@ export function errorKey(code: ErrorCode): MessageKey {
 // these sentences, with code P0001: from server actions and from Supabase
 // calls made on the phone. Matched by their exact text in the SQL files (''
 // is one apostrophe there). The push_* messages are codes already
-// (app/actions/push.ts), and the demo file's first message is only for
-// whoever runs that SQL. scripts/i18n/check.mjs checks this table against
-// the SQL files.
+// (app/actions/push.ts), and those that start with "Stopped before changing
+// anything" are only for whoever runs that SQL. scripts/i18n/check.mjs checks
+// this table against the SQL files.
 export const DATABASE_MESSAGES: Readonly<Record<string, ErrorCode>> = {
   "A saved username can't be changed.": "usernameLocked",
   "Usernames are 3 to 20 lowercase letters, numbers or underscores.": "usernameInvalid",

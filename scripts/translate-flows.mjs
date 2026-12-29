@@ -160,8 +160,6 @@ async function startApp({ on = true, address = true }) {
   const child = start(["node_modules/next/dist/bin/next", "dev", "-p", "3240", "-H", "127.0.0.1"], {
     NEXT_PUBLIC_SUPABASE_URL: database,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-anon-key",
-    NEXT_PUBLIC_DEMO_SUPABASE_URL: "",
-    NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY: "",
     SUPABASE_SECRET_KEY: secret,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
     NEXT_PUBLIC_FEATURES_FOR_CHECKS: `${on ? "" : "-"}descriptionTranslation`,
@@ -646,7 +644,7 @@ async function run() {
   await once(google, "listening");
   const standIn = `http://127.0.0.1:${google.address().port}`;
   const mock = start(["scripts/mock-supabase.mjs"], {
-    MOCK_PORT: new URL(database).port, MOCK_DEMO: "0", MOCK_TRANSLATION: "1", MOCK_SECRET_KEY: secret, MOCK_COUNT: "8",
+    MOCK_PORT: new URL(database).port, MOCK_TRANSLATION: "1", MOCK_SECRET_KEY: secret, MOCK_COUNT: "8",
   });
   await ready(mock, `${database}/__mock/translation`);
 

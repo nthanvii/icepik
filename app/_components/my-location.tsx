@@ -4,7 +4,6 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObjec
 import { useT } from "@/lib/i18n/react";
 import { canAskForLocation, useMyPosition } from "@/lib/use-my-position";
 import { msg, type Notices } from "@/lib/use-notices";
-import { DEMO_AREA } from "./demo-context";
 import { mapPadding } from "./free-map";
 import { loadServiceArea } from "./map-files";
 import type { MapApi, Point } from "./sightings-map";
@@ -32,7 +31,6 @@ export type MyLocation = ReturnType<typeof useMyLocation>;
 // The person's position on the map: going there the first time it is known,
 // with the re-center button, and for the setup's "Show where I am".
 export function useMyLocation({
-  demo,
   mapApi,
   setupOpen,
   busy,
@@ -40,7 +38,6 @@ export function useMyLocation({
   focusAfter,
   focusInside,
 }: {
-  demo: boolean;
   mapApi: RefObject<MapApi | null>;
   // While the setup is open, its location step asks for location, not the map.
   setupOpen: boolean;
@@ -64,13 +61,13 @@ export function useMyLocation({
   // The pointer is over the banner, or the keyboard is in it: the setup
   // waits, so there's time to read and act.
   const [held, setHeld] = useState(false);
-  // Why "Show where I am" couldn't show the dot on the map.
-  const [problem, setProblem] = useState<"outside" | "demo" | null>(null);
+  // "Show where I am" found a place the map doesn't cover.
+  const [outside, setOutside] = useState(false);
 
   // The setup's "Show where I am": ask for the position if it isn't known yet,
   // then show it on the map (startPreview).
   function showForSetup() {
-    setProblem(null);
+    setOutside(false);
     if (me.position) return void startPreview(me.position);
     previewWanted.current = true;
     me.locate();
@@ -79,12 +76,7 @@ export function useMyLocation({
   // The setup steps aside, the map centers on the person, and the blue dot
   // pops out with "This is your location". Then the setup comes back.
   async function startPreview(position: Point) {
-    if (!(await isCovered(position))) return setProblem("outside");
-    // The demo stays on its sample sightings (DEMO_AREA).
-    const [[south, west], [north, east]] = DEMO_AREA;
-    const inDemo =
-      position.lat >= south && position.lat <= north && position.lng >= west && position.lng <= east;
-    if (demo && !inDemo) return setProblem("demo");
+    if (!(await isCovered(position))) return setOutside(true);
     if (!setupAtLocation()) return;
     centered.current = true;
     previewPoint.current = position;
@@ -145,10 +137,8 @@ export function useMyLocation({
       else onNotice(msg("error.locationOutside"));
     } else if (!centered.current) {
       // The first position: from the whole country, fly to the person's city.
-      // Not in the demo, which stays on its sample sightings.
       centered.current = true;
-      if (!busy && !mapApi.current.moved() && covered && !demo)
-        mapApi.current.centerOn(position, mapPadding(), CITY_ZOOM);
+      if (!busy && !mapApi.current.moved() && covered) mapApi.current.centerOn(position, mapPadding(), CITY_ZOOM);
     }
   });
   useEffect(() => {
@@ -184,8 +174,8 @@ export function useMyLocation({
     status: me.status,
     decline: me.decline,
     center,
-    problem,
-    forgetProblem: () => setProblem(null),
+    outside,
+    forgetOutside: () => setOutside(false),
     showForSetup,
     preview,
     endPreview,

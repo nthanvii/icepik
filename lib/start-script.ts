@@ -51,5 +51,5 @@ if(p===${js(policyVersion)}||${otherLanguage})m.push("hold");
 if(p!==null)m.push("updated");
 if(get(${js(BACKGROUND_MOTION_KEY)})==="off")m.push("still");
 document.documentElement.setAttribute("data-start",m.join(" "));
-if(p===${js(policyVersion)}&&/^\\/(demo)?$/.test(location.pathname)){var s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
+if(p===${js(policyVersion)}&&location.pathname==="/"){var s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
 }

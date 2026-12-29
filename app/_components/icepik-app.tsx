@@ -10,13 +10,13 @@ import { useLater } from "@/lib/later";
 import { POLICY_KEY } from "@/lib/start-script";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
-import { DemoContext, PhotoServerContext, useDemo } from "./demo-context";
 import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
+import { PhotoServerContext } from "./photo-server-context";
 import { POLICY_VERSION } from "./policy-version";
 
-// demo: the demo at /demo (see demo-context.tsx). language: what the server
-// picked, with the terms' texts. photos: whether it can store photos.
-export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; language: PageLanguage; photos: boolean }) {
+// language: what the server picked, with the terms' texts. photos: whether it
+// can store photos.
+export function IcepikApp({ language, photos }: { language: PageLanguage; photos: boolean }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   // Someone who agreed before has them on their way already
@@ -70,9 +70,7 @@ export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; 
   }
   return (
     <PageLanguageContext value={pageLanguage}>
-      <DemoContext value={demo}>
-        <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
-      </DemoContext>
+      <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
     </PageLanguageContext>
   );
 }
@@ -96,11 +94,10 @@ const RETRY_LIMIT_MS = 15000;
 
 function MapFailed() {
   const { t } = useT();
-  const demo = useDemo();
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
-    askAgainForSightings(demo);
+    askAgainForSightings();
     try {
       await Promise.race([
         loadMap(),

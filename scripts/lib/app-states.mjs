@@ -155,7 +155,6 @@ export const STATES = [
   // Account recovery: these save accounts on the stand-in, so they come last.
   "forgot",
   "forgot-error",
-  "forgot-demo",
   "key",
   "settings-saved",
   "profile-saved",
@@ -477,13 +476,6 @@ const RECOVERY_STEPS = {
     await openForgot(page);
     await page.click('.account-form button[type="submit"]');
     await page.waitForSelector(".account-form .form-error");
-  },
-  async "forgot-demo"(page) {
-    await page.goto(`${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
-    await page.waitForFunction(() => !document.querySelector(".starter"));
-    await settle(page);
-    await openForgot(page);
   },
   async key(page) {
     await openSettings(page);
@@ -925,7 +917,6 @@ export async function installInitScripts(context) {
   await context.addInitScript(() => {
     localStorage.setItem("icepik.location", "denied");
     localStorage.setItem("icepik.setup", "done");
-    localStorage.setItem("icepik.demo.setup", "done");
   });
   await context.addInitScript(() => {
     // Stand-in push subscription and the "browser can't" flags of the

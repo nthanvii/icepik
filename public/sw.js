@@ -298,8 +298,8 @@ async function handlePush(data) {
 
 // --- Notification tap --------------------------------------------------------
 
-// Opens ICEPik on the real map, never /demo, with nothing in the URL: the
-// sighting to open waits in the copy ("pendingOpen") for the page to read.
+// Opens ICEPik with nothing in the URL: the sighting to open waits in the
+// copy ("pendingOpen") for the page to read.
 async function handleClick(event) {
   event.notification.close();
   const data = event.notification.data;

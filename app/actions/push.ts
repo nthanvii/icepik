@@ -118,9 +118,8 @@ export async function deletePushSubscription(input: { id: string; secret: string
   return data === true ? { ok: true, data: null } : failure("not_found");
 }
 
-// The real project's admin client, or null when push isn't set up here: no
-// VAPID public key (the phones couldn't subscribe), or no secret key.
-// Push never uses the demo project.
+// The admin client, or null when push isn't set up here: no VAPID public key
+// (the phones couldn't subscribe), or no secret key.
 function pushAdmin() {
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()) return null;
   return createAdminClient();

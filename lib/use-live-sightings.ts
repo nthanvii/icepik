@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { arrivedSightings, firstSightings, readSightings } from "@/lib/first-sightings";
 import type { Client } from "@/lib/supabase/client";
 import { clientCode } from "@/lib/supabase/client-code";
-import { projectFor } from "@/lib/supabase/config";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isActive, type Sighting } from "@/lib/sightings";
 
 export type LoadState = "loading" | "ready" | "error";
@@ -36,11 +36,11 @@ function keepingSame(before: Pins, pins: Pins): Pins {
 const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
 
 // The first load. If it fails, the client asks: it tries more than once.
-async function first(demo: boolean) {
-  const sightings = await firstSightings(demo);
+async function first() {
+  const sightings = await firstSightings();
   if (sightings) return sightings;
   const code = await clientCode.load().catch(() => null);
-  return code && readWith(code.createClient(demo));
+  return code && readWith(code.createClient());
 }
 
 // How long the feed must stay down before it counts as not live, so a
@@ -58,9 +58,9 @@ const LIVE_GRACE_MS = 3000;
 // lastSync is when the last reload worked, so the list can say how old it is.
 // The first load doesn't wait for the Supabase client (supabase is null until
 // its code is here); the reload once Realtime listens closes the gap.
-export function useLiveSightings(demo: boolean, supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
+export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
   // Often here before the screen is: then it is drawn with them at once.
-  const [arrived] = useState(() => arrivedSightings(demo));
+  const [arrived] = useState(() => arrivedSightings());
   // Never holds an expired one.
   const [byId, setById] = useState<Pins>(() => withoutExpired(pinsById(arrived?.sightings ?? []), Date.now()));
   const [loadState, setLoadState] = useState<LoadState>(arrived ? "ready" : "loading");
@@ -156,13 +156,13 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
   // The newest reload, while it is under way.
   const underWay = useRef<Promise<boolean> | null>(null);
   const reload = useCallback(() => {
-    const done = load(client.current ? readWith(client.current) : readSightings(demo));
+    const done = load(client.current ? readWith(client.current) : readSightings());
     underWay.current = done;
     void done.finally(() => {
       if (underWay.current === done) underWay.current = null;
     });
     return done;
-  }, [demo, load]);
+  }, [load]);
 
   // Whether the list can be trusted not to miss a sighting. A page that slept
   // in the background missed events: this waits until it shows again and the
@@ -177,16 +177,15 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
     return current;
   }, []);
 
-  const { configured } = projectFor(demo);
   useEffect(() => {
-    if (!configured) return;
+    if (!isSupabaseConfigured) return;
     watching.current = true;
     // Sightings that came reached the server, whatever onLine says.
     health.current.online = navigator.onLine || arrived !== null;
     const start = async () => {
       // The screen may have waited out of sight for the map's own code.
       setById((pins) => withoutExpired(pins, Date.now()));
-      const answer = first(demo);
+      const answer = first();
       if (!arrived) await load(answer);
     };
     void start();
@@ -231,7 +230,7 @@ export function useLiveSightings(demo: boolean, supabase: Client | null, onInser
       window.removeEventListener("online", onOnline);
       window.clearInterval(timer);
     };
-  }, [arrived, configured, demo, load, reload, checkHealth, startDownTimer]);
+  }, [arrived, load, reload, checkHealth, startDownTimer]);
 
   useEffect(() => {
     client.current = supabase;

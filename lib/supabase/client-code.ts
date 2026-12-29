@@ -2,19 +2,18 @@
 // (lib/first-sightings.ts), so it is a download of its own.
 import { useEffect, useMemo } from "react";
 import { later, useLater } from "@/lib/later";
-import { projectFor } from "./config";
+import { isSupabaseConfigured } from "./config";
 
 export const clientCode = later(() => import("./client"));
 
-// The client for the real map or the demo. null until its code is here, and
-// for good where that project isn't set up. If the code can't be downloaded,
-// it is asked for again after 2 seconds, then 4, and so on up to a minute, and
-// as soon as the connection is back.
-export function useClient(demo: boolean) {
-  const { configured } = projectFor(demo);
+// The client: null until its code is here, and for good where Supabase isn't
+// set up. If the code can't be downloaded, it is asked for again after 2
+// seconds, then 4, and so on up to a minute, and as soon as the connection is
+// back.
+export function useClient() {
   const code = useLater(clientCode);
   useEffect(() => {
-    if (!configured || code) return;
+    if (!isSupabaseConfigured || code) return;
     let wait = 2000;
     let timer: number | undefined;
     let turn = 0;
@@ -38,6 +37,6 @@ export function useClient(demo: boolean) {
       window.clearTimeout(timer);
       window.removeEventListener("online", onOnline);
     };
-  }, [configured, code]);
-  return useMemo(() => (configured && code ? code.createClient(demo) : null), [configured, code, demo]);
+  }, [code]);
+  return useMemo(() => (isSupabaseConfigured && code ? code.createClient() : null), [code]);
 }

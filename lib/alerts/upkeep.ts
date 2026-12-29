@@ -1,5 +1,4 @@
-// Keeps push alerts in step while ICEPik is open on the real map (MapApp,
-// after consent, never on /demo):
+// Keeps push alerts in step while ICEPik is open (MapApp, after consent):
 //   - each open, and on coming back after an hour: refreshAlerts() registers
 //     the worker again, checks permission and the subscription, and sends
 //     the current squares (which renews the server's 30 days);
@@ -44,7 +43,6 @@ const STOPPED: Record<Exclude<TurnedOffReason, null>, AlertStringKey> = {
 };
 
 export function useAlertsUpkeep({
-  enabled,
   on,
   lastLocation,
   turnedOffReason,
@@ -54,8 +52,6 @@ export function useAlertsUpkeep({
   onNotice,
   onOpen,
 }: {
-  // On / after consent only.
-  enabled: boolean;
   on: boolean;
   lastLocation: boolean;
   turnedOffReason: TurnedOffReason;
@@ -70,7 +66,6 @@ export function useAlertsUpkeep({
 
   // Each open, and on coming back after an hour or more.
   useEffect(() => {
-    if (!enabled) return;
     if (!on) return void releaseLeftover();
     if (msSinceRefresh() >= HOUR_MS) void refreshAlerts();
     const onVisible = () => {
@@ -83,7 +78,7 @@ export function useAlertsUpkeep({
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
     };
-  }, [enabled, on]);
+  }, [on]);
 
   // The language or the units changed (not on the first render: the refresh
   // covers it).
@@ -92,51 +87,50 @@ export function useAlertsUpkeep({
   const wording = `${lang} ${units}`;
   const seenWording = useRef(wording);
   useEffect(() => {
-    if (!enabled || wording === seenWording.current) return;
+    if (wording === seenWording.current) return;
     seenWording.current = wording;
     if (on) void writeAlertTexts();
-  }, [enabled, on, wording]);
+  }, [on, wording]);
 
   // Saved places changed (not on the first render: the refresh covers it).
   // Both stay the same object until what is stored changes (device-storage.ts).
   const seen = useRef<{ places: SavedPlaces; customPlaces: CustomPlace[] } | null>(null);
   useEffect(() => {
-    if (!enabled) return;
     const previous = seen.current;
     seen.current = { places, customPlaces };
     if (!previous || (previous.places === places && previous.customPlaces === customPlaces)) return;
     if (on) void syncPlaces();
-  }, [enabled, on, places, customPlaces]);
+  }, [on, places, customPlaces]);
 
   // The last-opened spot: once per open (or per turning the option on).
   const fixDeadline = useRef(0);
   const stored = useRef(false);
   useEffect(() => {
-    if (enabled && on && lastLocation) {
+    if (on && lastLocation) {
       fixDeadline.current = Date.now() + FIX_WAIT_MS;
       stored.current = false;
     }
-  }, [enabled, on, lastLocation]);
+  }, [on, lastLocation]);
   const lat = position?.lat;
   const lng = position?.lng;
   useEffect(() => {
-    if (!enabled || !on || !lastLocation || lat === undefined || lng === undefined || stored.current) return;
+    if (!on || !lastLocation || lat === undefined || lng === undefined || stored.current) return;
     if (Date.now() > fixDeadline.current) return;
     stored.current = true;
     void recordLastSpot({ lat, lng });
-  }, [enabled, on, lastLocation, lat, lng]);
+  }, [on, lastLocation, lat, lng]);
 
   // Alerts that went off by themselves say why.
   const shownReason = useRef(turnedOffReason);
   useEffect(() => {
     if (turnedOffReason === shownReason.current) return;
     shownReason.current = turnedOffReason;
-    if (enabled && turnedOffReason) notice(alertText(STOPPED[turnedOffReason]));
-  }, [enabled, turnedOffReason]);
+    if (turnedOffReason) notice(alertText(STOPPED[turnedOffReason]));
+  }, [turnedOffReason]);
 
   // A tapped notification: on load, and when the worker says so.
   useEffect(() => {
-    if (!enabled || !on || !("serviceWorker" in navigator)) return;
+    if (!on || !("serviceWorker" in navigator)) return;
     // Read once and cleared, so it's handed on even if this effect was
     // cleaned up meanwhile (the map keeps the request in its state).
     const take = () =>
@@ -150,5 +144,5 @@ export function useAlertsUpkeep({
     navigator.serviceWorker.startMessages();
     take();
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [enabled, on]);
+  }, [on]);
 }

@@ -237,7 +237,7 @@ if (fs.existsSync(logPath)) {
       const file = path.join(dir, `${code}.json`);
       return (messageCache[code] ??= fs.existsSync(file) ? JSON.parse(read(file)) : null);
     };
-    const result = logProblems(log, { enKeys: new Set(Object.keys(en)), langs: new Set(languages.map((l) => l.code)), messagesOf });
+    const result = logProblems(log, { langs: new Set(languages.map((l) => l.code)), messagesOf });
     loggedAttempts = result.attempts;
     checks += 1 + result.attempts;
     for (const [where, text] of result.found) problem(where, text);
@@ -285,14 +285,14 @@ const table = Object.fromEntries(
   ),
 );
 if (Object.keys(table).length === 0) problem("lib/errors.ts", "DATABASE_MESSAGES couldn't be read");
-const sqlFiles = ["database/icepik_schema.sql", "database/icepik_demo_changes.sql"]
+const sqlFiles = ["database/icepik_schema.sql"]
   .concat(fs.readdirSync(path.join(root, "database/migrations")).map((f) => `database/migrations/${f}`))
   .filter((f) => f.endsWith(".sql"));
 const sqlMessages = new Set();
 for (const file of sqlFiles) {
   for (const m of read(path.join(root, file)).matchAll(/raise exception '((?:[^']|'')*)'/g)) {
     const text = m[1].replace(/''/g, "'");
-    // Codes for app/actions/push.ts, and the demo file's note to whoever runs it.
+    // Codes for app/actions/push.ts, and notes to whoever runs the file.
     if (/^push_\w+$/.test(text) || text.startsWith("Stopped before changing anything")) continue;
     sqlMessages.add(text);
   }

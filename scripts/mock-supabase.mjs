@@ -4,17 +4,11 @@
 //
 //   node scripts/mock-supabase.mjs            (port 54321, 8 sightings)
 //   MOCK_COUNT=10 node scripts/mock-supabase.mjs   (adds a cluster)
-//   MOCK_DEMO=1 MOCK_PORT=54322 node scripts/mock-supabase.mjs
-//     the demo project: votes from anywhere, Verified after 1 confirmation
-//     (database/icepik_demo_changes.sql); build with
-//     NEXT_PUBLIC_DEMO_SUPABASE_URL=http://127.0.0.1:54322 and
-//     NEXT_PUBLIC_DEMO_SUPABASE_ANON_KEY=test-anon-key
 //
 // Build and start the app against it with
 //   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key NEXT_PUBLIC_TURNSTILE_SITE_KEY=
-// and, for the password reset, start it with SUPABASE_SECRET_KEY=test-secret-key
-// (and DEMO_SUPABASE_SECRET_KEY=test-secret-key for the demo's reset): the
-// fake secret key this stand-in accepts for its server-only calls.
+// and, for the password reset, start it with SUPABASE_SECRET_KEY=test-secret-key:
+// the fake secret key this stand-in accepts for its server-only calls.
 //
 // Accounts, as Supabase Auth and database/icepik_schema.sql behave:
 // - each anonymous sign-up is its own account, with its own session;
@@ -68,8 +62,7 @@
 // height } (the JPEG markers up to the image data, never the bytes).
 // GET /__mock/requests lists the requests this project received (method,
 // path, and whether they used the secret key in both apikey and
-// Authorization: never a body or a header), so a check can prove the demo's
-// reset never reached the real project.
+// Authorization: never a body or a header).
 // POST /__mock/requests clears that list.
 // GET /__mock/translation returns { used, kept }: the characters counted today
 // and, by "sighting id|language", whether a translation is kept or Google is
@@ -95,7 +88,6 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT || 54321);
-const DEMO = process.env.MOCK_DEMO === "1";
 // Votes cast against this server: sighting id -> { confirm, dispute }.
 const votes = new Map();
 const now = Date.now();
@@ -135,14 +127,11 @@ const spots = [
   [39.9528, -75.1648, "unverified", "Market Street & 15th (2)"],
   [39.948, -75.19, "unverified", "University City"],
 ];
-// The database's rule for the status (icepik_schema.sql; the demo's in
-// icepik_demo_changes.sql).
+// The database's rule for the status (icepik_schema.sql).
 const statusFor = (c, d, fallback) =>
   !c && !d
     ? fallback
-    : DEMO
-      ? c >= 1 && c > d ? "verified" : d >= 1 && d > c ? "disputed" : "unverified"
-      : c >= 2 && c >= 2 * d ? "verified" : d >= 2 && d > c ? "disputed" : "unverified";
+    : c >= 2 && c >= 2 * d ? "verified" : d >= 2 && d > c ? "disputed" : "unverified";
 const rows = () =>
   spots.slice(0, N).map(([lat, lng, s, label], i) => {
     const id = `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`;
@@ -970,10 +959,9 @@ http
         status = 400;
         body = JSON.stringify({ code: "P0001", message: "This sighting no longer exists." });
       } else if (
-        !DEMO &&
-        (input.my_lat == null ||
-          input.my_lng == null ||
-          distanceM(input.my_lat, input.my_lng, row.lat, row.lng) > 1000)
+        input.my_lat == null ||
+        input.my_lng == null ||
+        distanceM(input.my_lat, input.my_lng, row.lat, row.lng) > 1000
       ) {
         status = 400;
         body = JSON.stringify({
@@ -997,5 +985,5 @@ http
     res.end(body);
   })
   .listen(PORT, "127.0.0.1", () =>
-    console.log("mock supabase on", PORT, "rows", N, DEMO ? "(demo rules)" : ""),
+    console.log("mock supabase on", PORT, "rows", N),
   );

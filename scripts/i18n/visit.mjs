@@ -101,7 +101,6 @@ export async function visitStates(browser, { size, code, texts = {}, states: wan
       localStorage.setItem("icepik.policy-version", version);
       localStorage.setItem("icepik.location", "denied");
       localStorage.setItem("icepik.setup", "done");
-      localStorage.setItem("icepik.demo.setup", "done");
     },
     { version },
   );
