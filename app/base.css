@@ -169,7 +169,8 @@
   --chip-ink: #7fb6ee;
   --tab-on: #39587b;
   --tab-on-ink: #7caee6;
-  /* Under the list of places found, which hangs over the reports. */
+  /* Under the list of places found, which hangs over the reports, and under
+     the profile menu on phones. */
   --results-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.45);
   --bar-line: var(--glass-line);
   --bar-shadow: var(--glass-shadow);

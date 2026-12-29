@@ -6159,6 +6159,14 @@ input:placeholder-shown {
   }
 }
 
+/* Phones: a shorter shadow, so the map's credits just under the menu stay
+   readable (4.5:1 for their links, 360x667 in light mode). */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .profile-menu {
+    box-shadow: var(--results-shadow);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .profile-menu {
     animation: surface-enter 0.15s ease-out;
