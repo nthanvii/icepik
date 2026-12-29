@@ -13,6 +13,8 @@ export function PostCheck({ onBack, onPost }: { onBack: () => void; onPost: () =
   const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  // Closing it puts focus back on "Post sighting", for either answer.
+  const post = useRef(false);
   const close = () => dialog.current?.close();
   useBackStep("report", true, close);
 
@@ -27,7 +29,7 @@ export function PostCheck({ onBack, onPost }: { onBack: () => void; onPost: () =
       className="post-check"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-tip`}
-      onClose={onBack}
+      onClose={() => (post.current ? onPost() : onBack())}
     >
       <h2 id={`${id}-title`}>{t("report.checkTitle")}</h2>
       <p id={`${id}-tip`}>{t("report.safetyTip")}</p>
@@ -35,7 +37,14 @@ export function PostCheck({ onBack, onPost }: { onBack: () => void; onPost: () =
         <button type="button" className="secondary-button" onClick={close}>
           {t("report.checkBack")}
         </button>
-        <button type="button" className="primary-button" onClick={onPost}>
+        <button
+          type="button"
+          className="primary-button"
+          onClick={() => {
+            post.current = true;
+            close();
+          }}
+        >
           {t("report.post")}
         </button>
       </div>

@@ -84,6 +84,10 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
   other: <MoreIcon />,
 };
 
+// A count box with something in it that is no number ("5-10"): it stays in
+// the box, but the browser hands over "" for it, like for an empty one.
+const UNREADABLE = "?";
+
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
   if (value.trim() === "") return null;
@@ -117,13 +121,14 @@ function CountField({
         placeholder={t("report.countPlaceholder")}
         aria-invalid={wrong || undefined}
         aria-describedby={wrong ? errorId : undefined}
-        value={value}
+        value={value === UNREADABLE ? "" : value}
         autoComplete="off"
         enterKeyHint="next"
         // A focused number box would change under the mouse wheel as the
         // page scrolls; letting go of it keeps the count.
         onWheel={(event) => event.currentTarget.blur()}
-        onChange={(event) => onChange(event.target.value)}
+        // Not onChange: React leaves that out when the value stays "".
+        onInput={({ currentTarget: box }) => onChange(box.validity.badInput ? UNREADABLE : box.value)}
       />
     </label>
   );
@@ -232,6 +237,9 @@ export function ReportForm({
     (problem === "category" && category !== null) ||
     (problem === "counts" && parseCount(agents) !== undefined && parseCount(vehicles) !== undefined);
   const missing = solved ? null : problem;
+  // Counts the presses of "Post sighting": the message is a new one each time,
+  // so screen readers say it again when the mistake is still the same.
+  const [press, setPress] = useState(0);
   // Said to screen readers when the search icon has put the pin back.
   const [pinReturned, setPinReturned] = useState(false);
   const moveButton = useRef<HTMLButtonElement>(null);
@@ -380,6 +388,10 @@ export function ReportForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // The button isn't disabled meanwhile: it would lose focus. (While the
+    // report waits for a photo, this is also how it is sent at last.)
+    if (busy) return;
+    setPress((count) => count + 1);
     const agentCount = parseCount(agents);
     const vehicleCount = parseCount(vehicles);
 
@@ -662,7 +674,7 @@ export function ReportForm({
           seen wherever the form is scrolled to. */}
       <div className="sticky-actions report-actions">
         {message && !solved ? (
-          <p id={errorId} className="form-error" role="alert">
+          <p key={press} id={errorId} className="form-error" role="alert">
             {t(errorKey(message))}
           </p>
         ) : null}
@@ -670,7 +682,7 @@ export function ReportForm({
           <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={busy}>
             {t("report.cancel")}
           </button>
-          <button type="submit" className="primary-button report-submit" disabled={busy || waiting} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
+          <button type="submit" className="primary-button report-submit" aria-disabled={busy || waiting || undefined} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
             {sending
               ? t("report.addingPhoto", { number: formatNumber(sending.number), count: formatNumber(sending.count) })
               : busy
