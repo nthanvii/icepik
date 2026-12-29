@@ -38,15 +38,15 @@ import { t, type MessageKey } from "@/lib/i18n/core";
 import type { PushError } from "@/app/actions/push";
 import { alertText, METERS_PER_MILE, serviceWorkerTexts, type AlertStringKey } from "./strings";
 
-export type AlertSupport = "not-configured" | "install-ios" | "ios-too-old" | "blocked" | "unsupported" | "ok";
+type AlertSupport = "not-configured" | "install-ios" | "ios-too-old" | "blocked" | "unsupported" | "ok";
 export type TurnedOffReason = null | "blocked" | "expired" | "no-places";
 // status: the message key of what to say in the Alerts screen's live region
 // (an alerts.* or error.* key), or null for nothing. A key, not a sentence,
 // so it shows in the language of the moment.
 export type AlertResult = { ok: true; status: MessageKey | null } | { ok: false; status: MessageKey };
 // What a refresh or a sync came to.
-export type SyncOutcome = "off" | "ok" | "failed" | "blocked" | "expired" | "no-places";
-export type WatchedPlace = { id: string; label: string; lat: number; lng: number };
+type SyncOutcome = "off" | "ok" | "failed" | "blocked" | "expired" | "no-places";
+type WatchedPlace = { id: string; label: string; lat: number; lng: number };
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
 const SYNC_DELAY_MS = 1000;
@@ -124,7 +124,7 @@ export function useAlertSettings(): AlertSettings & { turnedOffReason: TurnedOff
 // --- Places and squares ------------------------------------------------------
 
 // The watched places that exist on this device, in the order of placeIds.
-export function watchedPlaces(settings: AlertSettings): WatchedPlace[] {
+function watchedPlaces(settings: AlertSettings): WatchedPlace[] {
   const saved = readSavedPlaces();
   const custom = readCustomPlaces();
   const out: WatchedPlace[] = [];

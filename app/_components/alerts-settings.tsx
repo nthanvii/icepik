@@ -81,7 +81,6 @@ export function AlertsSettings({
   const status = said.page === page && !waited ? said.key : null;
   const { t, tr } = useT();
   const units = useUnits();
-  const statusId = useId();
   const needsId = useId();
   const stateHeading = useRef<HTMLHeadingElement>(null);
   const lastHeading = useRef<HTMLHeadingElement>(null);
@@ -267,43 +266,39 @@ export function AlertsSettings({
       aria-labelledby={beside ? "alert-distance-title" : inSetup ? "setup-step-title" : "settings-pane-title"}
     >
       {beside ? <h3 id="alert-distance-title">{t("setup.alertsDistanceHeading")}</h3> : null}
-      {shows("distance") ? (
-        <>
-          {/* A slider with three stops: its position is the index in
-            ALERT_DISTANCES_MI (1, 2, 5), so the steps are equal. */}
-          <div className="choice-group">
-            <label htmlFor="alert-distance">
-              {tr(
-                "alerts.distanceLegendValue",
-                { distance: units.short(settings.distanceMiles * METERS_PER_MILE) },
-                { value: (c) => <strong>{c}</strong> },
-              )}
-            </label>
-            <input
-              id="alert-distance"
-              type="range"
-              min={0}
-              max={ALERT_DISTANCES_MI.length - 1}
-              step={1}
-              value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
-              aria-valuetext={units.within(settings.distanceMiles * METERS_PER_MILE)}
-              aria-describedby="alert-distance-note"
-              onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
-              style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
-            />
-            <div className="switch-row" style={{ minHeight: 0 }} aria-hidden="true">
-              {ALERT_DISTANCES_MI.map((miles) => (
-                <span key={miles}>{units.short(miles * METERS_PER_MILE)}</span>
-              ))}
-            </div>
-          </div>
-          <p id="alert-distance-note" className="detail-hint">
-            {alertText("distanceNote")}
-          </p>
+      {/* A slider with three stops: its position is the index in
+        ALERT_DISTANCES_MI (1, 2, 5), so the steps are equal. */}
+      <div className="choice-group">
+        <label htmlFor="alert-distance">
+          {tr(
+            "alerts.distanceLegendValue",
+            { distance: units.short(settings.distanceMiles * METERS_PER_MILE) },
+            { value: (c) => <strong>{c}</strong> },
+          )}
+        </label>
+        <input
+          id="alert-distance"
+          type="range"
+          min={0}
+          max={ALERT_DISTANCES_MI.length - 1}
+          step={1}
+          value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
+          aria-valuetext={units.within(settings.distanceMiles * METERS_PER_MILE)}
+          aria-describedby="alert-distance-note"
+          onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
+          style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
+        />
+        <div className="switch-row" style={{ minHeight: 0 }} aria-hidden="true">
+          {ALERT_DISTANCES_MI.map((miles) => (
+            <span key={miles}>{units.short(miles * METERS_PER_MILE)}</span>
+          ))}
+        </div>
+      </div>
+      <p id="alert-distance-note" className="detail-hint">
+        {alertText("distanceNote")}
+      </p>
 
-          {beside ? null : nearMe}
-        </>
-      ) : null}
+      {beside ? null : nearMe}
     </section>
   ) : null;
 
@@ -311,7 +306,7 @@ export function AlertsSettings({
     <>
       {shows("ask") ? (
         <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "settings-pane-title"}>
-          {shows("ask") && support === "ok" && !settings.on && settings.turnedOffReason ? (
+          {support === "ok" && !settings.on && settings.turnedOffReason ? (
             <p className="detail-hint">
               {alertText(
                 settings.turnedOffReason === "blocked"
@@ -467,94 +462,88 @@ export function AlertsSettings({
             </>
           ) : null}
           {shows("options") && !(inSetup && confirmLast) ? (
-            <>
-              <label className="switch-row">
-                <span className="switch-text">
-                  <span id="details-label" className="switch-label">
-                    {alertText("detailsLabel")}
-                  </span>
-                  <span id="details-hint" className="detail-hint">
-                    {alertText("detailsHint")}
-                  </span>
+            <label className="switch-row">
+              <span className="switch-text">
+                <span id="details-label" className="switch-label">
+                  {alertText("detailsLabel")}
                 </span>
-                <span className="switch">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    // Safari on iPhone: a haptic tick when it flips (the system setting).
-                    {...{ switch: "" }}
-                    checked={settings.showDetails}
-                    onChange={(event) => void change({ showDetails: event.target.checked })}
-                    aria-labelledby="details-label"
-                    aria-describedby="details-hint"
-                  />
-                  <span className="switch-track" aria-hidden="true" />
+                <span id="details-hint" className="detail-hint">
+                  {alertText("detailsHint")}
                 </span>
-              </label>
-            </>
+              </span>
+              <span className="switch">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  // Safari on iPhone: a haptic tick when it flips (the system setting).
+                  {...{ switch: "" }}
+                  checked={settings.showDetails}
+                  onChange={(event) => void change({ showDetails: event.target.checked })}
+                  aria-labelledby="details-label"
+                  aria-describedby="details-hint"
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </span>
+            </label>
           ) : null}
-          {shows("options") ? (
-            <>
-              {confirmLast ? (
-                <div role="group" aria-labelledby="last-title">
-                  <h3 id="last-title" ref={lastHeading} tabIndex={-1}>
-                    {alertText("lastHeading")}
-                  </h3>
-                  <p>{alertText("lastWarning")}</p>
-                  <div className="button-row">
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={() => {
-                        setConfirmLast(false);
-                        void change({ lastLocation: true });
-                      }}
-                    >
-                      {alertText("lastConfirm")}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => {
-                        setConfirmLast(false);
-                        requestAnimationFrame(() => lastSwitch.current?.focus());
-                      }}
-                    >
-                      {alertText("lastCancel")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <label className="switch-row">
-                  <span className="switch-text">
-                    <span id="last-label" className="switch-label">
-                      {alertText("lastLabel")}
-                    </span>
-                    <span id="last-hint" className="detail-hint">
-                      {alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
-                    </span>
-                  </span>
-                  <span className="switch">
-                    <input
-                      ref={lastSwitch}
-                      type="checkbox"
-                      role="switch"
-                      // Safari on iPhone: a haptic tick when it flips (the system setting).
-                      {...{ switch: "" }}
-                      checked={settings.lastLocation}
-                      onChange={(event) => {
-                        if (event.target.checked) setConfirmLast(true);
-                        else void change({ lastLocation: false });
-                      }}
-                      aria-labelledby="last-label"
-                      aria-describedby="last-hint"
-                    />
-                    <span className="switch-track" aria-hidden="true" />
-                  </span>
-                </label>
-              )}
-            </>
-          ) : null}
+          {!shows("options") ? null : confirmLast ? (
+            <div role="group" aria-labelledby="last-title">
+              <h3 id="last-title" ref={lastHeading} tabIndex={-1}>
+                {alertText("lastHeading")}
+              </h3>
+              <p>{alertText("lastWarning")}</p>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => {
+                    setConfirmLast(false);
+                    void change({ lastLocation: true });
+                  }}
+                >
+                  {alertText("lastConfirm")}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    setConfirmLast(false);
+                    requestAnimationFrame(() => lastSwitch.current?.focus());
+                  }}
+                >
+                  {alertText("lastCancel")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <label className="switch-row">
+              <span className="switch-text">
+                <span id="last-label" className="switch-label">
+                  {alertText("lastLabel")}
+                </span>
+                <span id="last-hint" className="detail-hint">
+                  {alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
+                </span>
+              </span>
+              <span className="switch">
+                <input
+                  ref={lastSwitch}
+                  type="checkbox"
+                  role="switch"
+                  // Safari on iPhone: a haptic tick when it flips (the system setting).
+                  {...{ switch: "" }}
+                  checked={settings.lastLocation}
+                  onChange={(event) => {
+                    if (event.target.checked) setConfirmLast(true);
+                    else void change({ lastLocation: false });
+                  }}
+                  aria-labelledby="last-label"
+                  aria-describedby="last-hint"
+                />
+                <span className="switch-track" aria-hidden="true" />
+              </span>
+            </label>
+          )}
         </section>
       ) : null}
 
@@ -571,7 +560,7 @@ export function AlertsSettings({
       ) : null}
 
       {/* What the last action did, also for screen readers. */}
-      <p id={statusId} className="detail-hint" role="status" aria-live="polite">
+      <p className="detail-hint" role="status" aria-live="polite">
         {status ? t(status) : ""}
       </p>
     </>

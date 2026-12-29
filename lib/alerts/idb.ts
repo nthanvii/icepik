@@ -14,7 +14,7 @@
 
 import type { ServiceWorkerTexts } from "./strings";
 
-export const ALERTS_DB = "icepik-alerts";
+const ALERTS_DB = "icepik-alerts";
 const STORE = "copy";
 const VERSION = 1;
 
@@ -36,7 +36,7 @@ export type AlertsCopy = {
   needsRenew: boolean;
   texts: ServiceWorkerTexts;
 };
-export type AlertsKey = keyof AlertsCopy;
+type AlertsKey = keyof AlertsCopy;
 
 function supported() {
   return typeof indexedDB !== "undefined";

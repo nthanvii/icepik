@@ -34,8 +34,8 @@ import { verifyTurnstile } from "@/lib/turnstile";
 
 export type PushError = "invalid" | "captcha" | "endpoint_taken" | "not_found" | "not_configured" | "failed";
 // The error is a code; the Alerts screen says what it means (lib/alerts/client.ts).
-export type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
-export type PushKeys = { endpoint: string; p256dh: string; auth: string };
+type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
+type PushKeys = { endpoint: string; p256dh: string; auth: string };
 
 // 32 random bytes in base64url, without padding.
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
