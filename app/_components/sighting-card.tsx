@@ -479,7 +479,11 @@ function OwnSighting({
             className="secondary-button"
             data-focus-first
             aria-disabled={busy || undefined}
-            onClick={() => busy || setConfirming(false)}
+            onClick={() => {
+              if (busy) return;
+              setConfirming(false);
+              setMessage(null);
+            }}
           >
             {t("card.cancel")}
           </button>
