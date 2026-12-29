@@ -1626,8 +1626,62 @@ if (wants("slow")) {
     const told = (await page.evaluate(() => window.told)).join(" | ");
     const own = await ownPosts(page);
     if (then === "nothing") check("A slow report that was left and then fails: ICEPik says that it may not be on the map", /may not have been posted/.test(told) && own === 0, `${own}: ${told}`);
-    else if (then === "another kind") check("...also when another one was posted since", /Sighting posted\..*may not have been posted/.test(told) && own === 1, `${own}: ${told}`);
+    if (then === "nothing") {
+      await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+      await page.waitForTimeout(4000);
+      const now = await notice(page);
+      check("...and \"Connection lost\" doesn't take its place", /may not have been posted/.test(now), now);
+    } else if (then === "another kind") check("...also when another one was posted since", /Sighting posted\..*may not have been posted/.test(told) && own === 1, `${own}: ${told}`);
     else check("...but not when it is being posted again already", /Sighting posted\./.test(told) && !/may not/.test(told) && own === 1, `${own}: ${told}`);
+    await page.context().close();
+  }
+  for (const then of ["the same with other details", "another account"]) {
+    // Closed. It arrived, but its answer gets lost.
+    const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
+    let account = null;
+    if (then === "another account") {
+      const other = await newPage();
+      account = await saveAccount(other);
+      await other.context().close();
+    }
+    const answer = gate();
+    let sent = 0;
+    let lookups = 0;
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST" || !isReport(route.request()) || sent++) return route.fallback();
+      await route.fetch().catch(() => null);
+      await answer.opened;
+      await route.abort().catch(() => {});
+    });
+    // The closed form looks for its report first, and hears of it last.
+    if (!account)
+      await page.route(/\/rest\/v1\/sighting_reporters/, async (route) => {
+        if (sent && !lookups++) await page.waitForTimeout(800);
+        await route.fallback().catch(() => {});
+      });
+    await openReportForm(page);
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    await wait(page).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    if (account) await login(page, account);
+    else {
+      await openReportForm(page);
+      await page.waitForTimeout(600);
+      await page.locator(".modal .choice").first().click();
+      await page.locator(".modal textarea").fill("Three vans");
+      await pressPost(page);
+      await wait(page).waitFor({ timeout: 5000 });
+      lookups = 0;
+    }
+    const before = await notice(page);
+    answer.open();
+    await page.waitForTimeout(3000);
+    const now = await notice(page);
+    if (account) check("A slow report that was left, and another account since: that one hears nothing about it", now === before && !/posted/i.test(now), now);
+    else check("Posted again with other details, the last press says how it ended", /without your last changes/.test(now) && sent === 1, `${sent} sent, ${lookups} lookups: ${now}`);
+    await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   }
   {
@@ -1773,6 +1827,63 @@ if (wants("lost")) {
     await page.waitForTimeout(500);
     check("...not with another kind chosen before the second press either", said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
     check("...and ICEPik says that this change is missing", /without your last changes/.test(await notice(page)), await notice(page));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  // What counts as a change before the second press, and what doesn't.
+  const location = (page) => page.locator(".modal .report-form input[maxlength]").first();
+  const street = { contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) };
+  const noStreet = { ...street, body: JSON.stringify({ street: null, block: null }) };
+  for (const [what, missing, suggested, between] of [
+    ["other details", true, street, (page) => page.locator(".modal textarea").fill("Three vans")],
+    ["another count", true, street, (page) => page.locator('.modal input[type="number"]').first().fill("3")],
+    ["the suggested street taken out", true, street, (page) => location(page).fill("")],
+    ["the suggested street typed again", false, street, (page) => location(page).fill("Market Street ")],
+    ["a location typed and taken out again", false, noStreet, (page) => location(page).fill("Ma").then(() => location(page).fill(""))],
+    ["a street that is suggested only then", false, null, (page, late) => (late.open(), page.waitForFunction(() => [...document.querySelectorAll(".modal input[maxlength]")].some((box) => box.value === "Market Street")))],
+  ]) {
+    const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 } });
+    const late = gate();
+    await page.route("**/api/reverse**", async (route) => {
+      if (!suggested) await late.opened;
+      await route.fulfill(suggested ?? street).catch(() => {});
+    });
+    await openReportForm(page);
+    await fillIn(page);
+    const answers = await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    answers.lose = false;
+    await between(page, late);
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    await waitNotice(page, /posted/i).catch(() => {});
+    await page.waitForTimeout(300);
+    const told = await notice(page);
+    check(`Before the second press, ${what}: ${missing ? "ICEPik says that it is missing" : "nothing is called missing"}`, (missing ? /without your last changes/ : /^Sighting posted\./).test(told) && answers.sent === 1, `${answers.sent} sent: ${told}`);
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
+    // The boxes stay open while the report is on its way.
+    const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 } });
+    const answer = gate();
+    await openReportForm(page);
+    await fillIn(page);
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST" || !isReport(route.request().postData() ?? "")) return route.fallback();
+      const response = await route.fetch();
+      await answer.opened;
+      await route.fulfill({ response }).catch(() => {});
+    });
+    await pressPost(page);
+    await page.waitForTimeout(600);
+    await page.locator(".modal textarea").fill("Three vans");
+    answer.open();
+    await waitNotice(page, /posted/i).catch(() => {});
+    await page.waitForTimeout(300);
+    const told = await notice(page);
+    check("What is changed while the report is on its way is called missing too", /without your last changes/.test(told) && (await own(page)) === 1, told);
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   }

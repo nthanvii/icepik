@@ -8,11 +8,17 @@ const TIME_LIMIT_MS = 15_000;
 type Spot = { lat: number; lng: number; category: Category };
 
 // A report as it was sent. known: the sightings that were known before it.
-// typed: the counts, the location and the details, as the person gave them.
 // answer: what the server said, or will say.
-export type SentReport = Spot & { known: ReadonlySet<string>; typed: string; answer: Promise<ActionResult<Sighting>> };
+export type SentReport = Spot & {
+  agentCount: number | null;
+  vehicleCount: number | null;
+  locationLabel: string | null;
+  description: string | null;
+  known: ReadonlySet<string>;
+  answer: Promise<ActionResult<Sighting>>;
+};
 
-// Those that are being posted again: nobody needs to be told to do that.
+// Those that were posted again since: the last press says how it ended.
 export const postedAgain = new WeakSet<SentReport>();
 
 export const sameSpot = (one: Spot, other: Spot) =>
