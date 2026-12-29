@@ -323,13 +323,15 @@ export function MapApp() {
   // or types something else, moves the map, or goes Back (backPressed) or to the search with
   // Ctrl+K, so that nothing opens over what they went on to do.
   // (The second press of a double press belongs to the first.)
-  const { opened, willOpen } = useSecondPress();
+  const { opened, closed, willOpen } = useSecondPress();
   // Also what a press brings back: the form once its pin was moved, or the
   // setup once a place was chosen, and the map that waits for the next one.
   const onTop = dialog ?? (naming ? "naming" : picking && `pick-${picking}`);
   useLayoutEffect(() => {
-    if (onTop) opened();
-  }, [onTop, opened]);
+    if (!onTop) return;
+    opened();
+    return closed;
+  }, [onTop, opened, closed]);
   const waiting = useRef<AbortController | null>(null);
   function startWaiting() {
     waiting.current?.abort();
