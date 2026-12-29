@@ -748,8 +748,11 @@ summary {
   color: var(--text);
 }
 
+/* Google's disclaimer. Its longest word may break, or with large text it
+   would make every line of the list wider than the screen. */
 .policy li p {
   margin-top: 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 @media (width < 1280px) {

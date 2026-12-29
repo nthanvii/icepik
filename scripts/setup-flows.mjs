@@ -467,6 +467,22 @@ if (wants("terms")) {
   }
   await alone.close();
 
+  // One long word that can't break makes every line of its list wider.
+  for (const size of ["320x568", "390x844"]) {
+    const large = await newContext({ size });
+    const text = await openPage(large);
+    await text.waitForSelector(".consent-text");
+    const tooWide = [];
+    for (const percent of [100, 150, 200]) {
+      await text.evaluate((percent) => { document.documentElement.style.fontSize = `${percent}%`; }, percent);
+      await text.waitForTimeout(300);
+      const over = await text.locator(".consent-text").evaluate((box) => box.scrollWidth - box.clientWidth);
+      if (over > 1) tooWide.push(`${over} px at ${percent} percent`);
+    }
+    check(`${size}: the terms fit their box, with large text too`, !tooWide.length, tooWide.join(", "));
+    await large.close();
+  }
+
   // The server draws the terms: they are there before any of the app's code.
   const { agreedTo, policyKey } = await (async () => {
     const context = await returning();
