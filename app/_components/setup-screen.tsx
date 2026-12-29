@@ -37,9 +37,12 @@ import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 // work and other places. Nothing here is sent anywhere that the same choice
 // in Settings or on the map wouldn't send: each step uses the same code.
 
-type Step = "language" | "theme" | "account" | "location" | "places" | "alerts" | "done";
+const STEPS = ["language", "theme", "account", "location", "places", "alerts"] as const;
+type CountedStep = (typeof STEPS)[number];
+// The last page, "done", isn't counted as a step.
+type Step = CountedStep | "done";
 
-const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
+const STEP_NAME: Record<CountedStep, MessageKey> = {
   language: "setup.stepLanguage",
   theme: "setup.stepTheme",
   account: "setup.stepAccount",
@@ -90,7 +93,7 @@ function alertsPages(on: boolean, canTurnOn: boolean, justTurnedOn: boolean, roo
 type Line = { key: MessageKey; values?: Values } | null;
 
 // The steps' icons in the sidebar (tablets and desktop), as in Settings.
-const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
+const STEP_ICON: Record<CountedStep, ReactNode> = {
   language: <GlobeIcon />,
   theme: <ThemeIcon />,
   account: <PersonIcon />,
@@ -128,7 +131,6 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const { t } = useT();
   const compact = useLayout() === "phone";
   const roomy = !compact;
-  const steps: Step[] = ["language", "theme", "account", "location", "places", "alerts", "done"];
   // Every screen on the way here, the one you're on last: Back returns to it.
   const [trail, setTrail] = useState<Screen[]>([{ step: "language" }]);
   const alertsOn = useAlertSettings().on;
@@ -140,9 +142,8 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const [accountView, setAccountView] = useState<"choose" | "save" | "login">("choose");
   // Kept here: Back from Log in or Save account returns to the same choice.
   const [accountChoice, setAccountChoice] = useState<AccountChoice | null>(null);
-  const at = steps.indexOf(step);
-  // Done isn't counted as a step.
-  const total = steps.length - 1;
+  const total = STEPS.length;
+  const at = step === "done" ? total : STEPS.indexOf(step);
 
   // Each step starts at the top, with its heading focused, so keyboard users
   // carry on from the top and screen readers read it. Not when the setup
@@ -165,7 +166,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     setTrail((now) => [...now, screen]);
   };
   const next = () => {
-    const to = steps[Math.min(at + 1, steps.length - 1)];
+    const to = STEPS[at + 1] ?? "done";
     open({ step: to, page: to === "alerts" ? (alertsOn ? "on" : "ask") : undefined });
   };
   const back = () => {
@@ -271,7 +272,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
         {/* The bar is for the eye only: the heading says the step in words. */}
         {step === "done" ? null : (
           <ol className="setup-bar" aria-hidden="true">
-            {steps.slice(0, total).map((name, i) => (
+            {STEPS.map((name, i) => (
               <li
                 key={name}
                 data-state={i < at ? "done" : i === at ? "now" : undefined}
@@ -292,15 +293,15 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     <div className="settings setup split" data-layout="wide" data-page={page ? `${step}-${page}` : step}>
       <div className="split-aside">
         <ol className="setup-steps" aria-label={t("setup.stepsAria")}>
-          {steps.slice(0, total).map((name, i) => {
-            const state = step === "done" || i < at ? "done" : i === at ? "now" : "next";
+          {STEPS.map((name, i) => {
+            const state = i < at ? "done" : i === at ? "now" : "next";
             return (
               <li key={name} className="setup-step" data-state={state} aria-current={state === "now" ? "step" : undefined}>
                 <span className="icon-chip">
-                  {state === "done" ? <CheckIcon /> : STEP_ICON[name as Exclude<Step, "done">]}
+                  {state === "done" ? <CheckIcon /> : STEP_ICON[name]}
                 </span>
                 <span>
-                  {t(STEP_NAME[name as Exclude<Step, "done">])}
+                  {t(STEP_NAME[name])}
                   {state === "done" ? <span className="visually-hidden"> {t("setup.stepDone")}</span> : null}
                 </span>
               </li>
@@ -920,8 +921,7 @@ function DoneStep({
   const alerts = useAlertSettings();
   const themeChoice = useThemeChoice();
   const username = usernameOf(settings?.user ?? null);
-  const placeCount =
-    (settings?.places.home ? 1 : 0) + (settings?.places.work ? 1 : 0) + (settings?.customPlaces.length ?? 0);
+  const placeCount = savedPlaceIds(settings).length;
 
   return (
     <>

@@ -1213,6 +1213,9 @@ if (wants("finish")) {
   await toSummary(page);
   check("The last step is a summary", (await heading(page)) === "You're all set");
   await shot(page, "setup-done");
+  await page.click(`${SETUP} [data-setup-back]`);
+  check("Back on the summary returns to the last step", /^Step 6 of 6: Alerts/.test(await progress(page)), await progress(page));
+  await toSummary(page);
   await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
   check("Go to the map ends it and remembers it", (await stored(page, "icepik.setup")) === "done");
