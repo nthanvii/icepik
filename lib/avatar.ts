@@ -19,7 +19,7 @@ export type Avatar =
   | { kind: "emoji"; emoji: string };
 
 export const PATTERN_SIZE = 5;
-// Indexes into the avatar tones in profile.css (--avatar-tone-0 to -3).
+// Indexes into the avatar tones in profile.css (.avatar-tone-0 to -3).
 const PATTERN_TONES = 4;
 
 // Calm and everyday: animals, plants, food and things. No faces, flags,

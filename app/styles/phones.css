@@ -1,9 +1,9 @@
 /* ---------------------------------------------------------------------------
    Phones and tablets: everything below 1280px wide.
 
-   The desktop layout above starts at 1280px, and nothing from here on applies
-   there except the hooks just below, which hide what only phones and tablets
-   show. There are two layouts:
+   The desktop layout (globals.css) starts at 1280px, and nothing from here on
+   applies there except the hooks just below, which hide what only phones and
+   tablets show. There are two layouts:
 
    - phone: under 768px wide, or under 500px tall (a phone on its side).
      A full-screen map, a tab bar, and sheets and pages that cover the map.
@@ -995,7 +995,7 @@
 
   /* The highlight behind the current tab, its icon and its name. It slides
      along the bar to the next tab, its back end a little behind its front
-     (see "Motion"). --at is the current tab: 0, 1 or 2. */
+     (see motion.css). --at is the current tab: 0, 1 or 2. */
   .app[data-panel="open"]:not([data-modal]) .rail {
     --at: 1;
   }

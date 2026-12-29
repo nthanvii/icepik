@@ -169,18 +169,28 @@
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .modal-layer:has(.account-form) > .lava {
-    background: linear-gradient(to bottom, transparent calc(30% - 2px), var(--lava-base) calc(30% - 2px));
+    background: none;
   }
 
   /* The map shows only in the top 30%, so only that part is blurred: the blur
-     is drawn again for every step the blobs take. The solid colour above starts
-     2px higher, or the map could show through where the two meet. */
+     is drawn again for every step the blobs take. It ends 2px lower, under the
+     solid colour: where its edge falls inside a pixel, that row of pixels would
+     show as a line. */
+  .modal-layer:has(.account-form) > .lava::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 30% 0 0;
+    background: var(--lava-base);
+  }
+
   .modal-layer:has(.account-form) > .lava::before {
     content: "";
     position: absolute;
+    z-index: -1;
     inset: 0 0 auto;
-    height: 30%;
-    background: var(--lava-fade) 0 0 / 100% calc(100% / 0.3) no-repeat;
+    height: calc(30% + 2px);
+    background: var(--lava-fade) 0 0 / 100% calc((100% - 2px) / 0.3) no-repeat;
     /* Dark: the top of the fade over a white map is #626a70, and the logo's
        words are 4.89:1 on it. scripts/glass-contrast.mjs reads both modes'
        brightness() here. */

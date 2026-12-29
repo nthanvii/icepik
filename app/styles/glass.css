@@ -16,7 +16,7 @@
    Lines and shadows are drawn with box-shadow, so nothing changes size.
    The tint and the blur come only where backdrop-filter works; elsewhere
    the cards keep their solid --surface. "Reduced transparency" and "Forced
-   colours" below turn the glass off.
+   colours" in contrast.css turn the glass off.
    --------------------------------------------------------------------------- */
 
 /* The highlight and the shadow of card glass. */

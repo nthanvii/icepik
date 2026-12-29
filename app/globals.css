@@ -1505,7 +1505,7 @@ input:placeholder-shown {
 }
 
 /* The narrowest phones: too narrow for two names side by side, so one
-   column, "Other" in it. (More specific than the phone rules below.) */
+   column, "Other" in it. (More specific than the rules in phones.css.) */
 @media (width < 360px) {
   .report-form .choices {
     grid-template-columns: 1fr;
@@ -1984,7 +1984,8 @@ input:placeholder-shown {
   font-weight: 400;
 }
 
-/* Its look; where it stands is with "A and B. Notices" below. */
+/* Its look; where it stands is in accessibility.css,
+   "A and B. Notices". */
 .notice {
   border-radius: 1rem;
   background: var(--notice);
