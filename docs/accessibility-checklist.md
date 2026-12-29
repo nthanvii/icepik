@@ -83,7 +83,7 @@ What it does for keyboard and screen-reader users:
 
 ## One look across the app (14 December 2026)
 
-The owner asked for the whole app to have Settings' new design. The map and its buttons are unchanged. Know Your Rights and the setup now use Settings' layout, and all three share one component for it (`split-view.tsx`):
+The owner asked for the whole app to have Settings' new design. The map and its buttons are unchanged. Know Your Rights and the setup now use Settings' layout, and Know Your Rights shares one component for it with Settings (`split-view.tsx`):
 
 - On tablets and desktop: a dialog of one fixed size, with a sidebar in the rail's colours.
 - On phones: a page with a list, each row opening a page with a way back.

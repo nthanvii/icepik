@@ -76,7 +76,7 @@ export function ArrowIcon() {
   return <LineIcon className="arrow" weight={LINE} lines={["M19 12H5", "M13 6l6 6-6 6"]} />;
 }
 
-// A map pin, for the empty report list.
+// A map pin: Places in Settings, the profile menu and the setup's sidebar.
 export function PinOutlineIcon() {
   return (
     <MorphIcon
