@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
+import { askNominatim } from "@/lib/nominatim";
 import { fromThisSite } from "@/lib/same-origin";
 import { inServiceArea } from "@/lib/service-area";
 import { SEARCH_COUNTRY_CODES } from "@/lib/service-area-shape";
 
-const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
-// Nominatim's usage policy asks for a User-Agent that identifies the app.
-const HEADERS = {
-  "User-Agent": "ICEPik/1.0 (community safety map)",
-  Accept: "application/json",
-};
 // Prefer results around Philadelphia without excluding other places.
 const PHILADELPHIA_VIEWBOX = "-75.30,40.14,-74.95,39.86";
 
@@ -26,7 +21,6 @@ type NominatimResult = {
 
 // The search text arrives in the request body, not the URL, so an address
 // someone looks up never lands in request logs. Never log it here either.
-// Nominatim sees this server's IP address, not the visitor's.
 export async function POST(request: Request) {
   // Only the app's own pages: every call goes on to Nominatim in our name.
   if (!fromThisSite(request)) return new NextResponse(null, { status: 403 });
@@ -40,27 +34,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    const response = await fetch(
-      `${NOMINATIM_BASE}/search?${new URLSearchParams({
-        q: query,
-        format: "jsonv2",
-        limit: "5",
-        addressdetails: "0",
-        // Only the places ICEPik covers (lib/service-area-shape.ts).
-        countrycodes: SEARCH_COUNTRY_CODES.join(","),
-        viewbox: PHILADELPHIA_VIEWBOX,
-      }).toString()}`,
-      {
-        headers: HEADERS,
-        cache: "no-store",
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`Nominatim responded with ${response.status}`);
-    }
-
-    const rawResults: NominatimResult[] = await response.json();
+    const rawResults = await askNominatim<NominatimResult[]>("search", {
+      q: query,
+      format: "jsonv2",
+      limit: "5",
+      addressdetails: "0",
+      // Only the places ICEPik covers (lib/service-area-shape.ts).
+      countrycodes: SEARCH_COUNTRY_CODES.join(","),
+      viewbox: PHILADELPHIA_VIEWBOX,
+    });
 
     // What kind of place each result is, and how big, so the app can tell a
     // city or a park from an address before putting a pin there.
