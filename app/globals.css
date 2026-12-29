@@ -32,8 +32,10 @@
   height: 1.75rem;
 }
 
-.rail-item:hover .rail-icon {
-  background: var(--wash);
+@media (hover: hover) {
+  .rail-item:hover .rail-icon {
+    background: var(--wash);
+  }
 }
 
 .rail-item[aria-expanded="true"] {
@@ -169,7 +171,13 @@ input:placeholder-shown {
   line-height: 1.35;
 }
 
-.search-results button:hover {
+@media (hover: hover) {
+  .search-results button:hover {
+    background: var(--card);
+  }
+}
+
+.search-results button:active {
   background: var(--card);
 }
 
@@ -279,8 +287,15 @@ input:placeholder-shown {
   transition: background 0.15s;
 }
 
-.report-row:hover,
-.place-link:hover {
+@media (hover: hover) {
+  .report-row:hover,
+  .place-link:hover {
+    background: var(--wash-soft);
+  }
+}
+
+.report-row:active,
+.place-link:active {
   background: var(--wash-soft);
 }
 
@@ -517,8 +532,10 @@ input:placeholder-shown {
   border-top: 0.0625rem solid var(--line);
 }
 
-.map-control:hover {
-  background: var(--control-hover);
+@media (hover: hover) {
+  .map-control:hover {
+    background: var(--control-hover);
+  }
 }
 
 .map-control:disabled {
@@ -705,9 +722,15 @@ input:placeholder-shown {
   height: 1.625rem;
 }
 
-.report-button:hover {
+@media (hover: hover) {
+  .report-button:hover {
+    background: var(--red-press);
+    transform: translateY(-0.0625rem);
+  }
+}
+
+.report-button:active {
   background: var(--red-press);
-  transform: translateY(-0.0625rem);
 }
 
 .report-button:active {
@@ -830,7 +853,14 @@ input:placeholder-shown {
   line-height: 1.35;
 }
 
-.resource-link:hover > span:first-child {
+@media (hover: hover) {
+  .resource-link:hover > span:first-child {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+.resource-link:active > span:first-child {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -1059,7 +1089,13 @@ input:placeholder-shown {
   font-weight: 600;
 }
 
-.text-button:hover {
+@media (hover: hover) {
+  .text-button:hover {
+    text-decoration: underline;
+  }
+}
+
+.text-button:active {
   text-decoration: underline;
 }
 
@@ -1404,7 +1440,13 @@ input:placeholder-shown {
   color: var(--text);
 }
 
-.spot-searched-return:hover {
+@media (hover: hover) {
+  .spot-searched-return:hover {
+    background: var(--card-hover);
+  }
+}
+
+.spot-searched-return:active {
   background: var(--card-hover);
 }
 
@@ -1576,7 +1618,13 @@ input:placeholder-shown {
   overflow-wrap: anywhere;
 }
 
-.nearby-row:hover {
+@media (hover: hover) {
+  .nearby-row:hover {
+    background: var(--wash-soft);
+  }
+}
+
+.nearby-row:active {
   background: var(--wash-soft);
 }
 
@@ -2021,7 +2069,13 @@ input:placeholder-shown {
   background: var(--surface);
 }
 
-.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button:hover {
+@media (hover: hover) {
+  .modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--surface));
+  }
+}
+
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button:active {
   background: color-mix(in srgb, var(--text) 8%, var(--surface));
 }
 
@@ -2597,6 +2651,13 @@ input:placeholder-shown {
     background: transparent;
   }
 
+  /* After a tap, a touch screen goes on saying :hover. */
+  @media (hover: none) {
+    .app[data-modal] .rail-reports .rail-icon {
+      background: transparent;
+    }
+  }
+
   /* Know Your Rights is in the navigation, so its card in the list gives
      its room to the sightings. */
   .rights-card {
@@ -2730,8 +2791,10 @@ input:placeholder-shown {
     border-color: var(--disputed-edge);
   }
 
-  .report-list .report-row:hover {
-    background: var(--card-hover);
+  @media (hover: hover) {
+    .report-list .report-row:hover {
+      background: var(--card-hover);
+    }
   }
 
   .report-list .report-row[aria-pressed="true"] {
@@ -2764,7 +2827,13 @@ input:placeholder-shown {
     background: var(--card);
   }
 
-  .panel-cards .place-link:hover {
+  @media (hover: hover) {
+    .panel-cards .place-link:hover {
+      background: var(--card-hover);
+    }
+  }
+
+  .panel-cards .place-link:active {
     background: var(--card-hover);
   }
 
@@ -4166,9 +4235,17 @@ input:placeholder-shown {
 
     /* Rows on glass darken: a lighter row would take the grey and red text
        under 4.5:1. The pressed row keeps its white bar. */
-    .card .report-row:hover,
-    .card .place-link:hover,
-    .detail-card .report-row:hover {
+    @media (hover: hover) {
+      .card .report-row:hover,
+      .card .place-link:hover,
+      .detail-card .report-row:hover {
+        background: var(--glass-hover);
+      }
+    }
+
+    .card .report-row:active,
+    .card .place-link:active,
+    .detail-card .report-row:active {
       background: var(--glass-hover);
     }
 
@@ -4197,7 +4274,13 @@ input:placeholder-shown {
       backdrop-filter: blur(0.5rem) saturate(1.8);
     }
 
-    .detail-card .report-row:hover {
+    @media (hover: hover) {
+      .detail-card .report-row:hover {
+        background: var(--glass-hover);
+      }
+    }
+
+    .detail-card .report-row:active {
       background: var(--glass-hover);
     }
 
@@ -4585,6 +4668,7 @@ input:placeholder-shown {
   }
 
   .form input:focus,
+  .search-field:focus-within,
   .report-form input:not([type="radio"]):focus,
   .report-form textarea:focus,
   .place-form-field input:focus,
@@ -5195,7 +5279,13 @@ input:placeholder-shown {
   outline-color: var(--blue-strong);
 }
 
-.notice-close:hover {
+@media (hover: hover) {
+  .notice-close:hover {
+    background: var(--notice-wash);
+  }
+}
+
+.notice-close:active {
   background: var(--notice-wash);
 }
 
@@ -5377,6 +5467,12 @@ input:placeholder-shown {
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.4;
+}
+
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .pick-key-hint {
+    font-size: 1rem;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -5671,11 +5767,9 @@ input:placeholder-shown {
 }
 
 /* Tablets and desktop: higher than Settings, for the pages that show two
-   things at once. The width is the 52rem at the top of this section, which
-   weighs more than the one here. */
+   things at once. The width is the 52rem at the top of this section. */
 @media (width >= 768px) and (height >= 500px) {
   .modal-layer[data-kind="setup"] .modal:has(.setup) {
-    width: min(60rem, 100%);
     height: min(47rem, calc(100dvh - 2.5rem));
   }
 
@@ -6127,7 +6221,13 @@ input:placeholder-shown {
   text-align: left;
 }
 
-.profile-menu-list button:hover {
+@media (hover: hover) {
+  .profile-menu-list button:hover {
+    background: var(--card);
+  }
+}
+
+.profile-menu-list button:active {
   background: var(--card);
 }
 
@@ -6179,7 +6279,13 @@ input:placeholder-shown {
     border: 0.0625rem solid CanvasText;
   }
 
-  .profile-menu-list button:hover {
+  @media (hover: hover) {
+    .profile-menu-list button:hover {
+      outline: 0.0625rem solid Highlight;
+    }
+  }
+
+  .profile-menu-list button:active {
     outline: 0.0625rem solid Highlight;
   }
 
@@ -6460,6 +6566,14 @@ input:placeholder-shown {
   overscroll-behavior: contain;
 }
 
+/* Less transparency: it hides what's behind, as the layer behind the other
+   dialogs does. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :is(.photo-viewer, .post-check)::backdrop {
+    background: var(--overlay-solid);
+  }
+}
+
 .post-check h2 {
   font-size: 1.25rem;
   font-weight: 700;
@@ -6492,7 +6606,13 @@ input:placeholder-shown {
   transition: background var(--motion-fast);
 }
 
-.photo-viewer-head .icon-button:hover {
+@media (hover: hover) {
+  .photo-viewer-head .icon-button:hover {
+    background: color-mix(in srgb, var(--text) 15%, transparent);
+  }
+}
+
+.photo-viewer-head .icon-button:active {
   background: color-mix(in srgb, var(--text) 15%, transparent);
 }
 
@@ -6559,7 +6679,13 @@ input:placeholder-shown {
   flex: none;
 }
 
-.photo-nav-button:hover {
+@media (hover: hover) {
+  .photo-nav-button:hover {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+
+.photo-nav-button:active {
   background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 
@@ -6688,13 +6814,12 @@ input:placeholder-shown {
   border: 0.125rem solid var(--blue-strong);
   background: var(--text);
   box-shadow: 0 0.0625rem 0.25rem color-mix(in srgb, var(--shadow) 50%, transparent);
-  transition:
-    scale var(--motion-fast) var(--ease-pop),
-    background var(--motion-fast);
 }
 
-.cover-handle:hover::after {
-  scale: 1.15;
+@media (hover: hover) {
+  .cover-handle:hover::after {
+    scale: 1.15;
+  }
 }
 
 .cover-handle:is([data-corner="nw"], [data-corner="se"]) {
@@ -6714,6 +6839,12 @@ input:placeholder-shown {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .cover-handle::after {
+    transition:
+      scale var(--motion-fast) var(--ease-pop),
+      background var(--motion-fast);
+  }
+
   .cover-handle[data-armed]::before {
     border: 0.125rem solid var(--blue);
     animation: cover-handle-ring 1.4s var(--ease-out) infinite;
@@ -6767,7 +6898,13 @@ input:placeholder-shown {
   flex: none;
 }
 
-.cover-tool:hover:not(:disabled) {
+@media (hover: hover) {
+  .cover-tool:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+}
+
+.cover-tool:active:not(:disabled) {
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
@@ -6803,9 +6940,11 @@ input:placeholder-shown {
   color: var(--text);
 }
 
-.cover-actions .cover-quiet:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
+@media (hover: hover) {
+  .cover-actions .cover-quiet:hover {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    color: var(--text);
+  }
 }
 
 @media (width < 1280px) {
@@ -6854,6 +6993,7 @@ input:placeholder-shown {
     --subtle: #a9aebb;
     --card: #333438;
     --card-hover: #3a3b40;
+    --card-press: #25262a;
     --blue: #4f93c8;
     --control-line: #818488;
     background: var(--photo-mat);

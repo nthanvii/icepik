@@ -433,7 +433,7 @@ summary {
 /* Selected text stays readable: white on the darker blue (5.4:1). */
 ::selection {
   background: var(--blue-strong);
-  color: var(--text);
+  color: var(--on-fill);
 }
 
 /* Two quick taps on a control are two taps, never a zoom (pinch zoom still
@@ -547,7 +547,15 @@ summary {
   border-radius: 50%;
 }
 
-.icon-button:hover {
+/* Every hover style stands in such a block: a touch screen would keep it after
+   a tap. There the same look shows only while the finger is down. */
+@media (hover: hover) {
+  .icon-button:hover {
+    background: var(--wash);
+  }
+}
+
+.icon-button:active {
   background: var(--wash);
 }
 
@@ -576,7 +584,13 @@ summary {
   color: var(--on-fill);
 }
 
-.primary-button:hover {
+@media (hover: hover) {
+  .primary-button:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--blue-press);
+  }
+}
+
+.primary-button:active:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--blue-press);
 }
 
@@ -585,8 +599,10 @@ summary {
   color: var(--text);
 }
 
-.secondary-button:hover {
-  background: var(--card-hover);
+@media (hover: hover) {
+  .secondary-button:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--card-hover);
+  }
 }
 
 .danger-button {
@@ -594,7 +610,13 @@ summary {
   color: var(--on-fill);
 }
 
-.danger-button:hover {
+@media (hover: hover) {
+  .danger-button:hover:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--danger-press);
+  }
+}
+
+.danger-button:active:where(:not(:disabled, [aria-disabled="true"])) {
   background: var(--danger-press);
 }
 
@@ -712,8 +734,7 @@ summary {
 }
 
 /* Not "disabled", so it stays a Tab stop and screen readers can read why. */
-.primary-button[aria-disabled="true"],
-.primary-button[aria-disabled="true"]:hover {
+.primary-button[aria-disabled="true"] {
   background: var(--blue-strong);
   opacity: 0.55;
   cursor: not-allowed;
@@ -1036,7 +1057,13 @@ summary {
   display: none;
 }
 
-.lava-toggle:hover {
+@media (hover: hover) {
+  .lava-toggle:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--surface));
+  }
+}
+
+.lava-toggle:active {
   background: color-mix(in srgb, var(--text) 8%, var(--surface));
 }
 
