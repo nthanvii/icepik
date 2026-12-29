@@ -428,11 +428,13 @@ export function MapApp() {
   // Settings at a tab, with the tab focused (from the profile menu, or "more
   // places" in the side panel).
   function openSettingsAt(tab: SettingsTab, opener?: HTMLElement) {
+    setAtLogin(0);
     openModal("settings", opener ?? profileMenu ?? undefined, tab);
   }
 
   // "Log in" in the message about being logged out. Settings starts anew
-  // there, also when it is open already.
+  // there, also when it is open already, and Back leads to Account. 0: Settings
+  // opens at its sections.
   const [atLogin, setAtLogin] = useState(0);
   function logInAgain() {
     if (keyBusy || (closeGuard.current && !window.confirm(closeGuard.current))) return;
@@ -440,6 +442,7 @@ export function MapApp() {
     closeGuard.current = null;
     noticeOver("logged-out");
     focusInDialog.current = ".settings h3";
+    setSettingsTab("account");
     openModal("settings");
     setAtLogin((count) => count + 1);
   }

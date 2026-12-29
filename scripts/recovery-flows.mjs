@@ -187,11 +187,11 @@ async function enter(page, { at = url, account = true } = {}) {
   if (account) await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 60000 });
 }
 
-async function openSettings(page) {
+async function openSettings(page, tab = "account") {
   const rail = await page.locator(".rail-settings").isVisible();
   await page.click(rail ? ".rail-settings" : ".panel-settings");
-  // The button opens the profile menu; its Account entry opens Settings there.
-  await page.click('#profile-menu [data-tab="account"]');
+  // The button opens the profile menu; its entries open Settings at a section.
+  await page.click(`#profile-menu [data-tab="${tab}"]`);
   await opened(page, ".modal .settings");
 }
 
@@ -939,6 +939,9 @@ if (wants("sessions") && !liveRun) {
       await page.waitForSelector('[data-opens="newkey"]');
       await page.keyboard.press("Escape");
       await page.waitForSelector(".modal", { state: "detached" });
+      await openSettings(page, "general");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".modal", { state: "detached" });
       const token = (await sessionOf(page)).access_token;
       await fetch(`${MOCK}/auth/v1/logout`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
       await runOut(page);
@@ -962,6 +965,17 @@ if (wants("sessions") && !liveRun) {
         check("...with a button that leads to Log in", form && focus && !(await page.locator(".notice").count()), JSON.stringify({ form, focus }));
         await page.goBack();
         check("...from which Back leads to Settings", await appears(page, '.modal [data-opens="login"]'));
+        const back = await page.evaluate(() => document.activeElement?.getAttribute("data-opens"));
+        check("...with the focus on Log in, also when Settings was last open at another section", back === "login", String(back));
+        // Only that one time: the next time Settings opens where it's asked to.
+        await page.waitForTimeout(600);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".modal", { state: "detached" });
+        await page.waitForTimeout(600);
+        await openSettings(page, "general");
+        await page.waitForTimeout(600);
+        const again = await page.locator(".modal .account-form").count();
+        check("...and the next time, Settings opens at the section that was chosen", !again && (await page.locator("#settings-pane-title").count()) === 1);
       } else check("...with a button that leads to Log in", false);
       await page.context().close();
     })(),
