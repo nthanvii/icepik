@@ -517,7 +517,7 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 |---|---|---|---|
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
 | 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
-| 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | in work |
+| 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | done; its pull request waits for part 2 |
 | 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | in work |
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
@@ -526,6 +526,14 @@ Within a part, privacy and bugs come first and tidying last, so that the work ca
 
 - 7.6: the browser's question about location was closed (not answered with "Block") while a spot from an earlier visit is still stored: the hint says there is no spot to watch yet, though there is one.
 - 7.31, the first case: alerts are being turned on in one tab while the device is cleared in another, within the same few seconds.
+- 5.28: the account was saved, but its recovery key failed only after a second or so. The message says so and names Settings, but Settings itself doesn't show the sentence "This account has no recovery key yet" until it is opened again. New with stage 3; tried by the reviewer.
+- 5.9: the answer to a reset got lost and making the new key failed too. The first message is right (the password was changed), but pressing the button again says that the username and key don't match. Tried by the reviewer.
+- 5.9: the answer to "Save account" got lost, and the person then chose another password and saved again: the message speaks of the current password, which this form doesn't ask for. Read in the code only.
+- 5.10: logged out elsewhere, logged in again, and the account deleted within the hour: "You were logged out" may show for a moment before "Your account was deleted". Read in the code only.
+
+### Part 3 of stage 3: what its review found
+
+A new agent read the whole part and tried it in a browser. It found nothing about privacy or security. Fixed after it, both new with 5.10: after "Log in" in the message about being logged out, Settings opened at Log in every time from then on, also for people who were logged in again; and Back from that form led to the section that was open last, without the keyboard's focus. The check is in `recovery-flows.mjs --only sessions`: it fails on `01c5ed6` and passes on `d445df0`. The other four things it found are really rare and in the list above.
 
 ### Found on the way, without a number yet
 
@@ -775,7 +783,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.7 | Buttons switched off while a form works drop the keyboard's focus | C | 3 | low | small | yes | approved | done: `3bf1907`. `recovery-flows.mjs --only focus` |
 | 5.8 | A log-in or deletion that ends late closes whatever dialog is open by then | C | 2 | low | small | yes | approved | done in stage 2 |
 | 5.9 | When the answer to a reset, save, new key or deletion gets lost, the person is told the wrong thing | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `4288528`. `recovery-flows.mjs --only lost` |
-| 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes | yes, 29 December 2026 | done: `4288528`, only while ICEPik is open, as decided; nothing new is kept on the phone. `recovery-flows.mjs --only sessions` |
+| 5.10 | A phone signed out by a reset elsewhere quietly gets a new, empty account | B | 3 | low | small to medium | yes | yes, 29 December 2026 | done: `4288528` and `d445df0`, only while ICEPik is open, as decided; nothing new is kept on the phone. `recovery-flows.mjs --only sessions` |
 | 5.11 | After "Just view the map", the app keeps saying that the account "is still being set up" | B | 3 | low | small | yes | yes, 29 December 2026 | done: `4288528`. `recovery-flows.mjs --only words` |
 | 5.12 | "Clear this device" tells a person without an account to log back in with a password | C | 3 | low | small | yes | approved | done: `4288528`, with the text for a person without an account. `recovery-flows.mjs --only words` |
 | 5.13 | If a new profile picture can't be stored, only screen readers hear it | B | 3 | low | small | no | no, 29 December 2026 | not done: the owner's answer |
