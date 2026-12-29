@@ -33,7 +33,9 @@ function keepingSame(before: Pins, pins: Pins): Pins {
   return changed ? pinsById(kept) : before;
 }
 
-const readWith = async (supabase: Client) => (await supabase.from("sightings").select("*")).data;
+// The same request as readSightings().
+const readWith = async (supabase: Client) =>
+  (await supabase.from("sightings").select("*").order("created_at", { ascending: false })).data;
 
 // The first load. If it fails, the client asks: it tries more than once.
 async function first() {

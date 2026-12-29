@@ -4,12 +4,13 @@
 import type { Sighting } from "./sightings";
 import { isSupabaseConfigured, supabaseKey, supabaseUrl } from "./supabase/config";
 
-// null: they couldn't be read.
+// null: they couldn't be read. Newest first: a project answers with a limited
+// number of rows, so the oldest are the ones left out if there are ever more.
 export async function readSightings(): Promise<Sighting[] | null> {
   if (!isSupabaseConfigured) return null;
   const key = supabaseKey!;
   try {
-    const answer = await fetch(`${supabaseUrl}/rest/v1/sightings?select=*`, {
+    const answer = await fetch(`${supabaseUrl}/rest/v1/sightings?select=*&order=created_at.desc`, {
       // As the client sends them for someone without an account. Only an older
       // key, itself a token, goes in Authorization too.
       headers: {
