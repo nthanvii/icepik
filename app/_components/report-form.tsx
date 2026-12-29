@@ -59,8 +59,8 @@ const NO_PHOTO_AT_ALL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
 ]);
 
 // What is said once a report is on the map ("notice." and this).
-// photosNotAdded: not every photo could be added. postedUnchanged: it was there
-// from an earlier press of "Post sighting", without what was changed since.
+// photosNotAdded: not every photo could be added. postedUnchanged: something
+// was changed after the press of "Post sighting" that brought it there.
 export type PostedNotice = "posted" | "photosNotAdded" | "postedUnchanged";
 
 // The Details counter shows once this many characters or fewer are left.
@@ -271,6 +271,12 @@ export function ReportForm({
       setSlow(false);
     };
   }, [busy, sending]);
+  // What is filled in now, for when an answer comes: the form can be changed
+  // while its report is on the way.
+  const filledIn = useRef({ category, agents, vehicles, typedLabel, description });
+  useEffect(() => {
+    filledIn.current = { category, agents, vehicles, typedLabel, description };
+  }, [category, agents, vehicles, typedLabel, description]);
   const left = useRef(false);
   useEffect(() => {
     left.current = false;
@@ -507,30 +513,42 @@ export function ReportForm({
       setSightingsBefore(null);
       return setMessage(navigator.onLine ? "generic" : "offline");
     }
-    const post = () =>
-      postSighting({
+    let sent = before;
+    if (!earlier.sighting) {
+      const known = (!another && before?.known) || new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
+      const report = {
         ...spot,
         agentCount,
         vehicleCount,
         locationLabel: label.trim() || null,
         description: description.trim() || null,
-      });
-    // Not the location that was suggested: it can come after the first press.
-    const typedNow = JSON.stringify([agentCount, vehicleCount, typedLabel?.trim() ?? null, description.trim()]);
-    let sent = before;
-    if (!earlier.sighting) {
-      const known = (!another && before?.known) || new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
-      sent = { ...spot, known, typed: typedNow, answer: runAction(post) };
+      };
+      sent = { ...report, known, answer: runAction(() => postSighting(report)) };
       lastSentRef.current = sent;
       sentBefore.current = true;
     }
     const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await sent!.answer;
+    // Whether something was changed after the press that this report is from.
+    // A location only counts when it was typed: a street can be suggested later.
+    const changed = () => {
+      const now = filledIn.current;
+      return (
+        !sameSpot(sent!, spot) ||
+        now.category !== sent!.category ||
+        parseCount(now.agents) !== sent!.agentCount ||
+        parseCount(now.vehicles) !== sent!.vehicleCount ||
+        (now.typedLabel !== null && now.typedLabel.trim() !== (sent!.locationLabel ?? "")) ||
+        now.description.trim() !== (sent!.description ?? "")
+      );
+    };
+    const says = (photosFailed: boolean): PostedNotice => (changed() ? "postedUnchanged" : photosFailed ? "photosNotAdded" : "posted");
     // The form was closed: if the report is on the map all the same, it's said.
     if (!result.ok && left.current) {
       const found = MAYBE_POSTED.has(result.code) ? await findReport(sent!) : null;
-      if (!found?.sighting) return postedAgain.has(sent!) ? undefined : onMaybeNotPosted();
+      if (postedAgain.has(sent!)) return;
+      if (!found?.sighting) return onMaybeNotPosted();
       if (lastSentRef.current === sent) lastSentRef.current = null;
-      return onPosted(found.sighting, photos.length > 0 ? "photosNotAdded" : "posted", true);
+      return onPosted(found.sighting, says(photos.length > 0), true);
     }
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
@@ -541,9 +559,6 @@ export function ReportForm({
 
     if (lastSentRef.current === sent) lastSentRef.current = null;
     onSent(result.data.id);
-    // It was on the map from the press before, and something was changed since.
-    const changed = !!earlier.sighting && (!sameSpot(before!, spot) || before!.typed !== typedNow);
-    const says = (photosFailed: boolean): PostedNotice => (changed ? "postedUnchanged" : photosFailed ? "photosNotAdded" : "posted");
     // Whoever closed the form meanwhile sends no photos any more.
     if (left.current) return onPosted(result.data, says(photos.length > 0), true);
     // The report is posted. Then each photo, one request each; one that

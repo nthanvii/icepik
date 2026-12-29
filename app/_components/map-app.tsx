@@ -932,7 +932,17 @@ export function MapApp() {
   // left: the person closed the form before the answer came, and goes on with
   // something else. The screen stays as it is then.
   const lastSent = useRef<SentReport | null>(null);
+  // Only the account that sent it hears how it ended: `user` is the one it was
+  // sent from.
+  const account = useRef(user?.id);
+  useEffect(() => {
+    account.current = user?.id;
+  }, [user]);
+  function maybeNotPosted() {
+    if (account.current === user?.id) showNotice(msg("notice.maybeNotPosted"), "report");
+  }
   function posted(sighting: Sighting, says: PostedNotice, left = false) {
+    if (left && account.current !== user?.id) return;
     upsert(sighting);
     activity.addPost(sighting.id);
     if (!left) {
@@ -1283,7 +1293,7 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
-        onMaybeNotPosted={() => showNotice(msg("notice.maybeNotPosted"))}
+        onMaybeNotPosted={maybeNotPosted}
         lastSentRef={lastSent}
         findReport={(sent) => findReport(supabase, sent)}
         photoAccess={photoAccessFor(user, photoServer, now)}

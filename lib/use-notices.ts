@@ -12,7 +12,9 @@ export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, 
 // Which notice it is, for those that can stop being true while they show
 // (over): the connection is lost, the account isn't ready, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-type NoticeKind = "connection-lost" | "account" | "location" | "searched-place" | "spot";
+// report: a report may not have been posted. Nothing else tells the person, so
+// "connection lost" doesn't take its place: the list says that itself.
+type NoticeKind = "connection-lost" | "account" | "location" | "searched-place" | "spot" | "report";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
@@ -64,6 +66,7 @@ export function useNotices(covered: boolean) {
 
   const show = useCallback(
     (says: Notice, kind: NoticeKind | null = null) => {
+      if (kind === "connection-lost" && kindOnScreen.current === "report") return;
       kept.current = false;
       missed.current = modalOpen();
       window.clearTimeout(again.current);
