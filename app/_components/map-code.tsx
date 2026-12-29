@@ -1,7 +1,7 @@
 // The map screen's code, in two downloads of their own, so that the terms
 // don't wait for them:
-//   mapCode   the screen (map-app.tsx and what it imports), together with all
-//             the texts of this phone's language
+//   mapCode   the screen (map-app.tsx and what it imports), together with the
+//             texts of this phone's language, but for the dialogs' (dialogs.tsx)
 //   leaflet   the map in it (sightings-map.tsx, with Leaflet), the largest
 //             file, so the screen can be prepared before it is here
 // icepik-app.tsx shows the screen once both have arrived.

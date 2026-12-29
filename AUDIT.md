@@ -541,8 +541,11 @@ A new agent compared every rule of the old style files with the new ones, and ab
 
 A second agent then read the fix for the line, at 9 sizes and 68 window heights. It found nothing wrong in it. Its check only saw a line one pixel high, not a wider gap; it sees both now, and one more comment is corrected (`78db24f`).
 
+A third agent read the last changes, about the first pin (1.12, 1.47, 1.48), and tried them in three languages. It found nothing that a person would notice. Fixed after it: a check that looked at too few files, a way of finding each language's texts that would have failed for a language in another alphabet, and four comments.
+
 Really rare, so nothing was changed:
 
+- The language changes in another tab, and just then the dialogs' texts of the new one can't be downloaded: ICEPik goes to English, although the map's texts are there. It comes right by itself once the connection is back, or when the person returns to ICEPik (1.48).
 - 10.2, in Spanish and Indonesian at 360x667 in light mode: see its row.
 - "Delete my account" on a device without an account, and Close while a recovery key is being made, are switched off but still take the hover and pressed colour. Older than stage 3; 8.10 names three other kinds of button.
 - With "Know your rights" open, "Log in" in the message about being logged out puts the focus on the Settings window, not on the form's heading (5.10).
@@ -556,7 +559,6 @@ For the owner to decide. Nothing of it is changed.
 - `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it. `agentRules: false` in `next.config.ts` would stop it.
 - After a vote on a phone, the line "Your vote" is below the visible part of the card. The pressed button and the thanks are in view.
 - "Try again" under "Couldn't load sightings" and the photo in a sighting's card show no sign of a press. With less motion asked for, neither do the vote buttons, and on a touch screen neither do the choices of light or dark in the setup. All as before stage 3.
-- In Spanish the first pin comes 15 ms after its target of 2.5 seconds (2,515 ms, the middle of 7 runs; 2,549 before stage 3). The Spanish texts are longer. `PROOF.md`, "In Spanish and Indonesian".
 - At very large text (160 to 200 percent) the card scrolls sideways by 4 to 39 px at 320x640, 568x320 and 667x375.
 - A message's 20 seconds go on while ICEPik is in the background, so a message that comes then can be missed. Only read in the code, not tried.
 
@@ -640,7 +642,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | done in stage 2, for people who come back |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
-| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed) |
+| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed); asked for early again since `2a7a42f` |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 | done: `4f35ac7`. `setup-flows.mjs --only crash` fails on `f678099` and passes after. Left, really rare: when the server itself can't answer, Next.js still sends its own English page, and a report form that crashes loses what was typed |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, `0691077`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after |
@@ -675,8 +677,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.44 | All texts are copied once more at the start | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
-| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2, corrected in stage 3 |
-| 1.48 | The dialogs' texts are downloaded before the first pins | A | 3 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 3 |
+| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2, corrected in stage 3: `2a7a42f` |
+| 1.48 | The dialogs' texts are downloaded before the first pins | A | 3 | medium | small | yes, for the 2.5 s | needed for the required target | done: `8a629a4`. `setup-flows.mjs --only loading` fails on `2a7a42f` |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -1367,7 +1369,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Where: `lib/i18n/languages.ts` (`load`), `lib/i18n/english.ts`, `app/_components/dialogs.tsx`.
 - Problem: since stage 2 the dialogs' code comes after the first pins, but their texts still came before them: 9 to 10 KB of the 22 to 24 KB of each language.
 - Done: `messages/<code>.json` stays one file. A small loader (`lib/i18n/text-parts.cjs`, used by `next.config.ts`) makes two downloads of it while the app is built. The later one holds the texts of Settings, the setup, the recovery key, the report form and Know Your Rights, and comes with their code. A dialog opens only with both, so none shows without its texts; if they can't be downloaded, the message is the one for a dialog's code.
-- Checks: `setup-flows.mjs --only loading` ("...without the texts of the dialogs, which nobody sees yet", "If the dialogs' texts can't be downloaded…", "...the next press asks again and opens it, with all its texts", "...and another language picked there comes with them too"). `npm run i18n:check` follows the code that is there before the dialogs and says when it names a text that comes later, or when a text needn't come early any more.
+- Checks: `setup-flows.mjs --only loading` ("...and the texts of the dialogs are asked for after the first pins", "If the dialogs' texts can't be downloaded…", "...the next press asks again and opens it, with all its texts", "...and another language picked there comes with them too"). `npm run i18n:check` follows the code that is there before the dialogs and says when it names a text that comes later, or when a text needn't come early any more.
 - Numbers, with the corrections of 1.12 and 1.47: see "The first pin" in `PROOF.md`.
 
 ## Looked at and left alone (area 1)

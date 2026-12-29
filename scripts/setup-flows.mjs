@@ -413,7 +413,7 @@ async function visit({ code = "comes", stored = {}, blocked = false, colorScheme
 
 const ENGLISH = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
 
-// The file with all the app's texts, among ICEPik's own (holdFile).
+// The file with the texts for the map, among ICEPik's own (holdFile).
 const ALL_TEXTS = /"alerts\.privateTitle"\s*:\s*"/;
 
 if (wants("terms")) {
@@ -449,7 +449,7 @@ if (wants("terms")) {
   await holdFile(alone, ALL_TEXTS, () => (broken ? "fail" : null));
   const terms = await openPage(alone);
   const shown = await terms.waitForSelector(".consent-text", { timeout: 8000 }).then(() => true, () => false);
-  check("The terms show without the file with all the app's texts", shown);
+  check("The terms show without the file with the map's texts", shown);
   if (shown) {
     const plain = (text) => text.replace(/<\/?\w+>/g, "").replace(/\s+/g, " ").trim();
     const page = plain(await terms.locator(".consent").innerText());
@@ -1627,7 +1627,7 @@ const TEXTS_OF = ["en", "es", "id"].map((code) => [code, JSON.parse(readFileSync
 const longText = (withDialogs) =>
   Object.fromEntries(
     TEXTS_OF.map(([code, texts]) => {
-      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
+      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\p{L}\p{N} ,.]+$/u.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
       return [code, own.map(([, text]) => text).sort((a, b) => b.length - a.length)[0]];
     }),
   );
@@ -1986,7 +1986,8 @@ if (wants("loading")) {
     // The page names the map's files itself (app/api/map-files): they must be
     // the ones the map really loads, or they are downloaded for nothing. (Also
     // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
-    // In the language of the phone, and in one that was picked in ICEPik.
+    // In the language of the phone, and in one that was picked in ICEPik. (A
+    // build with NEXT_PUBLIC_I18N_DEV=1 asks for no texts early and fails.)
     const before = await returning();
     const state = await before.storageState();
     await before.close();
@@ -1997,6 +1998,13 @@ if (wants("loading")) {
       context.on("request", (request) => {
         const { pathname, search } = new URL(request.url());
         if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
+      });
+      await context.addInitScript(() => {
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector(".pin-icon, .cluster-icon")) return;
+          window.__pinsAt = performance.now();
+          observer.disconnect();
+        }).observe(document, { childList: true, subtree: true });
       });
       let release;
       const held = new Promise((done) => (release = done));
@@ -2013,15 +2021,12 @@ if (wants("loading")) {
       // The screen can be prepared without Leaflet, but not without its texts
       // and styles.
       const kinds = [];
-      let dialogs = 0;
       for (const name of asked.filter((name) => names.includes(name))) {
         const body = await (await context.request.get(url + name)).text();
         const texts = Object.keys(MAP_TEXT).find((code) => body.includes(MAP_TEXT[code]));
-        dialogs += Object.values(DIALOG_TEXT).filter((text) => body.includes(text)).length;
         kinds.push(texts ? `texts ${texts}` : LEAFLET.test(body) ? "Leaflet" : name.split("?")[0].endsWith(".css") ? "styles" : "code");
       }
       check("...with the texts of this phone's language, and no others", kinds.filter((kind) => kind.startsWith("texts")).join() === `texts ${lang}`, kinds.join(", "));
-      check("...without the texts of the dialogs, which nobody sees yet", dialogs === 0, String(dialogs));
       const first = kinds.slice(0, kinds.indexOf("Leaflet"));
       check("...and Leaflet, the largest, after the styles and the texts", first.includes("styles") && first.includes(`texts ${lang}`), kinds.join(", "));
       release();
@@ -2030,6 +2035,18 @@ if (wants("loading")) {
       const unused = names.filter((name) => !used.includes(name));
       const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
       check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
+      // The texts of the dialogs, which nobody sees yet (lib/i18n/text-parts.cjs).
+      let dialogs = null;
+      const looked = new Set();
+      for (let i = 0; i < 50 && !dialogs; i++) {
+        for (const name of asked.filter((name) => !looked.has(name))) {
+          looked.add(name);
+          if ((await (await context.request.get(url + name)).text()).includes(DIALOG_TEXT[lang])) dialogs ??= name;
+        }
+        if (!dialogs) await page.waitForTimeout(100);
+      }
+      const times = await page.evaluate((name) => ({ pins: window.__pinsAt, dialogs: performance.getEntriesByType("resource").find((entry) => name && entry.name.endsWith(name))?.startTime }), dialogs);
+      check("...and the texts of the dialogs are asked for after the first pins", times.dialogs > times.pins, JSON.stringify(times));
       await context.close();
     }
   }

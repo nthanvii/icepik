@@ -120,8 +120,8 @@ function wantedLanguage(stored: string | null, preferred: string) {
   return { lang, texts: override?.texts, key: `${lang}|${raw ?? ""}` };
 }
 
-// The wanted language that is current with all its texts; null while the
-// page's own are all there is.
+// The wanted language that is current with its own file; null while the page's
+// texts are all there is.
 let complete: string | null = null;
 
 // The languages that need no English texts beside their own (next.config.ts).
@@ -153,10 +153,11 @@ async function textsOf(lang: LangCode) {
 // The phone's language couldn't be downloaded, and the app went on in English.
 let missing = false;
 
-// Makes this phone's language current, with all its texts. If they can't be
-// downloaded, the app goes on in English; it fails if that can't be either.
-// While the person still reads the terms it fails at once: they have come in a
-// language already, and "I agree" asks again.
+// Makes this phone's language current, with its texts (and the dialogs', once
+// they were asked for: loadDialogTexts). If they can't be downloaded, the app
+// goes on in English; it fails if that can't be either. While the person still
+// reads the terms it fails at once: they have come in a language already, and
+// "I agree" asks again.
 export async function loadLanguage(): Promise<void> {
   if (dev) await dev.load();
   const wanted = wantedLanguage(readStoredLanguage(), navigatorLanguages());

@@ -56,8 +56,8 @@ async function mapFiles(): Promise<MapFile[]> {
   }
 }
 
-// For each part of each language's texts, a long one that is nowhere else. In
-// plain letters, which the build leaves as they are.
+// For each part of each language's texts, a long one that is nowhere else. Of
+// letters and digits, which the build leaves as they are.
 async function textsToFind() {
   const all = await Promise.all(
     enabledLanguages().flatMap((lang) =>
@@ -69,7 +69,7 @@ async function textsToFind() {
     ),
   );
   return all.map((one) => {
-    const own = one.texts.filter((text) => /^[\w ,.]+$/.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
+    const own = one.texts.filter((text) => /^[\p{L}\p{N} ,.]+$/u.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
     const [text] = own.sort((a, b) => b.length - a.length);
     if (!text) throw new Error(`No text that is only in ${one.lang}, ${one.part}`);
     return { lang: one.lang, part: one.part, text };
