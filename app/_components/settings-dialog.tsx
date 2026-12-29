@@ -60,6 +60,7 @@ import { HoldButton } from "./hold-button";
 import { ChevronIcon, PlaceIcon } from "./icons";
 import { ProfileAvatar } from "./profile-avatar";
 import { SETTINGS_TABS, SettingsTabIcon, type SettingsTab } from "./settings-tabs";
+import { SwitchRow } from "./switch-row";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
 import { LanguageChoice } from "./language-choice";
@@ -723,54 +724,24 @@ function TabPane({
               </p>
               <UnitsChoice labelledBy="units-label" />
             </div>
-            <label className="switch-row info-card">
-              <span className="switch-text">
-                <span id="motion-label" className="switch-label">
-                  {t("settings.motionLabel")}
-                </span>
-                <span id="motion-hint" className="detail-hint">
-                  {t("settings.motionHint")}
-                </span>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={motion}
-                  onChange={(event) => rememberBackgroundMotion(event.target.checked)}
-                  aria-labelledby="motion-label"
-                  aria-describedby="motion-hint"
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              card
+              id="motion"
+              label={t("settings.motionLabel")}
+              hint={t("settings.motionHint")}
+              checked={motion}
+              onChange={rememberBackgroundMotion}
+            />
             {/* WCAG 2.2.1: the time limit on messages can be turned off
                 before meeting it. */}
-            <label className="switch-row info-card">
-              <span className="switch-text">
-                <span id="keep-notices-label" className="switch-label">
-                  {t("settings.keepLabel")}
-                </span>
-                <span id="keep-notices-hint" className="detail-hint">
-                  {t("settings.keepHint")}
-                </span>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={keepNotices}
-                  onChange={(event) => rememberKeepNotices(event.target.checked)}
-                  aria-labelledby="keep-notices-label"
-                  aria-describedby="keep-notices-hint"
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              card
+              id="keep-notices"
+              label={t("settings.keepLabel")}
+              hint={t("settings.keepHint")}
+              checked={keepNotices}
+              onChange={rememberKeepNotices}
+            />
           </section>
           {onOpenSetup ? (
             <section className="pane-group" aria-labelledby="setup-entry-title">

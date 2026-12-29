@@ -20,6 +20,7 @@ import { ALERT_DISTANCES_MI, MAX_ALERT_PLACES } from "@/lib/push-cells";
 import { useUnits } from "@/lib/units";
 import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/device-storage";
 import { Captcha, captchaEnabled } from "./captcha";
+import { SwitchRow } from "./switch-row";
 
 // How many places can be switched on at once (the server's limit).
 
@@ -197,37 +198,18 @@ export function AlertsSettings({
         {titled ? <h3 id="alerts-places-title">{alertText("placesHeading")}</h3> : null}
         {rows.map((row) => {
           const on = watched.includes(row.id);
-          const labelId = `alert-place-${row.id}`;
-          const hintId = `${labelId}-hint`;
           const tooMany = !on && full && row.set;
           const reason = !row.set ? alertText("placeNotSet") : tooMany ? alertText("tooManyPlaces") : null;
           return (
-            <label key={row.id} className="switch-row">
-              <span className="switch-text">
-                <span id={labelId} className="switch-label">
-                  {row.label}
-                </span>
-                {reason ? (
-                  <span id={hintId} className="detail-hint">
-                    {reason}
-                  </span>
-                ) : null}
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={on}
-                  disabled={!row.set || tooMany}
-                  onChange={(event) => togglePlace(row.id, event.target.checked)}
-                  aria-labelledby={labelId}
-                  aria-describedby={reason ? hintId : undefined}
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              key={row.id}
+              id={`alert-place-${row.id}`}
+              label={row.label}
+              hint={reason}
+              checked={on}
+              disabled={!row.set || tooMany}
+              onChange={(next) => togglePlace(row.id, next)}
+            />
           );
         })}
         {!anySaved ? <p className="detail-hint">{alertText("noSavedPlaces")}</p> : null}
@@ -235,29 +217,13 @@ export function AlertsSettings({
     ) : null;
 
   const nearMe = (
-    <label className="switch-row">
-      <span className="switch-text">
-        <span id="near-me-label" className="switch-label">
-          {alertText("nearMeLabel")}
-        </span>
-        <span id="near-me-hint" className="detail-hint">
-          {alertText("nearMeHint")}
-        </span>
-      </span>
-      <span className="switch">
-        <input
-          type="checkbox"
-          role="switch"
-          // Safari on iPhone: a haptic tick when it flips (the system setting).
-          {...{ switch: "" }}
-          checked={settings.nearMeInApp}
-          onChange={(event) => void change({ nearMeInApp: event.target.checked })}
-          aria-labelledby="near-me-label"
-          aria-describedby="near-me-hint"
-        />
-        <span className="switch-track" aria-hidden="true" />
-      </span>
-    </label>
+    <SwitchRow
+      id="near-me"
+      label={alertText("nearMeLabel")}
+      hint={alertText("nearMeHint")}
+      checked={settings.nearMeInApp}
+      onChange={(on) => void change({ nearMeInApp: on })}
+    />
   );
 
   const distance = shows("distance") ? (
@@ -462,29 +428,13 @@ export function AlertsSettings({
             </>
           ) : null}
           {shows("options") && !(inSetup && confirmLast) ? (
-            <label className="switch-row">
-              <span className="switch-text">
-                <span id="details-label" className="switch-label">
-                  {alertText("detailsLabel")}
-                </span>
-                <span id="details-hint" className="detail-hint">
-                  {alertText("detailsHint")}
-                </span>
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={settings.showDetails}
-                  onChange={(event) => void change({ showDetails: event.target.checked })}
-                  aria-labelledby="details-label"
-                  aria-describedby="details-hint"
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              id="details"
+              label={alertText("detailsLabel")}
+              hint={alertText("detailsHint")}
+              checked={settings.showDetails}
+              onChange={(on) => void change({ showDetails: on })}
+            />
           ) : null}
           {!shows("options") ? null : confirmLast ? (
             <div role="group" aria-labelledby="last-title">
@@ -516,33 +466,17 @@ export function AlertsSettings({
               </div>
             </div>
           ) : (
-            <label className="switch-row">
-              <span className="switch-text">
-                <span id="last-label" className="switch-label">
-                  {alertText("lastLabel")}
-                </span>
-                <span id="last-hint" className="detail-hint">
-                  {alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
-                </span>
-              </span>
-              <span className="switch">
-                <input
-                  ref={lastSwitch}
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={settings.lastLocation}
-                  onChange={(event) => {
-                    if (event.target.checked) setConfirmLast(true);
-                    else void change({ lastLocation: false });
-                  }}
-                  aria-labelledby="last-label"
-                  aria-describedby="last-hint"
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              ref={lastSwitch}
+              id="last"
+              label={alertText("lastLabel")}
+              hint={alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
+              checked={settings.lastLocation}
+              onChange={(on) => {
+                if (on) setConfirmLast(true);
+                else void change({ lastLocation: false });
+              }}
+            />
           )}
         </section>
       ) : null}
