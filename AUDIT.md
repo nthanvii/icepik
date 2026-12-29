@@ -507,6 +507,10 @@ Which option, where an item has several:
 - 8.5: leave the thin line above the buttons alone.
 - 8.6: keep today's width.
 
+For what is done, the last column of the overview names the commit.
+
+Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted ("yes, delete the demo in stage 3"). Done in `ff4ff03` and `27da07c`: the page, its code, its SQL file, its variables and its parts of the checks. What it kept in a browser goes when ICEPik opens (`setup-flows.mjs --only gone`).
+
 ### Four parts
 
 | Part | Branch | What | State |
@@ -574,8 +578,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
-| 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved |  |
-| 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved |  |
+| 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved | done: `4e2497e` |
+| 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved | done: `2493d1e` |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | yes, 29 December 2026 |  |
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
@@ -678,7 +682,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.17 | The map takes keyboard focus but has no name and no role | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.18 | Enter on the pin being placed can throw it to the corner of the window | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.19 | One 330-line effect holds the whole start of the map | A | 2 | medium | medium | yes | approved | done in stage 2 |
-| 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved |  |
+| 3.20 | Two exported functions of the pin check are never used | A | 3 | low | small | yes | approved | done: `6f4d477` |
 | 3.21 | After the map has been dragged, Enter on a pin or cluster does nothing | C | 2 | low | small | yes | approved | done in stage 2 |
 | 3.22 | Opened in a background tab and looked at later, the map keeps the simpler picture | C | 2 | low | small | yes |  | done in stage 2 |
 | 3.23 | Two fingers put on the map and lifted without moving, during the first flight, leave the pins in one circle | C | 2 | low | small | no | really rare: my own advice | not done: left |
@@ -693,27 +697,27 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
 | 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | no, 29 December 2026 | not done: the owner's answer |
-| 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved |  |
-| 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes | approved |  |
-| 4.14 | Messages stay after the mistake is corrected | C | 3 | low | small | yes | approved |  |
-| 4.15 | A count the browser can't read is posted as "Not sure" | C | 3 | low | small | yes | approved |  |
+| 4.12 | While a report is posted, focus and the progress words are lost | C | 3 | low | small | yes | approved | done: `1310a67`. The check (`photo-flows.mjs --only form`, `5a7167b`) fails on `704cf87` and passes after |
+| 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
+| 4.14 | Messages stay after the mistake is corrected | C | 3 | low | small | yes | approved | done: the form in stage 2, the card in `8b3542a` |
+| 4.15 | A count the browser can't read is posted as "Not sure" | C | 3 | low | small | yes | approved | done: `1310a67`, the same check |
 | 4.16 | After a refused photo the next ones are still uploaded, and the reason is dropped | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | no, 29 December 2026 | not done: the owner's answer |
 | 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: no gain in Safari's engine |
-| 4.21 | The same code in several places | A | 3 | low | small | yes | approved |  |
-| 4.22 | Small leftovers | A | 3 | low | small | yes | approved |  |
+| 4.21 | The same code in several places | A | 3 | low | small | yes | approved | done: `a26cb11` |
+| 4.22 | Small leftovers | A | 3 | low | small | yes | approved | done: `5d90329` |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | really rare: leave |  |
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
-| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved |  |
-| 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved |  |
+| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
+| 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`): the blue dot follows the phone, and an open card looks again with it. Without the dot a card still looks once |
 | 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave | not done: left, as the owner decided |
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
-| 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
+| 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved | done: `1310a67` and `3c91f7f`, the same check |
 | 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed | done, `d6712ac`, in pull request 38 |
 | 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed | done, `3316fbf`, in pull request 38 |
@@ -761,7 +765,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.23 | Comments that no longer match, and exports nobody uses | A | 3 | low | small | yes | approved |  |
 | 6.1 | Settings opened while the setup or a report waits behind the map looks in the wrong dialog | C | 3 | low | small | yes | approved |  |
 | 6.2 | With ICEPik open in two tabs, finishing the setup in one closes it in the other, and with it a recovery key or an error | C | 2 | low | small | yes | really rare: leave | not done: left, as the owner decided |
-| 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved |  |
+| 6.3 | "Still being set up. Try again in a moment" stays after the account is ready | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`) |
 | 6.4 | After you tap Allow, the setup still says "Waiting for your answer in the browser's question…" | C | 2 | low | small | yes | approved | done in stage 2 |
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | yes, 29 December 2026 |  |
 | 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes | approved |  |
@@ -771,7 +775,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
 | 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved | done in stage 2 |
 | 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved | done in stage 2 |
-| 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved |  |
+| 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`) |
 | 6.22 | After turning alerts off you can't turn them on again until you leave the screen | C | 3 | low | small | yes | approved |  |
 | 6.23 | The setup's Alerts step can't be passed when alerts only watch "where I last opened ICEPik" | C | 3 | low | small | yes | approved |  |
 | 6.24 | When notifications are blocked, focus is lost and the setup's step counter jumps back | C | 3 | low | small | yes | approved |  |
