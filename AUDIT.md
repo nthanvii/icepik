@@ -522,6 +522,15 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
 
+### Found on the way, without a number yet
+
+For the owner to decide. Nothing of it is changed.
+
+- `/api/search` and `/api/reverse` set no limit of their own on how large a request may be: the whole body is read before the search text is cut to 200 characters. Only ICEPik's own pages may ask (`fromThisSite`), and Vercel refuses a body above 4.5 MB. A limit of a few kilobytes would be enough.
+- `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it. `agentRules: false` in `next.config.ts` would stop it.
+- After a vote on a phone, the line "Your vote" is below the visible part of the card. The pressed button and the thanks are in view.
+- At very large text (160 to 200 percent) the card scrolls sideways by 4 to 39 px at 320x640, 568x320 and 667x375.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -568,8 +577,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed) |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
-| 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 |  |
-| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 | done: `4f35ac7`. `setup-flows.mjs --only crash` fails on `f678099` and passes after. Left, really rare: when the server itself can't answer, Next.js still sends its own English page, and a report form that crashes loses what was typed |
+| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after |
 | 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
@@ -620,7 +629,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved | done in stage 2 |
-| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 | half done: `60f5d13`. The other half needs a new text |
+| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 | done: `60f5d13` and `a8dfc60`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved | not done: can't happen |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done | not done, as decided at checkpoint 1 |
@@ -693,7 +702,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
 | 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
-| 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
 | 4.11 | The server's clean-up of a JPEG stops at the image data | B | 3 | low | small | yes, low | no, 29 December 2026 | not done: the owner's answer |
