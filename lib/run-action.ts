@@ -6,7 +6,9 @@ import type { ActionResult } from "@/lib/action-result";
 export async function runAction<T>(action: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
     return await action();
-  } catch {
+  } catch (error) {
+    // Something failed inside the action: Next.js marks such an error.
+    if (typeof error === "object" && error !== null && "digest" in error) return { ok: false, code: "generic" };
     return { ok: false, code: navigator.onLine ? "rateLimited" : "offline" };
   }
 }
