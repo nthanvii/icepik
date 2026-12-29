@@ -760,7 +760,7 @@
   "setup.doneAlerts": "Notifikasi",
   "setup.doneAlertsOn": "Menyala",
   "setup.doneAlertsOff": "Mati",
-  "setup.doneFooter": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana.",
+  "setup.doneFooter": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana. Untuk mematikan lokasi, pakai setting browser atau HP Anda.",
   "setup.doneButton": "Buka peta",
   "policy.termsHeading": "Aturan pakai",
   "policy.privacyHeading": "Privasi",

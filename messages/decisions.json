@@ -3210,6 +3210,36 @@
           "stage": "refactoring, stage 3",
           "date": "2026-12-29",
           "seq": 211
+        },
+        {
+          "n": 19,
+          "lang": "es",
+          "key": "setup.doneFooter",
+          "from": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí.",
+          "to": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí. Para apagar la ubicación, use los ajustes de su navegador o teléfono.",
+          "why": "Location can't be turned off in ICEPik, so the English now says where it can.",
+          "predicted": "No flag; three lines under the list in the setup at 390x844, and nothing is cut.",
+          "observed": "No flag after the stamp. It is the last paragraph of a page that scrolls, so its length cuts nothing.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 212
+        },
+        {
+          "n": 20,
+          "lang": "id",
+          "key": "setup.doneFooter",
+          "from": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana.",
+          "to": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana. Untuk mematikan lokasi, pakai setting browser atau HP Anda.",
+          "why": "Location can't be turned off in ICEPik, so the English now says where it can.",
+          "predicted": "No flag; three lines under the list in the setup at 390x844, and nothing is cut.",
+          "observed": "No flag after the stamp. It is the last paragraph of a page that scrolls, so its length cuts nothing.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 213
         }
       ]
     }

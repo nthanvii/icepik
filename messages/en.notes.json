@@ -7972,10 +7972,10 @@
     "refersTo": []
   },
   "setup.doneFooter": {
-    "note": "Last paragraph of the last setup step. “Settings” is the Settings menu.",
+    "note": "Last paragraph of the last setup step, under a list that includes location. “Settings” is ICEPik's own Settings menu; the browser's or the phone's settings are something else. Three lines on a phone.",
     "screen": "setup",
     "tier": 2,
-    "max": 90,
+    "max": 170,
     "placeholders": {},
     "tags": [],
     "labelOf": null,

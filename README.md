@@ -62,7 +62,7 @@ The browser asks ICEPik's own server (`app/api/translate/route.ts`), and only th
 
 Google translates 500,000 characters a month for free. ICEPik stops at **15,000 a day**, for all readers together. [The database handoff](docs/database-handoff.md#sighting-description-translation) has the details, the set-up, and how to switch it off (`descriptionTranslation` in `lib/features.ts`).
 
-`node scripts/translate-flows.mjs` checks it with Playwright and Chromium. It starts its own stand-ins for Supabase and Google and needs no real keys. It also starts `next dev`, which changes `AGENTS.md`: don't commit that. `node scripts/sql-check.mjs` runs its database part, with the rest of `database/`, on a throwaway Postgres.
+`node scripts/translate-flows.mjs` checks it with Playwright and Chromium. It starts its own stand-ins for Supabase and Google and needs no real keys. It also starts `next dev`, which changes `AGENTS.md`: don't commit that. `node scripts/sql-check.mjs` runs its database part, with the rest of `database/`, on a throwaway Postgres. `node scripts/push-check.mjs` compares the alerts' sender (`supabase/functions/push-sightings`) with what receives them, the page and `public/sw.js`, without a browser or the network.
 
 ### The security check (CAPTCHA)
 

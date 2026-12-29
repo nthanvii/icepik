@@ -760,7 +760,7 @@
   "setup.doneAlerts": "Alerts",
   "setup.doneAlertsOn": "On",
   "setup.doneAlertsOff": "Off",
-  "setup.doneFooter": "You can change any of these in Settings, and open this setup again there.",
+  "setup.doneFooter": "You can change these in Settings, and open this setup again there. To turn location off, use the settings of your browser or phone.",
   "setup.doneButton": "Go to the map",
   "policy.termsHeading": "Terms of use",
   "policy.privacyHeading": "Privacy",

@@ -23,7 +23,8 @@ import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/dev
 import { Captcha, captchaEnabled } from "./captcha";
 import { SwitchRow } from "./switch-row";
 
-// How many places can be switched on at once (the server's limit).
+// Why alerts went off by themselves.
+const REASON_TEXT = { blocked: "reasonBlocked", expired: "reasonExpired", "no-places": "reasonNoPlaces" } as const;
 
 // The release of the worker waits one tick, so React's double mount in
 // development (mount, unmount, mount) doesn't unregister a worker that the
@@ -208,13 +209,14 @@ export function AlertsSettings({
   const blocked = needs.length > 0 || busy;
 
   // Side by side in the setup on tablets and desktop, each with its own heading. Alone,
-  // the setup's heading says what it is.
+  // the setup's heading says what it is, and the section has no name: the step's
+  // own section has that one.
   const beside = roomy && shows("distance") && support === "ok" && anySaved;
   const titled = !inSetup || beside;
 
   const placesToWatch =
     shows("ask", "places") && support === "ok" && (!inSetup || anySaved) ? (
-      <section className="settings-section" aria-labelledby={titled ? "alerts-places-title" : "setup-step-title"}>
+      <section className="settings-section" aria-labelledby={titled ? "alerts-places-title" : undefined}>
         {titled ? <h3 id="alerts-places-title">{alertText("placesHeading")}</h3> : null}
         {rows.map((row) => {
           const on = watched.includes(row.id);
@@ -249,7 +251,7 @@ export function AlertsSettings({
   const distance = shows("distance") ? (
     <section
       className="settings-section"
-      aria-labelledby={beside ? "alert-distance-title" : inSetup ? "setup-step-title" : "settings-pane-title"}
+      aria-labelledby={beside ? "alert-distance-title" : inSetup ? undefined : "settings-pane-title"}
     >
       {beside ? <h3 id="alert-distance-title">{t("setup.alertsDistanceHeading")}</h3> : null}
       {/* A slider with three stops: its position is the index in
@@ -288,25 +290,20 @@ export function AlertsSettings({
     </section>
   ) : null;
 
+  const wentOff = settings.on ? null : settings.turnedOffReason;
+  const intro = [
+    wentOff ? (
+      <p key="reason" className="detail-hint">
+        {alertText(REASON_TEXT[wentOff])}
+      </p>
+    ) : null,
+    page === "ask" && !settings.on ? <p key="what">{alertText("whatAlertsDo")}</p> : null,
+    page === "ask" && !anySaved ? <p key="places">{alertText("noSavedPlacesSetup")}</p> : null,
+  ].filter((part) => part && support === "ok");
+
   return (
     <>
-      {shows("ask") ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "settings-pane-title"}>
-          {support === "ok" && !settings.on && settings.turnedOffReason ? (
-            <p className="detail-hint">
-              {alertText(
-                settings.turnedOffReason === "blocked"
-                  ? "reasonBlocked"
-                  : settings.turnedOffReason === "expired"
-                    ? "reasonExpired"
-                    : "reasonNoPlaces",
-              )}
-            </p>
-          ) : null}
-          {page === "ask" && support === "ok" && !settings.on ? <p>{alertText("whatAlertsDo")}</p> : null}
-          {page === "ask" && support === "ok" && !anySaved ? <p>{alertText("noSavedPlacesSetup")}</p> : null}
-        </section>
-      ) : null}
+      {shows("ask") && intro.length ? <section className="settings-section">{intro}</section> : null}
       {beside ? (
         <div className="setup-columns">
           {placesToWatch}
@@ -328,7 +325,7 @@ export function AlertsSettings({
       {shows("ask", "warn") && support === "install-ios" ? (
         <section className="settings-section">
           <p>{alertText("installIntro")}</p>
-          <ol>
+          <ol className="steps">
             <li>{alertText("installStep1")}</li>
             <li>{alertText("installStep2")}</li>
             <li>{alertText("installStep3")}</li>
@@ -356,7 +353,7 @@ export function AlertsSettings({
       {inSetup ? null : placesToWatch}
 
       {shows("warn") && support === "ok" && !settings.on ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "alerts-warning-title"}>
+        <section className="settings-section" aria-labelledby={inSetup ? undefined : "alerts-warning-title"}>
           {inSetup ? null : (
             <h3 id="alerts-warning-title" ref={stateHeading} tabIndex={-1}>
               {alertText("warningHeading")}
@@ -433,7 +430,7 @@ export function AlertsSettings({
       ) : null}
 
       {shows("on", "options") && support === "ok" && settings.on ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "alerts-on-title"}>
+        <section className="settings-section" aria-labelledby={inSetup ? undefined : "alerts-on-title"}>
           {inSetup ? null : (
             <h3 id="alerts-on-title" ref={stateHeading} tabIndex={-1}>
               {alertText("alertsAreOn")}

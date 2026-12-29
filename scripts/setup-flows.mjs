@@ -1091,6 +1091,19 @@ if (wants("places")) {
     const line = () => map.locator(`${SETUP} .setup [role=status]`).allTextContents().then((all) => all.join(""));
     await map.getByRole("button", { name: either("Remove Home", true) }).click();
     const removed = (await line()).startsWith("Home removed");
+    // Another tab changes the language: the place's name in the line follows.
+    const SPANISH = languageMessages("es");
+    const beside = await map.context().newPage();
+    await beside.goto(`${url}/sw.js`);
+    const changeTo = (code) => beside.evaluate((value) => localStorage.setItem("icepik.language", value), code);
+    const choice = await map.evaluate(() => localStorage.getItem("icepik.language"));
+    await changeTo("es");
+    await map.waitForFunction(() => document.documentElement.lang.startsWith("es"));
+    const inSpanish = SPANISH["settings.placeRemoved"].replace("{place}", SPANISH["place.home"]);
+    check("Removed, then another language: the line is all in the new one", (await line()) === inSpanish, await line());
+    await beside.evaluate((value) => (value === null ? localStorage.removeItem("icepik.language") : localStorage.setItem("icepik.language", value)), choice);
+    await map.waitForFunction(() => document.documentElement.lang.startsWith("en"));
+    await beside.close();
     await map.click('[data-setup-pick="home"]');
     await map.waitForSelector(".pick-banner");
     await map.waitForTimeout(600);
@@ -1101,6 +1114,18 @@ if (wants("places")) {
     }
     await map.context().close();
   }
+}
+
+// The names of the areas a screen reader finds inside, "" for one without a
+// name, and whether one is empty or a name comes twice.
+function areas(page, inside) {
+  return page.evaluate((selector) => {
+    const box = document.querySelector(selector);
+    const all = [...box.querySelectorAll("section"), ...(box.matches("section") ? [box] : [])].filter((el) => el.checkVisibility());
+    const names = all.map((el) => el.getAttribute("aria-label") ?? document.getElementById(el.getAttribute("aria-labelledby"))?.textContent.trim() ?? "");
+    const named = names.filter(Boolean);
+    return { names, wrong: new Set(named).size < named.length || all.some((el) => !el.textContent.trim()) };
+  }, inside);
 }
 
 if (wants("alerts")) {
@@ -1116,6 +1141,7 @@ if (wants("alerts")) {
     await toStep(page, "Alerts");
     check("The Alerts step starts with what alerts do and the places, and Not now beside Next", (await setupPage(page)) === "alerts-ask" && (await page.textContent("[data-setup-skip]")) === "Not now");
     await shot(page, "setup-alerts");
+    const heard = { ask: await areas(page, ".setup") };
     await page.click(NEXT);
     await page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim()));
     check("With no place on, Next stays and says what's needed", (await setupPage(page)) === "alerts-ask" && (await page.locator(".setup [role=status]").allTextContents()).includes("Switch on at least one place first."));
@@ -1124,7 +1150,9 @@ if (wants("alerts")) {
     const warned = [];
     await setupTo(page, "alerts-distance");
     if (await page.getByRole("button", { name: either("Turn on alerts") }).count()) warned.push("TOO EARLY");
+    heard.distance = await areas(page, ".setup");
     await setupTo(page, "alerts-warn");
+    heard.warn = await areas(page, ".setup");
     warned.push(...(await page.locator(".setup .setup-warning p").allTextContents()));
     check("The warnings page starts by saying where the button is", (await page.textContent(`${SETUP} [data-setup-heading] + p`)) === "Read this first. “Turn on alerts” is at the end.");
     check("The button comes after every warning", await page.evaluate(() => {
@@ -1139,6 +1167,9 @@ if (wants("alerts")) {
     await page.getByRole("button", { name: either("Turn on alerts") }).click();
     await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
     check("Turned on, the page says so and its heading takes focus", (await heading(page)) === "Alerts are on" && (await activeIs(page, "[data-setup-heading]")));
+    heard.on = await areas(page, ".setup");
+    const twice = Object.entries(heard).filter(([, found]) => found.wrong);
+    check(`${size}: on no page of the Alerts step does a screen reader find an empty area or a name twice`, !twice.length, JSON.stringify(twice));
     const before = requestUrls.length;
     await page.getByRole("button", { name: either("Send a test alert") }).click();
     await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
@@ -4588,6 +4619,8 @@ if (wants("focus")) {
     check("Alt+Left and other shortcuts on Settings' tabs stay the browser's", !taken.length && (await tab(page, "places")), taken.join(", "));
     await page.keyboard.press("ArrowDown");
     check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
+    await page.waitForSelector(".settings .settings-section");
+    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", !(await areas(page, ".settings")).wrong, JSON.stringify(await areas(page, ".settings")));
     await page.context().close();
   }
 

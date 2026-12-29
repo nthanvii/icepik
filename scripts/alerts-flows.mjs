@@ -1322,8 +1322,9 @@ if (wants("sync")) {
   await sleep(1000);
   check("The browser's question about location closed: the spot stays", Boolean((await readCopy(page, ["last"]))?.last));
   await answerIs("granted");
-  const allow = (...what) => context.grantPermissions(what, { origin: url });
-  await allow("notifications");
+  await page.evaluate(() => sessionStorage.setItem("__perm", "granted"));
+  await context.clearPermissions();
+  await context.grantPermissions(["notifications"], { origin: url });
   await waitFor(async () => (await readCopy(page, ["last"]))?.last === null, 5000, "the spot to go").catch(() => undefined);
   check("Location blocked: the last-opened spot is forgotten, on the server too", (await readCopy(page, ["last"]))?.last === null && (await settle()));
   await alerts(page, "updateAlertSettings", { lastLocation: false });
@@ -1849,7 +1850,6 @@ if (wants("screen")) {
   check("...with the 30-day line and Turn off alerts", (await page.locator(".settings").textContent()).includes("30 days") && (await page.getByRole("button", { name: either("Turn off alerts") }).count()) === 1);
 
   const lastBox = page.locator("#last-label").locator("xpath=ancestor::label//input");
-  await lastBox.click();
   const lastHint = () => page.locator("#last-label").locator("xpath=ancestor::label").textContent();
   const hints = {};
   for (const answer of ["denied", "unavailable", "granted"]) {
@@ -1861,6 +1861,7 @@ if (wants("screen")) {
     hints[answer] = /isn't allowed/.test(await lastHint());
   }
   check("The option's hint says that location isn't allowed only when it is refused", hints.denied && !hints.unavailable && !hints.granted, JSON.stringify(hints));
+  await lastBox.click();
   check("Turning on the last-opened option shows its warning first", (await page.locator("#last-title").count()) === 1 && (await settings(page)).lastLocation === false);
   check("...with focus on its heading", (await focusedText()) === "Alerts near where you last opened ICEPik", await focusedText());
   await page.getByRole("button", { name: either("Cancel", true) }).click();

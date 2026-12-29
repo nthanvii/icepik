@@ -760,7 +760,7 @@
   "setup.doneAlerts": "Alertas",
   "setup.doneAlertsOn": "Prendidas",
   "setup.doneAlertsOff": "Apagadas",
-  "setup.doneFooter": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí.",
+  "setup.doneFooter": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí. Para apagar la ubicación, use los ajustes de su navegador o teléfono.",
   "setup.doneButton": "Ir al mapa",
   "policy.termsHeading": "Términos de uso",
   "policy.privacyHeading": "Privacidad",
