@@ -31,6 +31,7 @@ import {
   useStoredAlertSettings,
   type AlertSettings,
 } from "@/lib/device-storage";
+import { roundCoord } from "@/lib/geo";
 import { cellsAround, MAX_ALERT_CELLS, MAX_ALERT_PLACES } from "@/lib/push-cells";
 import { deleteCopy, readCopy, readOne, takeOne, writeCopy, type AlertsCopy } from "./idb";
 import { t, type MessageKey } from "@/lib/i18n/core";
@@ -270,15 +271,20 @@ export async function prepareAlerts(): Promise<boolean> {
   }
 }
 
-// When the Alerts screen closes: with alerts off, nothing of them stays.
-export async function releaseAlerts() {
-  if (enabling) await enabling.catch(() => undefined);
-  if (readAlertSettings().on) return;
+// The browser's subscription, the copy for the worker, and the worker itself.
+async function removeFromBrowser() {
   const reg = await currentRegistration().catch(() => undefined);
   await quietly(async () => (await reg?.pushManager.getSubscription())?.unsubscribe());
   await quietly(() => deleteCopy());
   await quietly(() => reg?.unregister());
   registration = null;
+}
+
+// When the Alerts screen closes: with alerts off, nothing of them stays.
+export async function releaseAlerts() {
+  if (enabling) await enabling.catch(() => undefined);
+  if (readAlertSettings().on) return;
+  await removeFromBrowser();
 }
 
 // When ICEPik opens with alerts off (lib/alerts/upkeep.ts): it may have been
@@ -467,11 +473,7 @@ export async function disableAlerts(why: TurnedOffReason = null): Promise<void> 
     const { id, secret } = device;
     await quietly(() => inTime(deletePushSubscription({ id, secret })));
   }
-  const reg = await currentRegistration().catch(() => undefined);
-  await quietly(async () => (await reg?.pushManager.getSubscription())?.unsubscribe());
-  await quietly(() => deleteCopy());
-  await quietly(() => reg?.unregister());
-  registration = null;
+  await removeFromBrowser();
   if (enabling) await quietly(() => inTime(enabling));
   await quietly(async () => {
     const settings = readAlertSettings();
@@ -624,7 +626,7 @@ export async function syncPlaces(): Promise<SyncOutcome> {
 export async function recordLastSpot(position: { lat: number; lng: number }): Promise<SyncOutcome> {
   const settings = readAlertSettings();
   if (!settings.on || !settings.lastLocation) return "off";
-  const last = { lat: Math.round(position.lat * 1000) / 1000, lng: Math.round(position.lng * 1000) / 1000 };
+  const last = { lat: roundCoord(position.lat), lng: roundCoord(position.lng) };
   try {
     await writeCopy({ last });
   } catch {

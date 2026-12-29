@@ -16,13 +16,12 @@ import { alertText, METERS_PER_MILE } from "@/lib/alerts/strings";
 import type { MessageKey } from "@/lib/i18n/core";
 import { formatList } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
-import { ALERT_DISTANCES_MI } from "@/lib/push-cells";
+import { ALERT_DISTANCES_MI, MAX_ALERT_PLACES } from "@/lib/push-cells";
 import { useUnits } from "@/lib/units";
 import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/device-storage";
 import { Captcha, captchaEnabled } from "./captcha";
 
 // How many places can be switched on at once (the server's limit).
-const MAX_PLACES = 5;
 
 // The release of the worker waits one tick, so React's double mount in
 // development (mount, unmount, mount) doesn't unregister a worker that the
@@ -117,7 +116,7 @@ export function AlertsSettings({
   ];
   const existing = new Set(rows.filter((row) => row.set).map((row) => row.id));
   const watched = settings.placeIds.filter((id) => existing.has(id));
-  const full = watched.length >= MAX_PLACES;
+  const full = watched.length >= MAX_ALERT_PLACES;
   const anySaved = rows.some((row) => row.set);
 
   async function change(patch: Parameters<typeof updateAlertSettings>[0]) {
