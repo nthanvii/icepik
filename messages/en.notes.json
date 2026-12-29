@@ -5564,7 +5564,7 @@
     "refersTo": []
   },
   "settings.leadGeneral": {
-    "note": "Line under the General section's heading. Covers every choice in the section (language, light or dark, distances, moving background, keeping messages): they are kept on this device only.",
+    "note": "Line under the General section's heading. Covers every choice in the section (language, light or dark, distances, moving background, keeping messages): they are saved on this device and nowhere else. Don’t write that they never leave it: pressing “Translate with Google” sends the language.",
     "screen": "settings",
     "tier": 3,
     "max": null,
@@ -8429,6 +8429,30 @@
       "settings.deleteHeading"
     ]
   },
+  "policy.privacy.translations": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Translate with Google”: use its translated label word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "card.translate"
+    ]
+  },
+  "policy.privacy.googleDisclaimer": {
+    "note": "Google’s own disclaimer, under the item about translations. Google asks for these exact words, so the text stays untranslated: copy the English.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "policy.privacy.noAnonymity": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
     "screen": "consent",
@@ -8544,7 +8568,7 @@
     "refersTo": []
   },
   "policy.privacy.deviceKeeps": {
-    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Translate with Google”: use its translated label word for word.",
     "screen": "consent",
     "tier": 1,
     "max": null,
@@ -8553,7 +8577,9 @@
       "lead"
     ],
     "labelOf": null,
-    "refersTo": []
+    "refersTo": [
+      "card.translate"
+    ]
   },
   "policy.privacy.profilePicture": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
