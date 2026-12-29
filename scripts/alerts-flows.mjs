@@ -1390,6 +1390,7 @@ if (wants("stop")) {
   check("Permission taken away while ICEPik is open: alerts turn off on coming back", (await settings(page)).on === false && (await mockRows()).length === 0);
   check("...with a notice, and one delete", (await notices(page)).some((t) => /were blocked/.test(t)) && (await pushCalls()).join() === "push_delete", (await pushCalls()).join());
   await page.evaluate(() => sessionStorage.removeItem("__perm"));
+  if ((await settings(page)).on) await alerts(page, "disableAlerts");
 
   await enableWith(page);
   await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
@@ -1800,7 +1801,9 @@ if (wants("screen")) {
   check("...with the line about farther alerts", (await page.locator(".settings").textContent()).includes("a little farther away"));
 
   const text = await page.locator(".settings").textContent();
-  check("An unset place says Not set and can't be switched on", text.includes("Not set") && (await page.locator("#alert-place-work-label").evaluate((el) => el.closest("label").querySelector("input").disabled)));
+  // The second name is the one of builds before stage 3.
+  const place = (id) => page.locator(`#alert-place-${id}-label, #alert-place-${id}`);
+  check("An unset place says Not set and can't be switched on", text.includes("Not set") && (await place("work").evaluate((el) => el.closest("label").querySelector("input").disabled)));
   const order = await page.evaluate(() => {
     const at = (el) => (el ? [...document.querySelectorAll("*")].indexOf(el) : -1);
     const heading = document.querySelector("#alerts-warning-title");
@@ -1817,14 +1820,14 @@ if (wants("screen")) {
   check("No place and an unticked box: the tap calls neither subscribe nor the server", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and a polite live region says why", (await status()).length > 0, await status());
 
-  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
+  await place("home").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => (await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch on");
   await tap();
   log = await calls();
   check("A place on but the box unticked: neither is called", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and the message asks for the box", (await status()).includes("Tick the box"), await status());
 
-  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
+  await place("home").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => !(await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch off");
   await page.locator('.settings input[type="checkbox"]:not([role])').check();
   await tap();
@@ -1832,7 +1835,7 @@ if (wants("screen")) {
   check("The box ticked but no place on: neither is called", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and the message asks for a place", (await status()).includes("at least one place"), await status());
 
-  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
+  await place("home").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => (await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch on");
   await sleep(1500);
   await clearMockRows();

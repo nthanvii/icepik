@@ -1136,7 +1136,7 @@ input:placeholder-shown {
 /* The details box grows with what's typed (where browsers can), up to about
    eight lines, instead of scrolling inside three. Empty, it's the three rows
    it was (3 lines and its padding; it has no border). "label" outranks the
-   touch sizes' min-height of 3rem further down. */
+   touch sizes' min-height of 3rem in styles/phones.css. */
 @supports (field-sizing: content) {
   .report-form label textarea {
     field-sizing: content;

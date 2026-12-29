@@ -4636,8 +4636,31 @@ if (wants("focus")) {
     check("Alt+Left and other shortcuts on Settings' tabs stay the browser's", !taken.length && (await tab(page, "places")), taken.join(", "));
     await page.keyboard.press("ArrowDown");
     check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
-    await page.waitForSelector(".settings .settings-section");
+    if (!(await tab(page, "alerts"))) await page.click("#settings-tab-alerts");
+    await page.waitForSelector(".settings .settings-section", { timeout: 10000 }).catch(() => {});
     check("Settings, Alerts: a screen reader finds no empty area, and no name twice", !(await areas(page, ".settings")).wrong, JSON.stringify(await areas(page, ".settings")));
+    await page.context().close();
+  }
+
+  // Safari drops the list from a list without markers, unless it is in a nav
+  // or says that it is one.
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    const silent = async (where) => (await page.evaluate(() =>
+      [...document.querySelectorAll("ul, ol")]
+        .filter((list) => list.checkVisibility() && !list.closest("nav, [aria-hidden='true']") && getComputedStyle(list).listStyleType === "none" && list.getAttribute("role") !== "list")
+        .map((list) => list.className || list.tagName),
+    )).map((name) => `${where}: ${name}`);
+    const found = await silent("map");
+    for (const name of ["places", "privacy"]) {
+      await openSettings(page, name);
+      found.push(...(await silent(name)));
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".modal-layer:not([hidden])", { state: "hidden" });
+      await page.waitForTimeout(600);
+    }
+    check("Lists without markers say that they are lists", !found.length, found.join(", "));
     await page.context().close();
   }
 

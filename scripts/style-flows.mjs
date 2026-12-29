@@ -237,29 +237,24 @@ for (const scheme of ["light", "dark"]) {
   });
   await page.waitForTimeout(400);
   const png = (await page.screenshot({ scale: "device" })).toString("base64");
-  // How far a row is from both rows beside it, on average, in steps of 255.
-  const step = await page.evaluate(async (png) => {
-    const ROWS = 60;
+  // Where that part ends it has faded into the lamp's own colour. How far the
+  // rows around its end are from that colour, on average, in steps of 255.
+  const most = await page.evaluate(async (png) => {
+    const [ABOVE, BELOW] = [6, 60];
     const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]));
-    const canvas = new OffscreenCanvas(image.width, ROWS);
+    const canvas = new OffscreenCanvas(image.width, ABOVE + BELOW + 1);
     const context = canvas.getContext("2d");
-    context.drawImage(image, 0, ROWS / 2 - Math.round(image.height * 0.3));
-    const { data } = context.getImageData(0, 0, image.width, ROWS);
-    const at = (x, y, color) => data[(y * image.width + x) * 4 + color];
-    let most = 0;
-    for (let y = 1; y < ROWS - 1; y++) {
+    context.drawImage(image, 0, ABOVE - Math.round(image.height * 0.3));
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const at = (x, y, color) => data[(y * canvas.width + x) * 4 + color];
+    const rows = Array.from({ length: ABOVE + BELOW - 5 }, (_, y) => {
       let sum = 0;
-      for (let x = 0; x < image.width; x++) {
-        sum += Math.max(...[0, 1, 2].map((color) => {
-          const [up, down] = [at(x, y - 1, color) - at(x, y, color), at(x, y + 1, color) - at(x, y, color)];
-          return up * down > 0 ? Math.min(Math.abs(up), Math.abs(down)) : 0;
-        }));
-      }
-      most = Math.max(most, sum / image.width);
-    }
-    return most;
+      for (let x = 0; x < canvas.width; x++) sum += Math.max(...[0, 1, 2].map((color) => Math.abs(at(x, y, color) - at(x, ABOVE + BELOW, color))));
+      return sum / canvas.width;
+    });
+    return Math.max(...rows);
   }, png);
-  check(`The lamp behind Log in has no line across it, ${scheme}`, step < 1.5, `${step.toFixed(2)} steps of 255`);
+  check(`The lamp behind Log in has no line across it, ${scheme}`, most < 2.5, `${most.toFixed(2)} steps of 255`);
   await page.context().close();
 }
 

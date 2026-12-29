@@ -514,9 +514,10 @@ const shows = (page, text) =>
 async function pressPost(page) {
   await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
   await page.waitForTimeout(550);
+  // Looked up before the press: it can close the form at once.
+  const phone = !(await page.locator(".report-form > .form-tip").count());
   await page.click(".modal .report-submit");
-  if (await page.locator(".report-form > .form-tip").count()) return;
-  await page.click(".post-check .primary-button");
+  if (phone) await page.click(".post-check .primary-button");
 }
 
 async function fillAndPost(page, description) {
@@ -1664,6 +1665,8 @@ if (wants("slow")) {
 }
 
 if (wants("lost")) {
+  // One after the other: a step that never comes fails, and the rest goes on.
+  const flow = (run) => run().catch((error) => check("...to its end", false, String(error).split("\n")[0]));
   const typed = "Two vans at the corner";
   const fillIn = async (page) => {
     await page.locator(".modal .choice").nth(1).click();
@@ -1691,7 +1694,7 @@ if (wants("lost")) {
       (text) => [...document.querySelectorAll(".report-list .report-row")].filter((row) => row.textContent.includes(text)).length,
       "Your post",
     );
-  for (const size of ["1280x800", "390x844"]) {
+  for (const size of ["1280x800", "390x844"]) await flow(async () => {
     const page = await newPage({ size, position: { latitude: 39.958, longitude: -75.158 } });
     await openReportForm(page);
     await fillIn(page);
@@ -1710,8 +1713,8 @@ if (wants("lost")) {
     check(`A report whose answer got lost isn't posted twice (${size})`, said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // Something is changed before the second press: still the same report.
     const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 } });
     await openReportForm(page);
@@ -1728,8 +1731,8 @@ if (wants("lost")) {
     check("...not with another kind chosen before the second press either", said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
-  }
-  for (const how of ["closed before the answer got lost", "cancelled after it"]) {
+  });
+  for (const how of ["closed before the answer got lost", "cancelled after it"]) await flow(async () => {
     // The report is on the map all the same. One made after that, on the same
     // spot, is a new one: it isn't taken for the lost one.
     const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 }, before: sooner });
@@ -1764,8 +1767,8 @@ if (wants("lost")) {
     check(`A new report on the same spot is posted, with the first one's form ${how}`, first === 1 && sent === 2 && (await own(page)) === 2, JSON.stringify({ first, sent, own: await own(page) }));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // The first form is cancelled after the lost answer, and its pin comes only
     // while a second form is open: whoever filled that one in hadn't seen it.
     const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 }, before: sooner });
@@ -1792,8 +1795,8 @@ if (wants("lost")) {
     check("A lost report whose pin comes while a new form is open isn't posted twice", early === 0 && late === 1 && said && answers.sent === 1 && seen.own === 1, JSON.stringify(seen));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // Without a connection the message comes back at once, at every press.
     const page = await newPage();
     await openReportForm(page);
@@ -1808,8 +1811,8 @@ if (wants("lost")) {
     await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
     check("The second press without a connection is answered within 2 seconds", Date.now() - start < 2000, `${Date.now() - start} ms`);
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // The report never arrived: the second press posts it.
     const page = await newPage();
     await openReportForm(page);
@@ -1837,8 +1840,8 @@ if (wants("lost")) {
     const said = await waitNotice(page, /posted/i).then(() => true, () => false);
     check("A report that never arrived is posted by the second press", said && (await own(page)) === 1, JSON.stringify({ said, own: await own(page) }));
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // The details box: what is typed there doesn't go to a browser's online
     // spellcheck, like the location's.
     const page = await newPage();
@@ -1868,8 +1871,8 @@ if (wants("lost")) {
     await row.click();
     check("...and doesn't ask when nothing was entered", await page.waitForSelector(".detail-card", { timeout: 3000 }).then(() => asked.length === 0, () => false), `${asked.length} asked`);
     await page.context().close();
-  }
-  {
+  });
+  await flow(async () => {
     // A vote waits for the phone's location. The card closes, or another one
     // opens, before it comes.
     for (const how of ["closed", "another card", "a report"]) {
@@ -1903,8 +1906,8 @@ if (wants("lost")) {
       check(`A vote that was still waiting for the location isn't sent once its card is gone (${how})`, votes.length === 0 && !/Thanks/.test(await notice(page)), `${votes.length} sent`);
       await page.context().close();
     }
-  }
-  {
+  });
+  await flow(async () => {
     // One lost request for a photo: it is asked for again once the
     // connection is back, or the page is in front again.
     for (const how of ["online", "in front again"]) {
@@ -1926,8 +1929,8 @@ if (wants("lost")) {
       check(`A photo that couldn't be loaded is asked for again (${how})`, both && asked.join() === "1,2,1", asked.join());
       await page.context().close();
     }
-  }
-  {
+  });
+  await flow(async () => {
     // The sightings are asked for newest first, both by the page's first
     // request and by the reloads: a project answers with a limited number.
     const asked = [];
@@ -1936,7 +1939,7 @@ if (wants("lost")) {
     await page.waitForTimeout(1000);
     check("The sightings are asked for newest first", asked.length > 1 && asked.every((order) => order === "created_at.desc"), JSON.stringify(asked));
     await page.context().close();
-  }
+  });
 }
 
 if (wants("card")) {
