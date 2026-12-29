@@ -6,8 +6,10 @@
 -- database/icepik_schema.sql. It adds functions, a table and a trigger, and
 -- replaces delete_my_account(), so pins, votes, profile totals and accounts
 -- all stay. It runs as one transaction (if any statement fails, nothing
--- changes) and is safe to run more than once. A fresh project doesn't need
--- it: database/icepik_schema.sql already includes all of this.
+-- changes). It can be run more than once, but it brings back its own, older
+-- delete_my_account(), which leaves the photos: run every later migration
+-- again after it (which ones: the end of this header). A fresh project
+-- doesn't need it: database/icepik_schema.sql already includes all of this.
 --
 -- Do these steps in order.
 --
@@ -62,7 +64,12 @@
 --
 -- If the username trigger ever blocks Supabase Auth, run
 --   drop function public.check_login_id() cascade;
--- then fix it and run this file again.
+-- then fix it and run this file again. After it, whatever the reason, run every
+-- later migration again too, in the order of their dates, because they
+-- replace the same functions:
+--   real project: 20261125, 20261217, 20261221, 20261229
+--   demo project: 20261217, 20261229, then icepik_demo_changes.sql
+-- 20261125_push_subscriptions.sql must never run on the demo project.
 -- =====================================================================
 
 begin;
@@ -122,7 +129,8 @@ revoke execute on function public.signed_in_with_password_recently() from public
 -- If this trigger ever blocks Supabase Auth, run
 --   drop function public.check_login_id() cascade;
 -- (drop trigger is refused: Supabase's Auth role owns auth.users), then fix it
--- and run the migration again to put it back.
+-- and run this file again to put it back, and then every later migration (the
+-- end of the header names them).
 create or replace function public.check_login_id()
 returns trigger
 language plpgsql

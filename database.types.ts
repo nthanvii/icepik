@@ -9,7 +9,6 @@ export type Database = {
           id: string;
           post_limit_count: number;
           post_limit_hour: string | null;
-          preferred_language: string;
           sightings_posted: number;
           votes_cast: number;
         };
@@ -19,7 +18,6 @@ export type Database = {
           id: string;
           post_limit_count?: number;
           post_limit_hour?: string | null;
-          preferred_language?: string;
           sightings_posted?: number;
           votes_cast?: number;
         };
@@ -28,7 +26,6 @@ export type Database = {
           id?: string;
           post_limit_count?: number;
           post_limit_hour?: string | null;
-          preferred_language?: string;
           sightings_posted?: number;
           votes_cast?: number;
         };
@@ -127,20 +124,17 @@ export type Database = {
       };
       sighting_votes: {
         Row: {
-          created_at: string;
           sighting_id: string;
           vote: Database["public"]["Enums"]["vote_type"];
           voter_id: string;
         };
         ComputedFields: never;
         Insert: {
-          created_at?: string;
           sighting_id: string;
           vote: Database["public"]["Enums"]["vote_type"];
           voter_id: string;
         };
         Update: {
-          created_at?: string;
           sighting_id?: string;
           vote?: Database["public"]["Enums"]["vote_type"];
           voter_id?: string;
@@ -282,6 +276,7 @@ export type Database = {
         };
       };
       photos_to_delete: { Args: Record<PropertyKey, never>; Returns: string[] };
+      purge_disputed_photos: { Args: Record<PropertyKey, never>; Returns: undefined };
       purge_expired_links: { Args: Record<PropertyKey, never>; Returns: undefined };
       purge_translations: { Args: Record<PropertyKey, never>; Returns: undefined };
       push_cell: { Args: { p_lat: number; p_lng: number }; Returns: number };
@@ -314,7 +309,6 @@ export type Database = {
         Returns: undefined;
       };
       replace_recovery_key: { Args: { p_user_id: string }; Returns: string };
-      set_my_language: { Args: { new_language: string }; Returns: undefined };
       signed_in_with_password_recently: { Args: Record<PropertyKey, never>; Returns: boolean };
       request_photo_purge: { Args: Record<PropertyKey, never>; Returns: undefined };
       reserve_sighting_photo: {
@@ -338,26 +332,6 @@ export type Database = {
       sighting_photo: {
         Args: { photo_position: number; target_sighting_id: string };
         Returns: { height: number; id: string; width: number }[];
-      };
-      sightings_near: {
-        Args: { pin_lat: number; pin_lng: number; radius_m?: number };
-        Returns: {
-          agent_count: number;
-          category: Database["public"]["Enums"]["sighting_category"];
-          confirm_count: number;
-          created_at: string;
-          description: string;
-          dispute_count: number;
-          distance_m: number;
-          expires_at: string;
-          id: string;
-          lat: number;
-          lng: number;
-          location_label: string;
-          vehicle_count: number;
-          verification_score: number;
-          verification_status: string;
-        }[];
       };
       vote_on_sighting: {
         Args: {

@@ -676,7 +676,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved |  |
-| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | after stage 2 |  |
+| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
 | 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed | done, `d6712ac`, in pull request 38 |
 | 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed | done, `3316fbf`, in pull request 38 |
 | 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed | done, `ce49c72`, in pull request 38 |
@@ -796,18 +796,18 @@ One line for each item. The details are under its ID further down. "First" means
 | 8.13 | Names nobody uses | A | 3 | low | small | yes | approved |  |
 | 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
 | 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
-| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | after stage 2 |  |
+| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, with an hourly job of its own. The SQL check fails on `704cf87` and passes after |
 | 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved | done in stage 1 |
-| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | after stage 2 |  |
-| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | after stage 2 |  |
-| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | after stage 2 |  |
-| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides | after stage 2 |  |
-| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes | after stage 2 |  |
+| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`: the order of the files and a query that shows which ones a project has are in `docs/database-handoff.md` |
+| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
+| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | yes, 29 December 2026 | done: `7082232`, `34b8986`. The SQL check fails on `704cf87` and passes after |
+| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides | yes, 29 December 2026 | done, votes only: `7082232`. Details given to the owner |
+| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
 | 9.8 | After an account was deleted on another device, posting and voting only say "Something went wrong" | B | 3 | low | small | optional | after stage 2 |  |
 | 9.9 | A signed-in person can write a sighting straight to the database, past the rules that only the server action has | B | 3 | medium | large | no | after stage 2 |  |
-| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | after stage 2 |  |
-| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | after stage 2 |  |
-| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | `docs/` approved, `database/` after stage 2 |  |
+| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, `34b8986`. Details given to the owner |
+| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | yes, 29 December 2026 | done: `7082232`. `verification_score` stays |
+| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`, `34b8986` |
 | 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, `eslint-config-next` in stage 2 |
 | 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
 | 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
@@ -3795,6 +3795,18 @@ Every fix in `database/` changes something under Must stay, so it is group B and
   - schema:141-146: the comment "Verification factor: 0.00 to 1.00 ..." now stands above `photo_count`, not above `verification_score`.
 - Fix: correct them. The printed copy of the server actions in the same doc is already in area 4's and area 5's lists.
 - Checks: none.
+
+### Part 1 of stage 3: what its two reviews found and left alone
+
+`20261229_database_fixes.sql` was run on the real project by the owner on 29 December 2026. All of these are really rare, so nothing was changed for them.
+
+- A photo that finishes uploading just as its sighting's photos are deleted because it became Disputed can leave a gap in the order of the photos.
+- Deleting an account while the hourly clean-up runs can end with one of the two refused ("deadlock detected"). The clean-up runs again an hour later, and the person can press again. The same was possible before.
+- Both hourly jobs may ask for the photo files to be deleted in the same minute. The second request finds nothing to do.
+- A house number stays in a label when a direction with no street name follows it, such as "1234 South & Broad St" or "1234 N, Broad St": a numbered street, "200 South", looks the same. ICEPik's own suggestion is always a block, never a house number.
+- Running the migration while someone deletes an account can stop it with "deadlock detected". Nothing is changed then, and running it again works.
+- Found by the review of the pull request: with more than about 100,000 accounts, posts and votes sent at the full hour wait a second or more, because the clean-up writes every account in one go (1.5 to 3.5 seconds with 200,000). Below that nobody notices. If ICEPik ever gets that big, save after every 500 accounts.
+- Found by the same review: two photos of one report that get ready in the same few milliseconds can count as one, until the next change of its photos. If `refresh_photo_count` is changed for another reason, make the second one wait, and check 9.12 again.
 
 ## Already found by other areas, confirmed here from the SQL (area 9)
 
