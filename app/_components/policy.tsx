@@ -9,7 +9,8 @@ import type { MessageKey } from "@/lib/i18n/core";
 // the choice of light or dark on 22 December 2026, the closed Know Your
 // Rights card, the choice of miles or kilometers and the distances in both units
 // on 23 December 2026, the choice of language and what Vercel can tell from its
-// download on 28 December 2026. The words live in messages/en.json (one message per list item, tier
+// download on 28 December 2026, and what "Translate with Google" sends on 29
+// December 2026. The words live in messages/en.json (one message per list item, tier
 // 1); changing them changes the terms, so it needs the owner's approval and a
 // new POLICY_VERSION (policy-version.ts).
 const TERMS: MessageKey[] = [
@@ -30,6 +31,7 @@ const PRIVACY: MessageKey[] = [
   "policy.privacy.location",
   "policy.privacy.blueDot",
   "policy.privacy.providers",
+  "policy.privacy.translations",
   "policy.privacy.noAnonymity",
   "policy.privacy.alertsOptional",
   "policy.privacy.alertsServer",
@@ -60,7 +62,11 @@ export function PolicyText() {
       <h3>{t("policy.privacyHeading")}</h3>
       <ul>
         {PRIVACY.map((key) => (
-          <li key={key}>{tr(key, undefined, tags)}</li>
+          <li key={key}>
+            {tr(key, undefined, tags)}
+            {/* Google's own words, in English in every language. */}
+            {key === "policy.privacy.translations" && <p lang="en">{t("policy.privacy.googleDisclaimer")}</p>}
+          </li>
         ))}
       </ul>
     </div>

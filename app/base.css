@@ -748,6 +748,17 @@ summary {
   color: var(--text);
 }
 
+/* A word too long for its line may break, or with large text it would make
+   every line of the list wider than the screen. */
+.policy li {
+  overflow-wrap: anywhere;
+}
+
+/* Google's disclaimer. */
+.policy li p {
+  margin-top: 0.5rem;
+}
+
 @media (width < 1280px) {
   :root {
     --layout: tablet;

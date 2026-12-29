@@ -116,7 +116,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `sightings_near(pin_lat, pin_lng, radius_m = 1609)` | Anyone | Active pins within `radius_m` meters, nearest first, each with `distance_m`. Only for a pin dropped on the map, never home or work |
 | `vote_on_sighting(target_sighting_id, my_vote, my_lat, my_lng)` | Signed in | Called by the voteOnSighting server action. Confirms or disputes after checking the voter is within 1 km; returns the updated pin |
 | `delete_my_sighting(target_sighting_id)` | Signed in | Called by the deleteSighting server action. Deletes your own active pin |
-| `set_my_language(new_language)` | Signed in | Not used, and not to be: the choice of language stays on the device |
+| `set_my_language(new_language)` | Signed in | Not used, and not to be: the choice of language is saved on the device only |
 | `delete_my_account()` | Signed in | Deletes the account and its private records; its pins stay on the map. A saved account needs a password sign-in in the last 10 minutes, from a session that still exists |
 | `create_recovery_key()` | Saved accounts, within 10 minutes of a password sign-in, from a session that still exists | Creates or replaces your recovery key and returns it once; any older key stops working |
 | `has_recovery_key()` | Signed in | Whether you have a recovery key; ask a saved account without one to make one |
@@ -1059,9 +1059,9 @@ Done on the real project on 17 December 2026. Still to do on the demo project; t
 
 ## Sighting description translation
 
-**Switched off** (`descriptionTranslation: false` in `lib/features.ts`) until the owner has approved the new privacy policy and the steps below are done. While it's off, no card shows the button and the server answers every request with `translationOff`. `/demo` never has the button.
+**Switched on 29 December 2026**, with the owner's approval of the policy text: `descriptionTranslation` in `lib/features.ts` is `true`. Setting it back to `false` hides the button, and the server then answers every request with `translationOff`. `/demo` never has the button. Vercel's previews have no key, so there a press says that translation isn't set up yet.
 
-What happens when it's on:
+What happens:
 
 1. A reader presses “Translate with Google”. The page sends the sighting's id and the app's language to `POST /api/translate` (`app/api/translate/route.ts`), in the body and without the session cookie. The browser never sends the text. It's a route handler and not a server action, because a browser sends its server actions one at a time: a vote would wait for a slow translation.
 2. The server calls `start_translation()`. A saved translation goes straight back to the reader. If another request is asking Google for the same one right now, the server looks again every half second, for up to 9 seconds.
@@ -1088,9 +1088,11 @@ What Vercel's logs can show. No line ever holds a text, an id or a language:
 | `Translate: no usable answer from Google` | The connection failed, or the answer had no translation in it that can be kept |
 | `Translate: not kept, the database answered <code>` | Google answered, but it couldn't be saved. The reader got the translation all the same |
 
-Google's [attribution rules](https://docs.cloud.google.com/translate/attribution): its badge stands beside every translation, unaltered, and links to `http://translate.google.com` (`public/google-translate/README.md`). Google's disclaimer has to be on the site or in the app: it's in the draft below. The HTML marking for machine translations is only for pages that search engines can read. ICEPik's translations appear only after a press, so they need none.
+Google's [attribution rules](https://docs.cloud.google.com/translate/attribution): its badge stands beside every translation, unaltered, and links to `http://translate.google.com` (`public/google-translate/README.md`). Google's disclaimer has to be on the site or in the app: it's in the privacy policy. The HTML marking for machine translations is only for pages that search engines can read. ICEPik's translations appear only after a press, so they need none.
 
 ### Owner steps for translation
+
+The owner did steps 1 to 5 by 29 December 2026. They stay here for a new project or a new key.
 
 1. **Merge it switched off.** Nothing changes on the site.
 2. **Supabase, real project only.** SQL Editor → New query → paste `database/migrations/20261221_description_translation.sql` → Run. It is one transaction, and running it twice is safe. The last result must say `true` three times: `anon_blocked`, `signed_in_blocked`, `server_allowed`. A fresh project gets the same from `database/icepik_schema.sql`. The demo project doesn't need it.
@@ -1100,30 +1102,21 @@ Google's [attribution rules](https://docs.cloud.google.com/translate/attribution
    - Make a key (APIs & Services → Credentials → Create credentials → API key), and under "API restrictions" allow only the Cloud Translation API.
    - Set Google's own limit (IAM & Admin → [Quotas & System Limits](https://console.cloud.google.com/iam-admin/quotas?service=translate.googleapis.com) → "Characters sent to general model per project per day (v2 and v3)" → Edit) to 30,000. Without it there is no limit at Google. It only matters if ICEPik's own count ever fails, and is twice as high because Google's day starts at midnight Pacific time and ICEPik's at midnight UTC.
 4. **Vercel.** Add the key as `GOOGLE_TRANSLATE_API_KEY`, in **Production** only, with **Sensitive** turned on. Vercel uses it from the next deployment on, which step 6 brings. `SUPABASE_SECRET_KEY` is already there. Don't add `GOOGLE_TRANSLATE_URL` or `NEXT_PUBLIC_FEATURES_FOR_CHECKS`: they are for checks, and the live site ignores them.
-5. **Approve the policy text** below, or change it.
-6. **Switch it on,** in one change:
-   - First the button's 13 texts have to be there in Spanish and Indonesian (`npm run i18n:check` names what's missing). Until then those readers would see the button in English, and "This description is already in English." under a Spanish text.
-   - `descriptionTranslation: true` in `lib/features.ts`.
-   - The policy text in every language, directly after "What our providers see", because the item after that says who can be made to hand over what they have. In "What this device keeps", "these choices are never sent to us" needs an exception: a press on Translate sends the language.
-   - Google's disclaimer directly under that policy text, word for word, so in English in every language: with `lang="en"`, and with "stays untranslated" in its note, which `npm run i18n:check` then accepts.
-   - The line "Your choices stay on this device." in Settings, General (`settings.leadGeneral` and its note), in every language. It stands above the choice of language, so it needs the same exception, or should only say that the choices are saved on this device.
-   - A new `POLICY_VERSION`, after which everyone agrees again.
-   - For the changed Spanish and Indonesian texts, as in "A translation pass" (`docs/translation.md`): make each change with `decisions.mjs add`, which logs it and writes it into the language file (it refuses a text that was already changed by hand). After the approval run `npm run i18n:stamp -- --lang es` and `npm run i18n:stamp -- --lang id`. Otherwise the check refuses them.
-   - `node scripts/translate-flows.mjs` before and after. It starts `next dev`, which changes `AGENTS.md`: leave that file out of the commit.
-   - The layout check will list the cards as taller, because of the button: look at them, and record its baseline again only with your OK.
+5. **Approve the policy text** (below).
+6. **Switch it on.** Done in one change on 29 December 2026: `descriptionTranslation`, the policy text with Google's disclaimer in every language, the line about the choices in Settings, General, and `POLICY_VERSION`, after which everyone agrees again. The sighting's card is taller because of the button, 48 px on a phone and 27 px on a computer. The layout baseline has the new height, with the owner's OK.
 7. **Try it on the live site.** Translate a sighting, then translate it again on another phone in the same language. In the SQL Editor, `select * from public.translation_usage;` should have counted its characters once. (Another language is asked for and counted once more, and other readers' translations of that day are in the same number.) Vercel's logs should have no line that starts with `Translate:`.
 
 If tries with a wrong key have used up the day's characters, `delete from public.translation_usage;` in the SQL Editor starts the day's count again. To switch it off again, set `descriptionTranslation` back to `false`. If Google's key ever leaks, delete it in Google Cloud, make a new one, change it in Vercel and redeploy (Deployments > ⋯ > Redeploy).
 
-### Draft for the privacy policy
+### The policy text
 
-A draft: the owner decides on the words before it goes into `app/_components/policy.tsx`.
+Approved by the owner on 29 December 2026, with `POLICY_VERSION` `2026-12-29`. The words are in `messages/en.json`:
 
-> **Translations.** When you press “Translate with Google” under a sighting, our server sends its description to Google as it was written, with any place or name in it, and the language you use ICEPik in. We don't send Google your IP address, your account or the pin's position. Google's badge beside a translation is a link: if you open it, Google sees your IP address, as any website does. We save the translation without recording who asked for it, and delete it within an hour after the sighting leaves the map. Anyone can ask for a translation of a description you wrote. Google says it holds the text only briefly and doesn't use it to improve its translations. Automatic translations can be wrong.
+- `policy.privacy.translations`, directly after "What our providers see", because the item after it says who can be made to hand over what they have.
+- `policy.privacy.googleDisclaimer`, Google's disclaimer under it, word for word. So it stays in English in every language, marked with `lang="en"`.
+- `policy.privacy.deviceKeeps`: the choices kept on the device are never sent to us, except the language, with a press on the button.
 
-Google's disclaimer, word for word, to go under it:
-
-> THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+If the button is ever switched off for good, these go back in the same change, with a new `POLICY_VERSION`.
 
 ## Done when
 
@@ -1153,9 +1146,9 @@ Run these on two real phones (A and B) against the Supabase project before calli
 
 These are outside the MVP schema. Ask before building screens that need them.
 
-- **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (since 17 December 2026 it is `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
+- **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (on 17 December 2026 it was `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports; `app/_components/policy-version.ts` has today's, and `policy.tsx` says what came later). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
 - **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up, so photos are off on `/demo` (`demoPhotos`). What a photo shows is sent as it is, apart from the black covers the reporter puts on it in the form (since 21 December 2026): nothing finds faces or licence plates by itself, so the form asks people to cover them, and the policy says the picture is sent as it shows. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
-- **Description translation: built, switched off.** See [Sighting description translation](#sighting-description-translation) for what the owner still has to do.
+- **Description translation: on since 29 December 2026.** Step 7 of its [owner steps](#owner-steps-for-translation), the try on the live site, is still open.
 - **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.
 - **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.

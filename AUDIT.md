@@ -383,7 +383,7 @@ All checks pass on the final build, except the four known failures of the access
 
 ## The Translate button
 
-"Translate with Google" under a sighting's description, on the branch `translate-descriptions` (pull request nthanvii/icepik#42). It isn't one of the items below: it was made during this work. The owner asked for it to be finished so that it needs no audit later, so its audit is here. It ships switched off (`descriptionTranslation` in `lib/features.ts`). How it works and the owner's steps to switch it on: `docs/database-handoff.md`, "Sighting description translation".
+"Translate with Google" under a sighting's description, on the branch `translate-descriptions` (pull request nthanvii/icepik#42). It isn't one of the items below: it was made during this work. The owner asked for it to be finished so that it needs no audit later, so its audit is here. It was merged switched off on 28 December 2026 (`descriptionTranslation` in `lib/features.ts`), and switched on with the policy text of 29 December 2026. How it works: `docs/database-handoff.md`, "Sighting description translation".
 
 ### What was found, and what was done
 
@@ -461,10 +461,6 @@ Seen in other code on the way, for stage 3: `next dev` rewrites a block in `AGEN
 
 Not tried: the real Google, Vercel and Supabase, real phones, and real screen readers.
 
-### Still missing
-
-The button's 13 texts in Spanish and Indonesian. `npm run i18n:check` therefore reports 26 problems once this branch is on `main`. Nobody sees them while the button is off. They have to be there before it is switched on, and before stage 3 starts.
-
 ### Checks on the last version
 
 | Check | Result |
@@ -479,7 +475,7 @@ The button's 13 texts in Spanish and Indonesian. `npm run i18n:check` therefore 
 | The whole way: browser, server, private Supabase, stand-in for Google | 14 of 14 |
 | Safari's engine and Firefox | 34 and 32 of 35. One is the extra 6 KB above; the three in Firefox come from the test tool (it can't simulate dark mode there, and shows no focus ring after a scripted focus) and passed when tried by hand |
 | Types and lint | clean |
-| `npm run i18n:check` | only the 13 texts above, in both languages |
+| `npm run i18n:check` | only the button's 13 texts, in Spanish and Indonesian. They came to `main` after it, in `741109a` |
 | Size with the button off | 1.2 KB more JavaScript (compressed, all pages together) |
 
 Two of these checks fail on `main` alone. "The choice under it works after half a second" (`setup-flows.mjs --only twice`) pressed the choice of light or dark, but since 28 December 2026 the choice of language is in that place; and `--only outdated` expected the account right after the terms. ICEPik does the right thing in both, and both checks were repaired on this branch. A third, the double tap on a photo's tile, fails now and then on `main` too: it depends on how fast the test presses (known since stage 1).
@@ -3898,7 +3894,7 @@ Done on 24 December 2026 from this file, the notes, searches and two scratch too
 
 **Copied code**: under 1 percent in the app and the styles. What is worth sharing has an item: 1.24, 4.21, 5.19, 5.22, 6.11, 6.12, 6.13, 7.23, and 8.12 to 8.14 for the styles.
 
-**Dead code**: every unused export has an item (1.24, 3.20, 4.22, 5.23, 6.14, 7.24, 8.13, 9.10). The color and white badges in `public/google-translate/` are used by the Translate button, which ships switched off. The greyscale ones and the SVGs aren't used.
+**Dead code**: every unused export has an item (1.24, 3.20, 4.22, 5.23, 6.14, 7.24, 8.13, 9.10). The color and white badges in `public/google-translate/` are used by the Translate button. The greyscale ones and the SVGs aren't used.
 
 **Packages**: none is unused. `leaflet-providers` and its types go with 3.6. `react-dom` is named in no file, but Next.js needs it.
 

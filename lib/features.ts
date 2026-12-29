@@ -11,8 +11,10 @@ const SHIPPED = {
   // demo project has the photo migration, the purge-photos function and its
   // Vault secrets (docs/database-handoff.md, "Owner steps for photos").
   demoPhotos: false,
-  // Stays off until the updated privacy policy is in place.
-  descriptionTranslation: false,
+  // The button "Translate with Google" under a sighting: switched on 29
+  // December 2026, with the owner's approval of the policy text
+  // (POLICY_VERSION 2026-12-29). /demo never has it.
+  descriptionTranslation: true,
 } as const;
 
 export type Feature = keyof typeof SHIPPED;
