@@ -116,8 +116,9 @@ for (const scheme of ["light", "dark"]) {
 {
   const page = await open({ size: "390x844" });
   await STEPS.pick(page);
-  await page.focus(".leaflet-container");
-  await page.keyboard.press("ArrowRight");
+  // The map has the focus already, but from a tap: away and back by key.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   const hint = page.locator(".pick-key-hint");
   const shown = await hint.waitFor({ timeout: 5000 }).then(() => true, () => false);
   check("Phone: the keyboard's hint while choosing a spot is 16px", shown && (await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))) >= 16, shown ? "smaller" : "not shown");
@@ -156,8 +157,9 @@ for (const scheme of ["light", "dark"]) {
       }
     };
     for (const sheet of document.styleSheets) walk(sheet.cssRules, []);
-    // Takes the hover colour off again; harmless on a touch screen.
-    return found.filter((one) => !/aria-expanded/.test(one));
+    // One rule only takes the hover colour off again, and the map's packages
+    // bring some of their own, for parts ICEPik doesn't show or has restyled.
+    return found.filter((one) => !/aria-expanded/.test(one) && !/^\.(leaflet|maplibregl)-/.test(one));
   });
   check("Every hover style asks for a pointer that can hover", !bare.length, `${bare.length}: ${bare.join(" | ")}`);
   const locate = page.locator(".map-control").first();

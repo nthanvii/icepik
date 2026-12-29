@@ -38,7 +38,7 @@ export function NoticeBox({
   const swipe = useRef<{ id: number; x: number; dx: number } | null>(null);
   function endSwipe(box: HTMLElement) {
     swipe.current = null;
-    // Without the mark, the notice glides back (globals.css).
+    // Without the mark, the notice glides back (motion.css).
     box.removeAttribute("data-swiping");
     box.style.removeProperty("translate");
     box.style.removeProperty("opacity");

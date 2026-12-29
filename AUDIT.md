@@ -856,19 +856,19 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | approved for stage 3 | done: `44f8343`, the second and the third case; the first (two tabs) is really rare and stays. `alerts-flows.mjs --only teardown` |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
 | 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
-| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides | yes, 29 December 2026 |  |
-| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes | approved |  |
-| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes | approved |  |
-| 8.13 | Names nobody uses | A | 3 | low | small | yes | approved |  |
-| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
-| 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
+| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. The thin line above the buttons is as before, as the owner decided. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides | yes, 29 December 2026 | done: `9b3debf`. The rule without effect is deleted, so the dialog keeps today's width, as the owner decided |
+| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. Every button also has a pressed colour of its own now, for people who asked for less motion. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes | approved | done: `94d9920` |
+| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes | approved | done: `927b0d4` |
+| 8.13 | Names nobody uses | A | 3 | low | small | yes | approved | done: `c708639` |
+| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved | done: `ab98be5`. `app/globals.css` (2,029 lines) and twelve files in `app/styles/`. The finished stylesheet has the same rules in the same order. `scripts/glass-contrast.mjs` finds the files in `map-app.tsx` by itself |
+| 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved | done: `fa3b6cf` |
 | 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, with an hourly job of its own. The SQL check fails on `704cf87` and passes after |
 | 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved | done in stage 1 |
 | 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`: the order of the files and a query that shows which ones a project has are in `docs/database-handoff.md` |
@@ -882,9 +882,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | yes, 29 December 2026 | done: `7082232`. `verification_score` stays |
 | 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`, `34b8986` |
 | 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, `eslint-config-next` in stage 2 |
-| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
-| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
-| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
+| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved | done: `65272e6` |
+| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved | done: `583d4ae` |
+| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved | nothing to change: measured on 29 December 2026 in Spanish and Indonesian at 1280x800, 1024x768, 820x1180 and 390x844, with normal and with wide text spacing. The card shows all its lines, and no word in the side bar is wider than the bar |
 
 # Findings
 
