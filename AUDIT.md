@@ -718,7 +718,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.31 | A new cover isn't centred on the tap when the photo is small on screen | C | first | low | small | yes | approved | done, `371a992`, in pull request 38 |
 | 4.32 | The same message twice is announced only once | C | 3 | low | small | yes, low | approved | done: `1310a67` and `3c91f7f`, the same check |
-| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 4.33 | Photos and votes send updates that change nothing to every open map | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
 | 4.34 | On a busy phone, the end of a drag is lost when "Done" follows at once | C | first | low | small | yes | found later, no answer needed | done, `d6712ac`, in pull request 38 |
 | 4.35 | When the account changes in another tab, covers being drawn are lost and the photo can go out without them | C | first | low | small | yes | found later, no answer needed | done, `3316fbf`, in pull request 38 |
 | 4.36 | "Move pin" while a photo is being prepared: the photo opens out of sight and freezes the map | C | first | low | small | yes | found later, no answer needed | done, `ce49c72`, in pull request 38 |
@@ -838,18 +838,18 @@ One line for each item. The details are under its ID further down. "First" means
 | 8.13 | Names nobody uses | A | 3 | low | small | yes | approved |  |
 | 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
 | 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
-| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, with an hourly job of its own. The SQL check fails on `704cf87` and passes after |
 | 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved | done in stage 1 |
-| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | yes, 29 December 2026 |  |
-| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides | yes, 29 December 2026 |  |
-| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`: the order of the files and a query that shows which ones a project has are in `docs/database-handoff.md` |
+| 9.4 | The files never grant the browser roles the right to read the tables, and the photos table may be missing it | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
+| 9.5 | The rule that removes a house number also removes the number of a numbered street | B | 3 | medium | small | yes | yes, 29 December 2026 | done: `7082232`, `34b8986`. The SQL check fails on `704cf87` and passes after |
+| 9.6 | Privacy when an account is deleted | B | 3 | medium | medium | owner decides | yes, 29 December 2026 | done, votes only: `7082232`. Details given to the owner |
+| 9.7 | Two votes on one sighting at the same moment can make one of them fail | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`. The SQL check fails on `704cf87` and passes after |
 | 9.8 | After an account was deleted on another device, posting and voting only say "Something went wrong" | B | 3 | low | small | optional | no, 29 December 2026 | not done: the owner's answer |
 | 9.9 | A signed-in person can write a sighting straight to the database, past the rules that only the server action has | B | 3 | medium | large | no | no, 29 December 2026 | not done: the owner's answer |
-| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | yes, 29 December 2026 |  |
-| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 9.12 | Privacy: what the hourly clean-up leaves in the database | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, `34b8986`. Details given to the owner |
+| 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | yes, 29 December 2026 | done: `7082232`. `verification_score` stays |
+| 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`, `34b8986` |
 | 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, `eslint-config-next` in stage 2 |
 | 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
 | 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
