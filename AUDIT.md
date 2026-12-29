@@ -3805,6 +3805,8 @@ Every fix in `database/` changes something under Must stay, so it is group B and
 - Both hourly jobs may ask for the photo files to be deleted in the same minute. The second request finds nothing to do.
 - A house number stays in a label when a direction with no street name follows it, such as "1234 South & Broad St" or "1234 N, Broad St": a numbered street, "200 South", looks the same. ICEPik's own suggestion is always a block, never a house number.
 - Running the migration while someone deletes an account can stop it with "deadlock detected". Nothing is changed then, and running it again works.
+- Found by the review of the pull request: with more than about 100,000 accounts, posts and votes sent at the full hour wait a second or more, because the clean-up writes every account in one go (1.5 to 3.5 seconds with 200,000). Below that nobody notices. If ICEPik ever gets that big, save after every 500 accounts.
+- Found by the same review: two photos of one report that get ready in the same few milliseconds can count as one, until the next change of its photos. If `refresh_photo_count` is changed for another reason, make the second one wait, and check 9.12 again.
 
 ## Already found by other areas, confirmed here from the SQL (area 9)
 

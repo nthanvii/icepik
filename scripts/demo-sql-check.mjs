@@ -298,10 +298,17 @@ try {
       return seen === "1,0,1,1,1,0" || seen;
     });
     check("...and a visitor can't ask for the private tables", () => {
-      const open = PRIVATE.filter((table) => !refused(() => visitor(`select 1 from public.${table}`, database)));
+      const open = PRIVATE.filter((table) => !refused(() => visitor(`select 1 from public.${table}`, database)) ||
+        sql(`select has_table_privilege('anon', 'public.${table}', 'insert, update, delete, truncate')`, database) !== "f");
       return !open.length || open.join();
     });
   }
+
+  check("Visitors and signed-in people can call only the functions meant for them", () => {
+    const may = ["anon", "authenticated"].map((role) => sql(`select string_agg(proname, ' ' order by proname) from pg_proc
+      where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('${role}', oid, 'execute')`, "fresh"));
+    return may.join(" | ") === "distance_m sighting_photo | create_recovery_key delete_my_account delete_my_sighting distance_m has_recovery_key reserve_sighting_photo sighting_photo vote_on_sighting" || may.join(" | ");
+  });
 
   // --- The rules for a sighting -------------------------------------------
   check("A house number goes, and the number of a numbered street stays", () => {
@@ -310,6 +317,8 @@ try {
       ["1234 Mile Rd", "Mile Rd"], ["1234 Sand St", "Sand St"], ["1234 North Street", "North Street"], ["1234  W  Girard Ave", "W  Girard Ave"], ["1234 Eandale Rd", "Eandale Rd"],
       ["1234b S & Broad St", "S & Broad St"], ["12-34 S, Philadelphia", "S, Philadelphia"], ["1234 W Y St", "W Y St"], ["1234 E Dan Beard Dr", "E Dan Beard Dr"],
       ["1234 East, 200 South", "East, 200 South"], ["1234 East 200 South", "East 200 South"],
+      ["  1234 N Broad St", "N Broad St"], ["12 Miles Ave", "Miles Ave"], ["1200 Blocker St", "Blocker St"], ["1234 E Anderson St", "E Anderson St"],
+      ["200 North"], ["200 West"], ["200 N"], ["200 E"], ["200 W"],
       ["200 South"], ["200  South"], ["200 S"], ["300 East & 400 South"], ["300 East and 400 South"], ["300 East y 400 South"], ["300 East dan 400 South"],
       ["200 South, blok 1200"], ["200 South, Salt Lake City"], ["200 South and State St"], ["1200-1300 block of N Broad St"], ["8 Mile Road"], ["12  Mile Rd & Main St"], ["5th St & Market St"], ["1200 block of N Broad St"], ["1200  block of N Broad St"], ["Cuadra 1200 de N Broad St"],
     ];
@@ -369,6 +378,11 @@ try {
   const cleanUp = (database) => {
     for (const job of sql("select command from cron.job where schedule = '0 * * * *' order by jobname", database).split("\n")) sql(job, database);
   };
+  // Supabase's Vault, and pg_net, which only counts what it is asked to send.
+  sql(`create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+       insert into vault.decrypted_secrets values ('icepik_purge_photos_url', 'https://stand-in.invalid'), ('icepik_purge_photos_secret', 'made up');
+       create schema net; create table net.asked (number serial);
+       create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds integer) returns bigint language sql as 'insert into net.asked default values; select 1::bigint';`, "rules");
   check("The photos of a Disputed sighting go at the next clean-up, but not one that is being sent, nor another sighting's", () => {
     const me = person("rules", true);
     const [disputed, other] = [post(me, "rules"), post(me, "rules")];
@@ -376,11 +390,13 @@ try {
     for (const id of [gone, stays]) sql(`select public.photo_uploaded('${id}')`, "rules");
     for (const id of [gone, sending, stays]) sql(`insert into storage.objects (bucket_id, name) values ('sighting-photos', '${id}.jpg')`, "rules");
     for (let n = 0; n < 2; n++) vote(person("rules"), disputed, "dispute", "rules");
+    sql("select public.purge_disputed_photos()", "rules");
+    const asked = sql("select count(*) from net.asked", "rules");
     cleanUp("rules");
     const left = sql(`select string_agg(id::text, ' ' order by ready) from public.sighting_photos where sighting_id in ('${disputed}', '${other}')`, "rules");
     const files = sql("select string_agg(name, ' ') from public.photos_to_delete() name", "rules");
     const counts = sql(`select photo_count from public.sightings where id = '${disputed}'`, "rules") + sql(`select photo_count from public.sightings where id = '${other}'`, "rules");
-    return (left === `${sending} ${stays}` && files === `${gone}.jpg` && counts === "01") || `${left === `${sending} ${stays}`} ${files === `${gone}.jpg`} ${counts}`;
+    return (left === `${sending} ${stays}` && files === `${gone}.jpg` && counts === "01" && asked === "1") || `${left === `${sending} ${stays}`} ${files === `${gone}.jpg`} ${counts} ${asked}`;
   });
 
   const linked = () =>
@@ -435,7 +451,11 @@ try {
     const same = rows() === before;
     vote(stays, pins[0], "dispute", "links");
     const after = sql(`select confirm_count, dispute_count, (select count(*) from public.sighting_votes) from public.sightings where id = '${pins[0]}'`, "links");
-    return (same && after === "0|1|1") || `${same ? "unchanged" : "changed"}, then ${after}`;
+    // A confirmation also keeps its sighting on the map.
+    sql(`update public.sightings set expires_at = now() + interval '1 hour' where id = '${pins[1]}'`, "links");
+    vote(stays, pins[1], "confirm", "links");
+    const kept = sql(`select confirm_count, expires_at > now() + interval '119 minutes' from public.sightings where id = '${pins[1]}'`, "links");
+    return (same && after === "0|1|1" && kept === "1|t") || `${same ? "unchanged" : "changed"}, then ${after}, then ${kept}`;
   });
 
   // --- The migration --------------------------------------------------------
@@ -457,16 +477,25 @@ try {
     drop function public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations cascade;
     delete from cron.job where jobname in ('purge-translations', 'purge-push-subscriptions');`;
   const migration = () => read("migrations/20261229_database_fixes.sql");
+  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, the demo.
+  const query = readFileSync(new URL("../docs/database-handoff.md", import.meta.url), "utf8").match(/```sql\n(select '20261116[^`]+)```/)[1];
+  const files = (database) => sql(query, database).split("\n").map((line) => line.at(-1)).join("");
+  const seen = [];
   check("The new migration, on an older project and run twice, makes the same as icepik_schema.sql", () => {
     sql(OLDER, "before");
     sql(read("migrations/20261217_sighting_photos.sql"), "before");
     if (sql(EVERYTHING, "before") === sql(EVERYTHING, "fresh")) return "the older project was no older";
+    seen.push(files("before"));
     const said = [1, 2].map(() => sql(migration(), "before"));
     if (!said.every((text) => /^(t\|)+t$/.test(text.split("\n").at(-1)))) return `its last lines say ${said.join(" and ")}`;
     return differs("before", "fresh");
   });
   check("...and again when the two migrations before it ran again, as the steps say", () => {
-    for (const file of ["20261116_recovery_keys.sql", "20261217_sighting_photos.sql"]) sql(read(`migrations/${file}`), "before");
+    seen.push(files("before"));
+    for (const file of ["20261116_recovery_keys.sql", "20261217_sighting_photos.sql"]) {
+      sql(read(`migrations/${file}`), "before");
+      seen.push(files("before"));
+    }
     if (differs("before", "fresh") === true) return "nothing was brought back";
     sql(migration(), "before");
     return differs("before", "fresh");
@@ -481,18 +510,23 @@ try {
     if (own() !== before) return "the demo's rules changed";
     sql(confirmed, "bare");
     if (own() !== before) return "the demo's file brought other rules";
+    seen.push(files("bare"));
     // The samples' counts have no votes behind them: the first real vote replaces them.
     const [pin, who] = [sql("select id from public.sightings where verification_status = 'verified'", "bare"), person("bare")];
     vote(who, pin, "dispute", "bare");
     const said = sql(`select confirm_count, dispute_count, verification_status from public.sightings where id = '${pin}'`, "bare");
     return said === "0|1|disputed" || said;
   });
+  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttff,tttttf,ttfttf,ttttff,tftftt" || seen.join());
   check("Where the photo migration or the recovery keys are missing, it stops before it changes anything", () => {
     const wrong = [];
     for (const [missing, file] of [
       ["drop table public.sighting_photos cascade", "20261217"],
       ["drop table public.recovery_keys cascade", "20261116"],
       ["create or replace function public.delete_my_account() returns void language sql as 'select null::void'", "20261217"],
+      ["drop function public.request_photo_purge", "20261217"],
+      ["drop function public.signed_in_with_password_recently", "20261116"],
+      ["drop table public.sightings cascade", "icepik_schema.sql"],
     ]) {
       copy("missing", "bare");
       sql(OLDER + missing, "missing");
