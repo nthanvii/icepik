@@ -419,8 +419,6 @@ const viewer = (page) => page.locator("dialog.photo-viewer[open]");
 async function choose(page, files, { keep = false } = {}) {
   await page.setInputFiles('.modal .photo-section input[type="file"]', files);
   await page.waitForFunction(() => !document.querySelector(".modal .photo-section[data-busy]"), null, { timeout: 30000 });
-  // On a busy computer it opens later. (None does when no file was taken.)
-  await viewer(page).waitFor({ timeout: 1500 }).catch(() => {});
   await page.waitForTimeout(200);
   if (!keep && (await viewer(page).count())) await closeViewer(page);
 }
@@ -1274,6 +1272,9 @@ if (wants("posting")) {
   await page.locator(".pick-banner .primary-button:not([disabled])").click();
   await icon.waitFor();
   await row.waitFor();
+  // In its first half second the form takes a press for the second one of a
+  // double press (double-press.ts). No person chooses a photo that fast.
+  await page.waitForTimeout(600);
   await choose(page, [file("blue.jpg", "image/jpeg", (await testPhotos()).blue)]);
 
   // "Post sighting" while a cover is being painted: the report waits for it.
