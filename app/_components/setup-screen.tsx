@@ -4,22 +4,20 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { usernameOf } from "@/lib/accounts";
 import { useAlertSettings, useAlertSupport } from "@/lib/alerts/client";
 import {
-  CUSTOM_PLACES_MAX,
-  removeCustomPlace,
-  savePlace,
   useThemeChoice,
   type LocationAnswer,
   type PlaceName,
 } from "@/lib/device-storage";
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings, type AlertsPage } from "./alerts-settings";
-import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
+import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
-import { keepFocusInList, startAtTop } from "@/lib/focus";
+import { startAtTop } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { languageInfo } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";
+import { PlacesList, type PlaceSaid } from "./places-list";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 import { ALERT_SQUARE_M, ONE_MILE_M } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
@@ -702,12 +700,7 @@ function PlacesStep({
   const { t } = useT();
   const units = useUnits();
   const { places, customPlaces } = settings;
-  const [status, setStatus] = useState<Line>(null);
-  // "Home removed" isn't true any more once it's set again.
-  const pick = (name: PlaceName | "custom") => {
-    setStatus(null);
-    onPickPlace(name);
-  };
+  const [said, setSaid] = useState<PlaceSaid>(null);
 
   const note = (
     <>
@@ -735,102 +728,15 @@ function PlacesStep({
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
         {page === "both" ? note : <StepHeading>{t("setup.placesListHeading")}</StepHeading>}
-        <ul role="list" className="place-list">
-          {(["home", "work"] as const).map((name) => {
-            const place = places[name];
-            const label = t(name === "home" ? "place.home" : "place.work");
-            return (
-              <li key={name} className="place-row">
-                <span className="place-icon">
-                  <PlaceIcon name={name} />
-                </span>
-                <span className="row-text">
-                  <span className="row-address">{label}</span>
-                  <span className="row-meta">{place ? t("setup.placeSaved") : t("setup.placeNotSet")}</span>
-                </span>
-                <span className="place-actions">
-                  <button
-                    type="button"
-                    className="text-button"
-                    data-setup-pick={name}
-                    aria-label={place ? t("setup.placeMoveAria", { place: label }) : t("setup.placeSetOnMapAria", { place: label })}
-                    onClick={() => pick(name)}
-                  >
-                    {place ? t("setup.placeMove") : t("setup.placeSetOnMap")}
-                  </button>
-                  {place ? (
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={t("setup.placeRemoveAria", { place: label })}
-                      onClick={(event) => {
-                        keepFocusInList(event.currentTarget);
-                        setStatus(
-                          savePlace(name, null)
-                            ? { key: "setup.placeRemoved", values: { place: label } }
-                            : { key: "error.placeRemoveBlocked", values: { place: label } },
-                        );
-                      }}
-                    >
-                      {t("setup.placeRemove")}
-                    </button>
-                  ) : null}
-                </span>
-              </li>
-            );
-          })}
-          {customPlaces.map((place) => {
-            const name = place.name || t("place.custom");
-            return (
-              <li key={place.id} className="place-row">
-                <span className="place-icon">
-                  <PlaceIcon name="custom" />
-                </span>
-                <span className="row-text">
-                  <span className="row-address">{name}</span>
-                  <span className="row-meta">{t("setup.customSaved")}</span>
-                </span>
-                <span className="place-actions">
-                  <button
-                    type="button"
-                    className="text-button"
-                    aria-label={t("setup.customDeleteAria", { place: name })}
-                    onClick={(event) => {
-                      keepFocusInList(event.currentTarget);
-                      setStatus(
-                        removeCustomPlace(place.id)
-                          ? { key: "setup.customDeleted", values: { place: name } }
-                          : { key: "error.placeDeleteBlocked", values: { place: name } },
-                      );
-                    }}
-                  >
-                    {t("setup.customDelete")}
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {customPlaces.length < CUSTOM_PLACES_MAX ? (
-          <div className="button-row">
-            <button
-              type="button"
-              className="secondary-button"
-              data-setup-pick="custom"
-              onClick={() => pick("custom")}
-            >
-              {t("setup.addPlace")}
-            </button>
-          </div>
-        ) : (
-          <p className="detail-hint">
-            {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
-          </p>
-        )}
-        {/* Says what Remove and Delete did, also to screen readers. */}
-        <p className="detail-hint" role="status">
-          {status ? t(status.key, status.values) : ""}
-        </p>
+        <PlacesList
+          places={places}
+          customPlaces={customPlaces}
+          under={(_, custom) => t(custom ? "setup.customSaved" : "setup.placeSaved")}
+          onPick={onPickPlace}
+          addLabel={t("setup.addPlace")}
+          said={said}
+          onSaid={setSaid}
+        />
       </section>
       <StepButtons onBack={onBack} onNext={onNext} />
     </>

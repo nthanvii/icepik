@@ -12,6 +12,8 @@ import { Captcha, captchaEnabled } from "./captcha";
 
 // A form's message, kept as its key and values and turned into text when it is
 // shown, so a message already on screen follows a change of language.
+export const CURRENT_PASSWORD = '[autocomplete="current-password"]';
+
 export type Msg = { key: MessageKey; values?: Values };
 
 // The message for an error code (lib/errors.ts).

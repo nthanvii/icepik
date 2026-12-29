@@ -7681,31 +7681,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.placeNotSet": {
-    "note": "Second line of the Home and Work rows on the fifth setup step, when no place is saved.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.placeMove": {
     "note": "Button on the Home and Work rows when the place is saved. Lets the person choose it again on the map.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placeSetOnMap": {
-    "note": "Button on the Home and Work rows when the place isn't saved yet. Lets the person choose it on the map.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 18,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7723,92 +7703,12 @@
     "labelOf": "setup.placeMove",
     "refersTo": []
   },
-  "setup.placeSetOnMapAria": {
-    "note": "Accessible name of the Set on map button of a Home or Work row. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 40,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.placeSetOnMap",
-    "refersTo": []
-  },
-  "setup.placeRemove": {
-    "note": "Button on the Home and Work rows that removes the saved place from this device.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placeRemoveAria": {
-    "note": "Accessible name of the Remove button of a Home or Work row. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 40,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.placeRemove",
-    "refersTo": []
-  },
-  "setup.placeRemoved": {
-    "note": "Status line, read by screen readers, after Home or Work was removed.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 50,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.customSaved": {
     "note": "Second line of each other saved place (a school, a clinic…) on the fifth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
     "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.customDelete": {
-    "note": "Button on each other saved place on the fifth setup step. Deletes the place from this device.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.customDeleteAria": {
-    "note": "Accessible name of the Delete button of another saved place. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.customDelete",
-    "refersTo": []
-  },
-  "setup.customDeleted": {
-    "note": "Status line, read by screen readers, after another saved place was deleted.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
