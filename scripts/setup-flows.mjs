@@ -1611,6 +1611,22 @@ async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|j
     await route.fulfill({ response, body }).catch(() => {});
   });
 }
+// The map's files that app/api/map-files names for a phone in this language, in
+// their order. A file of texts stands there once for each language.
+async function namedFiles(context, lang) {
+  const answer = await (await context.request.get(`${url}/api/map-files`)).text();
+  const names = JSON.parse(answer.match(/\((\[[^\]]*\])\)\s*$/)[1]);
+  return names.flatMap((name) => (typeof name === "string" ? name : (name[lang] ?? []))).map((name) => `/_next/${name}`);
+}
+// A long text that only this language has, in letters that a build leaves as
+// they are.
+const TEXTS_OF = ["en", "es", "id"].map((code) => [code, Object.values(JSON.parse(readFileSync(new URL(`../messages/${code}.json`, import.meta.url), "utf8")))]);
+const LONG_TEXTS = Object.fromEntries(
+  TEXTS_OF.map(([code, texts]) => {
+    const own = texts.filter((text) => /^[\w ,.]+$/.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && others.includes(text)));
+    return [code, own.sort((a, b) => b.length - a.length)[0]];
+  }),
+);
 const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
@@ -1964,32 +1980,49 @@ if (wants("loading")) {
     // The page names the map's files itself (app/api/map-files): they must be
     // the ones the map really loads, or they are downloaded for nothing. (Also
     // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
-    const context = await returning();
-    const asked = [];
-    context.on("request", (request) => {
-      const { pathname, search } = new URL(request.url());
-      if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
-    });
-    let release;
-    const held = new Promise((done) => (release = done));
-    // React's own code comes last: until then only the script can ask.
-    await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
-    const page = await context.newPage();
-    await guard(page);
-    await page.goto(url, { waitUntil: "commit" });
-    const answer = await context.request.get(`${url}/api/map-files`);
-    const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
-    const names = JSON.parse((await answer.text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}${version}`);
-    for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
-    const early = names.filter((name) => asked.includes(name)).length;
-    check("The map's files are asked for while the page's own code is still arriving", names.length > 3 && early === names.length, `${early} of ${names.length}`);
-    release();
-    const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
-    const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
-    const unused = names.filter((name) => !used.includes(name));
-    const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
-    check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
-    await context.close();
+    // In the language of the phone, and in one that was picked in ICEPik.
+    const before = await returning();
+    const state = await before.storageState();
+    await before.close();
+    for (const [lang, locale, picked] of [["en", "en-US"], ["es", "es-MX"], ["id", "en-US", true]]) {
+      const context = await newContext({ state, locale });
+      if (picked) await context.addInitScript((code) => localStorage.setItem("icepik.language", code), lang);
+      const asked = [];
+      context.on("request", (request) => {
+        const { pathname, search } = new URL(request.url());
+        if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
+      });
+      let release;
+      const held = new Promise((done) => (release = done));
+      // React's own code comes last: until then only the script can ask.
+      await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
+      const page = await context.newPage();
+      await guard(page);
+      await page.goto(url, { waitUntil: "commit" });
+      const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
+      const names = (await namedFiles(context, lang)).map((name) => name + version);
+      for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
+      const early = names.filter((name) => asked.includes(name));
+      check(`The map's files are asked for while the page's own code is still arriving (${lang})`, names.length > 3 && early.length === names.length, `${early.length} of ${names.length}`);
+      // The screen can be prepared without Leaflet, but not without its texts
+      // and styles.
+      const kinds = [];
+      for (const name of asked.filter((name) => names.includes(name))) {
+        const body = await (await context.request.get(url + name)).text();
+        const texts = Object.keys(LONG_TEXTS).find((code) => body.includes(LONG_TEXTS[code]));
+        kinds.push(texts ? `texts ${texts}` : LEAFLET.test(body) ? "Leaflet" : name.split("?")[0].endsWith(".css") ? "styles" : "code");
+      }
+      check("...with the texts of this phone's language, and no others", kinds.filter((kind) => kind.startsWith("texts")).join() === `texts ${lang}`, kinds.join(", "));
+      const first = kinds.slice(0, kinds.indexOf("Leaflet"));
+      check("...and Leaflet, the largest, after the styles and the texts", first.includes("styles") && first.includes(`texts ${lang}`), kinds.join(", "));
+      release();
+      const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+      const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
+      const unused = names.filter((name) => !used.includes(name));
+      const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
+      check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
+      await context.close();
+    }
   }
   for (const cameBack of [false, true]) {
     // Whoever reads the terms gets the font ahead of everything. Someone with
@@ -2004,7 +2037,7 @@ if (wants("loading")) {
     const named = /\.woff2/.test((await answer.allHeaders()).link ?? "");
     await page.waitForSelector(cameBack ? ".pin-icon, .cluster-icon" : ".consent-agree", { state: "attached", timeout: 10000 }).catch(() => {});
     const drawn = await page.waitForFunction(() => [...document.fonts].some(({ family, status }) => /Outfit/.test(family) && status === "loaded"), null, { timeout: 5000 }).then(() => true, () => false);
-    const names = JSON.parse((await (await context.request.get(`${url}/api/map-files`)).text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}`);
+    const names = await namedFiles(context, "en");
     const fonts = asked.filter((path) => path.endsWith(".woff2"));
     const before = asked.slice(0, asked.indexOf(fonts[0]));
     if (cameBack) check("Someone who comes back gets the map's files before the font", !named && names.length > 3 && names.every((name) => before.includes(name)), `${names.filter((name) => before.includes(name)).length} of ${names.length} files before it`);

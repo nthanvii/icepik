@@ -675,7 +675,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.44 | All texts are copied once more at the start | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
-| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2, corrected in stage 3 |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -1082,6 +1082,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: the 0.25 s and 22 KB in the brief on the terms; 21 KB more for the map in stage 3.
 - Checks: measure-speed.mjs with a stand-in language.
 - Done in stage 1: the terms' texts come with the page in the language the server picked, so they wait for no second file. For the map screen, the file of the phone's language is asked for together with the screen's code (`loadLanguage()` in `lib/i18n/react.tsx`, called by `map-code.tsx`), no longer in an effect. The third part, English like the other languages, stays for stage 3. ICEPik shows only English today, so nothing can be measured yet; checked with the fake language (`language`).
+- Corrected in stage 3: once Spanish and Indonesian were on, the script that asks for the map's files early (`app/api/map-files/route.ts`) couldn't tell which texts to ask for and left them out, in every language. They came only after the code had run. Now the page's first script hands it the phone's language. Check: `setup-flows.mjs --only loading`, "...with the texts of this phone's language, and no others"; it fails on `d1cb5fa` in all three languages.
 
 ### 1.13 A language file that fails to load leaves English for the whole visit
 - Group: C. Stage: 3 (nothing to load until the languages are there, and the fix touches languages.ts). Risk: low. Effort: small to medium. Recommend: yes.
@@ -1358,6 +1359,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Done in stage 2: the largest group of files is asked for last. The order is worked out at the build from the sizes.
 - Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20). At the end of the stage five more, none with a gain except the font: see "The first pin" in `PROOF.md`.
 - Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
+- Corrected in stage 3: the order was worked out from the sizes, and stage 3's styles grew past Leaflet by 806 bytes (107,969 against 107,163). So Leaflet was asked for among the first again. The order now goes by what is in the files, not by their size. Check: `setup-flows.mjs --only loading`, "...and Leaflet, the largest, after the styles and the texts"; it fails on `d1cb5fa`.
 
 ## Looked at and left alone (area 1)
 
