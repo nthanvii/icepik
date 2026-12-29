@@ -518,7 +518,7 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
 | 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
 | 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | in work |
-| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | open |
+| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | in work |
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
 
