@@ -928,13 +928,17 @@ export function MapApp() {
     else placeChoice.take(point);
   }
 
-  function posted(sighting: Sighting, photosFailed: boolean) {
+  // left: the person closed the form before the answer came, and goes on with
+  // something else. The screen stays as it is then.
+  function posted(sighting: Sighting, photosFailed: boolean, left = false) {
     upsert(sighting);
     activity.addPost(sighting.id);
-    // The address was for this report: the next one doesn't start there.
-    if (report.searched) search.end();
-    report.end();
-    selectSighting(sighting.id);
+    if (!left) {
+      // The address was for this report: the next one doesn't start there.
+      if (report.searched) search.end();
+      report.end();
+      selectSighting(sighting.id);
+    }
     showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
   }
 

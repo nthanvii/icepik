@@ -1203,6 +1203,12 @@ input:placeholder-shown {
   gap: 0.75rem;
 }
 
+/* No answer yet: nothing has gone wrong as far as anyone knows. */
+.form-error.form-wait {
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
 /* A phone on its side has width to spare, not height: side by side. */
 @media (width >= 600px) and (height < 500px) {
   .report-actions:has(.form-error) {

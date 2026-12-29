@@ -45,6 +45,10 @@ import type { Point } from "./sightings-map";
 // After these answers the report may be on the map all the same: the answer
 // got lost, or something failed on the way.
 const MAYBE_POSTED: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["offline", "rateLimited", "generic"]);
+// A connection can hang without breaking. After SLOW_MS without an answer the
+// form can be left, and a photo counts as not added after PHOTO_LIMIT_MS.
+const SLOW_MS = 30_000;
+const PHOTO_LIMIT_MS = 60_000;
 // Refusals that count for the report's other photos too.
 const NO_PHOTO_AT_ALL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "photoAccountTooNew",
@@ -72,7 +76,8 @@ type Props = {
   // The report is posted, and its photos are still to be sent.
   onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
-  onPosted: (sighting: Sighting, photosFailed: boolean) => void;
+  // left: the form was closed before the answer came (SLOW_MS).
+  onPosted: (sighting: Sighting, photosFailed: boolean, left?: boolean) => void;
   // Whether an earlier try, whose answer got lost, posted the report all the
   // same.
   findReport: FindReport;
@@ -103,6 +108,13 @@ const CATEGORY_ICON: Record<Category, React.ReactNode> = {
 // A count box with something in it that is no number ("5-10"): it stays in
 // the box, but the browser hands over "" for it, like for an empty one.
 const UNREADABLE = "?";
+
+// What the work answers, or null if it takes longer.
+function within<T>(limit: number, work: Promise<T>): Promise<T | null> {
+  let timer = 0;
+  const end = new Promise<null>((done) => (timer = window.setTimeout(() => done(null), limit)));
+  return Promise.race([work, end]).finally(() => window.clearTimeout(timer));
+}
 
 // "" means "not sure". Anything else must be a whole number from 0 to 99.
 function parseCount(value: string): number | null | undefined {
@@ -235,12 +247,32 @@ export function ReportForm({
     });
     return () => window.clearTimeout(timer);
   }, [photoWork, waiting]);
+  // No answer about the report for so long that the person may leave the form
+  // (SLOW_MS). It can't be posted again meanwhile: a second try would only wait
+  // behind the first, and go out after it.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy || sending) return;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [busy, sending]);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   // Only while posting: waiting for a photo, Cancel still closes the form.
   // The pin and the sightings nearby are held then too: the report is on its
   // way with the pin as it was, and the form closes by itself.
+  const held = busy && !slow;
   useEffect(() => {
-    onBusy(busy);
-  }, [busy, onBusy]);
+    onBusy(held);
+  }, [held, onBusy]);
   useEffect(() => () => onBusy(false), [onBusy]);
   const photosRef = useRef(photos);
   useEffect(() => {
@@ -272,13 +304,15 @@ export function ReportForm({
 
   // A kind chosen, a count, the location edited or details typed: losing
   // that to a stray Escape is asked about first (map-app.tsx).
+  // Not once it may be on the map: "won't be sent" could be wrong then.
   const typed =
-    category !== null ||
-    agents !== "" ||
-    vehicles !== "" ||
-    typedLabel !== null ||
-    description.trim() !== "" ||
-    photos.length > 0;
+    !slow &&
+    (category !== null ||
+      agents !== "" ||
+      vehicles !== "" ||
+      typedLabel !== null ||
+      description.trim() !== "" ||
+      photos.length > 0);
   useEffect(() => {
     onTyped(typed);
   }, [typed, onTyped]);
@@ -441,6 +475,8 @@ export function ReportForm({
     const known = unsure.current ?? new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
     const spot = { lat: point.lat, lng: point.lng, category };
     const earlier = unsure.current ? await findReport(known, spot) : { sighting: null };
+    // The form was closed: nothing goes out after that.
+    if (left.current && !earlier?.sighting) return;
     // It can't be found out: posting again could make a second pin.
     if (!earlier) {
       setBusy(false);
@@ -465,6 +501,8 @@ export function ReportForm({
     }
 
     onSent(result.data.id);
+    // Whoever closed the form meanwhile sends no photos any more.
+    if (left.current) return onPosted(result.data, photos.length > 0, true);
     // The report is posted. Then each photo, one request each; one that
     // fails leaves the report as it is. None goes when the account changed
     // (in another tab) to one that can't add photos: it would be refused, and
@@ -477,11 +515,12 @@ export function ReportForm({
       const data = new FormData();
       data.set("sightingId", sighting.id);
       data.set("photo", photo.blob, "photo.jpg");
-      const added = await runAction(() => addSightingPhoto(data));
-      if (added.ok) sighting = added.data;
+      const added = await within(PHOTO_LIMIT_MS, runAction(() => addSightingPhoto(data)));
+      if (added?.ok) sighting = added.data;
       else {
         failed = true;
-        if (NO_PHOTO_AT_ALL.has(added.code)) break;
+        // The next one would only wait behind one that hangs.
+        if (!added || NO_PHOTO_AT_ALL.has(added.code)) break;
       }
     }
     setSending(null);
@@ -709,9 +748,13 @@ export function ReportForm({
           <p key={press} id={errorId} className="form-error" role="alert">
             {t(errorKey(message))}
           </p>
+        ) : slow ? (
+          <p className="form-error form-wait" role="alert">
+            {t("report.slow")}
+          </p>
         ) : null}
         <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={busy}>
+          <button type="button" className="secondary-button" onClick={(event) => { if (!isStrayPress(event)) onCancel(); }} disabled={held}>
             {t("report.cancel")}
           </button>
           <button type="submit" className="primary-button report-submit" aria-disabled={busy || waiting || undefined} onClick={(event) => { if (isStrayPress(event)) event.preventDefault(); }}>
