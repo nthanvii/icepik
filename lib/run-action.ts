@@ -1,3 +1,4 @@
+import { unstable_isUnrecognizedActionError as isUnknownAction } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 
 // Server actions return their errors as values. They throw only when the
@@ -7,6 +8,8 @@ export async function runAction<T>(action: () => Promise<ActionResult<T>>): Prom
   try {
     return await action();
   } catch (error) {
+    // A newer version of the site no longer has this page's actions.
+    if (isUnknownAction(error)) return { ok: false, code: "outdated" };
     // Something failed inside the action: Next.js marks such an error.
     if (typeof error === "object" && error !== null && "digest" in error) return { ok: false, code: "generic" };
     return { ok: false, code: navigator.onLine ? "rateLimited" : "offline" };
