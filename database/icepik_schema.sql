@@ -5,8 +5,10 @@
 -- Run it once on a fresh project. A project that already runs an earlier
 -- version keeps its data with the files in database/migrations instead
 -- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql, then
--- 20261217_sighting_photos.sql, then 20261221_description_translation.sql); never
--- use the "Starting over" lines at the bottom on real data.
+-- 20261217_sighting_photos.sql, then 20261221_description_translation.sql, then
+-- 20261229_database_fixes.sql). The demo project never runs the second and
+-- doesn't need the fourth. Never use the "Starting over" lines at the bottom
+-- on real data.
 --
 -- Dashboard settings this schema expects (Authentication section):
 --   1. Sign In / Providers -> "Allow anonymous sign-ins": ON
@@ -107,8 +109,6 @@ create type public.vote_type as enum ('confirm', 'dispute');
 -- survive the hourly cleanup so you can still measure repeat contributors.
 create table public.profiles (
   id                 uuid primary key references auth.users (id) on delete cascade,
-  preferred_language text not null default 'en'
-                       check (char_length(preferred_language) between 2 and 10),
   sightings_posted   integer not null default 0,
   votes_cast         integer not null default 0,
   -- Posting limit: the clock hour of the user's latest post and how many
@@ -140,11 +140,11 @@ create table public.sightings (
   confirm_count       integer not null default 0,
   dispute_count       integer not null default 0,
 
-  -- Verification factor: 0.00 to 1.00, starts at 0.50 with no votes.
   -- How many photos it has (see "Photos on reports"). Kept up to date by a
   -- trigger on sighting_photos; clients can't write it.
   photo_count         smallint not null default 0 check (photo_count between 0 and 3),
 
+  -- Verification factor: 0.00 to 1.00, starts at 0.50 with no votes.
   verification_score  numeric(3, 2) generated always as (
                         round((confirm_count + 1)::numeric / (confirm_count + dispute_count + 2), 2)
                       ) stored,
@@ -170,12 +170,12 @@ create table public.sighting_reporters (
 create index sighting_reporters_reporter_idx on public.sighting_reporters (reporter_id);
 
 -- One vote per user per sighting. Written only through vote_on_sighting(),
--- which checks the voter is nearby.
+-- which checks the voter is nearby. It doesn't say when: that would be the
+-- moment that person was there.
 create table public.sighting_votes (
   sighting_id uuid not null references public.sightings (id) on delete cascade,
   voter_id    uuid not null references public.profiles (id) on delete cascade,
   vote        public.vote_type not null,
-  created_at  timestamptz not null default now(),
   primary key (sighting_id, voter_id)
 );
 
@@ -272,7 +272,12 @@ on conflict (id) do nothing;
 -- If this trigger ever blocks Supabase Auth, run
 --   drop function public.check_login_id() cascade;
 -- (drop trigger is refused: Supabase's Auth role owns auth.users), then fix it
--- and run the migration again to put it back.
+-- and run 20261116_recovery_keys.sql again to put it back. After it, run every
+-- later migration again too, in the order of their dates, because they
+-- replace the same functions:
+--   real project: 20261125, 20261217, 20261221, 20261229
+--   demo project: 20261217, 20261229, then icepik_demo_changes.sql
+-- 20261125_push_subscriptions.sql must never run on the demo project.
 create function public.check_login_id()
 returns trigger
 language plpgsql
@@ -326,10 +331,15 @@ begin
 
   -- A full street address would undo the rounding, so drop a leading house
   -- number: '1234 N Broad St' -> 'N Broad St'. Labels like '5th St & Market St'
-  -- and '1200 block of N Broad St' are left alone. The app should still
+  -- and '1200 block of N Broad St' are left alone, and so are streets whose
+  -- name is a number: '200 South', '300 East and 400 South' ("y" and "dan" are
+  -- "and" in Spanish and Indonesian), '8 Mile Road'. The app should still
   -- build the label from the rounded point, using street names only.
   new.location_label := nullif(btrim(regexp_replace(
-    new.location_label, '^\s*\d+(-\d+)?[a-z]?\s+(?!block\y)', '', 'i')), '');
+    new.location_label,
+    '^\s*(?!\d{1,2}\s+mile\y)\d+(-\d+)?[a-z]?\s+'
+      || '(?!\s*(block\y|(north|south|east|west|[nsew])\y\s*($|[&,]|(and|y|dan)\y)))',
+    '', 'i')), '');
 
   if auth.uid() is null then
     return new;
@@ -381,48 +391,53 @@ create trigger after_sighting_insert
   after insert on public.sightings
   for each row execute function public.record_sighting_reporter();
 
--- Recount confirm/dispute totals whenever a vote is added, changed or removed.
--- Counts only change while the sighting is active, so the hourly cleanup
--- can delete old votes without erasing the final verification result.
+-- Recount confirm/dispute totals when someone votes or switches a vote.
+-- Counts only change while the sighting is active, so its final result stays.
 -- Each person's first vote on a sighting, if it's a confirmation, also keeps
 -- the sighting on the map for at least 2 more hours. Switching a vote later
 -- (dispute to confirm or back) doesn't.
+-- A vote that is deleted changes nothing here (AUDIT.md, 9.6).
 create function public.refresh_sighting_votes()
 returns trigger
 language plpgsql
 security definer set search_path = ''
 as $$
 declare
-  target_id uuid;
+  confirms integer;
+  disputes integer;
+  stays_until timestamptz;
 begin
-  for target_id in
-    select distinct x
-    from unnest(array[old.sighting_id, new.sighting_id]) as x
-    where x is not null
-  loop
-    -- Lock the sighting first. When two people vote at the same moment,
-    -- the second recount waits here and then counts both votes.
-    perform 1 from public.sightings
-    where id = target_id and expires_at > now()
-    for update;
+  if tg_op = 'DELETE' then
+    return null;
+  end if;
 
-    update public.sightings s
-    set confirm_count = (select count(*) from public.sighting_votes v
-                         where v.sighting_id = target_id and v.vote = 'confirm'),
-        dispute_count = (select count(*) from public.sighting_votes v
-                         where v.sighting_id = target_id and v.vote = 'dispute')
-    where s.id = target_id
-      and s.expires_at > now();
-  end loop;
+  -- Lock the sighting first. When two people vote at the same moment, the
+  -- second recount waits here and then counts both votes. "No key", because
+  -- each new vote already holds the lock of its foreign key on the sighting:
+  -- a plain "for update" would make the two wait for each other for good.
+  perform 1 from public.sightings
+  where id = new.sighting_id and expires_at > now()
+  for no key update;
+
+  select count(*) filter (where v.vote = 'confirm'), count(*) filter (where v.vote = 'dispute')
+  into confirms, disputes
+  from public.sighting_votes v
+  where v.sighting_id = new.sighting_id;
+
+  stays_until := case when tg_op = 'INSERT' and new.vote = 'confirm'
+                      then now() + interval '2 hours' else '-infinity' end;
+
+  -- One update for all of it, and none when nothing changes: every update
+  -- goes to every open map.
+  update public.sightings s
+  set confirm_count = confirms,
+      dispute_count = disputes,
+      expires_at    = greatest(s.expires_at, stays_until)
+  where s.id = new.sighting_id
+    and s.expires_at > now()
+    and (s.confirm_count <> confirms or s.dispute_count <> disputes or s.expires_at < stays_until);
 
   if tg_op = 'INSERT' then
-    if new.vote = 'confirm' then
-      update public.sightings s
-      set expires_at = greatest(s.expires_at, now() + interval '2 hours')
-      where s.id = new.sighting_id
-        and s.expires_at > now();
-    end if;
-
     update public.profiles
     set votes_cast = votes_cast + 1
     where id = new.voter_id;
@@ -440,49 +455,6 @@ create trigger after_vote_change
 -- ---------------------------------------------------------------------
 -- Functions the app calls with supabase.rpc(...)
 -- ---------------------------------------------------------------------
-
--- Active sightings within radius_m meters of a point, nearest first.
--- Use it only for a pin dropped on the map. Never pass home or work: the app
--- checks saved places against the pins it has loaded, on the device.
--- The point you pass in is used for the calculation and never stored.
---   supabase.rpc('sightings_near', { pin_lat: 39.9526, pin_lng: -75.1652, radius_m: 1600 })
-create function public.sightings_near(
-  pin_lat  double precision,
-  pin_lng  double precision,
-  radius_m double precision default 1609  -- 1 mile
-)
-returns table (
-  id                  uuid,
-  lat                 double precision,
-  lng                 double precision,
-  location_label      text,
-  category            public.sighting_category,
-  agent_count         smallint,
-  vehicle_count       smallint,
-  description         text,
-  created_at          timestamptz,
-  expires_at          timestamptz,
-  confirm_count       integer,
-  dispute_count       integer,
-  verification_score  numeric,
-  verification_status text,
-  distance_m          double precision
-)
-language sql
-stable
-set search_path = ''
-as $$
-  select s.id, s.lat, s.lng, s.location_label, s.category, s.agent_count, s.vehicle_count,
-         s.description, s.created_at, s.expires_at, s.confirm_count, s.dispute_count,
-         s.verification_score, s.verification_status, d.distance_m
-  from public.sightings s
-  cross join lateral (
-    select public.distance_m(pin_lat, pin_lng, s.lat, s.lng) as distance_m
-  ) d
-  where s.expires_at > now()
-    and d.distance_m <= radius_m
-  order by d.distance_m;
-$$;
 
 -- Confirm or dispute a sighting. Calling it again changes your vote.
 -- The voter must be within 1 km of the pin (PRD: verified by "users near
@@ -611,22 +583,6 @@ $$;
 
 revoke execute on function public.delete_my_sighting(uuid) from public, anon;
 grant execute on function public.delete_my_sighting(uuid) to authenticated;
-
--- Change the signed-in user's language (Settings page), keeping their id
--- out of the logged URL.
---   supabase.rpc('set_my_language', { new_language: 'es' })
-create function public.set_my_language(new_language text)
-returns void
-language sql
-security definer set search_path = ''
-as $$
-  update public.profiles
-  set preferred_language = new_language
-  where id = auth.uid();
-$$;
-
-revoke execute on function public.set_my_language(text) from public, anon;
-grant execute on function public.set_my_language(text) to authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -793,10 +749,6 @@ begin
   using public.sightings s
   where s.id = r.sighting_id and s.expires_at <= now();
 
-  update public.profiles
-  set post_limit_hour = null, post_limit_count = 0
-  where post_limit_hour < date_trunc('hour', now());
-
   -- Photos of expired pins, and places reserved for uploads that never
   -- finished. They could no longer be seen; now their rows go, and then
   -- their files.
@@ -805,6 +757,14 @@ begin
   where s.id = p.sighting_id
     and (s.expires_at <= now()
          or (not p.ready and s.created_at <= now() - interval '20 minutes'));
+
+  -- Posting hours that are over. Keep this as it is and as the last change,
+  -- and let nothing in this function write or lock a row of sightings
+  -- (AUDIT.md, 9.12).
+  update public.profiles
+  set votes_cast       = votes_cast,
+      post_limit_count = case when post_limit_hour < date_trunc('hour', now()) then 0 else post_limit_count end,
+      post_limit_hour  = case when post_limit_hour < date_trunc('hour', now()) then null else post_limit_hour end;
 
   perform public.request_photo_purge();
 end;
@@ -1278,8 +1238,8 @@ select cron.schedule('purge-translations', '0 * * * *', 'select public.purge_tra
 -- make a link to a photo. The server shows a photo only after
 -- sighting_photo() (row level security, the viewer's own session) says its
 -- pin is on the map and not Disputed. When the pin expires or is deleted,
--- its photos can't be seen at once; the hourly cleanup deletes the rows and
--- asks the purge-photos Edge Function (supabase/functions/purge-photos) to
+-- its photos can't be seen at once; the hourly cleanup deletes the rows, also
+-- those of a Disputed pin, and asks the purge-photos Edge Function (supabase/functions/purge-photos) to
 -- delete the files. See "Photos on reports" in docs/database-handoff.md.
 
 create extension if not exists pg_net;
@@ -1324,7 +1284,10 @@ set public = false,
 -- ---------------------------------------------------------------------
 
 -- Keep sightings.photo_count equal to the number of ready photos, while the
--- sighting is on the map (like the vote counts, it freezes after that).
+-- sighting is on the map (like the vote counts, it freezes after that). A
+-- change that leaves the number as it is, such as a place reserved for an
+-- upload, doesn't write the sighting or lock it: every update goes to every
+-- open map.
 create function public.refresh_photo_count()
 returns trigger
 language plpgsql
@@ -1332,17 +1295,22 @@ security definer set search_path = ''
 as $$
 declare
   target_id uuid;
+  photos integer;
 begin
   for target_id in
     select distinct x
     from unnest(array[old.sighting_id, new.sighting_id]) as x
     where x is not null
   loop
+    select count(*) into photos
+    from public.sighting_photos p
+    where p.sighting_id = target_id and p.ready;
+
     update public.sightings s
-    set photo_count = (select count(*) from public.sighting_photos p
-                       where p.sighting_id = target_id and p.ready)
+    set photo_count = photos
     where s.id = target_id
-      and s.expires_at > now();
+      and s.expires_at > now()
+      and s.photo_count <> photos;
   end loop;
   return null;
 end;
@@ -1468,8 +1436,8 @@ as $$
 $$;
 
 -- For the purge-photos Edge Function (secret key): the stored files that no
--- photo of a pin on the map points to (the pin expired or was deleted, or
--- an upload never finished), at most 1000 at a time.
+-- photo of a pin on the map points to (the pin expired, was Disputed or was
+-- deleted, or an upload never finished), at most 1000 at a time.
 create function public.photos_to_delete()
 returns setof text
 language sql
@@ -1526,6 +1494,31 @@ exception
 end;
 $$;
 
+-- The photos of a sighting that is Disputed at this moment go for good, rows
+-- and then files, as the privacy policy says. Nobody could see them any more.
+-- A photo that is still being sent keeps its place until it is there. A job
+-- of its own: keep it out of purge_expired_links().
+create function public.purge_disputed_photos()
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  delete from public.sighting_photos p
+  using public.sightings s
+  where s.id = p.sighting_id
+    and p.ready
+    and s.expires_at > now()
+    and s.verification_status = 'disputed';
+
+  perform public.request_photo_purge();
+end;
+$$;
+
+revoke execute on function public.purge_disputed_photos() from public, anon, authenticated;
+
+select cron.schedule('purge-disputed-photos', '0 * * * *', 'select public.purge_disputed_photos()');
+
 -- ---------------------------------------------------------------------
 -- Who may call what. Postgres grants EXECUTE to PUBLIC by default.
 -- ---------------------------------------------------------------------
@@ -1551,8 +1544,17 @@ alter table public.sightings          enable row level security;
 alter table public.sighting_reporters enable row level security;
 alter table public.sighting_votes     enable row level security;
 
--- profiles: you can read your own. The language changes only through
--- set_my_language(), so there is no update policy.
+-- The rights the app needs, written down: Supabase used to give the two
+-- browser roles every right on a new table by itself, and newer projects may
+-- not. Row level security still decides which rows. Visitors (anon) have none
+-- on the three private tables.
+grant select on public.sightings, public.sighting_photos to anon, authenticated;
+grant insert on public.sightings to authenticated;
+grant select on public.profiles, public.sighting_reporters, public.sighting_votes to authenticated;
+revoke all on public.profiles, public.sighting_reporters, public.sighting_votes from anon;
+
+-- profiles: you can read your own. Only the functions above write them, so
+-- there is no update policy.
 create policy "Users can read their own profile"
   on public.profiles for select to authenticated
   using ((select auth.uid()) = id);
@@ -1617,10 +1619,10 @@ alter publication supabase_realtime add table public.sightings;
 -- again, copy the three commented lines below into a new query, remove the
 -- "-- " at the start of each, and run them. They delete every ICEPik table
 -- and all its data: pins, votes and profile totals (accounts in
--- Authentication -> Users are kept). To upgrade a project with data, use
--- database/migrations/20261116_recovery_keys.sql instead.
+-- Authentication -> Users are kept). To upgrade a project with data, use the
+-- files in database/migrations instead (see the top of this file).
 -- =====================================================================
 
 -- drop table if exists public.sighting_translations, public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
--- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge cascade;
+-- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge, public.purge_disputed_photos cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;

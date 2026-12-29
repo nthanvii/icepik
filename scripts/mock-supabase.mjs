@@ -929,9 +929,13 @@ http
       return res.end("{}");
     }
     if (url.pathname === "/__mock/purge" && req.method === "POST") {
-      // The rows of pins no longer on the map (the fixtures always are).
-      const live = new Set(activeRows().map((r) => r.id));
-      for (const x of photoRows.values()) if (!live.has(x.sightingId)) photoRows.delete(x.id);
+      // The rows of pins no longer on the map (the fixtures always are), and
+      // the finished photos of a Disputed one (purge_disputed_photos()).
+      const active = activeRows();
+      const live = new Set(active.map((r) => r.id));
+      const disputed = new Set(active.filter((r) => r.verification_status === "disputed").map((r) => r.id));
+      for (const x of photoRows.values()) if (!live.has(x.sightingId) || (x.ready && disputed.has(x.sightingId))) photoRows.delete(x.id);
+      for (const p of posted.values()) if (disputed.has(p.row.id)) p.row.photo_count = photoCount(p.row.id);
       const names = toDelete();
       names.forEach((name) => bucket.delete(name));
       for (const key of translations.keys()) if (!live.has(key.split("|")[0])) translations.delete(key);
