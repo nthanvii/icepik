@@ -46,7 +46,7 @@ import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { endedElsewhere } from "@/lib/supabase/renewals";
-import { findReport } from "@/lib/find-report";
+import { findReport, type SentReport } from "@/lib/find-report";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -957,6 +957,7 @@ export function MapApp() {
 
   // left: the person closed the form before the answer came, and goes on with
   // something else. The screen stays as it is then.
+  const lastSent = useRef<SentReport | null>(null);
   function posted(sighting: Sighting, photosFailed: boolean, left = false) {
     upsert(sighting);
     activity.addPost(sighting.id);
@@ -1317,7 +1318,8 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
-        findReport={(known, sent) => findReport(supabase, known, sent)}
+        lastSentRef={lastSent}
+        findReport={(sent) => findReport(supabase, sent)}
         photoAccess={photoAccessFor(user, photoServer, now)}
         onPhotoOpen={onPhotoOpen}
         isStrayPress={isStrayPress}
@@ -1402,7 +1404,7 @@ export function MapApp() {
               </button>
             </header>
 
-            <KeepApart>
+            <KeepApart key={modal}>
               {modal === "rights" ? (
                 <RightsResources />
               ) : settingsProps ? (

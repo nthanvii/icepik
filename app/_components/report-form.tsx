@@ -5,7 +5,7 @@ import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import type { FindReport } from "@/lib/find-report";
+import { sameSpot, type FindReport, type SentReport } from "@/lib/find-report";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
@@ -78,8 +78,9 @@ type Props = {
   // photosFailed: the report is posted, but not every photo could be added.
   // left: the form was closed before the answer came (SLOW_MS).
   onPosted: (sighting: Sighting, photosFailed: boolean, left?: boolean) => void;
-  // Whether an earlier try, whose answer got lost, posted the report all the
-  // same.
+  // The last report that was sent and isn't known to be posted, also from a
+  // form that was closed since. findReport: whether it was, all the same.
+  lastSentRef: React.RefObject<SentReport | null>;
   findReport: FindReport;
   // Whether the report is being posted: the form stays open until it's done.
   onBusy: (busy: boolean) => void;
@@ -173,6 +174,7 @@ export function ReportForm({
   onTyped,
   onSent,
   onPosted,
+  lastSentRef,
   findReport,
   onBusy,
   onShowSighting,
@@ -216,9 +218,9 @@ export function ReportForm({
   // The sightings when "Post sighting" was pressed: live updates bring this
   // report too, while it's being posted, and it isn't one to confirm instead.
   const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
-  // After a try that may have posted the report all the same: the sightings
-  // that were known before it.
-  const unsure = useRef<ReadonlySet<string> | null>(null);
+  // Whether this form has sent its report before. What is changed in it since,
+  // its kind or its pin too, doesn't make it another one.
+  const sentBefore = useRef(false);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -472,9 +474,21 @@ export function ReportForm({
     setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
-    const known = unsure.current ?? new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
     const spot = { lat: point.lat, lng: point.lng, category };
-    const earlier = unsure.current ? await findReport(known, spot) : { sighting: null };
+    // This report may be on the map already, or still on its way: from this
+    // form, or from one that was closed before its answer came.
+    const last = lastSentRef.current;
+    const before = last && (sentBefore.current || sameSpot(last, spot)) ? last : null;
+    let earlier: { sighting: Sighting | null } | null = { sighting: null };
+    if (before) {
+      const answer = await before.answer;
+      if (answer.ok) earlier = { sighting: answer.data };
+      else if (MAYBE_POSTED.has(answer.code)) earlier = await findReport(before);
+    }
+    // It was on the map when a new form was sent: this one is another report.
+    const seen = earlier?.sighting?.id;
+    const another = !sentBefore.current && sightings.some((sighting) => sighting.id === seen);
+    if (another) earlier = { sighting: null };
     // The form was closed: nothing goes out after that.
     if (left.current && !earlier?.sighting) return;
     // It can't be found out: posting again could make a second pin.
@@ -491,15 +505,29 @@ export function ReportForm({
         locationLabel: label.trim() || null,
         description: description.trim() || null,
       });
-    const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await runAction(post);
+    let sent = before;
+    if (!earlier.sighting) {
+      const known = (!another && before?.known) || new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
+      sent = { ...spot, known, answer: runAction(post) };
+      lastSentRef.current = sent;
+      sentBefore.current = true;
+    }
+    const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await sent!.answer;
+    // The form was closed: if the report is on the map all the same, it's said.
+    if (!result.ok && left.current) {
+      const found = MAYBE_POSTED.has(result.code) ? await findReport(sent!) : null;
+      if (!found?.sighting) return;
+      if (lastSentRef.current === sent) lastSentRef.current = null;
+      return onPosted(found.sighting, photos.length > 0, true);
+    }
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
-      if (MAYBE_POSTED.has(result.code)) unsure.current = known;
       setBusy(false);
       setSightingsBefore(null);
       return setMessage(result.code);
     }
 
+    if (lastSentRef.current === sent) lastSentRef.current = null;
     onSent(result.data.id);
     // Whoever closed the form meanwhile sends no photos any more.
     if (left.current) return onPosted(result.data, photos.length > 0, true);

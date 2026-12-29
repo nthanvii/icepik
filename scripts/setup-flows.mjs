@@ -1851,6 +1851,23 @@ if (wants("loading")) {
       await context.close();
     }
   }
+  {
+    // Only the request for the map's files fails, and the app's code is slow.
+    const context = await returning();
+    const slow = new Promise((go) => setTimeout(go, 6000));
+    await holdFile(context, REACT_DOM, () => slow);
+    let asked = 0;
+    await context.route("**/api/map-files", (route) => {
+      asked++;
+      return route.abort();
+    });
+    const page = await openPage(context);
+    await page.waitForTimeout(4500);
+    check("Without the names of the map's files, a slow start isn't taken for a failed one", asked === 1 && !(await page.locator(".start-failed").isVisible()), `${asked} asked`);
+    const there = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    check("...and the map comes", there);
+    await context.close();
+  }
   for (const size of ["1280x800", "390x844"]) {
     const context = await returning({ size });
     let broken = true;
