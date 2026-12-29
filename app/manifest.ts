@@ -3,7 +3,7 @@ import { translate } from "@/lib/i18n/core";
 import { serverLanguage } from "@/lib/i18n/server";
 
 // Lets a phone install ICEPik to its home screen. The colour is --surface
-// (#1a1e22), the same as the viewport's theme-color in layout.tsx. The icons
+// (#1a1e22) in light mode too, since a manifest has one colour. The icons
 // come from scripts/render-icons.mjs. Launching the installed app again
 // brings up its open window rather than a second copy. The description is in
 // the language picked from the request's Accept-Language, as the page's is

@@ -30,7 +30,7 @@ The owner's rules for the words themselves. They come before what a dictionary s
 The fit and review tools run a development build against the stand-in database. Before the first build, add the language to `lib/i18n/languages.ts` with its file, keeping `enabled: false`:
 
 ```ts
-es: { name: "Español", formatLocale: "es-US", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
+es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
 ```
 
 Add the `load` line and the file together, because a `load` line without its file breaks the build. Then build and start the app:
