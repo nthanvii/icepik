@@ -1,6 +1,5 @@
 // A JPEG's structure, read without decoding it, for the photo upload
-// (app/actions/photos.ts). No imports: server actions and the checks in
-// scripts/ use it.
+// (app/actions/photos.ts).
 //
 // The browser re-encodes every photo before it's sent (lib/photos.ts), so a
 // photo from the app never carries EXIF, GPS or camera data. The server
@@ -10,7 +9,7 @@
 // ICC profiles, Photoshop and maker data) or comment. Only APP0 (JFIF), the
 // tables, the frame header and the image data are kept.
 
-export type JpegInfo = { width: number; height: number; bytes: Uint8Array };
+type JpegInfo = { width: number; height: number; bytes: Uint8Array };
 
 const SOI = 0xd8;
 const EOI = 0xd9;
@@ -69,25 +68,4 @@ export function cleanJpeg(input: Uint8Array): JpegInfo | null {
     }
   }
   return null;
-}
-
-// The markers of a JPEG up to its image data, for checks: ["SOI", "APP0",
-// "DQT", ...]. Never the data inside them.
-export function jpegMarkers(input: Uint8Array): string[] {
-  const names: Record<number, string> = { 0xd8: "SOI", 0xdb: "DQT", 0xc4: "DHT", 0xda: "SOS", 0xdd: "DRI", 0xfe: "COM" };
-  const out: string[] = [];
-  if (input[0] !== 0xff || input[1] !== SOI) return out;
-  out.push("SOI");
-  let at = 2;
-  while (at + 4 <= input.length && input[at] === 0xff) {
-    const marker = input[at + 1];
-    const length = (input[at + 2] << 8) | input[at + 3];
-    out.push(
-      names[marker] ??
-        (marker >= 0xe0 && marker <= 0xef ? `APP${marker - 0xe0}` : isFrameHeader(marker) ? `SOF${marker - 0xc0}` : `0x${marker.toString(16)}`),
-    );
-    if (marker === SOS) break;
-    at += 2 + length;
-  }
-  return out;
 }

@@ -55,13 +55,13 @@ type Props = {
   onMoveSpot: () => void;
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
-  onTyped?: (typed: boolean) => void;
+  onTyped: (typed: boolean) => void;
   // The report is posted, and its photos are still to be sent.
   onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
   // Whether the report is being posted: the form stays open until it's done.
-  onBusy?: (busy: boolean) => void;
+  onBusy: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
   // "Move pin": the form is kept, but out of sight.
   hidden: boolean;
@@ -214,9 +214,9 @@ export function ReportForm({
   // The pin and the sightings nearby are held then too: the report is on its
   // way with the pin as it was, and the form closes by itself.
   useEffect(() => {
-    onBusy?.(busy);
+    onBusy(busy);
   }, [busy, onBusy]);
-  useEffect(() => () => onBusy?.(false), [onBusy]);
+  useEffect(() => () => onBusy(false), [onBusy]);
   const photosRef = useRef(photos);
   useEffect(() => {
     photosRef.current = photos;
@@ -252,9 +252,9 @@ export function ReportForm({
     description.trim() !== "" ||
     photos.length > 0;
   useEffect(() => {
-    onTyped?.(typed);
+    onTyped(typed);
   }, [typed, onTyped]);
-  useEffect(() => () => onTyped?.(false), [onTyped]);
+  useEffect(() => () => onTyped(false), [onTyped]);
   // Reloading, closing the tab or leaving the site asks too, as Escape does.
   useEffect(() => {
     if (!typed) return;
@@ -306,9 +306,8 @@ export function ReportForm({
     .filter(({ distance }) => distance <= NEARBY_RADIUS_M)
     .sort((a, b) => a.distance - b.distance);
 
-  // Nothing is posted until "Post sighting" is pressed: Enter in a field,
-  // which browsers treat as submitting the form, does nothing here.
-  // Enter in a text or number field never sends the report: it moves on to
+  // Nothing is posted until "Post sighting" is pressed. Enter in a text or
+  // number field, which browsers treat as submitting the form, moves on to
   // the next field, as a phone keyboard's "Next" key promises. Not while an
   // input method is composing (Enter then picks the word).
   function onKeyDown(event: React.KeyboardEvent<HTMLFormElement>) {
@@ -351,11 +350,17 @@ export function ReportForm({
       setDescription("");
       setDetailsOpen(false);
     };
-    if (pointerDown.current) {
-      document.addEventListener("pointerup", () => window.setTimeout(fold), { once: true });
-      document.addEventListener("pointercancel", () => window.setTimeout(fold), { once: true });
-    } else {
-      window.setTimeout(fold);
+    if (!pointerDown.current) return void window.setTimeout(fold);
+    const lifted = new AbortController();
+    for (const type of ["pointerup", "pointercancel"]) {
+      document.addEventListener(
+        type,
+        () => {
+          lifted.abort();
+          window.setTimeout(fold);
+        },
+        { signal: lifted.signal },
+      );
     }
   }
 

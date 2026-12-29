@@ -31,9 +31,10 @@ export function cardBox(card: HTMLElement): DOMRect {
 function follow(card: HTMLElement, box: DOMRect, findPin: FindPin, first: Spot, animation: Animation) {
   let pin = first;
   const step = () => {
+    if (animation.playState !== "running" && !animation.pending) return;
     pin = findPin() ?? pin;
     card.style.transformOrigin = `${pin.x - box.left}px ${pin.y - box.top}px`;
-    if (animation.playState === "running" || animation.pending) requestAnimationFrame(step);
+    requestAnimationFrame(step);
   };
   step();
 }

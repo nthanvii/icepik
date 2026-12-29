@@ -22,12 +22,12 @@ type Props = {
   // Whether a photo is being made ready (chosen, or covered) or is open
   // large, where covers may be drawn on it: the report waits for it before
   // it's posted.
-  onWorking?: (working: boolean) => void;
+  onWorking: (working: boolean) => void;
   // Whether a photo is on screen large.
-  onOpen?: (open: boolean) => void;
+  onOpen: (open: boolean) => void;
   // Something here needs the person's eyes first (a photo opened large, or
   // a message about a photo): a report waiting to be posted isn't posted.
-  onAttention?: () => void;
+  onAttention: () => void;
 };
 
 // The photo shown large (photo-cover.tsx): which one, the newly chosen ones
@@ -101,13 +101,13 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
   // An open photo counts too. The browser tells of its closing a moment after
   // the form can be used again, and only then are its covers painted into it.
   useEffect(() => {
-    onWorking?.(working || isOpen);
+    onWorking(working || isOpen);
   }, [working, isOpen, onWorking]);
-  useEffect(() => () => onWorking?.(false), [onWorking]);
+  useEffect(() => () => onWorking(false), [onWorking]);
   const onScreen = isOpen && !hidden;
   useEffect(() => {
-    onOpen?.(onScreen);
-    return () => onOpen?.(false);
+    onOpen(onScreen);
+    return () => onOpen(false);
   }, [onScreen, onOpen]);
 
   if (access.kind === "unknown") return null;
@@ -136,7 +136,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
     if (!original) return setViewer(null);
     const photo = latest.current.find((other) => other.original === original);
     if (!photo) return show(rest);
-    onAttention?.();
+    onAttention();
     setViewer({
       original,
       queue: rest,
@@ -163,6 +163,8 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
       const result = await preparePhoto(file).catch((): PrepareResult => ({ ok: false, code: "photoUnreadable" }));
       if (result.ok) added.push(result.photo);
       else problem ??= result.code;
+      // The form was closed: the rest isn't needed.
+      if (!mounted.current) break;
     }
     if (!mounted.current) {
       added.forEach((photo) => URL.revokeObjectURL(photo.url));
@@ -170,7 +172,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
     }
     setPreparing(false);
     setMessage(problem);
-    if (problem) onAttention?.();
+    if (problem) onAttention();
     if (!added.length) return;
     update((list) => [...list, ...added]);
     const queue = added.map((photo) => photo.original);
@@ -209,7 +211,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
           show(current.queue);
         }
         setMessage("photoCoverFailed");
-        onAttention?.();
+        onAttention();
         focusAfter.current = "add";
       }
       return;
@@ -354,7 +356,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
           if (files.length) void choose(files);
         }}
       />
-      <small id={warningId} className="photo-warning">
+      <small id={warningId}>
         {t("report.photosWarning")}
       </small>
       {/* Seen too while a tile is the only button (it has no words). */}
