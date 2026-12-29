@@ -1,0 +1,62 @@
+{
+  "started": "2026-12-29T20:35:35.026Z",
+  "finished": "2026-12-29T20:41:16.531Z",
+  "builds": [
+    "0b2af95",
+    "86a9a64"
+  ],
+  "cpu": 5.6,
+  "network": "1.6 Mbps down, 750 Kbps up, 150 ms",
+  "screen": "390x844",
+  "chrome": "159.0.8154.112",
+  "warmUp": 3484.6,
+  "calibration": [
+    {
+      "cpu": 2,
+      "pins": [
+        3294.8,
+        3251.7,
+        3258.2
+      ],
+      "middle": 3258.2
+    },
+    {
+      "cpu": 5,
+      "pins": [
+        3638.8,
+        3624,
+        3585.6
+      ],
+      "middle": 3624
+    },
+    {
+      "cpu": 5.6,
+      "pins": [
+        3718.6,
+        3749.4,
+        3693.6,
+        3744,
+        3702.6,
+        3675.2,
+        3703.3
+      ],
+      "middle": 3703.3
+    }
+  ],
+  "runs": [
+    {"build":"0b2af95","lang":"en","group":"return","run":1,"pin":3633.9,"blocked":1207,"pin-kb":987.4,"blockedToPin":654,"allKb":1136,"files":[["Document","/",5515],["Font","/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",32528],["Stylesheet","/_next/static/chunks/08u-uhct4n7x~.css",3475],["Stylesheet","/_next/static/chunks/0r_54hbe6mr2l.css",25149],["Script","/_next/static/chunks/045g~0~zva_mv.js",6535],["Script","/_next/static/chunks/01mczl_~bdrp-.js",10617],["Script","/_next/static/chunks/10~x95jhs6ns3.js",71421],["Script","/_next/static/chunks/0solucylyacqm.js",41060],["Script","/_next/static/chunks/turbopack-0cl-z_a1vb297.js",4546],["Script","/_next/static/chunks/0fsi8lw5utejl.js",629],["Script","/_next/static/chunks/0d3tkj33oycf2.js",14210],["Script","/_next/static/chunks/0.8yeqe4or5v_.js",997],["Script","/_next/static/chunks/09s6zzeya~.kz.js",165998],["Other","/rest/v1/sightings",0],["Script","/_next/static/chunks/0478txmvdt.s0.js",8705],["Script","/_next/static/chunks/06r9_3ub2r-4z.js",43141],["Fetch","/",1282],["Fetch","/rest/v1/sightings",3477],["Other","/icon.svg",139226],["Other","/rest/v1/sighting_reporters",0],["Other","/rest/v1/sighting_votes",0],["Fetch","/rest/v1/sighting_reporters",365],["Fetch","/rest/v1/sighting_votes",365],["Other","/rest/v1/profiles",0],["Fetch","/rest/v1/profiles",365],["Script","/_next/static/chunks/0ker6ssdsc7gb.js",834],["Script","/_next/static/chunks/0wvz07y3o-igh.js",296995],["Script","/_next/static/chunks/0bdoytovv5_nd.js",2331],["Stylesheet","/_next/static/chunks/0rinnwxnclnyq.css",10503],["Script","/_next/static/chunks/0pwz1q3b5_xho.js",97090]],"pin-cached":2428.8,"blocked-cached":1089,"cachedKb":150.6},
+    {"build":"86a9a64","lang":"en","group":"return","run":1,"pin":2506.3,"blocked":1050,"pin-kb":410.1,"blockedToPin":419,"allKb":1013.8,"files":[["Document","/",15733],["Stylesheet","/_next/static/chunks/22y4emlyd-2wa.css",6796],["Stylesheet","/_next/static/chunks/3ydtxqzkzod4b.css",1036],["Script","/_next/static/chunks/2tk01sqbcc_84.js",1368],["Script","/_next/static/chunks/3acj80on6x418.js",10022],["Script","/_next/static/chunks/2jg6-pm4h_hpa.js",74552],["Script","/_next/static/chunks/1bdxf-kmibe7-.js",38852],["Script","/_next/static/chunks/0kkticoitb3c_.js",12331],["Script","/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",4562],["Script","/_next/static/chunks/0ms68goiacj6l.js",4072],["Script","/_next/static/chunks/18jw0zl2s4_4j.js",1307],["Script","/_next/static/chunks/1w2ag0ljz-0f4.js",7394],["Script","/_next/static/chunks/2a_99pfekim8r.js",1034],["Script","/api/map-files",1051],["Stylesheet","/_next/static/chunks/3ug_5i80wqiej.css",20792],["Script","/_next/static/chunks/2garrply8p91b.js",8866],["Script","/_next/static/chunks/3cp84a1l-cpob.js",26819],["Script","/_next/static/chunks/2f-t2bruhxhak.js",13124],["Script","/_next/static/chunks/3fqc67amfnatv.js",560],["Script","/_next/static/chunks/2frma5q3ssezn.js",13156],["Script","/_next/static/chunks/3zxbn43ihu07z.js",810],["Script","/_next/static/chunks/1s5b7-al0dsm5.js",31381],["Script","/_next/static/chunks/12blgfrrtsy-w.js",9894],["Other","/rest/v1/sightings",0],["Fetch","/rest/v1/sightings",3477],["Font","/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",32528],["Script","/_next/static/chunks/245cf-zmm8y8d.js",68543]],"pin-cached":1249.5,"blocked-cached":1107,"cachedKb":30.2},
+    {"build":"86a9a64","lang":"en","group":"return","run":2,"pin":2469.5,"blocked":1136,"pin-kb":410.1,"blockedToPin":448,"allKb":1013.8,"pin-cached":1375,"blocked-cached":1219,"cachedKb":30.2},
+    {"build":"0b2af95","lang":"en","group":"return","run":2,"pin":3686.6,"blocked":1128,"pin-kb":987.4,"blockedToPin":671,"allKb":1136,"pin-cached":2502.8,"blocked-cached":1155,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":3,"pin":3681.1,"blocked":1114,"pin-kb":987.4,"blockedToPin":659,"allKb":1136,"pin-cached":2551.2,"blocked-cached":1154,"cachedKb":150.6},
+    {"build":"86a9a64","lang":"en","group":"return","run":3,"pin":2405.8,"blocked":997,"pin-kb":410.1,"blockedToPin":410,"allKb":1013.8,"pin-cached":1323.7,"blocked-cached":1030,"cachedKb":30.2},
+    {"build":"86a9a64","lang":"en","group":"return","run":4,"pin":2454.5,"blocked":1215,"pin-kb":410.1,"blockedToPin":487,"allKb":1013.8,"pin-cached":1394.3,"blocked-cached":1144,"cachedKb":30.2},
+    {"build":"0b2af95","lang":"en","group":"return","run":4,"pin":3723.3,"blocked":1229,"pin-kb":987.4,"blockedToPin":720,"allKb":1136,"pin-cached":2128.6,"blocked-cached":858,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":5,"pin":3693.5,"blocked":1101,"pin-kb":987.4,"blockedToPin":619,"allKb":1136,"pin-cached":2589.8,"blocked-cached":1232,"cachedKb":150.6},
+    {"build":"86a9a64","lang":"en","group":"return","run":5,"pin":2373.4,"blocked":1142,"pin-kb":410.1,"blockedToPin":356,"allKb":1013.8,"pin-cached":1453.8,"blocked-cached":1276,"cachedKb":30.2},
+    {"build":"86a9a64","lang":"en","group":"return","run":6,"pin":2503.5,"blocked":1338,"pin-kb":410.1,"blockedToPin":531,"allKb":1013.8,"pin-cached":1304.3,"blocked-cached":1191,"cachedKb":30.2},
+    {"build":"0b2af95","lang":"en","group":"return","run":6,"pin":3791.8,"blocked":1246,"pin-kb":987.4,"blockedToPin":782,"allKb":1136,"pin-cached":2717.3,"blocked-cached":1243,"cachedKb":150.6},
+    {"build":"0b2af95","lang":"en","group":"return","run":7,"pin":3708.4,"blocked":1190,"pin-kb":987.4,"blockedToPin":708,"allKb":1136,"pin-cached":2673.1,"blocked-cached":1233,"cachedKb":150.6},
+    {"build":"86a9a64","lang":"en","group":"return","run":7,"pin":2433,"blocked":1206,"pin-kb":410.1,"blockedToPin":482,"allKb":1013.8,"pin-cached":1393.8,"blocked-cached":1215,"cachedKb":30.2}
+  ]
+}

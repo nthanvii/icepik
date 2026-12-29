@@ -543,6 +543,8 @@ A second agent then read the fix for the line, at 9 sizes and 68 window heights.
 
 A third agent read the last changes, about the first pin (1.12, 1.47, 1.48), and tried them in three languages. It found nothing that a person would notice. Fixed after it: a check that looked at too few files, a way of finding each language's texts that would have failed for a language in another alphabet, and four comments. A fourth agent read those corrections and found two more things that only matter for the next language: while it is switched off, everyone who comes back would have downloaded its texts; and alphabets with separate vowel signs, like Hindi's or Thai's, weren't recognized. Both are fixed. A fifth read that fix (`86a9a64`): it is right for today's app, and what it found is in the list below.
 
+The checker of `PROOF.md` then found that `alerts-flows.mjs` stopped in 5 of 6 runs, after "Clear this device". The check was wrong, not ICEPik: the setup comes back on a cleared device, as it should, and lay over the button that the check pressed next. It leaves the setup out there now, as in its steps before (`ced97fd`): it stopped in 2 of 2 runs before that, and passes since.
+
 Really rare, so nothing was changed:
 
 - The language changes in another tab, and just then the dialogs' texts of the new one can't be downloaded: ICEPik goes to English, although the map's texts are there. It comes right by itself once the connection is back, or when the person returns to ICEPik (1.48).
