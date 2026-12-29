@@ -1,7 +1,7 @@
 "use client";
 
-import { Activity, useEffect, useLayoutEffect, useState } from "react";
-import { useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readSetupDone, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askAgainForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
@@ -48,6 +48,7 @@ export function IcepikApp({ language, photos }: { language: PageLanguage; photos
   // sight where they aren't wanted (lib/start-script.ts).
   const decided = accepted !== undefined && languageReady;
   useStartMarks(decided);
+  useFocusBetween(decided ? agreed : undefined, map !== null && leafletCode !== null);
 
   let screen;
   if (!decided) screen = <ConsentScreen />;
@@ -82,6 +83,28 @@ function useStartMarks(decided: boolean) {
   useLayoutEffect(() => {
     if (decided) document.documentElement.removeAttribute("data-start");
   }, [decided]);
+}
+
+// Focus when the terms and the map take each other's place. Nothing on an
+// ordinary page load. agreed: undefined while it isn't known.
+function useFocusBetween(agreed: boolean | undefined, mapReady: boolean) {
+  const before = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (agreed === undefined) return;
+    if (!agreed) {
+      // "Clear this device", here or in another tab.
+      if (before.current) document.getElementById("consent-title")?.focus();
+      before.current = false;
+      return;
+    }
+    if (before.current === false) {
+      if (!mapReady) return;
+      // "I agree" went with the terms. Without a setup, which takes focus
+      // itself, focus goes to the start of the map.
+      if (readSetupDone() && document.activeElement === document.body) document.getElementById("main")?.focus();
+    }
+    before.current = true;
+  }, [agreed, mapReady]);
 }
 
 // The map's code couldn't be downloaded: a lost connection, or a newer version

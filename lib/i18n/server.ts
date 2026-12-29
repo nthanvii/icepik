@@ -30,6 +30,7 @@ export async function serverLanguage(): Promise<ActiveLanguage> {
 // and the screen for when that code can't be downloaded (icepik-app.tsx).
 const TERMS_TEXTS = /^(policy|consent|lava)\./;
 const MORE_TEXTS: string[] = [
+  "page.title",
   "error.consentScrollFirst",
   "error.siteDataBlocked",
   "error.listLoadFailedTitle",

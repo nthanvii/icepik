@@ -724,13 +724,13 @@ summary {
   text-align: center;
 }
 
-.policy h3 {
+.policy :is(h2, h3) {
   margin: 1rem 0 0.5rem;
   font-size: 1rem;
   font-weight: 700;
 }
 
-.policy h3:first-child {
+.policy :is(h2, h3):first-child {
   margin-top: 0;
 }
 

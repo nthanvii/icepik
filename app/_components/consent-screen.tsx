@@ -49,6 +49,13 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
 
   useEffect(loadAhead, []);
 
+  // The map before it may have named the tab after a dialog ("Settings"), and
+  // the server's title is in the language it picked.
+  const known = updated !== undefined;
+  useEffect(() => {
+    if (known) document.title = t("page.title");
+  }, [known, t]);
+
   function agree() {
     // Still focusable and announced while it can't be used, so keyboard and
     // screen reader users can find it and hear why.
@@ -63,7 +70,7 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
     <main className="consent">
       <section className="consent-card" aria-labelledby="consent-title">
         <BothLogos className="consent-logo" />
-        <h1 id="consent-title">
+        <h1 id="consent-title" tabIndex={-1}>
           {updated !== true ? <span className="consent-title-first">{t("consent.titleFirst")}</span> : null}
           {updated !== false ? <span className="consent-title-updated">{t("consent.titleUpdated")}</span> : null}
         </h1>
@@ -77,7 +84,7 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
           tabIndex={0}
           aria-label={t("consent.termsLabel")}
         >
-          <PolicyText />
+          <PolicyText heading="h2" />
           <span ref={textEnd} className="consent-text-end" aria-hidden="true" />
         </div>
         {blocked ? (

@@ -48,18 +48,19 @@ const PRIVACY: MessageKey[] = [
 
 const tags = { lead: (chunks: ReactNode) => <strong>{chunks}</strong> };
 
-export function PolicyText() {
+// heading: h2 on the terms screen, h3 in Settings, under the dialog's own h2.
+export function PolicyText({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
   const { t, tr } = useT();
   return (
     <div className="policy">
-      <h3>{t("policy.termsHeading")}</h3>
+      <Heading>{t("policy.termsHeading")}</Heading>
       <ul>
         {TERMS.map((key) => (
           <li key={key}>{tr(key, undefined, tags)}</li>
         ))}
       </ul>
 
-      <h3>{t("policy.privacyHeading")}</h3>
+      <Heading>{t("policy.privacyHeading")}</Heading>
       <ul>
         {PRIVACY.map((key) => (
           <li key={key}>

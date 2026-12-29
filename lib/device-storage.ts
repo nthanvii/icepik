@@ -208,6 +208,10 @@ export function useSetupDone(): boolean | undefined {
   return raw === undefined ? undefined : raw === "done";
 }
 
+export function readSetupDone() {
+  return read(SETUP_KEY) === "done";
+}
+
 // False when it couldn't be stored: storage is blocked or full. The setup
 // then opens again on the next visit, which does no harm.
 export function rememberSetupDone() {
