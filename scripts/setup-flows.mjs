@@ -1144,9 +1144,10 @@ if (wants("alerts")) {
     await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
     const shown = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration("/");
-      return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag }));
+      return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, badge: n.badge }));
     });
     check("The test alert shows on the phone", shown.some((n) => n.title === "ICEPik test alert" && n.tag === "icepik-test" && n.body.includes("No sighting")));
+    check("...with the sign real alerts have in Android's status bar", shown.some((n) => n.badge.endsWith("/icons/badge-96.png")), JSON.stringify(shown.map((n) => n.badge)));
     // The notification's icon is the only thing it may load, as a real alert does.
     const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
     check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));

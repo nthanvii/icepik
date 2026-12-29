@@ -313,6 +313,8 @@ export async function showTestAlert(): Promise<AlertResult> {
       // A second test replaces the first.
       tag: "icepik-test",
       icon: "/icons/icon-192.png",
+      // As every alert has (public/sw.js): Android's status bar shows it.
+      badge: "/icons/badge-96.png",
       data: { test: true },
     });
     return { ok: true, status: "alerts.testShown" };
