@@ -277,7 +277,7 @@ package (`libheif-js`: about 1.5 MB, LGPL) and `'wasm-unsafe-eval'` in the CSP: 
 - **Posting.** "Post sighting" posts the report first, exactly as today. Then the photos go one by
   one, with the button reading "Adding photo {number} of {count}…". If one fails, the report stays
   posted and the map's notice says "Your report is posted, but {count} photo couldn't be added." (a
-  plural key). If the database refuses a photo (the hour rule, say), the notice gives that reason. A
+  plural key). It doesn't give the reason. A
   report without photos posts exactly as it does today.
 - **Sighting card.** When `photo_count > 0`: a row of up to 3 square thumbnails under the description
   (placeholders of the final size, so nothing jumps). Each is a button, "Open photo {number} of

@@ -319,10 +319,21 @@ function VoteControls({
     };
   }, []);
 
+  // The card can close while a vote still waits for the location (up to 15
+  // seconds): nothing is sent then.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
   async function vote(choice: VoteType) {
     setVoting(choice);
     setMessage(null);
     const here = await locate();
+    if (closed.current) return;
     if (!here || distanceMeters(here.lat, here.lng, sighting.lat, sighting.lng) > VOTE_RADIUS_M) {
       setVoting(null);
       return;

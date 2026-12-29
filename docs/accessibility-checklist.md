@@ -203,7 +203,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
 **Report form** (`report-form.tsx`, `globals.css`):
 - **Empty details fold back on phones.** Details left empty fold back into "Add details (optional)" when focus moves on, and spaces count as empty. They don't fold while the finger that moved focus is still down, so a tap on Post sighting isn't lost to the form shrinking. They don't fold when only the page lost focus either.
 - **Enter moves on.** In a count or Location, Enter goes to the next field, and the phone keyboard shows Next. This never happens while an input method is composing a word.
-- **Autofill and autocorrect are off.** Counts and Location have autofill off, so a shared phone doesn't offer past report locations. Location isn't autocorrected or spellchecked, because some browsers' enhanced spellcheck sends the text to their servers.
+- **Autofill and autocorrect are off.** Counts and Location have autofill off, so a shared phone doesn't offer past report locations. Location isn't autocorrected or spellchecked, because some browsers' enhanced spellcheck sends the text to their servers. The details aren't spellchecked either, for the same reason (since stage 3, 4.24).
 - **Counts ignore the mouse wheel.** The wheel no longer changes a focused count while scrolling.
 - **The details box grows** with the text, up to about eight lines.
 - **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.

@@ -5,6 +5,7 @@ import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import type { FindReport } from "@/lib/find-report";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
@@ -41,6 +42,18 @@ import { PhotoPicker } from "./photo-picker";
 import { PostCheck } from "./post-check";
 import type { Point } from "./sightings-map";
 
+// After these answers the report may be on the map all the same: the answer
+// got lost, or something failed on the way.
+const MAYBE_POSTED: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["offline", "rateLimited", "generic"]);
+// Refusals that count for the report's other photos too.
+const NO_PHOTO_AT_ALL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  "photoAccountTooNew",
+  "photoNeedsAccount",
+  "photosUnavailable",
+  "photoNotYours",
+  "photoLimit",
+]);
+
 // The Details counter shows once this many characters or fewer are left.
 const COUNTER_FROM = 40;
 
@@ -60,6 +73,9 @@ type Props = {
   onSent: (id: string) => void;
   // photosFailed: the report is posted, but not every photo could be added.
   onPosted: (sighting: Sighting, photosFailed: boolean) => void;
+  // Whether an earlier try, whose answer got lost, posted the report all the
+  // same.
+  findReport: FindReport;
   // Whether the report is being posted: the form stays open until it's done.
   onBusy: (busy: boolean) => void;
   onShowSighting: (id: string) => void;
@@ -145,6 +161,7 @@ export function ReportForm({
   onTyped,
   onSent,
   onPosted,
+  findReport,
   onBusy,
   onShowSighting,
   hidden,
@@ -187,6 +204,9 @@ export function ReportForm({
   // The sightings when "Post sighting" was pressed: live updates bring this
   // report too, while it's being posted, and it isn't one to confirm instead.
   const [sightingsBefore, setSightingsBefore] = useState<Sighting[] | null>(null);
+  // After a try that may have posted the report all the same: the sightings
+  // that were known before it.
+  const unsure = useRef<ReadonlySet<string> | null>(null);
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -418,19 +438,27 @@ export function ReportForm({
     setSightingsBefore(sightings);
     setMessage(null);
     setProblem(null);
-    const result = await runAction(() =>
+    const known = unsure.current ?? new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
+    const spot = { lat: point.lat, lng: point.lng, category };
+    const earlier = unsure.current ? await findReport(known, spot) : { sighting: null };
+    // It can't be found out: posting again could make a second pin.
+    if (!earlier) {
+      setBusy(false);
+      setSightingsBefore(null);
+      return setMessage(navigator.onLine ? "generic" : "offline");
+    }
+    const post = () =>
       postSighting({
-        lat: point.lat,
-        lng: point.lng,
-        category,
+        ...spot,
         agentCount,
         vehicleCount,
         locationLabel: label.trim() || null,
         description: description.trim() || null,
-      }),
-    );
+      });
+    const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await runAction(post);
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
+      if (MAYBE_POSTED.has(result.code)) unsure.current = known;
       setBusy(false);
       setSightingsBefore(null);
       return setMessage(result.code);
@@ -451,7 +479,10 @@ export function ReportForm({
       data.set("photo", photo.blob, "photo.jpg");
       const added = await runAction(() => addSightingPhoto(data));
       if (added.ok) sighting = added.data;
-      else failed = true;
+      else {
+        failed = true;
+        if (NO_PHOTO_AT_ALL.has(added.code)) break;
+      }
     }
     setSending(null);
     setBusy(false);
@@ -621,6 +652,7 @@ export function ReportForm({
               value={description}
               maxLength={LIMITS.description}
               autoComplete="off"
+              spellCheck={false} // For the same reason as Location above.
               onBlur={() => {
                 if (phone) foldIfEmpty();
               }}

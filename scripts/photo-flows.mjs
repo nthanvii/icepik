@@ -45,14 +45,18 @@
 //     came while a photo was open shows when it closes;
 //   - a card asks for its photos one after the other: a vote waits for one of
 //     them at most, and a card that is closed asks for no more;
+//   - a report whose answer got lost isn't posted twice; a sighting nearby asks
+//     before the report is thrown away; a vote that waits for the location
+//     isn't sent once its card is gone; a photo whose request got lost is asked
+//     for again;
 //   - when the database refuses (an account the browser thinks is old
-//     enough but isn't), the report is still posted and the notice says the
-//     photos weren't added;
+//     enough but isn't), the report is still posted, no other photo is sent and
+//     the notice says the photos weren't added;
 //   - once the pin expires a photo can't be loaded, and the hourly cleanup
 //     deletes its file.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,card,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,lost,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -80,7 +84,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, against the stand-in (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, form, card, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, form, lost, card, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -605,12 +609,16 @@ if (wants("refused")) {
   const page = await newPage({ clockOffset: 2 * 60 * MINUTE });
   await saveAccount(page);
   await openReportForm(page);
-  const { blue } = await testPhotos();
+  const { blue, png } = await testPhotos();
   await choose(page, [file("blue.jpg", "image/jpeg", blue)]);
-  check("A browser with a wrong clock offers photos", (await previews(page)) === 1);
+  await choose(page, [file("two.png", "image/png", png)]);
+  check("A browser with a wrong clock offers photos", (await previews(page)) === 2);
   const before = (await mock("photos")).length;
+  const sent = [];
+  page.on("request", (request) => request.method() === "POST" && request.postDataBuffer()?.includes('filename="photo.jpg"') && sent.push(1));
   await fillAndPost(page, "Photo check: refused by the database");
   await waitNotice(page, /posted/i);
+  check("After a refusal that counts for every photo, no other is sent", sent.length === 1, `${sent.length} sent`);
   check("The database refuses a just-saved account's photo; the report still posts", (await notice(page)).includes("not all its photos could be added"), await notice(page));
   check("Nothing was stored for the refused photo", (await mock("photos")).length === before);
   await page.context().close();
@@ -1502,6 +1510,184 @@ if (wants("form")) {
     }
     const lines = await page.evaluate(() => window.__lines);
     check(`Each "bigger" on a cover is said (${size})`, lines === 3, `${lines} of 3`);
+    await page.context().close();
+  }
+}
+
+if (wants("lost")) {
+  const typed = "Two vans at the corner";
+  const fillIn = async (page) => {
+    await page.locator(".modal .choice").nth(1).click();
+    const details = page.locator(".modal .add-details:not(.add-photos)");
+    if (await details.count()) await details.click();
+    await page.locator(".modal textarea").fill(typed);
+  };
+  // The server does the work, and its answer never comes: a tunnel, a lift.
+  // Only the first time for each kind of request.
+  const loseAnswers = async (page, isIt) => {
+    const state = { sent: 0, lose: true };
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !isIt(request.postData() ?? "")) return route.fallback();
+      state.sent++;
+      if (!state.lose) return route.fallback();
+      await route.fetch().catch(() => null);
+      await route.abort().catch(() => {});
+    });
+    return state;
+  };
+  const isReport = (body) => /"category"/.test(body);
+  const own = (page) =>
+    page.evaluate(
+      (text) => [...document.querySelectorAll(".report-list .report-row")].filter((row) => row.textContent.includes(text)).length,
+      "Your post",
+    );
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await newPage({ size, position: { latitude: 39.958, longitude: -75.158 } });
+    await openReportForm(page);
+    await fillIn(page);
+    const answers = await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    answers.lose = false;
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    const said = await waitNotice(page, /posted/i).then(() => true, () => false);
+    if (size === "390x844") {
+      await page.locator(".detail-card .icon-button").first().click().catch(() => {});
+      await page.click(".rail-reports");
+    }
+    await page.waitForTimeout(500);
+    check(`A report whose answer got lost isn't posted twice (${size})`, said && (await own(page)) === 1 && answers.sent === 1, JSON.stringify({ said, own: await own(page), sent: answers.sent }));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  {
+    // The report never arrived: the second press posts it.
+    const page = await newPage();
+    await openReportForm(page);
+    await fillIn(page);
+    const state = { sent: 0, fail: true };
+    await page.route(page.url(), (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !isReport(request.postData() ?? "")) return route.fallback();
+      state.sent++;
+      return state.fail ? route.abort() : route.fallback();
+    });
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    // Whether it arrived can't be found out: nothing is sent again.
+    const reads = /\/rest\/v1\/sighting_reporters/;
+    await page.route(reads, (route) => route.abort());
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
+    check("While it can't be found out whether a report arrived, it isn't sent again", state.sent === 1 && (await page.locator(".modal .report-actions .form-error").count()) === 1, `${state.sent} sent`);
+    await page.unroute(reads);
+    state.fail = false;
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    const said = await waitNotice(page, /posted/i).then(() => true, () => false);
+    check("A report that never arrived is posted by the second press", said && (await own(page)) === 1, JSON.stringify({ said, own: await own(page) }));
+    await page.context().close();
+  }
+  {
+    // The details box: what is typed there doesn't go to a browser's online
+    // spellcheck, like the location's.
+    const page = await newPage();
+    await openReportForm(page, { nearby: true });
+    check("The details aren't given to the browser's spellcheck", (await page.locator(".modal textarea").getAttribute("spellcheck")) === "false");
+
+    // A tap on a sighting nearby, with something entered.
+    await fillIn(page);
+    const asked = [];
+    let answer = false;
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      return answer ? dialog.accept() : dialog.dismiss();
+    });
+    const row = page.locator(".modal .nearby-row").first();
+    await row.click();
+    await page.waitForTimeout(300);
+    const kept = await page.locator(".modal textarea").inputValue({ timeout: 1000 }).catch(() => null);
+    check("A sighting nearby asks before the report is thrown away", asked.length === 1 && kept === typed, JSON.stringify({ asked: asked.length, kept: kept !== null }));
+    answer = true;
+    if (kept !== null) await row.click();
+    const shown = await page.waitForSelector(".detail-card", { timeout: 3000 }).then(() => true, () => false);
+    check("...and shows the sighting after a yes", shown && (await page.locator(".modal .report-form").count()) === 0);
+    await page.locator(".detail-card .icon-button").first().click();
+    asked.length = 0;
+    await openReportForm(page, { nearby: true });
+    await row.click();
+    check("...and doesn't ask when nothing was entered", await page.waitForSelector(".detail-card", { timeout: 3000 }).then(() => asked.length === 0, () => false), `${asked.length} asked`);
+    await page.context().close();
+  }
+  {
+    // A vote waits for the phone's location. The card closes, or another one
+    // opens, before it comes.
+    for (const how of ["closed", "another card", "a report"]) {
+      const page = await newPage({
+        before: async (context) => {
+          await context.grantPermissions(["geolocation"], { origin: url });
+          await context.addInitScript(() => {
+            const waiting = [];
+            window.__here = () => waiting.splice(0).forEach((give) => give({ coords: { latitude: 39.958, longitude: -75.158, accuracy: 10 }, timestamp: Date.now() }));
+            window.__waiting = () => waiting.length;
+            navigator.geolocation.getCurrentPosition = (give) => void waiting.push(give);
+          });
+        },
+      });
+      const votes = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && (request.postData() ?? "").includes('"vote"')) votes.push(1);
+      });
+      await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+      await opened(page, ".detail-card");
+      await page.waitForFunction(() => window.__waiting() > 0);
+      await page.evaluate(() => window.__here());
+      await page.click(".detail-card .vote-up");
+      await page.waitForFunction(() => window.__waiting() > 0);
+      if (how === "closed") await page.locator(".detail-card .icon-button").first().click();
+      else if (how === "another card") await page.locator(".report-list .report-row").filter({ hasNotText: "Spring Garden Street" }).first().click();
+      else await page.click(".report-button");
+      await page.waitForTimeout(300);
+      await page.evaluate(() => window.__here());
+      await page.waitForTimeout(800);
+      check(`A vote that was still waiting for the location isn't sent once its card is gone (${how})`, votes.length === 0 && !/Thanks/.test(await notice(page)), `${votes.length} sent`);
+      await page.context().close();
+    }
+  }
+  {
+    // One lost request for a photo: it is asked for again once the
+    // connection is back, or the page is in front again.
+    for (const how of ["online", "in front again"]) {
+      const page = await newPage();
+      let lost = 0;
+      const asked = [];
+      await page.route(page.url(), (route) => {
+        const position = Number((route.request().method() === "POST" ? (route.request().postData() ?? "") : "").match(/"position":(\d)/)?.[1]);
+        if (!position) return route.fallback();
+        asked.push(position);
+        return position === 1 && !lost++ ? route.abort() : route.fallback();
+      });
+      await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+      await opened(page, ".detail-card");
+      await page.waitForFunction(() => document.querySelectorAll(".detail-photo img").length === 1, null, { timeout: 5000 });
+      await page.waitForTimeout(300);
+      await page.evaluate((how) => (how === "online" ? window.dispatchEvent(new Event("online")) : document.dispatchEvent(new Event("visibilitychange"))), how);
+      const both = await page.waitForFunction(() => document.querySelectorAll(".detail-photo img").length === 2, null, { timeout: 5000 }).then(() => true, () => false);
+      check(`A photo that couldn't be loaded is asked for again (${how})`, both && asked.join() === "1,2,1", asked.join());
+      await page.context().close();
+    }
+  }
+  {
+    // The sightings are asked for newest first, both by the page's first
+    // request and by the reloads: a project answers with a limited number.
+    const asked = [];
+    const page = await newPage({ before: (context) => context.on("request", (request) => /\/rest\/v1\/sightings\?/.test(request.url()) && asked.push(new URL(request.url()).searchParams.get("order"))) });
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForTimeout(1000);
+    check("The sightings are asked for newest first", asked.length > 1 && asked.every((order) => order === "created_at.desc"), JSON.stringify(asked));
     await page.context().close();
   }
 }

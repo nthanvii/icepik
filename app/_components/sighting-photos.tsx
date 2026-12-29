@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadSightingPhoto } from "@/app/actions/photos";
+import type { ErrorCode } from "@/lib/errors";
 import { featureOn } from "@/lib/features";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
@@ -19,8 +20,12 @@ import { PhotoNav, PhotoViewer } from "./photo-viewer";
 
 type Slot =
   | { state: "loading" }
-  | { state: "failed" }
+  // lost: the request itself failed, so it is worth asking again.
+  | { state: "failed"; lost: boolean }
   | { state: "ready"; url: string; width: number; height: number };
+
+// What runAction() answers when the request got lost on the way.
+const LOST: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["offline", "rateLimited"]);
 
 export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   const { t } = useT();
@@ -37,24 +42,43 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
   // one at a time: a vote or a report would wait behind all that were already
   // asked for, also those of a card that is closed by then. A photo that
   // hasn't arrived shows "Loading photo…".
-  const next = slots.length < count ? slots.length + 1 : null;
+  const waiting = slots.findIndex((slot) => slot.state === "loading");
+  const place = waiting >= 0 ? waiting : slots.length;
+  const next = place < count ? place + 1 : null;
   useEffect(() => {
     if (next === null) return;
     let gone = false;
     void runAction(() => loadSightingPhoto({ sightingId: sighting.id, position: next })).then((result) => {
       if (gone) return;
-      let slot: Slot = { state: "failed" };
+      let slot: Slot = { state: "failed", lost: !result.ok && LOST.has(result.code) };
       if (result.ok) {
         const url = URL.createObjectURL(new Blob([result.data.bytes as BlobPart], { type: "image/jpeg" }));
         urls.current.push(url);
         slot = { state: "ready", url, width: result.data.width, height: result.data.height };
       }
-      setSlots((current) => [...current, slot]);
+      setSlots((current) => [...current.slice(0, next - 1), slot, ...current.slice(next)]);
     });
     return () => {
       gone = true;
     };
   }, [sighting.id, next]);
+
+  // Asks again for photos whose request got lost: when the connection is back,
+  // or the page is in front again (a short gap in the signal has no "online").
+  const lost = slots.some((slot) => slot.state === "failed" && slot.lost);
+  useEffect(() => {
+    if (!lost) return;
+    const again = () => {
+      if (document.visibilityState !== "visible") return;
+      setSlots((current) => current.map((slot) => (slot.state === "failed" && slot.lost ? { state: "loading" } : slot)));
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [lost]);
 
   // The card's photos go with it.
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);

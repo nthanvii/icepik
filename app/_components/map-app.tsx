@@ -44,6 +44,7 @@ import { setTileTemplate } from "@/lib/pin-check";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { findReport } from "@/lib/find-report";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -1269,10 +1270,12 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
+        findReport={(known, sent) => findReport(supabase, known, sent)}
         photoAccess={photoAccessFor(user, photoServer, now)}
         onPhotoOpen={onPhotoOpen}
         isStrayPress={isStrayPress}
         onShowSighting={(id) => {
+          if (!report.mayDiscard()) return;
           report.end();
           showSighting(id);
         }}
