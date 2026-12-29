@@ -290,13 +290,13 @@ export function MapApp() {
     lostSaid.current = false;
     noticeOver("connection-lost");
   });
+  // `notice`: when one that has to go first is gone, it's said after all.
   useEffect(() => {
     if (live) onLive();
     else if (lastSync && !lostSaid.current) {
-      lostSaid.current = true;
-      showNotice(msg("error.connectionLost"), "connection-lost");
+      lostSaid.current = showNotice(msg("error.connectionLost"), "connection-lost");
     }
-  }, [live, lastSync, showNotice]);
+  }, [live, lastSync, notice, showNotice]);
 
   // The account is ready, the location is known, or the searched place is off
   // the map: a message that says otherwise goes.
@@ -994,7 +994,7 @@ export function MapApp() {
       report.end();
       selectSighting(sighting.id);
     }
-    showNotice(msg(`notice.${says}`));
+    showNotice(msg(`notice.${says}`), says === "posted" ? null : "report");
   }
 
   function voted(sighting: Sighting, vote: VoteType) {

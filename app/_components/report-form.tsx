@@ -529,16 +529,18 @@ export function ReportForm({
     }
     const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await sent!.answer;
     // Whether something was changed after the press that this report is from.
-    // A location only counts when it was typed: a street can be suggested later.
+    // A location only counts when it was typed: a street can be suggested
+    // later. In a new form, a box left empty takes nothing away from the first.
     const changed = () => {
       const now = filledIn.current;
+      const differs = <T,>(value: T | null, then: T | null) => value !== then && (value !== null || sentBefore.current);
       return (
         !sameSpot(sent!, spot) ||
         now.category !== sent!.category ||
-        parseCount(now.agents) !== sent!.agentCount ||
-        parseCount(now.vehicles) !== sent!.vehicleCount ||
-        (now.typedLabel !== null && now.typedLabel.trim() !== (sent!.locationLabel ?? "")) ||
-        now.description.trim() !== (sent!.description ?? "")
+        differs(parseCount(now.agents), sent!.agentCount) ||
+        differs(parseCount(now.vehicles), sent!.vehicleCount) ||
+        (now.typedLabel !== null && differs(now.typedLabel.trim() || null, sent!.locationLabel)) ||
+        differs(now.description.trim() || null, sent!.description)
       );
     };
     const says = (photosFailed: boolean): PostedNotice => (changed() ? "postedUnchanged" : photosFailed ? "photosNotAdded" : "posted");
