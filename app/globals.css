@@ -2005,8 +2005,13 @@ input:placeholder-shown {
   transform: translateX(-50%);
 }
 
-.captcha:empty {
-  display: none;
+/* Cloudflare's own sizes, in its pixels (captcha.tsx). */
+.captcha {
+  min-height: 65px;
+}
+
+.captcha[data-size="compact"] {
+  min-height: 140px;
 }
 
 /* Settings */

@@ -288,7 +288,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
       </h3>
       {photos.length ? (
         <div className="photo-tiles">
-          <ul className="photo-previews">
+          <ul role="list" className="photo-previews">
             {/* By place, not by photo.url: painting covers in gives a photo a
                 new url, and its tile (maybe focused) must stay. */}
             {photos.map((photo, index) => (

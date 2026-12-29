@@ -1153,9 +1153,15 @@ if (wants("alerts")) {
     const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
     check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
     await shot(page, "setup-alerts-test");
+    const where = await progress(page);
+    const [part, parts] = where.match(/\d+/g).slice(2).map(Number);
     await page.goBack();
     await page.waitForFunction(() => document.querySelector(".setup")?.dataset.page !== "alerts-on");
     check("Back from there passes over the pages that turned them on", (await setupPage(page)) === behind, await setupPage(page));
+    check("...and is one part back, of as many", (await progress(page)) === `Step 6 of 6: Alerts, part ${part - 1} of ${parts}`, `${where} -> ${await progress(page)}`);
+    await page.click(NEXT);
+    await page.waitForFunction((was) => document.querySelector(".setup")?.dataset.page !== was, behind);
+    check("...and Next returns to Alerts are on", (await setupPage(page)) === "alerts-on" && (await progress(page)) === where, `${await setupPage(page)}, ${await progress(page)}`);
     await toSummary(page);
     check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
 
@@ -1301,6 +1307,20 @@ if (wants("finish")) {
   check("Go to the map ends it and remembers it", (await stored(page, "icepik.setup")) === "done");
   check("Focus goes to the start of the map", await activeIs(page, "#main"));
   await page.context().close();
+
+  // Allowed, but the phone takes its time to find itself.
+  const context = await newContext({ position: PHILADELPHIA });
+  await context.addInitScript(() => {
+    window.__geoPermission.state = "granted";
+    window.__positionHeld = new Promise(() => {});
+  });
+  const slow = await openPage(context);
+  await agree(slow);
+  await waitSetupShown(slow);
+  await toSummary(slow);
+  const line = await slow.locator(".setup-summary div").filter({ hasText: "Location" }).locator("dd").textContent();
+  check("While the location is being found, the summary says it is on", line === ENGLISH["setup.doneLocationOn"], line);
+  await context.close();
 }
 
 if (wants("settings")) {
@@ -4434,12 +4454,35 @@ if (wants("language")) {
 // Where focus and the page's title go, and small things around the dialogs.
 if (wants("focus")) {
   const titled = (page) => page.title().then((title) => title.replace(/ · /g, " | "));
+  const tab = (page, name) => page.evaluate((n) => document.querySelector(`#settings-tab-${n}`)?.getAttribute("aria-selected") === "true", name);
   const settingsButton = async (page) => ((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   const openSettings = async (page, name) => {
     await page.click(await settingsButton(page));
     await page.click(`#profile-menu [data-tab="${name}"]`);
     await opened(page, ".modal-layer:not([hidden]) .modal .settings");
   };
+
+  // Settings opened while the setup waits behind the map for a place.
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await openPage(await returning({ size }));
+    await waitForMap(page);
+    await openSettings(page, "general");
+    await page.click('.settings button:text-is("Open setup")');
+    await waitSetupShown(page);
+    await toStep(page, "Places");
+    if (!(await page.locator('[data-setup-pick="home"]').count())) await next(page);
+    await page.click('[data-setup-pick="home"]');
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(700);
+    await openSettings(page, "account");
+    await page.click('.modal-layer:not([hidden]) [data-opens="login"]');
+    await page.waitForSelector(".account-form");
+    const onHeading = await page
+      .waitForFunction(() => document.activeElement?.matches(".modal-layer:not([hidden]) .account-form h3"), null, { timeout: 2000 })
+      .then(() => true, () => false);
+    check(`Log in opened while the setup waits for a place: its heading takes focus (${size})`, onHeading, await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    await page.context().close();
+  }
 
   // The terms come back: "Clear this device", here and in another tab.
   {
@@ -4477,6 +4520,75 @@ if (wants("focus")) {
     await agree(page);
     check("After agreeing to new terms, focus is at the start of the map", await activeIs(page, "#main"), await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
     await context.close();
+  }
+
+  // The profile menu when the phone is turned: its button isn't there any more.
+  {
+    const page = await openPage(await returning({ size: "390x844" }));
+    await waitForMap(page);
+    await page.click(".panel-settings");
+    await page.waitForSelector("#profile-menu");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const closed = await page.waitForSelector("#profile-menu", { state: "detached", timeout: 2000 }).then(() => true, () => false);
+    check("The profile menu closes when the phone is turned", closed);
+    check("...and focus goes to the button that is there now", await activeIs(page, ".rail-settings"));
+    await page.context().close();
+  }
+
+  // The lamp's pause button fades 10 seconds after it is first on screen, not
+  // after Settings opened (here after 1 second).
+  {
+    const context = await returning();
+    await context.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 10000 ? 1000 : ms, ...rest);
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await openSettings(page, "account");
+    await page.waitForTimeout(1500);
+    await page.click('[data-opens="login"]');
+    const pause = page.locator(".lava-toggle");
+    await pause.waitFor();
+    const faded = () => pause.evaluate((button) => button.hasAttribute("data-idle"));
+    const first = await faded();
+    await page.waitForTimeout(1500);
+    check("The lamp's pause button is at full strength when it comes, and fades later", !first && (await faded()), `${first} ${await faded()}`);
+    await context.close();
+  }
+
+  // A touch that becomes a scroll doesn't play the icon under the finger.
+  {
+    const page = await openPage(await returning({ size: "390x844" }));
+    await waitForMap(page);
+    const marks = await page.evaluate(() => {
+      const button = document.querySelector(".rail-reports");
+      const send = (type) => button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch" }));
+      send("pointerdown");
+      const down = button.hasAttribute("data-tapped");
+      send("pointercancel");
+      return [down, button.hasAttribute("data-tapped")];
+    });
+    check("A touch that becomes a scroll takes the icon's fill back at once", marks.join() === "true,false", marks.join());
+    await page.context().close();
+  }
+
+  // Shortcuts with an arrow key belong to the browser, also on Settings' tabs.
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    await openSettings(page, "places");
+    await page.focus("#settings-tab-places");
+    await page.evaluate(() => {
+      window.__taken = [];
+      window.addEventListener("keydown", (event) => event.defaultPrevented && window.__taken.push(event.key));
+    });
+    for (const keys of ["Alt+ArrowLeft", "Meta+ArrowLeft", "Control+Home", "Shift+End"]) await page.keyboard.press(keys);
+    const taken = await page.evaluate(() => window.__taken);
+    check("Alt+Left and other shortcuts on Settings' tabs stay the browser's", !taken.length && (await tab(page, "places")), taken.join(", "));
+    await page.keyboard.press("ArrowDown");
+    check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
+    await page.context().close();
   }
 
   // The profile menu before the saved account has been read.

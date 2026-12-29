@@ -8,7 +8,8 @@ const CONTROL = 'button, a, label, summary, [role="button"]';
 const FULL = 480;
 
 // A quick tap still fills the icon completely before it empties, without
-// making the button wait: the control is marked while the fill runs.
+// making the button wait: the control is marked while the fill runs. A touch
+// that becomes a scroll isn't a tap: the mark goes at once.
 export function useIconTaps() {
   useEffect(() => {
     const timers = new Map<Element, ReturnType<typeof setTimeout>>();
@@ -27,15 +28,21 @@ export function useIconTaps() {
         }, FULL),
       );
     };
+    const unmark = () => {
+      for (const [control, timer] of timers) {
+        clearTimeout(timer);
+        control.removeAttribute("data-tapped");
+      }
+      timers.clear();
+    };
+    document.addEventListener("pointercancel", unmark, { capture: true, passive: true });
     document.addEventListener("pointerdown", mark, { capture: true, passive: true });
     document.addEventListener("click", mark, { capture: true, passive: true });
     return () => {
       document.removeEventListener("pointerdown", mark, { capture: true });
       document.removeEventListener("click", mark, { capture: true });
-      for (const [control, timer] of timers) {
-        clearTimeout(timer);
-        control.removeAttribute("data-tapped");
-      }
+      document.removeEventListener("pointercancel", unmark, { capture: true });
+      unmark();
     };
   }, []);
 }

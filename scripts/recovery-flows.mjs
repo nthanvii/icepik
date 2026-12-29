@@ -17,6 +17,11 @@
 //   - Log in and a reset end the session they replace, a sign-up that is
 //     answered late replaces no log-in, and a saved account that was logged
 //     out on another device says so (stand-in only);
+//   - an error keeps focus on the button that was pressed, or puts it in the
+//     field with the mistake;
+//   - Cloudflare's security check has its place before it comes, fits small
+//     phones, and doesn't hold anybody when it hangs (--only security, with a
+//     build that has a site key; stand-in only);
 //   - while Supabase's sign-in service is down or silent, the page still comes
 //     within seconds, and the account is there afterwards (stand-in only);
 //   - Clear this device: no cookie of an account is left at the moment the terms show, whatever the sign-in service does,
@@ -302,7 +307,7 @@ async function fillLogin(page, username, password) {
   await page.locator('.account-form input[type="password"]').fill(password);
   // Enter once the security check (if any) has given its token: a click can
   // land while the check's widget still moves the form.
-  await page.waitForSelector('.account-form button[type="submit"]:not([disabled])', { timeout: 60000 });
+  await page.waitForSelector('.account-form button[type="submit"]:not([aria-disabled="true"])', { timeout: 60000 });
   await page.waitForTimeout(500);
   await page.press('.account-form input[type="password"]', "Enter");
 }
@@ -1054,6 +1059,130 @@ if (wants("words") && !liveRun) {
   ]);
 }
 
+// Where focus is after an answer, by keyboard.
+if (wants("focus") && !liveRun) {
+  const at = (page) =>
+    page.evaluate(() => {
+      const on = document.activeElement;
+      return on.type === "password" ? `password, ${on.selectionEnd - on.selectionStart} selected` : (on.className || on.tagName);
+    });
+  const page = await newPage();
+  await openSettings(page);
+  await page.click('[data-opens="save"]');
+  const button = page.locator('.account-form button[type="submit"]');
+  // The request fails, and the message is about no field.
+  await page.route("**/auth/v1/user", (route) => route.fulfill({ status: 500, json: { code: "unexpected_failure", message: "no" }, headers: { "access-control-allow-origin": "*" } }));
+  await fillSave(page, newUsername(), newPassword());
+  await formError(page);
+  await page.waitForTimeout(600);
+  await button.press("Enter");
+  await formError(page);
+  check("Save account pressed on its button keeps focus there after an error", await button.evaluate((one) => one === document.activeElement), await at(page));
+  const back = page.locator(".account-form .secondary-button");
+  await page.unroute("**/auth/v1/user");
+  const { asked, letGo } = await holdAnswer(page, "**/auth/v1/user", "PUT");
+  await button.press("Enter");
+  await asked;
+  await back.press("Enter");
+  await button.press("Enter");
+  await page.waitForTimeout(300);
+  check("...while it works, its buttons do nothing, and say so", (await page.locator(".account-form").count()) === 1 && (await back.getAttribute("aria-disabled")) === "true" && (await button.getAttribute("aria-disabled")) === "true" && (await button.evaluate((one) => one === document.activeElement)));
+  letGo();
+  await readKey(page);
+  await page.context().close();
+
+  const other = await newPage();
+  await openSettings(other);
+  await other.click('[data-opens="login"]');
+  await fillLogin(other, newUsername(), "not the password");
+  await formError(other);
+  await other.waitForTimeout(100);
+  check("A wrong log-in puts the cursor in the password, selected", (await at(other)) === "password, 16 selected", await at(other));
+  await other.context().close();
+}
+
+// Cloudflare's check, with a stand-in for its script. Only by name: it needs a
+// build with NEXT_PUBLIC_TURNSTILE_SITE_KEY set to anything.
+if (only?.includes("security") && !liveRun) {
+  const SCRIPT = `window.turnstile = {
+    render(box, options) {
+      const check = document.createElement("div");
+      const small = options.size === "compact";
+      check.className = "stand-in";
+      check.style.cssText = "border:1px solid #888;box-sizing:border-box;width:" + (small ? "150px;height:140px" : "300px;height:65px");
+      box.append(check);
+      check.pass = () => setTimeout(() => options.callback("stand-in"), 150);
+      check.pass();
+      return (check.id = "check-" + Math.random().toString(36).slice(2));
+    },
+    reset(id) { document.getElementById(id)?.pass(); },
+    remove(id) { document.getElementById(id)?.remove(); },
+  };`;
+  const withCheck = async (size, how) => {
+    const page = await newPage(size, { before: true });
+    // Waiting for a script that hangs takes 20 seconds; here 2.
+    await page.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 20000 ? 2000 : ms, ...rest);
+    });
+    const state = { how, asked: 0 };
+    await page.route("https://challenges.cloudflare.com/**", async (route) => {
+      state.asked++;
+      if (state.how === "hangs") return;
+      if (state.how === "late") await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.fulfill({ contentType: "text/javascript", body: SCRIPT }).catch(() => {});
+    });
+    return { page, state };
+  };
+  await Promise.all([
+    (async () => {
+      // The first account.
+      const { page, state } = await withCheck("390x844", "hangs");
+      await enter(page, { account: false });
+      const way = await page.locator(".starter .secondary-button").waitFor({ timeout: 8000 }).then(() => true, () => false);
+      check("When the security check hangs, the first visit still gets \"Just view the map\"", way, await page.locator(".starter").innerText());
+      if (way) {
+        state.how = "comes";
+        await page.locator(".starter .primary-button").click();
+        const gone = await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 8000 }).then(() => true, () => false);
+        check("...and \"Try again\" asks for the check again and sets the account up", gone && state.asked === 2, `${state.asked} asked`);
+      }
+      await page.context().close();
+    })(),
+    ...["1280x800", "390x844", "360x740", "320x640"].map(async (size) => {
+      const { page, state } = await withCheck(size, "comes");
+      await enter(page);
+      // The script is in the page for good: Log in draws the check in its
+      // next frame. So this reads the form's place first.
+      await openSettings(page);
+      await page.evaluate(() => {
+        const { render } = window.turnstile;
+        window.turnstile.render = (box, options) => {
+          setTimeout(() => render(box, options), 700);
+          return "later";
+        };
+      });
+      await page.click('[data-opens="login"]');
+      await page.waitForSelector(".account-form");
+      await page.waitForTimeout(400);
+      const place = () => page.locator('.account-form button[type="submit"]').evaluate((one) => Math.round(one.getBoundingClientRect().top + (document.querySelector(".modal-layer")?.scrollTop ?? 0)));
+      const before = await place();
+      await shot(page, `security-before-${size}`);
+      await page.waitForSelector(".account-form .stand-in");
+      await page.waitForTimeout(100);
+      const after = await place();
+      await shot(page, `security-after-${size}`);
+      const box = await page.locator(".account-form .stand-in").evaluate((one) => {
+        const card = [one.closest(".account-card"), one.closest(".account-form")].map((box) => box.getBoundingClientRect()).find((box) => box.width);
+        const own = one.getBoundingClientRect();
+        return { out: Math.round(own.right - card.right), wide: Math.round(own.width) };
+      });
+      check(`${size}: the security check moves nothing when it comes, and fits`, before === after && box.out <= 0, JSON.stringify({ before, after, ...box, asked: state.asked }));
+      await page.context().close();
+    }),
+  ]);
+}
+
 if (wants("sizes")) {
   // The key in full at every size, down to 320 px wide.
   const sizes = ["1280x800", "1024x768", "820x1180", "768x1024", "390x844", "360x667", "844x390", "320x568", "320x200"];
@@ -1075,7 +1204,7 @@ if (wants("keyboard")) {
   await openForgot(page);
   // With CAPTCHA on, Reset password works (and takes focus) once the check
   // has given a token, as on Log in.
-  await page.waitForSelector('.account-form button[type="submit"]:not([disabled])', { timeout: 60000 });
+  await page.waitForSelector('.account-form button[type="submit"]:not([aria-disabled="true"])', { timeout: 60000 });
   const order = [];
   await page.focus(".account-form input[autocomplete='username']");
   // Until six named stops (the check's frame has a few stops of its own).

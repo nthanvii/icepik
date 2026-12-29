@@ -219,7 +219,7 @@ export function AreaCard({ ready, sightings }: { ready: boolean; sightings: Sigh
         <h2 id="area-title">{t("map.area.title")}</h2>
         <span>{ready ? tp("map.sightingCount", sightings.length) : ""}</span>
       </header>
-      <ul className="area-stats">
+      <ul role="list" className="area-stats">
         {STATUSES.map((status) => (
           <li key={status}>
             <span className={`stat-dot status-text-${status}`} />

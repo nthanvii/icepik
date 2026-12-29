@@ -275,7 +275,7 @@ export function SearchBox({
           ) : null}
 
           {resultsOpen ? (
-            <ul className="search-results">
+            <ul role="list" className="search-results">
               {outcome.problem ? (
                 <li className="search-empty">
                   {outcome.problem === "failed" ? t("error.searchUnavailable") : t("map.search.noResults")}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { startAtTop } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import type { MessageKey, Values } from "@/lib/i18n/core";
@@ -275,11 +276,8 @@ export function RightsResources() {
   // Phones: Back from a topic returns to the list, like "All topics".
   useBackStep("rights", compact && chosen !== null, () => choose(null));
   useEffect(() => {
-    document.querySelector(".rights .split-pane")?.scrollTo(0, 0);
-    document.querySelector(".modal-layer[data-kind='rights'] .modal")?.scrollTo(0, 0);
-    const target = focusNext.current ? document.querySelector<HTMLElement>(focusNext.current) : null;
+    startAtTop("rights", focusNext.current);
     focusNext.current = null;
-    target?.focus({ preventScroll: true });
   }, [shown]);
 
   const items: SplitItem<GroupId>[] = GROUPS.map((g) => ({
@@ -394,7 +392,7 @@ function GroupPane({ group }: { group: Group }) {
           <p>{t("rights.warningBody")}</p>
         </div>
       </aside>
-      <ul className="resource-list" aria-labelledby="rights-pane-title">
+      <ul role="list" className="resource-list" aria-labelledby="rights-pane-title">
         {group.resources.map((resource) => {
           const values = { ...NAMES, ...resource.values };
           const tags = phoneTags(values);

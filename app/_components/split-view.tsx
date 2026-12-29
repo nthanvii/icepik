@@ -37,6 +37,8 @@ export function SplitTabs<Id extends string>({
   onChoose: (id: Id) => void;
 }) {
   function onKey(event: KeyboardEvent<HTMLButtonElement>) {
+    // Alt+Left and the like are the browser's (Back).
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const at = items.findIndex((t) => t.id === current);
     const next = {
       ArrowDown: at + 1,

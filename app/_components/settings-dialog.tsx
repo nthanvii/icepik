@@ -36,27 +36,23 @@ import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
 import { forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
-import { forgetEmojiOf, useProfileAvatar } from "@/lib/avatar";
-import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
+import { forgetEmojiOf, type ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
+import { enterToNextEmpty, keepFocusInList, startAtTop, useFocusInvalid } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import {
-  AskForRecoveryKey,
-  ForgotPassword,
+  AccountCard,
+  FormActions,
   errorMsg,
-  MakeRecoveryKey,
-  RecoveryKeyShown,
   sessionNow,
   signInWithPasswordAgain,
-  useCaptchaMessage,
   useCaptcha,
   useKeepOpen,
+  useOnScreen,
   type Msg,
-  type ShownKey,
-} from "./account-recovery";
+} from "./account-form-parts";
+import { AskForRecoveryKey, ForgotPassword, MakeRecoveryKey, RecoveryKeyShown, type ShownKey } from "./account-recovery";
 import { AlertsSettings } from "./alerts-settings";
-import { BrandLogo } from "./brand-logo";
-import { Captcha, captchaEnabled } from "./captcha";
 import { HoldButton } from "./hold-button";
 import { ChevronIcon, PlaceIcon } from "./icons";
 import { ProfileAvatar } from "./profile-avatar";
@@ -92,6 +88,8 @@ type View =
 export type SettingsProps = {
   supabase: Client;
   user: User | null;
+  // The picture is worked out once, on the map screen: it takes a moment.
+  avatar: ProfileAvatarState["avatar"];
   profile: ProfileTotals | null;
   activePosts: number;
   reloadActivity: () => void;
@@ -133,6 +131,7 @@ export function SettingsDialog(outerProps: Props) {
   // In the setup, "close Settings" means the account step is over.
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
   const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm, onNeedAccount } = props;
+  const inSetup = start !== undefined;
   const firstView = start ?? (props.atLogin ? "login" : "main");
   const [view, setView] = useState<View>(firstView);
   // Phones show the sections as a list that opens each one (null: the list);
@@ -155,11 +154,8 @@ export function SettingsDialog(outerProps: Props) {
     setTab(next);
   }
   useEffect(() => {
-    document.querySelector(".split-pane")?.scrollTo(0, 0);
-    document.querySelector(".modal")?.scrollTo(0, 0);
-    const target = focusAfterTab.current ? document.querySelector<HTMLElement>(focusAfterTab.current) : null;
+    startAtTop("settings", focusAfterTab.current);
     focusAfterTab.current = null;
-    target?.focus({ preventScroll: true });
   }, [shownTab]);
   // The recovery key on screen, if any. React state only: it's gone when
   // its screen or Settings closes.
@@ -249,18 +245,17 @@ export function SettingsDialog(outerProps: Props) {
   useEffect(() => {
     // The dialog scrolls on tablets and desktop; on phones Log in, Save
     // account and the recovery screens are pages, and the layer scrolls.
-    document.querySelector(".modal")?.scrollTo(0, 0);
-    document.querySelector(".modal-layer")?.scrollTo(0, 0);
-    document.querySelector(".split-pane")?.scrollTo(0, 0);
-    const target = focusNext.current ? document.querySelector<HTMLElement>(focusNext.current) : null;
+    const dialog = startAtTop(inSetup ? "setup" : "settings");
+    const target = focusNext.current ? dialog?.querySelector<HTMLElement>(focusNext.current) : null;
     focusNext.current = null;
+    // Back: to the button that opened the view, which can be further down.
     if (target) return target.focus();
     if (view === "main") return;
-    const heading = document.querySelector<HTMLElement>(".modal .settings h3");
+    const heading = dialog?.querySelector<HTMLElement>(".settings h3");
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
-  }, [view]);
+  }, [view, inSetup]);
 
   // The key has been stored: where each way of getting one goes next.
   function keyDone(shown: ShownKey) {
@@ -391,6 +386,7 @@ export function SettingsDialog(outerProps: Props) {
 // desktop; on phones, a list that opens each one as its own page.
 function SettingsShell({
   user,
+  avatar,
   places,
   customPlaces,
   tab,
@@ -429,7 +425,7 @@ function SettingsShell({
       <div className="split" data-layout="compact">
         {tab === null ? (
           <>
-            <ProfileCard user={user} />
+            <ProfileCard user={user} avatar={avatar} />
             <SplitList items={items} label={t("settings.sectionsLabel")} rowAttr="data-tab-row" onChoose={onTab} />
           </>
         ) : (
@@ -445,7 +441,7 @@ function SettingsShell({
   return (
     <div className="split" data-layout="wide">
       <div className="split-aside">
-        <ProfileCard user={user} />
+        <ProfileCard user={user} avatar={avatar} />
         <SplitTabs
           items={items}
           current={current}
@@ -468,9 +464,8 @@ function SettingsShell({
 }
 
 // Whose Settings these are: the picture, the name, and whether it's saved.
-function ProfileCard({ user }: { user: User | null }) {
+function ProfileCard({ user, avatar }: Pick<Props, "user" | "avatar">) {
   const { t } = useT();
-  const { avatar } = useProfileAvatar(user);
   const username = usernameOf(user);
   return (
     <div className="settings-profile">
@@ -607,7 +602,7 @@ function TabPane({
 
       {tab === "places" ? (
         <section className="pane-group" aria-labelledby="settings-pane-title">
-      <ul className="place-list">
+      <ul role="list" className="place-list">
         {(["home", "work"] as const).map((name) => {
           const place = places[name];
           return (
@@ -779,7 +774,7 @@ function TabPane({
       {tab === "privacy" ? (
         <>
           <div className="pane-group">
-            <ul className="link-rows">
+            <ul role="list" className="link-rows">
               <li>
                 <button type="button" className="link-row" data-opens="policy" onClick={() => onOpen("policy")}>
                   <span className="list-row-text">
@@ -816,19 +811,6 @@ function TabPane({
   );
 }
 
-// Whether a form is still on screen when its work ends: the person may have
-// closed it, or gone Back, and be somewhere else by then.
-function useOnScreen() {
-  const onScreen = useRef(false);
-  useEffect(() => {
-    onScreen.current = true;
-    return () => {
-      onScreen.current = false;
-    };
-  }, []);
-  return onScreen;
-}
-
 function SaveAccount({
   supabase,
   onBusy,
@@ -842,6 +824,7 @@ function SaveAccount({
   const [busy, setBusy] = useState(false);
   useKeepOpen(busy, onBusy);
   const [message, setMessage] = useState<Msg | null>(null);
+  const focusInvalid = useFocusInvalid(message);
   // For the sign-in with the new password that comes after saving.
   const captcha = useCaptcha("save-account", setMessage);
   // The field the message is about: it says it's invalid and points at it.
@@ -903,11 +886,7 @@ function SaveAccount({
 
   return (
     <form className="form account-form" onSubmit={save} onKeyDown={enterToNextEmpty} noValidate>
-      {/* Phones only (with :has(), tablets and desktop show the logo above the
-          dialog instead): these read as sign-in pages there. */}
-      <BrandLogo className="auth-logo" />
-      {/* The card on phones; elsewhere this box doesn't exist (CSS). */}
-      <div className="account-card">
+      <AccountCard>
         <h3>{t("settings.saveTitle")}</h3>
         <ul className="warning-list">
           <li>{t("settings.saveWarnName")}</li>
@@ -960,15 +939,14 @@ function SaveAccount({
             {t(message.key, message.values)}
           </p>
         ) : null}
-        <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            {t("settings.saveBack")}
-          </button>
-          <button type="submit" className="primary-button" disabled={busy || !captcha.ready}>
-            {busy ? t("settings.saving") : t("settings.saveSubmit")}
-          </button>
-        </div>
-      </div>
+        <FormActions
+          back={t("settings.saveBack")}
+          onBack={onBack}
+          label={busy ? t("settings.saving") : t("settings.saveSubmit")}
+          busy={busy}
+          ready={captcha.ready}
+        />
+      </AccountCard>
     </form>
   );
 }
@@ -986,12 +964,11 @@ function LogIn({
   const { t, tp } = useT();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [token, setToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
-  const captchaMessage = useCaptchaMessage(setMessage);
+  const focusInvalid = useFocusInvalid(message);
+  const captcha = useCaptcha("login", setMessage);
   // "Username or password is wrong" is about both fields.
   const [wrong, setWrong] = useState(false);
   const errorId = `${useId()}-error`;
@@ -1010,14 +987,8 @@ function LogIn({
     setBusy(true);
     setMessage(null);
     setWrong(false);
-    const error = await signInWithPasswordAgain(
-      supabase,
-      loginIdFor(username),
-      password,
-      token ? { captchaToken: token } : undefined,
-    );
-    // A CAPTCHA token works once.
-    if (captchaEnabled) setCaptchaReset((count) => count + 1);
+    const error = await signInWithPasswordAgain(supabase, loginIdFor(username), password, captcha.options);
+    captcha.used();
     if (error) {
       setBusy(false);
       setWrong(error.code === "invalid_credentials");
@@ -1029,17 +1000,13 @@ function LogIn({
     const { data: hasKey } = await supabase.rpc("has_recovery_key");
     setBusy(false);
     if (hasKey === false && onScreen.current) return onNoKey();
-    onNotice({ key: "settings.noticeLoggedIn", values: { username: username.trim().toLowerCase() } });
+    onNotice({ key: "settings.noticeLoggedIn", values: { username: normalizeUsername(username) } });
     if (onScreen.current) onClose();
   }
 
   return (
     <form className="form account-form" onSubmit={logIn} onKeyDown={enterToNextEmpty} noValidate>
-      {/* Phones only (with :has(), tablets and desktop show the logo above the
-          dialog instead): these read as sign-in pages there. */}
-      <BrandLogo className="auth-logo" />
-      {/* The card on phones; elsewhere this box doesn't exist (CSS). */}
-      <div className="account-card">
+      <AccountCard>
         <h3>{t("settings.loginTitle")}</h3>
         {unsaved ? (
           <ul className="warning-list">
@@ -1081,42 +1048,28 @@ function LogIn({
             type="button"
             className="text-button field-link"
             data-opens="forgot"
-            onClick={onForgot}
-            disabled={busy}
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (!busy) onForgot();
+            }}
           >
             {t("settings.loginForgot")}
           </button>
         </div>
-        {captchaEnabled ? (
-          <Captcha
-            action="login"
-            onToken={(next) => {
-              setToken(next);
-              // The widget retries on its own after some errors.
-              if (next) captchaMessage.clear();
-            }}
-            onError={captchaMessage.show}
-            resetKey={captchaReset}
-          />
-        ) : null}
+        {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
             {t(message.key, message.values)}
           </p>
         ) : null}
-        <div className="form-actions">
-          <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-            {t("settings.loginBack")}
-          </button>
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={busy || (captchaEnabled && !token)}
-          >
-            {busy ? t("settings.loggingIn") : t("settings.loginSubmit")}
-          </button>
-        </div>
-      </div>
+        <FormActions
+          back={t("settings.loginBack")}
+          onBack={onBack}
+          label={busy ? t("settings.loggingIn") : t("settings.loginSubmit")}
+          busy={busy}
+          ready={captcha.ready}
+        />
+      </AccountCard>
     </form>
   );
 }
@@ -1131,12 +1084,11 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const username = usernameOf(user) ?? loginId;
   const { t, tr } = useT();
   const [password, setPassword] = useState("");
-  const [token, setToken] = useState<string | null>(null);
-  const [captchaReset, setCaptchaReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const onScreen = useOnScreen();
   const [message, setMessage] = useState<Msg | null>(null);
-  const captchaMessage = useCaptchaMessage(setMessage);
+  const focusInvalid = useFocusInvalid(message);
+  const captcha = useCaptcha("delete-account", setMessage);
   const [wrongPassword, setWrongPassword] = useState(false);
   const errorId = `${useId()}-error`;
   const invalid = wrongPassword ? { "aria-invalid": true, "aria-describedby": errorId } : {};
@@ -1166,14 +1118,8 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     setMessage(null);
     setWrongPassword(false);
     if (loginId !== null) {
-      const error = await signInWithPasswordAgain(
-        supabase,
-        loginId,
-        password,
-        token ? { captchaToken: token } : undefined,
-      );
-      // A CAPTCHA token works once.
-      if (captchaEnabled) setCaptchaReset((count) => count + 1);
+      const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
+      captcha.used();
       if (error && unsure.current && (await accountGone())) return finish();
       if (error) {
         setBusy(false);
@@ -1252,18 +1198,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
               {...invalid}
             />
           </label>
-          {captchaEnabled ? (
-            <Captcha
-              action="delete-account"
-              onToken={(next) => {
-                setToken(next);
-                // The widget retries on its own after some errors.
-                if (next) captchaMessage.clear();
-              }}
-              onError={captchaMessage.show}
-              resetKey={captchaReset}
-            />
-          ) : null}
+          {captcha.widget}
         </>
       ) : (
         <p className="last-question" tabIndex={-1}>
@@ -1275,18 +1210,14 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
           {t(message.key, message.values)}
         </p>
       ) : null}
-      <div className="form-actions">
-        <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-          {t("settings.deleteCancel")}
-        </button>
-        <button
-          type="submit"
-          className="danger-button"
-          disabled={busy || (loginId !== null && captchaEnabled && !token)}
-        >
-          {busy ? t("settings.deleting") : t("settings.deleteSubmit")}
-        </button>
-      </div>
+      <FormActions
+        back={t("settings.deleteCancel")}
+        onBack={onBack}
+        label={busy ? t("settings.deleting") : t("settings.deleteSubmit")}
+        busy={busy}
+        ready={loginId === null || captcha.ready}
+        look="danger-button"
+      />
     </form>
   );
 }
@@ -1328,14 +1259,14 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
           <p ref={question} className="last-question" tabIndex={-1}>
             {t("settings.clearConfirm")}
           </p>
-          <div className="form-actions">
-            <button type="button" className="secondary-button" onClick={onBack} disabled={busy}>
-              {t("settings.clearCancel")}
-            </button>
-            <button type="button" className="danger-button" onClick={clearDevice} disabled={busy}>
-              {busy ? t("settings.clearing") : t("settings.clearConfirmSubmit")}
-            </button>
-          </div>
+          <FormActions
+            back={t("settings.clearCancel")}
+            onBack={onBack}
+            label={busy ? t("settings.clearing") : t("settings.clearConfirmSubmit")}
+            onPress={clearDevice}
+            busy={busy}
+            look="danger-button"
+          />
         </>
       ) : (
         <HoldButton

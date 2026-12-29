@@ -1006,6 +1006,7 @@ export function MapApp() {
     ? {
         supabase,
         user: user ?? null,
+        avatar: avatar.avatar,
         profile: activity.profile,
         activePosts: sightings.filter((s) => activity.posts.has(s.id)).length,
         reloadActivity: activity.reload,

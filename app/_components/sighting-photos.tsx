@@ -94,7 +94,7 @@ export function SightingPhotos({ sighting }: { sighting: Sighting }) {
 
   return (
     <>
-      <ul className="detail-photos" aria-label={t("card.photos")}>
+      <ul role="list" className="detail-photos" aria-label={t("card.photos")}>
         {Array.from({ length: count }, (_, index) => {
           const slot = shown[index] ?? { state: "loading" };
           return (

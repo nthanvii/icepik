@@ -16,7 +16,7 @@ import { AlertsSettings, type AlertsPage } from "./alerts-settings";
 import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
-import { keepFocusInList } from "@/lib/focus";
+import { keepFocusInList, startAtTop } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { languageInfo } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";
@@ -80,9 +80,10 @@ function pageOf({ step, page = FIRST_PAGE[step] }: Screen, on: boolean, roomy: b
 
 // The pages of the alerts step, in order. Without a saved place, or on a
 // phone that can't show alerts, only the distance for notices inside ICEPik
-// is left to choose. Once on, a first visit skips what was just chosen.
+// is left to choose. Just turned on, "Alerts are on" comes after the pages
+// that led there; otherwise it comes first.
 function alertsPages(on: boolean, canTurnOn: boolean, justTurnedOn: boolean, roomy: boolean): AlertsPage[] {
-  if (on && justTurnedOn) return roomy ? ["on"] : ["on", "options"];
+  if (on && justTurnedOn) return roomy ? ["places", "on"] : ["places", "distance", "on", "options"];
   if (on) return roomy ? ["on", "places"] : ["on", "places", "distance", "options"];
   const choices: AlertsPage[] = roomy ? ["ask"] : ["ask", "distance"];
   return canTurnOn ? [...choices, "warn"] : choices;
@@ -142,6 +143,10 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const [accountView, setAccountView] = useState<"choose" | "save" | "login">("choose");
   // Kept here: Back from Log in or Save account returns to the same choice.
   const [accountChoice, setAccountChoice] = useState<AccountChoice | null>(null);
+  // Alerts were turned on here, since the alerts step was opened: also after
+  // Back has cut the page that did it from the trail.
+  const [turnedOn, setTurnedOn] = useState(false);
+  const justTurnedOn = turnedOn || trail.some((screen) => screen.page === "warn");
   const total = STEPS.length;
   const at = step === "done" ? total : STEPS.indexOf(step);
 
@@ -154,11 +159,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
       opened.current = true;
       return;
     }
-    document.querySelector('.modal-layer[data-kind="setup"] .modal')?.scrollTo(0, 0);
-    document.querySelector('.modal-layer[data-kind="setup"] .split-pane')?.scrollTo(0, 0);
-    document.querySelector('.modal-layer[data-kind="setup"]')?.scrollTo(0, 0);
-    if (accountView !== "choose") return;
-    document.querySelector<HTMLElement>("[data-setup-heading]")?.focus({ preventScroll: true });
+    startAtTop("setup", accountView === "choose" ? "[data-setup-heading]" : null);
   }, [step, page, accountView]);
 
   const open = (screen: Screen) => {
@@ -171,10 +172,12 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   };
   const back = () => {
     // Past any screen that would show the same again (alerts were just turned
-    // on: the pages that led there are now "Alerts are on").
+    // on: the page that did it is now "Alerts are on").
     let to = trail.length - 2;
     while (to > 0 && trail[to].step === step && shown(trail[to]) === page) to--;
-    setTrail(trail.slice(0, Math.max(to, 0) + 1));
+    to = Math.max(to, 0);
+    setTrail(trail.slice(0, to + 1));
+    setTurnedOn(justTurnedOn && trail[to].step === "alerts");
   };
   // Back (the phone's or the browser's) goes a screen back, like the step's
   // own Back button; from the first step it closes the setup.
@@ -197,7 +200,6 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   }
 
   const canTurnOn = support === "ok" && savedPlaceIds(settings).length > 0;
-  const justTurnedOn = trail.some((screen) => screen.page === "warn");
   let pages: Page[] = [];
   if (step === "account" && !roomy) pages = ["choose", "risks"];
   if (step === "places" && settings && !roomy) pages = ["note", "list"];
@@ -293,7 +295,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   return (
     <div className="settings setup split" data-layout="wide" data-page={page ? `${step}-${page}` : step}>
       <div className="split-aside">
-        <ol className="setup-steps" aria-label={t("setup.stepsAria")}>
+        <ol role="list" className="setup-steps" aria-label={t("setup.stepsAria")}>
           {STEPS.map((name, i) => {
             const state = i < at ? "done" : i === at ? "now" : "next";
             return (
@@ -528,7 +530,7 @@ function AccountStep({
   const riskTitle = t("setup.riskTitle", { choice: t(ACCOUNT_OPTIONS[chosen].label) });
   const risks = (
     <>
-      <ul className="setup-risks">
+      <ul role="list" className="setup-risks">
         {ACCOUNT_OPTIONS[chosen].risks.map((risk) => (
           <li key={risk}>{t(risk)}</li>
         ))}
@@ -733,7 +735,7 @@ function PlacesStep({
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
         {page === "both" ? note : <StepHeading>{t("setup.placesListHeading")}</StepHeading>}
-        <ul className="place-list">
+        <ul role="list" className="place-list">
           {(["home", "work"] as const).map((name) => {
             const place = places[name];
             const label = t(name === "home" ? "place.home" : "place.work");
@@ -944,7 +946,7 @@ function DoneStep({
           </div>
           <div>
             <dt>{t("setup.doneLocation")}</dt>
-            <dd>{location.status === "on" ? t("setup.doneLocationOn") : t("setup.doneLocationOff")}</dd>
+            <dd>{["on", "finding"].includes(location.status) ? t("setup.doneLocationOn") : t("setup.doneLocationOff")}</dd>
           </div>
           <div>
             <dt>{t("setup.donePlaces")}</dt>
