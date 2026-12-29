@@ -13,8 +13,8 @@ export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, 
 // (over): the connection is lost, the account isn't ready, a saved account was
 // logged out on another device, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-// report: a report may not have been posted. Nothing else tells the person, so
-// "connection lost" doesn't take its place: the list says that itself.
+// report: something is missing from a report, or all of it. Nothing else says
+// that, so "connection lost" waits until this one is gone.
 type NoticeKind = "connection-lost" | "account" | "logged-out" | "location" | "searched-place" | "spot" | "report";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
@@ -65,9 +65,10 @@ export function useNotices(covered: boolean) {
     }, NOTICE_MS);
   }, []);
 
+  // false: it isn't shown, because another one has to go first.
   const show = useCallback(
-    (says: Notice, kind: NoticeKind | null = null) => {
-      if (kind === "connection-lost" && kindOnScreen.current === "report") return;
+    (says: Notice, kind: NoticeKind | null = null): boolean => {
+      if (kind === "connection-lost" && kindOnScreen.current === "report") return false;
       // Whoever posts and votes from another account now has to hear why.
       kept.current = kind === "logged-out";
       missed.current = modalOpen();
@@ -82,6 +83,7 @@ export function useNotices(covered: boolean) {
       onScreen.current = signature;
       kindOnScreen.current = kind;
       startTimer();
+      return true;
     },
     [startTimer],
   );
