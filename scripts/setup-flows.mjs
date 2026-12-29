@@ -1197,6 +1197,34 @@ if (wants("alerts")) {
     check("Turned off, the page that comes says so", await saysOff());
     await context.close();
   }
+
+  // "Block", when the browser asks if ICEPik may show notifications.
+  const context = await newContext({ size: "390x844", notifications: true, home: true });
+  await context.exposeBinding("__block", async ({ page }) => {
+    const devtools = await context.newCDPSession(page);
+    const { targetInfo } = await devtools.send("Target.getTargetInfo");
+    await devtools.send("Browser.setPermission", { permission: { name: "notifications" }, setting: "denied", origin: url, browserContextId: targetInfo.browserContextId });
+  });
+  await context.addInitScript(() => {
+    PushManager.prototype.subscribe = async () => {
+      await window.__block();
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
+  const page = await openPage(context);
+  await agree(page);
+  await waitSetupShown(page);
+  await setupTo(page, "alerts-warn");
+  const was = await progress(page);
+  await page.getByLabel(/understand/i).check();
+  await page.getByRole("button", { name: either("Turn on alerts") }).click();
+  await page.locator(".setup").getByText("Notifications are blocked for ICEPik.").waitFor();
+  await page.waitForTimeout(300);
+  const focused = await page.evaluate(() => `${document.activeElement.tagName} ${document.activeElement.innerText.trim().slice(0, 60)}`);
+  check("Notifications blocked: focus goes to what explains it", focused.startsWith("P Notifications are blocked for ICEPik."), focused);
+  check("...the step still says where it is", (await progress(page)) === was, `${was} -> ${await progress(page)}`);
+  check("...and the sentence about the button goes with the button", !(await page.locator(".setup").getByText("is at the end").count()));
+  await context.close();
 }
 
 // Each page whole on a small phone, a common one, both ways a tablet is held

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  alertSupport,
   useAlertSupport,
   disableAlerts,
   enableAlerts,
@@ -83,7 +84,8 @@ export function AlertsSettings({
   const { t, tr } = useT();
   const units = useUnits();
   const needsId = useId();
-  const stateHeading = useRef<HTMLHeadingElement>(null);
+  // The heading of alerts off or on, or what says that they are blocked.
+  const stateHeading = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   const lastHeading = useRef<HTMLHeadingElement>(null);
   const lastSwitch = useRef<HTMLInputElement>(null);
 
@@ -101,8 +103,8 @@ export function AlertsSettings({
     };
   }, [support]);
 
-  // After alerts turn on or off, the button that was used is gone: focus
-  // moves to the heading of the new state, once it has rendered.
+  // After alerts turn on or off, or are blocked, the button that was used is
+  // gone: focus moves to the heading of the new state, once it has rendered.
   const focusState = () => setTimeout(() => stateHeading.current?.focus({ preventScroll: true }), 50);
 
   useEffect(() => {
@@ -152,9 +154,9 @@ export function AlertsSettings({
     void pending.then((result) => {
       setBusy(false);
       setStatus(result.status);
-      if (result.ok) {
-        focusState();
-      } else if (captchaEnabled) {
+      // "Block" in the browser's question.
+      if (result.ok || alertSupport() !== "ok") focusState();
+      if (!result.ok && captchaEnabled) {
         // A token works once.
         setToken(null);
         setCaptchaReset((count) => count + 1);
@@ -333,7 +335,9 @@ export function AlertsSettings({
       ) : null}
       {shows("ask", "warn") && support === "blocked" ? (
         <section className="settings-section">
-          <p>{alertText("blockedHelp")}</p>
+          <p ref={stateHeading} tabIndex={-1}>
+            {alertText("blockedHelp")}
+          </p>
         </section>
       ) : null}
 

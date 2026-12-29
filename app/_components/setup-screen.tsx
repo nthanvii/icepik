@@ -201,7 +201,8 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   let pages: Page[] = [];
   if (step === "account" && !roomy) pages = ["choose", "risks"];
   if (step === "places" && settings && !roomy) pages = ["note", "list"];
-  if (step === "alerts" && settings) pages = alertsPages(alertsOn, canTurnOn, justTurnedOn, roomy);
+  // The page with the button stays one of them when notifications are blocked there.
+  if (step === "alerts" && settings) pages = alertsPages(alertsOn, canTurnOn || page === "warn", justTurnedOn, roomy);
   // Where the person is, in words: read with each step's heading.
   const parts = Math.max(pages.length, 1);
   const part = Math.max(pages.indexOf(page as Page), 0) + 1;
@@ -882,7 +883,7 @@ function AlertsStep({
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{heading[page]}</StepHeading>
         {page === "ask" ? <p>{t("setup.alertsIntro")}</p> : null}
-        {page === "warn" ? <p>{t("setup.alertsWarnLead", { button: t("alerts.turnOn") })}</p> : null}
+        {page === "warn" && canTurnOn ? <p>{t("setup.alertsWarnLead", { button: t("alerts.turnOn") })}</p> : null}
       </section>
       <AlertsSettings places={places} customPlaces={customPlaces} page={page} roomy={roomy} />
       {choosing ? (

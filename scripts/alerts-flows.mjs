@@ -242,6 +242,11 @@ function pageStubs() {
         userVisibleOnly: options?.userVisibleOnly === true,
         hasKey: Boolean(options?.applicationServerKey),
       });
+      // "Block", when the browser asks.
+      if (sessionStorage.getItem("__block")) {
+        sessionStorage.setItem("__perm", "denied");
+        return Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+      }
       // As browsers do: one that is there already is handed out again.
       const state = read() ?? {
         endpoint: `https://fcm.googleapis.com/fcm/send/alerts-test-${b64(18)}`,
@@ -1808,6 +1813,11 @@ if (wants("screen")) {
   await waitFor(async () => !(await page.locator(".settings").textContent()).includes("wait while alerts get ready"), 20000, "alerts to get ready").catch(() => undefined);
   await page.locator(".settings input[type=checkbox]:not([role])").check();
   check("...and nothing is still missing", (await page.locator(".settings").textContent()).includes("Ready to turn on"), (await page.locator(".settings .button-row + .detail-hint").textContent()));
+  await page.evaluate(() => sessionStorage.setItem("__block", "yes"));
+  await button.click();
+  await help.waitFor();
+  await sleep(300);
+  check("Notifications blocked when the browser asks: focus goes to what explains it", (await focusedText()).startsWith("Notifications are blocked for ICEPik."), await focusedOn());
   await context.close();
 }
 
