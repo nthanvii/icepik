@@ -36,6 +36,10 @@
 //   - the report posts with its photos; the stored files are JPEGs no larger
 //     than 1600 px, with no EXIF, GPS or other metadata segment (the test
 //     photo carries a camera model and GPS position);
+//   - in the report form, focus stays on Post while a report is sent and when
+//     that fails; a count that is no number is refused; the same message is
+//     said again; a message about a photo waits until the new photos closed
+//     and is then in sight; a card that said "too far" looks again;
 //   - the card shows the photos and opens them large; Escape and Back close
 //     the photo, not the card, and a second Back closes the card; a notice that
 //     came while a photo was open shows when it closes;
@@ -48,7 +52,7 @@
 //     deletes its file.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,card,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -76,7 +80,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, against the stand-in (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, card, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, form, card, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -410,14 +414,14 @@ const pickerError = (page) => page.locator(".modal .photo-section .form-error").
 const viewer = (page) => page.locator("dialog.photo-viewer[open]");
 async function choose(page, files, { keep = false } = {}) {
   await page.setInputFiles('.modal .photo-section input[type="file"]', files);
-  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[data-busy]"), null, { timeout: 30000 });
   await page.waitForTimeout(200);
   if (!keep && (await viewer(page).count())) await closeViewer(page);
 }
 async function closeViewer(page) {
   await page.keyboard.press("Escape");
   await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
-  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector(".modal .photo-section[data-busy]"), null, { timeout: 30000 });
 }
 // Tap the open photo at (x, y), fractions of its size. Just after it opened, a
 // tap is taken for the second half of a double tap on its tile (lookAt()), so
@@ -488,7 +492,7 @@ const canHold = (page) =>
 const hold = (page) => page.evaluate(() => void window.__photos.hold());
 const release = (page) => page.evaluate(() => window.__photos.release());
 const held = (page, count) => page.waitForFunction((count) => window.__photos.held() === count, count, { timeout: 30000 });
-const idle = (page) => page.waitForFunction(() => !document.querySelector(".modal .photo-section[aria-busy]"), null, { timeout: 30000 });
+const idle = (page) => page.waitForFunction(() => !document.querySelector(".modal .photo-section[data-busy]"), null, { timeout: 30000 });
 const openTile = async (page, n) => {
   await page.locator(".modal .photo-tile").nth(n).click();
   await viewer(page).locator(".cover-stage img").waitFor();
@@ -634,14 +638,14 @@ if (wants("ready")) {
     const section = document.querySelector(".modal .photo-section");
     let working = false;
     new MutationObserver((_, observer) => {
-      if (section.hasAttribute("aria-busy")) working = true;
+      if (section.hasAttribute("data-busy")) working = true;
       else if (working) {
         observer.disconnect();
         console.debug("photo-flows: ready");
         const until = performance.now() + 700;
         while (performance.now() < until);
       }
-    }).observe(section, { attributes: true, attributeFilter: ["aria-busy"] });
+    }).observe(section, { attributes: true, attributeFilter: ["data-busy"] });
   });
   const ready = page.waitForEvent("console", (message) => message.text() === "photo-flows: ready");
   // The photo takes a while: a press sooner than half a second after Done
@@ -1301,6 +1305,207 @@ if (wants("posting")) {
   await page.context().close();
 }
 
+if (wants("form")) {
+  // The report form's messages and focus. No photos needed: an anonymous
+  // account.
+  const errorText = (page) => page.locator(".modal .report-actions .form-error").textContent({ timeout: 2000 }).catch(() => "");
+  const onPost = (page) => page.evaluate(() => document.activeElement?.matches(".report-submit") === true);
+  // Every post fails once its gate opens, until let through.
+  const failPosts = async (page) => {
+    const state = { sent: 0, fail: true, answer: gate() };
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !/"category"/.test(request.postData() ?? "")) return route.fallback();
+      state.sent++;
+      await state.answer.opened;
+      await (state.fail ? route.abort() : route.fallback()).catch(() => {});
+    });
+    return state;
+  };
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await newPage({ size });
+    const phone = size === "390x844";
+    await openReportForm(page);
+    const posts = await failPosts(page);
+
+    // The same mistake twice: the message comes again, or nothing tells that
+    // the second press did anything.
+    await page.evaluate(() => {
+      window.__alerts = 0;
+      const text = () => document.querySelector(".modal .report-actions [role=alert]")?.textContent;
+      new MutationObserver((changes) => {
+        if (text() && changes.some((change) => [...change.addedNodes].some((node) => node.parentElement?.closest?.(".report-actions")))) window.__alerts++;
+      }).observe(document.querySelector(".modal .report-form"), { childList: true, subtree: true, characterData: true });
+    });
+    await page.click(".modal .report-submit");
+    await page.click(".modal .report-submit");
+    await page.waitForTimeout(400);
+    const alerts = await page.evaluate(() => window.__alerts);
+    check(`Post pressed twice without a kind says so twice (${size})`, alerts === 2 && /Choose what you saw/.test(await errorText(page)), `${alerts} times`);
+    await page.locator(".modal .choice").first().click();
+    check(`...and the message goes once a kind is chosen (${size})`, (await errorText(page)) === "");
+
+    // Text in a count box that is no number: the browser shows it, and hands
+    // over nothing.
+    const agents = page.locator('.modal input[type="number"]').first();
+    for (const text of ["5-10", "-", "1e"]) {
+      await agents.fill("");
+      await agents.pressSequentially(text);
+      await page.click(".modal .report-submit");
+      await page.waitForTimeout(150);
+      const asked = await page.locator(".post-check[open]").count();
+      check(
+        `"${text}" as a count is refused, not sent as "Not sure" (${size})`,
+        posts.sent === 0 && !asked && /whole numbers/.test(await errorText(page)) && (await agents.getAttribute("aria-invalid")) === "true",
+        JSON.stringify({ sent: posts.sent, asked, text: await errorText(page) }),
+      );
+      if (asked) await page.keyboard.press("Escape");
+      if (posts.sent) {
+        posts.answer.open();
+        await page.waitForFunction(() => document.querySelector(".report-submit:not([disabled], [aria-disabled])"));
+        posts.answer = gate();
+        posts.sent = 0;
+      }
+    }
+    await agents.fill("5");
+    check(`...and the message goes once it is a number (${size})`, (await errorText(page)) === "" && !(await agents.getAttribute("aria-invalid")));
+
+    // While it is sent, and when that fails, focus stays on the button.
+    await page.waitForTimeout(550);
+    await page.click(".modal .report-submit");
+    if (phone) await page.click(".post-check .primary-button");
+    await page.waitForFunction(() => /Posting/.test(document.querySelector(".modal .report-submit")?.textContent ?? ""));
+    await page.waitForTimeout(200);
+    check(`While a report is posted, focus stays on its button (${size})`, await onPost(page));
+    await page.locator(".modal .report-submit").click({ force: true });
+    await page.waitForTimeout(200);
+    check(`...and a second press sends nothing more (${size})`, posts.sent === 1 && page.url() === `${url}/`, `${posts.sent} sent`);
+    posts.answer.open();
+    await page.waitForSelector(".modal .report-actions .form-error");
+    check(`After a report couldn't be posted, focus is still there (${size})`, await onPost(page));
+    if (phone) {
+      posts.fail = false;
+      await page.click(".modal .report-submit");
+      check(`The question before posting isn't asked again for the same report (${size})`, (await page.locator(".post-check[open]").count()) === 0);
+    } else {
+      posts.fail = false;
+      await page.click(".modal .report-submit");
+    }
+    await waitNotice(page, /posted/i);
+    await page.unrouteAll({ behavior: "wait" });
+
+    // On its card: Delete fails, Cancel.
+    await page.locator(".detail-footer").getByRole("button", { name: "Delete this sighting" }).click();
+    await page.route(page.url(), (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await page.locator(".detail-footer .danger-button").click();
+    await page.waitForSelector(".detail-footer .form-error");
+    await page.locator(".detail-footer [data-focus-first]").click();
+    await page.waitForTimeout(100);
+    check(`Cancel after a failed delete takes its message away (${size})`, (await page.locator(".detail-footer .form-error").count()) === 0);
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+
+  // A card that says one is too far away, on the way there. Once with the
+  // location of the map off (only the browser allows it), once with it on.
+  for (const dot of [false, true]) {
+    const far = { latitude: 39.972, longitude: -75.158 };
+    const near = { latitude: 39.958, longitude: -75.158 };
+    const page = await newPage(
+      dot
+        ? { position: far }
+        : {
+            before: async (context) => {
+              await context.grantPermissions(["geolocation"], { origin: url });
+              await context.setGeolocation(far);
+            },
+          },
+    );
+    await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+    await opened(page, ".detail-card");
+    const says = (pattern) => page.waitForFunction((source) => new RegExp(source).test(document.querySelector(".detail-card")?.textContent ?? ""), pattern, { timeout: 5000 }).then(() => true, () => false);
+    const wasFar = await says("You need to be within");
+    await page.context().setGeolocation(near);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    const votes = await page.waitForSelector(".detail-card .vote-up", { timeout: 5000 }).then(() => true, () => false);
+    check(`A card that said "too far" offers the vote once one is there and the page is in front again (${dot ? "with" : "without"} the blue dot)`, wasFar && votes, JSON.stringify({ wasFar, votes }));
+    await page.context().close();
+  }
+
+  // The photo section's messages.
+  const { blue, png, webp } = await testPhotos();
+  const notes = file("notes.txt", "text/plain", Buffer.from("not an image at all"));
+  // All of the message can be seen: inside the window, and nothing over it.
+  const inSight = (page) =>
+    page.evaluate(() => {
+      const element = document.querySelector(".modal .photo-section .form-error");
+      if (!element) return "no message";
+      const box = element.getBoundingClientRect();
+      const points = [box.top + 2, (box.top + box.bottom) / 2, box.bottom - 2];
+      const seen = points.filter((y) => element.contains(document.elementFromPoint(box.left + 12, y)) || document.elementFromPoint(box.left + 12, y) === element);
+      return seen.length === points.length ? "all" : `${seen.length} of ${points.length} points`;
+    });
+  let account = null;
+  for (const size of ["390x844", "1280x800", "768x1024"]) {
+    const page = await newPage({ size, clockOffset: 2 * 60 * MINUTE });
+    if (account) await login(page, account);
+    else account = await saveAccount(page);
+    // "Account saved" would lie over the form for a while.
+    await page.locator(".notice button").first().click({ timeout: 3000 }).catch(() => {});
+    await openReportForm(page);
+
+    // "Preparing photo…" is said from a part that isn't marked as busy.
+    await page.evaluate(() => {
+      window.__said = [];
+      const line = document.querySelector(".modal .photo-section [role=status]");
+      new MutationObserver(() => window.__said.push({ text: line.textContent, busy: Boolean(line.closest("[aria-busy=true]")) })).observe(line, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+    await choose(page, [notes]);
+    check(`A refused file's message is all in sight (${size})`, (await inSight(page)) === "all", await inSight(page));
+
+    await choose(page, [file("blue.jpg", "image/jpeg", blue), notes], { keep: true });
+    const said = await page.evaluate(() => window.__said);
+    check(`"Preparing photo…" isn't said from a part marked as busy (${size})`, said.some((line) => /Preparing/.test(line.text)) && !said.some((line) => line.text && line.busy), JSON.stringify(said));
+    await lookAt(page);
+    await viewerButton(page, "Remove this photo").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    await page.waitForTimeout(200);
+    check(`It is still there after "Remove this photo" (${size})`, /Choose a photo/.test(await pickerError(page)) && (await inSight(page)) === "all", await inSight(page));
+
+    const four = [file("a.jpg", "image/jpeg", blue), file("b.png", "image/png", png), file("c.webp", "image/webp", webp), file("d.jpg", "image/jpeg", blue)];
+    await choose(page, four, { keep: true });
+    for (let left = 3; left; left--) {
+      await lookAt(page);
+      await viewerButton(page, left > 1 ? "Next photo" : "Done").click();
+    }
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    await page.waitForTimeout(200);
+    check(`"Up to 3 photos" is in sight after the last new photo closed (${size})`, /up to 3/i.test(await pickerError(page)) && (await inSight(page)) === "all", await inSight(page));
+
+    // The same words again on the cover screen's status line.
+    await page.locator(".modal .photo-tile").first().click();
+    await viewer(page).locator(".cover-stage img").waitFor();
+    await tapPhoto(page, 0.5, 0.5);
+    await page.evaluate(() => {
+      window.__lines = 0;
+      const line = document.querySelector("dialog.photo-viewer[open] [role=status]");
+      new MutationObserver(() => line.textContent && window.__lines++).observe(line, { childList: true, subtree: true, characterData: true });
+    });
+    await viewer(page).locator(".photo-cover").first().focus();
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("+");
+      await page.waitForTimeout(300);
+    }
+    const lines = await page.evaluate(() => window.__lines);
+    check(`Each "bigger" on a cover is said (${size})`, lines === 3, `${lines} of 3`);
+    await page.context().close();
+  }
+}
+
 if (wants("card")) {
   // The card of somebody else's sighting, which has two photos.
   const nearIt = { latitude: 39.958, longitude: -75.158 };
@@ -1451,7 +1656,6 @@ if (wants("allowed")) {
   await choose(page, [file("big.jpg", "image/jpeg", set.big)]);
   check("An 11 MB file is refused with a message", (await previews(page)) === 1 && /too big/.test(await pickerError(page)), await pickerError(page));
   await choose(page, [file("red.png", "image/png", set.png), file("green.webp", "image/webp", set.webp), file("blue.jpg", "image/jpeg", set.blue)], { keep: true });
-  check("A 4th photo is refused with a message; 3 are kept", (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
   check("With 3 photos, the add button is gone", (await page.locator(".modal .add-photos").count()) === 0);
   check("The first new photo opens, with Next photo", (await viewer(page).locator("h2").textContent()) === "Photo 2 of 3" && (await viewerButton(page, "Next photo").count()) === 1);
   // Closing it (here with Escape) goes on to the next new one, as Next
@@ -1463,6 +1667,7 @@ if (wants("allowed")) {
   check("Closing a new photo shows the next new one, with Done", following && (await viewerButton(page, "Done").count()) === 1);
   await closeViewer(page);
   check("Escape closes the photo and keeps the form", (await page.locator(".modal .report-form").isVisible()) && (await previews(page)) === 3);
+  check("A 4th photo is refused with a message; 3 are kept", (await previews(page)) === 3 && /up to 3/i.test(await pickerError(page)), await pickerError(page));
 
   // Previous and Next go through the report's photos, keeping the covers.
   const heading = (page) => viewer(page).locator("h2").textContent();

@@ -97,6 +97,14 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
   const open = openIndex >= 0 ? photos[openIndex] : null;
   const isOpen = open !== null;
 
+  // The message waits until the photos chosen with it have closed: nobody
+  // sees or hears it under them. Then it comes into sight, wherever the form
+  // is scrolled to.
+  const messageLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (message && !isOpen) messageLine.current?.scrollIntoView({ block: "nearest" });
+  }, [message, isOpen]);
+
   const working = preparing || covering > 0;
   // An open photo counts too. The browser tells of its closing a moment after
   // the form can be used again, and only then are its covers painted into it.
@@ -258,7 +266,6 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
       pending.current.delete(photo.original);
       update((list) => list.filter((other) => other !== photo));
     }
-    setMessage(null);
     if (current.queue.length) return show(current.queue);
     // Its tile is gone: focus goes to "Add".
     focusAfter.current = "add";
@@ -275,7 +282,7 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
   // photos: a visible heading over a row of square tiles, each opening its
   // photo large, the last one adding another photo while there's room.
   return (
-    <section className="photo-section" aria-labelledby={headingId} aria-busy={working || undefined}>
+    <section className="photo-section" aria-labelledby={headingId} data-busy={working || undefined}>
       <h3 id={headingId} className={photos.length ? "photo-label" : "visually-hidden"}>
         {t("report.photos")}
       </h3>
@@ -363,8 +370,8 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
       <p className={working && photos.length ? "photo-status" : "visually-hidden"} role="status">
         {working ? t("report.photoPreparing") : ""}
       </p>
-      {message ? (
-        <p className="form-error" role="alert">
+      {message && !isOpen ? (
+        <p ref={messageLine} className="form-error" role="alert">
           {t(errorKey(message))}
         </p>
       ) : null}
