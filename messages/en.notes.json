@@ -393,7 +393,7 @@
     "refersTo": []
   },
   "alerts.installStep1": {
-    "note": "Install step 1. One line.",
+    "note": "Install step 1, in a numbered list. Up to two lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -403,7 +403,7 @@
     "refersTo": []
   },
   "alerts.installStep2": {
-    "note": "Install step 2. One line.",
+    "note": "Install step 2, in a numbered list. Up to two lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,

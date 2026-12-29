@@ -355,7 +355,7 @@ const RECOVERY_STEPS = {
     await page.fill(".account-form input[autocomplete='username']", username);
     await page.fill('.account-form input[type="password"]', PASSWORD);
     await page.click('.account-form button[type="submit"]');
-    await page.waitForSelector(".account-form .primary-button:text('Make my recovery key')");
+    await page.locator(".account-form .primary-button").filter({ hasText: either("Make my recovery key") }).waitFor();
   },
 };
 
