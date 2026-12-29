@@ -62,12 +62,14 @@
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
+//   - a part that breaks while it is drawn leaves the rest, and code that
+//     never arrives is said, both in the phone's language;
 //   - no coordinates reach a request URL, the console or the server's output.
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,gone,phone,loading,outline,
+//            places,alerts,pages,finish,settings,gone,phone,crash,loading,outline,
 //            waiting,late,position,map,messages,outdated,cards,twice,
 //            pins,moves,gestures,drawing,search,spot,sea,language,picker
 //            --shots <dir>
@@ -1575,7 +1577,133 @@ if (wants("position")) {
   }
 }
 
+// A part of the screen that breaks while it is drawn: here because a sighting
+// has something in it that no version of ICEPik would send, or the browser
+// refuses an answer.
+if (wants("crash")) {
+  const faulty = async (context, faults) => {
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const answer = await route.fetch();
+      const rows = await answer.json();
+      await route.fulfill({ response: answer, json: rows.map((row, i) => ({ ...row, ...faults(i) })) });
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
+  };
+  for (const size of ["1280x800", "390x844"]) {
+    const context = await returning({ size });
+    await faulty(context, (i) => (i === 0 ? { description: {} } : {}));
+    const page = await openPage(context);
+    await waitForMap(page);
+    if (size === "390x844") await page.click(".rail-reports");
+    const open = async (n) => {
+      await page.locator(".report-row").nth(n).click();
+      await page.waitForSelector(".detail-card");
+      await page.waitForTimeout(600);
+      return page.locator(".detail-card").innerText();
+    };
+    let broken = null;
+    const rows = await page.locator(".report-row").count();
+    for (let n = 0; n < rows && broken === null; n++) {
+      if ((await open(n)).includes(ENGLISH["error.generic"])) broken = n;
+      else {
+        await page.click(`.detail-card [aria-label="${ENGLISH["card.closeLabel"]}"]`);
+        if (size === "390x844" && !(await page.locator(".report-row").first().isVisible())) await page.click(".rail-reports");
+        await page.waitForTimeout(600);
+      }
+    }
+    const map = await page.locator(".pin-icon, .cluster-icon").count();
+    check(`${size}: a sighting that can't be drawn leaves the map, and its card says so`, broken !== null && map > 0, JSON.stringify({ broken, map }));
+    if (broken !== null) {
+      if (shots) await page.screenshot({ path: join(shots, `crash-card-${size}.png`) });
+      await page.click(".detail-card .link-button");
+      await page.waitForTimeout(300);
+      check("...\"Try again\" doesn't take more away", (await page.locator(".detail-card").innerText()).includes(ENGLISH["error.generic"]) && (await page.locator(".report-button").count()) === 1);
+      await page.click(`.detail-card [aria-label="${ENGLISH["card.closeLabel"]}"]`);
+      await page.waitForSelector(".detail-card", { state: "detached" });
+      if (size === "390x844" && !(await page.locator(".report-row").first().isVisible())) await page.click(".rail-reports");
+      await page.waitForTimeout(600);
+      const other = await open(broken ? 0 : 1);
+      check("...it closes, and another sighting opens as always", !other.includes(ENGLISH["error.generic"]), other.slice(0, 60));
+    }
+    await context.close();
+  }
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    await page.evaluate(() => Object.defineProperty(navigator, "languages", { configurable: true, get: () => { throw new Error("no answer"); } }));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await page.waitForSelector(".modal .list-empty");
+    check("Settings that can't be drawn keep their title and Close, over the map", (await page.locator("#modal-title").innerText()) === ENGLISH["modal.settings.title"] && (await page.locator(".modal .list-empty").innerText()).includes(ENGLISH["error.generic"]) && (await page.locator(".report-button").count()) === 1);
+    if (shots) await page.screenshot({ path: join(shots, "crash-settings.png") });
+    check("...and focus stays in the dialog", await page.evaluate(() => Boolean(document.activeElement?.closest(".modal"))));
+    await page.evaluate(() => delete navigator.languages);
+    // Sooner it would count as the rest of the press that opened Settings.
+    await page.waitForTimeout(600);
+    await page.click(".modal .list-empty .link-button");
+    check('..."Try again" brings them back', await page.waitForSelector(".modal .settings", { timeout: 3000 }).then(() => true, () => false));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    await page.context().close();
+  }
+  for (const [locale, theme] of [["en-US", "light"], ["es-US", "dark"]]) {
+    const TEXTS = locale === "en-US" ? ENGLISH : languageMessages("es");
+    const context = await returning({ locale });
+    await context.addInitScript((value) => localStorage.setItem("icepik.theme", value), theme);
+    let broken = true;
+    await faulty(context, () => (broken ? { location_label: {} } : {}));
+    const page = await openPage(context);
+    const screen = page.locator("main.map-failed");
+    const shown = await screen.waitFor({ timeout: 15000 }).then(() => screen.innerText(), () => "");
+    const kept = await page.evaluate(() => document.documentElement.dataset.theme);
+    check(`${locale}: when the whole screen breaks, ICEPik says so itself, in the phone's language and light or dark as chosen`, shown.includes(TEXTS["error.generic"]) && shown.includes(TEXTS["map.list.retry"]) && kept === theme, JSON.stringify({ shown, kept }));
+    if (shown) {
+      if (shots) await page.screenshot({ path: join(shots, `crash-screen-${locale}.png`) });
+      check("...with focus on its button", await activeIs(page, "main.map-failed .link-button"));
+      await screen.locator(".link-button").click();
+      await page.waitForTimeout(1500);
+      check("...a try that fails leaves the message there", await screen.isVisible());
+      broken = false;
+      await screen.locator(".link-button").click();
+      check('...and "Try again" brings the map once it can be drawn', await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false));
+    }
+    await context.close();
+  }
+}
+
 if (wants("loading")) {
+  // The app's own first files don't come: nothing of the app can say so, the
+  // page itself does (start-failed.tsx).
+  for (const who of ["someone who agreed before", "someone on a first visit"]) {
+    for (const how of ["is lost", "stalls"]) {
+      const SPANISH = languageMessages("es");
+      const options = { size: "390x844", locale: "es-US" };
+      const context = who === "someone who agreed before" ? await returning(options) : await newContext(options);
+      let broken = true;
+      const release = {};
+      release.wait = new Promise((go) => (release.go = go));
+      await holdFile(context, REACT_DOM, () => (how === "stalls" ? release.wait : broken && "fail"));
+      // The 30 seconds of the page's script pass sooner.
+      await context.addInitScript(() => {
+        const real = window.setTimeout;
+        window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 4000 : ms, ...rest);
+      });
+      const page = await openPage(context);
+      const failed = page.locator(".start-failed");
+      check(`A first file that ${how}, for ${who}: not said too early`, !(await failed.isVisible()));
+      const said = await failed.waitFor({ timeout: 12000 }).then(() => failed.innerText(), () => "");
+      check(`...then the page says so, in its language`, said.includes(SPANISH["error.listLoadFailedTitle"]) && said.includes(SPANISH["map.list.retry"]) && !(await page.locator(".consent").isVisible()), said.slice(0, 80));
+      if (shots) await page.screenshot({ path: join(shots, `start-${how === "stalls" ? "stalls" : "lost"}.png`) });
+      broken = false;
+      if (how === "stalls") release.go();
+      else if (said) await failed.locator("a").click();
+      const next = who === "someone who agreed before" ? ".pin-icon, .cluster-icon" : ".consent-agree";
+      const back = await page.waitForSelector(next, { state: "attached", timeout: 15000 }).then(() => true, () => false);
+      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start"), null, { timeout: 10000 }).catch(() => {});
+      check(how === "stalls" ? "...and it goes by itself when the file comes after all" : '...and "Try again" loads the page anew', back && !(await failed.isVisible()));
+      await context.close();
+    }
+  }
   for (const size of ["1280x800", "390x844"]) {
     const context = await returning({ size });
     let broken = true;
@@ -1772,7 +1900,7 @@ if (wants("loading")) {
         check("...with the public key alone, not the person's account", !cookie && authorization === "Bearer test-anon-key", `cookie ${Boolean(cookie)}, account ${authorization?.length > 30}`);
       } else if (broken === "sightings") check("If that request fails, the client asks again", pins && asked.length > 1);
       else {
-        check("Without the Supabase client's code, the pins show all the same", pins && !(await page.locator(".list-empty").count()));
+        check("Without the Supabase client's code, the pins show all the same", pins && !(await page.locator("main .list-empty").count()));
         await page.click(".report-button");
         check("...a report can't start, and a message says so", await saidNotLoaded(page), await notice(page));
         fails = null;
