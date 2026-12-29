@@ -1648,7 +1648,9 @@ if (wants("teardown")) {
     await clearMockRows();
   }
 
-  // Clear this device, in a second tab.
+  // Clear this device, in a second tab. The reload leaves out the setup, as
+  // before.
+  await page.reload({ waitUntil: "domcontentloaded" });
   await agree(page);
   await savePlaces(page);
   await enableWith(page);
