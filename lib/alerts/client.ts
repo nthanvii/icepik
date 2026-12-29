@@ -7,6 +7,7 @@
 //   updateAlertSettings(patch)      every change on the Alerts screen
 //   refreshAlerts()                 each time ICEPik opens (lib/alerts/upkeep.ts)
 //   releaseLeftover()               the same, with alerts off
+//   deleteRowsAgain()               at the end of Clear this device
 //   useAlertSettings()              the settings, plus why alerts went off
 //
 // The server keeps only the ~2.2 km squares around the watched places
@@ -54,6 +55,8 @@ const ACTIVATE_TIMEOUT_MS = 15000;
 // Turning off waits this long for the server, then goes on: Clear this device
 // must finish on a stalled network too.
 const SERVER_TIMEOUT_MS = 10000;
+// Turning on waits longer: a slow network can still bring the answer.
+const CREATE_TIMEOUT_MS = 30000;
 // The labels of Home and Work, as everywhere else in the app, in the current
 // language. Names people typed stay as they are.
 const PLACE_LABELS: Record<string, MessageKey> = { home: "place.home", work: "place.work" };
@@ -85,7 +88,7 @@ export function alertSupport(): AlertSupport {
 // Notifications can be allowed or blocked in the browser's or the phone's
 // settings while ICEPik is open: looked at again when the person comes back
 // from there, or when the browser says so.
-function subscribeSupport(listener: () => void) {
+export function onSupportChange(listener: () => void) {
   const stop = new AbortController();
   const { signal } = stop;
   document.addEventListener("visibilitychange", listener, { signal });
@@ -96,7 +99,7 @@ function subscribeSupport(listener: () => void) {
     .catch(() => undefined);
   return () => stop.abort();
 }
-export const useAlertSupport = () => useSyncExternalStore(subscribeSupport, alertSupport, alertSupport);
+export const useAlertSupport = () => useSyncExternalStore(onSupportChange, alertSupport, alertSupport);
 
 // --- Why alerts went off (memory only, for this page load) -----------------
 
@@ -246,6 +249,28 @@ const PUSH_ERROR_STATUS: Record<PushError, MessageKey> = {
   not_configured: "error.pushNotConfigured",
 };
 
+// The answer, or an error once that took too long.
+const inTime = <T>(answer: Promise<T>, limit: number) =>
+  Promise.race([
+    answer,
+    new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("timeout")), limit)),
+  ]);
+
+// The server's row of this phone. A delete without an answer is kept here, for
+// deleteRowsAgain().
+type Row = { id: string; secret: string };
+const undeleted = new Map<string, Row>();
+async function deleteRow({ id, secret }: Row) {
+  undeleted.set(id, { id, secret });
+  if ((await deletePushSubscription({ id, secret })).ok) undeleted.delete(id);
+}
+
+// After Clear this device has dropped every open request (settings-dialog.tsx):
+// one of them can be a delete the server hasn't seen yet.
+export function deleteRowsAgain() {
+  for (const row of undeleted.values()) void quietly(() => deleteRow(row));
+}
+
 // --- The Alerts screen opens and closes ---------------------------------------
 
 let enabling: Promise<AlertResult> | null = null;
@@ -393,10 +418,16 @@ async function finishEnabling(
   }
 
   const secret = newSecret();
-  let created: Awaited<ReturnType<typeof createPushSubscription>>;
+  const answer = createPushSubscription({ endpoint, p256dh, auth, cells, secret, captchaToken });
+  let created: Awaited<typeof answer>;
   try {
-    created = await createPushSubscription({ endpoint, p256dh, auth, cells, secret, captchaToken });
+    created = await inTime(answer, CREATE_TIMEOUT_MS);
   } catch (error) {
+    // It can still come, with a row nobody would know of.
+    void quietly(async () => {
+      const late = await answer;
+      if (late.ok) await deleteRow({ id: late.data.id, secret });
+    });
     await quietly(() => subscription.unsubscribe());
     // A newer version of the site no longer has this page's actions.
     return { ok: false, status: isUnknownAction(error) ? "error.outdated" : "alerts.networkFailed" };
@@ -410,18 +441,17 @@ async function finishEnabling(
   }
 
   const device = { id: created.data.id, secret, vapidKey: VAPID_PUBLIC_KEY, endpoint };
-  const deleteRow = () => quietly(() => deletePushSubscription({ id: device.id, secret }));
   // Clear this device, or another tab, may have ended the subscription while
   // the server answered. Then nothing is stored here. Only the row is ours to
   // delete: a newer subscription or copy belongs to a later tap.
   const current = await reg.pushManager.getSubscription().catch(() => null);
   if (current?.endpoint !== endpoint) {
-    await deleteRow();
+    await quietly(() => deleteRow(device));
     return { ok: false, status: "alerts.networkFailed" };
   }
 
   const undo = async () => {
-    await deleteRow();
+    await quietly(() => deleteRow(device));
     await quietly(() => subscription.unsubscribe());
     await quietly(() => deleteCopy());
   };
@@ -453,12 +483,6 @@ async function finishEnabling(
 
 // --- Turning alerts off ------------------------------------------------------
 
-const inTime = (answer: Promise<unknown> | null) =>
-  Promise.race([
-    answer,
-    new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), SERVER_TIMEOUT_MS)),
-  ]);
-
 // Delete on the server, then unsubscribe even if that failed (the push
 // service then answers 410 and the sender drops the row), then delete the
 // copy and unregister the worker. Every step runs; it never throws.
@@ -472,12 +496,11 @@ export async function disableAlerts(why: TurnedOffReason = null): Promise<void> 
   await quietly(async () => {
     device = await readOne("device");
   });
-  if (device) {
-    const { id, secret } = device;
-    await quietly(() => inTime(deletePushSubscription({ id, secret })));
-  }
+  const row = device;
+  if (row) await quietly(() => inTime(deleteRow(row), SERVER_TIMEOUT_MS));
   await removeFromBrowser();
-  if (enabling) await quietly(() => inTime(enabling));
+  const turningOn = enabling;
+  if (turningOn) await quietly(() => inTime(turningOn, SERVER_TIMEOUT_MS));
   await quietly(async () => {
     const settings = readAlertSettings();
     if (settings.on) saveAlertSettings({ ...settings, on: false });
@@ -513,9 +536,15 @@ function syncServer(subscription: PushSubscription | null): Promise<SyncOutcome>
       return "failed";
     }
     const device = copy.device;
-    if (!device) {
-      // The copy is gone (cleared outside ICEPik): the server row can't be
-      // reached any more, and it ends by itself within 30 days.
+    if (typeof device?.id !== "string" || typeof device.secret !== "string") {
+      // The copy is gone (cleared outside ICEPik) or damaged: the server row
+      // can't be reached any more, and it ends by itself within 30 days.
+      await disableAlerts("expired");
+      return "expired";
+    }
+    if (VAPID_PUBLIC_KEY && device.vapidKey !== VAPID_PUBLIC_KEY) {
+      // ICEPik has another key now: the push services refuse every alert for
+      // a subscription made with the old one.
       await disableAlerts("expired");
       return "expired";
     }
@@ -595,8 +624,9 @@ export async function refreshAlerts(): Promise<SyncOutcome> {
     return "failed";
   }
   if (!subscription) {
-    await disableAlerts("blocked");
-    return "blocked";
+    // The browser has dropped it. Notifications are allowed.
+    await disableAlerts("expired");
+    return "expired";
   }
   return syncServer(subscription);
 }
@@ -624,7 +654,8 @@ export async function syncPlaces(): Promise<SyncOutcome> {
   return syncServer(null);
 }
 
-// The first position after ICEPik opened, for the last-opened option. Kept
+// The first position after ICEPik opened, or after coming back to it, for the
+// last-opened option. Kept
 // to 0.001° on this device; only its squares reach the server.
 export async function recordLastSpot(position: { lat: number; lng: number }): Promise<SyncOutcome> {
   const settings = readAlertSettings();
@@ -632,6 +663,18 @@ export async function recordLastSpot(position: { lat: number; lng: number }): Pr
   const last = { lat: roundCoord(position.lat), lng: roundCoord(position.lng) };
   try {
     await writeCopy({ last });
+  } catch {
+    return "failed";
+  }
+  return syncServer(null);
+}
+
+// Location is blocked for ICEPik: the last-opened spot isn't watched any longer.
+export async function forgetLastSpot(): Promise<SyncOutcome> {
+  if (!readAlertSettings().on) return "off";
+  try {
+    if (!(await readOne("last"))) return "ok";
+    await writeCopy({ last: undefined });
   } catch {
     return "failed";
   }

@@ -13,7 +13,7 @@ import {
   normalizeUsername,
   usernameOf,
 } from "@/lib/accounts";
-import { disableAlerts, useAlertSettings } from "@/lib/alerts/client";
+import { deleteRowsAgain, disableAlerts, useAlertSettings } from "@/lib/alerts/client";
 import { callErrorCode } from "@/lib/errors";
 import { type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
@@ -1245,6 +1245,7 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
     // is still on its way can hold the renewed session (lib/supabase/proxy.ts)
     // and would put it back: stop() drops every open request.
     window.stop();
+    deleteRowsAgain();
     clearDeviceStorage();
     forgetSession();
     if (token) void supabase.auth.admin.signOut(token, "local").catch(() => undefined);

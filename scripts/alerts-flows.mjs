@@ -526,6 +526,21 @@ async function holdCreate(page) {
   };
 }
 
+// A limit of the app's runs out after 1 second in this page.
+const hurry = (page, limit) =>
+  page.evaluate((limit) => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => real(run, ms === limit ? 1000 : ms, ...rest);
+  }, limit);
+
+// ICEPik comes back into view, after this many hours.
+const comeBack = (page, hours = 0) =>
+  page.evaluate((hours) => {
+    const now = Date.now;
+    if (hours) Date.now = () => now() + hours * 3600_000 + 1000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hours);
+
 // Settings, Alerts, as a person gets there; then the box and the button.
 async function openAlertsScreen(page) {
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
@@ -777,6 +792,25 @@ if (wants("enable") || wants("push") || wants("tap")) {
     check("The only place switched off meanwhile: alerts go off again, on the server too", (await mockRows()).length === 0 && (await settings(page)).on === false);
     await clearMockRows();
     await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
+    await alerts(page, "disableAlerts");
+
+    // The server's answer hangs: "Turning on…" ends (after 30 s, here 1 s),
+    // and a row that turns out to be there after all is deleted.
+    await clearMockRows();
+    await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+    await alerts(page, "prepareAlerts");
+    const hung = await holdCreate(page);
+    await hurry(page, 30000);
+    await startEnabling(page);
+    await hung.there();
+    await rememberDevice(page);
+    const ended = await page.evaluate(() => Promise.race([window.__enabling, new Promise((resolve) => setTimeout(() => resolve(null), 5000))]));
+    check("Turning alerts on ends when the server doesn't answer, and says so", ended?.ok === false && /couldn't reach its server/.test(ended.message), JSON.stringify(ended));
+    check("...with the browser's subscription ended", (await page.evaluate(() => sessionStorage.getItem("__pushStub"))) === null);
+    await hung.letGo();
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+    check("...and a late answer's row is deleted on the server", (await mockRows()).length === 0 && (await settings(page)).on === false, `${(await mockRows()).length} rows`);
+    await clearMockRows();
     await alerts(page, "disableAlerts");
     await enableWith(page, { placeIds: ["home", "test-place-clinic"], distanceMiles: 1 });
   }
@@ -1244,6 +1278,56 @@ if (wants("sync")) {
   check("Turning the last-opened option off with places switched on reaches the server", (await alerts(page, "updateAlertSettings", { placeIds: ["home"] })).ok && (await alerts(page, "updateAlertSettings", { lastLocation: false })).ok && (await settle()));
   check("...and forgets the last-opened spot", (await readCopy(page, ["last"]))?.last === null);
 
+  // Coming back to an ICEPik that stayed open: after an hour the spot is taken
+  // again, from the first position after that or from one found just before.
+  await alerts(page, "updateAlertSettings", { lastLocation: true });
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last, 5000, "the last spot").catch(() => undefined);
+  const moveTo = async (lat) => {
+    remember(String(lat));
+    await context.setGeolocation({ latitude: lat, longitude: HERE.lng, accuracy: 20 });
+    await sleep(1500);
+  };
+  const spotIs = async (lat) => {
+    await waitFor(async () => (await readCopy(page, ["last"]))?.last?.lat === lat, 4000, "the spot").catch(() => undefined);
+    return (await readCopy(page, ["last"]))?.last?.lat === lat && (await settle({ lat, lng: lastSpot.lng }));
+  };
+  const away = [0.05, 0.1, 0.15, 0.2].map((step) => Math.round((lastSpot.lat + step) * 1000) / 1000);
+  await moveTo(away[0]);
+  await comeBack(page);
+  await sleep(1000);
+  check("Coming back within the hour leaves the last-opened spot", await spotIs(lastSpot.lat));
+  await comeBack(page, 1);
+  await sleep(1000);
+  const old = (await readCopy(page, ["last"]))?.last?.lat;
+  await moveTo(away[1]);
+  check("Coming back after an hour: the first position after that becomes the last-opened spot", old === lastSpot.lat && (await spotIs(away[1])));
+  await moveTo(away[2]);
+  check("...and only the first one", await spotIs(away[1]));
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 3600_000 + 1000;
+  });
+  await moveTo(away[3]);
+  await comeBack(page);
+  check("...and a position found just before coming back counts too", await spotIs(away[3]));
+
+  // Location blocked for ICEPik: the spot is forgotten. Its question only
+  // closed: it stays.
+  const answerIs = (answer) =>
+    page.evaluate((answer) => {
+      localStorage.setItem("icepik.location", answer);
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.location" }));
+    }, answer);
+  await answerIs("denied");
+  await sleep(1000);
+  check("The browser's question about location closed: the spot stays", Boolean((await readCopy(page, ["last"]))?.last));
+  await answerIs("granted");
+  const allow = (...what) => context.grantPermissions(what, { origin: url });
+  await allow("notifications");
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last === null, 5000, "the spot to go").catch(() => undefined);
+  check("Location blocked: the last-opened spot is forgotten, on the server too", (await readCopy(page, ["last"]))?.last === null && (await settle()));
+  await alerts(page, "updateAlertSettings", { lastLocation: false });
+
   // Places renamed or removed on the map.
   await page.evaluate(() => {
     localStorage.setItem("icepik.places", JSON.stringify({ work: JSON.parse(localStorage.getItem("icepik.places")).work }));
@@ -1291,11 +1375,47 @@ if (wants("stop")) {
   check("...with a notice", (await notices(page)).some((t) => /notifications for ICEPik were blocked/.test(t)));
   await page.evaluate(() => sessionStorage.removeItem("__perm"));
 
+  // The same while ICEPik stays open.
+  await enableWith(page);
+  await watchNotices(page);
+  await clearMockRequests();
+  await page.evaluate(() => {
+    sessionStorage.setItem("__perm", "denied");
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await waitFor(async () => (await settings(page)).on === false, 5000, "alerts off").catch(() => undefined);
+  await sleep(500);
+  check("Permission taken away while ICEPik is open: alerts turn off on coming back", (await settings(page)).on === false && (await mockRows()).length === 0);
+  check("...with a notice, and one delete", (await notices(page)).some((t) => /were blocked/.test(t)) && (await pushCalls()).join() === "push_delete", (await pushCalls()).join());
+  await page.evaluate(() => sessionStorage.removeItem("__perm"));
+
   await enableWith(page);
   await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
   await reload(page);
+  await watchNotices(page);
   await waitFor(async () => (await settings(page)).on === false, 10000, "alerts off").catch(() => undefined);
   check("Subscription gone from the browser: alerts turn off on open", (await settings(page)).on === false && (await mockRows()).length === 0);
+  const endedSays = async () => {
+    await waitFor(async () => (await notices(page)).length > 0, 3000, "the notice").catch(() => undefined);
+    const said = (await notices(page)).join(" | ");
+    return [/no longer signed up/.test(said) && !/blocked/.test(said), said];
+  };
+  check("...and the notice doesn't speak of blocked notifications", ...(await endedSays()));
+
+  // ICEPik has a new VAPID key, or what the phone kept is damaged.
+  for (const [what, damage] of [["The subscription was made with another key", { vapidKey: "another-key" }], ["The phone's copy is damaged", { id: 7 }]]) {
+    await clearMockRows();
+    await enableWith(page);
+    await writeCopyKey(page, "device", { ...(await readCopy(page, ["device"])).device, ...damage });
+    await reload(page);
+    await watchNotices(page);
+    await waitFor(async () => (await settings(page)).on === false, 5000, "alerts off").catch(() => undefined);
+    check(`${what}: alerts turn off on open`, (await settings(page)).on === false && (damage.id === 7 || (await mockRows()).length === 0));
+    check("...with the notice that this phone is no longer signed up", ...(await endedSays()));
+    if ((await settings(page)).on) await alerts(page, "disableAlerts");
+  }
+  await clearMockRows();
 
   // A new endpoint the worker couldn't hand over is sent on open.
   await enableWith(page);
@@ -1468,6 +1588,26 @@ if (wants("teardown")) {
     `${clearLog.join(",")} | ${JSON.stringify(seen)}`,
   );
 
+  // The same on a connection that hangs: the delete is sent again at the end.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await savePlaces(page);
+  await enableWith(page);
+  let stuck = 0;
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] && stuck++ === 0 ? undefined : route.fallback()));
+  await hurry(page, 10000);
+  await page.click(rail ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
+  await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+  check("Clear this device while the connection hangs: the server's row goes once it is back", stuck > 0 && (await mockRows()).length === 0, `${(await mockRows()).length} rows, ${stuck} requests`);
+  await page.unroute(`${url}/`);
+  await clearMockRows();
+
   // Clear this device while alerts are being turned on, before the server's
   // answer is here: it comes while the device is being cleared, or not in time.
   // The reload leaves out the setup, which a cleared device shows again.
@@ -1510,7 +1650,11 @@ if (wants("teardown")) {
   await agree(page);
   await savePlaces(page);
   await enableWith(page);
-  const second = await openPage(context, { consent: false });
+  // The subscription is the browser's: the second tab has it too.
+  const stub = await page.evaluate(() => sessionStorage.getItem("__pushStub"));
+  const second = await openPicture(context);
+  await second.evaluate((stub) => sessionStorage.setItem("__pushStub", stub), stub);
+  await second.goto(url, { waitUntil: "domcontentloaded" });
   await waitForMap(second);
   await clearMockRequests();
   await second.click((await second.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
@@ -1706,6 +1850,17 @@ if (wants("screen")) {
 
   const lastBox = page.locator("#last-label").locator("xpath=ancestor::label//input");
   await lastBox.click();
+  const lastHint = () => page.locator("#last-label").locator("xpath=ancestor::label").textContent();
+  const hints = {};
+  for (const answer of ["denied", "unavailable", "granted"]) {
+    await page.evaluate((answer) => {
+      localStorage.setItem("icepik.location", answer);
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.location" }));
+    }, answer);
+    await sleep(100);
+    hints[answer] = /isn't allowed/.test(await lastHint());
+  }
+  check("The option's hint says that location isn't allowed only when it is refused", hints.denied && !hints.unavailable && !hints.granted, JSON.stringify(hints));
   check("Turning on the last-opened option shows its warning first", (await page.locator("#last-title").count()) === 1 && (await settings(page)).lastLocation === false);
   check("...with focus on its heading", (await focusedText()) === "Alerts near where you last opened ICEPik", await focusedText());
   await page.getByRole("button", { name: either("Cancel", true) }).click();

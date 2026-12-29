@@ -169,7 +169,7 @@
     "refersTo": []
   },
   "alerts.stoppedExpired": {
-    "note": "Notice when the server no longer has this phone's alerts (not_found on open). Two or three lines.",
+    "note": "Notice when this phone is no longer signed up for alerts: the server doesn't have them any more, the browser dropped the subscription, or ICEPik has a new key. Two or three lines.",
     "screen": "notice",
     "tier": 1,
     "max": null,
@@ -189,7 +189,7 @@
     "refersTo": []
   },
   "alerts.stoppedBlocked": {
-    "note": "Notice when notification permission was taken away or the browser dropped the subscription. Two lines.",
+    "note": "Notice when notification permission was taken away. Two lines.",
     "screen": "notice",
     "tier": 1,
     "max": null,
@@ -320,28 +320,8 @@
     "labelOf": null,
     "refersTo": []
   },
-  "alerts.screenTitle": {
-    "note": "Heading of the Alerts screen and the label of its Settings section. Short.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "alerts.entryOn": {
     "note": "Settings main screen: status line under the Alerts entry. One line.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.back": {
-    "note": "Button that leaves the Alerts screen.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -441,7 +421,7 @@
     "tags": [],
     "labelOf": null,
     "refersTo": [
-      "alerts.screenTitle"
+      "settings.tabAlerts"
     ]
   },
   "alerts.iosTooOld": {
@@ -1551,16 +1531,6 @@
   },
   "error.pushCaptcha": {
     "note": "Turning on alerts: the security check failed on the server.",
-    "screen": "error",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.pushEndpointTaken": {
-    "note": "Alerts: the server already has this browser's subscription.",
     "screen": "error",
     "tier": 1,
     "max": null,
@@ -8361,7 +8331,7 @@
     ],
     "labelOf": null,
     "refersTo": [
-      "alerts.screenTitle"
+      "settings.tabAlerts"
     ]
   },
   "policy.privacy.pushCompanies": {

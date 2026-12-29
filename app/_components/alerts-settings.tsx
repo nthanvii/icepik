@@ -486,7 +486,7 @@ export function AlertsSettings({
               ref={lastSwitch}
               id="last"
               label={alertText("lastLabel")}
-              hint={alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
+              hint={alertText(location === "granted" || location === "unavailable" ? "lastHint" : "lastHintNoLocation")}
               checked={settings.lastLocation}
               onChange={(on) => {
                 if (on) setConfirmLast(true);

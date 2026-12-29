@@ -1,25 +1,29 @@
 // Keeps push alerts in step while ICEPik is open (MapApp, after consent):
 //   - each open, and on coming back after an hour: refreshAlerts() registers
 //     the worker again, checks permission and the subscription, and sends
-//     the current squares (which renews the server's 30 days);
+//     the current squares (which renews the server's 30 days). The same at
+//     once when notifications were blocked meanwhile: alerts turn off;
 //   - each open with alerts off: releaseLeftover() ends what an ICEPik that was
 //     closed while turning them on left behind;
 //   - back online: sends a change the server hasn't confirmed;
 //   - saved places added, moved, renamed or removed: sends the new squares;
-//   - the last-opened option: the first position within 30 s of opening (or
-//     of turning the option on) becomes the last-opened spot. It never asks
-//     for location: it uses a position the map already has;
+//   - the last-opened option: the first position within 30 s of opening, of
+//     coming back after an hour, or of turning the option on becomes the
+//     last-opened spot. It never asks for location: it uses a position the map
+//     already has. The spot is forgotten when location is blocked;
 //   - a tapped notification: hands its sighting to the map once;
 //   - alerts that went off by themselves: a notice says why;
 //   - the language, or miles or kilometers, changed: the worker's texts
 //     follow it.
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import type { CustomPlace, SavedPlaces } from "@/lib/device-storage";
+import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/device-storage";
 import { useActiveLanguage } from "@/lib/i18n/react";
 import { useUnits } from "@/lib/units";
 import {
+  forgetLastSpot,
   msSinceRefresh,
+  onSupportChange,
   recordLastSpot,
   refreshAlerts,
   releaseLeftover,
@@ -33,6 +37,9 @@ import { alertText, type AlertStringKey } from "./strings";
 
 const HOUR_MS = 60 * 60 * 1000;
 const FIX_WAIT_MS = 30 * 1000;
+// The phone can find its position just before the page is told that it is back
+// in view.
+const JUST_BEFORE_MS = 5 * 1000;
 
 export type OpenRequest = { id: string; lat: number; lng: number };
 
@@ -64,18 +71,61 @@ export function useAlertsUpkeep({
   const notice = useEffectEvent((message: string) => onNotice(message));
   const open = useEffectEvent((request: OpenRequest) => onOpen(request));
 
-  // Each open, and on coming back after an hour or more.
+  // The last-opened spot: once per open, per coming back after an hour, or per
+  // turning the option on. spotUntil: until when a position counts, 0 once one
+  // has been taken.
+  const spotUntil = useRef(0);
+  const foundAt = useRef(0);
+  const takeSpot = useEffectEvent(() => {
+    if (!on || !lastLocation || !position || Date.now() > spotUntil.current) return;
+    spotUntil.current = 0;
+    void recordLastSpot(position);
+  });
+  useEffect(() => {
+    foundAt.current = Date.now();
+    takeSpot();
+  }, [position]);
+  useEffect(() => {
+    if (!on || !lastLocation) return;
+    spotUntil.current = Date.now() + FIX_WAIT_MS;
+    takeSpot();
+  }, [on, lastLocation]);
+  const cameBack = useEffectEvent(() => {
+    spotUntil.current = Date.now() + FIX_WAIT_MS;
+    // An older position is from before.
+    if (Date.now() - foundAt.current < JUST_BEFORE_MS) takeSpot();
+  });
+
+  // Location is blocked: no spot is watched any longer. The answer is "denied"
+  // too when the browser's question was only closed, so its setting decides.
+  const location = useLocationAnswer();
+  useEffect(() => {
+    if (!on || !lastLocation || location !== "denied") return;
+    navigator.permissions
+      ?.query({ name: "geolocation" })
+      .then((permission) => (permission.state === "denied" ? forgetLastSpot() : null))
+      .catch(() => undefined);
+  }, [on, lastLocation, location]);
+
+  // Each open, and on coming back after an hour or more, or with notifications
+  // blocked.
   useEffect(() => {
     if (!on) return void releaseLeftover();
     if (msSinceRefresh() >= HOUR_MS) void refreshAlerts();
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && msSinceRefresh() >= HOUR_MS) void refreshAlerts();
+    let blocked = false;
+    const look = () => {
+      if (document.visibilityState !== "visible" || blocked) return;
+      blocked = "Notification" in window && Notification.permission !== "granted";
+      if (blocked) return void refreshAlerts();
+      if (msSinceRefresh() < HOUR_MS) return;
+      void refreshAlerts();
+      cameBack();
     };
+    const stopLooking = onSupportChange(look);
     const onOnline = () => void retryPending();
-    document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
+      stopLooking();
       window.removeEventListener("online", onOnline);
     };
   }, [on]);
@@ -101,24 +151,6 @@ export function useAlertsUpkeep({
     if (!previous || (previous.places === places && previous.customPlaces === customPlaces)) return;
     if (on) void syncPlaces();
   }, [on, places, customPlaces]);
-
-  // The last-opened spot: once per open (or per turning the option on).
-  const fixDeadline = useRef(0);
-  const stored = useRef(false);
-  useEffect(() => {
-    if (on && lastLocation) {
-      fixDeadline.current = Date.now() + FIX_WAIT_MS;
-      stored.current = false;
-    }
-  }, [on, lastLocation]);
-  const lat = position?.lat;
-  const lng = position?.lng;
-  useEffect(() => {
-    if (!on || !lastLocation || lat === undefined || lng === undefined || stored.current) return;
-    if (Date.now() > fixDeadline.current) return;
-    stored.current = true;
-    void recordLastSpot({ lat, lng });
-  }, [on, lastLocation, lat, lng]);
 
   // Alerts that went off by themselves say why.
   const shownReason = useRef(turnedOffReason);
