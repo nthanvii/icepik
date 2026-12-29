@@ -138,7 +138,7 @@ const SIGN_IN_WAIT_MS = 10_000;
 
 // Why the key is on screen: just saved, after a reset, a replacement, or an
 // account's first key made later.
-export type KeyReason = "saved" | "reset" | "new" | "first";
+type KeyReason = "saved" | "reset" | "new" | "first";
 export type ShownKey = { key: string; reason: KeyReason; username: string; signedIn: boolean };
 
 export function RecoveryKeyShown({ shown, onDone }: { shown: ShownKey; onDone: () => void }) {

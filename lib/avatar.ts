@@ -20,11 +20,11 @@ export type Avatar =
 
 export const PATTERN_SIZE = 5;
 // Indexes into the avatar tones in globals.css (--avatar-tone-0 to -3).
-export const PATTERN_TONES = 4;
+const PATTERN_TONES = 4;
 
 // Calm and everyday: animals, plants, food and things. No faces, flags,
 // hands or symbols, which can say more than someone meant to.
-export const AVATAR_EMOJI = [
+const AVATAR_EMOJI = [
   "🦊", "🐢", "🦉", "🐙", "🦋", "🐝", "🐳", "🦔", "🐧", "🦜",
   "🐌", "🦦", "🐞", "🦩", "🐬", "🦭", "🐿️", "🦚", "🐠", "🦥",
   "🌻", "🌵", "🍄", "🌿", "🌸", "🍀", "🌙", "⭐", "🌈", "🔥",
@@ -46,7 +46,7 @@ function hex(bytes: Uint8Array) {
 
 // A 5×5 pattern, mirrored left to right like most identicons: 15 cells
 // decide it, one bit each, and a byte picks the tone.
-export function patternFrom(bytes: Uint8Array): Extract<Avatar, { kind: "pattern" }> {
+function patternFrom(bytes: Uint8Array): Extract<Avatar, { kind: "pattern" }> {
   const half = Math.ceil(PATTERN_SIZE / 2);
   const cells: boolean[] = [];
   let on = 0;
