@@ -39,7 +39,7 @@
 
 /* The styles that the first screen needs: the colours, the page's basics, the
    buttons and the terms. app/layout.tsx loads this file for every page. The
-   rest, app/globals.css, comes with the map screen's code (map-app.tsx) and
+   rest, app/globals.css and app/styles/, comes with the map screen's code (map-app.tsx) and
    after this file, so its rules win where both weigh the same. */
 
 :root {
@@ -1135,7 +1135,7 @@ summary {
   }
 }
 
-/* High contrast: edges in the device's own colours (more in globals.css). */
+/* High contrast: edges in the device's own colours (more in app/styles/). */
 @media (forced-colors: active) {
   /* Twice, so that it weighs as much as the list it was taken from. */
   .primary-button.primary-button:not(:focus-visible) {

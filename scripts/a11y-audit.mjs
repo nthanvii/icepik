@@ -565,7 +565,7 @@ function clippedText() {
   return out;
 }
 
-// Phones: text a person reads is at least 16px (the rule in app/base.css and app/globals.css).
+// Phones: text a person reads is at least 16px (the rule in app/base.css and app/styles/phones.css).
 // Its exceptions there: the tab labels and the map's credits.
 function smallText() {
   const out = [];
@@ -675,7 +675,7 @@ async function audit(page, where, layout) {
 
 async function auditSize(browser, size, scheme) {
   const [width, height] = size.split("x").map(Number);
-  // The app's phone layout (app/globals.css), known before the map loads.
+  // The app's phone layout (app/styles/phones.css), known before the map loads.
   const sizeLayout = width < 768 || (width < 1280 && height < 500) ? "phone" : "wide";
   const contextOptions = {
     viewport: { width, height },

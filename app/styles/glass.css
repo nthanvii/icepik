@@ -1,0 +1,313 @@
+/* ---------------------------------------------------------------------------
+   Glass
+
+   Card glass goes only on cards that float over a map that shows around
+   them: dense, so the tint alone carries the contrast (see the tokens in
+   :root and scripts/glass-contrast.mjs). Overlay glass is the clearer layer
+   behind dialogs, which holds no text. Never glass on glass.
+
+   Where each surface gets it:
+   - desktop: the search block, the cards under it and the alert card;
+   - phones: the alert card docked over the map, and upright the tab bar;
+   - every size: the pick banner (choose a spot, name a place) and the
+     account set-up message;
+   - desktop and tablets: overlay glass behind dialogs.
+
+   Lines and shadows are drawn with box-shadow, so nothing changes size.
+   The tint and the blur come only where backdrop-filter works; elsewhere
+   the cards keep their solid --surface. "Reduced transparency" and "Forced
+   colours" below turn the glass off.
+   --------------------------------------------------------------------------- */
+
+/* The highlight and the shadow of card glass. */
+.pick-banner,
+.starter {
+  box-shadow:
+    inset 0 0.0625rem 0 var(--glass-shine),
+    inset 0 0 0 0.0625rem var(--glass-line),
+    var(--glass-shadow);
+}
+
+@media (width >= 1280px) {
+  .search,
+  .card,
+  .detail-card {
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0 0 0 0.0625rem var(--glass-line),
+      var(--glass-shadow);
+  }
+
+  /* The search block and the first card read as one card: no line and no
+     shadow along the join. */
+  .app:not([data-panel="closed"]) .search {
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0.0625rem 0 0 var(--glass-line),
+      inset -0.0625rem 0 0 var(--glass-line);
+  }
+
+  .nearby-card {
+    position: relative;
+    box-shadow:
+      inset 0.0625rem 0 0 var(--glass-line),
+      inset -0.0625rem 0 0 var(--glass-line),
+      inset 0 -0.0625rem 0 var(--glass-line);
+  }
+
+  /* The cards' shadow fades out instead of stopping in straight lines: the
+     list's scroll area reaches past it (1.875rem blur, 0.625rem drop) at the
+     sides and below, pulled back out with the margin, so no card moves. The
+     map shell clips what goes past the window, without scrolling. */
+  .map-shell {
+    overflow: clip;
+  }
+
+  .panel-cards {
+    /* A scrollbar that takes room widens the list outwards by its width
+       (--list-scrollbar, measured in map-app.tsx), so the cards stay as wide
+       as the search block above them and keep their room for the shadow. */
+    margin: -2px calc(-1.875rem - var(--list-scrollbar, 0px)) -2.5rem -1.875rem;
+    padding: 0 1.875rem 2.5rem;
+    scroll-padding-block: calc(0.75rem + 2px) 2.5rem;
+  }
+
+  /* The Nearby card starts 2px up, under the search block, and its content
+     2px down, so nothing moves. Two see-through boxes that only touch let
+     the map show through as a bright line where they meet on a part of a
+     screen pixel (at 125% display scaling, for one); overlapping, they
+     can't. Under the block it's hidden by the block's own glass. */
+  .nearby-card {
+    padding-top: 2px;
+  }
+
+  /* The search block and the Nearby card read as one card, but they are two
+     boxes, and a box's shadow thins out towards its ends: two shadows meeting
+     at the join leave a dent in the shadow beside it. So each draws its
+     shadow from a layer that reaches 3rem past the join and is cut off at
+     the join: the block's reaches down behind the card (cut by clip-path),
+     the card's reaches up behind the block (cut by the list's top edge,
+     2px above the join).
+     Neither thins out there, so the side shadow runs straight through. The
+     card's layer is inside the list, so it scrolls and slides with the card
+     and stays under the cards that follow. The block's is on a layer of its
+     own, so the search results that drop from it aren't clipped. */
+  .app:not([data-panel="closed"]) .search::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -3rem;
+    z-index: -1;
+    border-radius: 1rem 1rem 0 0;
+    box-shadow: var(--glass-shadow);
+    clip-path: inset(-2.5rem -2.5rem calc(3rem + 2px + var(--join-cut, 0px)) -2.5rem);
+    pointer-events: none;
+  }
+
+  .nearby-card::after {
+    content: "";
+    position: absolute;
+    inset: -3rem 0 0;
+    z-index: -1;
+    border-radius: 0 0 1rem 1rem;
+    box-shadow: var(--glass-shadow);
+    pointer-events: none;
+  }
+
+  /* map-app.tsx moves the panel down by under a pixel (--join-nudge) so the
+     join, and the line 2px above it where the two shadows meet, fall on
+     whole CSS pixels. */
+  .panel {
+    top: calc(1.75rem + var(--join-nudge, 0px));
+  }
+}
+
+/* Phones: the alert card keeps its status border, which takes the place of
+   the faint line all round. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .detail-card {
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      var(--glass-shadow);
+  }
+}
+
+/* Every blur is written out here and never as a var(): some Safari versions
+   (macOS Sonoma's, for one) draw no blur at all when it comes from a custom
+   property (WebKit bugs 289149 and 297620). It has no contrast role. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .pick-banner,
+  .starter {
+    background: var(--glass-glow), var(--glass-tint);
+    -webkit-backdrop-filter: blur(0.5rem) saturate(1.8);
+    backdrop-filter: blur(0.5rem) saturate(1.8);
+  }
+
+  /* Never glass on glass: over a dialog's layer, or over the phone's alert
+     card, the set-up message is solid. */
+  .app:has(.modal-layer:not([hidden])) .starter {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (width >= 1280px) {
+    .pick-banner,
+    .starter {
+      -webkit-backdrop-filter: blur(0.875rem) saturate(1.8);
+      backdrop-filter: blur(0.875rem) saturate(1.8);
+    }
+
+    .search,
+    .card,
+    .detail-card {
+      background: var(--glass-glow), var(--glass-tint);
+      -webkit-backdrop-filter: blur(0.875rem) saturate(1.8);
+      backdrop-filter: blur(0.875rem) saturate(1.8);
+    }
+
+    /* It carries on from the search block, whose glow is the one light. */
+    .nearby-card {
+      background: var(--glass-tint);
+    }
+
+    /* Rows on glass darken: a lighter row would take the grey and red text
+       under 4.5:1. The pressed row keeps its white bar. */
+    @media (hover: hover) {
+      .card .report-row:hover,
+      .card .place-link:hover,
+      .detail-card .report-row:hover {
+        background: var(--glass-hover);
+      }
+    }
+
+    .card .report-row:active,
+    .card .place-link:active,
+    .detail-card .report-row:active {
+      background: var(--glass-hover);
+    }
+
+    .card .report-row[aria-pressed="true"] {
+      background: var(--glass-pressed);
+    }
+
+    /* A parent fading with opacity hides the map from the cards' blur until
+       the fade ends, so the blur would snap in. The cards only slide; the
+       slide and visibility still hide them. */
+    .panel-cards {
+      transition:
+        transform 0.25s ease,
+        visibility 0.25s;
+    }
+
+    .app[data-panel="closed"] .panel-cards {
+      opacity: 1;
+    }
+  }
+
+  @media (width < 768px), (width < 1280px) and (height < 500px) {
+    .detail-card {
+      background: var(--glass-glow), var(--glass-tint);
+      -webkit-backdrop-filter: blur(0.5rem) saturate(1.8);
+      backdrop-filter: blur(0.5rem) saturate(1.8);
+    }
+
+    @media (hover: hover) {
+      .detail-card .report-row:hover {
+        background: var(--glass-hover);
+      }
+    }
+
+    .detail-card .report-row:active {
+      background: var(--glass-hover);
+    }
+
+    .app:has(.detail-card) .starter {
+      background: var(--surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      background: var(--glass-glow), var(--glass-tint);
+      -webkit-backdrop-filter: blur(0.5rem) saturate(1.8);
+      backdrop-filter: blur(0.5rem) saturate(1.8);
+    }
+  }
+
+  /* Behind dialogs on desktop and tablets. On phones a dialog is a page. */
+  @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
+    .modal-layer {
+      -webkit-backdrop-filter: blur(0.75rem) saturate(1.3);
+      backdrop-filter: blur(0.75rem) saturate(1.3);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Solid finish
+
+   The highlight and shadow of the glass on an opaque background, for
+   surfaces whose fixed bars must hide the text that scrolls under them, or
+   that sit beside the map rather than over it: dialogs on desktop and
+   tablets, and the tablet's alert card.
+   --------------------------------------------------------------------------- */
+
+@media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
+  .modal {
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0 0 0 0.0625rem var(--glass-line),
+      var(--glass-shadow);
+  }
+}
+
+@media (768px <= width < 1280px) and (height >= 500px) {
+  .detail-card {
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0 0 0 0.0625rem var(--glass-line),
+      var(--glass-shadow);
+  }
+}
+
+/* Know Your Rights: the resources and the warning are layers inside the
+   dialog, so they get the glass's edge and top highlight, at every size,
+   but no shadow (the dialog has the one shadow) and no blur (never glass on
+   glass). */
+.resource,
+.rights-warning {
+  box-shadow:
+    inset 0 0.0625rem 0 var(--glass-shine),
+    inset 0 0 0 0.0625rem var(--glass-line);
+}
+
+/* ---------------------------------------------------------------------------
+   Field edges
+
+   Text boxes and choice cards get a 1px edge of at least 3:1 (--control-line)
+   against the surface around them, drawn inside, so no size changes. Focus
+   keeps its blue ring and turns the edge blue too.
+   --------------------------------------------------------------------------- */
+
+.form input,
+.report-form input:not([type="radio"]),
+.report-form textarea,
+.place-form-field input,
+.report-form .choice {
+  box-shadow: inset 0 0 0 0.0625rem var(--control-line);
+}
+
+.form input:focus,
+.report-form input:not([type="radio"]):focus,
+.report-form textarea:focus,
+.place-form-field input:focus {
+  box-shadow:
+    inset 0 0 0 0.0625rem var(--blue),
+    0 0 0 0.125rem var(--blue);
+}
+
+.search-field {
+  border-color: var(--control-line);
+}

@@ -1,0 +1,134 @@
+/* ---------------------------------------------------------------------------
+   Reduced transparency: card glass turns back into solid --surface, and the
+   layer behind dialogs loses its blur and hides what's behind.
+   --------------------------------------------------------------------------- */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .pick-banner,
+  .starter {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (width >= 1280px) {
+    .search,
+    .card,
+    .detail-card {
+      background: var(--surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (width < 768px), (width < 1280px) and (height < 500px) {
+    .detail-card {
+      background: var(--surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      background: var(--rail);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
+    .modal-layer {
+      background: var(--overlay-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Forced colours: the browser keeps a background's alpha and paints no
+   box-shadow. So glass becomes solid with no filter, and text boxes and
+   choice cards get their edge from an outline in a system colour.
+   --------------------------------------------------------------------------- */
+
+@media (forced-colors: active) {
+  .pick-banner,
+  .starter {
+    background: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (width >= 1280px) {
+    .search,
+    .card,
+    .detail-card {
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (width < 768px), (width < 1280px) and (height < 500px) {
+    .detail-card {
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  /* The bar gets an edge, and the current tab its system highlight on the
+     icon, as in the rail. */
+  @media (width < 768px) and (height >= 500px), (width < 480px) {
+    .rail {
+      outline: 0.0625rem solid CanvasText;
+      outline-offset: -0.0625rem;
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .rail::before {
+      content: none;
+    }
+
+    .rail-icon {
+      width: 3rem;
+      border-radius: 0.5rem;
+    }
+  }
+
+  @media (width >= 1280px), (768px <= width < 1280px) and (height >= 500px) {
+    .modal-layer {
+      background: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .form input,
+  .report-form input:not([type="radio"]),
+  .report-form textarea,
+  .place-form-field input,
+  .report-form .choice {
+    outline: 0.0625rem solid CanvasText;
+    outline-offset: -0.0625rem;
+  }
+
+  .form input:focus,
+  .search-field:focus-within,
+  .report-form input:not([type="radio"]):focus,
+  .report-form textarea:focus,
+  .place-form-field input:focus,
+  .report-form .choice:has(input:checked) {
+    outline: 0.1875rem solid Highlight;
+    outline-offset: -0.1875rem;
+  }
+
+  /* The keyboard focus ring of a choice card stays outside it. */
+  .report-form .choice:has(input:focus-visible) {
+    outline: 0.1875rem solid Highlight;
+    outline-offset: 0.125rem;
+  }
+}

@@ -1,8 +1,21 @@
 "use client";
 
-// Leaflet's styles first: globals.css changes some of them.
+// Leaflet's styles first: ICEPik's change some of them, and among those
+// the order counts: where two rules weigh the same, the later file wins.
 import "leaflet/dist/leaflet.css";
 import "@/app/globals.css";
+import "@/app/styles/settings.css";
+import "@/app/styles/map.css";
+import "@/app/styles/phones.css";
+import "@/app/styles/glass.css";
+import "@/app/styles/motion.css";
+import "@/app/styles/contrast.css";
+import "@/app/styles/account.css";
+import "@/app/styles/accessibility.css";
+import "@/app/styles/setup.css";
+import "@/app/styles/profile.css";
+import "@/app/styles/photos.css";
+import "@/app/styles/pressed.css";
 import type { User } from "@supabase/supabase-js";
 import {
   startTransition,
@@ -727,7 +740,7 @@ export function MapApp() {
     panelOpen === null && !compact ? "auto" : panelShown ? "open" : "closed";
 
   // Desktop: the search block and the Nearby card under it read as one card
-  // (globals.css). Two small adjustments keep it that way. A scrollbar that
+  // (glass.css). Two small adjustments keep it that way. A scrollbar that
   // takes room (Windows, or macOS set to always show them) widens the list
   // outwards by its width, so the cards stay as wide as the block. And the
   // two shadows, which meet just above the join, have to meet on a row of

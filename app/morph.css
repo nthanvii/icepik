@@ -66,7 +66,7 @@ label:has(input:is([type="radio"], [type="checkbox"]):checked) {
   }
 }
 
-/* These turn over instead (globals.css), so their lines stay put. */
+/* These turn over instead (motion.css), so their lines stay put. */
 .detail-title-toggle,
 .resource-more summary {
   & .line-draw {

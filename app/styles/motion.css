@@ -1,0 +1,173 @@
+/* ---------------------------------------------------------------------------
+   Motion
+
+   Small and quick, on opacity and the translate, scale and rotate
+   properties only (not transform, which .pick-banner, .starter and .notice
+   use to centre themselves). Only when motion is welcome.
+   --------------------------------------------------------------------------- */
+
+@keyframes surface-enter {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .secondary-button,
+  .danger-button,
+  .rail-icon {
+    transition:
+      background 0.15s,
+      scale 0.15s;
+  }
+
+  .resource-more summary .chevron {
+    transition: rotate 0.2s ease;
+  }
+
+  .vote {
+    transition:
+      scale var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out);
+  }
+
+  .secondary-button:active:not(:disabled, [aria-disabled="true"]),
+  .danger-button:active:not(:disabled, [aria-disabled="true"]),
+  .vote:active:not([aria-disabled="true"]),
+  .rail-item:active .rail-icon {
+    scale: 0.98;
+  }
+
+  .modal,
+  .detail-card,
+  .pick-banner,
+  .starter {
+    animation: surface-enter 0.18s ease-out;
+  }
+}
+
+/* Upright phones: the tab bar goes down and up, and its highlight from tab
+   to tab. */
+@property --front {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --end {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail {
+    transition: translate 0.4s var(--ease-out);
+  }
+
+  .rail::before {
+    transition:
+      --front 0.22s var(--ease-out),
+      --end 0.4s var(--ease-out);
+  }
+}
+
+/* No motion: the app's own transitions are off. Listed by their own
+   selectors, not "*", because Leaflet ends a zoom on the transitionend of
+   its own classes. */
+@media (prefers-reduced-motion: reduce) {
+  .rail-icon,
+  .search,
+  .panel-cards,
+  .report-row,
+  .place-link,
+  .map-control,
+  .pin,
+  .report-button,
+  .secondary-button,
+  .danger-button {
+    transition: none;
+  }
+}
+
+/* What answers an action besides the icons filling (morph.css). Each plays
+   once, for 0.3 s or less, apart from the locate pulse (4.5 s at most). All of
+   it is only here, where motion is welcome: with reduced motion the end states
+   come at once. */
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes locate-seek {
+  50% {
+    scale: 0.8;
+    opacity: 0.6;
+  }
+}
+
+@keyframes notice-enter {
+  from {
+    opacity: 0;
+    translate: 0 -0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The card's full-address chevron turns over (it was swapped). */
+  .detail-title-toggle .chevron {
+    transition: rotate 0.2s var(--ease-out);
+  }
+
+  /* "Submit a report" checking a searched spot: the + turns into a ×. */
+  .report-button svg {
+    transition: rotate 0.2s var(--ease-out);
+  }
+
+  /* Show where I am, while it looks: the crosshair pulses, five times at
+     most (4.5 s, under WCAG 2.2.2's 5). */
+  .map-control[aria-busy="true"] svg {
+    animation: locate-seek 0.9s ease-in-out 5;
+  }
+
+  /* Setup: a finished step's tick draws itself in. */
+  .setup-step[data-state="done"] .icon-chip .line-draw {
+    stroke-dasharray: 1;
+    animation: check-draw 0.3s var(--ease-out) 0.05s backwards;
+  }
+
+  /* Messages ease in. A swipe let go early glides back (notice-box.tsx marks
+     the notice while a finger moves it). */
+  .app > .notice {
+    animation: notice-enter 0.2s var(--ease-out);
+  }
+
+  .app > .notice:not([data-swiping]) {
+    transition:
+      translate 0.2s var(--ease-out),
+      opacity 0.2s;
+  }
+
+  .report-form .choice,
+  .setup-choice {
+    transition: background var(--motion-fast);
+  }
+}
+
+/* End states that hold with or without motion. */
+.detail-title-toggle[aria-expanded="true"] .chevron {
+  rotate: 180deg;
+}
+
+.report-button[aria-busy="true"] svg {
+  rotate: 45deg;
+}
+
+/* Show where I am, while it looks: blue (--link, 4.9:1 or more on the
+   button), with a busy pointer. Its size and place don't change. */
+.map-control[aria-busy="true"] {
+  color: var(--link);
+  cursor: progress;
+}

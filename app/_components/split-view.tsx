@@ -9,7 +9,7 @@ import { ChevronIcon } from "./icons";
 // in the rail's colours with a tab per section, and the chosen section beside
 // it (SplitTabs). Phones: a list of the sections, each opening as a page of
 // its own with a way back (SplitList, BackLink). The dialog grid and the
-// colours are in globals.css (.split).
+// colours are in app/styles/settings.css (.split).
 
 export type SplitItem<Id extends string> = {
   id: Id;

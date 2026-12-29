@@ -6,7 +6,7 @@
 //   Options: --url http://127.0.0.1:3000
 import { createRequire } from "node:module";
 import { cli, summary } from "./lib/cli.mjs";
-import { STEPS, guard, installInitScripts, passConsent, settle, url } from "./lib/app-states.mjs";
+import { STEPS, guard, installInitScripts, openApp, passConsent, settle, url } from "./lib/app-states.mjs";
 
 cli({
   name: "scripts/style-flows.mjs",
@@ -81,6 +81,9 @@ for (const scheme of ["light", "dark"]) {
 // of a cover with less motion.
 for (const scheme of ["light", "dark"]) {
   const page = await open({ size: "390x844", scheme, reducedMotion: "reduce" });
+  // Photos need a saved account.
+  await STEPS.key(page);
+  await openApp(page);
   if ((await STEPS["report-photo-cover"](page, { layout: "phone" })) === false) {
     console.log("SKIP  photos are switched off in this build");
     await page.context().close();
