@@ -56,6 +56,7 @@ union all select '20261217 photos', to_regclass('public.sighting_photos') is not
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account()') and prosrc like '%sighting_photos%')
 union all select '20261221 translations (real project only)', to_regclass('public.sighting_translations') is not null
 union all select '20261229 database fixes', to_regprocedure('public.purge_disputed_photos()') is not null
+  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%')
 union all select 'This is the demo project', to_regprocedure('public.reset_demo()') is not null;
 ```
 
@@ -159,7 +160,7 @@ The browser roles have only the rights they need: both may read `sightings` and 
 | `sighting_photo(target_sighting_id, photo_position)` | Anyone | Called by the loadSightingPhoto server action. One photo's id and size, if this viewer may see it |
 | `photo_uploaded(p_photo_id)`, `photo_upload_failed(p_photo_id)`, `photos_to_delete()` | Server only (secret key) | After an upload, and for the `purge-photos` function: the files that no pin on the map needs |
 | `purge_expired_links()` | Nobody through the API | The hourly clean-up: who posted and voted on expired pins, posting hours that are over, and photos nobody can see |
-| `purge_disputed_photos()` | Nobody through the API | The hourly deletion of the photos of Disputed pins. A job of its own: keep it out of `purge_expired_links()` |
+| `purge_disputed_photos()` | Nobody through the API | The hourly deletion of the photos of Disputed pins. A job of its own |
 | `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
 
@@ -693,9 +694,8 @@ ICEPik's own checks return `error.code` `P0001` with a message written for users
 | "This sighting no longer exists." | The reporter deleted it | Remove the pin from the map |
 | "You can't confirm or dispute your own sighting." | Voting on your own pin | Hide the vote buttons on your own pins |
 | "Your session has expired. Reload the page and try again." | A server action (posting, voting, deleting a pin) ran without a valid session | Run the sign-in step again (`getSession`, then `signInAnonymously` if there is none) and retry |
-| Code `42501`, "permission denied for function …" | A browser `rpc()` (language, recovery key, delete account) ran without a session | Sign in again the same way; if a session exists, it's an app bug |
+| Code `42501`, "permission denied for function …" | A browser `rpc()` (recovery key, delete account) ran without a session | Sign in again the same way; if a session exists, it's an app bug |
 | Code `42501`, "violates row-level security policy" | Writing a table directly | App bug: use the calls in "How to call it" |
-| Code `23514` (check constraint) | set\_my\_language with a value that isn't 2–10 characters | App bug: send a language code such as en or es |
 | Auth `email_exists` or `user_already_exists` | Username already taken when saving | Say "That username is taken" |
 | Auth `invalid_credentials` | Wrong username or password | Say "Username or password is wrong" |
 | Auth `weak_password` | Password fails the project's strength setting | Show the password rules |

@@ -337,8 +337,11 @@ begin
   -- build the label from the rounded point, using street names only.
   new.location_label := nullif(btrim(regexp_replace(
     new.location_label,
-    '^\s*(?!\d{1,2}\s+mile\y)\d+(-\d+)?[a-z]?\s+'
-      || '(?!\s*(block\y|(north|south|east|west|[nsew])\y\s*($|[&,]|(and|y|dan)\y)))',
+    -- Not a number that belongs to the name:
+    '^\s*(?!\d{1,2}\s+mile\y)(?!\d+(-\d+)?\s+block\y)'
+      || '(?!\d+\s+(north|south|east|west|[nsew])\y\s*($|&|and\y|(y|dan)\s+\d|,\s*[^\s\d]))'
+      -- the house number:
+      || '\d+(-\d+)?[a-z]?\s+',
     '', 'i')), '');
 
   if auth.uid() is null then
@@ -396,7 +399,7 @@ create trigger after_sighting_insert
 -- Each person's first vote on a sighting, if it's a confirmation, also keeps
 -- the sighting on the map for at least 2 more hours. Switching a vote later
 -- (dispute to confirm or back) doesn't.
--- A vote that is deleted changes nothing here (AUDIT.md, 9.6).
+-- See also AUDIT.md, 9.6.
 create function public.refresh_sighting_votes()
 returns trigger
 language plpgsql
@@ -740,6 +743,8 @@ returns void
 language plpgsql
 security definer set search_path = ''
 as $$
+declare
+  who uuid;
 begin
   delete from public.sighting_votes v
   using public.sightings s
@@ -758,13 +763,15 @@ begin
     and (s.expires_at <= now()
          or (not p.ready and s.created_at <= now() - interval '20 minutes'));
 
-  -- Posting hours that are over. Keep this as it is and as the last change,
-  -- and let nothing in this function write or lock a row of sightings
+  -- Posting hours that are over. Keep this as it is and as the last change
   -- (AUDIT.md, 9.12).
-  update public.profiles
-  set votes_cast       = votes_cast,
-      post_limit_count = case when post_limit_hour < date_trunc('hour', now()) then 0 else post_limit_count end,
-      post_limit_hour  = case when post_limit_hour < date_trunc('hour', now()) then null else post_limit_hour end;
+  for who in select id from public.profiles order by id loop
+    update public.profiles
+    set votes_cast       = votes_cast,
+        post_limit_count = case when post_limit_hour < date_trunc('hour', now()) then 0 else post_limit_count end,
+        post_limit_hour  = case when post_limit_hour < date_trunc('hour', now()) then null else post_limit_hour end
+    where id = who;
+  end loop;
 
   perform public.request_photo_purge();
 end;
@@ -1497,7 +1504,7 @@ $$;
 -- The photos of a sighting that is Disputed at this moment go for good, rows
 -- and then files, as the privacy policy says. Nobody could see them any more.
 -- A photo that is still being sent keeps its place until it is there. A job
--- of its own: keep it out of purge_expired_links().
+-- of its own.
 create function public.purge_disputed_photos()
 returns void
 language plpgsql

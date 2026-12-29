@@ -308,8 +308,10 @@ try {
     const labels = [
       ["1234 N Broad St", "N Broad St"], ["1234 South Broad St", "South Broad St"], ["12-34 Main St", "Main St"], ["1234b Main St", "Main St"],
       ["1234 Mile Rd", "Mile Rd"], ["1234 Sand St", "Sand St"], ["1234 North Street", "North Street"], ["1234  W  Girard Ave", "W  Girard Ave"], ["1234 Eandale Rd", "Eandale Rd"],
+      ["1234b S & Broad St", "S & Broad St"], ["12-34 S, Philadelphia", "S, Philadelphia"], ["1234 W Y St", "W Y St"], ["1234 E Dan Beard Dr", "E Dan Beard Dr"],
+      ["1234 East, 200 South", "East, 200 South"], ["1234 East 200 South", "East 200 South"],
       ["200 South"], ["200  South"], ["200 S"], ["300 East & 400 South"], ["300 East and 400 South"], ["300 East y 400 South"], ["300 East dan 400 South"],
-      ["200 South, blok 1200"], ["8 Mile Road"], ["12  Mile Rd & Main St"], ["5th St & Market St"], ["1200 block of N Broad St"], ["1200  block of N Broad St"], ["Cuadra 1200 de N Broad St"],
+      ["200 South, blok 1200"], ["200 South, Salt Lake City"], ["200 South and State St"], ["1200-1300 block of N Broad St"], ["8 Mile Road"], ["12  Mile Rd & Main St"], ["5th St & Market St"], ["1200 block of N Broad St"], ["1200  block of N Broad St"], ["Cuadra 1200 de N Broad St"],
     ];
     const wrong = labels.filter(([given, kept = given]) => sql(`insert into public.sightings (lat, lng, location_label) values (39.95, -75.16, '${given}') returning location_label`, "rules") !== kept);
     sql("delete from public.sightings", "rules");
@@ -389,7 +391,8 @@ try {
     const look = () => {
       cleanUp("links");
       const marks = sql("select count(distinct xmin::text) from public.profiles", "links");
-      found.push(`${linked()} of ${marks}`);
+      const order = sql("select string_agg(id::text, ' ' order by ctid) = string_agg(id::text, ' ' order by id) from public.profiles", "links");
+      found.push(`${linked()} of ${marks} ${order}`);
     };
     const people = Array.from({ length: 6 }, (_, n) => person("links", n < 3));
     const [ana, ben, eve, cy, dee, fay] = people;
@@ -412,7 +415,7 @@ try {
     if (sql("select count(*) from public.sightings where expires_at > now()", "links") !== "0") return "not all expired";
     look();
     const rest = sql("select (select count(*) from public.sighting_votes) + (select count(*) from public.sighting_reporters) + (select count(*) from public.sighting_photos)", "links");
-    return (found.join(", ") === "0 of 1, 0 of 1, 0 of 1" && rest === "0") || `${found.join(", ")}; ${rest} rows left`;
+    return (found.join(", ") === "0 of 1 t, 0 of 1 t, 0 of 1 t" && rest === "0") || `${found.join(", ")}; ${rest} rows left`;
   });
   check("...and the posts of this hour still count, those of an hour before don't", () => {
     const [now, before] = [person("links"), person("links")];
