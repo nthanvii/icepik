@@ -1,8 +1,6 @@
-@import "tailwindcss";
-/* The agent skills hold example code. Without this, Tailwind would build styles
-   for the class names in it. */
-@source not "../.claude";
-@source not "../.agents";
+/* Of Tailwind the app uses only the reset, no classes. source(none): it reads
+   no files, or it would make a class of every word that looks like one. */
+@import "tailwindcss" source(none);
 
 /* The font. "swap": text shows at once, in Arial at the font's measures, if
    the font isn't here yet. The second file has all the letters of English,
