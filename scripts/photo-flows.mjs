@@ -419,6 +419,8 @@ const viewer = (page) => page.locator("dialog.photo-viewer[open]");
 async function choose(page, files, { keep = false } = {}) {
   await page.setInputFiles('.modal .photo-section input[type="file"]', files);
   await page.waitForFunction(() => !document.querySelector(".modal .photo-section[data-busy]"), null, { timeout: 30000 });
+  // On a busy computer it opens later. (None does when no file was taken.)
+  await viewer(page).waitFor({ timeout: 1500 }).catch(() => {});
   await page.waitForTimeout(200);
   if (!keep && (await viewer(page).count())) await closeViewer(page);
 }
@@ -1709,6 +1711,7 @@ if (wants("slow")) {
         await route.fallback().catch(() => {});
       });
     await openReportForm(page);
+    await page.waitForFunction(() => [...document.querySelectorAll(".modal input[maxlength]")].some((box) => box.value));
     await page.locator(".modal .choice").first().click();
     if (less) {
       await page.locator(".modal textarea").fill("Two vans");
