@@ -298,7 +298,6 @@
   --hairline: #c5ccd4;
   --scroll-thumb: #9aa3ae;
   --knob-off: #545c67;
-  --knob-on: #ffffff;
   --blue-ink: #1b5c93;
   --blue-wash: rgb(47 111 159 / 0.14);
   --blue-wash-soft: rgb(47 111 159 / 0.09);
@@ -566,7 +565,6 @@ summary {
   gap: 0.375rem;
   padding: 0.625rem 1.25rem;
   border-radius: 62.4375rem;
-  color: var(--on-fill);
   font-size: 0.9375rem;
   font-weight: 700;
   transition: background 0.15s;
@@ -574,6 +572,7 @@ summary {
 
 .primary-button {
   background: var(--blue-strong);
+  color: var(--on-fill);
 }
 
 .primary-button:hover {
@@ -591,6 +590,7 @@ summary {
 
 .danger-button {
   background: var(--red-strong);
+  color: var(--on-fill);
 }
 
 .danger-button:hover {
@@ -615,8 +615,7 @@ summary {
 
 /* First visit: the terms and privacy, before the map. */
 .splash,
-.start-failed,
-.consent {
+.start-failed {
   min-height: 100dvh;
   background: var(--surface);
 }
@@ -630,6 +629,7 @@ summary {
 .consent {
   display: grid;
   place-items: center;
+  min-height: 100dvh;
   padding: 1.5rem 1rem;
 }
 
@@ -640,7 +640,6 @@ summary {
   padding: 2rem;
   border-radius: 2rem;
   background: var(--consent-solid);
-  box-shadow: 0 1.875rem 5rem color-mix(in srgb, var(--shadow) 35%, transparent);
 }
 
 .consent-logo {
