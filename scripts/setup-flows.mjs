@@ -1627,7 +1627,7 @@ const TEXTS_OF = ["en", "es", "id"].map((code) => [code, JSON.parse(readFileSync
 const longText = (withDialogs) =>
   Object.fromEntries(
     TEXTS_OF.map(([code, texts]) => {
-      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\p{L}\p{N} ,.]+$/u.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
+      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
       return [code, own.map(([, text]) => text).sort((a, b) => b.length - a.length)[0]];
     }),
   );

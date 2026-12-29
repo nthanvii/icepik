@@ -11,7 +11,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { loadEnglish } from "@/lib/i18n/english";
-import { enabledLanguages, languageInfo, type LangCode } from "@/lib/i18n/languages";
+import { DEFAULT_LANG, LANGUAGES, languageInfo, type LangCode } from "@/lib/i18n/languages";
 
 export const dynamic = "force-static";
 
@@ -57,19 +57,17 @@ async function mapFiles(): Promise<MapFile[]> {
 }
 
 // For each part of each language's texts, a long one that is nowhere else. Of
-// letters and digits, which the build leaves as they are.
+// letters and digits, which the build leaves as they are. Also for a language
+// that is switched off: its files are in the build too, and nobody wants them.
 async function textsToFind() {
   const all = await Promise.all(
-    enabledLanguages().flatMap((lang) =>
-      (["first", "later"] as const).map(async (part) => ({
-        lang,
-        part,
-        texts: Object.values(await (languageInfo(lang).load ?? loadEnglish)(part)),
-      })),
-    ),
+    (Object.keys(LANGUAGES) as LangCode[]).flatMap((lang) => {
+      const load = lang === DEFAULT_LANG ? loadEnglish : languageInfo(lang).load;
+      return load ? (["first", "later"] as const).map(async (part) => ({ lang, part, texts: Object.values(await load(part)) })) : [];
+    }),
   );
   return all.map((one) => {
-    const own = one.texts.filter((text) => /^[\p{L}\p{N} ,.]+$/u.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
+    const own = one.texts.filter((text) => /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !all.some((other) => other !== one && other.texts.includes(text)));
     const [text] = own.sort((a, b) => b.length - a.length);
     if (!text) throw new Error(`No text that is only in ${one.lang}, ${one.part}`);
     return { lang: one.lang, part: one.part, text };
