@@ -5,10 +5,11 @@ import { ChevronIcon } from "./icons";
 
 // The app's two ways of showing a dialog in sections, first made for
 // Settings and now shared with Know Your Rights. (The setup only shares the
-// styles .split, .split-aside and .split-pane.) Tablets and desktop: a sidebar in the rail's colours with a tab per section, and the
-// chosen section beside it (SplitTabs). Phones: a list of the sections, each
-// opening as a page of its own with a way back (SplitList, BackLink). The
-// dialog grid and the colours are in globals.css (.split).
+// styles .split, .split-aside and .split-pane.) Tablets and desktop: a sidebar
+// in the rail's colours with a tab per section, and the chosen section beside
+// it (SplitTabs). Phones: a list of the sections, each opening as a page of
+// its own with a way back (SplitList, BackLink). The dialog grid and the
+// colours are in globals.css (.split).
 
 export type SplitItem<Id extends string> = {
   id: Id;

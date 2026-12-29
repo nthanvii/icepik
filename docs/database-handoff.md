@@ -760,7 +760,7 @@ Server actions are public endpoints: anyone can call one directly with any input
 
 ## Push alerts
 
-Phones can ask for a push alert when a new sighting appears near a saved place (Home, Work and custom places, at most 5 switched on) or, if the person opts in, near where they last opened ICEPik. One alert distance covers all places: 1, 2 or 5 miles (1 by default). The server side is built; the phone's side comes in later handoffs.
+Phones can ask for a push alert when a new sighting appears near a saved place (Home, Work and custom places, at most 5 switched on) or, if the person opts in, near where they last opened ICEPik. One alert distance covers all places: 1, 2 or 5 miles (1 by default). The server and the phone's side are both built.
 
 Every push is shown, with its real distance from the nearest watched place, because browsers require a visible notification for each push: Safari revokes a site's push permission when pushes arrive without one, and Chrome shows its own notice instead. iPhones support neither quiet notifications nor replacing one notification with another. So the phone can't drop a pin that's farther than the chosen distance: the squares (below) decide who gets an alert. With ~2.2 km squares, 0.25, 0.5 and 1 mile list exactly the same squares for every place south of 55°N, which covers the contiguous US, Hawaii and the territories; they differ only in Alaska north of 55°N. So the choices are 1, 2 and 5 miles. An alert can come from farther than the chosen distance, up to about 4 miles away at 1 mile:
 
@@ -770,7 +770,7 @@ Every push is shown, with its real distance from the nearest watched place, beca
 | 2 miles | 21 / 25 / 25 | 5.6 / 5.9 / 5.5 miles |
 | 5 miles | 65 / 77 / 87 | 8.6 / 8.8 / 8.4 miles |
 
-The farthest alert is for a place in one corner of its square and a sighting in the far corner of the farthest square listed. The setting's wording will tell people that some alerts may be a little farther away. The server, the squares and the privacy model don't change.
+The farthest alert is for a place in one corner of its square and a sighting in the far corner of the farthest square listed. The setting tells people that some alerts may be a little farther away. The server, the squares and the privacy model don't change.
 
 ### What the server stores
 
@@ -812,14 +812,14 @@ See the table under "Server functions" above. In short: `push_create`, `push_upd
 
 ### In the app
 
-- `lib/push-cells.ts`: the grid maths and the distance choices (`ALERT_DISTANCES_MI`, 1, 2 and 5 miles, and `DEFAULT_ALERT_DISTANCE_MI`, 1), with no imports, shared by the pages and the service worker. Must match `push_cell()`.
+- `lib/push-cells.ts`: the grid maths and the distance choices (`ALERT_DISTANCES_MI`, 1, 2 and 5 miles, and `DEFAULT_ALERT_DISTANCE_MI`, 1), with no imports, shared by the pages and the server action. (The service worker doesn't use squares.) Must match `push_cell()`.
 - `lib/turnstile.ts`: checks a Turnstile token with Cloudflare's siteverify, using `TURNSTILE_SECRET_KEY`, the action `alerts`, and a 5-second limit. It never sends the visitor's IP address. Without the secret, every Vercel deployment (previews too, as they use the real database) refuses with `not_configured`; only a local run with no `VERCEL_ENV` skips the check, for the checks against `scripts/mock-supabase.mjs`.
-- `app/actions/push.ts`: `createPushSubscription` (needs a Turnstile token), `updatePushSubscription` and `deletePushSubscription` (need the device secret). Each returns `{ ok: true, data }` or `{ ok: false, error, message }`, where `error` is `invalid`, `captcha`, `endpoint_taken`, `not_found`, `not_configured` or `failed`.
+- `app/actions/push.ts`: `createPushSubscription` (needs a Turnstile token), `updatePushSubscription` and `deletePushSubscription` (need the device secret). Each returns `{ ok: true, data }` or `{ ok: false, error }`, where `error` is `invalid`, `captcha`, `endpoint_taken`, `not_found`, `not_configured` or `failed`.
 - `app/api/push/renew/route.ts`: `POST` only, JSON body `{ id, secret, endpoint, p256dh, auth }`, for the service worker to swap in a new endpoint. Empty answers with `Cache-Control: no-store`: 204 done, 400 bad input (or the endpoint is taken), 403 cross-site (`Sec-Fetch-Site` other than `same-origin`) or wrong id or secret, 503 not set up or the database failed.
 
 What the phone side does (built in handoff 4; `scripts/alerts-flows.mjs` checks each point against `scripts/mock-supabase.mjs`):
 
-- **Where it lives.** `public/sw.js` (the service worker: `push`, `notificationclick` and `pushsubscriptionchange`, no `fetch` handler and no cache; served by `next.config.ts` with its own CSP, and skipped by `proxy.ts`); `lib/alerts/client.ts` (the API the screens use: `alertSupport`, `prepareAlerts`, `releaseAlerts`, `enableAlerts`, `disableAlerts`, `updateAlertSettings`, `useAlertSettings`); `lib/alerts/idb.ts` (the `icepik-alerts` IndexedDB copy the worker reads); `lib/alerts/upkeep.ts` (refresh on open, pending open, the in-app notice); `lib/alerts/strings.ts` (every text); `app/_components/alerts-settings.tsx` (Settings → Alerts, on `/` only); the alerts section of `policy.tsx`. The settings live in `localStorage` under `icepik.alerts` (no id, secret or endpoint there; those are in IndexedDB).
+- **Where it lives.** `public/sw.js` (the service worker: `push`, `notificationclick` and `pushsubscriptionchange`, no `fetch` handler and no cache; served by `next.config.ts` with its own CSP, and skipped by `proxy.ts`); `lib/alerts/client.ts` (the API the screens use: `alertSupport`, `prepareAlerts`, `releaseAlerts`, `enableAlerts`, `disableAlerts`, `updateAlertSettings`, `useAlertSettings`); `lib/alerts/idb.ts` (the `icepik-alerts` IndexedDB copy the worker reads); `lib/alerts/upkeep.ts` (refresh on open, pending open); `lib/alerts/nearby.ts` (the in-app notice); `lib/alerts/strings.ts` (every text); `app/_components/alerts-settings.tsx` (Settings → Alerts, on `/` only); the alerts section of `policy.tsx`. The settings live in `localStorage` under `icepik.alerts` (no id, secret or endpoint there; those are in IndexedDB).
 - **Nothing exists before it's asked for.** No service worker and no IndexedDB database until the person opens Settings → Alerts (after consent, on `/`); leaving that screen with alerts off removes them again, and so does the next open if ICEPik was closed while alerts were being turned on.
 
 - **Show a notification for every push.** In the service worker's `push` handler, show one inside `event.waitUntil()`, even for a pin farther away than the chosen distance: a push with no notification makes Safari revoke the site's push permission, and Chrome shows its own notice instead. Say how far the sighting is from the nearest watched place, and which place that is.
