@@ -535,12 +535,18 @@ For the owner to decide. Nothing of it is changed.
 
 Fixed in `dc51ddb`: two pins after a slow report was left and made again, or corrected after its answer got lost; 7 seconds of waiting at each press without a connection; a logo that can't load bringing up "Couldn't load" (1.14); an error message carried from one dialog to the next (1.14).
 
+A second agent then read those fixes. Fixed after it: a new report on the spot of one whose answer got lost was taken for that one, and not posted; and a list of the map's files that didn't come was taken for ICEPik's own code (1.15).
+
 Really rare, so nothing was changed for them:
 
 - Leaving a slow report and making it again about 100 m further away, or with another kind, still makes two pins: ICEPik can't know that they are the same.
 - A report whose answer got lost is looked for among the person's own reports that weren't known before. If the list hadn't loaded at the first try, an older one of the same kind on the same spot can be taken for it.
 - When closing something takes more than half a second after the press, the rest of a double press isn't ignored (2.61).
 - When a slow report is answered at last and its photos follow, Cancel is off again, and loses focus if it was there.
+- Three forms for the same spot, one after the other while the answers hang: only the last one left is remembered, so a second pin is possible.
+- "ICEPik can't find out whether it was posted" and then a press on Post again: if the first one was posted after all, a second pin is possible.
+- Logging in to another account in the seconds in which a report hangs: only read in the code, not tried.
+- While an answer hangs, a new report of the same kind on the same spot waits for it, until it settles or the page is loaded again.
 
 ## Areas read
 
@@ -712,7 +718,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, and the commit after `f361b23`. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`, `dc51ddb`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |

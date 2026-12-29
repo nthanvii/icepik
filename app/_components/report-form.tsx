@@ -485,6 +485,10 @@ export function ReportForm({
       if (answer.ok) earlier = { sighting: answer.data };
       else if (MAYBE_POSTED.has(answer.code)) earlier = await findReport(before);
     }
+    // It was on the map when a new form was sent: this one is another report.
+    const seen = earlier?.sighting?.id;
+    const another = !sentBefore.current && sightings.some((sighting) => sighting.id === seen);
+    if (another) earlier = { sighting: null };
     // The form was closed: nothing goes out after that.
     if (left.current && !earlier?.sighting) return;
     // It can't be found out: posting again could make a second pin.
@@ -503,7 +507,7 @@ export function ReportForm({
       });
     let sent = before;
     if (!earlier.sighting) {
-      const known = before?.known ?? new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
+      const known = (!another && before?.known) || new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
       sent = { ...spot, known, answer: runAction(post) };
       lastSentRef.current = sent;
       sentBefore.current = true;
@@ -512,8 +516,9 @@ export function ReportForm({
     // The form was closed: if the report is on the map all the same, it's said.
     if (!result.ok && left.current) {
       const found = MAYBE_POSTED.has(result.code) ? await findReport(sent!) : null;
-      if (found?.sighting) onPosted(found.sighting, photos.length > 0, true);
-      return;
+      if (!found?.sighting) return;
+      if (lastSentRef.current === sent) lastSentRef.current = null;
+      return onPosted(found.sighting, photos.length > 0, true);
     }
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
