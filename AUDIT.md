@@ -586,7 +586,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
 | 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved | done in stage 2 |
-| 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
+| 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved | done: `4dec5d1`. The first stylesheet is 7.7 KB smaller (1.3 KB compressed) |
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved | done: `4e2497e` |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved | done: `2493d1e` |
 | 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | yes, 29 December 2026 | done: `96b54c0`. The check (`recovery-flows.mjs --only https`) fails on `704cf87` and passes after |
@@ -719,7 +719,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved | done: `5d90329` |
 | 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
 | 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
-| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | really rare: leave |  |
+| 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`): the blue dot follows the phone, and an open card looks again with it. Without the dot a card still looks once |
