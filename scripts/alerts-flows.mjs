@@ -657,6 +657,20 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await clearMockRequests();
   }
 
+  if (wants("enable")) {
+    // A new version of the site went live: the server doesn't know this
+    // page's actions any more.
+    const outdated = (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 404, headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" }, body: "Server action not found." })
+        : route.fallback();
+    await page.route(page.url(), outdated);
+    const old = await tapEnable(page);
+    check("After an update of the site, turning alerts on says so", !old.ok && /was updated/.test(old.message), old.message);
+    await page.unroute(page.url(), outdated);
+    await clearMockRequests();
+  }
+
   // Without what the page asked for as it opened (whether photos work).
   await page.evaluate(() => (window.__alertLog.length = 0));
   const result = await enableWith(page, { placeIds: ["home", "test-place-clinic"] });
