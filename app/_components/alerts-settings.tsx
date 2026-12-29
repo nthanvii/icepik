@@ -89,19 +89,30 @@ export function AlertsSettings({
   const lastHeading = useRef<HTMLHeadingElement>(null);
   const lastSwitch = useRef<HTMLInputElement>(null);
 
+  // The worker has to be there before the tap. It goes when alerts are turned
+  // off, or when Alerts is left in another tab, and it can't come without a
+  // connection: so again after each of these, and after a tap without it.
+  const [tries, setTries] = useState(0);
+  const { on } = settings;
   useEffect(() => {
     clearTimeout(releaseTimer);
-    let cancelled = false;
-    if (support === "ok") {
+    const stop = new AbortController();
+    const { signal } = stop;
+    const prepare = () => {
+      if (support !== "ok" || document.visibilityState === "hidden") return;
       void prepareAlerts().then((ok) => {
-        if (!cancelled) setReady(ok);
+        if (!signal.aborted) setReady(ok);
       });
-    }
+    };
+    prepare();
+    document.addEventListener("visibilitychange", prepare, { signal });
+    window.addEventListener("online", prepare, { signal });
     return () => {
-      cancelled = true;
+      stop.abort();
+      setReady(false);
       releaseTimer = setTimeout(() => void releaseAlerts(), 0);
     };
-  }, [support]);
+  }, [support, on, tries]);
 
   // After alerts turn on or off, or are blocked, the button that was used is
   // gone: focus moves to the heading of the new state, once it has rendered.
@@ -156,6 +167,7 @@ export function AlertsSettings({
       setStatus(result.status);
       // "Block" in the browser's question.
       if (result.ok || alertSupport() !== "ok") focusState();
+      if (result.status === "alerts.notReady" || result.status === "alerts.subscribeFailed") setTries((count) => count + 1);
       if (!result.ok && captchaEnabled) {
         // A token works once.
         setToken(null);

@@ -1195,6 +1195,19 @@ if (wants("alerts")) {
     await page.waitForSelector('.setup[data-page="alerts-ask"]');
     const saysOff = () => page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim() === "Alerts are off."), null, { timeout: 1500 }).then(() => true, () => false);
     check("Turned off, the page that comes says so", await saysOff());
+
+    // On again, and off again, all in the same visit.
+    await setupTo(page, "alerts-warn");
+    await page.getByLabel(/understand/i).check();
+    await page.locator(".setup").getByText("Ready to turn on.").waitFor({ timeout: 10000 }).catch(() => undefined);
+    await page.getByRole("button", { name: either("Turn on alerts") }).click();
+    const onAgain = await page.waitForSelector("#alerts-test-title", { timeout: 5000 }).then(() => true, () => false);
+    check("Alerts can be turned on again after turning them off, without leaving the setup", onAgain, (await page.locator(".setup [role=status]").allTextContents()).join(" "));
+    if (onAgain) {
+      await page.getByRole("button", { name: either("Turn off alerts") }).click();
+      await page.waitForSelector("#alerts-test-title", { state: "detached" });
+      check("...and that page says so too when they are off again", await saysOff());
+    }
     await context.close();
   }
 

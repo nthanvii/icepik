@@ -1,7 +1,7 @@
 // Push alerts on the phone: what the Alerts screen and the map call.
 //
 //   alertSupport()                  what this browser can do
-//   prepareAlerts() / releaseAlerts()  when the Alerts screen opens / closes
+//   prepareAlerts() / releaseAlerts()  while the Alerts screen is open / when it closes
 //   enableAlerts(token, understood) straight from the "Turn on alerts" tap
 //   disableAlerts(reason?)          turning off, Clear this device, deleting the account
 //   updateAlertSettings(patch)      every change on the Alerts screen
@@ -250,11 +250,12 @@ const PUSH_ERROR_STATUS: Record<PushError, MessageKey> = {
 
 let enabling: Promise<AlertResult> | null = null;
 
-// When the Alerts screen opens (on /, after consent): the worker has to be
-// active before the tap, because the tap must subscribe at once. A
-// subscription the browser holds without a stored device (left by an earlier
-// attempt) is removed now, so the tap makes a fresh one. While alerts are
-// being turned on it isn't left over, so this waits first. True when ready.
+// When the Alerts screen opens (on /, after consent), and while it is open
+// whenever the worker may have gone: the worker has to be active before the
+// tap, because the tap must subscribe at once. A subscription the browser holds
+// without a stored device (left by an earlier attempt) is removed now, so the
+// tap makes a fresh one. While alerts are being turned on it isn't left over, so
+// this waits first, and leaves alone what a tap meanwhile made. True when ready.
 export async function prepareAlerts(): Promise<boolean> {
   if (enabling) await enabling.catch(() => undefined);
   if (alertSupport() !== "ok") return false;
@@ -263,7 +264,7 @@ export async function prepareAlerts(): Promise<boolean> {
     const subscription = await reg.pushManager.getSubscription();
     if (subscription) {
       const device = await readOne("device");
-      if (!device || !readAlertSettings().on) await subscription.unsubscribe();
+      if (!enabling && (!device || !readAlertSettings().on)) await subscription.unsubscribe();
     }
     return true;
   } catch {

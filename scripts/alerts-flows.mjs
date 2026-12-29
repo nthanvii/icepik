@@ -261,6 +261,12 @@ function pageStubs() {
       return Promise.resolve(make(read()));
     };
   }
+  // "__offline": the worker's file can't be downloaded.
+  const register = ServiceWorkerContainer.prototype.register;
+  ServiceWorkerContainer.prototype.register = function () {
+    if (sessionStorage.getItem("__offline")) return Promise.reject(new TypeError("Failed to register a ServiceWorker"));
+    return register.apply(this, arguments);
+  };
   const realFetch = window.fetch;
   window.fetch = function (input, init) {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -1734,6 +1740,61 @@ if (wants("screen")) {
   await page.waitForSelector("#alerts-warning-title");
   check("Turn off alerts deletes the server row and shows the warning again", (await page.locator("#alerts-warning-title").count()) === 1);
   check("...with the box unticked again", !(await page.locator('.settings input[type="checkbox"]:not([role])').isChecked()));
+
+  // Whether a press turns them on, once the screen says it can.
+  const turnsOn = async () => {
+    await page.locator('.settings input[type="checkbox"]:not([role])').check();
+    await page.getByText("Ready to turn on.").waitFor({ timeout: 5000 }).catch(() => undefined);
+    await page.click(".settings .primary-button", { force: true });
+    const on = await page.waitForSelector("#alerts-on-title", { timeout: 5000 }).then(() => true, () => false);
+    if (on) await rememberDevice(page);
+    return on;
+  };
+  const turnOffAgain = async () => {
+    await page.getByRole("button", { name: either("Turn off alerts") }).click();
+    await page.waitForSelector("#alerts-warning-title");
+  };
+  let onAgain = await turnsOn();
+  check("They can be turned on again at once, without leaving Alerts", onAgain && (await mockRows()).length === 1, await status());
+  if (onAgain) await turnOffAgain();
+
+  // Alerts open in two tabs. Leaving them in one removes the worker of both;
+  // the other has it again when the person comes back to it.
+  const twin = await openPage(context, { consent: false });
+  await waitForMap(twin);
+  await openAlertsScreen(twin);
+  await twin.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+  await twin.close();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(async () => (await footprint(page)).workers === 1, 5000, "the worker to come back").catch(() => undefined);
+  check("Alerts closed in another tab: this one gets its worker back when the person returns", (await footprint(page)).workers === 1);
+  onAgain = await turnsOn();
+  check("...and alerts can be turned on", onAgain, await status());
+  if (onAgain) await turnOffAgain();
+
+  // Without a connection when Alerts opens, so the worker can't come.
+  const needs = () => page.locator(".settings .button-row + .detail-hint").textContent();
+  const gotReady = () => waitFor(async () => (await needs()) === "Ready to turn on.", 5000, "alerts to get ready").then(() => true, () => false);
+  for (const [name, again] of [
+    ["they get ready once the connection is back", () => page.evaluate(() => window.dispatchEvent(new Event("online")))],
+    ["a press that finds them not ready makes the next one work", tap],
+  ]) {
+    await page.click("#settings-tab-general");
+    await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+    await page.evaluate(() => sessionStorage.setItem("__offline", "yes"));
+    await page.click("#settings-tab-alerts");
+    await page.locator('.settings input[type="checkbox"]:not([role])').check();
+    await sleep(500);
+    const missing = await needs();
+    await page.evaluate(() => {
+      sessionStorage.removeItem("__offline");
+      window.__alertLog.length = 0;
+    });
+    await again();
+    const ready = await gotReady();
+    check(`Alerts opened without a connection: ${name}`, missing === "Still needed: wait while alerts get ready." && ready && !(await calls()).includes("subscribe"), `${missing} -> ${await needs()}`);
+  }
 
   await page.click("#settings-tab-general");
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
