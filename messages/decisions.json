@@ -2859,6 +2859,21 @@
           "stage": "speakers' review",
           "date": "2026-12-28",
           "seq": 165
+        },
+        {
+          "n": 22,
+          "lang": "id",
+          "key": "error.translationTimeout",
+          "from": "Terjemahannya butuh waktu terlalu lama. Coba lagi.",
+          "to": "Terjemahan memakan banyak waktu. Coba lagi.",
+          "why": "The owner finds “memakan banyak waktu” the more natural way to say it.",
+          "predicted": "check and flag find nothing; the message has no max.",
+          "observed": "No new flag; i18n:check passes.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "Translate button texts",
+          "date": "2026-12-29",
+          "seq": 197
         }
       ]
     },
