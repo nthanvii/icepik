@@ -518,7 +518,7 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
 | 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
 | 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | done; its pull request waits for part 2 |
-| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | in work |
+| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | done; its pull request waits for part 3 |
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
 
@@ -539,6 +539,8 @@ A new agent read the whole part and tried it in a browser. It found nothing abou
 
 A new agent compared every rule of the old style files with the new ones, and about 45 screens in a browser. No rule was lost, doubled or put in another order. It found nothing about privacy or security. Fixed after it: a very faint line across the lamp behind Log in, where its blurred part ends (new with 8.2), and nine comments that named the wrong style file after the cut (8.14).
 
+A second agent then read the fix for the line, at 9 sizes and 68 window heights. It found nothing wrong in it. Its check only saw a line one pixel high, not a wider gap; it sees both now, and one more comment is corrected (`78db24f`).
+
 Really rare, so nothing was changed:
 
 - 10.2, in Spanish and Indonesian at 360x667 in light mode: see its row.
@@ -554,6 +556,7 @@ For the owner to decide. Nothing of it is changed.
 - `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it. `agentRules: false` in `next.config.ts` would stop it.
 - After a vote on a phone, the line "Your vote" is below the visible part of the card. The pressed button and the thanks are in view.
 - "Try again" under "Couldn't load sightings" and the photo in a sighting's card show no sign of a press. With less motion asked for, neither do the vote buttons, and on a touch screen neither do the choices of light or dark in the setup. All as before stage 3.
+- In Spanish the first pin comes 15 ms after its target of 2.5 seconds (2,515 ms, the middle of 7 runs; 2,549 before stage 3). The Spanish texts are longer. `PROOF.md`, "In Spanish and Indonesian".
 - At very large text (160 to 200 percent) the card scrolls sideways by 4 to 39 px at 320x640, 568x320 and 667x375.
 
 ### Part 2 of stage 3: what its review found
@@ -878,7 +881,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
 | 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | approved for stage 3 | done: `44f8343`, the second and the third case; the first (two tabs) is really rare and stays. `alerts-flows.mjs --only teardown` |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
-| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain | done: `b7547ab`, and the commit "No line across the lamp" (its first version left a very faint line where the blur ends, on phones with 2.625 pixels to a point and at 125 percent on Windows; `scripts/style-flows.mjs` checks it) (`scripts/glass-contrast.mjs` and `scripts/lib/seen-behind.mjs` follow it). Measured in Chrome without a graphics chip, 29 December 2026: at 390x844 with three pixels to a point 38.5 to 41.5 pictures a second before and 57.2 to 60 after, and 24 to 26 ms against 15 to 17 ms of drawing for each; at 1280x800 11.5 to 12.4 and 17.3 to 19.9. A computer without a graphics chip exaggerates it. The pictures differ by at most 4 of 255 steps |
+| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain | done: `b7547ab`, and the commit "No line across the lamp" (its first version left a very faint line where the blur ends, on phones with 2.625 pixels to a point, at 125 percent on Windows and at some zoom levels of the browser; `scripts/style-flows.mjs` checks it) (`scripts/glass-contrast.mjs` and `scripts/lib/seen-behind.mjs` follow it). Measured in Chrome without a graphics chip, 29 December 2026: at 390x844 with three pixels to a point 38.5 to 41.5 pictures a second before and 57.2 to 60 after, and 24 to 26 ms against 15 to 17 ms of drawing for each; at 1280x800 11.5 to 12.4 and 17.3 to 19.9. A computer without a graphics chip exaggerates it. The pictures differ by at most 4 of 255 steps |
 | 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
 | 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
 | 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. The thin line above the buttons is as before, as the owner decided. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
