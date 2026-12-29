@@ -1142,6 +1142,7 @@ if (wants("alerts")) {
     const before = requestUrls.length;
     await page.getByRole("button", { name: either("Send a test alert") }).click();
     await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
+    check("After a test alert, focus is still on its button", await page.evaluate(() => document.activeElement?.closest("section")?.getAttribute("aria-labelledby") === "alerts-test-title"));
     const shown = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration("/");
       return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, badge: n.badge }));

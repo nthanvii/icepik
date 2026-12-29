@@ -1600,6 +1600,11 @@ if (wants("screen")) {
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
   const status = () => page.locator(".settings [role=status]").last().textContent();
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+  const focusedOn = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return `focus on ${el?.tagName.toLowerCase()}.${el?.className} "${el?.textContent?.trim().slice(0, 40)}"`;
+    });
   const tap = async () => {
     await page.evaluate(() => (window.__alertLog.length = 0));
     await page.click(".settings .primary-button", { force: true });
@@ -1698,21 +1703,30 @@ if (wants("screen")) {
   check(
     "Cancel leaves it off and returns focus to the switch",
     (await settings(page)).lastLocation === false && (await focusedLabel()) === "last-label",
-    await page.evaluate(() => {
-      const el = document.activeElement;
-      return `focus on ${el?.tagName.toLowerCase()}.${el?.className} "${el?.textContent?.trim().slice(0, 40)}"`;
-    }),
+    await focusedOn(),
   );
   await lastBox.click();
   await page.getByRole("button", { name: either("Turn on", true) }).click();
   await waitFor(async () => (await settings(page)).lastLocation === true, 5000, "the last-opened option");
   check("Turn on in that warning switches it on", true);
+  await waitFor(async () => (await focusedLabel()) === "last-label", 3000, "focus").catch(() => {});
+  check("...and returns focus to the switch too", (await focusedLabel()) === "last-label", await focusedOn());
   await lastBox.click();
   await waitFor(async () => (await settings(page)).lastLocation === false, 5000, "the option to switch off");
   check("Turning it off needs no confirmation", (await page.locator("#last-title").count()) === 0);
 
+  // The server takes its time.
+  const slow = async (route) => {
+    if (route.request().headers()["next-action"]) await sleep(1500);
+    await route.continue();
+  };
+  await page.route(`${url}/`, slow);
   await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await sleep(700);
+  check("While alerts are being turned off, focus stays on the button, which says so", (await focusedText()) === "Turning off…", await focusedOn());
   await waitFor(async () => (await mockRows()).length === 0, 15000, "the server row to go");
+  await page.unroute(`${url}/`, slow);
+  await page.waitForSelector("#alerts-warning-title");
   check("Turn off alerts deletes the server row and shows the warning again", (await page.locator("#alerts-warning-title").count()) === 1);
   check("...with the box unticked again", !(await page.locator('.settings input[type="checkbox"]:not([role])').isChecked()));
 

@@ -108,6 +108,11 @@ export function AlertsSettings({
   useEffect(() => {
     if (confirmLast) lastHeading.current?.focus({ preventScroll: true });
   }, [confirmLast]);
+  // The switch takes the place of its warning, and the focus.
+  const closeConfirm = () => {
+    setConfirmLast(false);
+    requestAnimationFrame(() => lastSwitch.current?.focus());
+  };
 
   const rows: Row[] = [
     { id: "home", label: t("place.home"), set: Boolean(places.home) },
@@ -421,7 +426,8 @@ export function AlertsSettings({
             <>
               <p>{alertText("thirtyDays")}</p>
               <div className="button-row">
-                <button type="button" className="secondary-button" onClick={turnOff} disabled={busy}>
+                {/* Not `disabled` while it works, here and for the test: focus stays on it. */}
+                <button type="button" className="secondary-button" onClick={turnOff} aria-disabled={busy || undefined}>
                   {busy ? alertText("turningOff") : alertText("turnOff")}
                 </button>
               </div>
@@ -447,20 +453,13 @@ export function AlertsSettings({
                   type="button"
                   className="primary-button"
                   onClick={() => {
-                    setConfirmLast(false);
+                    closeConfirm();
                     void change({ lastLocation: true });
                   }}
                 >
                   {alertText("lastConfirm")}
                 </button>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    setConfirmLast(false);
-                    requestAnimationFrame(() => lastSwitch.current?.focus());
-                  }}
-                >
+                <button type="button" className="secondary-button" onClick={closeConfirm}>
                   {alertText("lastCancel")}
                 </button>
               </div>
@@ -486,7 +485,7 @@ export function AlertsSettings({
           <h3 id="alerts-test-title">{alertText("testHeading")}</h3>
           <p className="detail-hint">{alertText("testIntro")}</p>
           <div className="button-row">
-            <button type="button" className="secondary-button" onClick={test} disabled={testing}>
+            <button type="button" className="secondary-button" onClick={test} aria-disabled={testing || undefined}>
               {alertText("testButton")}
             </button>
           </div>
