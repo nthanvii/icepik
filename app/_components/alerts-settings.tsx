@@ -73,13 +73,13 @@ export function AlertsSettings({
   const [testing, setTesting] = useState(false);
   const [confirmLast, setConfirmLast] = useState(false);
   // What the last action did, read from a polite live region: a message key,
-  // shown in the current language.
-  const [said, setSaid] = useState<{ key: MessageKey | null; page?: AlertsPage }>({ key: null });
-  const setStatus = (key: MessageKey | null) => setSaid({ key, page });
-  // In the setup, only on the page where it was done.
+  // shown in the current language. In the setup, only on the page where it was
+  // done, or on the ones that may come next because of it.
+  const [said, setSaid] = useState<{ key: MessageKey | null; pages: (AlertsPage | undefined)[] }>({ key: null, pages: [] });
+  const setStatus = (key: MessageKey | null, ...next: AlertsPage[]) => setSaid({ key, pages: [page, ...next] });
   // The security check has finished: the wait for it is over.
   const waited = said.key === "alerts.captchaWait" && token !== null;
-  const status = said.page === page && !waited ? said.key : null;
+  const status = said.pages.includes(page) && !waited ? said.key : null;
   const { t, tr } = useT();
   const units = useUnits();
   const needsId = useId();
@@ -169,7 +169,8 @@ export function AlertsSettings({
       setBusy(false);
       focusState();
       setUnderstood(false);
-      setStatus("alerts.turnedOff");
+      // Off, the setup shows the first page, or the one that just turned them on.
+      setStatus("alerts.turnedOff", "ask", "warn");
     });
   }
 

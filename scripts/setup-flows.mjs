@@ -1189,6 +1189,12 @@ if (wants("alerts")) {
     await page.click(NEXT);
     await page.waitForTimeout(500);
     check("With alerts only for where ICEPik was last opened, Next goes on from the places", (await setupPage(page)) === (size === "390x844" ? "alerts-distance" : "done"), await setupPage(page));
+
+    while ((await setupPage(page)) !== "alerts-on") await page.click(`${SETUP} [data-setup-back]`);
+    await page.getByRole("button", { name: either("Turn off alerts") }).click();
+    await page.waitForSelector('.setup[data-page="alerts-ask"]');
+    const saysOff = () => page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim() === "Alerts are off."), null, { timeout: 1500 }).then(() => true, () => false);
+    check("Turned off, the page that comes says so", await saysOff());
     await context.close();
   }
 }
