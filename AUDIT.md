@@ -566,14 +566,14 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | done in stage 2, for people who come back |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
-| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done in stage 1, except the part for stage 3 |
-| 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved |  |
+| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed) |
+| 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 |  |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave | not done: left, as the owner decided |
-| 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved |  |
-| 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved |  |
-| 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved |  |
+| 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
+| 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
+| 1.19 | The headings of the terms skip a level | A | 3 | low | small | yes | approved | done: `1617c92` |
 | 1.20 | A page the browser fetches ahead of time has no security headers | B | 1 | low | small | yes | approved | done in stage 1 |
 | 1.21 | Number, plural and list formats are built anew for every text | A | 2 | low | small | yes | approved | done in stage 2 |
 | 1.22 | A hidden logo is downloaded when Settings or the setup opens | A | 2 | low | small | yes | approved | done in stage 2 |
@@ -631,13 +631,13 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.52 | The tab's title says "ICEPik" while the setup is open | C | 2 | low | small | yes |  | done in stage 2 |
 | 2.53 | Two ways to lose a press in the first moments | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.54 | After a short loss of connection at the start, live updates come back late while the list looks live | C | 1 | low | small | yes | caused by 2.26 | done in stage 1 |
-| 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words |  |
+| 2.55 | The profile menu calls a saved account "Anonymous account" until the client's code is here | C | 3 | low | small | yes | approved: first without new words | done: `8448050`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
 | 2.56 | If the first sightings fail while the client's code stalls, the list goes on saying "Loading" | C | 1 | low | small | no | really rare: leave | not done: left, as the owner decided |
 | 2.57 | A double press on a button that opens something undoes itself | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.58 | Presses and moves on the map while a dialog is on its way | C | 2 | low | small | yes, with 2.57 | really rare: my own advice | done in stage 2 |
 | 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
 | 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
-| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | approved |  |
+| 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | approved | done: `bc7b98e`. `setup-flows.mjs --only twice` fails on `8603d09` and passes after |
 | 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | yes, 29 December 2026 | done: `700377a`. Check: `photo-flows.mjs --only lost`, fails before |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
