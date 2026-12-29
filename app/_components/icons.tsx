@@ -28,7 +28,6 @@ export function ChevronIcon({ direction }: { direction: keyof typeof CHEVRON_PAT
 export function SearchIcon() {
   return (
     <MorphIcon
-      className="search-icon"
       weight={LINE}
       reach={8.25}
       body="M10.5 2.25a8.25 8.25 0 1 1 0 16.5 8.25 8.25 0 0 1 0-16.5Z"

@@ -169,7 +169,18 @@
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .modal-layer:has(.account-form) > .lava {
-    background: var(--lava-fade);
+    background: linear-gradient(to bottom, transparent calc(30% - 2px), var(--lava-base) calc(30% - 2px));
+  }
+
+  /* The map shows only in the top 30%, so only that part is blurred: the blur
+     is drawn again for every step the blobs take. The solid colour above starts
+     2px higher, or the map could show through where the two meet. */
+  .modal-layer:has(.account-form) > .lava::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 30%;
+    background: var(--lava-fade) 0 0 / 100% calc(100% / 0.3) no-repeat;
     /* Dark: the top of the fade over a white map is #626a70, and the logo's
        words are 4.89:1 on it. scripts/glass-contrast.mjs reads both modes'
        brightness() here. */
@@ -177,7 +188,7 @@
     backdrop-filter: blur(0.75rem) saturate(1.2) brightness(0.6);
   }
 
-  :where(:root[data-theme="light"]) .modal-layer:has(.account-form) > .lava {
+  :where(:root[data-theme="light"]) .modal-layer:has(.account-form) > .lava::before {
     -webkit-backdrop-filter: blur(0.75rem) saturate(1.2) brightness(1.1);
     backdrop-filter: blur(0.75rem) saturate(1.2) brightness(1.1);
   }
@@ -293,8 +304,10 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .modal-layer:has(.account-form) > .lava {
     background: var(--lava-base);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  }
+
+  .modal-layer:has(.account-form) > .lava::before {
+    content: none;
   }
 
   .modal-layer:has(.account-form) .account-card {

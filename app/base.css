@@ -912,7 +912,6 @@ summary {
     transparent 100%
   );
   opacity: var(--lava-strength);
-  will-change: transform;
 }
 
 .lava__blob--a {
@@ -978,6 +977,10 @@ summary {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .lava__blob {
+    will-change: transform;
+  }
+
   .lava__blob--a {
     animation: lava-a 41s ease-in-out infinite alternate;
   }

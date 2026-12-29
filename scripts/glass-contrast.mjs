@@ -116,7 +116,7 @@ function rootTokens(source, selector) {
 // The filter behind the account views' lamp. It isn't a token: some Safari
 // versions draw no blur that comes from one (app/styles/account.css).
 function lavaBackdrop(selector) {
-  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
+  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava::before {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
   const filter = rule?.match(/[^-]backdrop-filter:\s*([^;]+);/)?.[1];
   if (!filter) throw new Error(`No blur behind the lamp for "${selector}" in app/styles/account.css`);
   return { "--lava-backdrop": filter };
