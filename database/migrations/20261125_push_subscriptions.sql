@@ -1,10 +1,9 @@
 -- =====================================================================
 -- ICEPik migration, November 2026: push alerts (server side).
 --
--- For the REAL Supabase project only, after
--- database/migrations/20261116_recovery_keys.sql. Never run it on the demo
--- project: /demo has no push alerts. A fresh project doesn't need it:
--- database/icepik_schema.sql already includes all of this.
+-- For a project that already ran database/migrations/20261116_recovery_keys.sql.
+-- A fresh project doesn't need it: database/icepik_schema.sql already includes
+-- all of this.
 --
 -- It adds the push_subscriptions table (push endpoints by coarse ~2.2 km
 -- square, with no user id and no time of day), the push_vapid_tokens table

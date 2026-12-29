@@ -1,7 +1,8 @@
 // Deletes the stored photos that no pin on the map points to any more: the
-// pin expired or was deleted, or an upload never finished. Runs as a
-// Supabase Edge Function (Deno), called by the hourly cleanup
-// (purge_expired_links -> request_photo_purge in database/icepik_schema.sql)
+// pin expired, was Disputed or was deleted, or an upload never finished. Runs
+// as a Supabase Edge Function (Deno), called by the hourly cleanup
+// (purge_expired_links and purge_disputed_photos -> request_photo_purge in
+// database/icepik_schema.sql)
 // with the secret header x-icepik-purge. The database already stopped anyone
 // seeing these photos; this removes the files.
 //
