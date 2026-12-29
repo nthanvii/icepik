@@ -18,7 +18,7 @@ import {
   recoveryKeyGroups,
   usernameOf,
 } from "@/lib/accounts";
-import { databaseErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
+import { callErrorCode, errorKey, type ErrorCode } from "@/lib/errors";
 import { enterToNextEmpty, focusInvalid } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
@@ -92,23 +92,31 @@ export function useCaptchaMessage(setMessage: Dispatch<SetStateAction<Msg | null
   };
 }
 
-// Signs in with the password again, so the database will make a recovery key
-// (it does only within 10 minutes of a password sign-in, from a session that
-// still exists), then ends the session the sign-in replaced, so its IP
-// address and browser don't stay on the server. That needs only the old
-// session's own token, not a secret key.
+// This device's session. One that has run out is renewed first, which can
+// take long: no longer than this.
+const SESSION_WAIT_MS = 3000;
+export const sessionNow = (supabase: Client) =>
+  Promise.race([
+    supabase.auth.getSession().then(({ data }) => data.session),
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), SESSION_WAIT_MS)),
+  ]).catch(() => null);
+
+// Signs in with a password, then ends the session the sign-in replaced, so
+// its IP address and browser don't stay on the server. That needs only the
+// old session's own token, not a secret key, and nobody waits for it. For the
+// same account it's also how the database will make a recovery key: it does
+// only within 10 minutes of a password sign-in, from a session that still
+// exists.
 export async function signInWithPasswordAgain(
   supabase: Client,
   loginId: string,
   password: string,
   options: { captchaToken: string } | undefined,
 ) {
-  const {
-    data: { session: before },
-  } = await supabase.auth.getSession();
+  const before = await sessionNow(supabase);
   const { error } = await supabase.auth.signInWithPassword({ email: loginId, password, options });
   if (error) return error;
-  if (before) await supabase.auth.admin.signOut(before.access_token, "local").catch(() => undefined);
+  if (before) void supabase.auth.admin.signOut(before.access_token, "local").catch(() => undefined);
   return null;
 }
 
@@ -135,6 +143,9 @@ export function useKeepOpen(busy: boolean, onBusy: (busy: boolean) => void) {
 
 // How long the new key waits for the log-in that follows a reset.
 const SIGN_IN_WAIT_MS = 10_000;
+// After these the reset may have worked all the same, and only its answer got
+// lost (lib/run-action.ts), or only the new key is missing.
+const MAYBE_RESET: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["offline", "rateLimited", "generic", "recoveryKeyNotReplaced"]);
 
 // Why the key is on screen: just saved, after a reset, a replacement, or an
 // account's first key made later.
@@ -294,6 +305,8 @@ export function ForgotPassword({
   // The fields the message is about ("match": the username and the key).
   const [field, setField] = useState<"username" | "key" | "match" | "password" | "repeat" | null>(null);
   const captcha = useCaptcha("reset-password", setMessage);
+  // An earlier try may have used the key up.
+  const unsure = useRef(false);
   const errorId = `${useId()}-error`;
   const invalid = (name: "username" | "key" | "password" | "repeat") =>
     field === name || (field === "match" && (name === "username" || name === "key"))
@@ -322,6 +335,7 @@ export function ForgotPassword({
     setMessage(null);
     setField(null);
     const name = normalizeUsername(username);
+    const online = navigator.onLine;
     const result = await runAction(() =>
       resetPasswordWithRecoveryKey({
         username: name,
@@ -329,7 +343,30 @@ export function ForgotPassword({
         newPassword: password,
       }),
     );
+    // Signs in with the new password and this form's CAPTCHA token, which the
+    // reset doesn't use.
+    const logIn = () =>
+      Promise.race([
+        signInWithPasswordAgain(supabase, loginIdFor(name), password, captcha.options),
+        new Promise<{ code?: string }>((resolve) => window.setTimeout(() => resolve({}), SIGN_IN_WAIT_MS)),
+      ]);
     if (!result.ok) {
+      // Whether the new password works says whether the reset did.
+      if (online && (MAYBE_RESET.has(result.code) || (unsure.current && result.code === "recoveryNoMatch"))) {
+        const error = await logIn();
+        captcha.used();
+        if (!error) {
+          const { data: key } = await supabase.rpc("create_recovery_key");
+          setBusy(false);
+          if (key) return onKey({ key, reason: "reset", username: name, signedIn: true });
+          return setMessage(errorMsg("recoveryKeyNotReplaced"));
+        }
+        unsure.current = error.code !== "invalid_credentials";
+        if (unsure.current && result.code !== "recoveryKeyNotReplaced") {
+          setBusy(false);
+          return setMessage(errorMsg("resetUnsure"));
+        }
+      }
       setBusy(false);
       // The server's answers about the new password (lib/accounts.ts and
       // app/actions/recovery.ts) point at that field.
@@ -338,16 +375,9 @@ export function ForgotPassword({
       focusInvalid(form);
       return setMessage(errorMsg(result.code));
     }
-    // The used key no longer works. Sign in with the new password and this
-    // form's CAPTCHA token, which the reset didn't use, while the new key
-    // shows. If that fails or takes too long, the key still shows and Done
-    // goes to Log in.
-    const signedIn = await Promise.race([
-      supabase.auth
-        .signInWithPassword({ email: loginIdFor(name), password, options: captcha.options })
-        .then(({ error }) => !error),
-      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), SIGN_IN_WAIT_MS)),
-    ]);
+    // The used key no longer works. If the log-in fails or takes too long, the
+    // new key still shows, and Done goes to Log in.
+    const signedIn = !(await logIn());
     captcha.used();
     setBusy(false);
     onKey({ key: result.data.newRecoveryKey, reason: "reset", username: name, signedIn });
@@ -495,8 +525,10 @@ export function MakeRecoveryKey({
     const { data: key, error: keyError } = await supabase.rpc("create_recovery_key");
     setBusy(false);
     if (keyError || !key) {
+      // Without an answer, the older key may be gone, and the new one unseen.
+      if (!keyError?.code && hasKey !== false) return setMessage(errorMsg("recoveryKeyUnsure"));
       // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
-      return setMessage(errorMsg(databaseErrorCode(keyError)));
+      return setMessage(errorMsg(callErrorCode(keyError)));
     }
     onKey({ key, reason: hasKey === false ? "first" : "new", username, signedIn: true });
   }
@@ -570,7 +602,7 @@ export function AskForRecoveryKey({
     const { data: key, error } = await supabase.rpc("create_recovery_key");
     setBusy(false);
     if (!error && key) return onKey({ key, reason: "first", username, signedIn: true });
-    const code = databaseErrorCode(error);
+    const code = callErrorCode(error);
     if (code === "recoveryKeyReauth") return onNeedPassword();
     setMessage(errorMsg(code));
   }

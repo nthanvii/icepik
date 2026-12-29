@@ -10,9 +10,10 @@ type NoticeMessage = { key: MessageKey; values?: Values };
 export type Notice = string | NoticeMessage;
 export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
 // Which notice it is, for those that can stop being true while they show
-// (over): the connection is lost, the account isn't ready, the location can't be seen, and what was wrong
+// (over): the connection is lost, the account isn't ready, a saved account was
+// logged out on another device, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-type NoticeKind = "connection-lost" | "account" | "location" | "searched-place" | "spot";
+type NoticeKind = "connection-lost" | "account" | "logged-out" | "location" | "searched-place" | "spot";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
@@ -64,7 +65,8 @@ export function useNotices(covered: boolean) {
 
   const show = useCallback(
     (says: Notice, kind: NoticeKind | null = null) => {
-      kept.current = false;
+      // Whoever posts and votes from another account now has to hear why.
+      kept.current = kind === "logged-out";
       missed.current = modalOpen();
       window.clearTimeout(again.current);
       const signature = signatureOf(says);

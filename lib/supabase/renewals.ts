@@ -12,6 +12,13 @@ const OVER = new Set([
   "validation_failed",
 ]);
 
+// An anonymous sign-up on its way (account-starter.tsx).
+let signUp: AbortController | null = null;
+// Whether the last renewal was refused because the session is over: the
+// person didn't log out here, or in another tab.
+let refused = false;
+export const endedElsewhere = () => refused;
+
 // The fetch that every client uses for an account's session. The client
 // deletes the session after nearly every refusal of its renewal, so it only
 // hears of the ones above. Any other says nothing about the session (too many
@@ -19,11 +26,23 @@ const OVER = new Set([
 // a lost connection: the client keeps the session and tries again. Every other
 // request gets its answer as it is.
 export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const address = String(input);
+  if (address.includes("/auth/v1/signup")) {
+    signUp = new AbortController();
+    return fetch(input, { ...init, signal: signUp.signal });
+  }
   const response = await fetch(input, init);
-  if (response.ok || !String(input).endsWith("/auth/v1/token?grant_type=refresh_token")) return response;
+  // Logged in: a sign-up that is answered only now would take its place.
+  if (response.ok && address.includes("/auth/v1/token?grant_type=password")) signUp?.abort();
+  if (!address.endsWith("/auth/v1/token?grant_type=refresh_token")) return response;
+  refused = false;
+  if (response.ok) return response;
   const refusal = await response.clone().json().catch(() => null);
   // code is a number in the older of Supabase's two formats.
   const code = typeof refusal?.code === "string" ? refusal.code : refusal?.error_code;
-  if (response.status < 500 && OVER.has(code)) return response;
+  if (response.status < 500 && OVER.has(code)) {
+    refused = true;
+    return response;
+  }
   throw new TypeError("The session wasn't renewed");
 }

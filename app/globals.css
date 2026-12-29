@@ -5269,6 +5269,20 @@ input:placeholder-shown {
   color: var(--notice-ink);
 }
 
+/* 4.8:1 on the light notice, 5.0:1 on the dark one. */
+.notice-action {
+  flex: none;
+  min-height: 2.75rem;
+  color: var(--notice-ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.notice-action:focus-visible {
+  outline-color: var(--blue-strong);
+}
+
 .notice-close:hover {
   background: var(--notice-wash);
 }

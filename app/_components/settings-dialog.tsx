@@ -14,7 +14,7 @@ import {
   usernameOf,
 } from "@/lib/accounts";
 import { disableAlerts, useAlertSettings } from "@/lib/alerts/client";
-import { databaseErrorCode } from "@/lib/errors";
+import { callErrorCode } from "@/lib/errors";
 import { type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import {
@@ -36,7 +36,7 @@ import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
 import { forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
-import { useProfileAvatar } from "@/lib/avatar";
+import { forgetEmojiOf, useProfileAvatar } from "@/lib/avatar";
 import { enterToNextEmpty, focusInvalid, keepFocusInList } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
@@ -46,6 +46,7 @@ import {
   errorMsg,
   MakeRecoveryKey,
   RecoveryKeyShown,
+  sessionNow,
   signInWithPasswordAgain,
   useCaptchaMessage,
   useCaptcha,
@@ -70,8 +71,6 @@ import { UnitsChoice } from "./units-choice";
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
 const CLEAR_HOLD_SECONDS = 5;
-// How long Clear this device waits for the session, to end it on the server.
-const SESSION_WAIT_MS = 3000;
 
 const CURRENT_PASSWORD = '[autocomplete="current-password"]';
 
@@ -121,6 +120,10 @@ export type SettingsProps = {
   onExit?: (done: boolean) => void;
   // The tab Settings opens on (the profile menu's choice). Account if unset.
   startTab?: SettingsTab;
+  // Settings opens at Log in (the message about being logged out).
+  atLogin?: boolean;
+  // The Account section is on screen, and there is no account.
+  onNeedAccount?: () => void;
 };
 type Props = SettingsProps;
 
@@ -129,8 +132,9 @@ export function SettingsDialog(outerProps: Props) {
   const { start, onExit } = outerProps;
   // In the setup, "close Settings" means the account step is over.
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
-  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm } = props;
-  const [view, setView] = useState<View>(start ?? "main");
+  const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm, onNeedAccount } = props;
+  const firstView = start ?? (props.atLogin ? "login" : "main");
+  const [view, setView] = useState<View>(firstView);
   // Phones show the sections as a list that opens each one (null: the list);
   // tablets and desktop show them as tabs beside the content, one always open.
   const compact = useLayout() === "phone";
@@ -160,26 +164,41 @@ export function SettingsDialog(outerProps: Props) {
   // The recovery key on screen, if any. React state only: it's gone when
   // its screen or Settings closes.
   const [shownKey, setShownKey] = useState<ShownKey | null>(null);
-  // Whether the saved account has a recovery key (null: not known).
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
   const username = usernameOf(user);
+  // Whether the saved account has a recovery key (null: not known).
+  const [keyOf, setKeyOf] = useState<{ username: string | null; has: boolean } | null>(null);
+  const hasKey = keyOf?.username === username ? keyOf.has : null;
+  const setHasKey = (has: boolean) => setKeyOf({ username, has });
 
   // Fresh totals each time Settings opens.
   useEffect(() => {
     reloadActivity();
   }, [reloadActivity]);
 
-  // A saved account without a recovery key is told so in Settings.
+  // A saved account without a recovery key is told so in Settings. While
+  // nobody knows, Settings says neither, and asks again once the connection is
+  // back.
   useEffect(() => {
     if (!username) return;
     let cancelled = false;
-    void supabase.rpc("has_recovery_key").then(({ data, error }) => {
-      if (!cancelled) setHasKey(error || typeof data !== "boolean" ? null : data);
-    });
+    const ask = () =>
+      void supabase.rpc("has_recovery_key").then(({ data }) => {
+        if (!cancelled && typeof data === "boolean") setKeyOf({ username, has: data });
+      });
+    ask();
+    window.addEventListener("online", ask);
     return () => {
       cancelled = true;
+      window.removeEventListener("online", ask);
     };
   }, [supabase, username]);
+
+  // "Just view the map" hides the account's set-up after it has failed. The
+  // Account section needs the account, so it's tried again there.
+  const needsAccount = !user && view === "main" && shownTab === "account";
+  useEffect(() => {
+    if (needsAccount) onNeedAccount?.();
+  }, [needsAccount, onNeedAccount]);
 
   // Closing Settings while a key shows asks first.
   useEffect(() => {
@@ -197,7 +216,7 @@ export function SettingsDialog(outerProps: Props) {
   // Each view starts at the top. Its heading takes focus, so keyboard users
   // carry on from the top and screen readers read it; Back returns focus to
   // the button that opened the view, so keyboard users keep their place.
-  const opener = useRef<View>(start ?? "main");
+  const opener = useRef<View>(firstView);
   const focusNext = useRef<string | null>(null);
   const go = (next: View, focus: string | null = null) => {
     // The setup has no main view: going there ends the account step.
@@ -570,7 +589,7 @@ function TabPane({
           {username ? (
             <section className="pane-group" aria-labelledby="recovery-title">
               <h4 id="recovery-title">{t("settings.recoveryHeading")}</h4>
-              {hasKey === false ? <p>{t("settings.recoveryNone")}</p> : <p>{t("settings.recoveryHave")}</p>}
+              {hasKey === null ? null : <p>{t(hasKey ? "settings.recoveryHave" : "settings.recoveryNone")}</p>}
               <div className="button-row">
                 <button
                   type="button"
@@ -578,7 +597,7 @@ function TabPane({
                   data-opens="newkey"
                   onClick={() => onOpen("newkey")}
                 >
-                  {hasKey === false ? t("settings.recoveryMakeFirst") : t("settings.recoveryMakeNew")}
+                  {hasKey ? t("settings.recoveryMakeNew") : t("settings.recoveryMakeFirst")}
                 </button>
               </div>
             </section>
@@ -849,7 +868,16 @@ function SaveAccount({
     setField(null);
     // Same user id: posts and votes stay with the account.
     const { error } = await supabase.auth.updateUser({ email: loginIdFor(username), password });
-    if (error) {
+    const signIn = async () => {
+      const problem = await signInWithPasswordAgain(supabase, loginIdFor(username), password, captcha.options);
+      captcha.used();
+      return !problem;
+    };
+    // Without an answer, or when an earlier one got lost, the account may be
+    // saved all the same: then the new password works.
+    const maybeSaved = !error?.code || error.code === "current_password_required";
+    const alreadySaved = error !== null && maybeSaved && (await signIn());
+    if (error && !alreadySaved) {
       setBusy(false);
       const code = error.code ?? "";
       setField(
@@ -867,9 +895,8 @@ function SaveAccount({
     // token), then make the key and show it once. If a step fails, the
     // account is still saved, and Settings offers to make the key.
     const name = normalizeUsername(username);
-    const signInError = await signInWithPasswordAgain(supabase, loginIdFor(name), password, captcha.options);
-    captcha.used();
-    const { data: key } = signInError ? { data: null } : await supabase.rpc("create_recovery_key");
+    const signedIn = alreadySaved || (await signIn());
+    const { data: key } = signedIn ? await supabase.rpc("create_recovery_key") : { data: null };
     setBusy(false);
     onSaved(name, typeof key === "string" && key ? key : null);
   }
@@ -983,11 +1010,12 @@ function LogIn({
     setBusy(true);
     setMessage(null);
     setWrong(false);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginIdFor(username),
+    const error = await signInWithPasswordAgain(
+      supabase,
+      loginIdFor(username),
       password,
-      options: token ? { captchaToken: token } : undefined,
-    });
+      token ? { captchaToken: token } : undefined,
+    );
     // A CAPTCHA token works once.
     if (captchaEnabled) setCaptchaReset((count) => count + 1);
     if (error) {
@@ -1115,6 +1143,12 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   // The button was held to the end: now the password, or the last question.
   const [held, setHeld] = useState(false);
   const last = useRef<HTMLFormElement>(null);
+  // An earlier try got no answer, so the account may be gone already.
+  const unsure = useRef(false);
+  const accountGone = async () => {
+    const { error } = await supabase.auth.getUser();
+    return error?.code === "user_not_found";
+  };
   useEffect(() => {
     if (held) last.current?.querySelector<HTMLElement>(`${CURRENT_PASSWORD}, .last-question`)?.focus();
   }, [held]);
@@ -1132,36 +1166,39 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
     setMessage(null);
     setWrongPassword(false);
     if (loginId !== null) {
-      const {
-        data: { session: before },
-      } = await supabase.auth.getSession();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginId,
+      const error = await signInWithPasswordAgain(
+        supabase,
+        loginId,
         password,
-        options: token ? { captchaToken: token } : undefined,
-      });
+        token ? { captchaToken: token } : undefined,
+      );
       // A CAPTCHA token works once.
       if (captchaEnabled) setCaptchaReset((count) => count + 1);
+      if (error && unsure.current && (await accountGone())) return finish();
       if (error) {
         setBusy(false);
         setWrongPassword(error.code === "invalid_credentials");
         focusInvalid(form);
         return setMessage(errorMsg(error.code === "invalid_credentials" ? "passwordWrong" : authErrorCode(error)));
       }
-      // Signing in started a new session. End the one it replaced, so its
-      // IP address and browser don't stay on the server if deleting fails.
-      // This only needs that session's own token, not a secret key.
-      if (before) await supabase.auth.admin.signOut(before.access_token, "local").catch(() => undefined);
     }
 
     const { error } = await supabase.rpc("delete_my_account");
     if (error) {
+      // Without an answer, the server knows whether the account is gone.
+      unsure.current ||= !error.code;
+      if (unsure.current && (await accountGone())) return finish();
       setBusy(false);
       // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
-      return setMessage(errorMsg(databaseErrorCode(error)));
+      return setMessage(errorMsg(callErrorCode(error)));
     }
+    return finish();
+  }
+
+  async function finish() {
     // Push alerts have no account, so they outlive it: turn them off too.
     await disableAlerts();
+    if (user) await forgetEmojiOf(user.id).catch(() => undefined);
     // The account is gone, so just clear this device's session.
     await supabase.auth.signOut({ scope: "local" });
     onNotice({ key: "settings.noticeAccountDeleted" });
@@ -1269,12 +1306,8 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
     // Push alerts first, so the server's copy is deleted with the stored id and
     // secret before anything is cleared ("Keep the server in step").
     await disableAlerts();
-    // The token that ends the session on the server. A session that has run
-    // out is renewed first, which can take long: no longer than this.
-    const token = await Promise.race([
-      supabase.auth.getSession().then(({ data }) => data.session?.access_token),
-      new Promise<undefined>((resolve) => window.setTimeout(resolve, SESSION_WAIT_MS)),
-    ]).catch(() => undefined);
+    // The token that ends the session on the server.
+    const token = (await sessionNow(supabase))?.access_token;
     // Then everything on this device, in one step without waiting: forgetting
     // the accepted policy brings back the terms, and people put the phone away
     // or hand it over when they see them. An answer from ICEPik's server that
@@ -1289,7 +1322,7 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
   return (
     <div className="form">
       <h3>{t("settings.clearTitle")}</h3>
-      <p>{user?.is_anonymous ? t("settings.clearIntroAnonymous") : t("settings.clearIntroSaved")}</p>
+      <p>{usernameOf(user) ? t("settings.clearIntroSaved") : t("settings.clearIntroAnonymous")}</p>
       {held ? (
         <>
           <p ref={question} className="last-question" tabIndex={-1}>

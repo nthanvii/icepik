@@ -51,6 +51,12 @@ export function databaseErrorCode(error: { code?: string; message?: string } | n
   return Object.hasOwn(DATABASE_MESSAGES, error.message) ? DATABASE_MESSAGES[error.message] : "generic";
 }
 
+// The same for a call made on the phone, which can also get no answer: its
+// code is empty then.
+export function callErrorCode(error: Parameters<typeof databaseErrorCode>[0]): ErrorCode {
+  return !error?.code && !navigator.onLine ? "offline" : databaseErrorCode(error);
+}
+
 // The push functions' messages are codes already (database/icepik_schema.sql):
 // which one, or null.
 const PUSH_DATABASE_CODES = ["push_invalid", "push_endpoint_taken"] as const;

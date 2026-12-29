@@ -76,6 +76,13 @@ function ownerTag(bytes: Uint8Array) {
   return hex(bytes.slice(20, 28));
 }
 
+// The account is deleted: its emoji goes too. One chosen for another account
+// stays.
+export async function forgetEmojiOf(id: string) {
+  const stored = readAvatarEmoji();
+  if (stored && stored.for === ownerTag(await hashOf(id))) saveAvatarEmoji(null);
+}
+
 function randomEmoji(not?: string) {
   const choices = AVATAR_EMOJI.filter((emoji) => emoji !== not);
   const pick = new Uint32Array(1);

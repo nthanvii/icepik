@@ -217,6 +217,7 @@ export function MapApp() {
     focusInside,
   });
   const [starterHidden, setStarterHidden] = useState(false);
+  const showStarter = useCallback(() => setStarterHidden(false), []);
   // The part of the map on screen, once the map has loaded.
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -253,11 +254,18 @@ export function MapApp() {
   // sign-outs and token refreshes.
   useEffect(() => {
     if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    let last: User | null = null;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // A saved account that ends without anybody having asked for it here: a
+      // new, empty one follows by itself.
+      if (event === "SIGNED_OUT" && usernameOf(last) && endedElsewhere()) {
+        showNotice(msg("notice.loggedOutElsewhere"), "logged-out");
+      }
+      last = session?.user ?? null;
+      setUser(last);
     });
     return () => data.subscription.unsubscribe();
-  }, [supabase]);
+  }, [supabase, showNotice]);
 
   // Said once each time the list stops being live, not again until it's
   // back. Only after a first load: before that there's nothing out of date.
@@ -277,11 +285,15 @@ export function MapApp() {
   // The account is ready, the location is known, or the searched place is off
   // the map: a message that says otherwise goes.
   const accountReady = Boolean(user);
+  const loggedIn = Boolean(usernameOf(user ?? null));
   const located = me.status === "on";
   const searchOver = searchResult === null;
   useEffect(() => {
     if (accountReady) noticeOver("account");
   }, [accountReady, noticeOver]);
+  useEffect(() => {
+    if (loggedIn) noticeOver("logged-out");
+  }, [loggedIn, noticeOver]);
   useEffect(() => {
     if (located) noticeOver("location");
   }, [located, noticeOver]);
@@ -415,6 +427,18 @@ export function MapApp() {
   // places" in the side panel).
   function openSettingsAt(tab: SettingsTab, opener?: HTMLElement) {
     openModal("settings", opener ?? profileMenu ?? undefined, tab);
+  }
+
+  // "Log in" in the message about being logged out. Settings starts anew
+  // there, also when it is open already.
+  const [atLogin, setAtLogin] = useState(0);
+  function logInAgain() {
+    if (keyBusy || (closeGuard.current && !window.confirm(closeGuard.current))) return;
+    if (!endChoosing()) return;
+    closeGuard.current = null;
+    noticeOver("logged-out");
+    openModal("settings");
+    setAtLogin((count) => count + 1);
   }
 
   // What closing Settings must ask first: set while a recovery key is on
@@ -994,6 +1018,8 @@ export function MapApp() {
         onForm: setSettingsForm,
         onOpenSetup: openSetup,
         startTab: settingsTab,
+        atLogin: atLogin > 0,
+        onNeedAccount: showStarter,
       }
     : null;
 
@@ -1027,7 +1053,13 @@ export function MapApp() {
       </a>
       {/* Outside the map and the dialogs, so its close button works while a
           dialog is open. Screen readers hear it from the live copy at the end. */}
-      {noticeText ? <NoticeBox text={noticeText} notices={notices} /> : null}
+      {noticeText ? (
+        <NoticeBox
+          text={noticeText}
+          notices={notices}
+          action={notice?.kind === "logged-out" ? { label: t("settings.loginButton"), run: logInAgain } : undefined}
+        />
+      ) : null}
       <nav className="rail" aria-label="ICEPik" inert={railInert}>
         <BrandLogo className="brand-logo brand-logo-tall" variant="tall" loading="lazy" />
         <BrandLogo className="brand-logo brand-logo-wide" loading="lazy" />
@@ -1370,7 +1402,7 @@ export function MapApp() {
               {modal === "rights" ? (
                 <RightsResources />
               ) : settingsProps ? (
-                <SettingsDialog {...settingsProps} />
+                <SettingsDialog key={atLogin} {...settingsProps} />
               ) : isSupabaseConfigured ? null : (
                 <p>{t("error.notConnected")}</p>
               )}

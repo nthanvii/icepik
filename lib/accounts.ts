@@ -111,8 +111,10 @@ export function authErrorCode(
     // Also what Supabase returns when the database refuses a login ID (the
     // username rule, or renaming a saved username). Check the username first.
     case "unexpected_failure":
-    default:
       return "generic";
+    // No code: there was no answer.
+    default:
+      return !error?.code && !navigator.onLine ? "offline" : "generic";
   }
 }
 
