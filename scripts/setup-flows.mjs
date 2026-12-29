@@ -1581,6 +1581,19 @@ if (wants("position")) {
 // has something in it that no version of ICEPik would send, or the browser
 // refuses an answer.
 if (wants("crash")) {
+  for (const [locale, code] of [["en-US", "en"], ["es-US", "es"], ["id-ID", "id"]]) {
+    const texts = code === "en" ? ENGLISH : languageMessages(code);
+    const context = await browser.newContext({ javaScriptEnabled: false, locale, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    check(`Without JavaScript the terms say that ICEPik needs it (${code})`, (await page.locator(".consent noscript, .consent .form-error").allInnerTexts()).join(" ").includes(texts["consent.noScript"]) && (await page.locator(".consent-text").isVisible()) && !(await page.locator(".start-failed").isVisible()));
+    const inView = await page.locator(".consent .form-error").boundingBox().then((box) => box.y + box.height < 844, () => false);
+    const logos = await page.locator(".consent-logo").evaluateAll((all) => all.filter((logo) => logo.checkVisibility()).length);
+    check("...at once, without scrolling, under one logo", inView && logos === 1, JSON.stringify({ inView, logos }));
+    if (shots) await page.screenshot({ path: join(shots, `no-script-${code}.png`) });
+    await context.close();
+  }
   const faulty = async (context, faults) => {
     await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
       const answer = await route.fetch();

@@ -56,7 +56,7 @@
 //     deletes its file.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,lost,card,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,lost,slow,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -1510,6 +1510,113 @@ if (wants("form")) {
     }
     const lines = await page.evaluate(() => window.__lines);
     check(`Each "bigger" on a cover is said (${size})`, lines === 3, `${lines} of 3`);
+    await page.context().close();
+  }
+}
+
+// A connection that hangs without breaking. The form's 30 seconds, and the 60
+// of a photo, pass sooner here.
+if (wants("slow")) {
+  const sooner = (context) =>
+    context.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 2500 : ms === 60000 ? 3000 : ms, ...rest);
+    });
+  const holdBack = async (page, isIt) => {
+    const state = { sent: 0, answer: gate() };
+    await page.route(page.url(), async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || !isIt(request)) return route.fallback();
+      state.sent++;
+      const response = await route.fetch().catch(() => null);
+      await state.answer.opened;
+      await (response ? route.fulfill({ response }) : route.abort()).catch(() => {});
+    });
+    return state;
+  };
+  const isReport = (request) => /"category"/.test(request.postData() ?? "");
+  const wait = (page) => page.locator(".modal .report-actions .form-wait");
+  const cancel = (page) => page.locator(".modal .report-actions .secondary-button");
+  const ownPosts = (page) => page.evaluate(() => [...document.querySelectorAll(".report-list .report-row")].filter((row) => row.textContent.includes("Your post")).length);
+  for (const size of ["1280x800", "390x844"]) {
+    for (const how of ["waits", "closes"]) {
+      const page = await newPage({ size, before: sooner });
+      const asked = [];
+      page.on("dialog", (dialog) => {
+        asked.push(dialog.type());
+        return dialog.accept();
+      });
+      await openReportForm(page);
+      const posts = await holdBack(page, isReport);
+      await page.locator(".modal .choice").first().click();
+      await pressPost(page);
+      await page.waitForTimeout(1500);
+      check(`${size}: a report that is on its way can't be left at first`, !(await wait(page).count()) && (await cancel(page).isDisabled()));
+      const said = await wait(page).waitFor({ timeout: 5000 }).then(() => wait(page).textContent(), () => "");
+      check("...after 30 seconds the form says that it may be on the map already", /may already be on the map/.test(said), said);
+      if (!said) {
+        posts.answer.open();
+        await page.context().close();
+        continue;
+      }
+      if (shots) await page.screenshot({ path: join(shots, `slow-${size}.png`) });
+      await page.waitForTimeout(600);
+      await page.locator(".modal .report-submit").click({ force: true });
+      await page.waitForTimeout(300);
+      check("...it can't be posted a second time meanwhile", posts.sent === 1 && /Posting/.test(await page.locator(".modal .report-submit").textContent()), `${posts.sent} sent`);
+      if (how === "waits") {
+        posts.answer.open();
+        const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
+        check("...and when the answer comes, everything goes on as always", posted && !(await page.locator(".modal .report-form").count()) && (await page.locator(".detail-card").count()) === 1);
+      } else {
+        if (size === "1280x800") await page.keyboard.press("Escape");
+        else await cancel(page).click();
+        await page.waitForTimeout(400);
+        check("...it can be closed, without a question", !(await page.locator(".modal .report-form").count()) && !asked.length, JSON.stringify(asked));
+        posts.answer.open();
+        const posted = await waitNotice(page, /posted/i).then(() => true, () => false);
+        const cards = await page.locator(".detail-card").count();
+        if (size === "390x844") await page.click(".rail-reports");
+        await page.waitForTimeout(400);
+        check("...an answer that comes after that is said, opens nothing, and the report is the person's own", posted && !cards && (await ownPosts(page)) === 1, JSON.stringify({ posted, cards, own: await ownPosts(page) }));
+      }
+      await page.context().close();
+    }
+  }
+  {
+    const page = await newPage({ before: sooner });
+    const account = await saveAccount(page);
+    await mock("age", { method: "POST", body: { username: account.username } });
+    await login(page, account);
+    await openReportForm(page);
+    const { blue, red } = await testPhotos();
+    await choose(page, [file("one.jpg", "image/jpeg", blue)]);
+    await choose(page, [file("two.jpg", "image/jpeg", red ?? blue)]);
+    const uploads = await holdBack(page, (request) => /multipart/.test(request.headers()["content-type"] ?? "") && !isReport(request));
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    const said = await waitNotice(page, /photo/i).then(() => notice(page), () => "");
+    check("A photo that gets no answer for 60 seconds counts as not added, and the form closes", /couldn.t be added|not.*added/i.test(said) && !(await page.locator(".modal .report-form").count()), said);
+    check("...and no other photo is sent behind it", uploads.sent === 1, `${uploads.sent} sent`);
+    uploads.answer.open();
+    await page.context().close();
+  }
+  {
+    // A new version of the site went live: the server doesn't know this
+    // page's actions any more.
+    const page = await newPage();
+    await openReportForm(page);
+    await page.route(page.url(), (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 404, headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" }, body: "Server action not found." })
+        : route.fallback(),
+    );
+    await page.locator(".modal .choice").first().click();
+    await page.locator(".modal textarea").fill("Two vans");
+    await pressPost(page);
+    const text = await page.locator(".modal .report-actions .form-error").textContent({ timeout: 5000 }).catch(() => "");
+    check("After an update of the site, a report says so instead of \"Too many tries\"", /was updated/.test(text), text);
+    check("...and what was typed is still there to copy", (await page.locator(".modal textarea").inputValue()) === "Two vans");
     await page.context().close();
   }
 }
