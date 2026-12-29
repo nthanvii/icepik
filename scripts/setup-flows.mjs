@@ -467,20 +467,30 @@ if (wants("terms")) {
   }
   await alone.close();
 
-  // One long word that can't break makes every line of its list wider.
-  for (const size of ["320x568", "390x844"]) {
-    const large = await newContext({ size });
-    const text = await openPage(large);
-    await text.waitForSelector(".consent-text");
-    const tooWide = [];
-    for (const percent of [100, 150, 200]) {
-      await text.evaluate((percent) => { document.documentElement.style.fontSize = `${percent}%`; }, percent);
-      await text.waitForTimeout(300);
-      const over = await text.locator(".consent-text").evaluate((box) => box.scrollWidth - box.clientWidth);
-      if (over > 1) tooWide.push(`${over} px at ${percent} percent`);
+  // One long word that can't break makes every line of its list wider. Each
+  // language that is switched on has its own long words.
+  const registry = readFileSync(new URL("../lib/i18n/languages.ts", import.meta.url), "utf8");
+  const switchedOn = [...registry.matchAll(/^ {2}(\w+): \{.*enabled: true/gm)].map((match) => match[1]);
+  check("The languages to measure the terms in are found", switchedOn.includes("en"), switchedOn.join());
+  for (const code of switchedOn) {
+    for (const size of ["320x568", "390x844"]) {
+      const large = await newContext({ size });
+      await large.addInitScript((code) => localStorage.setItem("icepik.language", code), code);
+      const text = await openPage(large);
+      const first = languageMessages(code)["policy.terms.sightings"];
+      const shown = await text
+        .waitForFunction((first) => document.querySelector(".consent-text")?.textContent.includes(first), first, { timeout: 15000 })
+        .then(() => true, () => false);
+      const tooWide = [];
+      for (const percent of [100, 150, 200]) {
+        await text.evaluate((percent) => { document.documentElement.style.fontSize = `${percent}%`; }, percent);
+        await text.waitForTimeout(300);
+        const over = await text.locator(".consent-text").evaluate((box) => box.scrollWidth - box.clientWidth);
+        if (over > 1) tooWide.push(`${over} px at ${percent} percent`);
+      }
+      check(`${code} ${size}: the terms fit their box, with large text too`, shown && !tooWide.length, shown ? tooWide.join(", ") : "not shown in this language");
+      await large.close();
     }
-    check(`${size}: the terms fit their box, with large text too`, !tooWide.length, tooWide.join(", "));
-    await large.close();
   }
 
   // The server draws the terms: they are there before any of the app's code.
