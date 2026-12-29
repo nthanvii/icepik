@@ -75,6 +75,9 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
           {updated !== false ? <span className="consent-title-updated">{t("consent.titleUpdated")}</span> : null}
         </h1>
         <p className="consent-intro">{t("consent.intro")}</p>
+        <noscript>
+          <p className="form-error">{t("consent.noScript")}</p>
+        </noscript>
         {/* A region, so its name is read when it takes focus (it takes
             focus so the keyboard can scroll it). */}
         <div

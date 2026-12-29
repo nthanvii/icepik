@@ -997,6 +997,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.outdated": {
+    "note": "A new version of ICEPik went live while this page was open, so sending (a sighting, a vote, an account form) no longer works. Reloading loses what was typed.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "error.offline": {
     "note": "A request failed and the phone has no connection.",
     "screen": "error",
@@ -3225,7 +3235,7 @@
     "refersTo": []
   },
   "place.blockOf": {
-    "note": "Suggested location for a new report, made from the map's street name: the hundred-block of the street, for example “1200 block of North Broad Street”. The person can edit it. Up to 120 characters in total.",
+    "note": "Suggested location for a new report, made from the map's street name: the hundred-block of the street, for example “1200 block of North Broad Street”. The person can edit it. Up to 120 characters in total. The database removes a house number at the start of a label, but keeps a number that “block” follows. So a translation that starts with {block} must go on with “block”, or put the street first.",
     "screen": "report",
     "tier": 2,
     "max": 60,
@@ -3830,6 +3840,16 @@
     "screen": "report",
     "tier": 2,
     "max": 15,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.slow": {
+    "note": "In the report form, above “Cancel” and “Posting…”, when there is no answer after 30 seconds. Nobody knows yet whether the sighting was posted, so it must not say that it failed.",
+    "screen": "report",
+    "tier": 2,
+    "max": null,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6969,6 +6989,16 @@
     "note": "First paragraph under the heading of the consent screen. “ICE” is the immigration enforcement agency. Says the map loads only after agreeing.",
     "screen": "consent",
     "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.noScript": {
+    "note": "On the terms screen, above the terms, only when JavaScript is turned off in the browser: nothing works then. “JavaScript” stays as it is.",
+    "screen": "consent",
+    "tier": 2,
     "max": null,
     "placeholders": {},
     "tags": [],

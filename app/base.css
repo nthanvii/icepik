@@ -656,8 +656,9 @@ summary {
   display: block;
 }
 
+/* Dark where nothing says which: JavaScript is off. */
 [data-theme="light"] .for-dark,
-[data-theme="dark"] .for-light {
+:root:not([data-theme="light"]) .for-light {
   display: none;
 }
 
