@@ -580,7 +580,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.23 | Tailwind adds classes nobody uses | A | 3 | low | small | yes | approved |  |
 | 1.24 | Duplicates, an unused file and needless exports in lib/ | A | 3 | low | small | yes | approved | done: `4e2497e` |
 | 1.25 | Comments and one instruction that no longer match | A | 3 | low | small | yes | approved | done: `2493d1e` |
-| 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | yes, 29 December 2026 |  |
+| 1.26 | The account's cookie may also travel over an unencrypted connection | B | 3 | medium | small | yes | yes, 29 December 2026 | done: `96b54c0`. The check (`recovery-flows.mjs --only https`) fails on `704cf87` and passes after |
 | 1.27 | Accounts: renewing a session | C | 1 | low | small | yes, soon | approved | done in stage 1 |
 | 1.28 | A language whose file failed once isn't asked for again | C | 1 | low | small | yes | caused by 1.11 | done in stage 1 |
 | 1.29 | Accounts: renewing a session, the other answers | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -620,7 +620,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved | done in stage 2 |
-| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 | half done: `60f5d13`. The other half needs a new text |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved | not done: can't happen |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done | not done, as decided at checkpoint 1 |
@@ -638,7 +638,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.59 | After a message was closed while the browser asks for the location, the next one stays | C | 2 | low | small | yes | really rare: my own advice | done in stage 2 |
 | 2.60 | The search's star, pressed while a report's spot is being chosen, drops the report | C | 2 | low | small | no | really rare: my own advice | not done: left |
 | 2.61 | On a phone or tablet, a double press on "Cancel" above the map starts a new report | B | 3 | low | small | yes | approved |  |
-| 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | yes, 29 December 2026 |  |
+| 2.47 | All sightings are read in one request without an order or a limit | B | 3 | low | small | owner decides | yes, 29 December 2026 | done: `700377a`. Check: `photo-flows.mjs --only lost`, fails before |
 | 2.21 | New Intl formatters are made for every row and pin, at every render | A | 2 | low | small | yes | approved | done in stage 2 |
 | 2.22 | The 15-second clock redraws every pin, and takes keyboard focus off them | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.23 | A reload redraws every pin and row even when nothing changed | A | 2 | low | small | yes | approved | done in stage 2 |
@@ -673,7 +673,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 3.8 | Making the map's names readable takes about ten times longer than it needs, on the main thread | A | 2 | low | small | yes | approved | done in stage 2 |
 | 3.9 | The covered area is prepared during the first drag of the map | A | 2 | low | small | yes | approved | done in stage 2 |
 | 3.10 | If Leaflet or the outline fails to download, nothing says so and "Try again" can't work | C | 1 | medium | medium | yes | approved | done in stage 1 |
-| 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 3.11 | Address search and street lookup have no time limit, and share copied code | B | 3 | low | small | yes | yes, 29 December 2026 | done: `5dd3d06`. Against a stand-in that never answers: nothing after 25 s before, 502 after 10 s now |
 | 3.12 | "1200 block of ..." is probably never suggested | B | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
 | 3.13 | With reduced motion the map still flies | B | 2 | low | small | yes | approved | done in stage 2 |
 | 3.14 | Dragging west to Guam shows Guam without pins, and a home saved there breaks alerts | C | 2 | medium | small | yes | approved | done in stage 2 |
@@ -692,7 +692,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 |  |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 |  |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
@@ -701,15 +701,15 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.13 | "Preparing photo…" sits inside an area marked as busy, so screen readers may never say it | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
 | 4.14 | Messages stay after the mistake is corrected | C | 3 | low | small | yes | approved | done: the form in stage 2, the card in `8b3542a` |
 | 4.15 | A count the browser can't read is posted as "Not sure" | C | 3 | low | small | yes | approved | done: `1310a67`, the same check |
-| 4.16 | After a refused photo the next ones are still uploaded, and the reason is dropped | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 4.16 | After a refused photo the next ones are still uploaded, and the reason is dropped | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`. Check: `photo-flows.mjs --only refused`. `PLAN.md` corrected |
+| 4.17 | A photo that failed to load stays failed while the card is open | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
+| 4.18 | Closing a card doesn't stop a vote that is still waiting for the location | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
 | 4.19 | The card downloads full-size photos for small squares | B | 3 | high | large | no | no, 29 December 2026 | not done: the owner's answer |
 | 4.20 | Photos are drawn and packed on the main thread | A | 2 | medium | small to medium | yes, low | approved | not done: no gain in Safari's engine |
 | 4.21 | The same code in several places | A | 3 | low | small | yes | approved | done: `a26cb11` |
 | 4.22 | Small leftovers | A | 3 | low | small | yes | approved | done: `5d90329` |
-| 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | yes, 29 December 2026 |  |
+| 4.23 | Tapping a nearby sighting throws away the filled-in report without asking | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
+| 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
 | 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | really rare: leave |  |
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
 | 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
