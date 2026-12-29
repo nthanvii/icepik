@@ -283,7 +283,7 @@ export function shorten(text: string, max: number) {
 
 // A name left empty stays empty: no English is saved on the phone. A place
 // without a name is called by its kind where it is shown (place.custom).
-export function cleanName(name: string) {
+function cleanName(name: string) {
   return shorten(name.replace(/\s+/g, " ").trim(), PLACE_NAME_MAX).trim();
 }
 
@@ -307,7 +307,7 @@ export type AlertSettings = {
   nearMeInApp: boolean;
 };
 
-export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
+const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   on: false,
   distanceMiles: DEFAULT_ALERT_DISTANCE_MI,
   placeIds: [],

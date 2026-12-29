@@ -48,7 +48,7 @@ const dev = DEV ? later(() => import("./dev")) : null;
 // filled inside each piece, so a value can never add a tag.
 export type Tags = Record<string, (chunks: ReactNode) => ReactNode>;
 
-export function richText(text: string, values: Values = {}, tags: Tags = {}): ReactNode[] {
+function richText(text: string, values: Values = {}, tags: Tags = {}): ReactNode[] {
   const out: ReactNode[] = [];
   const pattern = /<(\w+)>([\s\S]*?)<\/\1>/g;
   let last = 0;
