@@ -5,7 +5,7 @@ import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
 import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
-import { sameSpot, type FindReport, type SentReport } from "@/lib/find-report";
+import { postedAgain, sameSpot, type FindReport, type SentReport } from "@/lib/find-report";
 import { useUnits } from "@/lib/units";
 import { formatNumber } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
@@ -58,6 +58,11 @@ const NO_PHOTO_AT_ALL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
   "photoLimit",
 ]);
 
+// What is said once a report is on the map ("notice." and this).
+// photosNotAdded: not every photo could be added. postedUnchanged: it was there
+// from an earlier press of "Post sighting", without what was changed since.
+export type PostedNotice = "posted" | "photosNotAdded" | "postedUnchanged";
+
 // The Details counter shows once this many characters or fewer are left.
 const COUNTER_FROM = 40;
 
@@ -75,9 +80,11 @@ type Props = {
   onTyped: (typed: boolean) => void;
   // The report is posted, and its photos are still to be sent.
   onSent: (id: string) => void;
-  // photosFailed: the report is posted, but not every photo could be added.
-  // left: the form was closed before the answer came (SLOW_MS).
-  onPosted: (sighting: Sighting, photosFailed: boolean, left?: boolean) => void;
+  // The report is on the map. left: the form was closed before the answer came
+  // (SLOW_MS).
+  onPosted: (sighting: Sighting, says: PostedNotice, left?: boolean) => void;
+  // The form was closed, and then no answer came, or a no.
+  onMaybeNotPosted: () => void;
   // The last report that was sent and isn't known to be posted, also from a
   // form that was closed since. findReport: whether it was, all the same.
   lastSentRef: React.RefObject<SentReport | null>;
@@ -174,6 +181,7 @@ export function ReportForm({
   onTyped,
   onSent,
   onPosted,
+  onMaybeNotPosted,
   lastSentRef,
   findReport,
   onBusy,
@@ -481,6 +489,7 @@ export function ReportForm({
     // form, or from one that was closed before its answer came.
     const last = lastSentRef.current;
     const before = last && (sentBefore.current || sameSpot(last, spot)) ? last : null;
+    if (before) postedAgain.add(before);
     let earlier: { sighting: Sighting | null } | null = { sighting: null };
     if (before) {
       const answer = await before.answer;
@@ -491,7 +500,7 @@ export function ReportForm({
     const another = !sentBefore.current && !!earlier?.sighting && atOpening.has(earlier.sighting.id);
     if (another) earlier = { sighting: null };
     // The form was closed: nothing goes out after that.
-    if (left.current && !earlier?.sighting) return;
+    if (left.current && !earlier?.sighting) return onMaybeNotPosted();
     // It can't be found out: posting again could make a second pin.
     if (!earlier) {
       setBusy(false);
@@ -506,10 +515,12 @@ export function ReportForm({
         locationLabel: label.trim() || null,
         description: description.trim() || null,
       });
+    // Not the location that was suggested: it can come after the first press.
+    const typedNow = JSON.stringify([agentCount, vehicleCount, typedLabel?.trim() ?? null, description.trim()]);
     let sent = before;
     if (!earlier.sighting) {
       const known = (!another && before?.known) || new Set([...myPosts, ...sightings.map((sighting) => sighting.id)]);
-      sent = { ...spot, known, answer: runAction(post) };
+      sent = { ...spot, known, typed: typedNow, answer: runAction(post) };
       lastSentRef.current = sent;
       sentBefore.current = true;
     }
@@ -517,9 +528,9 @@ export function ReportForm({
     // The form was closed: if the report is on the map all the same, it's said.
     if (!result.ok && left.current) {
       const found = MAYBE_POSTED.has(result.code) ? await findReport(sent!) : null;
-      if (!found?.sighting) return;
+      if (!found?.sighting) return postedAgain.has(sent!) ? undefined : onMaybeNotPosted();
       if (lastSentRef.current === sent) lastSentRef.current = null;
-      return onPosted(found.sighting, photos.length > 0, true);
+      return onPosted(found.sighting, photos.length > 0 ? "photosNotAdded" : "posted", true);
     }
     // On failure everything the person typed, and the photos, stay in the form.
     if (!result.ok) {
@@ -530,8 +541,11 @@ export function ReportForm({
 
     if (lastSentRef.current === sent) lastSentRef.current = null;
     onSent(result.data.id);
+    // It was on the map from the press before, and something was changed since.
+    const changed = !!earlier.sighting && (!sameSpot(before!, spot) || before!.typed !== typedNow);
+    const says = (photosFailed: boolean): PostedNotice => (changed ? "postedUnchanged" : photosFailed ? "photosNotAdded" : "posted");
     // Whoever closed the form meanwhile sends no photos any more.
-    if (left.current) return onPosted(result.data, photos.length > 0, true);
+    if (left.current) return onPosted(result.data, says(photos.length > 0), true);
     // The report is posted. Then each photo, one request each; one that
     // fails leaves the report as it is. None goes when the account changed
     // (in another tab) to one that can't add photos: it would be refused, and
@@ -554,7 +568,7 @@ export function ReportForm({
     }
     setSending(null);
     setBusy(false);
-    onPosted(sighting, failed);
+    onPosted(sighting, says(failed));
   }
 
   return (

@@ -99,6 +99,7 @@ import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState
 import { PhotoServerContext } from "./photo-server-context";
 import { GroupCard, useCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
+import type { PostedNotice } from "./report-form";
 import { PickBanner, ReportDialog, useReport } from "./reporting";
 import { BrokenCard, SightingCard } from "./sighting-card";
 import type {
@@ -974,7 +975,7 @@ export function MapApp() {
   // left: the person closed the form before the answer came, and goes on with
   // something else. The screen stays as it is then.
   const lastSent = useRef<SentReport | null>(null);
-  function posted(sighting: Sighting, photosFailed: boolean, left = false) {
+  function posted(sighting: Sighting, says: PostedNotice, left = false) {
     upsert(sighting);
     activity.addPost(sighting.id);
     if (!left) {
@@ -983,7 +984,7 @@ export function MapApp() {
       report.end();
       selectSighting(sighting.id);
     }
-    showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
+    showNotice(msg(`notice.${says}`));
   }
 
   function voted(sighting: Sighting, vote: VoteType) {
@@ -1334,6 +1335,7 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
+        onMaybeNotPosted={() => showNotice(msg("notice.maybeNotPosted"))}
         lastSentRef={lastSent}
         findReport={(sent) => findReport(supabase, sent)}
         photoAccess={photoAccessFor(user, photoServer, now)}
