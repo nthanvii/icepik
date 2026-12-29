@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { readUnitsChoice, useUnitsChoice, type UnitsChoice } from "./device-storage";
 import { activeLanguage, type ActiveLanguage } from "./i18n/core";
-import { formatAlertDistance, formatDistance, formatSetDistance, type Units } from "./i18n/format";
+import { formatAlertDistance, formatDistance, formatSetDistance, METERS_PER_MILE, type Units } from "./i18n/format";
 import { languageInfo } from "./i18n/languages";
 import { useActiveLanguage } from "./i18n/react";
 import { VOTE_RADIUS_M } from "./geo";
@@ -29,7 +29,7 @@ export function currentUnits(language: ActiveLanguage = activeLanguage()): Units
 // The distance to a sighting that is too far away to vote on. Rounded up, so
 // it never reads the same as the limit ("within 1 km … 1.0 km away").
 function formatTooFar(meters: number, units: Units, language: ActiveLanguage) {
-  const step = units === "mi" ? 160.9344 : 100;
+  const step = units === "mi" ? METERS_PER_MILE / 10 : 100;
   return formatDistance(Math.ceil(meters / step) * step, units, language);
 }
 
