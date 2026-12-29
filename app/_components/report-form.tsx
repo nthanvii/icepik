@@ -221,6 +221,8 @@ export function ReportForm({
   // Whether this form has sent its report before. What is changed in it since,
   // its kind or its pin too, doesn't make it another one.
   const sentBefore = useRef(false);
+  // What was on the map when this form was opened: the person had seen that.
+  const [atOpening] = useState(() => new Set(sightings.map((sighting) => sighting.id)));
   // The JPEG copies of the chosen photos (lib/photos.ts), in memory only.
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   // While the photos are sent, after the report: which one.
@@ -485,9 +487,8 @@ export function ReportForm({
       if (answer.ok) earlier = { sighting: answer.data };
       else if (MAYBE_POSTED.has(answer.code)) earlier = await findReport(before);
     }
-    // It was on the map when a new form was sent: this one is another report.
-    const seen = earlier?.sighting?.id;
-    const another = !sentBefore.current && sightings.some((sighting) => sighting.id === seen);
+    // It was on the map when a new form was opened: this one is another report.
+    const another = !sentBefore.current && !!earlier?.sighting && atOpening.has(earlier.sighting.id);
     if (another) earlier = { sighting: null };
     // The form was closed: nothing goes out after that.
     if (left.current && !earlier?.sighting) return;

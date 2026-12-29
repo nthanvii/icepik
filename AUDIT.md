@@ -516,7 +516,7 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 | Part | Branch | What | State |
 |---|---|---|---|
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
-| 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | in work |
+| 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
 | 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7. Splitting the Settings file (5.20, 5.21) comes last | open |
 | 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | open |
 
@@ -537,6 +537,8 @@ Fixed in `dc51ddb`: two pins after a slow report was left and made again, or cor
 
 A second agent then read those fixes. Fixed after it: a new report on the spot of one whose answer got lost was taken for that one, and not posted; and a list of the map's files that didn't come was taken for ICEPik's own code (1.15).
 
+A third agent read that fix too. Fixed after it: when the pin of a lost report came only while a new form for the same spot was already open, a second pin was possible. The form now remembers what was on the map when it was opened, not when Post was pressed. The check is in `photo-flows.mjs --only lost`: it fails on `0691077` and passes after.
+
 Really rare, so nothing was changed for them:
 
 - Leaving a slow report and making it again about 100 m further away, or with another kind, still makes two pins: ICEPik can't know that they are the same.
@@ -545,6 +547,7 @@ Really rare, so nothing was changed for them:
 - When a slow report is answered at last and its photos follow, Cancel is off again, and loses focus if it was there.
 - Three forms for the same spot, one after the other while the answers hang: only the last one left is remembered, so a second pin is possible.
 - "ICEPik can't find out whether it was posted" and then a press on Post again: if the first one was posted after all, a second pin is possible.
+- After "Sighting posted" was said about a report whose form was closed, Post in a second form for the same spot makes a second pin. The person has been told.
 - Logging in to another account in the seconds in which a report hangs: only read in the code, not tried.
 - While an answer hangs, a new report of the same kind on the same spot waits for it, until it settles or the page is loaded again.
 
@@ -595,7 +598,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed) |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 | done: `4f35ac7`. `setup-flows.mjs --only crash` fails on `f678099` and passes after. Left, really rare: when the server itself can't answer, Next.js still sends its own English page, and a report form that crashes loses what was typed |
-| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after |
+| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, `0691077`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after |
 | 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
@@ -718,7 +721,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, and the commit after `f361b23`. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, and the commit after it. The check (`photo-flows.mjs --only lost`) fails on `704cf87` and passes after |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`, `dc51ddb`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
