@@ -3884,6 +3884,18 @@ Every fix in `database/` changes something under Must stay, so it is group B and
 - Fix: correct them. The printed copy of the server actions in the same doc is already in area 4's and area 5's lists.
 - Checks: none.
 
+### Part 1 of stage 3: what its two reviews found and left alone
+
+`20261229_database_fixes.sql` was run on the real project by the owner on 29 December 2026. All of these are really rare, so nothing was changed for them.
+
+- A photo that finishes uploading just as its sighting's photos are deleted because it became Disputed can leave a gap in the order of the photos.
+- Deleting an account while the hourly clean-up runs can end with one of the two refused ("deadlock detected"). The clean-up runs again an hour later, and the person can press again. The same was possible before.
+- Both hourly jobs may ask for the photo files to be deleted in the same minute. The second request finds nothing to do.
+- A house number stays in a label when a direction with no street name follows it, such as "1234 South & Broad St" or "1234 N, Broad St": a numbered street, "200 South", looks the same. ICEPik's own suggestion is always a block, never a house number.
+- Running the migration while someone deletes an account can stop it with "deadlock detected". Nothing is changed then, and running it again works.
+- Found by the review of the pull request: with more than about 100,000 accounts, posts and votes sent at the full hour wait a second or more, because the clean-up writes every account in one go (1.5 to 3.5 seconds with 200,000). Below that nobody notices. If ICEPik ever gets that big, save after every 500 accounts.
+- Found by the same review: two photos of one report that get ready in the same few milliseconds can count as one, until the next change of its photos. If `refresh_photo_count` is changed for another reason, make the second one wait, and check 9.12 again.
+
 ## Already found by other areas, confirmed here from the SQL (area 9)
 
 - 4.10: `reserve_sighting_photo` counts rows (`count(*) + 1`, schema:1248), so a place left over by a failed upload makes the next photo invisible. `photo_uploaded` (schema:1266-1282) returns a row of nulls when the photo is gone.

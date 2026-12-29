@@ -10,7 +10,7 @@ The ICEPik backend is ready for the MVP: a Supabase Postgres database with ten t
 
 - Handoff package: `icepik-handoff.zip` holds every file below, a PDF of this doc and a README.
 - Schema: `icepik_schema.sql`, run once in Supabase's SQL Editor.
-- Upgrade a project that already has data: `database/migrations/20261116_recovery_keys.sql`. It adds the recovery-key parts and replaces delete\_my\_account(), and keeps every pin, vote and account. Follow the order under "Existing project".
+- Upgrade a project that already has data: the files in `database/migrations`, in the order of their dates. They keep every pin, vote and account. Which project needs which file, and the steps, are under "Existing project".
 - Live checks for a scratch Supabase project: `scripts/supabase-live-checks.mjs`.
 - Server code: `lib/supabase/server.ts`, `lib/supabase/admin.ts`, `app/actions/sightings.ts` and `app/actions/recovery.ts`, also printed under "How to call it".
 - Diagram, access rules and copyable SQL: [ICEPik Database Map](https://claude.ai/artifact/8dMTG4gPJUmLJvZ2vKpZaS), or `icepik-database-map.html` in the package.
@@ -34,7 +34,29 @@ Confirm these nine Supabase settings with the backend owner, then set up the cli
 
 **Secret key.** Set Supabase's secret key as `SUPABASE_SECRET_KEY` in Vercel **Production** only, with **Sensitive** turned on. Keep it out of Preview, Development, local files and all `NEXT_PUBLIC_` variables. Only `lib/supabase/admin.ts` reads it, for password resets, push alerts, photos and sighting description translation. Without it, these features are unavailable. The key bypasses row level security, so a leak would expose accounts and the private links between people and pins. If it leaks, replace it in Supabase and revoke the old key.
 
-**Existing project.** ICEPik's own Supabase project had no real users, so it was started over instead: its ICEPik tables, functions and accounts were deleted and the whole schema was run fresh. A project that still runs the earlier schema and holds real data upgrades with `database/migrations/20261116_recovery_keys.sql`, never the whole schema or its "Starting over" lines, which delete every pin, vote and profile total. The file's header has the steps; do them in this order. (0) Run `scripts/supabase-live-checks.mjs` on a scratch project, and stop unless every check passes. (1) Make sure the Turnstile widget's hostname list includes the live domain, and deploy the app version that ships with the migration (ICEPik's Turnstile site key is built into `app/_components/captcha.tsx`; a production build stops if `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set to an empty value, which would turn the check off). Its "Delete my account" asks a saved account for its password, which the migration starts to require, and it works with the old database too. Open the site in a private window, accept the terms, and check that the Turnstile check completes and a new anonymous user appears. (2) Count the saved accounts whose login ID breaks the username rule, and delete or rename them: once the migration has run they can be deleted but no longer renamed. The app can't log them in or reset their password (one already signed in on a device can still delete itself). (3) Run the migration. (4) Turn on the settings above, CAPTCHA last. (5) Repeat the private-window check with CAPTCHA on.
+**Existing project.** ICEPik's own Supabase project had no real users, so it was started over instead: its ICEPik tables, functions and accounts were deleted and the whole schema was run fresh. A project that still runs the earlier schema and holds real data upgrades with the files in `database/migrations`, never the whole schema or its "Starting over" lines, which delete every pin, vote and profile total. The first file, `20261116_recovery_keys.sql`, has its steps in its header; do them in this order. (0) Run `scripts/supabase-live-checks.mjs` on a scratch project, and stop unless every check passes. (1) Make sure the Turnstile widget's hostname list includes the live domain, and deploy the app version that ships with the migration (ICEPik's Turnstile site key is built into `app/_components/captcha.tsx`; a production build stops if `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set to an empty value, which would turn the check off). Its "Delete my account" asks a saved account for its password, which the migration starts to require, and it works with the old database too. Open the site in a private window, accept the terms, and check that the Turnstile check completes and a new anonymous user appears. (2) Count the saved accounts whose login ID breaks the username rule, and delete or rename them: once the migration has run they can be deleted but no longer renamed. The app can't log them in or reset their password (one already signed in on a device can still delete itself). (3) Run the migration. (4) Turn on the settings above, CAPTCHA last. (5) Repeat the private-window check with CAPTCHA on.
+
+Then run the files that came later, each on its own, in this order. Every one is a single transaction and can be run again.
+
+| File in `database/migrations` | Steps around it |
+| --- | --- |
+| `20261116_recovery_keys.sql` | At the top of the file |
+| `20261125_push_subscriptions.sql` | "Owner steps for push" |
+| `20261217_sighting_photos.sql` | "Owner steps for photos" |
+| `20261221_description_translation.sql` | "Owner steps for translation" |
+| `20261229_database_fixes.sql` | None |
+
+The owner ran the last one on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
+
+```sql
+select '20261116 recovery keys' as file, to_regclass('public.recovery_keys') is not null as is_there
+union all select '20261125 alerts', to_regclass('public.push_subscriptions') is not null
+union all select '20261217 photos', to_regclass('public.sighting_photos') is not null
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account()') and prosrc like '%sighting_photos%')
+union all select '20261221 translations', to_regclass('public.sighting_translations') is not null
+union all select '20261229 database fixes', to_regprocedure('public.purge_disputed_photos()') is not null
+  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%');
+```
 
 **Client.** Set up supabase-js with `@supabase/ssr`, the way Supabase's [Next.js guide](https://supabase.com/docs/guides/auth/server-side/nextjs) does: `createBrowserClient` in client components, and `createServerClient` with cookies in server code and middleware. The saved session *is* the anonymous account: if its cookie isn't kept, the user loses their account and their posts.
 
@@ -81,14 +103,15 @@ Browsers read pins, receive live updates and manage their own account (recovery 
 | --- | --- | --- |
 | `id` | uuid | Primary key |
 | `lat`, `lng` | number | Rounded to 3 decimals (about 100 m) when saved |
-| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed |
+| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed. A number that is the street's name stays ("200 South", "8 Mile Road") |
 | `category` | `patrol`, `vehicle`, `checkpoint`, `raid` or `other` | Defaults to `other` |
 | `agent_count`, `vehicle_count` | whole number 0–99, optional | Empty means "not sure" |
 | `description` | text, up to 280 characters, optional | Public and not moderated |
 | `created_at` | timestamp | Set by the server |
 | `expires_at` | timestamp | Posting time + 4 hours; a person's first vote, if it's a confirmation, extends it |
 | `confirm_count`, `dispute_count` | whole number | Read only; kept current by the server |
-| `verification_score` | number 0.00–1.00 | Read only; 0.50 before any votes |
+| `photo_count` | whole number 0–3 | Read only; how many photos the pin has (see "Photos on reports") |
+| `verification_score` | number 0.00–1.00 | Read only; 0.50 before any votes. The app doesn't show it |
 | `verification_status` | `verified`, `disputed` or `unverified` | Read only |
 
 The app reads active pins (signed in or not) and inserts new ones. It deletes its own active pins through `delete_my_sighting()`. Nobody can edit a pin after posting it.
@@ -97,23 +120,23 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 
 | Table | Columns | What the app can do |
 | --- | --- | --- |
-| `sighting_votes` | `sighting_id`, `voter_id`, `vote` (`confirm` or `dispute`), `created_at` | Read your own votes. Cast or change a vote only through `vote_on_sighting()` |
+| `sighting_votes` | `sighting_id`, `voter_id`, `vote` (`confirm` or `dispute`), no time | Read your own votes. Cast or change a vote only through `vote_on_sighting()` |
 | `sighting_reporters` | `sighting_id`, `reporter_id` | Read your own rows to list "my posts". The server writes them and deletes them after the pin expires |
-| `profiles` | `id` (the user's id), `preferred_language`, `sightings_posted`, `votes_cast`, `post_limit_hour`, `post_limit_count`, `created_at` | Read your own profile. `preferred_language` is not used: it stays `en`, because the choice of language is kept on the device only |
+| `profiles` | `id` (the user's id), `sightings_posted`, `votes_cast`, `post_limit_hour`, `post_limit_count`, `created_at` | Read your own profile. The choice of language isn't here: it is kept on the device only |
 | `recovery_keys` | `user_id`, `key_hash` (SHA-256 of the key) | Nothing: the browser roles have no grants on it and there are no row policies. Only the recovery-key functions read or write it |
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `cells` (the ~2.2 km squares to alert for), `secret_hash` (SHA-256 of the device secret), `created_on`, `expires_on` (dates, no time of day) | Nothing: no grants for the browser roles and no row policies. Only the push functions, called with the secret key, read or write it. See "Push alerts" below |
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
 | `sighting_translations` | `sighting_id`, `language`, `translated` (null if the description was already in that language), `asked_at` (only while Google is being asked) | Nothing: no grants and no row policies, for the secret key either. Only the two translation functions read or write it. It never says who asked. See "Sighting description translation" below |
 | `translation_usage` | `utc_day` (primary key), `characters_used` | Nothing: the same. `start_translation()` counts the characters sent to Google each day |
 
+The browser roles have only the rights they need: both may read `sightings` and `sighting_photos`, a signed-in person may also insert into `sightings` and read the first three tables above, and a visitor has no right on those three at all. Row level security then decides which rows. `sighting_photos`, whose rows are public, is described under "Photos on reports".
+
 ### Server functions
 
 | Call | Who | What it does |
 | --- | --- | --- |
-| `sightings_near(pin_lat, pin_lng, radius_m = 1609)` | Anyone | Active pins within `radius_m` meters, nearest first, each with `distance_m`. Only for a pin dropped on the map, never home or work |
 | `vote_on_sighting(target_sighting_id, my_vote, my_lat, my_lng)` | Signed in | Called by the voteOnSighting server action. Confirms or disputes after checking the voter is within 1 km; returns the updated pin |
 | `delete_my_sighting(target_sighting_id)` | Signed in | Called by the deleteSighting server action. Deletes your own active pin |
-| `set_my_language(new_language)` | Signed in | Not used, and not to be: the choice of language is saved on the device only |
 | `delete_my_account()` | Signed in | Deletes the account and its private records; its pins stay on the map. A saved account needs a password sign-in in the last 10 minutes, from a session that still exists |
 | `create_recovery_key()` | Saved accounts, within 10 minutes of a password sign-in, from a session that still exists | Creates or replaces your recovery key and returns it once; any older key stops working |
 | `has_recovery_key()` | Signed in | Whether you have a recovery key; ask a saved account without one to make one |
@@ -129,6 +152,11 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `push_cell(p_lat, p_lng)`, `push_purge()` | Nobody through the API | The square id for a point (same as `cellOf()` in `lib/push-cells.ts`), and the daily cleanup of old subscriptions and expired tokens |
 | `start_translation(p_sighting_id, p_language, p_limit)` | Server only (secret key) | Says what to do about one sighting's description in one language: `saved` (with the translation), `ask` (with the description and a ticket, its characters already counted), `wait` (another request is asking Google right now), `limit` (it doesn't fit into today's `p_limit` characters) or `gone` (no such pin on the map, or no description) |
 | `finish_translation(p_sighting_id, p_language, p_ticket, p_answered, p_translated)` | Server only (secret key) | After `ask`: saves Google's answer, or lets the next request ask again if there was none. Does nothing if the ticket is no longer the newest |
+| `reserve_sighting_photo(target_sighting_id, photo_width, photo_height)` | Signed in | Called by the addSightingPhoto server action. Checks who may add a photo and gives its id. See "How a photo travels" below |
+| `sighting_photo(target_sighting_id, photo_position)` | Anyone | Called by the loadSightingPhoto server action. One photo's id and size, if this viewer may see it |
+| `photo_uploaded(p_photo_id)`, `photo_upload_failed(p_photo_id)`, `photos_to_delete()` | Server only (secret key) | After an upload, and for the `purge-photos` function: the files that no pin on the map needs |
+| `purge_expired_links()` | Nobody through the API | The hourly clean-up: who posted and voted on expired pins, posting hours that are over, and photos nobody can see |
+| `purge_disputed_photos()` | Nobody through the API | The hourly deletion of the photos of Disputed pins. A job of its own |
 | `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
 
@@ -508,9 +536,9 @@ if (!result.ok) showMessage(result.message)
 
 Votes can be switched but not removed.
 
-### Check a saved place or a dropped pin
+### Check a saved place
 
-For home and work, filter the pins already on the phone, so those places never leave it. This is the same distance formula the server uses, so it also works for the 1 km vote pre-check.
+For home, work and every other place, filter the pins already on the phone, so those places never leave it. This is the same distance formula the server uses, so it also works for the 1 km vote pre-check.
 
 ```ts
 const toRad = (d: number) => (d * Math.PI) / 180
@@ -521,12 +549,6 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
 }
 
 const nearHome = pins.filter((p) => distanceMeters(home.lat, home.lng, p.lat, p.lng) <= 1609)
-```
-
-For a pin dropped on the map (never home or work), the server can do the search and return `distance_m` with each pin:
-
-```ts
-const { data: nearby } = await supabase.rpc('sightings_near', { pin_lat, pin_lng, radius_m: 1609 })
 ```
 
 ### My posts, my votes, deleting a post
@@ -647,6 +669,7 @@ The server enforces all of these. Mirror them in the app so people see a rule be
 | Verification score | (confirmations + 1) ÷ (confirmations + disputes + 2) |
 | Text limits | Label 120 characters, description 280, agent and vehicle counts 0–99 |
 | Private record cleanup | Hourly, for pins that have expired |
+| Photos of a Disputed pin | Hidden at once, deleted by the next hourly clean-up. They don't come back if the pin is confirmed later |
 | Passwords | At least 15 characters (Supabase counts them as Unicode characters) and at most 72 bytes; Supabase refuses longer ones (bcrypt's limit). Letters with accents take 2 bytes, emoji 4 |
 | Recovery key | 128 random bits shown once as 8 groups of 4; only a SHA-256 hash is stored; single use, replaced after every reset or on request |
 | Username | 3–20 lowercase letters, numbers or underscores; can't be changed once saved |
@@ -666,9 +689,8 @@ ICEPik's own checks return `error.code` `P0001` with a message written for users
 | "This sighting no longer exists." | The reporter deleted it | Remove the pin from the map |
 | "You can't confirm or dispute your own sighting." | Voting on your own pin | Hide the vote buttons on your own pins |
 | "Your session has expired. Reload the page and try again." | A server action (posting, voting, deleting a pin) ran without a valid session | Run the sign-in step again (`getSession`, then `signInAnonymously` if there is none) and retry |
-| Code `42501`, "permission denied for function …" | A browser `rpc()` (language, recovery key, delete account) ran without a session | Sign in again the same way; if a session exists, it's an app bug |
+| Code `42501`, "permission denied for function …" | A browser `rpc()` (recovery key, delete account) ran without a session | Sign in again the same way; if a session exists, it's an app bug |
 | Code `42501`, "violates row-level security policy" | Writing a table directly | App bug: use the calls in "How to call it" |
-| Code `23514` (check constraint) | set\_my\_language with a value that isn't 2–10 characters | App bug: send a language code such as en or es |
 | Auth `email_exists` or `user_already_exists` | Username already taken when saving | Say "That username is taken" |
 | Auth `invalid_credentials` | Wrong username or password | Say "Username or password is wrong" |
 | Auth `weak_password` | Password fails the project's strength setting | Show the password rules |
@@ -1026,13 +1048,13 @@ When photos are on: a saved account can add up to 3 photos to a report it has ju
 
 ### The cleanup
 
-The hourly `purge_expired_links()` also deletes the photo rows of expired pins and the slots that never finished (after 20 minutes), then calls `request_photo_purge()`. That function posts to the `purge-photos` Edge Function (`supabase/functions/purge-photos/index.ts`) through `pg_net`, with the URL and a secret header read from Vault. The function asks `photos_to_delete()` (secret key only) for the files no live row points to and deletes them from the bucket, 100 at a time. Until both Vault secrets exist, nothing is called and the files stay (unreadable) in the bucket. Deleting a pin removes its rows at once (`on delete cascade`); deleting an account removes the rows of its active reports first. The function logs only counts and answers `ok`, `unauthorized` or `error`.
+The hourly `purge_expired_links()` also deletes the photo rows of expired pins and the slots that never finished (after 20 minutes), and `purge_disputed_photos()`, at the same time, those of Disputed pins. Each then calls `request_photo_purge()`, which posts to the `purge-photos` Edge Function (`supabase/functions/purge-photos/index.ts`) through `pg_net`, with the URL and a secret header read from Vault. The function asks `photos_to_delete()` (secret key only) for the files no live row points to and deletes them from the bucket, 100 at a time. Until both Vault secrets exist, nothing is called and the files stay (unreadable) in the bucket. Deleting a pin removes its rows at once (`on delete cascade`); deleting an account removes the rows of its active reports first. The function logs only counts and answers `ok`, `unauthorized` or `error`.
 
 ### Owner steps for photos
 
 Done on the real project on 17 December 2026.
 
-1. **Run the migration.** In the SQL Editor, run `database/migrations/20261217_sighting_photos.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). It is one transaction and safe to run twice.
+1. **Run the migration.** In the SQL Editor, run `database/migrations/20261217_sighting_photos.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). It is one transaction and safe to run twice. If it runs again later, run every later file of that folder again after it, in the order of their dates: it puts back older versions of some functions.
 2. **Make a purge secret.** A long random value, for example from `openssl rand -base64 32`. Keep it out of the repository and chats.
 3. **Deploy the function**, from your own computer, linked as in "Owner steps for push": `npx supabase functions deploy purge-photos --no-verify-jwt --use-api` (pass `--no-verify-jwt` on every deploy: the database sends no Supabase login token, and the secret header is this function's check), then set its secret: `npx supabase secrets set PURGE_PHOTOS_SECRET=<the value>` (or in Dashboard → Edge Functions → Secrets). `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` are provided by Supabase.
 4. **Tell the database where it is.** In the SQL Editor: `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/purge-photos', 'icepik_purge_photos_url');` and `select vault.create_secret('<the value>', 'icepik_purge_photos_secret');`.
@@ -1127,7 +1149,7 @@ Run these on two real phones (A and B) against the Supabase project before calli
 - [ ] Saving a username on phone A, then logging in on phone B, shows the same profile totals. A username such as maria.lopez or jo is refused before it's sent.
 - [ ] Deleting a saved account asks for its password first. Deleting any account signs the phone out and leaves its pins on the map.
 - [ ] A network inspector shows the device's location only in the `voteOnSighting` server action request, saved places never, and no request URL holding a pin id, user id or coordinates. No request from the browser to Supabase posts, votes on or deletes a pin.
-- [ ] Searching the browser bundle (.next/static) finds neither the secret key's value (search for its first 20 characters; supabase-js itself mentions the sb\_secret\_ prefix, which is fine) nor the name SUPABASE\_SECRET\_KEY, and only app/actions/recovery.ts imports lib/supabase/admin.ts.
+- [ ] Searching the browser bundle (.next/static) finds neither the secret key's value (search for its first 20 characters; supabase-js itself mentions the sb\_secret\_ prefix, which is fine) nor the name SUPABASE\_SECRET\_KEY, and only app/actions/recovery.ts, app/actions/push.ts, lib/photo-server.ts and app/api/translate/route.ts import lib/supabase/admin.ts.
 - [ ] Calling each server action directly with missing, wrong-type or oversized arguments returns a message and writes nothing, and rapid repeat calls get rate-limited by Vercel's firewall.
 - [ ] Saving an account on phone A shows a recovery key once. Making a new key in Settings asks for the password and replaces the key, and the old key then fails.
 - [ ] "Forgot password?" with the right key sets the new password, signs phone B out (when it next calls getUser(), and within an hour at most), and shows a new key; the used key no longer works.
@@ -1151,7 +1173,7 @@ These are outside the MVP schema. Ask before building screens that need them.
 - **Anyone can check whether a username exists.** Supabase's own password-reset endpoint answers differently for a username that has an account, and so does saving ("That username is taken"). CAPTCHA, now required, guards the reset endpoint, account creation and password sign-in. Saving has no CAPTCHA: once someone has one anonymous account, only Supabase's per-IP rate limits (Authentication → Rate Limits) slow down checks made that way, so consider lowering the limit for user updates. Tell people not to pick a username that identifies them.
 - **"Verified" can be faked.** The voter's location is whatever the app sends, and anonymous accounts are free, so two throwaway accounts can verify a false pin or keep it on the map. This was true before the recovery-key changes. CAPTCHA on account creation and Supabase's per-IP limit on anonymous sign-ins are the only brakes; stronger checks, such as device attestation, would cost anonymity, so ask before adding them.
 - **Unsaved accounts may end after 30 days.** Supabase's docs say anonymous users aren't cleaned up automatically, but its Auth server's source deletes anonymous users created more than 30 days ago whenever anonymous sign-ins are on (`internal/models/cleanup.go`). If hosted Supabase runs that cleanup, every unsaved account, with its totals and its posts' private links, ends a month after it was made. Ask Supabase support which is true; until then, saving the account is the way to keep it.
-- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run the migration again to put the trigger back. After running an older migration again, always run every later one again too, in the order of their dates: some of them replace the same functions.
+- **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run `20261116_recovery_keys.sql` again to put the trigger back. Then run every later migration again too, in the order of the table under "Existing project": that file brings back an account deletion that leaves the photos.
 - **Two NIST rules ICEPik knowingly skips:** telling the user about a reset through a stored contact address (there is none; every session ends instead, so the owner notices), and disabling the recovery key after 100 failed tries (that would let anyone lock a user out, and a 128-bit key can't be guessed). Record both as deliberate exceptions.
 - **Optional recovery email (not built):** the most privacy-conscious fallback for people who lose their key stores only a slow, salted fingerprint of the address. But the email provider and the user's mailbox keep plaintext records, and ICEPik could be ordered to check a known address. Ask before building it.
 - **Passkeys (not built):** Supabase's are in beta, and passkeys synced through Chrome send ICEPik's domain, the username and the account id to Google.
