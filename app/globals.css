@@ -4091,15 +4091,15 @@ input:placeholder-shown {
 
    Where each surface gets it:
    - desktop: the search block, the cards under it and the alert card;
-   - phones: the alert card docked over the map;
+   - phones: the alert card docked over the map, and upright the tab bar;
    - every size: the pick banner (choose a spot, name a place) and the
      account set-up message;
    - desktop and tablets: overlay glass behind dialogs.
 
    Lines and shadows are drawn with box-shadow, so nothing changes size.
    The tint and the blur come only where backdrop-filter works; elsewhere
-   the cards keep their solid --surface. The last two blocks of the file
-   turn the glass off for reduced transparency and forced colours.
+   the cards keep their solid --surface. "Reduced transparency" and "Forced
+   colours" below turn the glass off.
    --------------------------------------------------------------------------- */
 
 /* The highlight and the shadow of card glass. */
@@ -4691,13 +4691,13 @@ input:placeholder-shown {
 }
 
 /* ---------------------------------------------------------------------------
-   Log in and Save account
+   Log in, Save account and the recovery screens
 
    They stay views inside Settings. While one shows, the Settings layer holds
    (bottom to top) the live map, the lamp, which blurs and darkens the map
    and fades from see-through at the top to --lava-base, its blobs (kept out
-   of the top 30%), then the logo and the form. :has() picks these two views
-   only; where it isn't supported they keep their old look.
+   of the top 30%), then the logo and the form. :has(.account-form) picks
+   these views only; where it isn't supported they keep their old look.
    --------------------------------------------------------------------------- */
 
 .modal-layer > .lava,
@@ -5760,8 +5760,9 @@ input:placeholder-shown {
   margin-top: -1.75rem;
 }
 
-/* Tablets and desktop: a little larger than Settings, for the pages that show
-   two things at once. */
+/* Tablets and desktop: higher than Settings, for the pages that show two
+   things at once. The width is the 52rem at the top of this section, which
+   weighs more than the one here. */
 @media (width >= 768px) and (height >= 500px) {
   .modal-layer[data-kind="setup"] .modal:has(.setup) {
     width: min(60rem, 100%);
@@ -5836,7 +5837,8 @@ input:placeholder-shown {
   font-weight: 700;
 }
 
-/* Tablets: as wide as Settings. */
+/* Tablets: Log in and Save account, opened from the setup, as wide as from
+   Settings. */
 @media (768px <= width < 1280px) and (height >= 500px) {
   .modal-layer[data-kind="setup"] .modal {
     width: min(40rem, 100%);

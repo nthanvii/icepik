@@ -416,8 +416,8 @@ summary {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Every scrolling surface is dark, and so is its scrollbar: --muted, 3:1 or
-   more on --surface and --rail. */
+/* The scrollbar of every surface that scrolls: --muted, 3:1 or more on
+   --surface and --rail in both modes. */
 .detail-card,
 .modal,
 .modal-layer,
@@ -856,9 +856,9 @@ summary {
 /* ---------------------------------------------------------------------------
    Lava lamp
 
-   A slow field of soft blue behind the consent screen and behind Log in and
-   Save account, and nowhere else. Four blobs larger than the screen overlap
-   on a blue base; each turns and drifts over 37 to 53 seconds. The soft
+   A slow field of soft blue behind the consent screen and behind the account
+   forms (Log in, Save account, and the recovery screens), and nowhere else.
+   Four blobs larger than the screen overlap on a blue base; each turns and drifts over 37 to 53 seconds. The soft
    edge is a radial gradient in each blob: no filter, no blend mode, and
    only transform moves. The pause button (bottom left) stops it for now;
    "Moving background" in Settings stops it on this device.
