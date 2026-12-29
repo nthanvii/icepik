@@ -64,10 +64,16 @@ export function useNotices(covered: boolean) {
     }, NOTICE_MS);
   }, []);
 
+  // "Connection lost" had to let one about a report go first. From then on it
+  // waits until none is on screen, or it would take the next one away.
+  const waits = useRef(false);
   // false: it isn't shown, because another one has to go first.
   const show = useCallback(
     (says: Notice, kind: NoticeKind | null = null): boolean => {
-      if (kind === "connection-lost" && kindOnScreen.current === "report") return false;
+      if (kind === "connection-lost") {
+        waits.current = kindOnScreen.current === "report" || (waits.current && onScreen.current !== "");
+        if (waits.current) return false;
+      }
       kept.current = false;
       missed.current = modalOpen();
       window.clearTimeout(again.current);
@@ -137,6 +143,7 @@ export function useNotices(covered: boolean) {
   // stay until they're closed. Any other notice stays.
   const over = useCallback(
     (...kinds: NoticeKind[]) => {
+      if (kinds.includes("connection-lost")) waits.current = false;
       if (kindOnScreen.current && kinds.includes(kindOnScreen.current)) dismiss();
     },
     [dismiss],

@@ -544,6 +544,8 @@ A fourth agent read the two messages of `1d58a4a`. Fixed after it: what was chan
 
 A fifth agent read those fixes. Fixed after it: "Connection lost" wasn't said at all when it had to wait for "may not have been posted"; it still took the place of "not all its photos could be added"; and a report made again with less in it than the first one was told that changes were missing. The checks are in `--only slow`: they fail on `9a6178e` and pass after.
 
+A sixth agent read that. Fixed after it: a message that came while "Connection lost" was waiting was gone at once; and a street that was taken out by hand in the second report didn't count as a change. The checks are in `--only slow`: they fail on `e65ae1d` and pass after.
+
 Really rare, so nothing was changed for them:
 
 - Leaving a slow report and making it again about 100 m further away, or with another kind, still makes two pins: ICEPik can't know that they are the same.
@@ -558,6 +560,8 @@ Really rare, so nothing was changed for them:
 - Three forms for the same report, the first two closed: when the first fails, "may not have been posted" can show although the third is posting it again.
 - A report that was changed and posted three times, and whose first version arrives late: ICEPik says "Sighting posted", but the map has the first version.
 - A slow report is left, its answer gets lost, and the same is posted again on purpose: the first pin is marked "Your post" only once ICEPik comes back into view or online. Only read in the code, not tried.
+- A slow report is left, had arrived, and is made again without its details or counts: ICEPik says "Sighting posted", and the card that opens shows the first version, with them. ICEPik can't tell whether they were left out on purpose.
+- "Connection lost" comes while a photo is open large, and then a message about a report: only that one shows after the photo.
 - Something was changed after the press, and a photo couldn't be added either: only the changes are said to be missing.
 - A clear no from the server after the form was closed (too many reports, for example) is also called "may not have been posted". The reason shows when the person reports it again.
 - While an answer hangs, a new report of the same kind on the same spot waits for it, until it settles or the page is loaded again.
@@ -732,7 +736,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, `1d58a4a`, `9a6178e` and the commit after them, with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, `1d58a4a`, `9a6178e`, `e65ae1d` and the commit after them, with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`, `dc51ddb`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |

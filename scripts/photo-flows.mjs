@@ -1631,9 +1631,16 @@ if (wants("slow")) {
       await page.waitForTimeout(4000);
       const now = await notice(page);
       check("...and \"Connection lost\" doesn't take its place", /may not have been posted/.test(now), now);
+      await openReportForm(page);
+      await page.waitForTimeout(600);
+      await page.locator(".modal .choice").first().click();
+      await pressPost(page);
+      await waitNotice(page, /posted\./).catch(() => {});
+      await page.waitForTimeout(1500);
+      check("...nor that of one that comes while it waits", /^Sighting posted\./.test(await notice(page)), await notice(page));
       await page.locator(".notice button").click();
       const lost = await waitNotice(page, /^Connection lost/).then(() => true, () => false);
-      check("...but is said once that message is closed", lost, await notice(page));
+      check("...but is said once no message is left", lost, await notice(page));
     } else if (then === "another kind") check("...also when another one was posted since", /Sighting posted\..*may not have been posted/.test(told) && own === 1, `${own}: ${told}`);
     else check("...but not when it is being posted again already", /Sighting posted\./.test(told) && !/may not/.test(told) && own === 1, `${own}: ${told}`);
     await page.context().close();
@@ -1671,9 +1678,12 @@ if (wants("slow")) {
     await viewer(page).waitFor({ state: "detached" });
     await page.waitForTimeout(1000);
     check("When both come while a photo is open, the one about the report shows after it", /may not have been posted/.test(await notice(page)), await notice(page));
+    await page.locator(".notice button").click();
+    const lost = await waitNotice(page, /^Connection lost/).then(() => true, () => false);
+    check("...and the other one once that is closed", lost, await notice(page));
     await page.context().close();
   }
-  for (const then of ["the same with other details", "the same with less in it", "another account"]) {
+  for (const then of ["the same with other details", "the same without the street", "the same with less in it", "another account"]) {
     // Closed. It arrived, but its answer gets lost.
     const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
     let account = null;
@@ -1713,7 +1723,8 @@ if (wants("slow")) {
       await openReportForm(page);
       await page.waitForTimeout(600);
       await page.locator(".modal .choice").first().click();
-      if (!less) await page.locator(".modal textarea").fill("Three vans");
+      if (then === "the same with other details") await page.locator(".modal textarea").fill("Three vans");
+      if (then === "the same without the street") await page.locator(".modal .report-form input[maxlength]").first().fill("");
       await pressPost(page);
       await wait(page).waitFor({ timeout: 5000 });
       lookups = 0;
@@ -1724,7 +1735,7 @@ if (wants("slow")) {
     const now = await notice(page);
     if (account) check("A slow report that was left, and another account since: that one hears nothing about it", !/posted/i.test(now), now);
     else if (less) check("Posted again with nothing but its kind, nothing is called missing", /^Sighting posted\./.test(now) && sent === 1, `${sent} sent: ${now}`);
-    else check("Posted again with other details, the last press says how it ended", /without your last changes/.test(now) && sent === 1, `${sent} sent, ${lookups} lookups: ${now}`);
+    else check(`Posted again (${then}), the last press says how it ended`, /without your last changes/.test(now) && sent === 1, `${sent} sent, ${lookups} lookups: ${now}`);
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   }

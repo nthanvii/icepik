@@ -529,8 +529,9 @@ export function ReportForm({
     }
     const result = earlier.sighting ? { ok: true as const, data: earlier.sighting } : await sent!.answer;
     // Whether something was changed after the press that this report is from.
-    // A location only counts when it was typed: a street can be suggested
-    // later. In a new form, a box left empty takes nothing away from the first.
+    // A location only counts when it was typed or taken out by hand: a street
+    // can be suggested later. In a new form, any other box that was left empty
+    // takes nothing away from the first.
     const changed = () => {
       const now = filledIn.current;
       const differs = <T,>(value: T | null, then: T | null) => value !== then && (value !== null || sentBefore.current);
@@ -539,7 +540,7 @@ export function ReportForm({
         now.category !== sent!.category ||
         differs(parseCount(now.agents), sent!.agentCount) ||
         differs(parseCount(now.vehicles), sent!.vehicleCount) ||
-        (now.typedLabel !== null && differs(now.typedLabel.trim() || null, sent!.locationLabel)) ||
+        (now.typedLabel !== null && (now.typedLabel.trim() || null) !== sent!.locationLabel) ||
         differs(now.description.trim() || null, sent!.description)
       );
     };
