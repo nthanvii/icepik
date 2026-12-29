@@ -558,6 +558,7 @@ For the owner to decide. Nothing of it is changed.
 - "Try again" under "Couldn't load sightings" and the photo in a sighting's card show no sign of a press. With less motion asked for, neither do the vote buttons, and on a touch screen neither do the choices of light or dark in the setup. All as before stage 3.
 - In Spanish the first pin comes 15 ms after its target of 2.5 seconds (2,515 ms, the middle of 7 runs; 2,549 before stage 3). The Spanish texts are longer. `PROOF.md`, "In Spanish and Indonesian".
 - At very large text (160 to 200 percent) the card scrolls sideways by 4 to 39 px at 320x640, 568x320 and 667x375.
+- A message's 20 seconds go on while ICEPik is in the background, so a message that comes then can be missed. Only read in the code, not tried.
 
 ### Part 2 of stage 3: what its review found
 
@@ -566,6 +567,8 @@ Fixed in `dc51ddb`: two pins after a slow report was left and made again, or cor
 A second agent then read those fixes. Fixed after it: a new report on the spot of one whose answer got lost was taken for that one, and not posted; and a list of the map's files that didn't come was taken for ICEPik's own code (1.15).
 
 A third agent read that fix too. Fixed after it: when the pin of a lost report came only while a new form for the same spot was already open, a second pin was possible. The form now remembers what was on the map when it was opened, not when Post was pressed. The check is in `photo-flows.mjs --only lost`: it fails on `0691077` and passes after.
+
+A fourth agent read the two messages of `1d58a4a`. Fixed after it: what was changed while a report was on its way got lost without a word; "Connection lost" took the place of "may not have been posted" after 3 seconds; changes were called missing although a location was only typed and taken out again; after two presses the older one could have the last word; and one small point of privacy, on this branch only (details given to the owner). The checks are in `photo-flows.mjs --only slow,lost`: they fail on `1d58a4a` and pass after.
 
 Really rare, so nothing was changed for them:
 
@@ -576,7 +579,11 @@ Really rare, so nothing was changed for them:
 - Three forms for the same spot, one after the other while the answers hang: only the last one left is remembered, so a second pin is possible.
 - "ICEPik can't find out whether it was posted" and then a press on Post again: if the first one was posted after all, a second pin is possible.
 - After "Sighting posted" was said about a report whose form was closed, Post in a second form for the same spot makes a second pin. The person has been told.
-- Logging in to another account in the seconds in which a report hangs: only read in the code, not tried.
+- Logging in to another account in the seconds in which a report hangs, and reporting the same kind on the same spot from it: ICEPik takes the first report for this one, and doesn't post it again. Only read in the code, not tried.
+- Two different reports hang, both forms are closed, the first is lost and the second arrives: "may not have been posted" shows for a moment, then "Sighting posted" takes its place.
+- Three forms for the same report, the first two closed: when the first fails, "may not have been posted" can show although the third is posting it again.
+- A report that was changed and posted three times, and whose first version arrives late: ICEPik says "Sighting posted", but the map has the first version.
+- A clear no from the server after the form was closed (too many reports, for example) is also called "may not have been posted". The reason shows when the person reports it again.
 - While an answer hangs, a new report of the same kind on the same spot waits for it, until it settles or the page is loaded again.
 
 ## Areas read
@@ -749,7 +756,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, and the commit "Say so when a report may not have arrived", with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, `1d58a4a` and the commit after it, with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`, `dc51ddb`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |

@@ -13,7 +13,9 @@ export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, 
 // (over): the connection is lost, the account isn't ready, a saved account was
 // logged out on another device, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-type NoticeKind = "connection-lost" | "account" | "logged-out" | "location" | "searched-place" | "spot";
+// report: a report may not have been posted. Nothing else tells the person, so
+// "connection lost" doesn't take its place: the list says that itself.
+type NoticeKind = "connection-lost" | "account" | "logged-out" | "location" | "searched-place" | "spot" | "report";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
@@ -65,6 +67,7 @@ export function useNotices(covered: boolean) {
 
   const show = useCallback(
     (says: Notice, kind: NoticeKind | null = null) => {
+      if (kind === "connection-lost" && kindOnScreen.current === "report") return;
       // Whoever posts and votes from another account now has to hear why.
       kept.current = kind === "logged-out";
       missed.current = modalOpen();
