@@ -4923,7 +4923,7 @@
     "refersTo": []
   },
   "notice.postedUnchanged": {
-    "note": "Message after a second press of Post sighting, when the report was on the map already from the first press, whose answer got lost, and the person changed something in between. The map shows the report as it was at the first press. Two or three lines.",
+    "note": "Message when a report is on the map as it was at an earlier press of Post sighting, and the person changed something after that press: while the report was on its way, or before pressing again because the answer got lost. The map doesn't show that change. Two or three lines.",
     "screen": "map",
     "tier": 1,
     "max": 130,

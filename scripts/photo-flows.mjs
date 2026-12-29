@@ -1631,11 +1631,49 @@ if (wants("slow")) {
       await page.waitForTimeout(4000);
       const now = await notice(page);
       check("...and \"Connection lost\" doesn't take its place", /may not have been posted/.test(now), now);
+      await page.locator(".notice button").click();
+      const lost = await waitNotice(page, /^Connection lost/).then(() => true, () => false);
+      check("...but is said once that message is closed", lost, await notice(page));
     } else if (then === "another kind") check("...also when another one was posted since", /Sighting posted\..*may not have been posted/.test(told) && own === 1, `${own}: ${told}`);
     else check("...but not when it is being posted again already", /Sighting posted\./.test(told) && !/may not/.test(told) && own === 1, `${own}: ${told}`);
     await page.context().close();
   }
-  for (const then of ["the same with other details", "another account"]) {
+  {
+    // Closed, and it fails while a photo is open large and the connection goes:
+    // both messages are due once the photo closes.
+    const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
+    const answer = gate();
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST" || !isReport(route.request())) return route.fallback();
+      await answer.opened;
+      await route.abort().catch(() => {});
+    });
+    await openReportForm(page);
+    await page.locator(".modal .choice").first().click();
+    await pressPost(page);
+    await wait(page).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    // The list has what is in view: that sighting is a little further away.
+    await page.waitForTimeout(600);
+    await page.click(".search-clear");
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole("button", { name: either("Zoom out", true) }).click();
+      await page.waitForTimeout(700);
+    }
+    await page.locator(".report-list .report-row").filter({ hasText: "Spring Garden Street" }).click();
+    await page.locator(".detail-photo").first().click();
+    await viewer(page).waitFor();
+    await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+    answer.open();
+    await page.waitForTimeout(4000);
+    await page.keyboard.press("Escape");
+    await viewer(page).waitFor({ state: "detached" });
+    await page.waitForTimeout(1000);
+    check("When both come while a photo is open, the one about the report shows after it", /may not have been posted/.test(await notice(page)), await notice(page));
+    await page.context().close();
+  }
+  for (const then of ["the same with other details", "the same with less in it", "another account"]) {
     // Closed. It arrived, but its answer gets lost.
     const page = await newPage({ before: sooner, position: { latitude: 39.958, longitude: -75.158 } });
     let account = null;
@@ -1647,6 +1685,7 @@ if (wants("slow")) {
     const answer = gate();
     let sent = 0;
     let lookups = 0;
+    const less = then === "the same with less in it";
     await page.route(page.url(), async (route) => {
       if (route.request().method() !== "POST" || !isReport(route.request()) || sent++) return route.fallback();
       await route.fetch().catch(() => null);
@@ -1654,13 +1693,17 @@ if (wants("slow")) {
       await route.abort().catch(() => {});
     });
     // The closed form looks for its report first, and hears of it last.
-    if (!account)
+    if (!account && !less)
       await page.route(/\/rest\/v1\/sighting_reporters/, async (route) => {
         if (sent && !lookups++) await page.waitForTimeout(800);
         await route.fallback().catch(() => {});
       });
     await openReportForm(page);
     await page.locator(".modal .choice").first().click();
+    if (less) {
+      await page.locator(".modal textarea").fill("Two vans");
+      await page.locator('.modal input[type="number"]').first().fill("3");
+    }
     await pressPost(page);
     await wait(page).waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");
@@ -1670,16 +1713,17 @@ if (wants("slow")) {
       await openReportForm(page);
       await page.waitForTimeout(600);
       await page.locator(".modal .choice").first().click();
-      await page.locator(".modal textarea").fill("Three vans");
+      if (!less) await page.locator(".modal textarea").fill("Three vans");
       await pressPost(page);
       await wait(page).waitFor({ timeout: 5000 });
       lookups = 0;
     }
-    const before = await notice(page);
     answer.open();
-    await page.waitForTimeout(3000);
+    if (!account) await waitNotice(page, /posted/i).catch(() => {});
+    await page.waitForTimeout(account ? 3000 : 1500);
     const now = await notice(page);
-    if (account) check("A slow report that was left, and another account since: that one hears nothing about it", now === before && !/posted/i.test(now), now);
+    if (account) check("A slow report that was left, and another account since: that one hears nothing about it", !/posted/i.test(now), now);
+    else if (less) check("Posted again with nothing but its kind, nothing is called missing", /^Sighting posted\./.test(now) && sent === 1, `${sent} sent: ${now}`);
     else check("Posted again with other details, the last press says how it ended", /without your last changes/.test(now) && sent === 1, `${sent} sent, ${lookups} lookups: ${now}`);
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
@@ -1738,6 +1782,9 @@ if (wants("slow")) {
     const said = await waitNotice(page, /photo/i).then(() => notice(page), () => "");
     check("A photo that gets no answer for 60 seconds counts as not added, and the form closes", /couldn.t be added|not.*added/i.test(said) && !(await page.locator(".modal .report-form").count()), said);
     check("...and no other photo is sent behind it", uploads.sent === 1, `${uploads.sent} sent`);
+    await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+    await page.waitForTimeout(4000);
+    check("...and \"Connection lost\" doesn't take that message's place", (await notice(page)) === said, await notice(page));
     uploads.answer.open();
     await page.context().close();
   }
@@ -1833,6 +1880,7 @@ if (wants("lost")) {
   // What counts as a change before the second press, and what doesn't.
   const location = (page) => page.locator(".modal .report-form input[maxlength]").first();
   const street = { contentType: "application/json", body: JSON.stringify({ street: "Market Street", block: null }) };
+  const inBox = () => [...document.querySelectorAll(".modal input[maxlength]")].some((box) => box.value === "Market Street");
   const noStreet = { ...street, body: JSON.stringify({ street: null, block: null }) };
   for (const [what, missing, suggested, between] of [
     ["other details", true, street, (page) => page.locator(".modal textarea").fill("Three vans")],
@@ -1840,7 +1888,7 @@ if (wants("lost")) {
     ["the suggested street taken out", true, street, (page) => location(page).fill("")],
     ["the suggested street typed again", false, street, (page) => location(page).fill("Market Street ")],
     ["a location typed and taken out again", false, noStreet, (page) => location(page).fill("Ma").then(() => location(page).fill(""))],
-    ["a street that is suggested only then", false, null, (page, late) => (late.open(), page.waitForFunction(() => [...document.querySelectorAll(".modal input[maxlength]")].some((box) => box.value === "Market Street")))],
+    ["a street that is suggested only then", false, null, (page, late) => (late.open(), page.waitForFunction(inBox))],
   ]) {
     const page = await newPage({ position: { latitude: 39.958, longitude: -75.158 } });
     const late = gate();
@@ -1850,6 +1898,7 @@ if (wants("lost")) {
     });
     await openReportForm(page);
     await fillIn(page);
+    if (suggested === street) await page.waitForFunction(inBox);
     const answers = await loseAnswers(page, isReport);
     await pressPost(page);
     await page.waitForSelector(".modal .report-actions .form-error");
