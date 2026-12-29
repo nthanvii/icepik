@@ -1158,6 +1158,37 @@ if (wants("alerts")) {
     check("Back from there passes over the pages that turned them on", (await setupPage(page)) === behind, await setupPage(page));
     await toSummary(page);
     check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
+
+    // The setup opened again, with alerts only for where ICEPik was last
+    // opened: every place is switched off.
+    await page.click(NEXT);
+    await page.waitForSelector(SETUP, { state: "detached" });
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const settings = JSON.parse(localStorage.getItem("icepik.alerts"));
+          localStorage.setItem("icepik.alerts", JSON.stringify({ ...settings, placeIds: [], lastLocation: true }));
+          window.dispatchEvent(new StorageEvent("storage", { key: "icepik.alerts" }));
+          const request = indexedDB.open("icepik-alerts");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const tx = request.result.transaction("copy", "readwrite");
+            tx.objectStore("copy").put({ lat: 39.95, lng: -75.16 }, "last");
+            tx.oncomplete = () => (request.result.close(), resolve());
+          };
+        }),
+    );
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await opened(page, ".modal .settings");
+    await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
+    await waitSetupShown(page);
+    await setupTo(page, "alerts-on");
+    await page.click(NEXT);
+    await page.waitForSelector('.setup[data-page="alerts-places"]');
+    await page.click(NEXT);
+    await page.waitForTimeout(500);
+    check("With alerts only for where ICEPik was last opened, Next goes on from the places", (await setupPage(page)) === (size === "390x844" ? "alerts-distance" : "done"), await setupPage(page));
     await context.close();
   }
 }

@@ -860,10 +860,11 @@ function AlertsStep({
   const { placeIds } = useAlertSettings();
   const { places, customPlaces } = settings;
   const saved = savedPlaceIds(settings);
-  // Next with every place off: it says what's missing, and stays.
+  // Next with every place off: it says what's missing, and stays. Only before
+  // alerts are on: then they may watch just where ICEPik was last opened.
   const [asked, setAsked] = useState(false);
   const noneOn = !placeIds.some((id) => saved.includes(id));
-  const choosing = (page === "ask" && canTurnOn) || page === "places";
+  const choosing = page === "ask" && canTurnOn;
   const missing = choosing && asked && noneOn;
   const missingId = useId();
 
@@ -895,7 +896,7 @@ function AlertsStep({
       ) : (
         <StepButtons
           onBack={onBack}
-          onSkip={page === "ask" && canTurnOn ? onSkip : undefined}
+          onSkip={choosing ? onSkip : undefined}
           onNext={choosing && noneOn ? () => setAsked(true) : onNext}
           nextDescribedBy={missing ? missingId : undefined}
         />
