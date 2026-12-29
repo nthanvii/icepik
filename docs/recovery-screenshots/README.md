@@ -12,19 +12,16 @@ The layout check (`node scripts/capture-layout.mjs --compare`) reports no existi
 | Make a new recovery key | [image](make-new-key-desktop.png) | [image](make-new-key-tablet.png) | [image](make-new-key-tablet-768.png) | [image](make-new-key-tablet-landscape.png) | [image](make-new-key-phone.png) | [image](make-new-key-phone-short.png) | [image](make-new-key-phone-landscape.png) |
 | Log in, with "Forgot password?" | [image](log-in-desktop.png) | [image](log-in-tablet.png) | [image](log-in-tablet-768.png) | [image](log-in-tablet-landscape.png) | [image](log-in-phone.png) | [image](log-in-phone-short.png) | [image](log-in-phone-landscape.png) |
 | Reset your password | [image](forgot-password-desktop.png) | [image](forgot-password-tablet.png) | [image](forgot-password-tablet-768.png) | [image](forgot-password-tablet-landscape.png) | [image](forgot-password-phone.png) | [image](forgot-password-phone-short.png) | [image](forgot-password-phone-landscape.png) |
-| Reset your password on `/demo`, with the demo note | [image](forgot-password-demo-desktop.png) | [image](forgot-password-demo-tablet.png) | [image](forgot-password-demo-tablet-768.png) | [image](forgot-password-demo-tablet-landscape.png) | [image](forgot-password-demo-phone.png) | [image](forgot-password-demo-phone-short.png) | [image](forgot-password-demo-phone-landscape.png) |
 | Your new recovery key, after a reset | [image](key-after-reset-desktop.png) | [image](key-after-reset-tablet.png) | [image](key-after-reset-tablet-768.png) | [image](key-after-reset-tablet-landscape.png) | [image](key-after-reset-phone.png) | [image](key-after-reset-phone-short.png) | [image](key-after-reset-phone-landscape.png) |
 | Make a recovery key, after logging in to an account without one | [image](make-a-key-after-login-desktop.png) | [image](make-a-key-after-login-tablet.png) | [image](make-a-key-after-login-tablet-768.png) | [image](make-a-key-after-login-tablet-landscape.png) | [image](make-a-key-after-login-phone.png) | [image](make-a-key-after-login-phone-short.png) | [image](make-a-key-after-login-phone-landscape.png) |
 
-On short screens each picture is scrolled to what the screen is about (the key, "Forgot password?", the demo note), as a person would scroll.
+On short screens each picture is scrolled to what the screen is about (the key, "Forgot password?"), as a person would scroll.
 
 ## Phone
 
 ![Your recovery key, phone](recovery-key-phone.png)
 
 ![Log in with Forgot password?, phone](log-in-phone.png)
-
-![Reset your password on /demo, phone](forgot-password-demo-phone.png)
 
 ## Desktop
 

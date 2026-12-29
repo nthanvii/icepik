@@ -1,5 +1,8 @@
 # Plan: photos on reports
 
+The demo at `/demo` and its Supabase project, which this plan names in many places, were given up on
+29 December 2026: phase 3 needs another test project.
+
 Optional photos on sighting reports, from saved accounts more than an hour old, that never carry the
 file's metadata, can be seen only while their pin is on the map and are deleted by the hourly cleanup.
 **Switched on 17 December 2026** (`photos: true` in `lib/features.ts`), with the owner's approval of
