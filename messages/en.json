@@ -469,6 +469,8 @@
   "place.savedCustom": "{name} saved on this device.",
   "notice.posted": "Sighting posted. Everyone can see it now.",
   "notice.photosNotAdded": "Sighting posted, but not all its photos could be added.",
+  "notice.postedUnchanged": "Your sighting was already posted, without your last changes. To correct it, delete it and report it again.",
+  "notice.maybeNotPosted": "Your sighting may not have been posted. If it isn't on the map, report it again.",
   "notice.thanksConfirm": "Thanks for confirming.",
   "notice.thanksDispute": "Thanks. Your dispute was counted.",
   "notice.deleted": "Sighting deleted.",

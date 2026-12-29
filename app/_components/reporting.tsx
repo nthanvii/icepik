@@ -412,7 +412,7 @@ export function ReportDialog({
   isStrayPress: FormProps["isStrayPress"];
 } & Pick<
   FormProps,
-  "sightings" | "myPosts" | "now" | "onSent" | "onPosted" | "lastSentRef" | "findReport" | "photoAccess" | "onPhotoOpen" | "onShowSighting"
+  "sightings" | "myPosts" | "now" | "onSent" | "onPosted" | "onMaybeNotPosted" | "lastSentRef" | "findReport" | "photoAccess" | "onPhotoOpen" | "onShowSighting"
 >) {
   const { t } = useT();
   const { draft, searched } = report;

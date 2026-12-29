@@ -4922,6 +4922,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "notice.postedUnchanged": {
+    "note": "Message after a second press of Post sighting, when the report was on the map already from the first press, whose answer got lost, and the person changed something in between. The map shows the report as it was at the first press. Two or three lines.",
+    "screen": "map",
+    "tier": 1,
+    "max": 130,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.maybeNotPosted": {
+    "note": "Message on the map after the person closed the report form because posting took very long, and then no answer came. Nobody knows whether the report is on the map. Two lines.",
+    "screen": "map",
+    "tier": 1,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "notice.thanksConfirm": {
     "note": "Message after the person confirmed a sighting.",
     "screen": "map",

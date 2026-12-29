@@ -469,6 +469,8 @@
   "place.savedCustom": "Se guardó “{name}” en este teléfono/PC.",
   "notice.posted": "Ya está en el mapa. Todos lo pueden ver.",
   "notice.photosNotAdded": "Reporte publicado, pero no se agregaron todas las fotos.",
+  "notice.postedUnchanged": "Su reporte ya estaba en el mapa, sin sus últimos cambios. Para corregirlo, bórrelo y haga el reporte otra vez.",
+  "notice.maybeNotPosted": "Puede que su reporte no haya llegado al mapa. Si no lo ve ahí, haga el reporte otra vez.",
   "notice.thanksConfirm": "Gracias. Contamos su “sí”.",
   "notice.thanksDispute": "Gracias. Contamos su “no”.",
   "notice.deleted": "Reporte borrado.",
