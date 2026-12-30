@@ -96,7 +96,7 @@
   "place.home": "Casa",
   "place.work": "Trabajo",
   "error.generic": "Algo salió mal. Intente otra vez.",
-  "error.outdated": "ICEPik se actualizó. Copie lo que escribió y quiera guardar, y vuelva a cargar la página.",
+  "error.outdated": "Esto no se envió: ICEPik se actualizó. Copie lo que quiera guardar y vuelva a cargar la página, o cierre ICEPik por completo y ábralo otra vez.",
   "error.offline": "No tiene internet. Revise su conexión e intente otra vez.",
   "error.rateLimited": "Demasiados intentos. Espere un minuto.",
   "error.sessionExpired": "Su sesión venció. Vuelva a cargar la página e intente otra vez.",

@@ -96,7 +96,7 @@
   "place.home": "Rumah",
   "place.work": "Tempat kerja",
   "error.generic": "Ada masalah. Coba lagi.",
-  "error.outdated": "ICEPik sudah diperbarui. Salin dulu tulisan yang mau Anda simpan, lalu buka ulang (reload) halamannya.",
+  "error.outdated": "Ini belum terkirim: ICEPik sudah diperbarui. Salin dulu yang mau Anda simpan, lalu buka ulang (reload) halamannya, atau tutup ICEPik sepenuhnya dan buka lagi.",
   "error.offline": "Anda offline. Cek internet Anda, lalu coba lagi.",
   "error.rateLimited": "Terlalu banyak mencoba. Tunggu satu menit.",
   "error.sessionExpired": "Sesi Anda sudah habis. Buka ulang (reload) halamannya, lalu coba lagi.",

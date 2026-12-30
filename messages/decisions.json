@@ -3180,6 +3180,36 @@
           "stage": "the demo deleted",
           "date": "2026-12-29",
           "seq": 209
+        },
+        {
+          "n": 17,
+          "lang": "es",
+          "key": "error.outdated",
+          "from": "ICEPik se actualizó. Copie lo que escribió y quiera guardar, y vuelva a cargar la página.",
+          "to": "Esto no se envió: ICEPik se actualizó. Copie lo que quiera guardar y vuelva a cargar la página, o cierre ICEPik por completo y ábralo otra vez.",
+          "why": "The English now says that nothing was sent, and what to do in the installed app.",
+          "predicted": "No new flag, and it fits on a 320 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 45",
+          "date": "2026-12-30",
+          "seq": 210
+        },
+        {
+          "n": 18,
+          "lang": "id",
+          "key": "error.outdated",
+          "from": "ICEPik sudah diperbarui. Salin dulu tulisan yang mau Anda simpan, lalu buka ulang (reload) halamannya.",
+          "to": "Ini belum terkirim: ICEPik sudah diperbarui. Salin dulu yang mau Anda simpan, lalu buka ulang (reload) halamannya, atau tutup ICEPik sepenuhnya dan buka lagi.",
+          "why": "The English now says that nothing was sent, and what to do in the installed app.",
+          "predicted": "No new flag, and it fits on a 320 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 45",
+          "date": "2026-12-30",
+          "seq": 211
         }
       ]
     }

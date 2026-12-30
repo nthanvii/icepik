@@ -998,7 +998,7 @@
     "refersTo": []
   },
   "error.outdated": {
-    "note": "A new version of ICEPik went live while this page was open, so sending (a sighting, a vote, an account form) no longer works. Reloading loses what was typed.",
+    "note": "A new version of ICEPik went live while this page was open, so sending (a sighting, a vote, an account form) no longer works. Reloading loses what was typed. The app on the home screen has no reload button: there, closing it completely and opening it again does the same.",
     "screen": "error",
     "tier": 2,
     "max": null,
