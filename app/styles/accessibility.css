@@ -243,6 +243,26 @@
   outline-color: var(--blue-strong);
 }
 
+.notice-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+/* With large text there is no room for the text beside "Log in" and Close:
+   they go below it, and a message taller than the screen scrolls. */
+.app > .notice:has(.notice-action) {
+  flex-wrap: wrap;
+  max-height: calc(100dvh - 4.5rem);
+  overflow-y: auto;
+}
+
+.notice:has(.notice-action) > p {
+  flex: 1 1 6rem;
+}
+
 @media (hover: hover) {
   .notice-close:hover {
     background: var(--notice-wash);
@@ -339,6 +359,11 @@
 @media (width < 768px), (width < 1280px) and (height < 500px) {
   .app:has(> .starter) .setup > :has(+ .setup-actions) {
     padding-bottom: 9.5rem;
+  }
+
+  /* The check's narrower shape is 75px higher. */
+  .app:has(> .starter .captcha[data-size="compact"]) .setup > :has(+ .setup-actions) {
+    padding-bottom: 14.25rem;
   }
 }
 

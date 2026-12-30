@@ -90,21 +90,25 @@ export function NoticeBox({
       }}
     >
       <p>{text}</p>
-      {action ? (
-        <button type="button" className="text-button notice-action" onClick={action.run}>
-          {action.label}
-        </button>
-      ) : null}
-      {notice ? (
-        <button
-          type="button"
-          className="icon-button notice-close"
-          aria-label={t("notice.close")}
-          title={t("notice.close")}
-          onClick={dismiss}
-        >
-          <CloseIcon />
-        </button>
+      {action || notice ? (
+        <div className="notice-buttons">
+          {action ? (
+            <button type="button" className="text-button notice-action" onClick={action.run}>
+              {action.label}
+            </button>
+          ) : null}
+          {notice ? (
+            <button
+              type="button"
+              className="icon-button notice-close"
+              aria-label={t("notice.close")}
+              title={t("notice.close")}
+              onClick={dismiss}
+            >
+              <CloseIcon />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

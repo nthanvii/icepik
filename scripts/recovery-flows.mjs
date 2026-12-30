@@ -968,6 +968,25 @@ if (wants("sessions") && !liveRun) {
       });
       const heard = await says(page, /logged out of your saved account/);
       check("A saved account that was logged out elsewhere: ICEPik says so", heard, await notice(page));
+      // Upright and on its side.
+      const large = [];
+      for (const [width, height] of [[390, 844], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        large.push(
+          await page.evaluate(async () => {
+            const root = document.documentElement;
+            root.style.fontSize = "200%";
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            const box = document.querySelector(".notice");
+            const [outer, action, close] = [box, ...box.querySelectorAll("button")].map((el) => el.getBoundingClientRect());
+            const bottom = Math.min(outer.bottom, innerHeight);
+            root.style.fontSize = "";
+            return { wide: box.scrollWidth - box.clientWidth, right: Math.round(close.right - outer.right), below: Math.round(Math.max(outer.bottom - innerHeight, action.bottom - bottom, close.bottom - bottom)) };
+          }),
+        );
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      check("...on the screen, with its buttons, also with 200% text", large.every((one) => Object.values(one).every((over) => over <= 0)), JSON.stringify(large));
       await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 15000 }).catch(() => {});
       await shot(page, "logged-out-390x844");
       const action = page.locator(".notice .notice-action");
