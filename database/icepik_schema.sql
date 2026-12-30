@@ -368,6 +368,8 @@ security definer set search_path = ''
 as $$
 declare
   posts_this_hour smallint;
+  posts_so_far integer;
+  is_new boolean;
 begin
   -- 3 decimal places = about 111 m north-south, 85 m east-west in Philadelphia
   new.lat := round(new.lat::numeric, 3);
@@ -403,10 +405,30 @@ begin
       post_limit_hour  = date_trunc('hour', now()),
       sightings_posted = p.sightings_posted + 1
   where p.id = auth.uid()
-  returning p.post_limit_count into posts_this_hour;
+  returning p.post_limit_count, p.sightings_posted, p.created_at > now() - interval '24 hours'
+  into posts_this_hour, posts_so_far, is_new;
 
-  if posts_this_hour > 5 then
+  -- A blocked account gets the answer that others get too, so that Supabase's
+  -- logs don't show who is blocked. The app then asks for the profile and says
+  -- what is really the matter. Its profile is locked by now (the update above),
+  -- so a post that is on its way while a moderator blocks it is refused too.
+  if posts_this_hour > 5 or moderation.is_blocked(auth.uid()) then
     raise exception 'You can post up to 5 sightings an hour. Try again later.';
+  end if;
+
+  -- Two measures against trolls, off until the owner switches them on in
+  -- moderation.limits.
+  if is_new and posts_so_far > (select l.a_day from moderation.limits l where l.what = 'new_account' and l.switched_on) then
+    raise exception 'A new account can post 2 sightings in its first 24 hours. Try again later.';
+  end if;
+  if exists (select 1 from moderation.limits l where l.what = 'same_text' and l.switched_on)
+     and exists (
+       select 1 from public.sighting_reporters r
+       join public.sightings s on s.id = r.sighting_id
+       left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
+       where r.reporter_id = auth.uid() and s.expires_at > now()
+         and moderation.comparable(coalesce(s.description, h.description)) = moderation.comparable(new.description)) then
+    raise exception 'You already posted a report with the same details. Change the text, or wait until that report has left the map.';
   end if;
 
   new.created_at    := now();
@@ -537,7 +559,7 @@ begin
   perform 1 from public.profiles p where p.id = auth.uid() for no key update;
   select * into target from public.sightings where id = target_sighting_id for no key update;
 
-  if not found or target.hidden = 2 then
+  if not found or target.hidden = 2 or moderation.is_blocked(auth.uid()) then
     raise exception 'This sighting no longer exists.';
   end if;
 
@@ -1511,7 +1533,6 @@ begin
 
   -- In the order of the clean-up.
   lock table public.sighting_photos, public.profiles in row exclusive mode;
-  perform 1 from public.profiles p where p.id = auth.uid() for no key update;
 
   -- Locks the sighting, so two photos sent at once get different places.
   perform 1
@@ -1524,7 +1545,7 @@ begin
     and s.created_at > now() - interval '10 minutes'
   for update of s;
 
-  if not found then
+  if not found or moderation.is_blocked(auth.uid()) then
     raise exception 'You can only add photos to a report you just posted.';
   end if;
 
@@ -2843,7 +2864,7 @@ begin
     perform moderation.note(who, 'lock', null, (
       select who || ' has locked the moderation site. In the last hour or two, ' || who || ' hid '
              || count(*) filter (where l.action in ('hide', 'hide_ownerless', 'ask_hide agreed', 'yes hide')) || ' reports and blocked '
-             || count(*) filter (where split_part(l.action, ' ', 1) in ('block', 'delete') or l.action in ('yes block', 'yes delete')) || ' accounts. To open it again, run: select moderation.unlock();'
+             || count(*) filter (where split_part(l.action, ' ', 1) in ('block', 'delete') or l.action ~ '^yes (block|delete)') || ' accounts. To open it again, run: select moderation.unlock();'
       from moderation.log l
       where l.moderator = who and l.hour >= date_trunc('hour', now()) - interval '1 hour'));
   end if;
@@ -3405,6 +3426,386 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- Blocks, and the marker in a blocked person's browsers
+-- ---------------------------------------------------------------------
+
+create function moderation.today()
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (now() at time zone 'UTC')::date;
+$$;
+
+-- May this account not post, vote or add photos now? No, if the Vault doesn't
+-- answer: a mistake here may never stop honest people from reporting.
+create function moderation.is_blocked(p_account uuid)
+returns boolean
+language sql
+volatile
+set search_path = ''
+as $$
+  select exists (
+    select 1 from moderation.blocks b
+    where b.code = moderation.code('account', p_account::text) and b.until > moderation.today() and not b.lifted);
+$$;
+
+-- Like lock_report(), for everything of the account behind a report: its
+-- profile first, so that a post, vote or photo on its way comes before the
+-- block or is refused, then its reports. Returns the account, or null if its
+-- author has deleted it.
+create function moderation.lock_account(p_sighting uuid)
+returns uuid
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  account uuid;
+begin
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  select p.id into account from public.profiles p
+  where p.id = (select r.reporter_id from public.sighting_reporters r where r.sighting_id = p_sighting)
+  for no key update;
+  perform 1 from public.sightings s
+  where s.id in (select r.sighting_id from public.sighting_reporters r where r.reporter_id = account)
+  order by s.id
+  for no key update;
+  return account;
+end;
+$$;
+
+-- Gives everything of a block that still has to go (or, p_back, to come back)
+-- a moment of its own: at random within 15 minutes (30), and at least 20
+-- seconds after the one before. Reports that vanish together would show that
+-- they belong together.
+create function moderation.spread(p_block uuid, p_back boolean)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  with places as (
+    select h.id, row_number() over (order by random()) as place, count(*) over () as of_all
+    from moderation.hidden h
+    where h.block_id = p_block and case when p_back then h.back_at else h.goes_at end is not null
+  ), apart as (
+    select greatest(max(of_all), 1) as of_all,
+           least(20, case when p_back then 1800 else 900 end / (greatest(max(of_all), 1) + 1.0)) as seconds,
+           case when p_back then 1800 else 900 end as within_seconds
+    from places
+  ), moments as (
+    select row_number() over (order by m.moment) as place, m.moment
+    from (select random() * (a.within_seconds - a.of_all * a.seconds) as moment from apart a, generate_series(1, a.of_all)) m
+  ), due as (
+    select p.id, now() + make_interval(secs => p.place * a.seconds + m.moment) as at
+    from places p join moments m on m.place = p.place cross join apart a
+  )
+  update moderation.hidden h
+  set goes_at = case when p_back then null else d.at end,
+      back_at = case when p_back then d.at end
+  from due d
+  where h.id = d.id;
+$$;
+
+-- Blocks the account behind a report, which lock_account() has locked. The
+-- judged report goes at once, the account's others one by one. Confirmed ones
+-- stay, the judged one too: only two moderators who have looked at a report can
+-- hide it. A running block only ever gets longer, and p_lengthen false leaves
+-- its end alone. When it does get longer, the old date goes on counting too,
+-- without the account, because browsers have a marker with it.
+create function moderation.block(
+  p_sighting uuid, p_account uuid, p_days integer, p_moderators text[], p_reason text, p_lengthen boolean, p_waits boolean
+)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  new_code constant bytea := moderation.code('account', p_account::text);
+  new_until constant date := moderation.today() + 1 + p_days;
+  running moderation.blocks;
+  block uuid;
+  who text[] := p_moderators;
+begin
+  -- Of a lifted block only the date stays, for the browsers that still have it.
+  update moderation.blocks b set code = null where b.code = new_code and (b.lifted or b.until <= moderation.today());
+
+  select * into running from moderation.blocks b where b.code = new_code for update;
+  if found then
+    block := running.id;
+    -- What two decided stays a decision of two.
+    if cardinality(running.moderators) > cardinality(p_moderators) then
+      who := running.moderators;
+    end if;
+    if new_until > running.until and p_lengthen then
+      insert into moderation.blocks (until) values (running.until);
+    end if;
+    update moderation.blocks b
+    set until = case when p_lengthen then greatest(b.until, new_until) else b.until end,
+        moderators = who,
+        waits = b.waits or p_waits
+    where b.id = block;
+  else
+    -- The browsers in which the account is signed in at this moment, and only
+    -- those: later ones could belong to somebody else.
+    insert into moderation.blocks (code, until, moderators, waits, browsers)
+    select new_code, new_until, p_moderators, p_waits, array_agg(c.code order by random())
+    from (
+      select moderation.code('browser', s.id::text) as code from auth.sessions s where s.user_id = p_account
+      union all
+      select extensions.gen_random_bytes(32)
+      from generate_series(1, (select case when count(*) = 0 then 8 else (8 - count(*) % 8) % 8 end from auth.sessions s where s.user_id = p_account))
+    ) c
+    returning id into block;
+  end if;
+
+  -- What an earlier block of this account hid belongs to this one now.
+  update moderation.hidden h
+  set block_id = block, judged = false, back_at = null,
+      moderators = who,
+      reason = case when who = p_moderators then p_reason else h.reason end,
+      hour = case when who = p_moderators then date_trunc('hour', now()) else h.hour end
+  where h.block_id is not null
+    and h.sighting_id in (select r.sighting_id from public.sighting_reporters r where r.reporter_id = p_account);
+
+  insert into moderation.hidden as h (sighting_id, block_id, judged, level, moderators, reason)
+  select s.id, block, true, case when s.confirm_count >= 2 then 0 else 2 end, who, p_reason
+  from public.sightings s where s.id = p_sighting
+  on conflict (sighting_id) where block_id is not null
+  do update set judged = true, goes_at = null,
+                level = case when h.goes_at is null then greatest(h.level, excluded.level) else excluded.level end;
+
+  insert into moderation.hidden as h (sighting_id, block_id, level, moderators, reason, goes_at)
+  select s.id, block, 2, who, p_reason, 'infinity'
+  from public.sightings s
+  join public.sighting_reporters r on r.sighting_id = s.id
+  where r.reporter_id = p_account and s.id <> p_sighting and s.expires_at > now() and s.confirm_count < 2
+  on conflict (sighting_id) where block_id is not null
+  do update set level = 2, goes_at = 'infinity' where h.level = 0;
+  perform moderation.spread(block, false);
+
+  perform moderation.refresh_report(p_sighting);
+end;
+$$;
+
+-- Everything of a block, in the same order.
+create function moderation.lock_block(p_block uuid)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  perform 1 from public.sightings s
+  where s.id in (select h.sighting_id from moderation.hidden h where h.block_id = p_block)
+  order by s.id
+  for no key update;
+  perform 1 from moderation.blocks b where b.id = p_block for update;
+end;
+$$;
+
+-- Ends a block early. Only the code and the date stay, until that date: so the
+-- marker can be taken out of the person's browsers. The reports come back one
+-- by one within half an hour.
+create function moderation.lift_block(p_block uuid)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  perform moderation.lock_block(p_block);
+  delete from moderation.requests q
+  where q.block_id = p_block
+     or (q.what in ('block', 'delete') and q.sighting_id in (select h.sighting_id from moderation.hidden h where h.block_id = p_block));
+  update moderation.blocks b set lifted = true, moderators = null, browsers = null, waits = false where b.id = p_block;
+  delete from moderation.hidden h where h.block_id = p_block and (h.level = 0 or h.goes_at is not null);
+  update moderation.hidden h set back_at = 'infinity' where h.block_id = p_block and h.back_at is null;
+  perform moderation.spread(p_block, true);
+end;
+$$;
+
+-- For the owner. Lifts a block, whoever made it: by its number in overview(),
+-- by the account's id, or by its username.
+--   select moderation.lift('some_username');
+create function moderation.lift(p_whose text)
+returns text
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  block uuid;
+begin
+  select b.id into block from moderation.blocks b
+  where not b.lifted
+    and (b.id::text = lower(btrim(p_whose))
+         or b.code = (
+           select moderation.code('account', u.id::text) from auth.users u
+           where u.id::text = lower(btrim(p_whose)) or u.email = lower(btrim(p_whose)) || '@icepik.invalid'));
+  if not found then
+    raise exception 'Stopped before changing anything: there is no block with this number, account or username.';
+  end if;
+  perform moderation.lift_block(block);
+  perform moderation.note(null, 'lift', null, 'the owner has lifted a block.');
+  return 'Lifted. Its reports come back within half an hour.';
+end;
+$$;
+
+-- For the owner: brings back what this moderator hid, alone or with another
+-- one, lifts the blocks and ends the requests. Works while the site is locked,
+-- and also when the moderator is already removed.
+--   select moderation.undo('Ana');
+create function moderation.undo(p_name text)
+returns text
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  one uuid;
+  reports integer := 0;
+  blocks integer := 0;
+begin
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  for one in
+    select s.id from public.sightings s
+    where s.id in (select h.sighting_id from moderation.hidden h where p_name = any(h.moderators))
+    order by s.id
+    for no key update
+  loop
+    if exists (select 1 from moderation.hidden h where h.sighting_id = one and h.block_id is null and p_name = any(h.moderators)) then
+      perform moderation.restore_report(one);
+      reports := reports + 1;
+    end if;
+  end loop;
+  for one in
+    select b.id from moderation.blocks b
+    where p_name = any(b.moderators) or exists (select 1 from moderation.hidden h where h.block_id = b.id and h.back_at is null and p_name = any(h.moderators))
+    order by b.id
+  loop
+    perform moderation.lift_block(one);
+    blocks := blocks + 1;
+  end loop;
+  delete from moderation.requests q where q.asked_by = p_name;
+  perform moderation.note(null, 'undo', null, 'the owner has undone what ' || p_name || ' did: ' || reports || ' hidden, ' || blocks || ' blocked.');
+  return 'Brought back: ' || reports || '. Blocks lifted: ' || blocks || ', their reports come back within half an hour.';
+end;
+$$;
+
+-- Whoever deletes an account, only the date of its block stays, so that the
+-- marker goes on working. A mistake here never stops a deletion.
+create function moderation.forget_account()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  update moderation.blocks b
+  set code = null, moderators = null, browsers = null, waits = false
+  where b.code = moderation.code('account', old.id::text);
+  return null;
+exception
+  when others then
+    return null;
+end;
+$$;
+
+create trigger after_profile_delete
+  after delete on public.profiles
+  for each row execute function moderation.forget_account();
+
+-- The marker of a block is its end date and a signature, the same for everyone
+-- with that date. ICEPik's server makes the same one:
+--   base64url(HMAC-SHA256(marker key as 32 bytes, 'icepik-until 2027-01-06'))
+create function moderation.marker(p_until date)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select moderation.to_text(extensions.hmac(convert_to('icepik-until ' || p_until, 'UTF8'), moderation.vault_key('icepik_block_marker_key'), 'sha256'));
+$$;
+
+-- Part of the profile that the app asks for:
+--   supabase.from('profiles').select('sightings_posted, votes_cast, blocked_until').maybeSingle()
+-- Always 56 characters, "s.2027-01-06.<43 characters>", so that Supabase's log
+-- of the answers' lengths says nothing. The first one says what it means:
+--   n  not blocked; the rest is made up
+--   b  blocked until that date; this browser gets no marker, its rest is made up
+--   m  blocked, and this browser gets the marker: the date and its signature
+--   d  the same, and the account waits to be deleted
+--   l  the block until that date was lifted; the rest is made up
+create function public.blocked_until(who public.profiles)
+returns text
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  block moderation.blocks;
+  state text := 'n';
+  ends date := moderation.today() + 1 + floor(random() * 31)::integer;
+  signature text := moderation.to_text(extensions.gen_random_bytes(32));
+begin
+  if who.id = auth.uid() then
+    select * into block from moderation.blocks b
+    where b.code = moderation.code('account', who.id::text) and b.until > moderation.today();
+    if found then
+      ends := block.until;
+      state := case when block.lifted then 'l' else 'b' end;
+      if not block.lifted and moderation.code('browser', auth.jwt() ->> 'session_id') = any(block.browsers)
+         and moderation.marker(block.until) is not null then
+        state := case when block.waits then 'd' else 'm' end;
+        signature := moderation.marker(block.until);
+      end if;
+    end if;
+  end if;
+  return state || '.' || ends || '.' || signature;
+end;
+$$;
+
+-- For ICEPik's server, every 10 minutes: the dates that no longer count,
+-- because every block that ended then was lifted.
+create function public.lifted_dates()
+returns setof date
+language sql
+stable
+security definer set search_path = ''
+as $$
+  select b.until from moderation.blocks b
+  where b.until > moderation.today()
+  group by b.until
+  having bool_and(b.lifted)
+  order by b.until;
+$$;
+
+-- For ICEPik's server, at a random moment after it has set the marker in a
+-- browser of an account that waits to be deleted. That browser's code turns
+-- into a made-up one. When no real one is left, the account can go.
+create function public.marker_is_set(p_session uuid)
+returns void
+language sql
+volatile
+security definer set search_path = ''
+as $$
+  update moderation.blocks b
+  set browsers = array_replace(b.browsers, moderation.code('browser', p_session::text), extensions.gen_random_bytes(32))
+  where b.waits and moderation.code('browser', p_session::text) = any(b.browsers);
+$$;
+
+revoke execute on function public.blocked_until(public.profiles) from public, anon, authenticated, service_role;
+revoke execute on function public.lifted_dates() from public, anon, authenticated, service_role;
+revoke execute on function public.marker_is_set(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.blocked_until(public.profiles) to authenticated;
+grant execute on function public.lifted_dates() to service_role;
+grant execute on function public.marker_is_set(uuid) to service_role;
+
+-- ---------------------------------------------------------------------
 -- Everything that needs a touch of the passkey
 -- ---------------------------------------------------------------------
 
@@ -3430,6 +3831,23 @@ begin
 end;
 $$;
 
+-- The second moderator agrees: as long as was asked for, or 30 days if the
+-- account is to be deleted. It then waits until its browsers have the marker.
+create function moderation.agree_to_block(p_request moderation.requests, p_account uuid, p_me text)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  perform moderation.block(p_request.sighting_id, p_account, coalesce(p_request.days, 30), array[p_request.asked_by, p_me],
+                           p_request.reason, true, p_request.what = 'delete');
+  delete from moderation.requests q
+  where q.id = p_request.id
+     or (q.sighting_id = p_request.sighting_id and q.what = 'block' and q.days <= coalesce(p_request.days, 30));
+end;
+$$;
+
 -- One action of a moderator whose passkey has just signed it. First the limit,
 -- then whether it is possible. p_handle and p_choices for each:
 --   open     a report   reason             the account behind it
@@ -3437,7 +3855,13 @@ $$;
 --                                          two (take_off: its text and photos
 --                                          at once)
 --   restore  a report                      what two hid, only by two
+--   block    a case     reason, days       1, 7 or 30 days. An account that has
+--                                          posted a lot: 1 day, and the rest
+--                                          only by two
+--   delete   a case     reason             blocks for 30 days (or 1), and asks
+--   lift     a block                       what two decided, only by two
 --   yes, no  a request                     never one's own
+-- A case is what only 'open' gives: nobody blocks an account unseen.
 create function moderation.act(p_me text, p_secret bytea, p_action text, p_handle text, p_choices jsonb)
 returns jsonb
 language plpgsql
@@ -3453,13 +3877,18 @@ declare
   request moderation.requests;
   before moderation.hidden;
   agreed boolean;
+  account uuid;
+  established boolean;
+  for_days integer;
 begin
   -- Only the choices that this action has, each with a value it may have.
   if jsonb_typeof(choices) <> 'object'
-     or choices - (case p_action when 'open' then array['reason'] when 'hide' then array['reason', 'take_off'] else '{}' end) <> '{}'
-     or (p_action in ('open', 'hide')
+     or choices - (case p_action when 'open' then array['reason'] when 'hide' then array['reason', 'take_off']
+                               when 'block' then array['reason', 'days'] when 'delete' then array['reason'] else '{}' end) <> '{}'
+     or (p_action in ('open', 'hide', 'block', 'delete')
          and (reason is null or reason not in ('not_true', 'shows_who', 'threat', 'same_text', 'not_ice')))
-     or (choices ? 'take_off' and jsonb_typeof(choices -> 'take_off') <> 'boolean') then
+     or (choices ? 'take_off' and jsonb_typeof(choices -> 'take_off') <> 'boolean')
+     or (p_action = 'block' and coalesce(choices -> 'days', 'null') not in ('1', '7', '30')) then
     return moderation.refuse('input');
   end if;
 
@@ -3534,8 +3963,82 @@ begin
     perform moderation.did(p_me, 'restore asked', before.reason);
     return jsonb_build_object('ok', true, 'done', 'asked');
 
+  elsif p_action in ('block', 'delete') then
+    sighting := moderation.from_handle(p_secret, 'case', p_handle);
+    account := moderation.lock_account(sighting);
+    if moderation.left_of(p_me, p_action) = 0 then
+      return moderation.refuse('limit');
+    end if;
+    if not exists (select 1 from public.sightings s where s.id = sighting and s.expires_at > now()) then
+      return moderation.refuse('gone');
+    end if;
+    if account is null then
+      return moderation.refuse('author_gone');
+    end if;
+    if moderation.code('account', account::text) is null then
+      return moderation.refuse('unavailable');
+    end if;
+    select moderation.is_established(p) into established from public.profiles p where p.id = account;
+    for_days := case when p_action = 'delete' then 30 else (choices ->> 'days')::integer end;
+
+    -- What one can't do alone is a request, unless somebody else has asked for
+    -- the same: that makes two.
+    if p_action = 'delete' or (established and for_days > 1) then
+      select * into request from moderation.requests q
+      where q.sighting_id = sighting and q.what = p_action and q.days is not distinct from case when p_action = 'block' then for_days end;
+      if request.asked_by = p_me then
+        return moderation.refuse('own');
+      end if;
+      if request.id is not null then
+        perform moderation.agree_to_block(request, account, p_me);
+        perform moderation.did(p_me, p_action || case when p_action = 'block' then ' ' || for_days else '' end || ' agreed', reason,
+                               request.asked_by || ' and ' || p_me || ' have blocked an account.');
+        return jsonb_build_object('ok', true, 'done', 'blocked', 'days', for_days, 'asked', false);
+      end if;
+      insert into moderation.requests (sighting_id, what, days, reason, asked_by)
+      values (sighting, p_action, case when p_action = 'block' then for_days end, reason, p_me);
+      agreed := false;
+    end if;
+    perform moderation.block(sighting, account, case when established then 1 else for_days end, array[p_me], reason, not established, false);
+    perform moderation.did(p_me, p_action || ' ' || case when established then 1 else for_days end || case when p_action = 'block' and not agreed then ' asked ' || for_days else '' end,
+                           reason, p_me || ' has blocked an account.');
+    return jsonb_build_object('ok', true, 'done', 'blocked', 'days', case when established then 1 else for_days end, 'asked', agreed is not null);
+
+  elsif p_action = 'lift' then
+    -- As long as a report that it hid would still be on the map. After that,
+    -- only the owner can: moderation.lift().
+    perform moderation.lock_block(moderation.from_handle(p_secret, 'block', p_handle));
+    if moderation.left_of(p_me, 'lift') = 0 then
+      return moderation.refuse('limit');
+    end if;
+    select h.* into before from moderation.hidden h
+    join public.sightings s on s.id = h.sighting_id
+    where h.block_id = moderation.from_handle(p_secret, 'block', p_handle) and h.back_at is null and s.expires_at > now()
+    order by s.expires_at desc, s.id limit 1;
+    if not found then
+      return moderation.refuse('gone');
+    end if;
+    select * into request from moderation.requests q where q.block_id = before.block_id;
+    agreed := request.asked_by <> p_me;
+    if cardinality(before.moderators) = 1 or agreed then
+      perform moderation.lift_block(before.block_id);
+      perform moderation.did(p_me, case when agreed then 'lift agreed' else 'lift' end, before.reason,
+                             case when agreed then request.asked_by || ' and ' || p_me || ' have' else p_me || ' has' end || ' lifted a block.');
+      return jsonb_build_object('ok', true, 'done', 'lifted');
+    end if;
+    if request.id is not null then
+      return moderation.refuse('own');
+    end if;
+    insert into moderation.requests (sighting_id, block_id, what, reason, asked_by)
+    values (before.sighting_id, before.block_id, 'lift', before.reason, p_me);
+    perform moderation.did(p_me, 'lift asked', before.reason);
+    return jsonb_build_object('ok', true, 'done', 'asked');
+
   elsif p_action in ('yes', 'no') then
     select * into request from moderation.requests q where q.id = moderation.from_handle(p_secret, 'request', p_handle);
+    if request.what in ('block', 'delete') then
+      account := moderation.lock_account(request.sighting_id);
+    end if;
     target := moderation.lock_report(request.sighting_id);
     if moderation.left_of(p_me, p_action) = 0 then
       return moderation.refuse('limit');
@@ -3558,9 +4061,19 @@ begin
       perform moderation.hide_report(target.id, array[request.asked_by, p_me], request.reason);
     elsif request.what = 'restore' then
       perform moderation.restore_report(target.id);
+    elsif request.what = 'lift' then
+      perform moderation.lift_block(request.block_id);
+    elsif account is null then
+      return moderation.refuse('author_gone');
+    elsif moderation.code('account', account::text) is null then
+      return moderation.refuse('unavailable');
+    else
+      perform moderation.agree_to_block(request, account, p_me);
     end if;
-    perform moderation.did(p_me, 'yes ' || request.what, request.reason);
-    return jsonb_build_object('ok', true, 'done', case request.what when 'hide' then 'hidden' else 'restored' end);
+    perform moderation.did(p_me, 'yes ' || request.what || coalesce(' ' || request.days, ''), request.reason,
+                           case when request.what in ('block', 'delete') then request.asked_by || ' and ' || p_me || ' have blocked an account.'
+                                when request.what = 'lift' then request.asked_by || ' and ' || p_me || ' have lifted a block.' end);
+    return jsonb_build_object('ok', true, 'done', case request.what when 'hide' then 'hidden' when 'restore' then 'restored' when 'lift' then 'lifted' else 'blocked' end);
   end if;
 
   return moderation.refuse('input');

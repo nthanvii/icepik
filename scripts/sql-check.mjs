@@ -426,7 +426,7 @@ checks: try {
   check("Visitors and signed-in people can call only the functions meant for them", () => {
     const may = ["anon", "authenticated"].map((role) => sql(`select string_agg(proname, ' ' order by proname) from pg_proc
       where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('${role}', oid, 'execute')`, "fresh"));
-    return may.join(" | ") === "distance_m mod_act mod_alive mod_challenge mod_end mod_login mod_read sighting_photo | create_recovery_key delete_my_account delete_my_sighting distance_m has_recovery_key reserve_sighting_photo sighting_photo vote_on_sighting" || may.join(" | ");
+    return may.join(" | ") === "distance_m mod_act mod_alive mod_challenge mod_end mod_login mod_read sighting_photo | blocked_until create_recovery_key delete_my_account delete_my_sighting distance_m has_recovery_key reserve_sighting_photo sighting_photo vote_on_sighting" || may.join(" | ");
   });
 
   // --- The rules for a sighting -------------------------------------------

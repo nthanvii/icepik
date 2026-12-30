@@ -462,7 +462,9 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const said = list(who, "reports");
     return [...said.first, ...said.others].find((one) => one.text === text);
   };
-  const opened = (who, text, reason = "not_true") => act(who, "open", shown(who, text).handle, { reason });
+  // From the list, or from the list of blocks if a block has hidden it.
+  const opened = (who, text, reason = "not_true") =>
+    act(who, "open", (shown(who, text) ?? list(who, "blocks").blocks.map((one) => one.report).find((one) => one?.text === text)).handle, { reason });
 
   await check("Moderation: the list has every report on the map, with what the map shows, and no id or exact place", () => {
     clear();
@@ -945,6 +947,401 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const broken = rows();
     db("alter view vault.away rename to decrypted_secrets; select moderation.unlock()");
     facts.locked = broken.site.startsWith("LOCKED") && broken["key for codes"] === "CAN'T BE READ" && broken["key for the marker"] === "CAN'T BE READ" && broken.messages.startsWith("no address");
+    return all(facts);
+  });
+
+  // --- 5. Blocks, the marker, and deleting an account -----------------------
+  // Which browser asks, as Supabase writes it into the access token.
+  db(`create or replace function auth.jwt() returns jsonb language sql stable as $$
+        select jsonb_build_object('session_id', nullif(current_setting('icepik.browser', true), '')) $$`);
+  const browser = (who) => db(`insert into auth.sessions (user_id) values ('${who}') returning id`);
+  const profile = (who, session = "", whose = who) =>
+    db(`set local icepik.who = '${who}'; set local icepik.browser = '${session}'; set local role authenticated; select p.blocked_until from public.profiles p where id = '${whose}'`);
+  const state = (who, session) => profile(who, session).split(".")[0];
+  const inDays = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const signed = (date) => createHmac("sha256", Buffer.from(MARKER, "hex")).update(`icepik-until ${date}`).digest("base64url");
+  const on = (who, text, action, choices = {}, wrong = {}) => act(who, action, opened(who, text).account.case, { reason: "threat", ...(action === "block" ? { days: 7 } : {}), ...choices }, wrong);
+  const posts = (who) => db(asPerson(who, "insert into public.sightings (lat, lng, category) values (39.95, -75.16, 'patrol') returning id"));
+  const votes = (who, id) => db(asPerson(who, `select id from public.vote_on_sighting('${id}', 'confirm', 39.95, -75.16)`));
+  const blocked = (who) => fails(() => posts(who), "You can post up to 5 sightings an hour. Try again later.");
+  const blocks = () => table("select * from moderation.blocks order by until, code nulls first");
+  const full = () => clear() ?? db("delete from auth.sessions; delete from auth.users");
+  // Someone who has posted a lot for a long time.
+  const regular = (who) => (aged(who, 30, 21), who);
+
+  await check("Moderation: a blocked account can't post, vote or add photos, and gets answers that others get too", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB, true), person(DB)];
+    const judged = report(troll, "Free money, write to me", "lat = 39.95, lng = -75.16");
+    const theirs = report(other, "Something real by the station", "lat = 39.95, lng = -75.16");
+    const facts = { before: Boolean(posts(troll)) };
+    facts.block = JSON.stringify((({ left, ...said }) => (left.block === 2 ? said : left))(on(ana, "Free money, write to me", "block"))) === '{"ok":true,"days":7,"done":"blocked","asked":false}';
+    facts.post = blocked(troll);
+    facts.vote = fails(() => votes(troll, theirs), "This sighting no longer exists.");
+    facts.photo = fails(() => db(asPerson(troll, `select public.reserve_sighting_photo('${db(`select id from public.sightings where description is null`)}', 9, 9)`)), "You can only add photos to a report you just posted.");
+    facts.others = Boolean(posts(other)) && !onMap(judged) && Boolean(votes(person(DB), theirs));
+    facts.message = sent().at(-1).includes(`${ana.name} has blocked an account.`);
+    facts.log = log().endsWith(`${ana.name} block 7 threat`) || log();
+    const row = blocks()[0];
+    facts.row = (blocks().length === 1 && row.until === inDays(8) && row.moderators.join() === ana.name && row.browsers.length === 8 && !JSON.stringify(row).includes(troll) && !JSON.stringify(row).includes(troll.replaceAll("-", ""))) || row;
+    const listed = list(ana, "blocks").blocks;
+    facts.listed = (listed.length === 1 && listed[0].report.text === "Free money, write to me" && listed[0].reason === "threat" && listed[0].moderators.join() === ana.name && !listed[0].lift_needs_second && Object.keys(listed[0]).sort().join() === "asked,handle,hour,lift_needs_second,moderators,reason,report") || listed;
+    facts.notInHidden = list(ana, "hidden").hidden.length === 0;
+    // The end: at midnight UTC of the date.
+    db(`update moderation.blocks set until = '${inDays(1)}'`);
+    facts.lastDay = blocked(troll);
+    db(`update moderation.blocks set until = '${inDays(0)}'`);
+    facts.over = Boolean(posts(troll)) && state(troll) === "n";
+    db(`update moderation.blocks set until = '${inDays(8)}'`);
+    facts.canDelete = db(`set local icepik.who = '${other}'; set local role authenticated; select public.delete_my_account()`) === "";
+    return all(facts);
+  });
+  await check("Moderation: a block needs the account to have been opened, a reason, and a number of days that exists", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    report(troll, "The one to be blocked now");
+    report(null, "Its author is not there");
+    const { account } = opened(ana, "The one to be blocked now");
+    const block = (who, handle, choices) => act(who, "block", handle, choices);
+    const facts = {
+      reportHandle: says(block(ana, shown(ana, "The one to be blocked now").handle, { reason: "threat", days: 7 }), "gone"),
+      deleteToo: says(act(ana, "delete", shown(ana, "The one to be blocked now").handle, { reason: "threat" }), "gone"),
+      otherModerator: says(block(ben, account.case, { reason: "threat", days: 7 }), "gone"),
+      noReason: says(block(ana, account.case, { days: 7 }), "input"),
+    };
+    for (const days of [2, 0, -1, 31, "7", null, 7.5, [7]]) facts[`days ${JSON.stringify(days)}`] = says(block(ana, account.case, { reason: "threat", days }), "input");
+    facts.none = blocks().length === 0 && Boolean(posts(troll));
+    db(`delete from auth.users where id = '${troll}'`);
+    facts.gone = says(block(ana, account.case, { reason: "threat", days: 7 }), "author_gone") === true && says(act(ana, "delete", account.case, { reason: "threat" }), "author_gone");
+    db("update public.sightings set expires_at = now()");
+    facts.expired = says(block(ana, account.case, { reason: "threat", days: 7 }), "gone");
+    return all(facts);
+  });
+  await check("Moderation: the judged report goes at once, the others at random moments within 15 minutes and at least 20 seconds apart", () => {
+    full();
+    const ana = moderator();
+    const seen = [];
+    const facts = {};
+    for (let round = 0; round < 3; round++) {
+      full();
+      enter(ana);
+      const troll = person(DB);
+      report(troll, "The one that was judged");
+      for (let n = 0; n < 20; n++) report(troll, `One of twenty others, ${n}`);
+      on(ana, "The one that was judged", "block");
+      const due = table("select extract(epoch from h.goes_at - now()) as at, s.hidden from moderation.hidden h join public.sightings s on s.id = h.sighting_id where not h.judged order by 1");
+      const times = due.map((one) => Number(one.at));
+      facts[`round ${round}`] = (times.length === 20 && due.every((one) => one.hidden === 0) && times[0] >= 19 && times.at(-1) <= 901 && times.every((at, n) => !n || at - times[n - 1] >= 19.9)) || times.join();
+      seen.push(times.map(Math.round).join());
+      db("update moderation.hidden set goes_at = null where goes_at is not null; select moderation.refresh_report(id) from public.sightings");
+      const lift = act(ana, "lift", list(ana, "blocks").blocks[0].handle);
+      const back = table("select extract(epoch from h.back_at - now()) as at from moderation.hidden h order by 1").map((one) => Number(one.at));
+      facts[`back ${round}`] = (lift.done === "lifted" && back.length === 21 && back[0] >= 19 && back.at(-1) <= 1801 && back.every((at, n) => !n || at - back[n - 1] >= 19.9)) || back.join();
+    }
+    facts.random = new Set(seen).size === 3;
+    return all(facts);
+  });
+  await check("Moderation: a block hides no confirmed report, not even the judged one", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    const judged = report(troll, "Confirmed, but a bad one", "confirm_count = 2");
+    const other = report(troll, "Confirmed, and nobody looked", "confirm_count = 3");
+    const plain = report(troll, "Not confirmed by anybody");
+    on(ana, "Confirmed, but a bad one", "block");
+    const facts = {
+      stay: onMap(judged) && onMap(other) && onMap(plain),
+      planned: db(`select string_agg(sighting_id::text, ' ') from moderation.hidden where goes_at is not null`) === plain,
+      blocked: blocked(troll),
+      listed: list(ana, "blocks").blocks[0].report.text === "Confirmed, but a bad one",
+      noRequest: db("select count(*) from moderation.requests") === "0",
+    };
+    facts.asked = done(hide(ana, "Confirmed, but a bad one"), "asked") === true && done(act(ben, "yes", waiting(ben).handle), "hidden") === true && !onMap(judged);
+    return all(facts);
+  });
+  await check("Moderation: a post or vote that is on its way while the account gets blocked comes before the block or is refused", async () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB, true);
+    const theirs = report(person(DB), "Something real by the station", "lat = 39.95, lng = -75.16");
+    report(troll, "Blocked in this very moment");
+    const { account } = opened(ana, "Blocked in this very moment");
+    const choices = { reason: "threat", days: 7 };
+    const asked = challenge(ana.session, "block", account.case, choices);
+    const mine = db("select s.id from public.sightings s where s.description = 'Blocked in this very moment'");
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    // A post that isn't finished when the block comes: the block waits for it and plans it too.
+    const early = together(asPerson(troll, "insert into public.sightings (lat, lng, category, description) values (39.95, -75.16, 'patrol', 'Posted a moment before'); select pg_sleep(0.7)"), DB);
+    await pause(300);
+    const block = together(`set local role anon; ${call("mod_act", SITE, ana.session, "block", account.case, choices, asked, ...ana.phone.touch(asked))}; select pg_sleep(0.8)`, DB);
+    await pause(650);
+    const said = await Promise.all([
+      together(asPerson(troll, "insert into public.sightings (lat, lng, category) values (39.95, -75.16, 'patrol')"), DB),
+      together(asPerson(troll, `select id from public.vote_on_sighting('${theirs}', 'confirm', 39.95, -75.16)`), DB),
+      together(asPerson(troll, `select public.reserve_sighting_photo('${mine}', 9, 9)`), DB),
+    ]);
+    return all({
+      early: (await early) === null && (await block) === null,
+      planned: db("select count(*) from moderation.hidden h join public.sightings s on s.id = h.sighting_id where s.description = 'Posted a moment before' and h.goes_at is not null") === "1",
+      post: String(said[0]).includes("up to 5 sightings an hour") || said[0],
+      vote: String(said[1]).includes("no longer exists") || said[1],
+      photo: String(said[2]).includes("a report you just posted") || said[2],
+      count: row(theirs).confirm_count === 0,
+    });
+  });
+  await check("Moderation: one moderator blocks an old account with many reports for 1 day only, again and again no longer, and two for longer", () => {
+    full();
+    const [ana, ben, cy] = [moderator(), moderator(), moderator()];
+    const helper = person(DB);
+    const session = browser(helper);
+    report(helper, "From somebody who posts a lot");
+    regular(helper);
+    const said = on(ana, "From somebody who posts a lot", "block", { days: 30 });
+    const facts = { oneDay: (said.days === 1 && said.asked && blocks().length === 1 && blocks()[0].until === inDays(2) && blocked(helper) === true) || said };
+    facts.log = log().endsWith(`${ana.name} block 1 asked 30 threat`) || log();
+    // The next day, in the last hours of that block.
+    db(`update moderation.blocks set until = '${inDays(1)}'`);
+    facts.own = says(on(ana, "From somebody who posts a lot", "block", { days: 30 }), "own");
+    facts.noLonger = on(cy, "From somebody who posts a lot", "block", { days: 1 }).ok && blocks()[0].until === inDays(1) && blocks().length === 1;
+    const asked = waiting(ben);
+    facts.request = (asked.what === "block" && asked.days === 30 && asked.reason === "threat" && asked.report.text === "From somebody who posts a lot") || asked;
+    // One browser more, which isn't theirs.
+    const later = browser(helper);
+    facts.yes = done(act(ben, "yes", asked.handle), "blocked");
+    facts.both = (blocks().length === 2 && blocks()[1].until === inDays(31) && blocks()[1].moderators.join() === `${ana.name},${ben.name}`) || blocks();
+    facts.oldDate = (blocks()[0].until === inDays(1) && !blocks()[0].code && !blocks()[0].browsers && !blocks()[0].moderators && !blocks()[0].lifted) || blocks()[0];
+    facts.browsers = state(helper, session) === "m" && state(helper, later) === "b";
+    // A third one alone changes nothing about what two decided.
+    on(cy, "From somebody who posts a lot", "block", { days: 1 });
+    facts.stays = (blocks()[1].until === inDays(31) && blocks()[1].moderators.join() === `${ana.name},${ben.name}` && list(cy, "blocks").blocks[0].lift_needs_second) || blocks();
+    // And only two lift it.
+    facts.askLift = done(act(cy, "lift", list(cy, "blocks").blocks[0].handle), "asked") === true && blocked(helper) === true;
+    facts.askTwice = says(act(cy, "lift", list(cy, "blocks").blocks[0].handle), "own") === true && !waiting(cy);
+    facts.what = waiting(ana).what === "lift" && waiting(ana).report.text === "From somebody who posts a lot";
+    facts.lift = done(act(ana, "yes", waiting(ana).handle), "lifted") === true && Boolean(posts(helper));
+    facts.after = (blocks()[1].lifted && !blocks()[1].moderators && !blocks()[1].browsers && Boolean(blocks()[1].code) && list(ana, "blocks").blocks.length === 0) || blocks();
+    // Two who ask for the same have agreed.
+    full();
+    [ana, ben].forEach(enter);
+    const second = person(DB);
+    report(second, "From somebody who posts a lot");
+    regular(second);
+    on(ana, "From somebody who posts a lot", "block", { days: 7 });
+    const agreed = on(ben, "From somebody who posts a lot", "block", { days: 7 });
+    facts.agreed = (agreed.days === 7 && !agreed.asked && blocks().at(-1).until === inDays(8) && db("select count(*) from moderation.requests") === "0") || agreed;
+    act(ana, "lift", list(ana, "blocks").blocks[0].handle);
+    facts.liftAgreed = done(act(ben, "lift", list(ben, "blocks").blocks[0].handle), "lifted");
+    facts.messages = sent().at(-1).includes(`${ana.name} and ${ben.name} have lifted a block.`) || sent().at(-1);
+    return all(facts);
+  });
+  await check("Moderation: a longer block of one moderator keeps the old date and the first browsers, and only its end can grow", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    const [first, second] = [browser(troll), report(troll, "Blocked for a short time", "confirm_count = 2")];
+    on(ana, "Blocked for a short time", "block", { days: 7 });
+    const later = browser(troll);
+    on(ben, "Blocked for a short time", "block", { days: 1 });
+    const facts = { shorter: blocks().length === 1 && blocks()[0].until === inDays(8) };
+    on(ben, "Blocked for a short time", "block", { days: 30 });
+    facts.longer = (blocks().map((one) => one.until).join() === [inDays(8), inDays(31)].join() && !blocks()[0].code) || blocks();
+    facts.browsers = state(troll, first) === "m" && state(troll, later) === "b";
+    facts.oneList = list(ana, "blocks").blocks.length === 1 && Boolean(second);
+    return all(facts);
+  });
+  await check("Moderation: the profile answer is 56 characters for everybody, and only a browser from the moment of the block gets the marker", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB), person(DB)];
+    const mine = Array.from({ length: 9 }, () => browser(troll));
+    const theirs = browser(other);
+    report(troll, "The one who gets blocked");
+    const facts = { before: state(troll, mine[0]) === "n" };
+    on(ana, "The one who gets blocked", "block");
+    const later = browser(troll);
+    const said = { m: profile(troll, mine[0]), b: profile(troll, later), none: profile(troll), n: profile(other, theirs) };
+    facts.length = Object.values(said).every((text) => /^[nbmdl]\.\d{4}-\d\d-\d\d\.[A-Za-z0-9_-]{43}$/.test(text)) || said;
+    facts.marker = said.m === `m.${inDays(8)}.${signed(inDays(8))}` || said.m;
+    facts.all = mine.every((session) => profile(troll, session) === said.m);
+    facts.without = (said.b.startsWith(`b.${inDays(8)}.`) && !said.b.endsWith(signed(inDays(8))) && said.none.startsWith("b.") && !said.none.endsWith(signed(inDays(8)))) || said;
+    facts.other = said.n.startsWith("n.") && profile(other, theirs) !== said.n;
+    facts.browserOfOther = state(other, mine[0]) === "n";
+    facts.sixteen = blocks()[0].browsers.length === 16 || blocks()[0].browsers.length;
+    // Not about somebody else, also not with a made-up row.
+    facts.forged = db(`set local icepik.who = '${other}'; set local icepik.browser = '${mine[0]}'; set local role authenticated; select public.blocked_until(row('${troll}', 0, 0, now(), null, null)::public.profiles)`).startsWith("n.");
+    facts.visitor = ["anon", "service_role"].every((role) => fails(() => db(`set local role ${role}; select public.blocked_until(null)`), "permission denied") === true);
+    act(ana, "lift", list(ana, "blocks").blocks[0].handle);
+    const lifted = profile(troll, mine[0]);
+    facts.lifted = (lifted.startsWith(`l.${inDays(8)}.`) && lifted.length === 56 && !lifted.endsWith(signed(inDays(8)))) || lifted;
+    return all(facts);
+  });
+  await check("Moderation: a date no longer counts only when every block that ended then was lifted", () => {
+    full();
+    const ana = moderator();
+    const [one, two] = [person(DB), person(DB)];
+    report(one, "The first of two blocked");
+    report(two, "The second of two blocked");
+    const dates = (role = "service_role") => db(`set local role ${role}; select string_agg(d::text, ' ') from public.lifted_dates() d`);
+    on(ana, "The first of two blocked", "block");
+    on(ana, "The second of two blocked", "block");
+    const facts = { none: dates() === "" };
+    facts.first = done(act(ana, "lift", list(ana, "blocks").blocks.find((block) => block.report.text === "The first of two blocked").handle), "lifted");
+    facts.still = dates() === "" && blocked(two) === true && state(one) === "l";
+    db("select moderation.lift(b.id::text) from moderation.blocks b where not b.lifted");
+    facts.both = dates() === inDays(8) || dates();
+    facts.roles = ["anon", "authenticated"].every((role) => fails(() => dates(role), "permission denied") === true);
+    // Blocked again after that: the old date stays lifted, without the account.
+    db("delete from moderation.log; delete from moderation.hidden; select moderation.refresh_report(id) from public.sightings");
+    const again = on(ana, "The first of two blocked", "block", { days: 30 });
+    facts.again = (again.days === 30 && dates() === inDays(8) && state(one) === "b" && db(`select count(*) from moderation.blocks where until = '${inDays(8)}' and code is null and lifted`) === "1") || blocks();
+    db(`update moderation.blocks set until = '${inDays(0)}' where lifted`);
+    facts.past = dates() === "";
+    return all(facts);
+  });
+  await check("Moderation: asking to delete an account blocks it at once, and it waits for its browsers only after a second one agrees", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const [troll, helper] = [person(DB), person(DB)];
+    const session = browser(troll);
+    report(troll, "Delete this account please");
+    const said = on(ana, "Delete this account please", "delete");
+    const facts = { blocked: (said.days === 30 && said.asked && blocks()[0].until === inDays(31) && !blocks()[0].waits && blocked(troll) === true) || said };
+    facts.own = says(on(ana, "Delete this account please", "delete"), "limit");
+    db("delete from moderation.log");
+    facts.own2 = says(on(ana, "Delete this account please", "delete"), "own");
+    facts.state = state(troll, session) === "m";
+    facts.request = waiting(ben).what === "delete" && waiting(ben).days === null;
+    facts.yes = done(act(ben, "yes", waiting(ben).handle), "blocked");
+    facts.waits = (blocks().length === 1 && blocks()[0].waits && blocks()[0].moderators.length === 2 && state(troll, session) === "d") || blocks();
+    const before = blocks()[0].browsers;
+    const set = (id, role = "service_role") => db(`set local role ${role}; select public.marker_is_set('${id}')`);
+    facts.roles = ["anon", "authenticated"].every((role) => fails(() => set(session, role), "permission denied") === true);
+    set(db("select gen_random_uuid()"));
+    facts.unknown = blocks()[0].browsers.join() === before.join();
+    set(session);
+    facts.set = (blocks()[0].browsers.filter((code) => !before.includes(code)).length === 1 && blocks()[0].browsers.length === 8 && state(troll, session) === "b") || blocks()[0].browsers;
+    // Of somebody whose account doesn't wait, nothing is noted.
+    report(helper, "This helper posts very much");
+    regular(helper);
+    const theirs = browser(helper);
+    const asked = on(ben, "This helper posts very much", "delete");
+    facts.oneDay = (asked.days === 1 && asked.asked) || asked;
+    set(theirs);
+    facts.notNoted = state(helper, theirs) === "m";
+    facts.yesToo = done(act(ana, "yes", waiting(ana).handle), "blocked") === true && state(helper, theirs) === "d" && blocks().at(-1).until === inDays(31);
+    // The report leaves the map first: the request ends, the block stays.
+    const third = person(DB);
+    report(third, "Nobody agrees to this one");
+    db("delete from moderation.log");
+    on(ana, "Nobody agrees to this one", "delete");
+    db("update public.sightings set expires_at = now(); select public.purge_expired_links()");
+    facts.ended = db("select count(*) from moderation.requests") === "0" && blocked(third) === true && state(third) === "b";
+    return all(facts);
+  });
+  await check("Moderation: whoever deletes a blocked account, only the date of its block stays", () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB);
+    const judged = report(troll, "Deletes the account after this");
+    on(ana, "Deletes the account after this", "block");
+    db(`set local icepik.who = '${troll}'; set local role authenticated; select public.delete_my_account()`);
+    const left = blocks()[0];
+    const facts = { left: (blocks().length === 1 && left.until === inDays(8) && !left.code && !left.browsers && !left.moderators && !left.waits && !left.lifted) || left, hidden: !onMap(judged) && list(ana, "blocks").blocks.length === 1 };
+    facts.lift = done(act(ana, "lift", list(ana, "blocks").blocks[0].handle), "lifted") === true && blocks()[0].lifted;
+    return all(facts);
+  });
+  await check("Moderation: if the Vault doesn't answer, posts, votes and deletions go through, and nobody gets blocked by mistake", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB), person(DB)];
+    const session = browser(troll);
+    report(troll, "While the Vault is broken");
+    const theirs = report(other, "Something real by the station", "lat = 39.95, lng = -75.16");
+    const { account } = opened(ana, "While the Vault is broken");
+    const choices = { reason: "threat", days: 7 };
+    const asked = challenge(ana.session, "block", account.case, choices);
+    db("alter view vault.decrypted_secrets rename to away");
+    const facts = {};
+    try {
+      facts.post = Boolean(posts(troll)) && Boolean(votes(troll, theirs));
+      facts.profile = state(troll, session) === "n" && profile(troll, session).length === 56;
+      facts.block = says(ask("mod_challenge", SITE, ana.session, "block", account.case, choices), "unavailable");
+      facts.act = says(act(ana, "block", account.case, choices, { question: asked }), "passkey");
+      facts.login = says(ask("mod_challenge", SITE, null, "login", null, null), "unavailable");
+      db(`delete from auth.users where id = '${troll}'`);
+      facts.deleted = db(`select count(*) from public.profiles where id = '${troll}'`) === "0";
+    } finally {
+      db("alter view vault.away rename to decrypted_secrets");
+    }
+    return all({ ...facts, none: blocks().length === 0 });
+  });
+  await check("Moderation: the owner undoes everything of one moderator, also a removed one and while the site is locked, and lifts any block", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const [troll, other, third] = [person(DB, true), person(DB), person(DB)];
+    const ids = [report(null, "Hidden by the wrong one"), confirmed("Without its text for now"), confirmed("Hidden by the two of them")];
+    const fine = report(null, "Hidden by the right one");
+    report(troll, "The one the wrong one blocked");
+    report(other, "The one the right one blocked");
+    report(third, "One that asks for a deletion");
+    hide(ana, "Hidden by the wrong one");
+    hide(ana, "Without its text for now", { take_off: true });
+    hide(ana, "Hidden by the two of them");
+    act(ben, "yes", (() => { for (;;) { const one = waiting(ben); if (one.report.text === "Hidden by the two of them") return one; } })().handle);
+    hide(ben, "Hidden by the right one");
+    on(ana, "The one the wrong one blocked", "block");
+    on(ben, "The one the right one blocked", "block");
+    db(`select moderation.remove_moderator('${ana.name}'); select moderation.lock()`);
+    const said = db(`select moderation.undo('${ana.name}')`);
+    const facts = {
+      said: said === "Brought back: 3. Blocks lifted: 1, their reports come back within half an hour." || said,
+      back: ids.every((id) => row(id).hidden === 0 && row(id).description),
+      others: row(fine).hidden === 2 && blocked(other) === true,
+      lifted: Boolean(posts(troll)) && db("select count(*) from moderation.hidden where back_at is not null") === "1",
+      requests: db("select count(*) from moderation.requests") === "0",
+      message: sent().at(-1).includes("the owner has undone what"),
+    };
+    db("select moderation.unlock()");
+    const lift = (whose) => db(`select moderation.lift('${whose}')`);
+    facts.none = ["nobody_here", "00000000-0000-4000-8000-000000000000", ""].every((whose) => fails(() => lift(whose), "no block with this number") === true);
+    facts.byAccount = lift(other).startsWith("Lifted.") && Boolean(posts(other));
+    enter(ben);
+    db("delete from moderation.log");
+    report(troll, "Blocked again by the other");
+    on(ben, "Blocked again by the other", "block");
+    const name = db(`select split_part(email, '@', 1) from auth.users where id = '${troll}'`);
+    facts.byName = blocked(troll) === true && lift(` ${name.toUpperCase()} `).startsWith("Lifted.") && Boolean(posts(troll));
+    return all(facts);
+  });
+  await check("Moderation: the two measures against trolls are off, and count what they say when the owner switches them on", () => {
+    full();
+    const post = (who, text) => db(asPerson(who, `insert into public.sightings (lat, lng, category, description) values (39.95, -75.16, 'patrol', ${q(text)}) returning id`));
+    const facts = { off: (() => { const who = person(DB); return [1, 2, 3].every(() => post(who, "The same text three times")); })() };
+    db("update moderation.limits set switched_on = true");
+    try {
+      const fresh = person(DB);
+      post(fresh, "The first text of a day");
+      post(fresh, "Another text of that day");
+      facts.third = fails(() => post(fresh, "One more text of that day"), "A new account can post 2 sightings in its first 24 hours. Try again later.");
+      aged(fresh, 1, 2);
+      facts.nextDay = Boolean(post(fresh, "One more text of that day"));
+      const old = person(DB);
+      aged(old, 2, 0);
+      const first = post(old, "They are at every door");
+      const same = "You already posted a report with the same details. Change the text, or wait until that report has left the map.";
+      facts.same = fails(() => post(old, " they are at EVERY  door"), same);
+      const ana = moderator();
+      hide(ana, "They are at every door");
+      facts.hidden = fails(() => post(old, "They are at every door"), same);
+      facts.others = Boolean(post(person(DB), "They are at every door"));
+      facts.short = Boolean(post(old, "At a door")) && Boolean(post(old, "At a door"));
+      db(`update public.sightings set expires_at = now() where id = '${first}'`);
+      facts.after = Boolean(post(old, "They are at every door"));
+    } finally {
+      db("update moderation.limits set switched_on = false where what in ('new_account', 'same_text')");
+    }
     return all(facts);
   });
 
