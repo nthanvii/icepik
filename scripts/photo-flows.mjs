@@ -59,7 +59,7 @@
 //     deletes its file.
 //
 //   node scripts/photo-flows.mjs     against the stand-ins (see below)
-//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,lost,slow,card,allowed
+//   Options: --url http://127.0.0.1:3000  --only anonymous,new,refused,ready,covers,accounts,twice,presses,live,posting,form,lost,slow,since,card,allowed
 //            --shots <dir> (screenshots for a person, at device scale 2)
 //   --help lists them; it ends with summary{checks,passed,failed}.
 //
@@ -88,7 +88,7 @@ const args = cli({
   about: "drives the photos on reports in Chromium, against the stand-in (needs a build with NEXT_PUBLIC_FEATURES_FOR_CHECKS=photos).",
   flags: {
     url: "url:the app (default http://127.0.0.1:3000)",
-    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, form, lost, card, allowed)",
+    only: "a,b:only these flows (anonymous, new, refused, ready, covers, accounts, twice, presses, live, posting, form, lost, slow, since, card, allowed)",
     shots: "dir:screenshots for a person, at device scale 2",
   },
   example: "node scripts/photo-flows.mjs --only allowed",
@@ -1537,6 +1537,92 @@ const sooner = (context) =>
     window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 2500 : ms === 60000 ? 3000 : ms, ...rest);
   });
 
+const isReport = (request) => /"category"/.test(request.postData() ?? "");
+const wait = (page) => page.locator(".modal .report-actions .form-wait");
+const ownPosts = (page) => page.evaluate(() => [...document.querySelectorAll(".report-list .report-row")].filter((row) => row.textContent.includes("Your post")).length);
+
+// A report that hangs and is left, and what comes after it: another account,
+// or the same one saved or renewed.
+if (wants("since")) {
+  // The words of every report the stand-in has.
+  const onTheMap = async () => (await (await fetch(`${MOCK}/rest/v1/sightings?select=*`, { headers: { apikey: "test-anon-key" } })).json()).map((row) => row.description);
+  // The session as an hour later, and the page looks at it again.
+  const renewSession = async (page) => {
+    const name = "sb-127-auth-token";
+    const kept = (await page.context().cookies(page.url())).find((cookie) => cookie.name === name);
+    const session = JSON.parse(Buffer.from(decodeURIComponent(kept.value).replace(/^base64-/, ""), "base64url").toString("utf8"));
+    const old = Buffer.from(JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 })).toString("base64url");
+    await page.context().addCookies([{ name, value: `base64-${old}`, url }]);
+    await page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  };
+  for (const since of ["another account", "another account, and the answer got lost", "the account saved", "its session renewed"]) {
+    // Closed while it hangs. Then a report of the same kind on the same spot:
+    // from another account it is a new one, from the same account it is not.
+    const other = /another/.test(since);
+    const page = await newPage({ before: sooner });
+    let account = null;
+    if (other) {
+      const elsewhere = await newPage();
+      account = await saveAccount(elsewhere);
+      await elsewhere.context().close();
+    }
+    const answer = gate();
+    let sent = 0;
+    await page.route(page.url(), async (route) => {
+      if (route.request().method() !== "POST" || !isReport(route.request()) || sent++) return route.fallback();
+      const response = await route.fetch().catch(() => null);
+      await answer.opened;
+      await (response && !/lost/.test(since) ? route.fulfill({ response }) : route.abort()).catch(() => {});
+    });
+    const write = async (words) => {
+      await openReportForm(page);
+      await page.waitForTimeout(600);
+      await page.locator(".modal .choice").first().click();
+      await page.locator(".modal textarea").fill(words);
+      await pressPost(page);
+    };
+    await write("One van");
+    await wait(page).waitFor({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    if (other) await login(page, account);
+    else if (/saved/.test(since)) await saveAccount(page);
+    else {
+      // What a renewal tells the page: the same account, a new session.
+      // The map isn't loaded again meanwhile: a report that is on it when a
+      // form opens is known, and the next one is meant as another.
+      await page.route(/\/rest\/v1\/sightings\?/, (route) => (route.request().method() === "GET" ? route.abort() : route.fallback()));
+      const renewed = page.waitForResponse((response) => /grant_type=refresh_token/.test(response.url()), { timeout: 10000 });
+      await renewSession(page);
+      await renewed;
+      await page.waitForTimeout(500);
+    }
+    await write("Two vans");
+    if (other) {
+      const posted = await waitNotice(page, /^Sighting posted\./).then(() => true, () => false);
+      const card = await page.locator(".detail-card").textContent({ timeout: 5000 }).catch(() => "");
+      check(`A slow report that was left, and since then ${since}: the next one is sent like any other`, posted && sent === 2 && /Two vans/.test(card) && !/One van/.test(card), `${sent} sent: ${card.slice(0, 200)}`);
+      await page.locator(".notice button").click().catch(() => {});
+      await page.waitForTimeout(600);
+      answer.open();
+      await page.waitForTimeout(2500);
+      const now = await notice(page);
+      const all = await onTheMap();
+      check("...and nothing is said about the first", !/posted|added/i.test(now) && all.includes("One van") && all.includes("Two vans") && (await ownPosts(page)) === 1, JSON.stringify({ now, all, own: await ownPosts(page) }));
+    } else {
+      await wait(page).waitFor({ timeout: 5000 }).catch(() => {});
+      await page.unroute(/\/rest\/v1\/sightings\?/);
+      answer.open();
+      await waitNotice(page, /posted/i).catch(() => {});
+      await page.waitForTimeout(1500);
+      check(`A slow report that was left, and since then ${since}: the same one again makes no second pin`, sent === 1 && (await ownPosts(page)) === 1, `${sent} sent, ${await ownPosts(page)} own: ${await notice(page)}`);
+    }
+    await mock("expire", { method: "POST", body: {} });
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+}
+
 // A connection that hangs without breaking. The form's 30 seconds, and the 60
 // of a photo, pass sooner here.
 if (wants("slow")) {
@@ -1552,10 +1638,7 @@ if (wants("slow")) {
     });
     return state;
   };
-  const isReport = (request) => /"category"/.test(request.postData() ?? "");
-  const wait = (page) => page.locator(".modal .report-actions .form-wait");
   const cancel = (page) => page.locator(".modal .report-actions .secondary-button");
-  const ownPosts = (page) => page.evaluate(() => [...document.querySelectorAll(".report-list .report-row")].filter((row) => row.textContent.includes("Your post")).length);
   for (const size of ["1280x800", "390x844"]) {
     for (const how of ["waits", "closes"]) {
       const page = await newPage({ size, before: sooner });
