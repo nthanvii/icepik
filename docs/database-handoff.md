@@ -4,13 +4,13 @@ Nov 19, 2026 · @Juan
 
 ## Overview
 
-The ICEPik backend is ready for the MVP: a Supabase Postgres database with ten tables (two of them for translated descriptions), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
+The ICEPik backend is ready for the MVP: a Supabase Postgres database with eleven tables (two of them for translated descriptions), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
 
 **The one rule everything follows:** nothing another user can read may connect a person to a place. Pins are public. Who posted or voted on a pin is private to that person, and those records are deleted within an hour after the pin expires. The section "What we need from you" lists how the app keeps this rule too.
 
 - Handoff package: `icepik-handoff.zip` holds every file below, a PDF of this doc and a README.
 - Schema: `icepik_schema.sql`, run once in Supabase's SQL Editor.
-- Upgrade a project that already has data: the files in `database/migrations`, in the order of their dates. They keep every pin, vote and account. Which project needs which file, and the steps, are under "Existing project".
+- Upgrade a project that already has data: the files in `database/migrations`, in the order of their dates. They keep every account, and every pin that is still on the map with its votes. Which project needs which file, and the steps, are under "Existing project".
 - Live checks for a scratch Supabase project: `scripts/supabase-live-checks.mjs`.
 - Server code: `lib/supabase/server.ts`, `lib/supabase/admin.ts`, `app/actions/sightings.ts` and `app/actions/recovery.ts`, also printed under "How to call it".
 - Diagram, access rules and copyable SQL: [ICEPik Database Map](https://claude.ai/artifact/8dMTG4gPJUmLJvZ2vKpZaS), or `icepik-database-map.html` in the package.
@@ -45,8 +45,10 @@ Then run the files that came later, each on its own, in this order. Every one is
 | `20261217_sighting_photos.sql` | "Owner steps for photos" |
 | `20261221_description_translation.sql` | "Owner steps for translation" |
 | `20261229_database_fixes.sql` | None |
+| `20261230_database_upkeep.sql` | None |
+| `20261231_old_sightings.sql` | Deletes every sighting that has left the map, for good. Take out first what you want to keep |
 
-The owner ran the last one on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
+The owner ran the last two on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
 
 ```sql
 select '20261116 recovery keys' as file, to_regclass('public.recovery_keys') is not null as is_there
@@ -55,7 +57,10 @@ union all select '20261217 photos', to_regclass('public.sighting_photos') is not
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account()') and prosrc like '%sighting_photos%')
 union all select '20261221 translations', to_regclass('public.sighting_translations') is not null
 union all select '20261229 database fixes', to_regprocedure('public.purge_disputed_photos()') is not null
-  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%');
+  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%')
+union all select '20261230 database upkeep', exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%deadlock_detected%')
+union all select '20261231 old sightings', exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%sighting_results%')
+  and exists (select 1 from cron.job where jobname = 'purge-expired-links' and schedule = '0,20,40 * * * *');
 ```
 
 **Client.** Set up supabase-js with `@supabase/ssr`, the way Supabase's [Next.js guide](https://supabase.com/docs/guides/auth/server-side/nextjs) does: `createBrowserClient` in client components, and `createServerClient` with cookies in server code and middleware. The saved session *is* the anonymous account: if its cookie isn't kept, the user loses their account and their posts.
@@ -78,7 +83,7 @@ export const createClient = () =>
 npx supabase gen types typescript --project-id <project-ref> > database.types.ts
 ```
 
-**Test pins.** Seed pins from the SQL Editor. They have no reporter, so anyone can vote on them, and they expire after 4 hours like real pins. Delete them before measuring the success metrics.
+**Test pins.** Seed pins from the SQL Editor. They have no reporter, so anyone can vote on them, and they expire after 4 hours like real pins. Delete them before that: after it they are counted in `sighting_results` like all others, and that can't be told apart.
 
 ```sql
 insert into public.sightings (lat, lng, category, agent_count, vehicle_count, location_label, description)
@@ -103,7 +108,7 @@ Browsers read pins, receive live updates and manage their own account (recovery 
 | --- | --- | --- |
 | `id` | uuid | Primary key |
 | `lat`, `lng` | number | Rounded to 3 decimals (about 100 m) when saved |
-| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed. A number that is the street's name stays ("200 South", "8 Mile Road") |
+| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed. A number that is the street's name stays ("200 South", "8 Mile Road"). Before a direction only, that is a number that ends in 00 or 50: "614 South" becomes "South" |
 | `category` | `patrol`, `vehicle`, `checkpoint`, `raid` or `other` | Defaults to `other` |
 | `agent_count`, `vehicle_count` | whole number 0–99, optional | Empty means "not sure" |
 | `description` | text, up to 280 characters, optional | Public and not moderated |
@@ -123,6 +128,7 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `sighting_votes` | `sighting_id`, `voter_id`, `vote` (`confirm` or `dispute`), no time | Read your own votes. Cast or change a vote only through `vote_on_sighting()` |
 | `sighting_reporters` | `sighting_id`, `reporter_id` | Read your own rows to list "my posts". The server writes them and deletes them after the pin expires |
 | `profiles` | `id` (the user's id), `sightings_posted`, `votes_cast`, `post_limit_hour`, `post_limit_count`, `created_at` | Read your own profile. The choice of language isn't here: it is kept on the device only |
+| `sighting_results` | `month` (primary key), `verified`, `disputed`, `undecided` | Nothing: only the SQL Editor reads it. How many pins of each month ended with which result; the clean-up adds to it when it deletes them |
 | `recovery_keys` | `user_id`, `key_hash` (SHA-256 of the key) | Nothing: the browser roles have no grants on it and there are no row policies. Only the recovery-key functions read or write it |
 | `push_subscriptions` | `id`, `endpoint`, `p256dh`, `auth`, `cells` (the ~2.2 km squares to alert for), `secret_hash` (SHA-256 of the device secret), `created_on`, `expires_on` (dates, no time of day) | Nothing: no grants for the browser roles and no row policies. Only the push functions, called with the secret key, read or write it. See "Push alerts" below |
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
@@ -155,10 +161,12 @@ The browser roles have only the rights they need: both may read `sightings` and 
 | `reserve_sighting_photo(target_sighting_id, photo_width, photo_height)` | Signed in | Called by the addSightingPhoto server action. Checks who may add a photo and gives its id. See "How a photo travels" below |
 | `sighting_photo(target_sighting_id, photo_position)` | Anyone | Called by the loadSightingPhoto server action. One photo's id and size, if this viewer may see it |
 | `photo_uploaded(p_photo_id)`, `photo_upload_failed(p_photo_id)`, `photos_to_delete()` | Server only (secret key) | After an upload, and for the `purge-photos` function: the files that no pin on the map needs |
-| `purge_expired_links()` | Nobody through the API | The hourly clean-up: who posted and voted on expired pins, posting hours that are over, and photos nobody can see |
-| `purge_disputed_photos()` | Nobody through the API | The hourly deletion of the photos of Disputed pins. A job of its own |
+| `purge_expired_links()` | Nobody through the API | The clean-up, three times an hour: counts expired pins in `sighting_results`, then deletes them with everything that belongs to them (who posted and voted, photos, translations). Also posting hours that are over. Its job waits 10 seconds first, longer than any request may take, and tries again when something is in the way |
+| `purge_disputed_photos()` | Nobody through the API | Deletes the photos of Disputed pins, three times an hour. A job of its own |
 | `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
+
+Three times an hour, five more jobs (`rewrite-sightings`, `rewrite-votes`, `rewrite-reporters`, `rewrite-profiles` and `rewrite-push-subscriptions`) write the sightings and the tables that name a person or hold map squares anew, in the order of their ids. So deleted rows are gone from the tables' files too, and of the sightings, who posted, who voted and which squares have alerts Postgres keeps no samples either (`set statistics 0`). A sixth, `purge-webhook-times`, empties `supabase_functions.hooks`, where Supabase notes the time of every call of a database webhook, so of every post, and never deletes it; its first run also ends Postgres's samples of those times. Backups keep deleted rows as long as Supabase keeps the backups.
 
 ## How to call it
 
@@ -668,8 +676,8 @@ The server enforces all of these. Mirror them in the app so people see a rule be
 | Disputed | 2+ disputes that outnumber confirmations |
 | Verification score | (confirmations + 1) ÷ (confirmations + disputes + 2) |
 | Text limits | Label 120 characters, description 280, agent and vehicle counts 0–99 |
-| Private record cleanup | Hourly, for pins that have expired |
-| Photos of a Disputed pin | Hidden at once, deleted by the next hourly clean-up. They don't come back if the pin is confirmed later |
+| Clean-up of pins that have expired, and of who posted and voted | Every 20 minutes |
+| Photos of a Disputed pin | Hidden at once, deleted by the next clean-up, within an hour. They don't come back if the pin is confirmed later |
 | Passwords | At least 15 characters (Supabase counts them as Unicode characters) and at most 72 bytes; Supabase refuses longer ones (bcrypt's limit). Letters with accents take 2 bytes, emoji 4 |
 | Recovery key | 128 random bits shown once as 8 groups of 4; only a SHA-256 hash is stored; single use, replaced after every reset or on request |
 | Username | 3–20 lowercase letters, numbers or underscores; can't be changed once saved |
@@ -1029,7 +1037,7 @@ What to know:
 
 **Switched on 17 December 2026**, with the owner's approval of the layout and the policy text: `photos` in `lib/features.ts` is `true`, and the policy gained the photos item with `POLICY_VERSION` `2026-12-17`. Setting it back to `false` hides every photo part and makes every call to `app/actions/photos.ts` answer the code `photosUnavailable`; the policy would then go back in the same change. A build can turn a feature on for checks with `NEXT_PUBLIC_FEATURES_FOR_CHECKS` (ignored when `VERCEL_ENV` is `production`). On the real project, the migration, the `purge-photos` function and its Vault secrets are in place (17 December 2026).
 
-When photos are on: a saved account can add up to 3 photos to a report it has just posted, starting an hour after the account was saved. Anyone who can see the pin can see its photos. When the pin expires, is Disputed or is deleted, or its poster deletes their account, its photos can't be seen any more, at once, and the hourly cleanup deletes the files.
+When photos are on: a saved account can add up to 3 photos to a report it has just posted, starting an hour after the account was saved. Anyone who can see the pin can see its photos. When the pin expires, is Disputed or is deleted, or its poster deletes their account, its photos can't be seen any more, at once, and the clean-up deletes the files within an hour.
 
 ### What is stored
 
@@ -1048,7 +1056,7 @@ When photos are on: a saved account can add up to 3 photos to a report it has ju
 
 ### The cleanup
 
-The hourly `purge_expired_links()` also deletes the photo rows of expired pins and the slots that never finished (after 20 minutes), and `purge_disputed_photos()`, at the same time, those of Disputed pins. Each then calls `request_photo_purge()`, which posts to the `purge-photos` Edge Function (`supabase/functions/purge-photos/index.ts`) through `pg_net`, with the URL and a secret header read from Vault. The function asks `photos_to_delete()` (secret key only) for the files no live row points to and deletes them from the bucket, 100 at a time. Until both Vault secrets exist, nothing is called and the files stay (unreadable) in the bucket. Deleting a pin removes its rows at once (`on delete cascade`); deleting an account removes the rows of its active reports first. The function logs only counts and answers `ok`, `unauthorized` or `error`.
+`purge_expired_links()`, three times an hour, also deletes the photo rows of expired pins and the slots that never finished (after 20 minutes), and `purge_disputed_photos()`, at the same time, those of Disputed pins. Each then calls `request_photo_purge()`, which posts to the `purge-photos` Edge Function (`supabase/functions/purge-photos/index.ts`) through `pg_net`, with the URL and a secret header read from Vault. The function asks `photos_to_delete()` (secret key only) for the files no live row points to and deletes them from the bucket, 100 at a time. Until both Vault secrets exist, nothing is called and the files stay (unreadable) in the bucket. Deleting a pin removes its rows at once (`on delete cascade`); deleting an account removes the rows of its active reports first. The function logs only counts and answers `ok`, `unauthorized` or `error`.
 
 ### Owner steps for photos
 
@@ -1168,10 +1176,11 @@ These are outside the MVP schema. Ask before building screens that need them.
 - **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.
 - **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.
-- **Run the live checks before upgrading the live project.** The database was tested on a local copy, not on Supabase itself. `scripts/supabase-live-checks.mjs` runs against a scratch Supabase project set up like production (its header lists the settings) and checks what this design depends on: CAPTCHA and "Require current password" really on, anonymous sign-in with the new trigger on `auth.users`, saving an anonymous account, the `amr` claim after a sign-in and after a refresh, that a reset ends every session and that the old tokens of those sessions can't make a key or delete the account, that Supabase's own "forgot password" is refused by the hook and stores no code, and the delete rules. Supabase Auth's source already shows two of these: the current-password check applies only to users who already have a password (`internal/api/user.go`), and an admin password change logs out every session (`internal/api/admin.go` calls `UpdatePassword` with no session, which runs `Logout`). The hourly cleanup job also hasn't run on Supabase yet.
+- **Run the live checks before upgrading the live project.** The database was tested on a local copy, not on Supabase itself. `scripts/supabase-live-checks.mjs` runs against a scratch Supabase project set up like production (its header lists the settings) and checks what this design depends on: CAPTCHA and "Require current password" really on, anonymous sign-in with the new trigger on `auth.users`, saving an anonymous account, the `amr` claim after a sign-in and after a refresh, that a reset ends every session and that the old tokens of those sessions can't make a key or delete the account, that Supabase's own "forgot password" is refused by the hook and stores no code, and the delete rules. Supabase Auth's source already shows two of these: the current-password check applies only to users who already have a password (`internal/api/user.go`), and an admin password change logs out every session (`internal/api/admin.go` calls `UpdatePassword` with no session, which runs `Logout`).
 - **Supabase's own logs** record each request's IP address, a rough location worked out from it, the full URL and the user id from the session token. They're kept about 1 day on the Free plan and 7 days on Pro, and Pro's daily backups keep deleted rows for 7 days. Server actions hide the user's IP but not their user id, so while logs are kept they can match a user's posts and votes to their browser requests, which carry their IP, and a post's time to its public `created_at`. For each session, Supabase Auth also keeps in `auth.sessions` the IP address and browser of its last token refresh (about hourly while the app is open), until that session ends: a sign-out on that device, a password reset or deleting the account. A sign-in on a device that already has a session leaves the earlier one behind, which is why every flow of ICEPik that signs in ends it (`signInWithPasswordAgain`). Only when that request fails does it stay. That can't be turned off; Supabase's session time-box and inactivity timeout settings, where the plan offers them, would remove stale rows. Vercel also sees every visitor's IP. With CAPTCHA required, Cloudflare's Turnstile sees each visitor's IP address, browser and TLS fingerprint when an account is created, and whenever someone opens Log in, Save account, Forgot password or Make a new recovery key, or, for a saved account, Delete my account; its privacy notice gives no retention period. A subpoena or warrant can demand all of it, so tell users plainly what is kept instead of promising complete anonymity. CARTO's tile servers and its delivery network (Fastly) also see each visitor's IP and the area they view. Fastly keeps full client IPs for up to two business days (seven when tied to transmission errors, at least a year when tied to activity it flags as suspicious). CARTO shortens IP addresses before logging them and keeps those logs for 30 days in the US. Its terms forbid proxying its tiles, so hiding visitors' IPs from the tile server would mean hosting your own tiles, which isn't decided yet.
 - **Anyone can check whether a username exists.** Supabase's own password-reset endpoint answers differently for a username that has an account, and so does saving ("That username is taken"). CAPTCHA, now required, guards the reset endpoint, account creation and password sign-in. Saving has no CAPTCHA: once someone has one anonymous account, only Supabase's per-IP rate limits (Authentication → Rate Limits) slow down checks made that way, so consider lowering the limit for user updates. Tell people not to pick a username that identifies them.
 - **"Verified" can be faked.** The voter's location is whatever the app sends, and anonymous accounts are free, so two throwaway accounts can verify a false pin or keep it on the map. This was true before the recovery-key changes. CAPTCHA on account creation and Supabase's per-IP limit on anonymous sign-ins are the only brakes; stronger checks, such as device attestation, would cost anonymity, so ask before adding them.
+- **Someone can record the public map.** Pins are public while they are on it, with their time and place, so anyone can keep a copy. ICEPik can't prevent that.
 - **Unsaved accounts may end after 30 days.** Supabase's docs say anonymous users aren't cleaned up automatically, but its Auth server's source deletes anonymous users created more than 30 days ago whenever anonymous sign-ins are on (`internal/models/cleanup.go`). If hosted Supabase runs that cleanup, every unsaved account, with its totals and its posts' private links, ends a month after it was made. Ask Supabase support which is true; until then, saving the account is the way to keep it.
 - **If the username trigger ever blocks Supabase Auth,** run `drop function public.check_login_id() cascade;` in the SQL Editor (Supabase refuses `drop trigger` on `auth.users`, which its Auth role owns), fix the function, and run `20261116_recovery_keys.sql` again to put the trigger back. Then run every later migration again too, in the order of the table under "Existing project": that file brings back an account deletion that leaves the photos.
 - **Two NIST rules ICEPik knowingly skips:** telling the user about a reset through a stored contact address (there is none; every session ends instead, so the owner notices), and disabling the recovery key after 100 failed tries (that would let anyone lock a user out, and a 128-bit key can't be guessed). Record both as deliberate exceptions.
