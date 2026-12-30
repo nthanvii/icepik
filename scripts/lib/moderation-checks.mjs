@@ -658,5 +658,295 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     return JSON.stringify(list(ana, "reports").here) === JSON.stringify([ben.name]) || list(ana, "reports").here;
   });
 
+  // --- 4. Hiding, requests, limits, the log and messages --------------------
+  const listed = (who, text) => list(who, "hidden").hidden.find((one) => one.text === text);
+  // The one request that waits for somebody.
+  const waiting = (who) => list(who, "waiting").request;
+  const hide = (who, text, more = {}, reason = "not_true") => act(who, "hide", shown(who, text).handle, { reason, ...more });
+  const row = (id) => table(`select hidden, description, photo_count, confirm_count from public.sightings where id = '${id}'`)[0];
+  const onMap = (id, role = "anon") => db(`set local role ${role}; select count(*) from public.sightings where id = '${id}'`) === "1";
+  const log = () => db("select coalesce(string_agg(concat_ws(' ', moderator, action, reason), ', ' order by ctid), '') from moderation.log where action not in ('passkey', 'wrong_logins', 'lock')");
+  const confirmed = (text, more = "") => report(person(DB), text, `confirm_count = 2${more}`);
+  const done = (said, what) => (said?.ok === true && said.done === what) || said;
+
+  await check("Moderation: one moderator hides a report, everybody's map loses it, and one restores it whole without new alerts", () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const me = person(DB);
+    const id = report(me, "Nobody is there at all", "confirm_count = 1, dispute_count = 1");
+    photo(id);
+    db(`insert into public.sighting_translations values ('${id}', 'es', 'made up', null)`);
+    // What leaves the empty table: a trigger sees both, as the live channel does.
+    db(`create table if not exists public.told (what text, id uuid);
+        create or replace function public.tell_removal() returns trigger language plpgsql security definer as $$ begin insert into public.told values (tg_op, coalesce(new.sighting_id, old.sighting_id)); return null; end $$;
+        create or replace trigger tell after insert or delete on public.map_removals for each row execute function public.tell_removal()`);
+    const facts = { done: done(hide(ana, "Nobody is there at all"), "hidden"), level: row(id).hidden === 2 };
+    facts.map = !onMap(id) && !onMap(id, "authenticated") && !shown(ana, "Nobody is there at all");
+    facts.photo = db(`set local role anon; select count(*) from public.sighting_photos where sighting_id = '${id}'`) === "0";
+    facts.told = db(`select string_agg(what, ' ') from public.told where id = '${id}'`) === "INSERT DELETE" && db("select count(*) from public.map_removals") === "0";
+    facts.translations = db(`select count(*) from public.sighting_translations where sighting_id = '${id}'`) === "0";
+    const one = listed(ben, "Nobody is there at all");
+    facts.listed = (JSON.stringify([one.moderators, one.reason, one.taken_off, one.restore_needs_second, one.photos.length]) === JSON.stringify([[ana.name], "not_true", false, false, 1]) && /:00:00/.test(one.hour)) || one;
+    facts.twice = says(act(ana, "hide", listed(ana, "Nobody is there at all").handle, { reason: "threat" }), "gone");
+    facts.back = done(act(ben, "restore", one.handle), "restored");
+    const after = row(id);
+    facts.whole = (after.hidden === 0 && after.description === "Nobody is there at all" && after.photo_count === 1 && onMap(id)) || after;
+    facts.empty = list(ana, "hidden").hidden.length === 0;
+    facts.again = says(act(ben, "restore", shown(ben, "Nobody is there at all").handle), "gone");
+    facts.log = log() === `${ana.name} hide not_true, ${ben.name} restore not_true` || log();
+    facts.nothing = !/sighting|report_id/.test(db("select string_agg(column_name, ' ') from information_schema.columns where table_schema = 'moderation' and table_name = 'log'"));
+    db("drop trigger tell on public.map_removals");
+    return all(facts);
+  });
+  await check("Moderation: nobody can vote on a hidden report, add a photo to it or have it translated", () => {
+    clear();
+    const ana = moderator();
+    const me = person(DB, true);
+    const id = report(me, "To be hidden in a moment", "lat = 39.95, lng = -75.16");
+    const other = report(me, "Without its text, on the map", "lat = 39.95, lng = -75.16, confirm_count = 2");
+    const vote = (target) => db(asPerson(person(DB), `select id from public.vote_on_sighting('${target}', 'confirm', 39.95, -75.16)`));
+    const add = (target) => db(asPerson(me, `select public.reserve_sighting_photo('${target}', 9, 9)`));
+    const translate = (target) => db(`select state from public.start_translation('${target}', 'es', 1000)`);
+    // One photo is on its way while the text and photos go.
+    const late = add(other);
+    const facts = { before: Boolean(vote(id)) && Boolean(add(id)) && translate(id) === "ask" };
+    done(hide(ana, "To be hidden in a moment"), "hidden");
+    facts.vote = fails(() => vote(id), "This sighting no longer exists.");
+    facts.sameAsDeleted = fails(() => vote("00000000-0000-4000-8000-000000000000"), "This sighting no longer exists.");
+    facts.photo = fails(() => add(id), "You can only add photos to a report you just posted.");
+    facts.translation = translate(id) === "gone";
+    done(hide(ana, "Without its text, on the map", { take_off: true }), "asked");
+    facts.level1 = row(other).hidden === 1 || row(other);
+    facts.level1photo = fails(() => add(other), "You can only add photos to a report you just posted.");
+    db(`select public.photo_uploaded('${late}')`);
+    facts.lateOne = row(other).photo_count === 0 || row(other);
+    facts.level1translation = translate(other) === "gone";
+    facts.level1vote = Boolean(vote(other)) && row(other).confirm_count === 3;
+    return all(facts);
+  });
+  await check("Moderation: a confirmed report goes only when two agree, and one can take off its text and photos at once", () => {
+    clear();
+    const [ana, ben, cy] = [moderator(), moderator(), moderator()];
+    const id = confirmed("The man in number 14 called");
+    photo(id);
+    db(`update public.sightings set photo_count = 1 where id = '${id}'; insert into public.sighting_translations values ('${id}', 'es', 'made up', null)`);
+    const facts = { asked: done(hide(ana, "The man in number 14 called", {}, "shows_who"), "asked") };
+    facts.still = JSON.stringify(row(id)) === JSON.stringify({ hidden: 0, description: "The man in number 14 called", photo_count: 1, confirm_count: 2 }) || row(id);
+    facts.mine = shown(ana, "The man in number 14 called").asked && !shown(ben, "The man in number 14 called").asked;
+    facts.twice = says(hide(ana, "The man in number 14 called"), "own");
+    facts.takeOff = done(hide(ana, "The man in number 14 called", { take_off: true }, "shows_who"), "asked");
+    facts.off = JSON.stringify(row(id)) === JSON.stringify({ hidden: 1, description: null, photo_count: 0, confirm_count: 2 }) || row(id);
+    facts.map = onMap(id) && db(`set local role anon; select count(*) from public.sighting_photos where sighting_id = '${id}'`) === "0" && !db(`select description from moderation.hidden where sighting_id = '${id}'`) === false;
+    facts.translations = db(`select count(*) from public.sighting_translations where sighting_id = '${id}'`) === "0";
+    const kept = listed(ben, "The man in number 14 called");
+    facts.listed = (kept.taken_off && !kept.restore_needs_second && kept.photos.length === 1) || kept;
+    facts.new = list(ben, "reports").new && !list(ana, "reports").new && !waiting(ana);
+    const asked = waiting(ben);
+    facts.request = (asked.what === "hide" && asked.reason === "shows_who" && asked.report.text === "The man in number 14 called" && asked.report.photos.length === 1) || asked;
+    facts.silent = !JSON.stringify(asked).includes(ana.name) && Object.keys(asked).sort().join() === "days,handle,reason,report,what";
+    // Ana can't agree to it herself, also not with a handle of her own.
+    const secret = db(`select secret from moderation.sessions where moderator = '${ana.name}' and token_hash is not null`);
+    const own = db(`select moderation.handle('${secret}', 'request', (select id from moderation.requests))`);
+    facts.own = says(act(ana, "yes", own), "own") === true && says(act(ana, "no", own), "own") === true;
+    facts.no = done(act(cy, "no", waiting(cy).handle), "refused");
+    facts.onlyForCy = !waiting(cy) && Boolean(waiting(ben)) && row(id).hidden === 1;
+    facts.yes = done(act(ben, "yes", waiting(ben).handle), "hidden");
+    facts.gone = row(id).hidden === 2 && !onMap(id) && db("select count(*) from moderation.requests") === "0";
+    // And back only by two.
+    const both = listed(ana, "The man in number 14 called");
+    facts.both = (both.moderators.join() === `${ana.name},${ben.name}` && both.restore_needs_second && both.reason === "shows_who") || both;
+    facts.askBack = done(act(ana, "restore", both.handle), "asked");
+    facts.notYet = row(id).hidden === 2 && listed(ana, "The man in number 14 called").asked;
+    facts.askTwice = says(act(ana, "restore", listed(ana, "The man in number 14 called").handle), "own");
+    facts.what = waiting(cy).what === "restore" && waiting(cy).reason === "shows_who";
+    facts.back = done(act(cy, "yes", waiting(cy).handle), "restored");
+    facts.whole = JSON.stringify(row(id)) === JSON.stringify({ hidden: 0, description: "The man in number 14 called", photo_count: 1, confirm_count: 2 }) || row(id);
+    facts.log = log() === `${ana.name} ask_hide shows_who, ${ana.name} ask_hide shows_who, ${cy.name} no hide shows_who, ${ben.name} yes hide shows_who, ${ana.name} restore asked shows_who, ${cy.name} yes restore shows_who` || log();
+    return all(facts);
+  });
+  await check("Moderation: two who ask for the same without knowing of each other have agreed, and the numbers count when it happens", () => {
+    clear();
+    const [ana, ben, cy] = [moderator(), moderator(), moderator()];
+    const id = confirmed("Both of us think it is wrong");
+    hide(ana, "Both of us think it is wrong");
+    act(cy, "no", waiting(cy).handle);
+    const facts = { agreed: done(hide(ben, "Both of us think it is wrong", {}, "threat"), "hidden"), off: row(id).hidden === 2 };
+    act(ana, "restore", listed(ana, "Both of us think it is wrong").handle);
+    facts.back = done(act(ben, "restore", listed(ben, "Both of us think it is wrong").handle), "restored") === true && row(id).hidden === 0;
+    facts.log = log() === `${ana.name} ask_hide not_true, ${cy.name} no hide not_true, ${ben.name} ask_hide agreed threat, ${ana.name} restore asked not_true, ${ben.name} restore agreed not_true` || log();
+    // The second yes arrives while the page still says that one is enough.
+    const second = report(person(DB), "One yes when it was opened", "confirm_count = 1");
+    const handle = shown(ana, "One yes when it was opened").handle;
+    db(`update public.sightings set confirm_count = 2 where id = '${second}'`);
+    facts.late = done(act(ana, "hide", handle, { reason: "not_true" }), "asked") === true && row(second).hidden === 0;
+    // Disputed afterwards: it still takes two.
+    db(`update public.sightings set dispute_count = 9 where id = '${second}'`);
+    facts.disputed = says(hide(ana, "One yes when it was opened"), "own") === true && shown(ana, "One yes when it was opened").needs_second;
+    db(`update public.sightings set expires_at = now() where id = '${second}'`);
+    facts.expired = says(act(ana, "hide", handle, { reason: "not_true" }), "gone") === true && !waiting(ben);
+    // A request of somebody who is no moderator any more goes too.
+    confirmed("Asked by somebody who left");
+    const leaves = moderator();
+    hide(leaves, "Asked by somebody who left");
+    facts.waits = Boolean(waiting(ben));
+    db(`select moderation.remove_moderator('${leaves.name}')`);
+    facts.left = !waiting(ben);
+    return all(facts);
+  });
+  await check("Moderation: each limit counts this hour and the one before, and a day, and the owner hears of it once", () => {
+    clear();
+    const ana = moderator();
+    const before = sent().length;
+    const facts = { left: JSON.stringify(list(ana, "reports").left) === JSON.stringify(JSON.parse('{"no":10,"yes":5,"hide":5,"lift":3,"open":5,"block":3,"delete":1,"restore":10,"ask_hide":3,"hide_ownerless":20}')) || list(ana, "reports").left };
+    for (let n = 1; n <= 7; n++) report(person(DB), `Report number ${n} of many`);
+    for (let n = 1; n <= 5; n++) facts[`hide ${n}`] = done(hide(ana, `Report number ${n} of many`), "hidden");
+    facts.sixth = says(hide(ana, "Report number 6 of many"), "limit");
+    facts.shown = hide(ana, "Report number 6 of many").left.hide === 0;
+    facts.other = opened(ana, "Report number 6 of many").ok;
+    const told = sent().slice(before);
+    facts.message = (told.length === 1 && told[0].includes(`${ana.name} has reached the limit for: hiding reports.`)) || told;
+    // In the hour before it counts, two hours before only for the day.
+    db("update moderation.log set hour = hour - interval '1 hour' where action = 'hide'");
+    facts.hourBefore = says(hide(ana, "Report number 6 of many"), "limit");
+    db("update moderation.log set hour = hour - interval '1 hour' where action = 'hide'");
+    facts.later = done(hide(ana, "Report number 6 of many"), "hidden");
+    db(`insert into moderation.log (moderator, action, hour) select '${ana.name}', 'hide', date_trunc('hour', now()) - interval '24 hours' from generate_series(1, 14)`);
+    facts.day = says(hide(ana, "Report number 7 of many"), "limit");
+    db("update moderation.log set hour = hour - interval '1 hour' where hour < now() - interval '20 hours'");
+    facts.nextDay = done(hide(ana, "Report number 7 of many"), "hidden");
+    // The author is gone: another limit.
+    report(null, "Its author has gone away");
+    facts.ownerless = done(hide(ana, "Its author has gone away"), "hidden") === true && log().endsWith(`${ana.name} hide_ownerless not_true`);
+    // Every other one, at its last number.
+    const last = { open: 5, hide_ownerless: 20, ask_hide: 3, restore: 10, yes: 5, no: 10 };
+    clear();
+    const ben = moderator();
+    const tries = {
+      open: (who) => opened(who, "One of nobody, for limits"),
+      hide_ownerless: (who) => hide(who, "One of nobody, for limits"),
+      ask_hide: (who) => hide(who, "One confirmed, for limits"),
+      restore: (who) => act(who, "restore", listed(who, "One hidden, for the limits").handle),
+      yes: (who) => act(who, "yes", waiting(who).handle),
+      no: (who) => act(who, "no", waiting(who).handle),
+    };
+    for (const [what, number] of Object.entries(last)) {
+      clear();
+      const who = moderator();
+      report(null, "One of nobody, for limits");
+      confirmed("One confirmed, for limits");
+      confirmed("Asked for by the other one");
+      report(person(DB), "One hidden, for the limits");
+      enter(ben);
+      hide(ben, "One hidden, for the limits");
+      hide(ben, "Asked for by the other one");
+      const fill = (count) => db(`delete from moderation.log where moderator = '${who.name}'; insert into moderation.log (moderator, action) select '${who.name}', '${what}' from generate_series(1, ${count})`);
+      fill(number);
+      facts[`${what} full`] = says(tries[what](who), "limit");
+      fill(number - 1);
+      facts[`${what} last`] = tries[what](who).ok === true;
+    }
+    db(`update moderation.limits set an_hour = 1, a_day = 1 where what = 'open'`);
+    clear();
+    report(null, "One of nobody, for limits");
+    enter(ana);
+    facts.changed = opened(ana, "One of nobody, for limits").ok && says(opened(ana, "One of nobody, for limits"), "limit");
+    db(`update moderation.limits set an_hour = 5, a_day = 15 where what = 'open'`);
+    return all(facts);
+  });
+  await check("Moderation: of many calls at the same moment only as many pass as the limit allows, and one signature passes once", async () => {
+    clear();
+    const ana = moderator();
+    for (let n = 1; n <= 12; n++) report(person(DB), `Report number ${n} at once`);
+    const calls = Array.from({ length: 12 }, (_, n) => {
+      const handle = shown(ana, `Report number ${n + 1} at once`).handle;
+      const asked = challenge(ana.session, "hide", handle, { reason: "not_true" });
+      return `set local role anon; ${call("mod_act", SITE, ana.session, "hide", handle, { reason: "not_true" }, asked, ...ana.phone.touch(asked))}`;
+    });
+    // Without the rule that only a newer question counts, so that all of them reach the limit.
+    db(`create or replace function public.forget_touch() returns trigger language plpgsql as $$ begin new.last_touch := old.last_touch; return new; end $$;
+        create trigger forget before update on moderation.moderators for each row execute function public.forget_touch()`);
+    let said;
+    try {
+      said = await Promise.all(calls.map((one) => together(one, DB)));
+    } finally {
+      db("drop trigger forget on moderation.moderators");
+    }
+    const hidden = Number(db("select count(*) from public.sightings where hidden = 2"));
+    const facts = { five: hidden === 5 || `${hidden}: ${said.join(" ").slice(0, 600)}`, log: db("select count(*) from moderation.log where action = 'hide'") === "5" };
+    clear();
+    enter(ana);
+    report(person(DB), "The same signature many times");
+    const handle = shown(ana, "The same signature many times").handle;
+    const asked = challenge(ana.session, "open", handle, { reason: "not_true" });
+    const same = `set local role anon; ${call("mod_act", SITE, ana.session, "open", handle, { reason: "not_true" }, asked, ...ana.phone.touch(asked))}`;
+    await Promise.all(Array.from({ length: 6 }, () => together(same, DB)));
+    facts.once = db("select count(*) from moderation.log where action = 'open'") === "1" || db("select count(*) from moderation.log where action = 'open'");
+    return all(facts);
+  });
+  await check("Moderation: two who hide the same report at the same moment do it once, and neither waits for the clean-up for long", async () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = confirmed("Hidden by both at once");
+    const prepared = [ana, ben].map((who) => {
+      const handle = shown(who, "Hidden by both at once").handle;
+      const asked = challenge(who.session, "hide", handle, { reason: "not_true" });
+      return `set local role anon; ${call("mod_act", SITE, who.session, "hide", handle, { reason: "not_true" }, asked, ...who.phone.touch(asked))}`;
+    });
+    // The first has asked, but isn't finished yet, when the second one comes.
+    const first = together(`${prepared[0]}; select pg_sleep(0.6)`, DB);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await Promise.all([first, together(prepared[1], DB)]);
+    const facts = { together: (row(id).hidden === 2 && db("select count(*) from moderation.requests") === "0") || `${JSON.stringify(row(id))} ${log()}` };
+    // The clean-up holds its tables for 2.5 seconds; every run of the API ends after 3.
+    report(person(DB), "While the clean-up is busy");
+    const handle = shown(ana, "While the clean-up is busy").handle;
+    const asked = challenge(ana.session, "hide", handle, { reason: "not_true" });
+    const slow = together("lock table public.sighting_photos, public.profiles in share row exclusive mode; select pg_sleep(2.5)", DB);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const start = Date.now();
+    // The answer comes back as an error, because that is what together() returns.
+    const said = await together(`set local role anon; set local statement_timeout = '3s'; do $$ begin raise exception '%', (${call("mod_act", SITE, ana.session, "hide", handle, { reason: "not_true" }, asked, ...ana.phone.touch(asked))}); end $$`, DB);
+    facts.busy = String(said).includes('"code": "busy"') || said;
+    facts.quick = Date.now() - start < 2200 || Date.now() - start;
+    await slow;
+    facts.after = done(hide(ana, "While the clean-up is busy"), "hidden");
+    return all(facts);
+  });
+  await check("Moderation: a vote at the moment of hiding counts before it or not at all", async () => {
+    clear();
+    const ana = moderator();
+    const id = report(person(DB), "A vote on its way to this", "lat = 39.95, lng = -75.16");
+    const voter = person(DB);
+    // The hiding has done its work but isn't finished; the vote has to wait for it.
+    const handle = shown(ana, "A vote on its way to this").handle;
+    const asked = challenge(ana.session, "hide", handle, { reason: "not_true" });
+    const hiding = together(`set local role anon; ${call("mod_act", SITE, ana.session, "hide", handle, { reason: "not_true" }, asked, ...ana.phone.touch(asked))}; select pg_sleep(1)`, DB);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const vote = await together(asPerson(voter, `select id from public.vote_on_sighting('${id}', 'confirm', 39.95, -75.16)`), DB);
+    await hiding;
+    return all({ refused: String(vote).includes("no longer exists") || vote, none: row(id).confirm_count === 0 && row(id).hidden === 2 });
+  });
+  await check("Moderation: the owner's overview says how things are, and whether the messages arrived", () => {
+    clear();
+    const ana = moderator();
+    db("select moderation.lock(); select moderation.unlock()");
+    enter(ana);
+    const first = db("select message from moderation.log where message is not null limit 1") || db("insert into moderation.log (moderator, action, message) values ('x', 'limit', 900001) returning message");
+    db(`insert into moderation.log (moderator, action, message) values ('x', 'limit', 900002); insert into net._http_response (id, status_code) values (${first}, 200), (900002, 404)`);
+    const rows = () => Object.fromEntries(table("select * from moderation.overview()").map((one) => [`${one.what} ${one.what.startsWith("log") ? one.detail : ""}`.trim(), one.detail]));
+    const now = rows();
+    const facts = {
+      open: now.site === "open" || now,
+      keys: now["key for codes"] === "can be read" && now["key for the marker"] === "can be read" && now.address === ADDRESS && now.messages === "are sent",
+      moderator: /^last login .* UTC, logged in now$/.test(now[`moderator ${ana.name}`]) || now[`moderator ${ana.name}`],
+      arrived: Object.values(now).some((text) => text.endsWith(", message arrived")) && Object.values(now).some((text) => text.endsWith("MESSAGE DID NOT ARRIVE")),
+    };
+    db("select moderation.lock(); alter view vault.decrypted_secrets rename to away");
+    const broken = rows();
+    db("alter view vault.away rename to decrypted_secrets; select moderation.unlock()");
+    facts.locked = broken.site.startsWith("LOCKED") && broken["key for codes"] === "CAN'T BE READ" && broken["key for the marker"] === "CAN'T BE READ" && broken.messages.startsWith("no address");
+    return all(facts);
+  });
+
   return { answers };
 }

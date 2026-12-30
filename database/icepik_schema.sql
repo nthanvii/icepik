@@ -531,9 +531,13 @@ begin
     raise exception 'Turn on location to confirm or dispute a sighting.';
   end if;
 
-  select * into target from public.sightings where id = target_sighting_id;
+  -- In the order of the clean-up, and before anything is looked at: so a report
+  -- that a moderator hides at this moment is hidden, or the vote was first.
+  lock table public.profiles in row exclusive mode;
+  perform 1 from public.profiles p where p.id = auth.uid() for no key update;
+  select * into target from public.sightings where id = target_sighting_id for no key update;
 
-  if not found then
+  if not found or target.hidden = 2 then
     raise exception 'This sighting no longer exists.';
   end if;
 
@@ -1280,6 +1284,7 @@ begin
   from public.sightings s
   where s.id = p_sighting_id
     and s.expires_at > now()
+    and s.hidden = 0
     and s.description ~ '[^[:space:]]'
   for share;
   if not found then
@@ -1454,6 +1459,7 @@ begin
     set photo_count = photos
     where s.id = target_id
       and s.expires_at > now()
+      and s.hidden <> 1
       and s.photo_count <> photos;
   end loop;
   return null;
@@ -1503,6 +1509,10 @@ begin
     raise exception 'You can add photos an hour after saving your account.';
   end if;
 
+  -- In the order of the clean-up.
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  perform 1 from public.profiles p where p.id = auth.uid() for no key update;
+
   -- Locks the sighting, so two photos sent at once get different places.
   perform 1
   from public.sightings s
@@ -1510,6 +1520,7 @@ begin
   where s.id = target_sighting_id
     and r.reporter_id = auth.uid()
     and s.expires_at > now()
+    and s.hidden = 0
     and s.created_at > now() - interval '10 minutes'
   for update of s;
 
@@ -2454,6 +2465,23 @@ $$;
 -- Vault (icepik_moderation_messages_url). Returns pg_net's number for it, or
 -- null. It never says anything about a user or a report, and a failure here
 -- never stops what it is about.
+create function moderation.message_address()
+returns text
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  address text;
+begin
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1' into address using 'icepik_moderation_messages_url';
+  return case when address ~ '^https://' then address end;
+exception
+  when others then
+    return null;
+end;
+$$;
+
 create function moderation.tell(p_text text)
 returns bigint
 language plpgsql
@@ -2461,11 +2489,10 @@ volatile
 set search_path = ''
 as $$
 declare
-  address text;
+  address text := moderation.message_address();
   number bigint;
 begin
-  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1' into address using 'icepik_moderation_messages_url';
-  if address is null or address !~ '^https://' then
+  if address is null then
     return null;
   end if;
   execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 5000)' into number
@@ -2815,8 +2842,8 @@ begin
     perform moderation.end_sessions(null);
     perform moderation.note(who, 'lock', null, (
       select who || ' has locked the moderation site. In the last hour or two, ' || who || ' hid '
-             || count(*) filter (where l.action in ('hide', 'hide_ownerless', 'yes hide')) || ' reports and blocked '
-             || count(*) filter (where l.action in ('block', 'delete', 'yes block', 'yes delete')) || ' accounts. To open it again, run: select moderation.unlock();'
+             || count(*) filter (where l.action in ('hide', 'hide_ownerless', 'ask_hide agreed', 'yes hide')) || ' reports and blocked '
+             || count(*) filter (where split_part(l.action, ' ', 1) in ('block', 'delete') or l.action in ('yes block', 'yes delete')) || ' accounts. To open it again, run: select moderation.unlock();'
       from moderation.log l
       where l.moderator = who and l.hour >= date_trunc('hour', now()) - interval '1 hour'));
   end if;
@@ -3211,6 +3238,173 @@ grant execute on function public.mod_read(text, text, text) to anon;
 grant execute on function public.mod_photo(text, text, text) to service_role;
 
 -- ---------------------------------------------------------------------
+-- Hiding and restoring
+-- ---------------------------------------------------------------------
+
+-- Before anything is changed: the same locks in the same order as the clean-up
+-- (purge_expired_links), so that neither can stop the other. Then the report
+-- itself. Returns it, or null if it has left the map.
+create function moderation.lock_report(p_sighting uuid)
+returns public.sightings
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  target public.sightings;
+begin
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  select s.* into target from public.sightings s
+  where s.id = p_sighting and s.expires_at > now()
+  for no key update;
+  return target;
+end;
+$$;
+
+-- Brings a report in line with its rows in moderation.hidden. p_text: a text
+-- that comes back. Everything in one update, because every update goes to every
+-- open map. A report that goes off the map is announced to them (map_removals).
+create function moderation.refresh_report(p_sighting uuid, p_text text default null)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  was smallint;
+  becomes smallint;
+begin
+  select s.hidden into was from public.sightings s where s.id = p_sighting and s.expires_at > now();
+  if not found then
+    return;
+  end if;
+  select coalesce(max(h.level), 0) into becomes from moderation.hidden h where h.sighting_id = p_sighting and h.goes_at is null;
+
+  update public.sightings s
+  set hidden      = becomes,
+      description = case when becomes = 1 then null else coalesce(s.description, p_text) end,
+      photo_count = case becomes
+                      when 0 then (select count(*) from public.sighting_photos p where p.sighting_id = s.id and p.ready)
+                      when 1 then 0
+                      else s.photo_count end
+  where s.id = p_sighting and (was <> becomes or p_text is not null);
+
+  if becomes > 0 then
+    delete from public.sighting_translations t where t.sighting_id = p_sighting;
+  end if;
+  if was < 2 and becomes = 2 then
+    insert into public.map_removals (sighting_id) values (p_sighting);
+    delete from public.map_removals m where m.sighting_id = p_sighting;
+  end if;
+end;
+$$;
+
+create function moderation.hide_report(p_sighting uuid, p_moderators text[], p_reason text)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  insert into moderation.hidden (sighting_id, level, moderators, reason)
+  values (p_sighting, 2, p_moderators, p_reason)
+  on conflict (sighting_id) where block_id is null
+  do update set level = 2, moderators = excluded.moderators, reason = excluded.reason, hour = excluded.hour;
+  delete from moderation.requests q where q.sighting_id = p_sighting and q.what in ('hide', 'restore');
+  perform moderation.refresh_report(p_sighting);
+end;
+$$;
+
+-- Only the text and the photos. The pin, its place and the votes stay.
+create function moderation.take_off(p_sighting uuid, p_moderator text, p_reason text)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  insert into moderation.hidden (sighting_id, level, moderators, reason, description)
+  select s.id, 1, array[p_moderator], p_reason, s.description from public.sightings s where s.id = p_sighting;
+  perform moderation.refresh_report(p_sighting);
+end;
+$$;
+
+-- The alerts aren't sent again: they only go out for a new report.
+create function moderation.restore_report(p_sighting uuid)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  taken_off text;
+begin
+  delete from moderation.hidden h where h.sighting_id = p_sighting and h.block_id is null returning h.description into taken_off;
+  delete from moderation.requests q where q.sighting_id = p_sighting and q.what = 'restore';
+  perform moderation.refresh_report(p_sighting, taken_off);
+end;
+$$;
+
+-- Did the messages arrive? pg_net keeps the answers for a few hours.
+create function moderation.look_for_answers()
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  execute 'update moderation.log l
+           set arrived = coalesce(r.status_code between 200 and 299, false), message = null
+           from net._http_response r where r.id = l.message';
+exception
+  when others then
+    null;
+end;
+$$;
+
+-- For the owner: how things are, and what happened lately.
+--   select * from moderation.overview();
+create function moderation.overview()
+returns table (what text, detail text)
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  perform moderation.look_for_answers();
+  return query
+    select 'site', case when s.site_key_hash is null then 'not set up yet: select * from moderation.set_up(''https://...'');'
+                        when s.locked then 'LOCKED. To open it: select moderation.unlock();' else 'open' end from moderation.settings s;
+  return query select 'address', coalesce(s.address, '-') from moderation.settings s;
+  return query select 'key for codes', case when moderation.vault_key('icepik_moderation_key') is null then 'CAN''T BE READ' else 'can be read' end;
+  return query select 'key for the marker', case when moderation.vault_key('icepik_block_marker_key') is null then 'CAN''T BE READ' else 'can be read' end;
+  return query select 'messages', case when moderation.message_address() is null
+    then 'no address: they are only in this list' else 'are sent' end;
+  return query
+    select 'moderator ' || m.name,
+           case when m.passkey is null and m.setup_until > now() then 'has no passkey yet'
+                when m.passkey is null then 'has no passkey, and the setup code is too old: select * from moderation.new_passkey(''' || replace(m.name, '''', '''''') || ''');'
+                when not m.passkey_confirmed and m.setup_until > now() then 'has a passkey, and hasn''t logged in with it yet'
+                when not m.passkey_confirmed then 'has a passkey that has ended, because nobody logged in with it in time'
+                else 'last login ' || to_char(m.last_login at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC' end
+           || case when exists (select 1 from moderation.sessions s where s.moderator = m.name and s.token_hash is not null
+                                and s.seen_at > now() - interval '2 minutes') then ', logged in now' else '' end
+    from moderation.moderators m order by m.name;
+  return query
+    select 'block ' || b.id, 'until ' || b.until || ' 00:00 UTC'
+           || coalesce(', by ' || array_to_string(b.moderators, ' and '), '')
+           || case when b.lifted then ', lifted' when b.code is null then ', only its date' else '' end
+           || case when b.waits then ', the account is waiting to be deleted' else '' end
+    from moderation.blocks b order by b.until, b.id;
+  return query
+    select 'log ' || to_char(l.hour at time zone 'UTC', 'YYYY-MM-DD HH24') || ':00 UTC',
+           concat_ws(', ', l.moderator, l.action, l.reason,
+             case when l.arrived then 'message arrived' when not l.arrived then 'MESSAGE DID NOT ARRIVE' when l.message is not null then 'message on its way' end)
+    from (select * from moderation.log order by hour desc, id limit 50) l;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- Everything that needs a touch of the passkey
 -- ---------------------------------------------------------------------
 
@@ -3236,8 +3430,14 @@ begin
 end;
 $$;
 
--- One action of a moderator whose passkey has just signed it. p_handle: a
--- report's from the lists for 'open'.
+-- One action of a moderator whose passkey has just signed it. First the limit,
+-- then whether it is possible. p_handle and p_choices for each:
+--   open     a report   reason             the account behind it
+--   hide     a report   reason, take_off   off the map; a confirmed one only by
+--                                          two (take_off: its text and photos
+--                                          at once)
+--   restore  a report                      what two hid, only by two
+--   yes, no  a request                     never one's own
 create function moderation.act(p_me text, p_secret bytea, p_action text, p_handle text, p_choices jsonb)
 returns jsonb
 language plpgsql
@@ -3248,12 +3448,18 @@ declare
   choices constant jsonb := coalesce(p_choices, '{}');
   reason constant text := choices ->> 'reason';
   sighting uuid;
+  target public.sightings;
+  counts_as text;
+  request moderation.requests;
+  before moderation.hidden;
+  agreed boolean;
 begin
   -- Only the choices that this action has, each with a value it may have.
   if jsonb_typeof(choices) <> 'object'
-     or choices - (case p_action when 'open' then array['reason'] else '{}' end) <> '{}'
-     or (p_action in ('open') and reason in ('not_true', 'shows_who', 'threat', 'same_text', 'not_ice')) is false
-     or (p_action in ('open') and reason is null) then
+     or choices - (case p_action when 'open' then array['reason'] when 'hide' then array['reason', 'take_off'] else '{}' end) <> '{}'
+     or (p_action in ('open', 'hide')
+         and (reason is null or reason not in ('not_true', 'shows_who', 'threat', 'same_text', 'not_ice')))
+     or (choices ? 'take_off' and jsonb_typeof(choices -> 'take_off') <> 'boolean') then
     return moderation.refuse('input');
   end if;
 
@@ -3267,6 +3473,94 @@ begin
     end if;
     perform moderation.did(p_me, 'open', reason);
     return jsonb_build_object('ok', true, 'account', moderation.account(sighting, p_secret));
+
+  elsif p_action = 'hide' then
+    target := moderation.lock_report(moderation.from_handle(p_secret, 'report', p_handle));
+    counts_as := case when target.confirm_count >= 2 then 'ask_hide'
+                      when target.id is not null and not exists (select 1 from public.sighting_reporters r where r.sighting_id = target.id) then 'hide_ownerless'
+                      else 'hide' end;
+    if moderation.left_of(p_me, counts_as) = 0 then
+      return moderation.refuse('limit');
+    end if;
+    if target.id is null or target.hidden = 2 then
+      return moderation.refuse('gone');
+    end if;
+    if counts_as <> 'ask_hide' then
+      perform moderation.hide_report(target.id, array[p_me], reason);
+      perform moderation.did(p_me, counts_as, reason);
+      return jsonb_build_object('ok', true, 'done', 'hidden');
+    end if;
+
+    select * into request from moderation.requests q where q.sighting_id = target.id and q.what = 'hide';
+    select * into before from moderation.hidden h where h.sighting_id = target.id and h.block_id is null;
+    -- Somebody else has asked for the same: that makes two.
+    if request.asked_by <> p_me then
+      perform moderation.hide_report(target.id, array[request.asked_by, p_me], request.reason);
+      perform moderation.did(p_me, 'ask_hide agreed', reason);
+      return jsonb_build_object('ok', true, 'done', 'hidden');
+    end if;
+    if request.id is not null and (before.id is not null or not coalesce((choices -> 'take_off')::boolean, false)) then
+      return moderation.refuse('own');
+    end if;
+    insert into moderation.requests (sighting_id, what, reason, asked_by)
+    values (target.id, 'hide', reason, p_me)
+    on conflict do nothing;
+    if before.id is null and (choices -> 'take_off')::boolean then
+      perform moderation.take_off(target.id, p_me, reason);
+    end if;
+    perform moderation.did(p_me, 'ask_hide', reason);
+    return jsonb_build_object('ok', true, 'done', 'asked');
+
+  elsif p_action = 'restore' then
+    target := moderation.lock_report(moderation.from_handle(p_secret, 'report', p_handle));
+    if moderation.left_of(p_me, 'restore') = 0 then
+      return moderation.refuse('limit');
+    end if;
+    select * into before from moderation.hidden h where h.sighting_id = target.id and h.block_id is null and h.level > 0;
+    if not found then
+      return moderation.refuse('gone');
+    end if;
+    select * into request from moderation.requests q where q.sighting_id = target.id and q.what = 'restore';
+    agreed := request.asked_by <> p_me;
+    if cardinality(before.moderators) = 1 or agreed then
+      perform moderation.restore_report(target.id);
+      perform moderation.did(p_me, case when agreed then 'restore agreed' else 'restore' end, before.reason);
+      return jsonb_build_object('ok', true, 'done', 'restored');
+    end if;
+    if request.id is not null then
+      return moderation.refuse('own');
+    end if;
+    insert into moderation.requests (sighting_id, what, reason, asked_by) values (target.id, 'restore', before.reason, p_me);
+    perform moderation.did(p_me, 'restore asked', before.reason);
+    return jsonb_build_object('ok', true, 'done', 'asked');
+
+  elsif p_action in ('yes', 'no') then
+    select * into request from moderation.requests q where q.id = moderation.from_handle(p_secret, 'request', p_handle);
+    target := moderation.lock_report(request.sighting_id);
+    if moderation.left_of(p_me, p_action) = 0 then
+      return moderation.refuse('limit');
+    end if;
+    -- Again, now that nothing can change it.
+    select * into request from moderation.requests q where q.id = request.id and q.sighting_id = target.id;
+    if not found or p_me = any(request.refused_by) then
+      return moderation.refuse('gone');
+    end if;
+    if request.asked_by = p_me then
+      return moderation.refuse('own');
+    end if;
+
+    if p_action = 'no' then
+      update moderation.requests q set refused_by = q.refused_by || p_me where q.id = request.id;
+      perform moderation.did(p_me, 'no ' || request.what, request.reason);
+      return jsonb_build_object('ok', true, 'done', 'refused');
+    end if;
+    if request.what = 'hide' then
+      perform moderation.hide_report(target.id, array[request.asked_by, p_me], request.reason);
+    elsif request.what = 'restore' then
+      perform moderation.restore_report(target.id);
+    end if;
+    perform moderation.did(p_me, 'yes ' || request.what, request.reason);
+    return jsonb_build_object('ok', true, 'done', case request.what when 'hide' then 'hidden' else 'restored' end);
   end if;
 
   return moderation.refuse('input');
@@ -3314,7 +3608,18 @@ begin
   end if;
   update moderation.moderators m set last_touch = made_at where m.name = who.name;
 
-  answer := moderation.act(who.name, session.secret, p_action, p_handle, p_choices);
+  -- If the clean-up holds a table or somebody else the same report, wait a
+  -- moment and look again. The API ends every call after 3 seconds.
+  for attempt in 1..3 loop
+    begin
+      perform set_config('lock_timeout', '500ms', true);
+      answer := moderation.act(who.name, session.secret, p_action, p_handle, p_choices);
+      exit;
+    exception
+      when lock_not_available or deadlock_detected then
+        answer := moderation.refuse('busy');
+    end;
+  end loop;
 
   update moderation.sessions s set seen_at = now(), used_at = now() where s.id = session.id and s.token_hash is not null;
   return answer || jsonb_build_object('left', moderation.all_left(who.name));

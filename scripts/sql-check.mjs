@@ -51,7 +51,7 @@ const args = cli({
   about: "runs the schema and its migrations on a throwaway local Postgres.",
   flags: {
     bin: "dir:Postgres's programs (default: the newest in /usr/lib/postgresql, or the PATH)",
-    moderation: "pattern:only the checks of the moderation site whose name fits this pattern ('.' for all of them)",
+    moderation: "pattern:only the checks of the moderation site whose name fits this pattern ('.': all of them, '': everything else)",
     migration: "file:with --moderation: run this version of the moderation migration first, to see which checks notice a change",
   },
   example: "node scripts/sql-check.mjs",
@@ -367,6 +367,7 @@ checks: try {
     break checks;
   }
 
+  const newest = () => read("migrations/20270102_moderation.sql");
   const translates = (database) => () => {
     const said = sql(TRANSLATE, database).split("\n");
     return said.join() === TRANSLATED.join() || said.join(", ");
@@ -379,6 +380,7 @@ checks: try {
          drop function public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations cascade;
          delete from cron.job where jobname = 'purge-translations';`, "older");
     for (let time = 0; time < 2; time++) sql(read("migrations/20261221_description_translation.sql"), "older");
+    sql(newest(), "older"); // it changes start_translation()
     return sql(PARTS, "older") === sql(PARTS) || "not the same as icepik_schema.sql";
   });
   check("...and keeps the same rules", translates("older"));
@@ -424,7 +426,7 @@ checks: try {
   check("Visitors and signed-in people can call only the functions meant for them", () => {
     const may = ["anon", "authenticated"].map((role) => sql(`select string_agg(proname, ' ' order by proname) from pg_proc
       where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('${role}', oid, 'execute')`, "fresh"));
-    return may.join(" | ") === "distance_m sighting_photo | create_recovery_key delete_my_account delete_my_sighting distance_m has_recovery_key reserve_sighting_photo sighting_photo vote_on_sighting" || may.join(" | ");
+    return may.join(" | ") === "distance_m mod_act mod_alive mod_challenge mod_end mod_login mod_read sighting_photo | create_recovery_key delete_my_account delete_my_sighting distance_m has_recovery_key reserve_sighting_photo sighting_photo vote_on_sighting" || may.join(" | ");
   });
 
   // --- The rules for a sighting -------------------------------------------
@@ -799,7 +801,6 @@ checks: try {
   const migration = () => read("migrations/20261229_database_fixes.sql");
   const upkeep = () => read("migrations/20261230_database_upkeep.sql");
   const old = () => read("migrations/20261231_old_sightings.sql");
-  const newest = () => read("migrations/20270102_moderation.sql");
   // Its last lines, which should all say true.
   const says = (text, database) => sql(text, database).split("\n").at(-1);
   // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230, 20261231.
@@ -911,7 +912,7 @@ checks: try {
     return !wrong || wrong;
   });
 
-  await moderation();
+  if (args.moderation !== "") await moderation();
 
   check("The photo migration runs after the schema, and again", () => {
     for (let time = 0; time < 2; time++) sql(read("migrations/20261217_sighting_photos.sql"));
