@@ -9,10 +9,12 @@ import type { MessageKey } from "@/lib/i18n/core";
 // the choice of light or dark on 22 December 2026, the closed Know Your
 // Rights card, the choice of miles or kilometers and the distances in both units
 // on 23 December 2026, the choice of language and what Vercel can tell from its
-// download on 28 December 2026, and what "Translate with Google" sends on 29
-// December 2026. The words live in messages/en.json (one message per list item, tier
-// 1); changing them changes the terms, so it needs the owner's approval and a
-// new POLICY_VERSION (policy-version.ts).
+// download on 28 December 2026, what "Translate with Google" sends on 29
+// December 2026, and on 30 December 2026 what the address search sends and that
+// a sighting is deleted once it has left the map. The words live in
+// messages/en.json (one message per list item, tier 1); changing them changes
+// the terms, so it needs the owner's approval and a new POLICY_VERSION
+// (policy-version.ts).
 const TERMS: MessageKey[] = [
   "policy.terms.sightings",
   "policy.terms.ownEyes",
@@ -31,6 +33,7 @@ const PRIVACY: MessageKey[] = [
   "policy.privacy.location",
   "policy.privacy.blueDot",
   "policy.privacy.providers",
+  "policy.privacy.addressSearch",
   "policy.privacy.translations",
   "policy.privacy.noAnonymity",
   "policy.privacy.alertsOptional",

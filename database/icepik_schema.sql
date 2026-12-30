@@ -768,7 +768,7 @@ grant execute on function public.check_recovery_key(text, text) to service_role;
 
 
 -- ---------------------------------------------------------------------
--- Hourly cleanup: count the sightings that have left the map, and delete them
+-- The clean-up: count the sightings that have left the map, and delete them
 -- ---------------------------------------------------------------------
 
 -- A sighting that has left the map is counted and deleted, with everything
