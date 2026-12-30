@@ -3450,6 +3450,51 @@
           "stage": "review of pull request 47",
           "date": "2026-12-30",
           "seq": 227
+        },
+        {
+          "n": 35,
+          "lang": "es",
+          "key": "error.translationNotConfigured",
+          "from": "ICEPik todavía no puede traducir.",
+          "to": "La traducción está apagada por ahora.",
+          "why": "The English changed: it now stands under a grey button from the start, so it says that translation is off for now, not that something isn't set up.",
+          "predicted": "No new flag, and one line on a 360 px phone, like the English.",
+          "observed": "No new flag, and one line at 390 and 360 px. No native speaker has read it yet.",
+          "result": "kept",
+          "by": "agent",
+          "stage": "translate-button-off",
+          "date": "2026-12-30",
+          "seq": 228
+        },
+        {
+          "n": 36,
+          "lang": "id",
+          "key": "error.translationNotConfigured",
+          "from": "Terjemahan belum disiapkan.",
+          "to": "Terjemahan sedang dimatikan untuk saat ini.",
+          "why": "The English changed: it now stands under a grey button from the start, so it says that translation is off for now, not that something isn't set up.",
+          "predicted": "No new flag, and one line on a 360 px phone, like the English.",
+          "observed": "No new flag, but two lines on a 360 px phone.",
+          "result": "revised",
+          "by": "agent",
+          "stage": "translate-button-off",
+          "date": "2026-12-30",
+          "seq": 229
+        },
+        {
+          "n": 37,
+          "lang": "id",
+          "key": "error.translationNotConfigured",
+          "from": "Terjemahan sedang dimatikan untuk saat ini.",
+          "to": "Terjemahan dimatikan untuk saat ini.",
+          "why": "Shorter: “sedang” and “untuk saat ini” said the same thing twice.",
+          "predicted": "One line on a 360 px phone.",
+          "observed": "No new flag, and one line at 390 and 360 px. No native speaker has read it yet.",
+          "result": "kept",
+          "by": "agent",
+          "stage": "translate-button-off",
+          "date": "2026-12-30",
+          "seq": 230
         }
       ]
     }

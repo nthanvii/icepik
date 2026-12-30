@@ -1,11 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { use, useLayoutEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/lib/action-result";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import type { LangCode } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";
 import { useTheme } from "@/lib/theme";
+import { TranslationServerContext } from "./translation-server-context";
 
 // Longer than the server waits for Google and for another reader's request.
 const TIMEOUT_MS = 20_000;
@@ -41,8 +42,12 @@ export function SightingDescription({ id, original }: { id: string; original: st
   const [showing, setShowing] = useState<"original" | "translation">("original");
   const [notice, setNotice] = useState<ErrorCode | "same" | null>(null);
   const translated = showing === "translation";
+  // Where the server can't translate, the button is grey from the start, and
+  // the message under it says so.
+  const missing = !use(TranslationServerContext) || notice === "translationNotConfigured";
+  const said = missing ? "translationNotConfigured" : notice;
   // aria-disabled, not disabled, so keyboard focus stays on the button.
-  const inactive = pending || notice === "same";
+  const inactive = pending || missing || notice === "same";
   const text = useRef<HTMLParagraphElement>(null);
   const message = useRef<HTMLDivElement>(null);
 
@@ -88,7 +93,7 @@ export function SightingDescription({ id, original }: { id: string; original: st
           type="button"
           className="text-button"
           aria-disabled={inactive || undefined}
-          aria-describedby={notice ? "translation-notice" : undefined}
+          aria-describedby={said ? "translation-notice" : undefined}
           onClick={toggle}
         >
           {pending ? t("card.translating") : translated ? t("card.showOriginal") : t("card.translate")}
@@ -96,7 +101,7 @@ export function SightingDescription({ id, original }: { id: string; original: st
         {translated ? <GoogleBadge /> : null}
       </div>
       <div ref={message} id="translation-notice" className="detail-hint" role="status">
-        {notice === "same" ? t("card.alreadyInLanguage") : notice ? t(errorKey(notice)) : null}
+        {said === "same" ? t("card.alreadyInLanguage") : said ? t(errorKey(said)) : null}
       </div>
     </>
   );

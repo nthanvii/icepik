@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageLanguage } from "@/lib/i18n/server";
 import { photosAvailable } from "@/lib/photo-server";
+import { googleSetup } from "@/lib/translate";
 import { IcepikApp } from "./_components/icepik-app";
 import { StartFailed } from "./_components/start-failed";
 
@@ -14,7 +15,7 @@ export default async function Home() {
   return (
     <>
       <title>ICEPik</title>
-      <IcepikApp photos={photosAvailable()} language={await pageLanguage()} />
+      <IcepikApp photos={photosAvailable()} translation={googleSetup() !== null} language={await pageLanguage()} />
       <StartFailed />
     </>
   );

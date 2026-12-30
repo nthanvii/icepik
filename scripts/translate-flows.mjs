@@ -21,8 +21,10 @@
 //   - the server's "Translate:" lines say why something failed, and nothing
 //     else; no key, text, id or browser's name reaches a log, an address or
 //     the browser's storage;
-//   - with the switch off, or without the key or the address of a stand-in,
-//     nothing happens, and only the live site can reach Google itself.
+//   - without the key or the address of a stand-in, the button is grey from
+//     the start and says why, in every language, and a press sends nothing;
+//   - with the switch off there is no button, and only the live site can reach
+//     Google itself.
 //
 //   node scripts/translate-flows.mjs
 //
@@ -272,6 +274,33 @@ const wraps = (page) => page.evaluate(() => {
   const row = body.querySelector(".translate-row");
   return body.scrollWidth <= body.clientWidth && row.scrollWidth <= row.clientWidth;
 });
+
+// The contrast of the button and of the text under it with the card, in light
+// and in dark mode (this one is the page's).
+function readable() {
+  const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  const light = (color) => {
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const root = document.documentElement;
+  const before = root.dataset.theme;
+  const ratios = ["light", "dark"].flatMap((theme) => {
+    root.dataset.theme = theme;
+    let ground = document.querySelector("#translation-notice");
+    while (/, 0\)$|transparent/.test(getComputedStyle(ground).backgroundColor)) ground = ground.parentElement;
+    const behind = light(getComputedStyle(ground).backgroundColor);
+    return [".translate-row button", "#translation-notice"].map((selector) => {
+      const text = light(getComputedStyle(document.querySelector(selector)).color);
+      return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
+    });
+  });
+  if (before === undefined) delete root.dataset.theme;
+  else root.dataset.theme = before;
+  return ratios;
+}
 
 async function checkBadge(page, width, scheme, size, chosen = false) {
   stage = `checking the ${scheme} badge at ${width}`;
@@ -611,6 +640,13 @@ async function switchedOnChecks() {
   await translateButton(late).click();
   await expectNotice(late, "error.translationLimit", last.description);
   await late.context().close();
+  // The page was opened before the server lost its key.
+  const turnedOff = await openCard("Chestnut Street");
+  await turnedOff.route(`${app}/api/translate`, (route) => route.fulfill({ json: { ok: false, code: "translationNotConfigured" } }));
+  await translateButton(turnedOff).click();
+  await expectNotice(turnedOff, "error.translationNotConfigured", last.description);
+  check("a server that can't translate any more turns the button grey", (await button(turnedOff).getAttribute("aria-disabled")) === "true");
+  await turnedOff.context().close();
   // The longest message, now taller than the card's middle part. The browser
   // scrolls by whole pixels, so how near its top comes depends on the size.
   for (const [width, height] of [[390, 844], [390, 664], [320, 568]]) {
@@ -674,10 +710,30 @@ async function run() {
   const total = calls;
   stage = "checking a missing set-up";
   server = await startApp({ address: false });
-  const missing = await openCard();
-  await translateButton(missing).click();
-  await expectNotice(missing, "error.translationNotConfigured", row.description);
-  await missing.context().close();
+  for (const [language, width] of languages(true).flatMap((code) => [[code, 390], [code, 320]])) {
+    const missing = await openCard("Market Street", { width, language });
+    const texts = require(`../messages/${language}.json`);
+    const sent = [];
+    missing.on("request", (request) => { if (request.url().includes("/api/translate")) sent.push(request); });
+    const notice = missing.locator("#translation-notice");
+    const where = `without a key, ${language} at ${width}`;
+    check(`${where}: the button is grey from the start, and the text under it says why`,
+      (await button(missing).textContent()) === texts["card.translate"] && (await button(missing).getAttribute("aria-disabled")) === "true" &&
+      (await button(missing).getAttribute("aria-describedby")) === "translation-notice" &&
+      (await notice.textContent()) === texts["error.translationNotConfigured"] && /default, *none/.test((await look(missing)).slice(-13)));
+    const read = await missing.evaluate(readable);
+    check(`${where}: both can be read`, read.every((ratio) => ratio >= 4.5), read.map((ratio) => ratio.toFixed(2)).join(" "));
+    check(`${where}: it fits, and the card starts at its top`, (await wraps(missing)) && (await scroll(missing)).top === 0);
+    // By mouse, although it is grey, and by keyboard, which still reaches it.
+    await button(missing).click({ force: true });
+    await button(missing).focus();
+    await missing.keyboard.press("Enter");
+    await missing.waitForTimeout(700);
+    check(`${where}: a press sends nothing and changes nothing`, !sent.length && (await description(missing).textContent()) === row.description &&
+      (await button(missing).evaluate((e) => e === document.activeElement)) && (await notice.textContent()) === texts["error.translationNotConfigured"]);
+    await missing.context().close();
+  }
+  check("without a key, the route refuses", refused(await ask(row.id), "translationNotConfigured"));
   await stop(server);
 
   stage = "checking the switch";
