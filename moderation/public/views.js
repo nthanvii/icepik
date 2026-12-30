@@ -59,8 +59,9 @@ export function photos(report, about) {
 }
 
 // lines: what a list adds under the report. buttons: given the id of the
-// card's heading, the things that can be done with it.
-export function card(report, { marks = [], lines = [], buttons = () => [] } = {}) {
+// card's heading, the things that can be done with it. brief: only what was
+// judged, without the votes and numbers.
+export function card(report, { marks = [], lines = [], buttons = () => [], brief = false } = {}) {
   const id = `report-${++cards}`;
   const title = [T.kinds[report.kind], report.place, age(report.minutes), ...marks].filter(Boolean).join(" · ");
   const labels = [report.status === "disputed" && T.disputed, report.same_text && T.sameText, report.status === "verified" && T.verified].filter(Boolean);
@@ -76,10 +77,10 @@ export function card(report, { marks = [], lines = [], buttons = () => [] } = {}
     "article",
     { class: "report", "aria-labelledby": id },
     h("h3", { id }, title),
-    h("p", { class: "facts" }, facts.flatMap((fact, i) => (i ? [" · ", fact] : [fact]))),
-    counts.length > 0 && h("p", { class: "note" }, counts.join(" · ")),
+    !brief && h("p", { class: "facts" }, facts.flatMap((fact, i) => (i ? [" · ", fact] : [fact]))),
+    !brief && counts.length > 0 && h("p", { class: "note" }, counts.join(" · ")),
     report.text !== null && h("p", { class: "quote" }, T.quoted(report.text)),
-    report.taken_off && report.text === null && h("p", { class: "note" }, T.takenOff),
+    !brief && report.taken_off && report.text === null && h("p", { class: "note" }, T.takenOff),
     lines.filter(Boolean).map((line) => h("p", {}, line)),
     photos(report, id),
     actions.length > 0 && h("div", { class: "actions" }, actions),
@@ -156,6 +157,7 @@ const LISTS = {
           const by = textOnly ? T.textTakenOffBy : T.hiddenBy;
           const label = report.restore_needs_second ? T.askRestore : textOnly ? T.restoreText : T.restore;
           return card(report, {
+            brief: true,
             marks: textOnly ? [T.stillOnMap] : [],
             lines: [by(report.moderators, hourOf(report.hour), T.reasons[report.reason]), report.asked && T.youAskedRestore],
             buttons: (about) => [!report.asked && button(label, about, () => restore(report))],
@@ -175,7 +177,7 @@ const LISTS = {
             "section",
             { class: "block" },
             h("h2", { id: about }, T.blockedBy(block.moderators, hourOf(block.hour), T.reasons[block.reason])),
-            block.report ? card(block.report) : h("p", { class: "note" }, T.reportLeft),
+            block.report ? card(block.report, { brief: true }) : h("p", { class: "note" }, T.reportLeft),
             block.asked
               ? h("p", {}, T.youAskedLift)
               : h("div", { class: "actions" }, button(block.lift_needs_second ? T.askLift : T.lift, about, () => lift(block))),

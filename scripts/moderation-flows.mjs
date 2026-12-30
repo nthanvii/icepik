@@ -4,9 +4,12 @@
 // database/icepik_schema.sql. Everything is made up and stays on this machine.
 //
 //   node scripts/moderation-flows.mjs
+//   node scripts/moderation-flows.mjs --only looks --shots <folder>
 //
 // Needs Chromium (Playwright), Postgres 15 or newer and Node 22.18 or later.
+import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 
 import { cli, fail, summary } from "./lib/cli.mjs";
 import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } from "./lib/moderation-site.mjs";
@@ -14,10 +17,10 @@ import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing, lists, account, actions", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists, account, actions, session, keyboard, looks", tries: "n:how often each kind of login is timed (15)", shots: "folder:save a picture of every screen", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing", "lists", "account", "actions"];
+const PARTS = ["login", "timing", "lists", "account", "actions", "session", "keyboard", "looks"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -60,7 +63,7 @@ async function main() {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
     database.db("delete from moderation.sessions");
-    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows }[part]();
+    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows, session: sessionFlows, keyboard: keyboardFlows, looks: lookFlows }[part]();
   }
   search();
 }
@@ -69,8 +72,17 @@ const moderator = (name) => database.rows(`select * from moderation.add_moderato
 
 // --- A browser ----------------------------------------------------------
 // One person's browser, with a passkey in it that always agrees.
-async function person(options = {}) {
+async function person(options = {}, { clock = false } = {}) {
   const context = await browser.newContext(options);
+  // Notes whether the page was covered when it asked for the passkey.
+  await context.addInitScript(() => {
+    if (!navigator.credentials) return;
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = (given) => {
+      window.coveredForPasskey = document.getElementById("cover").hidden === false;
+      return get(given);
+    };
+  });
   const problems = [];
   await context.route("**/*", (route) => {
     if (route.request().url().startsWith(site.address)) return route.continue();
@@ -86,6 +98,7 @@ async function person(options = {}) {
   const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
+  if (clock) await page.clock.install();
   await page.goto(site.address);
   return { context, page, cdp, authenticatorId, problems };
 }
@@ -400,9 +413,9 @@ async function open(page, name, title) {
 }
 
 // A new moderator, logged in in a browser of their own.
-async function inBrowser(name, options) {
+async function inBrowser(name, options, more) {
   const who = moderator(name);
-  const browsing = await person(options);
+  const browsing = await person(options, more);
   if (!(await setUpPasskey(browsing.page, who)) || !(await logIn(browsing.page))) throw new Error(`${name} couldn't log in`);
   return { who, ...browsing };
 }
@@ -472,6 +485,7 @@ async function listFlows() {
   await open(page, "Hidden", "Hidden reports");
   const gone = await texts(card(page, TEXTS.door));
   check("hidden: who, when and why", /Hidden by Ben around (\d+ (am|pm)|noon|midnight): not true/.test(gone), gone);
+  check("hidden: the report without its votes and numbers", !/yes, \d+ no|agent/.test(gone), gone);
   const still = await texts(card(page, TEXTS.man));
   check("hidden: a text taken off, the report still on the map", still.includes("· still on the map") && still.includes(TEXTS.man) && /Text taken off by Ben around .*: shows who someone is/.test(still), still);
 
@@ -732,6 +746,323 @@ async function actionFlows() {
   check("no errors, no blocked content, nothing fetched elsewhere", !dee.problems.length && !eli.problems.length, [...dee.problems, ...eli.problems].join(" | "));
   await dee.context.close();
   await eli.context.close();
+}
+
+// --- The session: covered, warned, ended -----------------------------------
+const elsewhere = (page) => page.evaluate(() => dispatchEvent(new Event("blur")));
+const hideTab = (page, hidden) =>
+  page.evaluate((state) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden ? "hidden" : "visible");
+const unused = (name, seconds) => database.db(`update moderation.sessions set used_at = now() - interval '${seconds} seconds' where moderator = '${name}'`);
+
+async function sessionFlows() {
+  await world();
+  const browsing = await inBrowser("Sam", {}, { clock: true });
+  const { page, context, problems } = browsing;
+  const door = card(page, TEXTS.door);
+  await door.waitFor();
+  const goClick = page.getByRole("button", { name: "Click to go on" });
+  const buttons = page.locator("#bar button");
+
+  const see = door.getByRole("button", { name: "See the account" });
+  await see.focus();
+  await elsewhere(page);
+  check("covered when the window isn't in front", (await goClick.isVisible()) && !(await door.isVisible()));
+  check("the two emergency buttons stay on the cover", (await buttons.first().isVisible()) && (await buttons.last().isVisible()));
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  check("nothing under the cover can be reached", await page.evaluate(() => !document.getElementById("app").contains(document.activeElement)));
+  await goClick.click();
+  check("a click lifts the cover, and the focus is where it was", (await door.isVisible()) && (await see.evaluate((e) => e === document.activeElement)));
+  await hideTab(page, true);
+  check("covered when the tab is hidden", !(await door.isVisible()));
+  await hideTab(page, false);
+  check("and stays covered until a click", (await goClick.isVisible()) && !(await door.isVisible()));
+  await goClick.press("Enter");
+  check("Enter lifts it too", await door.isVisible());
+
+  await seeAccountOf(page, TEXTS.door);
+  check("covered while the passkey window is open", await page.evaluate(() => window.coveredForPasskey === true));
+  check("and uncovered after it", (await goClick.isHidden()) && (await page.getByRole("heading", { level: 1, name: /^Case/ }).isVisible()));
+  await press(page, "Back");
+  await door.waitFor();
+
+  await elsewhere(page);
+  await goClick.click();
+
+  // One minute before the end.
+  const warning = page.getByRole("alertdialog");
+  unused("Sam", 9 * 60 + 15);
+  check("the warning one minute before the end", await shown(warning, 25000));
+  check("its words", (await texts(warning)).startsWith("Are you still there? You will be logged out in 1 minute."));
+  check("Stay has the focus", await page.getByRole("button", { name: "Stay" }).evaluate((e) => e === document.activeElement));
+  await page.keyboard.press("Enter");
+  check("Stay keeps the session", await warning.waitFor({ state: "hidden", timeout: 5000 }).then(() => true, () => false));
+  check("and counts as use in the database", database.db("select used_at > now() - interval '30 seconds' from moderation.sessions where moderator = 'Sam'") === "t");
+
+  // After 10 minutes without use.
+  unused("Sam", 601);
+  check("10 minutes unused: the page empties", (await shown(heading(page, "Log in"), 25000)) && (await said(page, "You have been logged out.")));
+  check("nothing of the reports is left in the page", !(await page.content()).includes(TEXTS.door));
+
+  // Two minutes without an answer from the server.
+  check("log in again", await logIn(page, browsing.who));
+  await context.setOffline(true);
+  await page.clock.fastForward("02:05");
+  check("2 minutes without the server: the page empties by itself", (await shown(heading(page, "Log in"))) && !(await page.content()).includes(TEXTS.door));
+  await context.setOffline(false);
+  problems.length = 0; // being offline was the point
+
+  // Leaving the page and coming back.
+  await logIn(page, browsing.who);
+  await door.waitFor();
+  await page.goto("about:blank");
+  await page.goBack();
+  check("Back after leaving: the login, and nothing kept", (await shown(heading(page, "Log in"))) && !(await page.content()).includes(TEXTS.door));
+
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
+}
+
+// --- By keyboard alone -------------------------------------------------------
+// What has the focus: can it be seen, and is its ring there?
+const focusState = (page) =>
+  page.evaluate(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body) return { nothing: true };
+    const box = (at.matches("input[type=radio], input[type=checkbox]") ? at.parentElement : at).getBoundingClientRect();
+    const middle = document.elementFromPoint(box.x + Math.min(box.width / 2, 40), box.y + box.height / 2);
+    const style = getComputedStyle(at);
+    return {
+      name: (at.textContent || at.labels?.[0]?.textContent || at.tagName).trim(),
+      seen: box.top >= -1 && box.bottom <= innerHeight + 1 && (at === middle || at.contains(middle) || at.parentElement.contains(middle)),
+      ring: style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+    };
+  });
+
+async function keyboardFlows() {
+  await world();
+  const bad = [];
+  // Presses Tab until the focus is on this, looking at every stop on the way.
+  const tabTo = async (page, locator, key = "Tab") => {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press(key);
+      const state = await focusState(page);
+      if (!state.nothing && !(state.seen && state.ring)) bad.push(`${state.name}: ${state.seen ? "no ring" : "not to be seen"}`);
+      if (await locator.evaluate((e) => e === document.activeElement, null, { timeout: 2000 })) return;
+    }
+    throw new Error("Tab never got there");
+  };
+  const who = moderator("Kim");
+  const { page, context, problems } = await person({ viewport: { width: 320, height: 568 } });
+  const named = (name) => page.getByRole("button", { name, exact: true });
+
+  await tabTo(page, named("First time here? Set up your passkey"));
+  await page.keyboard.press("Enter");
+  await heading(page, "Set up your passkey").waitFor();
+  await tabTo(page, page.getByLabel("Login name"));
+  await page.keyboard.type(who.login_name);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(who.password);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(who.setup_code);
+  await page.keyboard.press("Enter");
+  check("keyboard: set up the passkey", await said(page, "Your passkey is set up."));
+  await tabTo(page, named("Log in with your passkey"), "Shift+Tab").catch(() => {});
+  await page.keyboard.press("Enter");
+  check("keyboard: log in", await shown(card(page, TEXTS.door)));
+
+  await tabTo(page, card(page, TEXTS.door).getByRole("button", { name: "See the account" }));
+  await page.keyboard.press("Enter");
+  await why(page, "Why do you want to see the account?");
+  await tabTo(page, page.getByRole("radio").first());
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  check("keyboard: arrows choose a reason", await page.getByRole("radio").nth(1).isChecked());
+  await tabTo(page, named("Go on with your passkey"));
+  await page.keyboard.press("Enter");
+  check("keyboard: the account", await shown(page.getByRole("heading", { level: 1, name: /^Case/ })));
+  await tabTo(page, named("Back"));
+  await page.keyboard.press("Enter");
+  await card(page, TEXTS.man).waitFor();
+
+  await tabTo(page, card(page, PLACES.money).getByRole("button", { name: "Show photo" }));
+  await page.keyboard.press("Enter");
+  check("keyboard: a photo, and the focus goes to it", (await shown(card(page, PLACES.money).locator("img"))) && (await page.evaluate(() => document.activeElement.className === "photos")));
+
+  await tabTo(page, card(page, TEXTS.man).getByRole("button", { name: "Ask to hide" }));
+  await page.keyboard.press("Enter");
+  await why(page, "Why do you want to hide this report?");
+  await tabTo(page, page.getByRole("radio").first());
+  await page.keyboard.press("Space");
+  await tabTo(page, page.getByRole("checkbox"));
+  await page.keyboard.press("Space");
+  check("keyboard: the box can be unticked", !(await page.getByRole("checkbox").isChecked()));
+  await tabTo(page, named("Cancel"));
+  await page.keyboard.press("Enter");
+  check("keyboard: Cancel, and back where the focus was", await card(page, TEXTS.man).getByRole("button", { name: "Ask to hide" }).evaluate((e) => e === document.activeElement));
+  await page.keyboard.press("Enter");
+  await why(page, "Why do you want to hide this report?");
+  await tabTo(page, page.getByRole("radio").first());
+  await page.keyboard.press("Space");
+  await tabTo(page, named("Go on with your passkey"));
+  await page.keyboard.press("Enter");
+  check("keyboard: an action", await said(page, "A second moderator has to agree to hide the report."));
+
+  for (const [name, title] of [["Waiting", "One request at a time"], ["Hidden", "Hidden reports"], ["Blocks", "Blocks that still hide a report"]]) {
+    await heading(page, name === "Waiting" ? "Reports" : name === "Hidden" ? "One request at a time" : "Hidden reports").waitFor();
+    await tabTo(page, tab(page, name), "Shift+Tab");
+    await page.keyboard.press("Enter");
+    check(`keyboard: the view ${name}`, await shown(heading(page, title)));
+  }
+  check("keyboard: every stop can be seen and has its ring, at 320 px", !bad.length, [...new Set(bad)].join(", "));
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
+}
+
+// --- How it looks ------------------------------------------------------------
+const SIZES = [
+  { name: "desktop-dark", width: 1280, height: 800, scheme: "dark", text: 16 },
+  { name: "desktop-light", width: 1280, height: 800, scheme: "light", text: 16 },
+  { name: "desktop-large-text", width: 1280, height: 800, scheme: "light", text: 32 },
+  { name: "phone-dark", width: 320, height: 640, scheme: "dark", text: 16 },
+  { name: "phone-light", width: 320, height: 640, scheme: "light", text: 16 },
+  { name: "phone-large-text", width: 320, height: 640, scheme: "dark", text: 32 },
+];
+
+// Runs in the page: text that is hard to read, targets too small, and whether
+// anything sticks out sideways.
+function measure(smallest) {
+  const parse = (color) => {
+    const numbers = color.match(/-?[\d.]+/g).map(Number);
+    const unit = color.startsWith("color(") ? 255 : 1;
+    return [numbers[0] * unit, numbers[1] * unit, numbers[2] * unit, numbers[3] ?? 1];
+  };
+  const light = ([r, g, b]) => {
+    const part = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * part(r) + 0.7152 * part(g) + 0.0722 * part(b);
+  };
+  const background = (element) => {
+    for (let at = element; at; at = at.parentElement) {
+      const color = parse(getComputedStyle(at).backgroundColor);
+      if (color[3] > 0.99) return color;
+    }
+    return parse(getComputedStyle(document.body).backgroundColor);
+  };
+  const seen = (element) => element.checkVisibility({ visibilityProperty: true }) && !element.closest(".sr-only, [inert]");
+  const faint = [];
+  const small = [];
+  for (const element of document.querySelectorAll("body *")) {
+    if (!seen(element) || element.closest(":disabled")) continue;
+    if ([...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim())) {
+      const style = getComputedStyle(element);
+      const [a, b] = [light(parse(style.color)), light(background(element))].sort((x, y) => y - x);
+      const large = parseFloat(style.fontSize) >= 24 || (parseFloat(style.fontSize) >= 18.66 && Number(style.fontWeight) >= 700);
+      const ratio = (a + 0.05) / (b + 0.05);
+      if (ratio < (large ? 3 : 4.5)) faint.push(`${element.textContent.trim().slice(0, 30)} ${ratio.toFixed(2)}`);
+      if (parseFloat(style.fontSize) < 16) faint.push(`${element.textContent.trim().slice(0, 30)} ${style.fontSize}`);
+    }
+    if (element.matches("button, label.choice, input[type=text], input[type=password]")) {
+      const box = element.getBoundingClientRect();
+      if (box.height < smallest - 0.5 || box.width < smallest - 0.5) small.push(`${element.textContent.trim().slice(0, 30)} ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+  }
+  const bar = document.getElementById("bar").getBoundingClientRect();
+  return { faint, small, wide: document.documentElement.scrollWidth - innerWidth, barTop: bar.top, barBottom: innerHeight - bar.bottom, barShare: bar.height / innerHeight };
+}
+
+async function lookFlows() {
+  await world();
+  const ben = await byApi("Bo");
+  const { page, context, cdp, problems } = await person();
+  const faint = new Set();
+  const small = new Set();
+  const wide = new Set();
+  const barWrong = new Set();
+  let screens = 0;
+  if (args.shots) mkdirSync(args.shots, { recursive: true });
+
+  const look = async (screen) => {
+    screens++;
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: size.scheme });
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: size.text } });
+      await page.evaluate(() => scrollTo(0, 0));
+      const found = await page.evaluate(measure, size.width < 1280 ? 44 : 24);
+      const at = `${screen} ${size.name}`;
+      found.faint.forEach((text) => faint.add(`${at}: ${text}`));
+      found.small.forEach((text) => small.add(`${at}: ${text}`));
+      if (found.wide > 0) wide.add(`${at}: ${found.wide}px`);
+      // Phones: the bar at the bottom of the window. Otherwise at its top.
+      const phone = size.width / size.text < 40;
+      if (Math.abs(phone ? found.barBottom : found.barTop) > 1 || found.barShare > 0.3) barWrong.add(`${at}: ${JSON.stringify([found.barTop, found.barBottom, found.barShare])}`);
+      if (args.shots) await page.screenshot({ path: join(args.shots, `${screen}-${size.name}.png`) });
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16 } });
+  };
+
+  const who = moderator("Vic");
+  await look("login");
+  await page.getByRole("button", { name: "First time here? Set up your passkey" }).click();
+  await heading(page, "Set up your passkey").waitFor();
+  await look("first-login");
+  await page.getByRole("button", { name: "Back to log in" }).click();
+  await logIn(page, who);
+  await said(page, "That didn’t work.");
+  await look("login-failed");
+  await setUpPasskey(page, who);
+  await logIn(page);
+
+  // Enough for every list to have something.
+  await ben.act("hide", (await ben.find(TEXTS.north)).handle, { reason: "not_true", take_off: false });
+  await ben.act("hide", (await ben.find(TEXTS.door)).handle, { reason: "not_true" });
+  await ben.act("hide", (await ben.find(TEXTS.man)).handle, { reason: "shows_who", take_off: true });
+  await open(page, "Reports", "Reports");
+  await card(page, PLACES.money).getByRole("button", { name: "Show photo" }).click();
+  await card(page, PLACES.money).locator("img").waitFor();
+  await look("reports");
+
+  await press(card(page, TEXTS.take), "Hide");
+  await look("reason");
+  await press(page, "Cancel");
+  await press(card(page, PLACES.north), "Ask to hide");
+  await look("reason-confirmed");
+  await press(page, "Cancel");
+
+  await seeAccountOf(page, PLACES.money);
+  await look("account");
+  await elsewhere(page);
+  await look("covered");
+  await page.getByRole("button", { name: "Click to go on" }).click();
+  await press(page, "30 days");
+  await giveReason(page);
+  await said(page, "The account is blocked for 1 day.");
+
+  await tab(page, "Waiting (new)").or(tab(page, "Waiting")).click();
+  await heading(page, "One request at a time").waitFor();
+  await look("waiting");
+  await open(page, "Hidden", "Hidden reports");
+  await look("hidden");
+  await open(page, "Blocks", "Blocks that still hide a report");
+  await look("blocks");
+  unused("Vic", 9 * 60 + 15);
+  await page.getByRole("alertdialog").waitFor({ timeout: 25000 });
+  await look("warning");
+
+  console.log(`  looked at ${screens} screens in ${SIZES.length} sizes`);
+  check("text stands out enough and is 16 px or more, light and dark", !faint.size, [...faint].slice(0, 8).join("; "));
+  check("targets are big enough", !small.size, [...small].slice(0, 8).join("; "));
+  check("nothing sticks out sideways, also at 320 px and with large text", !wide.size, [...wide].slice(0, 8).join("; "));
+  check("the emergency bar is at the top, on phones at the bottom", !barWrong.size, [...barWrong].slice(0, 8).join("; "));
+  await page.emulateMedia({ media: "print" });
+  check("printing an open session gives an empty page", !(await page.locator("body").isVisible()));
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
 }
 
 // --- What no answer may hold ----------------------------------------------

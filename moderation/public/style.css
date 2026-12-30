@@ -293,13 +293,17 @@ main {
   background: var(--surface);
 }
 
+/* Side by side, and one above the other when large text leaves no room. */
 .emergency {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 8rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   max-width: 16rem;
+  min-height: 44px;
+  padding: 2px 4px;
+  line-height: 1.25;
 }
 
 .emergency kbd {
@@ -356,6 +360,8 @@ main {
 
   #bar {
     order: 1;
+    gap: 6px;
+    padding: 6px 8px;
     top: auto;
     bottom: 0;
     margin-top: auto;
@@ -365,6 +371,13 @@ main {
 
   #warning {
     top: 0.5rem;
+  }
+}
+
+/* A screen this narrow has no keyboard under it. */
+@media (width < 30rem) {
+  .emergency kbd {
+    display: none;
   }
 }
 
