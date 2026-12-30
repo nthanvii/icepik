@@ -1348,7 +1348,7 @@ if (wants("sync")) {
     const text = await page.locator(".settings").innerText();
     await page.keyboard.press("Escape");
     await page.waitForSelector(".modal", { state: "detached" });
-    return /near the spot where you most recently opened/.test(text) ? /there is no spot to watch/.test(text) : null;
+    return /near the last place where ICEPik could see your location/.test(text) ? /there is no spot to watch/.test(text) : null;
   };
   check("...and the Alerts screen doesn't say that there is none", (await hint()) === false);
   await context.grantPermissions(["notifications"], { origin: url });

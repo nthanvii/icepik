@@ -3360,6 +3360,66 @@
           "stage": "review of pull request 46",
           "date": "2026-12-30",
           "seq": 221
+        },
+        {
+          "n": 29,
+          "lang": "es",
+          "key": "alerts.lastHint",
+          "from": "Alertas de reportes cerca del último lugar donde abrió ICEPik, no solo de sus lugares guardados.",
+          "to": "Alertas de reportes cerca del último lugar donde ICEPik pudo ver su ubicación, no solo de sus lugares guardados.",
+          "why": "The English now says the last place where ICEPik could see the location, not where it was last opened.",
+          "predicted": "No new flag, and as many lines as the English on a 360 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 47",
+          "date": "2026-12-30",
+          "seq": 222
+        },
+        {
+          "n": 30,
+          "lang": "id",
+          "key": "alerts.lastHint",
+          "from": "Notifikasi untuk laporan di sekitar lokasi Anda saat terakhir buka ICEPik, bukan hanya di dekat tempat yang Anda simpan.",
+          "to": "Notifikasi untuk laporan di sekitar lokasi terakhir Anda yang bisa dilihat ICEPik, bukan hanya di dekat tempat yang Anda simpan.",
+          "why": "The English now says the last place where ICEPik could see the location, not where it was last opened.",
+          "predicted": "No new flag, and as many lines as the English on a 360 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 47",
+          "date": "2026-12-30",
+          "seq": 223
+        },
+        {
+          "n": 31,
+          "lang": "es",
+          "key": "alerts.lastHintNoLocation",
+          "from": "Alertas de reportes cerca del último lugar donde abrió ICEPik, no solo de sus lugares guardados. ICEPik no tiene permiso para ver su ubicación, así que todavía no hay ningún lugar de donde avisarle. Permita la ubicación en su navegador y abra ICEPik otra vez.",
+          "to": "Alertas de reportes cerca del último lugar donde ICEPik pudo ver su ubicación, no solo de sus lugares guardados. ICEPik no tiene permiso para ver su ubicación, así que todavía no hay ningún lugar de donde avisarle. Permita la ubicación en su navegador y abra ICEPik otra vez.",
+          "why": "The English now says the last place where ICEPik could see the location, not where it was last opened.",
+          "predicted": "No new flag, and as many lines as the English on a 360 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 47",
+          "date": "2026-12-30",
+          "seq": 224
+        },
+        {
+          "n": 32,
+          "lang": "id",
+          "key": "alerts.lastHintNoLocation",
+          "from": "Notifikasi untuk laporan di sekitar lokasi Anda saat terakhir buka ICEPik, bukan hanya di dekat tempat yang Anda simpan. ICEPik belum diizinkan memakai lokasi, jadi belum ada lokasi yang bisa dipakai. Izinkan lokasi di browser Anda, lalu buka ICEPik lagi.",
+          "to": "Notifikasi untuk laporan di sekitar lokasi terakhir Anda yang bisa dilihat ICEPik, bukan hanya di dekat tempat yang Anda simpan. ICEPik belum diizinkan memakai lokasi, jadi belum ada lokasi yang bisa dipakai. Izinkan lokasi di browser Anda, lalu buka ICEPik lagi.",
+          "why": "The English now says the last place where ICEPik could see the location, not where it was last opened.",
+          "predicted": "No new flag, and as many lines as the English on a 360 px phone.",
+          "observed": null,
+          "result": "open",
+          "by": "agent",
+          "stage": "review of pull request 47",
+          "date": "2026-12-30",
+          "seq": 225
         }
       ]
     }
