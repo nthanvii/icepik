@@ -315,6 +315,7 @@ $$;
 
 drop trigger if exists after_sighting_pick on public.sightings;
 drop trigger if exists after_profile_delete on public.profiles;
+drop trigger if exists before_photo_ready on public.sighting_photos;
 drop function if exists public.mod_challenge(text, text, text, text, jsonb);
 drop function if exists public.mod_login(text, text, text, text, text, text, text, text);
 drop function if exists public.mod_alive(text, text);

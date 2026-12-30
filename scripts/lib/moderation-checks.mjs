@@ -576,7 +576,9 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     aged(who, 6, 21);
     facts.week = about(opened(ana, "The first of eight reports")) === ">5,most,>20,<week,false";
     const texts = (said) => said.account.others.map((one) => one.text);
-    facts.others = a.account.others.length === 5 && texts(a).every((text) => /^Number \d of eight reports$/.test(text));
+    // Five of the account's eight. Four, if the one that was opened is among them.
+    const five = db(`select string_agg(description, ',') from (select s.description from public.sightings s join public.sighting_reporters r on r.sighting_id = s.id where r.reporter_id = '${who}' order by moderation.code('other', s.id::text), s.id limit 5) t`).split(",");
+    facts.others = five.length === 5 && [...texts(a)].sort().join() === five.filter((text) => text !== "The first of eight reports").sort().join() && texts(a).every((text) => /^Number \d of eight reports$/.test(text));
     facts.same = [...texts(a)].sort().join() === [...texts(b)].sort().join() || `${texts(a)} and ${texts(b)}`;
     facts.keys = a.account.others.every((one) => Object.keys(one).sort().join() === "kind,photos,text");
     // In random order: 8 times the same one happens once in 120^7.
@@ -1347,6 +1349,160 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     } finally {
       db("update moderation.limits set switched_on = false where what in ('new_account', 'same_text')");
     }
+    return all(facts);
+  });
+
+  const same = (who, ...texts) => db(asPerson(who, `insert into public.sightings (lat, lng, category, description) values ${texts.map((text, n) => `(39.9${n}, -75.16, 'patrol', '${text}')`).join(", ")} returning id`));
+  await check("Moderation: a weaker block by another moderator changes neither who blocked nor why, and undo finds the first one", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    report(troll, "The first one looked at", "confirm_count = 2");
+    report(troll, "The second one looked at", "confirm_count = 2");
+    on(ana, "The first one looked at", "block", { reason: "threat", days: 30 });
+    const facts = { weaker: on(ben, "The second one looked at", "block", { reason: "not_ice", days: 1 }).done === "blocked" };
+    const seen = list(ben, "blocks").blocks;
+    facts.kept = (seen.length === 1 && seen[0].moderators.join() === ana.name && seen[0].reason === "threat" && blocks()[0].moderators.join() === ana.name) || seen;
+    db(`select moderation.undo('${ben.name}')`);
+    facts.notBens = blocked(troll);
+    db(`select moderation.undo('${ana.name}')`);
+    facts.undone = Boolean(posts(troll));
+    // A longer one is a decision of its own.
+    on(ana, "The first one looked at", "block", { reason: "threat", days: 1 });
+    on(ben, "The second one looked at", "block", { reason: "not_ice", days: 7 });
+    const longer = list(ana, "blocks").blocks;
+    facts.longer = (longer.length === 1 && longer[0].moderators.join() === ben.name && longer[0].reason === "not_ice") || longer;
+    return all(facts);
+  });
+  await check("Moderation: a second block doesn't start the 15 minutes again", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    report(troll, "The first one looked at");
+    report(troll, "The second one looked at", "confirm_count = 2");
+    [1, 2, 3].forEach((n) => report(troll, `Has a moment already ${n}`));
+    on(ana, "The first one looked at", "block");
+    db("update moderation.hidden set goes_at = now() + interval '2 minutes' * n.n from (select id, row_number() over () n from moderation.hidden where goes_at is not null) n where hidden.id = n.id");
+    const moments = () => db("select string_agg(goes_at::text, ' ' order by goes_at) from moderation.hidden where goes_at is not null");
+    const before = moments();
+    on(ben, "The second one looked at", "block", { days: 30 });
+    const facts = { same: moments() === before && before.split(" ").length === 6 };
+    // The report that is judged now goes at once, so the next one waits.
+    db("update moderation.hidden set goes_at = now() + interval '1 second' where goes_at = (select min(goes_at) from moderation.hidden)");
+    const last = db("select s.description from moderation.hidden h join public.sightings s on s.id = h.sighting_id where goes_at is not null order by goes_at desc limit 1");
+    on(ben, last, "block", { days: 30 });
+    facts.apart = Number(db("select extract(epoch from min(goes_at) - now()) from moderation.hidden where goes_at is not null")) > 18;
+    return all(facts);
+  });
+  await check("Moderation: a photo that is being uploaded while its author is blocked doesn't appear", () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB, true);
+    const id = report(troll, "A photo is on its way to it", "confirm_count = 2");
+    report(troll, "The one that is judged");
+    const there = photo(id);
+    const coming = db(`insert into public.sighting_photos (sighting_id, position, width, height) values ('${id}', 2, 10, 10) returning id`);
+    on(ana, "The one that is judged", "block");
+    const uploaded = (what) => db(`set local role service_role; select id from public.photo_uploaded('${what}')`);
+    // The app gets the report back, as always.
+    const facts = { answer: uploaded(coming) === id };
+    facts.unseen = db(`select string_agg(id::text, ' ') from public.sighting_photos where sighting_id = '${id}' and ready`) === there && row(id).photo_count === 1 && onMap(id);
+    const honest = report(person(DB, true), "Somebody else adds one as well");
+    const theirs = db(`insert into public.sighting_photos (sighting_id, position, width, height) values ('${honest}', 1, 10, 10) returning id`);
+    db("alter view vault.decrypted_secrets rename to away");
+    uploaded(theirs);
+    db("alter view vault.away rename to decrypted_secrets");
+    facts.honest = row(honest).photo_count === 1;
+    return all(facts);
+  });
+  await check("Moderation: two who ask to delete the same account from different reports agree, and nothing stays waiting", () => {
+    full();
+    const [ana, ben, cat] = [moderator(), moderator(), moderator()];
+    const troll = person(DB);
+    report(troll, "Ana looks at this one", "confirm_count = 2");
+    report(troll, "Ben looks at that one", "confirm_count = 2");
+    on(ana, "Ana looks at this one", "delete");
+    const facts = { own: (db("delete from moderation.log"), says(on(ana, "Ben looks at that one", "delete"), "own")) };
+    const both = on(ben, "Ben looks at that one", "delete");
+    facts.agreed = (both.done === "blocked" && both.asked === false && blocks().at(-1).waits) || both;
+    facts.nothingWaits = waiting(cat) === null && db("select count(*) from moderation.requests") === "0";
+    // The author deletes the account while a request waits.
+    const other = person(DB);
+    report(other, "Deletes the account in time", "confirm_count = 2");
+    db("delete from moderation.log");
+    on(ana, "Deletes the account in time", "delete");
+    facts.waits = waiting(cat) !== null;
+    db(`delete from auth.users where id = '${other}'`);
+    facts.over = waiting(cat) === null && list(cat, "waiting").new === false;
+    return all(facts);
+  });
+  await check("Moderation: the same text can't come twice in one request either", () => {
+    full();
+    db("update moderation.limits set switched_on = true where what = 'same_text'");
+    const [me, other] = [person(DB), person(DB)];
+    const facts = {
+      twice: fails(() => same(me, "They are at every door", "they are  at every DOOR"), "You already posted a report with the same details"),
+      different: same(me, "They are at every door", "They are at the school").split("\n").length === 2,
+      others: Boolean(same(other, "They are at every door")),
+    };
+    db("update moderation.limits set switched_on = false where what = 'same_text'");
+    return all(facts);
+  });
+  await check("Moderation: the limits for blocking, lifting and asking to delete hold too", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const texts = [1, 2, 3, 4].map((n) => (report(person(DB), `Limits of blocks, number ${n}`), `Limits of blocks, number ${n}`));
+    const cases = texts.map((text) => opened(ana, text).account.case);
+    const does = (action, handle, choices) => act(ana, action, handle, choices);
+    const facts = {
+      three: cases.slice(0, 3).every((one) => does("block", one, { reason: "threat", days: 1 }).ok),
+      fourth: says(does("block", cases[3], { reason: "threat", days: 1 }), "limit"),
+      one: does("delete", cases[3], { reason: "threat" }).ok,
+      second: says(does("delete", cases[2], { reason: "threat" }), "limit"),
+    };
+    const lifting = list(ana, "blocks").blocks.map((one) => one.handle);
+    facts.lifts = lifting.length === 4 && lifting.slice(0, 3).every((one) => does("lift", one).ok) && says(does("lift", lifting[3]), "limit") === true;
+    // What the owner reads without an address for messages.
+    does("yes", "x");
+    const told = db("select string_agg(detail, '; ') from moderation.overview() where what like 'log %'");
+    facts.which = ["limit, block", "limit, lift", "limit, delete"].every((part) => told.includes(`${ana.name}, ${part}`)) || told;
+    ask("mod_end", SITE, ana.session, null, true);
+    facts.lock = db("select reason from moderation.log where action = 'lock'") === "hid 0 and blocked 4 in the last hour or two";
+    db("select moderation.unlock(); select moderation.lock()");
+    facts.owner = db("select count(*) from moderation.log where action = 'lock' and moderator is null") === "1";
+    db("select moderation.unlock()");
+    return all({ ...facts, ben: Boolean(ben) });
+  });
+  await check("Moderation: whichever report somebody opens, the same 5 others of the account are the most that anybody sees", () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB);
+    const texts = Array.from({ length: 9 }, (_, n) => (report(troll, `One of nine, number ${n}`), `One of nine, number ${n}`));
+    const seen = new Set();
+    const counts = [];
+    for (const text of texts) {
+      db("delete from moderation.log");
+      const { others } = opened(ana, text).account;
+      counts.push(others.length);
+      others.forEach((one) => seen.add(one.text));
+    }
+    return all({ five: seen.size === 5 || [...seen], counts: counts.sort().join() === "4,4,4,4,4,5,5,5,5" || counts });
+  });
+  await check("Moderation: of an account that is deleted while the Vault doesn't answer, only the date of the block stays in the end", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB), person(DB)];
+    report(troll, "Deleted without the Vault");
+    report(other, "Still there afterwards");
+    on(ana, "Deleted without the Vault", "block");
+    on(ana, "Still there afterwards", "block");
+    db("alter view vault.decrypted_secrets rename to away");
+    db(`delete from auth.users where id = '${troll}'`);
+    db("alter view vault.away rename to decrypted_secrets");
+    const facts = { before: blocks().filter((one) => one.code).length === 2 };
+    db("select moderation.delete_accounts()");
+    facts.after = blocks().filter((one) => !one.code && !one.moderators && !one.browsers).length === 1;
+    facts.other = blocked(other);
     return all(facts);
   });
 
