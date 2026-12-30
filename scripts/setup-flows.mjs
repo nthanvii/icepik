@@ -47,7 +47,7 @@
 //     the covered places, the first position moves the map however late
 //     Leaflet arrives, the sightings are asked for before the map's code
 //     is here, the map behind the pins starts after them, and a dialog opens only
-//     with its code, or says that it couldn't be downloaded;
+//     with its code and texts, or says that they couldn't be downloaded;
 //   - pressed in the first moments: a dialog or a report comes once its code and
 //     the account are here, or a message does, and never over what the person
 //     went on to do; without live updates the list says so;
@@ -414,7 +414,7 @@ async function visit({ code = "comes", stored = {}, blocked = false, colorScheme
 
 const ENGLISH = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
 
-// The file with all the app's texts, among ICEPik's own (holdFile).
+// The file with the texts for the map, among ICEPik's own (holdFile).
 const ALL_TEXTS = /"alerts\.privateTitle"\s*:\s*"/;
 
 if (wants("terms")) {
@@ -450,7 +450,7 @@ if (wants("terms")) {
   await holdFile(alone, ALL_TEXTS, () => (broken ? "fail" : null));
   const terms = await openPage(alone);
   const shown = await terms.waitForSelector(".consent-text", { timeout: 8000 }).then(() => true, () => false);
-  check("The terms show without the file with all the app's texts", shown);
+  check("The terms show without the file with the map's texts", shown);
   if (shown) {
     const plain = (text) => text.replace(/<\/?\w+>/g, "").replace(/\s+/g, " ").trim();
     const page = plain(await terms.locator(".consent").innerText());
@@ -1612,6 +1612,28 @@ async function holdFile(context, holds, act, files = /\/_next\/static\/.*\.(js|j
     await route.fulfill({ response, body }).catch(() => {});
   });
 }
+// The map's files that app/api/map-files names for a phone in this language, in
+// their order. A file of texts stands there once for each language.
+async function namedFiles(context, lang) {
+  const answer = await (await context.request.get(`${url}/api/map-files`)).text();
+  const names = JSON.parse(answer.match(/\}\)\((\[.*\])\)\s*$/)[1]);
+  return names.flatMap((name) => (typeof name === "string" ? name : (name[lang] ?? []))).map((name) => `/_next/${name}`);
+}
+// A long text that only this language has, in letters that a build leaves as
+// they are: one of those the map brings, and one of those that come with the
+// dialogs (lib/i18n/text-parts.cjs).
+// (An older version has one file, with the recovery key's texts in it.)
+const { isLater } = await import("../lib/i18n/text-parts.cjs").then((m) => m.default, () => ({ isLater: (key) => key.startsWith("recovery.") }));
+const TEXTS_OF = ["en", "es", "id"].map((code) => [code, JSON.parse(readFileSync(new URL(`../messages/${code}.json`, import.meta.url), "utf8"))]);
+const longText = (withDialogs) =>
+  Object.fromEntries(
+    TEXTS_OF.map(([code, texts]) => {
+      const own = Object.entries(texts).filter(([key, text]) => isLater(key) === withDialogs && /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !TEXTS_OF.some(([other, others]) => other !== code && Object.values(others).includes(text)));
+      return [code, own.map(([, text]) => text).sort((a, b) => b.length - a.length)[0]];
+    }),
+  );
+const MAP_TEXT = longText(false);
+const DIALOG_TEXT = longText(true);
 const LEAFLET = /Map container is already initialized/;
 const OUTLINE = /american_samoa"?:\s*\{"?type/;
 const MAPLIBRE = /maplibregl-canvas-container/;
@@ -2002,32 +2024,69 @@ if (wants("loading")) {
     // The page names the map's files itself (app/api/map-files): they must be
     // the ones the map really loads, or they are downloaded for nothing. (Also
     // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
-    const context = await returning();
-    const asked = [];
-    context.on("request", (request) => {
-      const { pathname, search } = new URL(request.url());
-      if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
-    });
-    let release;
-    const held = new Promise((done) => (release = done));
-    // React's own code comes last: until then only the script can ask.
-    await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
-    const page = await context.newPage();
-    await guard(page);
-    await page.goto(url, { waitUntil: "commit" });
-    const answer = await context.request.get(`${url}/api/map-files`);
-    const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
-    const names = JSON.parse((await answer.text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}${version}`);
-    for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
-    const early = names.filter((name) => asked.includes(name)).length;
-    check("The map's files are asked for while the page's own code is still arriving", names.length > 3 && early === names.length, `${early} of ${names.length}`);
-    release();
-    const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
-    const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
-    const unused = names.filter((name) => !used.includes(name));
-    const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
-    check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
-    await context.close();
+    // In the language of the phone, and in one that was picked in ICEPik. (A
+    // build with NEXT_PUBLIC_I18N_DEV=1 asks for no texts early and fails.)
+    const before = await returning();
+    const state = await before.storageState();
+    await before.close();
+    for (const [lang, locale, picked] of [["en", "en-US"], ["es", "es-MX"], ["id", "en-US", true]]) {
+      const context = await newContext({ state, locale });
+      if (picked) await context.addInitScript((code) => localStorage.setItem("icepik.language", code), lang);
+      const asked = [];
+      context.on("request", (request) => {
+        const { pathname, search } = new URL(request.url());
+        if (/^\/_next\/static\/.*\.(js|css)$/.test(pathname)) asked.push(pathname + search);
+      });
+      await context.addInitScript(() => {
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector(".pin-icon, .cluster-icon")) return;
+          window.__pinsAt = performance.now();
+          observer.disconnect();
+        }).observe(document, { childList: true, subtree: true });
+      });
+      let release;
+      const held = new Promise((done) => (release = done));
+      // React's own code comes last: until then only the script can ask.
+      await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
+      const page = await context.newPage();
+      await guard(page);
+      await page.goto(url, { waitUntil: "commit" });
+      const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
+      const names = (await namedFiles(context, lang)).map((name) => name + version);
+      for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
+      const early = names.filter((name) => asked.includes(name));
+      check(`The map's files are asked for while the page's own code is still arriving (${lang})`, names.length > 3 && early.length === names.length, `${early.length} of ${names.length}`);
+      // The screen can be prepared without Leaflet, but not without its texts
+      // and styles.
+      const kinds = [];
+      for (const name of asked.filter((name) => names.includes(name))) {
+        const body = await (await context.request.get(url + name)).text();
+        const texts = Object.keys(MAP_TEXT).find((code) => body.includes(MAP_TEXT[code]));
+        kinds.push(texts ? `texts ${texts}` : LEAFLET.test(body) ? "Leaflet" : name.split("?")[0].endsWith(".css") ? "styles" : "code");
+      }
+      check("...with the texts of this phone's language, and no others", kinds.filter((kind) => kind.startsWith("texts")).join() === `texts ${lang}`, kinds.join(", "));
+      const first = kinds.slice(0, kinds.indexOf("Leaflet"));
+      check("...and Leaflet, the largest, after the styles and the texts", first.includes("styles") && first.includes(`texts ${lang}`), kinds.join(", "));
+      release();
+      const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
+      const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
+      const unused = names.filter((name) => !used.includes(name));
+      const twice = asked.filter((name, i) => asked.indexOf(name) !== i);
+      check("...the map uses every one of them, and none is downloaded twice", pins && !unused.length && !twice.length, JSON.stringify({ pins, unused, twice }));
+      // The texts of the dialogs, which nobody sees yet (lib/i18n/text-parts.cjs).
+      let dialogs = null;
+      const looked = new Set();
+      for (let i = 0; i < 50 && !dialogs; i++) {
+        for (const name of asked.filter((name) => !looked.has(name))) {
+          looked.add(name);
+          if ((await (await context.request.get(url + name)).text()).includes(DIALOG_TEXT[lang])) dialogs ??= name;
+        }
+        if (!dialogs) await page.waitForTimeout(100);
+      }
+      const times = await page.evaluate((name) => ({ pins: window.__pinsAt, dialogs: performance.getEntriesByType("resource").find((entry) => name && entry.name.endsWith(name))?.startTime }), dialogs);
+      check("...and the texts of the dialogs are asked for after the first pins", times.dialogs > times.pins, JSON.stringify(times));
+      await context.close();
+    }
   }
   for (const cameBack of [false, true]) {
     // Whoever reads the terms gets the font ahead of everything. Someone with
@@ -2042,7 +2101,7 @@ if (wants("loading")) {
     const named = /\.woff2/.test((await answer.allHeaders()).link ?? "");
     await page.waitForSelector(cameBack ? ".pin-icon, .cluster-icon" : ".consent-agree", { state: "attached", timeout: 10000 }).catch(() => {});
     const drawn = await page.waitForFunction(() => [...document.fonts].some(({ family, status }) => /Outfit/.test(family) && status === "loaded"), null, { timeout: 5000 }).then(() => true, () => false);
-    const names = JSON.parse((await (await context.request.get(`${url}/api/map-files`)).text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}`);
+    const names = await namedFiles(context, "en");
     const fonts = asked.filter((path) => path.endsWith(".woff2"));
     const before = asked.slice(0, asked.indexOf(fonts[0]));
     if (cameBack) check("Someone who comes back gets the map's files before the font", !named && names.length > 3 && names.every((name) => before.includes(name)), `${names.filter((name) => before.includes(name)).length} of ${names.length} files before it`);
@@ -2206,6 +2265,51 @@ if (wants("loading")) {
     const early = await page.locator(".modal").count();
     const open = await page.waitForSelector(dialog, { timeout: 5000 }).then(() => true, () => false);
     check(`...the next press asks again, and it opens once it is all there, with focus in it`, !early && open && (await activeIs(page, focus)), JSON.stringify({ early, open }));
+    await context.close();
+  }
+
+  {
+    // The dialogs' texts are a download of their own, in the language on
+    // screen. Without them a dialog doesn't open, or it would show their keys.
+    const before = await returning();
+    const context = await newContext({ state: await before.storageState(), locale: "es-MX" });
+    await before.close();
+    let broken = true;
+    let asked = 0;
+    await holdFile(context, new RegExp(DIALOG_TEXT.es.slice(0, 80)), () => (asked++, broken && "fail"));
+    const texts = Object.fromEntries(TEXTS_OF);
+    const page = await openPage(context);
+    await waitForMap(page);
+    await page.waitForTimeout(1500);
+    const pressSettings = async () => {
+      await page.click(".rail-settings");
+      await page.click('#profile-menu [data-tab="general"]');
+    };
+    await pressSettings();
+    const told = await page.waitForFunction((texts) => texts.some((text) => document.querySelector(".notice")?.textContent.includes(text)), [texts.es["error.generic"], texts.es["error.offline"]], { timeout: 5000 }).then(() => true, () => false);
+    check("If the dialogs' texts can't be downloaded, a message says so in the language on screen", told && asked > 0 && !(await page.locator(".modal").count()), `${asked} requests, "${await notice(page)}"`);
+    broken = false;
+    await page.waitForTimeout(550); // Sooner, it would be the rest of a double press.
+    await pressSettings();
+    const open = await page.waitForSelector(".modal .settings", { timeout: 5000 }).then(() => true, () => false);
+    // A text that isn't here shows its key.
+    const keys = () => page.evaluate(() => document.body.innerText.match(/\b[a-z]+\.[a-z]\w*(\.\w+)*\b/gi)?.filter((word) => /^(settings|setup|report|rights|recovery|alerts|map|error)\./.test(word)) ?? []);
+    // The later texts that it shows now.
+    const inDialog = async () => (open ? await page.locator(".modal").evaluate((el) => el.textContent) : "");
+    const text = await inDialog();
+    const shown = Object.keys(texts.es).filter((key) => isLater(key) && texts.es[key].length > 6 && text.includes(texts.es[key]));
+    check("...the next press asks again and opens it, with all its texts", open && shown.length > 5 && !(await keys()).length, `${open}, ${shown.length} texts, keys: ${await keys()}`);
+    if (open) {
+      await page.waitForTimeout(600); // Sooner, it would be the rest of a double press.
+      await page.click('.modal [data-language-option="id"]');
+      let missing = shown;
+      for (let i = 0; i < 50 && missing.length; i++) {
+        await page.waitForTimeout(100);
+        const now = await inDialog();
+        missing = shown.filter((key) => !now.includes(texts.id[key]));
+      }
+      check("...and another language picked there comes with them too", !missing.length && !(await keys()).length, `missing: ${missing}, keys: ${await keys()}`);
+    }
     await context.close();
   }
 
@@ -4501,7 +4605,7 @@ if (wants("language")) {
     const context = await newContext({ locale: "es-US" });
     let refused = 0;
     let refuse = true;
-    await holdFile(context, new RegExp(SPANISH["setup.languageHeading"].slice(0, 12)), () => (refuse ? (refused++, "fail") : undefined));
+    await holdFile(context, new RegExp(MAP_TEXT.es.slice(0, 80)), () => (refuse ? (refused++, "fail") : undefined));
     const page = await openPage(context);
     await page.waitForSelector(".consent-text");
     for (let i = 0; i < 60 && !refused; i++) await page.waitForTimeout(100);
@@ -4693,8 +4797,32 @@ if (wants("focus")) {
     check("Alt+Left and other shortcuts on Settings' tabs stay the browser's", !taken.length && (await tab(page, "places")), taken.join(", "));
     await page.keyboard.press("ArrowDown");
     check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
-    await page.waitForSelector(".settings .settings-section");
-    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", !(await areas(page, ".settings")).wrong, JSON.stringify(await areas(page, ".settings")));
+    if (!(await tab(page, "alerts"))) await page.click("#settings-tab-alerts");
+    await page.waitForSelector(".settings .settings-section", { timeout: 10000 }).catch(() => {});
+    const heard = await areas(page, ".settings");
+    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", heard.names.length > 0 && !heard.wrong, JSON.stringify(heard));
+    await page.context().close();
+  }
+
+  // Safari drops the list from a list without markers, unless it is in a nav
+  // or says that it is one.
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    const silent = async (where) => (await page.evaluate(() =>
+      [...document.querySelectorAll("ul, ol")]
+        .filter((list) => list.checkVisibility() && !list.closest("nav, [aria-hidden='true']") && getComputedStyle(list).listStyleType === "none" && list.getAttribute("role") !== "list")
+        .map((list) => list.className || list.tagName),
+    )).map((name) => `${where}: ${name}`);
+    const found = await silent("map");
+    for (const name of ["places", "privacy"]) {
+      await openSettings(page, name);
+      found.push(...(await silent(name)));
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".modal-layer:not([hidden])", { state: "hidden" });
+      await page.waitForTimeout(600);
+    }
+    check("Lists without markers say that they are lists", !found.length, found.join(", "));
     await page.context().close();
   }
 
@@ -4750,9 +4878,14 @@ if (wants("picker")) {
   check("Back online, picking it again works", (await htmlLang(page, "es")) && (await kept(page)) === "es" && !(await page.locator(`${SETUP} .form-error`).count()));
   const asked = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name));
   const fresh = [...new Set(asked)].filter((name) => !before.has(name));
+  // The texts for the map, and those for the dialogs.
   const spanishFiles = [];
-  for (const name of fresh.filter((name) => name.includes("/chunks/"))) if ((await (await fetch(name)).text()).includes(SPANISH["setup.languageHeading"])) spanishFiles.push(name);
-  check("The choice is in no address", spanishFiles.length === 1 && !fresh.some((name) => /[?&/](lang|language|locale|es)([=/&]|$)/.test(name)));
+  for (const name of fresh.filter((name) => name.includes("/chunks/"))) {
+    const body = await (await fetch(name)).text();
+    if (body.includes(MAP_TEXT.es) || body.includes(DIALOG_TEXT.es)) spanishFiles.push(name);
+  }
+  const spanish = ({ href }) => spanishFiles.includes(href);
+  check("The choice is in no address", spanishFiles.length > 0 && !fresh.some((name) => /[?&/](lang|language|locale|es)([=/&]|$)/.test(name)));
   check("...and in no cookie", !(await context.cookies()).some(({ name, value }) => /lang|locale/i.test(name) || value === "es"));
   check("The setup is in Spanish, still on its first step, with Español picked", (await page.locator("#setup-step-title").textContent()) === SPANISH["setup.languageHeading"] && (await picked(page)) === "es" && (await setupPage(page)) === "language");
   check("Focus stays on the language", await activeIs(page, '[data-language-option="es"] input'));
@@ -4799,10 +4932,9 @@ if (wants("picker")) {
 
   // The Spanish texts fail as ICEPik opens: English, and a tap on Español,
   // which is picked already, asks for them again.
-  const [spanishFile] = spanishFiles;
   const failing = await returning();
   await failing.addInitScript(() => localStorage.setItem("icepik.language", "es"));
-  await failing.route(spanishFile, (route) => route.abort());
+  await failing.route(spanish, (route) => route.abort());
   page = await openPage(failing);
   await waitForMap(page);
   const openGeneral = async () => {
@@ -4812,7 +4944,7 @@ if (wants("picker")) {
   };
   await openGeneral();
   const english = (await page.locator("#language-label").textContent()) === ENGLISH["language.label"] && (await picked(page)) === "es";
-  await failing.unroute(spanishFile);
+  await failing.unroute(spanish);
   await pick(page, "es");
   check("A language that failed as ICEPik opened comes with a tap on it", english && (await htmlLang(page, "es")), `in English before: ${english}`);
   await failing.close();
@@ -4821,7 +4953,7 @@ if (wants("picker")) {
   const slow = await returning();
   let letGo;
   const until = new Promise((resolve) => (letGo = resolve));
-  await slow.route(spanishFile, async (route) => {
+  await slow.route(spanish, async (route) => {
     await until;
     await route.continue().catch(() => {});
   });

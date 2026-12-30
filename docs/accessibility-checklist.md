@@ -1,6 +1,6 @@
 # ICEPik accessibility checklist (WCAG 2.2 AA)
 
-The demo at `/demo`, which some of the dated checks below name, was removed on 29 December 2026.
+The demo at `/demo`, which some of the dated checks below name, was removed on 29 December 2026. The same day `globals.css`, which many of them name, was cut into the files of `app/styles/`.
 
 Checked on 12 November 2026, on the work branch after the style pass (glass cards, lava lamp, field edges). Every line of the owner's checklist is below, in the owner's order, with a status, the evidence and the file or screen it refers to.
 

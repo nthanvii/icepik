@@ -439,7 +439,7 @@ None of them loses a report or shows anything to the wrong person.
 | Google answers with half an emoji | the reader sees it, but it can't be saved: the next reader waits up to 15 seconds and pays for it again | leave |
 | A vote extends a sighting in the same milliseconds in which the hourly cleanup deletes the links of expired ones (older than this feature) | the links and photos of that sighting go, though it stays on the map. 0 of 40 aimed tries | leave: the simple fix would break "deleted within an hour" |
 
-On `main`, and over by itself: between 19:46 and 20:04 UTC on 28 December 2026, while the Spanish and Indonesian files were in the app but switched off, returning visitors downloaded both for nothing, about 45 KB (`app/api/map-files/route.ts` counts the languages that are on, not the files). `setup-flows.mjs --only loading` fails on `c82d612` because of it. Since both languages are on (`287d4f1`), the start script asks for no language file. It can only come back if every language but English is switched off again.
+On `main`, and over by itself: between 19:46 and 20:04 UTC on 28 December 2026, while the Spanish and Indonesian files were in the app but switched off, returning visitors downloaded both for nothing, about 45 KB (`app/api/map-files/route.ts` counted the languages that are on, not the files). `setup-flows.mjs --only loading` fails on `c82d612` because of it. Since stage 3 the start script asks only for the texts of the phone's language (1.12, 1.48).
 
 Seen in other code on the way, for stage 3: `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it, so that change can slip into a commit (`agentRules: false` in `next.config.ts` would stop it). After a vote, the line "Your vote" is below the visible part of the card on phones; the pressed button and the thanks are in view. The searches for an address (`app/api/search`, `app/api/reverse`) set no time limit for Nominatim (read, not tried). At very large text the card itself scrolls sideways, also without the button: by 4 px at 320x640 and 39 px at 667x375 with 200 percent, by 15 px at 568x320 with 160 percent. On the demo's screen for a forgotten password, one line reads at 4.11 to 1 at 360x667 in light mode, and at 320x200 the screen can't be reached: both go with the demo. At 320x200 the search field's shadow lies over the card's grey text, which reads at 4.35 to 1 on a black map (the same kind as 10.3: the real map is light there).
 
@@ -518,7 +518,7 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
 | 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
 | 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | done; its pull request waits for part 2 |
-| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | open |
+| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | done; its pull request waits for part 3 |
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
 
@@ -535,6 +535,25 @@ Within a part, privacy and bugs come first and tidying last, so that the work ca
 
 A new agent read the whole part and tried it in a browser. It found nothing about privacy or security. Fixed after it, both new with 5.10: after "Log in" in the message about being logged out, Settings opened at Log in every time from then on, also for people who were logged in again; and Back from that form led to the section that was open last, without the keyboard's focus. The check is in `recovery-flows.mjs --only sessions`: it fails on `01c5ed6` and passes on `d445df0`. The other four things it found are really rare and in the list above.
 
+### Part 4 of stage 3: what its review found
+
+A new agent compared every rule of the old style files with the new ones, and about 45 screens in a browser. No rule was lost, doubled or put in another order. It found nothing about privacy or security. Fixed after it: a very faint line across the lamp behind Log in, where its blurred part ends (new with 8.2), and nine comments that named the wrong style file after the cut (8.14).
+
+A second agent then read the fix for the line, at 9 sizes and 68 window heights. It found nothing wrong in it. Its check only saw a line one pixel high, not a wider gap; it sees both now, and one more comment is corrected (`78db24f`).
+
+A third agent read the last changes, about the first pin (1.12, 1.47, 1.48), and tried them in three languages. It found nothing that a person would notice. Fixed after it: a check that looked at too few files, a way of finding each language's texts that would have failed for a language in another alphabet, and four comments. A fourth agent read those corrections and found two more things that only matter for the next language: while it is switched off, everyone who comes back would have downloaded its texts; and alphabets with separate vowel signs, like Hindi's or Thai's, weren't recognized. Both are fixed. A fifth read that fix (`86a9a64`): it is right for today's app, and what it found is in the list below.
+
+The checker of `PROOF.md` then found that `alerts-flows.mjs` stopped in 5 of 6 runs, after "Clear this device". The check was wrong, not ICEPik: the setup comes back on a cleared device, as it should, and lay over the button that the check pressed next. It leaves the setup out there now, as in its steps before (`ced97fd`): it stopped in 2 of 2 runs before that, and passes since.
+
+Really rare, so nothing was changed:
+
+- The language changes in another tab, and just then the dialogs' texts of the new one can't be downloaded: ICEPik goes to English, although the map's texts are there. It comes right by itself once the connection is back, or when the person returns to ICEPik (1.48).
+- For the next language, and it only costs speed (`app/api/map-files/route.ts`, 1.48). A language that is switched on with a text missing also needs the English file, and the page doesn't ask for that one early. A language that is switched off and still has English's longest text untranslated would be taken for English. `npm run i18n:check` reports both. `setup-flows.mjs --only loading` names its three languages by hand, so a new one has to be added there.
+- 10.2, in Spanish and Indonesian at 360x667 in light mode: see its row.
+- "Delete my account" on a device without an account, and Close while a recovery key is being made, are switched off but still take the hover and pressed colour. Older than stage 3; 8.10 names three other kinds of button.
+- With "Know your rights" open, "Log in" in the message about being logged out puts the focus on the Settings window, not on the form's heading (5.10).
+- With a recovery key on screen in the setup: "Log in" in that message, "Yes", and then back to the setup shows the key again, and closing no longer asks. Read in the code only.
+
 ### Found on the way, without a number yet
 
 For the owner to decide. Nothing of it is changed.
@@ -542,6 +561,7 @@ For the owner to decide. Nothing of it is changed.
 - `/api/search` and `/api/reverse` set no limit of their own on how large a request may be: the whole body is read before the search text is cut to 200 characters. Only ICEPik's own pages may ask (`fromThisSite`), and Vercel refuses a body above 4.5 MB. A limit of a few kilobytes would be enough.
 - `next dev` rewrites a block in `AGENTS.md`, also when `alerts-flows.mjs` starts it. `agentRules: false` in `next.config.ts` would stop it.
 - After a vote on a phone, the line "Your vote" is below the visible part of the card. The pressed button and the thanks are in view.
+- "Try again" under "Couldn't load sightings" and the photo in a sighting's card show no sign of a press. With less motion asked for, neither do the vote buttons, and on a touch screen neither do the choices of light or dark in the setup. All as before stage 3.
 - At very large text (160 to 200 percent) the card scrolls sideways by 4 to 39 px at 320x640, 568x320 and 667x375.
 - A message's 20 seconds go on while ICEPik is in the background, so a message that comes then can be missed. Only read in the code, not tried.
 
@@ -651,7 +671,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.9 | The font is fetched ahead of the code | A | 1 | low | small | if measured | approved if a measurement shows a gain | done in stage 2, for people who come back |
 | 1.10 | The page itself waits for Supabase's sign-in service, 25 seconds or more during an outage | B | 1 | high | medium | yes | approved | done in stage 1 |
 | 1.11 | A change of language throws away what is open | C | 1 | low | small | yes | approved | done in stage 1 |
-| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed) |
+| 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed); asked for early again since `2a7a42f` |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 | done: `4f35ac7`. `setup-flows.mjs --only crash` fails on `f678099` and passes after. Left, really rare: when the server itself can't answer, Next.js still sends its own English page, and a report form that crashes loses what was typed |
 | 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, `0691077`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after. From the review of the pull request: `707ac5f`, a slow start isn't taken for a failed one |
@@ -686,7 +706,8 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.44 | All texts are copied once more at the start | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.45 | The check of the spot loads before the first pins | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
 | 1.46 | Leaflet is downloaded whole, with the parts ICEPik never uses | A | 2 | medium | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
-| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2 |
+| 1.47 | The map's largest file is asked for among the first | A | 2 | low | small | yes, for the 2.5 s | needed for the required target | done in stage 2, corrected in stage 3: `2a7a42f` |
+| 1.48 | The dialogs' texts are downloaded before the first pins | A | 3 | medium | small | yes, for the 2.5 s | needed for the required target | done: `8a629a4`. `setup-flows.mjs --only loading` fails on `2a7a42f` |
 | 2.1 | A tapped alert says its sighting is gone when ICEPik was asleep in the background | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.2 | A tapped alert opens its card behind an open dialog | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 2.3 | If the map's code fails to load, the list says "Loading sightings…" for ever | C | 1 | low | small | yes | approved | done in stage 1 |
@@ -835,7 +856,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 5.16 | If the security check's script hangs, forms stay off and the first account never gets a way out | C | 3 | low | small | yes | approved | done: `3bf1907`: after 20 seconds the check says that it couldn't load, with "Try again". `recovery-flows.mjs --only security` (needs a build with a site key) fails on `4288528` and passes after |
 | 5.17 | The profile menu jumps to the corner when the phone is turned | C | 3 | low | small | yes | approved | done: `3bf1907`: turning the phone closes the menu. `setup-flows.mjs --only focus` |
 | 5.24 | Deleting the account leaves its emoji and a mark of the account on the phone | B | 3 | low | small | optional | yes, 29 December 2026 | done: `4288528`. `recovery-flows.mjs --only lost,sessions` |
-| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | no | leave |  |
+| 5.25 | On iPhones, Safari may forget an unsaved account after 7 days | B | 3 | high | medium | no | leave | not done: left, as the owner decided |
 | 5.26 | Two open tabs can each create an account | C | 3 | low | small | optional | no, 29 December 2026 | not done: the owner's answer |
 | 5.27 | A sign-up that answers late can replace the account someone just logged in to | C | 3 | low | small | optional | yes, 29 December 2026 | done: `4288528`. `recovery-flows.mjs --only sessions` |
 | 5.28 | When asking about the recovery key fails, Settings speaks as if there were one | B | 3 | low | small | optional | yes, 29 December 2026 | done: `4288528`. `recovery-flows.mjs --only words` |
@@ -855,9 +876,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 6.5 | After Remove or Delete in the setup, the line keeps the place's name in the old language | C | 3 | low | small | optional | yes, 29 December 2026 | done: `b170a02`, with 6.12. `setup-flows.mjs --only places` fails on `44f8343` and passes after |
 | 6.6 | The setup's last page says "Location: Off" while the location is being found | C | 3 | low | small | yes | approved | done: `3bf1907`. `setup-flows.mjs --only finish` |
 | 6.7 | The lamp's pause button is already faded when it first appears | C | 3 | low | small | yes, low | approved | done: `3bf1907` |
-| 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no | not done |  |
+| 6.8 | If the phone's storage is full, a choice jumps back and nothing says why | C | 3 | low | small | no | not done | not done: left |
 | 6.9 | VoiceOver doesn't treat most of the app's lists as lists | C | 3 | low | small | yes | approved | done: `3bf1907`. `setup-flows.mjs --only focus` |
-| 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done |  |
+| 6.10 | A foldable, a small tablet or a resized window that changes layout empties the page of the setup you are on | C | 3 | medium | small to medium | no | not done | not done: left |
 | 6.19 | "Open setup" does nothing while a spot is being chosen, and later covers the report form | C | 2 | low | small | yes, low | approved | done in stage 2 |
 | 6.20 | Back while logging in or saving inside the setup: a new recovery key is never shown, or the late answer moves the person | C | 2 | medium | small | yes | approved | done in stage 2 |
 | 6.21 | "Home removed from this device." still shows after Home has been set again | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`) |
@@ -886,7 +907,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.7 | Coming back to an ICEPik that stayed open doesn't move the last-opened spot | B | 3 | low | small | owner decides | yes, 29 December 2026 | done: `44f8343`: the first position after coming back, if the last refresh is an hour old. `alerts-flows.mjs --only sync` fails on `3bf1907` and passes after |
 | 7.8 | Nobody is told when the server didn't take a change | B | 3 | low | small to medium | yes, low | no, 29 December 2026 | not done: the owner's answer |
 | 7.9 | One failed question to the database, and nobody is alerted about a sighting | B | 2 | low | small | yes | approved | done in stage 2 |
-| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | really rare: leave |  |
+| 7.10 | A late answer creates the alerts' database again after "Clear this device" | C | 3 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 7.11 | After a change of the VAPID key, phones say "Alerts are on" and get none | B | 3 | low | small | yes | yes, 29 December 2026 | done: `44f8343`. `alerts-flows.mjs --only sync` |
 | 7.12 | Notifications blocked while ICEPik is open: for up to an hour the app says both "Alerts are on." and "blocked" | B | 3 | low | small | yes | yes, 29 December 2026 | done: `44f8343`. `alerts-flows.mjs --only stop` fails on `3bf1907` and passes after |
 | 7.13 | When the browser drops the subscription, ICEPik says notifications were blocked | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `44f8343`. `alerts-flows.mjs --only stop` |
@@ -909,20 +930,20 @@ One line for each item. The details are under its ID further down. "First" means
 | 7.30 | Alerts say they are on, but a second tab that was just being opened ended them | C | 2 | medium | small | no | really rare: my own advice | not done: left |
 | 7.31 | "Clear this device" around the moment alerts are turned on, or without a connection: the alerts' row can stay on the server | B | 3 | medium | small to medium | yes, low | approved for stage 3 | done: `44f8343`, the second and the third case; the first (two tabs) is really rare and stays. `alerts-flows.mjs --only teardown` |
 | 8.1 | The terms screen waits for the styles of the whole app | A | 1 | medium | medium | yes | approved | done in stage 1 |
-| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain |  |
-| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides | yes, 29 December 2026 |  |
-| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes | yes, 29 December 2026 |  |
-| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low | yes, 29 December 2026 |  |
-| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes | approved |  |
-| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes | approved |  |
-| 8.13 | Names nobody uses | A | 3 | low | small | yes | approved |  |
-| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved |  |
-| 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved |  |
+| 8.2 | Behind Log in and Save account, the blur covers the whole screen, though only the top 30% shows it | A | 3 | medium | small | if measured | approved if a measurement shows a gain | done: `b7547ab`, and the commit "No line across the lamp" (its first version left a very faint line where the blur ends, on phones with 2.625 pixels to a point, at 125 percent on Windows and at some zoom levels of the browser; `scripts/style-flows.mjs` checks it) (`scripts/glass-contrast.mjs` and `scripts/lib/seen-behind.mjs` follow it). Measured in Chrome without a graphics chip, 29 December 2026: at 390x844 with three pixels to a point 38.5 to 41.5 pictures a second before and 57.2 to 60 after, and 24 to 26 ms against 15 to 17 ms of drawing for each; at 1280x800 11.5 to 12.4 and 17.3 to 19.9. A computer without a graphics chip exaggerates it. The pictures differ by at most 4 of 255 steps |
+| 8.3 | Light mode: selected text is dark on blue | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.4 | High contrast mode: the search box doesn't show that it has focus | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.5 | Light mode on a phone: "Remove this photo" turns white on light grey while pressed | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. The thin line above the buttons is as before, as the owner decided. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.6 | The setup dialog never gets the width its rule asks for | B | 3 | low | small | owner decides | yes, 29 December 2026 | done: `9b3debf`. The rule without effect is deleted, so the dialog keeps today's width, as the owner decided |
+| 8.7 | Reduced motion: a photo cover's corners still spring | B | 3 | low | small | yes | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.8 | Phones: the keyboard hint while choosing a spot is 14 px | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.9 | Less transparency: two dialogs keep their see-through layer | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.10 | Hover colours stay on after a tap, and show on buttons that are switched off | B | 3 | low | small | yes, low | yes, 29 December 2026 | done: `9b3debf`. The main, second, danger, report, icon and map buttons also have a pressed colour of their own now, for people who asked for less motion. `scripts/style-flows.mjs` (new) fails on `583d4ae` and passes after |
+| 8.11 | Old rules still place notices where they no longer are | A | 3 | low | small | yes | approved | done: `94d9920` |
+| 8.12 | Rules that a later rule always replaces | A | 3 | low | small | yes | approved | done: `927b0d4` |
+| 8.13 | Names nobody uses | A | 3 | low | small | yes | approved | done: `c708639` |
+| 8.14 | One file of 8,075 lines | A | 3 | low | small | yes | approved | done: `ab98be5`. `app/globals.css` (2,029 lines) and twelve files in `app/styles/`. The finished stylesheet has the same rules in the same order. `scripts/glass-contrast.mjs` finds the files in `map-app.tsx` by itself |
+| 8.15 | Comments that are no longer true | A | 3 | low | small | yes | approved | done: `fa3b6cf` |
 | 9.1 | Photos of a Disputed report stay in storage until the report expires, but the policy says they are deleted within an hour | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7082232`, with an hourly job of its own. The SQL check fails on `704cf87` and passes after |
 | 9.2 | The demo's SQL file can no longer run: it drops a column that the photo policy needs | B | 1 | low | small | yes | approved | done in stage 1 |
 | 9.3 | Running the recovery-keys migration again undoes a part of the photo migration | B | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`: the order of the files and a query that shows which ones a project has are in `docs/database-handoff.md` |
@@ -936,9 +957,9 @@ One line for each item. The details are under its ID further down. "First" means
 | 9.10 | Parts of the database that nothing calls | B | 3 | low | small | optional | yes, 29 December 2026 | done: `7082232`. `verification_score` stays |
 | 9.11 | Notes and instructions about the database that are out of date | A | 3 | low | small | yes | yes, 29 December 2026 | done: `f65d8db`, `34b8986` |
 | 10.1 | Next.js 16.2.4 has known security holes that later 16.x versions fix | B | 1 | medium | small | yes | approved | done in stage 1, `eslint-config-next` in stage 2 |
-| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved |  |
-| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved |  |
-| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved |  |
+| 10.2 | The profile menu's shadow makes the map's credits hard to read on a small phone | C | 3 | low | small | yes, low | approved | done: `65272e6`. In English 4.60 to 1. In Spanish and Indonesian the menu is taller: 4.17 to 1 over a black map (3.10 before). Light mode's map is light, so it is really rare, and left |
+| 10.3 | Accessibility failures of the script that are no problem for people | A | 3 | low | small | yes, low | approved | done: `583d4ae` |
+| 10.4 | Places where longer words don't fit | C | 3 | low | small | yes | approved | nothing to change: measured on 29 December 2026 in Spanish and Indonesian at 1280x800, 1024x768, 820x1180 and 390x844, with normal and with wide text spacing. The card shows all its lines, and no word in the side bar is wider than the bar |
 
 # Findings
 
@@ -1093,6 +1114,7 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Gain: the 0.25 s and 22 KB in the brief on the terms; 21 KB more for the map in stage 3.
 - Checks: measure-speed.mjs with a stand-in language.
 - Done in stage 1: the terms' texts come with the page in the language the server picked, so they wait for no second file. For the map screen, the file of the phone's language is asked for together with the screen's code (`loadLanguage()` in `lib/i18n/react.tsx`, called by `map-code.tsx`), no longer in an effect. The third part, English like the other languages, stays for stage 3. ICEPik shows only English today, so nothing can be measured yet; checked with the fake language (`language`).
+- Corrected in stage 3: once Spanish and Indonesian were on, the script that asks for the map's files early (`app/api/map-files/route.ts`) couldn't tell which texts to ask for and left them out, in every language. They came only after the code had run. Now the page's first script hands it the phone's language. Check: `setup-flows.mjs --only loading`, "...with the texts of this phone's language, and no others"; it fails on `d1cb5fa` in all three languages.
 
 ### 1.13 A language file that fails to load leaves English for the whole visit
 - Group: C. Stage: 3 (nothing to load until the languages are there, and the fix touches languages.ts). Risk: low. Effort: small to medium. Recommend: yes.
@@ -1369,6 +1391,15 @@ Groups: A speed and refactors, B behavior changes, C bugs. Stages: 1 loading, 2 
 - Done in stage 2: the largest group of files is asked for last. The order is worked out at the build from the sizes.
 - Tried and left out, each 9 runs in turns with the build before it, ranges overlap: the font later (1.9), not preparing the hidden terms for someone who agreed before, the alerts' code later (7.20). At the end of the stage five more, none with a gain except the font: see "The first pin" in `PROOF.md`.
 - Numbers, 1.42 to 1.47 together, first pin of a returning person with an empty cache, 7 runs each in turns at a slowdown of 5.45: 2642 (2599 to 2678) ms before, 2458 (2408 to 2494) with them. One by one most of them are too small to prove (20 to 60 ms, and the ranges overlap); they stay because the required 2.5 seconds needs them together. The calibrated comparison with the first build is in `docs/speed/stage-2.json`.
+- Corrected in stage 3: the order was worked out from the sizes, and stage 3's styles grew past Leaflet by 806 bytes (107,969 against 107,163). So Leaflet was asked for among the first again. The order now goes by what is in the files, not by their size. Check: `setup-flows.mjs --only loading`, "...and Leaflet, the largest, after the styles and the texts"; it fails on `d1cb5fa`.
+
+### 1.48 The dialogs' texts are downloaded before the first pins
+- Group: A. Stage: 3. Risk: medium. Effort: small. Recommend: yes: without it the first pin stays above 2.5 seconds. Found while checking `PROOF.md`, 29 December 2026.
+- Where: `lib/i18n/languages.ts` (`load`), `lib/i18n/english.ts`, `app/_components/dialogs.tsx`.
+- Problem: since stage 2 the dialogs' code comes after the first pins, but their texts still came before them: 9 to 10 KB of the 22 to 24 KB of each language.
+- Done: `messages/<code>.json` stays one file. A small loader (`lib/i18n/text-parts.cjs`, used by `next.config.ts`) makes two downloads of it while the app is built. The later one holds the texts of Settings, the setup, the recovery key, the report form and Know Your Rights, and comes with their code. A dialog opens only with both, so none shows without its texts; if they can't be downloaded, the message is the one for a dialog's code.
+- Checks: `setup-flows.mjs --only loading` ("...and the texts of the dialogs are asked for after the first pins", "If the dialogs' texts can't be downloaded…", "...the next press asks again and opens it, with all its texts", "...and another language picked there comes with them too"). `npm run i18n:check` follows the code that is there before the dialogs and says when it names a text that comes later, or when a text needn't come early any more.
+- Numbers, with the corrections of 1.12 and 1.47: see "The first pin" in `PROOF.md`.
 
 ## Looked at and left alone (area 1)
 
@@ -2943,12 +2974,14 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 
 ## Found by the review of pull request 46, 30 December 2026 (areas 5 to 7)
 
-Fixed, each with a check that fails without the fix:
+Fixed. Where a check is named, it fails without the fix:
 
 - Alerts: after the security check couldn't load, "Turn on alerts" loads it again. Before, only unticking the box or leaving the screen helped (`recovery-flows.mjs --only security`).
 - "Connection lost" waits while "You were logged out of your saved account" is on the screen. Before, it took its place, and the "Log in" button was gone (`recovery-flows.mjs --only sessions`).
 - A reset without an answer: the form says to press "Reset password" again, because only that shows the new recovery key.
 - Small fixes for alerts (`alerts-flows.mjs --only sync,teardown`).
+- With 200% text the buttons of "You were logged out of your saved account" were off the screen on phones. They go below the text now, and at normal text size nothing moves (`recovery-flows.mjs --only sessions`). A layout change, approved by the owner on 30 December 2026.
+- On the first visit on phones narrower than about 356 px, the security check covered the last language choices, and they couldn't be scrolled free. There is more room to scroll now (measured by hand at 320x568: 77 px covered before, 1 px after). A layout change, approved the same day.
 
 Really rare, so left alone. "Seen" was tried in a browser, "read" was only found in the code:
 
@@ -2968,6 +3001,21 @@ Really rare, so left alone. "Seen" was tried in a browser, "read" was only found
 - "Alerts stopped because this phone is no longer signed up" right after turning them off by hand. It needs two changes in a row and a slow connection (read). The same at the next open, when ICEPik was closed while it still said "Turning off…" (seen).
 - An empty database called `icepik-alerts` comes back after turning alerts off. It holds nothing (read).
 - No hourly refresh for a while after the phone's clock was set back (read).
+
+## Found by the review of pull request 47, 30 December 2026 (part 4)
+
+Fixed, each tried on a version with the problem and on one with the fix:
+
+- The build didn't notice a change of the list in `lib/i18n/text-parts.cjs` when it started from the last build's cache, so the map could have shown a text's key for a moment after a later update. This version was right. The loader's own text is among its options now (`next.config.ts`). There is no script for it; it was built four times over the same cache, with the list changed and changed back.
+- Two checks passed when they shouldn't: "Settings, Alerts: a screen reader finds no empty area" with an empty Alerts tab (`setup-flows.mjs --only focus`), and "a button of the map gets no hover colour from a tap" (`style-flows.mjs`), which couldn't fail.
+
+Really rare or without effect, so left alone ("seen" and "read" as above):
+
+- The language changes in another tab while the old one's dialog texts are still loading, and a dialog is opened just then. It opens once the old texts are here, in the right language (seen).
+- A new version goes live between the page and its question for the map's files. The start is only slower, as before part 4 (read).
+- In a later language written without spaces, the text used to know a file by could be short and stand in both parts. The start would only be slower (read).
+- `scripts/i18n/check.mjs` doesn't follow `app/error.tsx` and `app/global-error.tsx`, an `import(` over two lines, a folder's `index.ts`, or a key glued together with `+`. None of these is a problem today (seen).
+- `scripts/a11y-audit.mjs` drops a text without a word when it still doesn't show after scrolling. It never happened in 357 screens (read).
 
 ## Speed and refactoring (area 5)
 
@@ -3819,7 +3867,7 @@ Also in full, for context, by the first reader: HANDOFF.md, lib/i18n/format.ts, 
 - Area 1: item 1.23 stays right; numbers under "Tailwind" above. The note in "For other areas" there about a `backdrop-filter` on the terms card is wrong: it has none. With 8.1, `leaflet.css` can leave `layout.tsx:8` without changing which rule wins, as long as `map-app.tsx` imports it just before `globals.css` and the one line for the map's focus ring is added (8.1).
 - Area 2: `map-app.tsx:2001` draws the notice outside the map, and `capture-layout.mjs` has no state with the setup open, so moving setup code or styles is not covered by the layout comparison.
 - Area 5: `lib/avatar.ts:22` names "avatar tones in globals.css (--avatar-tone-0 to -3)"; they are classes, `.avatar-tone-0` to `-3` (css:6978).
-- Area 6: `icons.tsx:31` gives the magnifier the class `search-icon`, whose only rule never wins (8.12), and no script looks for it.
+- Area 6: `icons.tsx:31` gives the magnifier the class `search-icon`, whose only rule never wins (8.12), and no script looks for it. Gone with 8.2's commit.
 - Area 3: `map-pins.ts` writes colours as numbers that also exist as tokens, such as `#8a6a00`, which is `--pin-yellow-edge` (css:181).
 - All: no script checks forced colours, reduced transparency, selected text or pressed buttons. 8.3, 8.4, 8.5, 8.7 and 8.9 were all missed for that reason.
 

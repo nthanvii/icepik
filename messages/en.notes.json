@@ -748,7 +748,7 @@
     "refersTo": []
   },
   "alerts.lastHint": {
-    "note": "Hint under the last-opened switch. Three lines.",
+    "note": "Hint under the last-opened switch. It names the last place where ICEPik got the person's location. Three lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,

@@ -30,10 +30,10 @@ The owner's rules for the words themselves. They come before what a dictionary s
 The fit and review tools run a development build against the stand-in database. Before the first build, add the language to `lib/i18n/languages.ts` with its file, keeping `enabled: false`:
 
 ```ts
-es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
+es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: (part) => (part === "first" ? import("@/messages/es.json?first") : import("@/messages/es.json?later")).then((m) => m.default) },
 ```
 
-Add the `load` line and the file together, because a `load` line without its file breaks the build. Then build and start the app:
+Add the `load` line and the file together, because a `load` line without its file breaks the build. The file stays one file: the build makes two downloads of it, the texts that the map can show at once and those that come with the dialogs (`lib/i18n/text-parts.cjs`). Then build and start the app:
 
 ```sh
 npm run i18n:pseudo                      # the fake language en-XA, for layout tests
@@ -51,7 +51,7 @@ SUPABASE_SECRET_KEY=test-secret-key npx next start -p 3000 -H 127.0.0.1
 | Command | What it does | Output |
 |---|---|---|
 | `npm run i18n:status` | Where each language stands, and its next step. Files only. | The terminal |
-| `npm run i18n:check` | Keys, placeholders, tags, plurals, `max`, `labelOf`, `refersTo`, stale translations, glossary forms, the decision log. | Pass, or the problems (`--full` for every one) |
+| `npm run i18n:check` | Keys, placeholders, tags, plurals, `max`, `labelOf`, `refersTo`, stale translations, glossary forms, the decision log. Also that the map's own code uses no text that comes later, with the dialogs: a text of `recovery`, `report`, `rights`, `settings` or `setup` that it needs goes on the list in `lib/i18n/text-parts.cjs`. | Pass, or the problems (`--full` for every one) |
 | `node scripts/i18n/flag.mjs --lang es` | Mechanical errors, by rule: `missing`, `same` (identical to English, unless the glossary chose the English word, or the note says "stays untranslated" or "keep it as it is"), `placeholders`, `tags`, `digits`, `urls`, `nbsp`, `max`, `glossary`, `address` (*tú* forms, or *kamu*/*-mu*), `spaces`, `punctuation` (a different ending), `length` (under 0.4 or over 2.5 times the English, when the English has 10 characters or more), `stale`. No network. Exits 1 when anything is flagged. | `i18n-out/flags.es.json`: `[{ key, rule, english, translation, detail }]` |
 | `node scripts/i18n/fit.mjs --lang es` | Opens every screen state at 8 sizes and measures each text: **cut off**, **spills out**, **overlaps**, **sideways scroll**, **wraps more** (buttons, tabs, labels and one-line texts, compared with English). Each problem names its key and has a screenshot crop. What English already cuts, ellipses included, is listed, not failed. `--states a,b --sizes 390x844` reruns part of it, and the report keeps the rest. A full run takes 5 to 10 minutes. | `i18n-out/fit.es.json`: `problems`, `listed`, `shown` (key → states), `unmeasured` (keys no screen shows: keep to their `max`), `notReached`. Crops in `i18n-out/fit-crops/es/` |
 | `node scripts/i18n/fit.mjs --lang es --try try.json` | Tests candidate wordings (`{ "key": ["first", "second"] }`) without a rebuild, only on the states that show those keys, as listed in the last full report. | `i18n-out/fit-try.es.json`: `[{ key, candidate, fits, problems }]` |

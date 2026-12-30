@@ -55,8 +55,11 @@ cli({
 });
 
 const here = dirname(fileURLToPath(import.meta.url));
-// The colours are in the first, the glass and the account views in the second.
-const css = ["base.css", "globals.css"].map((name) => readFileSync(join(here, "..", "app", name), "utf8")).join("\n");
+const read = (file) => readFileSync(join(here, "..", file), "utf8");
+// The colours are in the first, the glass and the account views in the files
+// that come with the map screen.
+const files = ["app/base.css", ...[...read("app/_components/map-app.tsx").matchAll(/^import "@\/(app\/[^"]+\.css)";$/gm)].map((match) => match[1])];
+const css = files.map(read).join("\n");
 
 const NEEDED = [
   "--surface",
@@ -111,11 +114,11 @@ function rootTokens(source, selector) {
 }
 
 // The filter behind the account views' lamp. It isn't a token: some Safari
-// versions draw no blur that comes from one (globals.css).
+// versions draw no blur that comes from one (app/styles/account.css).
 function lavaBackdrop(selector) {
-  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
+  const rule = css.split(`\n  ${selector}.modal-layer:has(.account-form) > .lava::before {`).find((part, i) => i && /^[^}]*[^-]backdrop-filter: blur/.test(part));
   const filter = rule?.match(/[^-]backdrop-filter:\s*([^;]+);/)?.[1];
-  if (!filter) throw new Error(`No blur behind the lamp for "${selector}" in app/globals.css`);
+  if (!filter) throw new Error(`No blur behind the lamp for "${selector}" in app/styles/account.css`);
   return { "--lava-backdrop": filter };
 }
 

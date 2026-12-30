@@ -38,7 +38,7 @@ export function NoticeBox({
   const swipe = useRef<{ id: number; x: number; dx: number } | null>(null);
   function endSwipe(box: HTMLElement) {
     swipe.current = null;
-    // Without the mark, the notice glides back (globals.css).
+    // Without the mark, the notice glides back (motion.css).
     box.removeAttribute("data-swiping");
     box.style.removeProperty("translate");
     box.style.removeProperty("opacity");
@@ -90,21 +90,25 @@ export function NoticeBox({
       }}
     >
       <p>{text}</p>
-      {action ? (
-        <button type="button" className="text-button notice-action" onClick={action.run}>
-          {action.label}
-        </button>
-      ) : null}
-      {notice ? (
-        <button
-          type="button"
-          className="icon-button notice-close"
-          aria-label={t("notice.close")}
-          title={t("notice.close")}
-          onClick={dismiss}
-        >
-          <CloseIcon />
-        </button>
+      {action || notice ? (
+        <div className="notice-buttons">
+          {action ? (
+            <button type="button" className="text-button notice-action" onClick={action.run}>
+              {action.label}
+            </button>
+          ) : null}
+          {notice ? (
+            <button
+              type="button"
+              className="icon-button notice-close"
+              aria-label={t("notice.close")}
+              title={t("notice.close")}
+              onClick={dismiss}
+            >
+              <CloseIcon />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

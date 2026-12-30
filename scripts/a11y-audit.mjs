@@ -136,10 +136,19 @@ if (!process.argv.includes("--skip-glass")) {
 
 // --- The checks, run in the page -------------------------------------------
 
-// Contrast, targets and reflow. Returns { measure, small, reflow, counts }:
+// Contrast, targets and reflow. Returns { measure, small, reflow, counts, later }:
 // `measure` lists the texts, icons and edges with their colours and where they
 // are; seenBehind() then reads what is painted behind each.
-function inPageChecks() {
+//
+// `later`: how many of them can't be judged where the page is scrolled to now.
+// They stand where a list fades out at its end (mask-image), or they are a
+// field with a row of a scrolled list right against its edge. After
+// scrollToNext(), a call with `rest` returns those of them that can be judged
+// there. The first one always is: what no scrolling brings out of the fade,
+// people only see faded.
+function inPageChecks(rest = false) {
+  const later = new Map(rest ? window.__a11yLater : []);
+  const wanted = [...later.keys()];
   // Any colour the browser knows, oklch() included: painted on a canvas when
   // it isn't written as rgb().
   let canvas;
@@ -240,8 +249,34 @@ function inPageChecks() {
     const y2 = bottom - (bottom < rect.bottom - 1 ? LINE : 0);
     return x2 - x < 2 || y2 - y < 2 ? null : { x, y, width: x2 - x, height: y2 - y, cut };
   };
+  // Where a box around it fades out what scrolls to its lower edge: the last
+  // stop of its mask ("to top, transparent, #000 1rem") is how far that goes.
+  // Browsers may give "to top" back as 0deg.
+  const inFade = (el, rect) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const reach = getComputedStyle(a).maskImage.match(/^linear-gradient\((?:to top|0deg),.* ([\d.]+)px\)$/)?.[1];
+      if (reach && rect.y + rect.height > a.getBoundingClientRect().bottom - reach) return true;
+    }
+    return false;
+  };
+  // A list that is scrolled and passes right under a field's lower edge.
+  const scrolledBeside = (el, rect, ring = 0) => {
+    const y = rect.y + rect.height + 3 + ring;
+    for (let a = document.elementFromPoint(rect.x + rect.width / 2, y); a && !a.contains(el); a = a.parentElement)
+      if (a.scrollTop > 0) return a;
+    return null;
+  };
   const add = (kind, el, colors, need, rects, around, ring) => {
-    const seen = rects.map((rect) => showing(el, rect, ring)).filter(Boolean);
+    if (rest && !wanted.includes(el)) return;
+    let seen = rects.map((rect) => showing(el, rect, ring)).filter(Boolean);
+    if (seen.length && el !== wanted[0]) {
+      const list = around ? scrolledBeside(el, seen[0], ring) : null;
+      // The lines outside a fade count now, and all of them once it's scrolled.
+      const clear = list ? [] : seen.filter((rect) => !inFade(el, rect));
+      if (clear.length < seen.length) later.set(el, list);
+      else later.delete(el);
+      seen = clear;
+    }
     if (!seen.length) return;
     counts[kind]++;
     measure.push({ kind, at: name(el), colors, need, around, ring, rects: seen });
@@ -438,7 +473,27 @@ function inPageChecks() {
       reflow.push(`${name(el)} scrolls sideways (${el.scrollWidth}px in ${el.clientWidth}px)`);
   }
 
-  return { measure, small: targetFails, reflow, counts };
+  later.delete(wanted[0]);
+  window.__a11yLater = [...later];
+  return { measure, small: targetFails, reflow, counts, later: later.size };
+}
+
+// Scrolls to the first of those left for later: a list beside a field to its
+// top, anything else to the middle of what scrolls it.
+function scrollToNext() {
+  const [[el, list]] = window.__a11yLater;
+  if (list) list.scrollTo({ top: 0, behavior: "instant" });
+  else el.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+// Where every box is scrolled to, and back there again.
+function keepScroll() {
+  window.__a11yScroll = [...document.querySelectorAll("*")]
+    .filter((el) => el.scrollHeight > el.clientHeight)
+    .map((el) => [el, el.scrollTop]);
+}
+function putScrollBack() {
+  for (const [el, top] of window.__a11yScroll) if (el.scrollTop !== top) el.scrollTo({ top, behavior: "instant" });
 }
 
 // Text that is cut off by its own box or by a box around it that doesn't
@@ -510,7 +565,7 @@ function clippedText() {
   return out;
 }
 
-// Phones: text a person reads is at least 16px (the rule in app/base.css and app/globals.css).
+// Phones: text a person reads is at least 16px (the rule in app/base.css and app/styles/phones.css).
 // Its exceptions there: the tab labels and the map's credits.
 function smallText() {
   const out = [];
@@ -572,13 +627,28 @@ async function audit(page, where, layout) {
     for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
   });
   const result = await page.evaluate(inPageChecks);
-  for (const key of ["text", "icon", "edge", "targets"]) totals[key] += result.counts[key];
-  const behind = await seenBehind(page, result.measure);
-  result.measure.forEach((item, i) => {
-    const { value, on, over } = behind[i];
-    if (value < item.need)
-      problems.push(`${where}: contrast ${item.kind} ${Math.round(value * 100) / 100}:1 (needs ${item.need}:1) ${item.at}, on ${on} (${over} behind)`);
-  });
+  totals.targets += result.counts.targets;
+  const contrast = async ({ measure, counts }) => {
+    for (const key of ["text", "icon", "edge"]) totals[key] += counts[key];
+    const behind = await seenBehind(page, measure);
+    measure.forEach((item, i) => {
+      const { value, on, over } = behind[i];
+      if (value < item.need)
+        problems.push(`${where}: contrast ${item.kind} ${Math.round(value * 100) / 100}:1 (needs ${item.need}:1) ${item.at}, on ${on} (${over} behind)`);
+    });
+  };
+  await contrast(result);
+  if (result.later) {
+    await page.evaluate(keepScroll);
+    for (let left = result.later; left; ) {
+      await page.evaluate(scrollToNext);
+      await page.waitForTimeout(100);
+      const more = await page.evaluate(inPageChecks, true);
+      await contrast(more);
+      left = more.later;
+    }
+    await page.evaluate(putScrollBack);
+  }
   for (const t of result.small) {
     if (t.spaced) note(`target ${t.at} ${t.size}, spaced (2.5.8 spacing exception)`);
     else problems.push(`${where}: target ${t.size} ${t.at}, its 24px circle touches ${t.clash}`);
@@ -605,7 +675,7 @@ async function audit(page, where, layout) {
 
 async function auditSize(browser, size, scheme) {
   const [width, height] = size.split("x").map(Number);
-  // The app's phone layout (app/globals.css), known before the map loads.
+  // The app's phone layout (app/styles/phones.css), known before the map loads.
   const sizeLayout = width < 768 || (width < 1280 && height < 500) ? "phone" : "wide";
   const contextOptions = {
     viewport: { width, height },

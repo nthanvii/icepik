@@ -20,7 +20,8 @@ LANGUAGES[PSEUDO_LANG] = {
   formatLocale: "en-US",
   units: "mi",
   enabled: true,
-  load: () => import("@/messages/en-XA.json").then((m) => m.default as Messages),
+  // All of it at once: the later texts are in it already.
+  load: (part) => (part === "first" ? import("@/messages/en-XA.json").then((m) => m.default as Messages) : Promise.resolve({})),
 };
 
 export type DevOverride = { lang: LangCode | null; texts: Messages };

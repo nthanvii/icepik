@@ -1,0 +1,3096 @@
+{
+ "started": "2026-12-29T22:11:24.066Z",
+ "finished": "2026-12-29T22:23:56.608Z",
+ "builds": [
+  "0b2af95",
+  "86a9a64"
+ ],
+ "cpu": 6,
+ "network": "1.6 Mbps down, 750 Kbps up, 150 ms",
+ "screen": "390x844",
+ "chrome": "159.0.8154.112",
+ "warmUp": 3646.9,
+ "calibration": [],
+ "runs": [
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3687,
+   "blocked": 1118,
+   "pin-kb": 987.4,
+   "blockedToPin": 664,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5503
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2669.3,
+   "blocked-cached": 1237,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2378.7,
+   "blocked": 1020,
+   "pin-kb": 410.1,
+   "blockedToPin": 438,
+   "allKb": 1013.9,
+   "files": [
+    [
+     "Document",
+     "/",
+     15733
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1227.6,
+   "blocked-cached": 990,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2293.3,
+   "blocked": 968,
+   "pin-kb": 410.1,
+   "blockedToPin": 294,
+   "allKb": 1013.8,
+   "pin-cached": 1138.3,
+   "blocked-cached": 1008,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3721.5,
+   "blocked": 1013,
+   "pin-kb": 987.4,
+   "blockedToPin": 678,
+   "allKb": 1136,
+   "pin-cached": 2287.9,
+   "blocked-cached": 986,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3745.2,
+   "blocked": 1213,
+   "pin-kb": 987.4,
+   "blockedToPin": 779,
+   "allKb": 1136,
+   "pin-cached": 2080.9,
+   "blocked-cached": 898,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2361.9,
+   "blocked": 947,
+   "pin-kb": 410.1,
+   "blockedToPin": 379,
+   "allKb": 1013.9,
+   "pin-cached": 1159.5,
+   "blocked-cached": 927,
+   "cachedKb": 30.3,
+   "setup": "own network",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3642.8,
+   "blocked": 997,
+   "pin-kb": 987.4,
+   "blockedToPin": 622,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5513
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2459.3,
+   "blocked-cached": 1169,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2357.9,
+   "blocked": 982,
+   "pin-kb": 410.1,
+   "blockedToPin": 379,
+   "allKb": 1013.9,
+   "files": [
+    [
+     "Document",
+     "/",
+     15732
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1101.6,
+   "blocked-cached": 999,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2366.7,
+   "blocked": 994,
+   "pin-kb": 410.1,
+   "blockedToPin": 383,
+   "allKb": 1013.8,
+   "pin-cached": 1285.1,
+   "blocked-cached": 1039,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3669.5,
+   "blocked": 1075,
+   "pin-kb": 987.4,
+   "blockedToPin": 619,
+   "allKb": 1136,
+   "pin-cached": 2288.6,
+   "blocked-cached": 1035,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3576.5,
+   "blocked": 969,
+   "pin-kb": 987.4,
+   "blockedToPin": 581,
+   "allKb": 1136,
+   "pin-cached": 2294.1,
+   "blocked-cached": 1014,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2327.5,
+   "blocked": 1007,
+   "pin-kb": 410.1,
+   "blockedToPin": 355,
+   "allKb": 1013.8,
+   "pin-cached": 1273.9,
+   "blocked-cached": 1099,
+   "cachedKb": 30.3,
+   "setup": "as in PROOF.md",
+   "round": 1
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3655.7,
+   "blocked": 872,
+   "pin-kb": 987.4,
+   "blockedToPin": 477,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5508
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2451,
+   "blocked-cached": 1130,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2329.1,
+   "blocked": 919,
+   "pin-kb": 410.1,
+   "blockedToPin": 323,
+   "allKb": 1013.9,
+   "files": [
+    [
+     "Document",
+     "/",
+     15731
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1085.2,
+   "blocked-cached": 970,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2275.6,
+   "blocked": 938,
+   "pin-kb": 410.1,
+   "blockedToPin": 338,
+   "allKb": 1013.9,
+   "pin-cached": 1289.9,
+   "blocked-cached": 1029,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3591.6,
+   "blocked": 933,
+   "pin-kb": 987.4,
+   "blockedToPin": 551,
+   "allKb": 1136,
+   "pin-cached": 2265.8,
+   "blocked-cached": 1049,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3656,
+   "blocked": 974,
+   "pin-kb": 987.4,
+   "blockedToPin": 569,
+   "allKb": 1136,
+   "pin-cached": 2060.7,
+   "blocked-cached": 919,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2478.8,
+   "blocked": 1269,
+   "pin-kb": 410.1,
+   "blockedToPin": 493,
+   "allKb": 1013.9,
+   "pin-cached": 1209.1,
+   "blocked-cached": 1045,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3806.4,
+   "blocked": 1258,
+   "pin-kb": 987.4,
+   "blockedToPin": 804,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5513
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2483.9,
+   "blocked-cached": 1183,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2440.5,
+   "blocked": 1101,
+   "pin-kb": 410.1,
+   "blockedToPin": 438,
+   "allKb": 1013.9,
+   "files": [
+    [
+     "Document",
+     "/",
+     15737
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1333.5,
+   "blocked-cached": 1151,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2343.5,
+   "blocked": 1088,
+   "pin-kb": 410.1,
+   "blockedToPin": 412,
+   "allKb": 1013.8,
+   "pin-cached": 1227.4,
+   "blocked-cached": 977,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3681.2,
+   "blocked": 1083,
+   "pin-kb": 987.4,
+   "blockedToPin": 605,
+   "allKb": 1136,
+   "pin-cached": 2596.4,
+   "blocked-cached": 1169,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3748.9,
+   "blocked": 1248,
+   "pin-kb": 987.4,
+   "blockedToPin": 775,
+   "allKb": 1136,
+   "pin-cached": 2347.9,
+   "blocked-cached": 1047,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2408.7,
+   "blocked": 1144,
+   "pin-kb": 410.1,
+   "blockedToPin": 434,
+   "allKb": 1013.8,
+   "pin-cached": 1249.8,
+   "blocked-cached": 937,
+   "cachedKb": 30.3,
+   "setup": "own network",
+   "round": 2
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3721.2,
+   "blocked": 1101,
+   "pin-kb": 987.4,
+   "blockedToPin": 632,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5503
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2637.8,
+   "blocked-cached": 1229,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2368.9,
+   "blocked": 1068,
+   "pin-kb": 410.1,
+   "blockedToPin": 400,
+   "allKb": 1013.9,
+   "files": [
+    [
+     "Document",
+     "/",
+     15731
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1442.2,
+   "blocked-cached": 1176,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2335,
+   "blocked": 1014,
+   "pin-kb": 410.1,
+   "blockedToPin": 377,
+   "allKb": 1013.9,
+   "pin-cached": 1257.1,
+   "blocked-cached": 1227,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3750.4,
+   "blocked": 1385,
+   "pin-kb": 987.4,
+   "blockedToPin": 781,
+   "allKb": 1136,
+   "pin-cached": 2515.2,
+   "blocked-cached": 1184,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3668.3,
+   "blocked": 1011,
+   "pin-kb": 987.4,
+   "blockedToPin": 608,
+   "allKb": 1136,
+   "pin-cached": 2212.9,
+   "blocked-cached": 984,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2377.8,
+   "blocked": 1083,
+   "pin-kb": 410.1,
+   "blockedToPin": 404,
+   "allKb": 1013.9,
+   "pin-cached": 1316.1,
+   "blocked-cached": 1082,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3681.4,
+   "blocked": 947,
+   "pin-kb": 987.4,
+   "blockedToPin": 570,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5509
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 1982.9,
+   "blocked-cached": 820,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2285.1,
+   "blocked": 914,
+   "pin-kb": 410.1,
+   "blockedToPin": 293,
+   "allKb": 1013.8,
+   "files": [
+    [
+     "Document",
+     "/",
+     15727
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1191.1,
+   "blocked-cached": 955,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2300.4,
+   "blocked": 826,
+   "pin-kb": 410.1,
+   "blockedToPin": 307,
+   "allKb": 1013.9,
+   "pin-cached": 1082.6,
+   "blocked-cached": 976,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3554.3,
+   "blocked": 865,
+   "pin-kb": 987.4,
+   "blockedToPin": 497,
+   "allKb": 1136,
+   "pin-cached": 2235,
+   "blocked-cached": 988,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3633.3,
+   "blocked": 961,
+   "pin-kb": 987.4,
+   "blockedToPin": 584,
+   "allKb": 1136,
+   "pin-cached": 2208.6,
+   "blocked-cached": 1000,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2325.2,
+   "blocked": 948,
+   "pin-kb": 410.1,
+   "blockedToPin": 324,
+   "allKb": 1013.9,
+   "pin-cached": 1097.8,
+   "blocked-cached": 994,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 3
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3696.7,
+   "blocked": 1044,
+   "pin-kb": 987.4,
+   "blockedToPin": 654,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5511
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2224.4,
+   "blocked-cached": 1005,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2453.6,
+   "blocked": 1180,
+   "pin-kb": 410.1,
+   "blockedToPin": 471,
+   "allKb": 1013.8,
+   "files": [
+    [
+     "Document",
+     "/",
+     15729
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1318,
+   "blocked-cached": 1080,
+   "cachedKb": 30.3,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2385.7,
+   "blocked": 1077,
+   "pin-kb": 410.1,
+   "blockedToPin": 376,
+   "allKb": 1013.8,
+   "pin-cached": 1386.7,
+   "blocked-cached": 1153,
+   "cachedKb": 30.3,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3681.4,
+   "blocked": 1077,
+   "pin-kb": 987.4,
+   "blockedToPin": 649,
+   "allKb": 1136,
+   "pin-cached": 2603.2,
+   "blocked-cached": 1239,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3710.9,
+   "blocked": 1080,
+   "pin-kb": 987.4,
+   "blockedToPin": 646,
+   "allKb": 1136,
+   "pin-cached": 2374.8,
+   "blocked-cached": 1127,
+   "cachedKb": 150.6,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2326.5,
+   "blocked": 1091,
+   "pin-kb": 410.1,
+   "blockedToPin": 398,
+   "allKb": 1013.9,
+   "pin-cached": 1277.6,
+   "blocked-cached": 1071,
+   "cachedKb": 30.2,
+   "setup": "as in PROOF.md",
+   "round": 4
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 3588.3,
+   "blocked": 937,
+   "pin-kb": 987.4,
+   "blockedToPin": 540,
+   "allKb": 1136,
+   "files": [
+    [
+     "Document",
+     "/",
+     5509
+    ],
+    [
+     "Font",
+     "/_next/static/media/1b99372b3eaef0c8-s.p.0gx2haw2tmll8.woff2",
+     32528
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/08u-uhct4n7x~.css",
+     3475
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0r_54hbe6mr2l.css",
+     25149
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/045g~0~zva_mv.js",
+     6535
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/01mczl_~bdrp-.js",
+     10617
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/10~x95jhs6ns3.js",
+     71421
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0solucylyacqm.js",
+     41060
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-0cl-z_a1vb297.js",
+     4546
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0fsi8lw5utejl.js",
+     629
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0d3tkj33oycf2.js",
+     14210
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0.8yeqe4or5v_.js",
+     997
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0yzt1lhrflhe3.js",
+     166003
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0478txmvdt.s0.js",
+     8705
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/06r9_3ub2r-4z.js",
+     43141
+    ],
+    [
+     "Fetch",
+     "/",
+     1282
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Other",
+     "/icon.svg",
+     139226
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_reporters",
+     0
+    ],
+    [
+     "Other",
+     "/rest/v1/sighting_votes",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_reporters",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sighting_votes",
+     365
+    ],
+    [
+     "Fetch",
+     "/rest/v1/profiles",
+     365
+    ],
+    [
+     "Other",
+     "/rest/v1/profiles",
+     0
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ker6ssdsc7gb.js",
+     834
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0wvz07y3o-igh.js",
+     296995
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0bdoytovv5_nd.js",
+     2331
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/0rinnwxnclnyq.css",
+     10503
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0pwz1q3b5_xho.js",
+     97090
+    ]
+   ],
+   "pin-cached": 2475.1,
+   "blocked-cached": 1165,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 1,
+   "pin": 2324.3,
+   "blocked": 1006,
+   "pin-kb": 410.1,
+   "blockedToPin": 351,
+   "allKb": 1013.8,
+   "files": [
+    [
+     "Document",
+     "/",
+     15729
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/22y4emlyd-2wa.css",
+     6796
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ydtxqzkzod4b.css",
+     1036
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2_n3vvalmqvd0.js",
+     1368
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3acj80on6x418.js",
+     10022
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2jg6-pm4h_hpa.js",
+     74552
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1bdxf-kmibe7-.js",
+     38852
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0kkticoitb3c_.js",
+     12331
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/turbopack-2lihmh2pdnr2x.js",
+     4562
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/0ms68goiacj6l.js",
+     4072
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/18jw0zl2s4_4j.js",
+     1307
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1w2ag0ljz-0f4.js",
+     7394
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2a_99pfekim8r.js",
+     1034
+    ],
+    [
+     "Script",
+     "/api/map-files",
+     1052
+    ],
+    [
+     "Stylesheet",
+     "/_next/static/chunks/3ug_5i80wqiej.css",
+     20792
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/30i67_cjxfrw3.js",
+     8867
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3-4e_d4m9w8gv.js",
+     26819
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2v21d0pgh5m_e.js",
+     13125
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3fqc67amfnatv.js",
+     560
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/2frma5q3ssezn.js",
+     13156
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/3h-wvnp-3o87u.js",
+     811
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/1s5b7-al0dsm5.js",
+     31381
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/12blgfrrtsy-w.js",
+     9894
+    ],
+    [
+     "Other",
+     "/rest/v1/sightings",
+     0
+    ],
+    [
+     "Fetch",
+     "/rest/v1/sightings",
+     3477
+    ],
+    [
+     "Font",
+     "/_next/static/media/outfit-latin.1gsd1jahc5dg_.woff2",
+     32528
+    ],
+    [
+     "Script",
+     "/_next/static/chunks/245cf-zmm8y8d.js",
+     68543
+    ]
+   ],
+   "pin-cached": 1173.1,
+   "blocked-cached": 982,
+   "cachedKb": 30.3,
+   "setup": "own network",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 2342.8,
+   "blocked": 983,
+   "pin-kb": 410.1,
+   "blockedToPin": 368,
+   "allKb": 1013.9,
+   "pin-cached": 1188.1,
+   "blocked-cached": 1035,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 4
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 2,
+   "pin": 3685.6,
+   "blocked": 1029,
+   "pin-kb": 987.4,
+   "blockedToPin": 617,
+   "allKb": 1136,
+   "pin-cached": 2149,
+   "blocked-cached": 900,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 4
+  },
+  {
+   "build": "0b2af95",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 3710.9,
+   "blocked": 1103,
+   "pin-kb": 987.4,
+   "blockedToPin": 637,
+   "allKb": 1136,
+   "pin-cached": 2519.5,
+   "blocked-cached": 1156,
+   "cachedKb": 150.6,
+   "setup": "own network",
+   "round": 4
+  },
+  {
+   "build": "86a9a64",
+   "lang": "en",
+   "group": "return",
+   "run": 3,
+   "pin": 2393.9,
+   "blocked": 1144,
+   "pin-kb": 410.1,
+   "blockedToPin": 397,
+   "allKb": 1013.8,
+   "pin-cached": 1266.7,
+   "blocked-cached": 1093,
+   "cachedKb": 30.2,
+   "setup": "own network",
+   "round": 4
+  }
+ ]
+}

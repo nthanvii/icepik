@@ -31,6 +31,10 @@
 //   - public/sw.js's FALLBACK_TEXTS equal the English alerts texts;
 //   - lib/errors.ts's table has every user-facing `raise exception` message
 //     in database/, word for word, and each code has an error.* text.
+// And the texts that come with the dialogs, not with the map
+// (lib/i18n/text-parts.cjs): the map's own code names none of them, or it would
+// show the key instead of the text, and its list of exceptions has no more than
+// it needs.
 // With only en.json, English is checked against itself and the rest.
 // The fake language en-XA (scripts/i18n/pseudo.mjs) is generated, longer on
 // purpose, and not checked here.
@@ -41,6 +45,7 @@ import { fileURLToPath } from "node:url";
 import { readSource, staleKeys } from "./fingerprint.mjs";
 import { cli, fail, list, next, top } from "../lib/cli.mjs";
 import { logProblems, readLog } from "./decisions.mjs";
+import textParts from "../../lib/i18n/text-parts.cjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const args = cli({
@@ -305,6 +310,42 @@ for (const [text, code] of Object.entries(table)) {
   checks++;
   if (!sqlMessages.has(text)) problem("lib/errors.ts DATABASE_MESSAGES", `“${text}” isn't a message in database/`);
   if (!(`error.${code}` in en)) problem("lib/errors.ts DATABASE_MESSAGES", `error.${code} has no text`);
+}
+
+// --- The texts that come later -------------------------------------------------------
+
+// The code that is there before the dialogs': everything these two files
+// import, at once or with import(), but not what dialogs.tsx loads.
+const early = new Map();
+const wholeFile = (base) => ["", ".ts", ".tsx", ".js"].map((end) => base + end).find((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+function follow(file) {
+  if (!file || early.has(file) || !/\.tsx?$/.test(file)) return;
+  const source = read(file);
+  early.set(file, source);
+  const imports = [...source.matchAll(/^(?:import|export)\s(?!type\s)(?:[^;"']*?\sfrom\s+)?"([^"]+)"/gm)];
+  if (path.basename(file) !== "dialogs.tsx") imports.push(...source.matchAll(/\bimport\("([^"]+)"\)/g));
+  for (const [, from] of imports) {
+    if (/^(@\/|\.)/.test(from)) follow(wholeFile(from.startsWith("@/") ? path.join(root, from.slice(2)) : path.resolve(path.dirname(file), from)));
+  }
+}
+for (const start of ["instrumentation-client.ts", "app/_components/icepik-app.tsx"]) follow(path.join(root, start));
+if (early.size < 60) problem("lib/i18n/text-parts.cjs", "the map's code couldn't be followed");
+const namedEarly = new Set();
+for (const [file, source] of early) {
+  // "report.close", a plural's base, or the start of a key: `report.${…}`.
+  for (const [, name, open] of source.matchAll(/["'`]([a-z]\w*\.[\w.]*)(\$\{)?/g)) {
+    const keys = Object.keys(en).filter((key) => key === name || key.startsWith(open ? name : `${name}.`));
+    for (const key of keys) {
+      checks++;
+      namedEarly.add(key);
+      if (textParts.isLater(key)) problem("lib/i18n/text-parts.cjs", `${key} comes with the dialogs, but ${path.relative(root, file)} is there before them`);
+    }
+  }
+}
+for (const key of textParts.FIRST_ALL_THE_SAME) {
+  checks++;
+  if (!(key in en)) problem("lib/i18n/text-parts.cjs", `${key} is not a text`);
+  else if (!namedEarly.has(key)) problem("lib/i18n/text-parts.cjs", `${key} can come with the dialogs: the map's own code doesn't name it`);
 }
 
 // --- Result ----------------------------------------------------------------------

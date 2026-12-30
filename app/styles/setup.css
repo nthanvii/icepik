@@ -1,0 +1,597 @@
+/* ---------------------------------------------------------------------------
+   Setup (setup-screen.tsx): a dialog in Settings' style, one step at a time.
+   Tablets and desktop: Settings' dialog, with the steps down the sidebar
+   (the one you're on in the rail's blue chip, a tick on each one done) and
+   Back and Next pinned to the bottom of the step. Phones: a page, with the
+   bar. Its Log in and Save account are Settings' own views, with their look.
+   --------------------------------------------------------------------------- */
+
+.modal-layer .modal:has(.setup.split[data-layout="wide"]) {
+  width: min(52rem, 100%);
+}
+
+.setup.split[data-layout="wide"] .split-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.setup.split[data-layout="wide"] .setup-actions {
+  margin-top: auto;
+}
+
+/* Clear of Close. */
+.setup.split[data-layout="wide"] h3[data-setup-heading] {
+  padding-right: 2.5rem;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.875rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.setup-step .icon-chip {
+  box-shadow: inset 0 0 0 0.0625rem var(--line);
+}
+
+.setup-step[data-state="done"] {
+  color: var(--soft);
+}
+
+.setup-step[data-state="done"] .icon-chip {
+  background: var(--blue-wash);
+  box-shadow: none;
+  color: var(--blue-ink);
+}
+
+.setup-step[data-state="now"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.setup-step[data-state="now"] .icon-chip {
+  background: var(--tab-on);
+  box-shadow: none;
+  color: var(--tab-on-ink);
+}
+
+/* The question before alerts near where ICEPik was last opened. */
+.setup [role="group"][aria-labelledby="last-title"] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* A page of the setup is one short piece: no lines between its parts. */
+.setup .settings-section {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* Each step's heading and its lead, as a Settings section's. */
+.setup h3[data-setup-heading] {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.setup h3[data-setup-heading] + p {
+  color: var(--muted);
+}
+
+/* Phones: a bar with a segment for each step. */
+.setup-bar {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+}
+
+.setup-bar li {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--field-line);
+}
+
+.setup-bar li[data-state] {
+  background: var(--blue);
+}
+
+/* A step with several pages fills as they go by. */
+.setup-bar li[data-state="now"] {
+  background: linear-gradient(to right, var(--blue) calc(100% * var(--part, 1)), var(--field-line) 0);
+}
+
+.setup-bar:dir(rtl) li[data-state="now"] {
+  background: linear-gradient(to left, var(--blue) calc(100% * var(--part, 1)), var(--field-line) 0);
+}
+
+/* The account choices: cards, as in the report form. */
+.setup-choices {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* A row each: a small picture, its name, and a radio dot at its end, empty or
+   a white dot in --blue once chosen (the card's blue edge says so too). */
+.setup-choice {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.875rem;
+  padding: 0.625rem 1rem 0.625rem 0.625rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+  box-shadow: inset 0 0 0 0.0625rem var(--control-line);
+  cursor: pointer;
+}
+
+.setup-choice::after {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.125rem var(--control-line);
+}
+
+.setup-choice:has(input:checked) {
+  background: var(--blue-wash);
+  box-shadow: inset 0 0 0 0.125rem var(--blue);
+}
+
+.setup-choice:has(input:checked)::after {
+  background: var(--on-fill);
+  box-shadow: inset 0 0 0 0.375rem var(--blue);
+}
+
+.setup-choice:has(input:checked) > .place-icon {
+  background: var(--blue-strong);
+  color: var(--on-fill);
+}
+
+/* Same as this device, light or dark (theme-choice.tsx): the same rows, in the
+   setup's second step and in Settings, General. */
+.theme-choice {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.info-card.theme-card {
+  display: grid;
+  align-items: stretch;
+  gap: 0.375rem;
+}
+
+.theme-card .switch-label {
+  color: var(--text);
+}
+
+.theme-card .theme-choice {
+  margin-top: 0.5rem;
+}
+
+/* The language (language-choice.tsx), and miles or kilometers
+   (units-choice.tsx): the same rows, without a picture. */
+.units-choice {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.units-option {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 2.75rem;
+  padding-inline-start: 1rem;
+}
+
+.units-option .choice-hint {
+  display: block;
+}
+
+/* Each with a small map of how it looks. */
+.theme-option > .theme-mini {
+  width: 3.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 0.0625rem var(--control-line);
+}
+
+.theme-mini [data-mini="light"] {
+  --ground: var(--mini-light);
+  --road: var(--mini-light-road);
+  --bar-fill: var(--mini-light-bar);
+}
+
+.theme-mini [data-mini="dark"] {
+  --ground: var(--mini-dark);
+  --road: var(--mini-dark-road);
+  --bar-fill: var(--mini-dark-bar);
+}
+
+.theme-card .setup-choice {
+  background: var(--surface);
+}
+
+.theme-card .setup-choice:has(input:checked) {
+  background: color-mix(in srgb, var(--blue) 12%, var(--surface));
+}
+
+/* "Before you turn it on", over the yellow list of what can go wrong. */
+.setup-risk-title {
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* What can go wrong with an account choice: a box for each, two side by side
+   where there is room. */
+.setup-risks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.5rem;
+  list-style: none;
+}
+
+/* The alerts' warnings, a box for each thing they are about. */
+.setup-risks li,
+.setup-warning {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.setup-warning {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.setup-warning h4 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.setup .setup-warning p {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Tablets and desktop: the places to watch, and the distance beside them. */
+.setup-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+
+.setup-columns > .switch-row {
+  grid-column: 1 / -1;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+/* A line that says nothing yet takes no room beside the page's other parts. */
+.setup .split-pane > [role="status"]:empty {
+  margin-top: -1.75rem;
+}
+
+/* Tablets and desktop: higher than Settings, for the pages that show two
+   things at once. The width is the 52rem at the top of this section. */
+@media (width >= 768px) and (height >= 500px) {
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    height: min(47rem, calc(100dvh - 2.5rem));
+  }
+
+  /* So the longest choice, with its warnings, shows whole. */
+  .setup-choices {
+    gap: 0.375rem;
+  }
+
+  .setup-choices .setup-choice {
+    padding-block: 0.5rem;
+  }
+
+  .setup-choice > .place-icon {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .setup-risks li {
+    padding-block: 0.5rem;
+  }
+}
+
+@media (768px <= width < 1024px) and (height >= 900px) {
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    height: min(58rem, calc(100dvh - 2.5rem));
+  }
+}
+
+/* "Everything stays on this device": the blue box of "Nearby". */
+.setup-note {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem;
+  border-radius: 1rem;
+  background: var(--blue-wash-soft);
+}
+
+.setup-note h4 {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.setup-note p {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Done: what was set, one row each. */
+.setup-summary {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.setup-summary div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.setup-summary dt {
+  color: var(--muted);
+}
+
+.setup-summary dd {
+  font-weight: 700;
+}
+
+/* Tablets: Log in and Save account, opened from the setup, as wide as from
+   Settings. */
+@media (768px <= width < 1280px) and (height >= 500px) {
+  .modal-layer[data-kind="setup"] .modal {
+    width: min(40rem, 100%);
+  }
+}
+
+/* Phones: Back and Next side by side, as in the report form, so the pinned
+   footer leaves room for the page. Back is as wide as its word, or a third. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .setup-actions {
+    flex-direction: row;
+  }
+
+  .setup-actions > * {
+    flex: 2;
+  }
+
+  .setup-actions > [data-setup-back] {
+    flex: 1;
+  }
+
+  /* Three buttons: each as wide as its words, on a second line if they are
+     too long. */
+  .setup-actions:has(> :nth-child(3)) {
+    flex-wrap: wrap;
+  }
+
+  .setup-actions > :first-child:nth-last-child(3),
+  .setup-actions > :first-child:nth-last-child(3) ~ * {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+  }
+
+  /* The page fills the screen, so Back and Next stay where they are from one
+     page to the next. */
+  .modal-layer[data-kind="setup"] .modal:has(.setup) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(0.75rem + var(--safe-bottom));
+  }
+
+  .modal-layer[data-kind="setup"] .setup {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .setup .setup-actions {
+    margin-top: auto;
+  }
+
+  /* Tighter than other dialogs: a small phone (360 x 640) shows each page
+     whole. */
+  .modal-layer[data-kind="setup"] .modal-head {
+    margin-bottom: 0.75rem;
+  }
+
+  .setup.split,
+  .setup .settings-section {
+    gap: 0.75rem;
+  }
+
+  .setup .setup-actions {
+    padding-block: 0.75rem calc(0.75rem + var(--safe-bottom));
+    margin-bottom: calc(-0.75rem - var(--safe-bottom));
+    bottom: calc(-0.75rem - var(--safe-bottom));
+  }
+
+  .setup h3[data-setup-heading] {
+    font-size: 1.375rem;
+  }
+
+  .setup .warning-list {
+    gap: 0.25rem;
+    padding: 0.625rem 0.75rem 0.625rem 1.75rem;
+  }
+
+  /* A line that says nothing yet takes no room. */
+  .setup [role="status"]:empty {
+    margin-top: -0.75rem;
+  }
+}
+
+/* Phones: no text under 16px. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  .setup-risk-title,
+  .setup-risks li,
+  .setup-warning,
+  .setup-warning h4,
+  .setup-note h4,
+  .setup-note p {
+    font-size: 1rem;
+  }
+}
+
+/* Small phones (360 x 640): lines a little closer, so the longest pages still
+   show whole. */
+@media (width < 768px) and (500px <= height < 42rem) {
+  .modal-layer[data-kind="setup"] .modal-head {
+    padding-block: calc(0.375rem + var(--safe-top)) 0.375rem;
+  }
+
+  .setup h3[data-setup-heading] {
+    font-size: 1.25rem;
+  }
+
+  .setup .settings-section > p,
+  .setup .detail-hint,
+  .setup .setup-risks li,
+  .setup .warning-list {
+    line-height: 1.35;
+  }
+
+  .setup .setup-risks li {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .setup.split,
+  .setup .settings-section {
+    gap: 0.5rem;
+  }
+
+  .setup [role="status"]:empty {
+    margin-top: -0.5rem;
+  }
+
+  .setup .warning-list {
+    padding: 0.5rem 0.5rem 0.5rem 1.5rem;
+  }
+}
+
+/* "Show where I am" in the setup: a label over the blue dot, pointing down
+   at it, dark with a white edge like the searched place's label. */
+.my-location-label-icon {
+  background: none;
+  border: 0;
+}
+
+.my-location-label {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 0;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 0.125rem var(--pin-edge),
+    0 0.1875rem 0.5rem color-mix(in srgb, var(--shadow) 30%, transparent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.my-location-label::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 0.0625rem);
+  left: 50%;
+  width: 0.875rem;
+  height: 0.5rem;
+  background: var(--surface);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translateX(-50%);
+}
+
+/* As the searched place's label: its own colours in high contrast mode,
+   over a map that stays light. */
+@media (forced-colors: active) {
+  .my-location-label {
+    forced-color-adjust: none;
+  }
+
+  .setup-choice,
+  .setup-note,
+  .setup-summary div {
+    outline: 0.0625rem solid CanvasText;
+    outline-offset: -0.0625rem;
+  }
+
+  .setup-choice:has(input:checked) {
+    outline: 0.1875rem solid Highlight;
+    outline-offset: -0.1875rem;
+  }
+
+  .setup-choice:has(input:focus-visible) {
+    outline: 0.1875rem solid Highlight;
+    outline-offset: 0.125rem;
+  }
+
+  .setup-bar li {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+
+  .setup-bar li[data-state] {
+    background: Highlight;
+  }
+}
+
+/* The dot pops out, then the label rises in, when motion is welcome. */
+@keyframes my-location-pop {
+  0% {
+    scale: 0.2;
+  }
+
+  55% {
+    scale: 1.6;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .my-location-pop {
+    animation: my-location-pop 0.6s ease-out;
+  }
+
+  .my-location-label {
+    animation: surface-enter 0.25s ease-out 0.3s backwards;
+  }
+}

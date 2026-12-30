@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from "react";
 
 // More of the window than this gone from view: the phone's keyboard is up.
 const KEYBOARD_PX = 120;
-// Room between the notice and what is under it, as in globals.css (--gutter).
+// Room between the notice and what is under it, as in base.css (--gutter).
 const GAP_PX = 12;
 
 // Phones: over a dialog, which is a whole page there, a notice goes to the
@@ -11,7 +11,7 @@ const GAP_PX = 12;
 // onto a second line, and a line about what is missing can come above them.
 // Not while the keyboard is up: the bottom is under it, and the text box being
 // typed in just above. Then, and without a dialog, the notice keeps its place
-// at the top. globals.css has both places.
+// at the top. app/styles/accessibility.css has both places.
 export function useNoticePlace(box: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const notice = box.current;

@@ -44,7 +44,7 @@ export function ReportButton({
 }
 
 // On phones + and − stay out of the way until they're needed: a tap on the map
-// shows them for a while (`shown`, globals.css). A pinch does the same, but not
+// shows them for a while (`shown`, phones.css). A pinch does the same, but not
 // everyone can make one (WCAG 2.5.1).
 export function ZoomButtons({
   shown,

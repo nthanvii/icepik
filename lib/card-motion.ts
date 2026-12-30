@@ -3,7 +3,7 @@ import { readLayout } from "./layout";
 // The alert card grows out of its pin when it opens, and goes back into it when
 // it closes. Only where the card floats over the map (phones and desktop; on
 // tablets it is a pane beside it), and only where motion is welcome: anywhere
-// else it keeps the plain fade in globals.css.
+// else it keeps the plain fade in motion.css.
 
 type Spot = { x: number; y: number };
 // Where the pin is in the window now, or null if it isn't on the visible map.

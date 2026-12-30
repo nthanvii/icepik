@@ -26,7 +26,7 @@ const BARE = `
     transition: none !important;
     animation-play-state: paused !important;
   }
-  *:not(.lava), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  *, *:not(.lava)::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
   input::placeholder, textarea::placeholder { color: transparent !important; }
   *::marker { color: transparent !important; }
   svg, svg *, .stat-dot, .lava__blob, .leaflet-map-pane, .leaflet-map-pane * { visibility: hidden !important; }

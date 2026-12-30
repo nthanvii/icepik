@@ -1,0 +1,489 @@
+/* Settings */
+.settings {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* Settings' sections (settings-dialog.tsx, settings-tabs.tsx).
+   Tablets and desktop: a sidebar in the colours of the app's own rail, with
+   the profile at the top and a tab per section; the chosen tab's icon sits
+   in the rail's blue chip (#39587b, as for an open Reports pane). The
+   section shows beside it, and the dialog keeps one size, so moving between
+   tabs moves nothing. Phones: a page with the profile and a list of the
+   sections, each opening as a page of its own. */
+.modal-layer .modal:has(.split[data-layout="wide"]) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(56rem, 100%);
+  height: min(40rem, calc(100dvh - 2.5rem));
+  padding: 0;
+  overflow: hidden;
+}
+
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 1.5rem 1.25rem 0.75rem 1.5rem;
+  border-right: 0.0625rem solid var(--line);
+  background: var(--rail);
+}
+
+/* Close stays in the dialog's top right corner, over the section. */
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button {
+  position: absolute;
+  top: 1.125rem;
+  right: 1.125rem;
+  z-index: 2;
+  /* Solid, so what scrolls under it doesn't show through. */
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--surface));
+  }
+}
+
+.modal-layer .modal:has(.split[data-layout="wide"]) > .modal-head .icon-button:active {
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+
+.modal-layer .modal:has(.split[data-layout="wide"]) > .settings,
+.split[data-layout="wide"] {
+  display: contents;
+}
+
+.split-aside {
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem 1.25rem;
+  border-right: 0.0625rem solid var(--line);
+  background: var(--rail);
+}
+
+.split[data-layout="wide"] .split-pane {
+  grid-area: 1 / 2 / 3 / 3;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.75rem;
+  /* Where scrollbars take room, a long section and a short one line up:
+     the room is kept either way. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.split[data-layout="wide"] .page-head {
+  /* Clear of Close. */
+  padding-right: 2.5rem;
+}
+
+.split[data-layout="compact"] {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.split-pane {
+  display: grid;
+  align-content: start;
+  gap: 1.75rem;
+}
+
+/* Whose Settings: the picture, the name and whether it's saved. */
+.settings-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 0.5rem 1.25rem;
+  border-bottom: 0.0625rem solid var(--line);
+}
+
+.split-aside .avatar-large {
+  width: 2.75rem;
+}
+
+.split[data-layout="compact"] .settings-profile {
+  padding: 1rem;
+  border-bottom: 0;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.settings-profile-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.settings-profile-name {
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.settings-profile-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* A section's icon: a rounded square, like the rail's. */
+.icon-chip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-chip svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.split-tabs {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.split-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.875rem;
+  color: var(--soft);
+  font-size: 1rem;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+/* Hover only where there's a pointer to hover with: on touch screens a
+   tapped row would stay lit. */
+@media (hover: hover) {
+  .split-tab:hover {
+    background: var(--wash);
+  }
+
+  .list-row:hover,
+  .link-row:hover {
+    background: var(--card-hover);
+  }
+
+  /* Kinds and setup choices light up like the rows (--muted on it 4.6:1,
+     edges 3:1). The chosen one keeps its own look. */
+  .report-form .choice:not(:has(input:checked)):hover,
+  .setup-choice:not(:has(input:checked)):hover {
+    background: var(--card-hover);
+  }
+}
+
+/* Pressed: the hover colour while the finger or button is down, so a slow
+   tap shows it landed. Background only: nothing moves. */
+.list-row:active,
+.link-row:active {
+  background: var(--card-hover);
+}
+
+.split-tab:active {
+  background: var(--wash);
+}
+
+.profile-menu-list button:active,
+.search-results button:active {
+  background: var(--card);
+}
+
+.split-tab[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.split-tab[aria-selected="true"] .icon-chip {
+  background: var(--tab-on);
+  color: var(--tab-on-ink);
+}
+
+/* The section: its name and what it's for, then its groups. */
+.page-head {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.page-head h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.page-head p {
+  color: var(--muted);
+}
+
+.pane-group {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pane-group + .pane-group {
+  padding-top: 1.5rem;
+  border-top: 0.0625rem solid var(--line);
+}
+
+.pane-group h4 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* Phones: back to the list of sections. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: -0.75rem 0 -1rem -0.5rem;
+  padding: 0 0.5rem;
+  color: var(--blue-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.back-link svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Rows on --card: the phone's list of sections and the links in Privacy,
+   like the saved places' rows. */
+.row-list,
+.link-rows {
+  display: grid;
+}
+
+.row-list {
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.link-rows {
+  gap: 0.5rem;
+}
+
+.list-row,
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.link-row {
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.row-list li + li .list-row {
+  box-shadow: inset 0 0.0625rem 0 var(--surface);
+}
+
+/* The list clips what goes past its rounded edges: the focus ring goes
+   inside the row, and the end rows take the list's corners so the ring
+   follows them. */
+.row-list .list-row:focus-visible {
+  outline-offset: -0.1875rem;
+}
+
+.row-list li:first-child .list-row {
+  border-start-start-radius: 1rem;
+  border-start-end-radius: 1rem;
+}
+
+.row-list li:last-child .list-row {
+  border-end-start-radius: 1rem;
+  border-end-end-radius: 1rem;
+}
+
+.list-row .icon-chip,
+.info-card .icon-chip,
+.profile-menu-list .icon-chip {
+  background: var(--blue-wash);
+  color: var(--blue-ink);
+}
+
+.list-row-text {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.list-row-label {
+  font-weight: 600;
+}
+
+.list-row-summary {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.list-row .chevron,
+.link-row .chevron {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--muted);
+}
+
+/* A status with its icon, on --card (Alerts). */
+.info-card {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.info-card p {
+  margin: 0;
+}
+
+.settings-section {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 0.0625rem solid var(--line);
+}
+
+.settings-section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.settings-section h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.totals div {
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.totals dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.totals dd {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.place-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.place-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+.place-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  background: var(--blue-wash);
+  color: var(--blue-ink);
+}
+
+.place-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.place-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Settings' inner pages (Alerts, Terms, Clear, Delete), in the section's
+   pane: Back stays pinned to the bottom of the pane, not halfway down it. */
+.split[data-layout="wide"] .split-pane:has(> .sticky-actions) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.split[data-layout="wide"] .split-pane > .sticky-actions {
+  margin-top: auto;
+}
+
+/* The heading of a page that isn't one of the sections (Alerts, Clear,
+   Delete, Log in, Save account, the recovery screens) is a section's. */
+.split-pane > .settings-section:first-child > h3:first-child,
+.split-pane > .form > h3:first-child,
+.account-card > h3:first-child {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+/* Alerts' groups, as Settings' groups. */
+.settings-section > h3:not(:first-child),
+.settings-section:not(:first-child) > h3 {
+  font-size: 1.0625rem;
+}
+
+/* A switch with its words: a row on --card, as in General. */
+.settings-section label.switch-row:has(.switch) {
+  padding: 0.875rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--card);
+}
+
+/* Short touch screens wide enough for the desktop layout: too short for a
+   scrolling list inside a scrolling panel, so the list stops scrolling on its
+   own and the panel scrolls as one. */
+@media (width >= 1280px) and (pointer: coarse) and (max-height: 479px) {
+  .report-list {
+    flex: none;
+  }
+}

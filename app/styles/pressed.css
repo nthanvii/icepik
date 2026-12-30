@@ -1,0 +1,42 @@
+/* Pressed. A colour as well as the small shrink in "Motion", which people who
+   ask for less motion don't get: everything answers a finger. */
+.secondary-button:active:not(:disabled, [aria-disabled="true"]),
+.panel-settings:active,
+.map-control:active:not(:disabled) {
+  background: var(--card-press);
+}
+
+@media (width < 1280px) {
+  .report-list .report-row:active {
+    background: var(--card-press);
+  }
+}
+
+@media (width >= 1280px) {
+  .card .report-row:active,
+  .card .place-link:active {
+    background: var(--glass-pressed);
+  }
+
+  .card .report-row[aria-pressed="true"]:active {
+    background: var(--wash);
+  }
+
+  :root[data-theme="light"] .card .report-row[aria-pressed="true"]:active {
+    background: var(--card-press);
+  }
+}
+
+.rail-item:active .rail-icon {
+  box-shadow: inset 0 0 0 4rem var(--wash);
+}
+
+@media (width < 768px) and (height >= 500px), (width < 480px) {
+  .rail-item:active {
+    background: var(--wash);
+  }
+
+  .rail-item:active .rail-icon {
+    box-shadow: none;
+  }
+}

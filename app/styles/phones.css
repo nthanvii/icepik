@@ -1,0 +1,1471 @@
+/* ---------------------------------------------------------------------------
+   Phones and tablets: everything below 1280px wide.
+
+   The desktop layout (globals.css) starts at 1280px, and nothing from here on
+   applies there except the hooks just below, which hide what only phones and
+   tablets show. There are two layouts:
+
+   - phone: under 768px wide, or under 500px tall (a phone on its side).
+     A full-screen map, a tab bar, and sheets and pages that cover the map.
+   - tablet: 768px to 1279px wide and at least 500px tall.
+     The list of reports in a pane beside the map.
+
+   Each sets --layout, which lib/layout.ts reads, so the breakpoints are
+   written only here.
+   --------------------------------------------------------------------------- */
+
+/* Only shown on phones and tablets. */
+.rail-home,
+.panel-settings,
+.auth-logo {
+  display: none;
+}
+
+/* End of the phone and tablet hooks. */
+
+/* Phones and tablets alike. */
+@media (width < 1280px) {
+  /* Navigation: Home joins Reports and Know Your Rights. */
+  .rail-home {
+    display: flex;
+  }
+
+  .rail-icon svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  /* The current tab looks like the open Reports button. */
+  .rail-item[aria-current="page"] {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .rail-item[aria-current="page"] .rail-icon {
+    background: var(--tab-on);
+    color: var(--tab-on-ink);
+  }
+
+  /* With a dialog or page open over the list, Reports isn't the current tab. */
+  .app[data-modal] .rail-reports {
+    color: var(--soft);
+    font-weight: 400;
+  }
+
+  .app[data-modal] .rail-reports .rail-icon {
+    color: inherit;
+  }
+
+  .app[data-modal] .rail-reports:not(:hover) .rail-icon {
+    background: transparent;
+  }
+
+  /* After a tap, a touch screen goes on saying :hover. */
+  @media (hover: none) {
+    .app[data-modal] .rail-reports .rail-icon {
+      background: transparent;
+    }
+  }
+
+  /* Know Your Rights is in the navigation, so its card in the list gives
+     its room to the sightings. */
+  .rights-card {
+    display: none;
+  }
+
+  .secondary-button,
+  .danger-button,
+  .vote,
+  .text-button,
+  .search-results button {
+    min-height: 2.75rem;
+  }
+
+  .text-button {
+    display: inline-flex;
+    /* Never squeezed narrower than its words by the text beside it. */
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+  }
+
+  .map-control,
+  .map-controls > .map-control {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  /* Text boxes are inside labels and would take their smaller size. */
+  .form input:not([type="checkbox"]),
+  .report-form input:not([type="radio"]),
+  .report-form textarea,
+  .place-form-field input {
+    min-height: 3rem;
+    font-size: 1rem;
+  }
+
+  /* A long list of places scrolls instead of running off the screen. */
+  .search-results {
+    max-height: min(22rem, 60dvh);
+    overflow-y: auto;
+  }
+
+  /* Home: what floats over the map. --map-edge names the side of the map each
+     one takes up, so a pin being shown lands clear of them (free-map.ts). */
+  .report-button {
+    --map-edge: bottom;
+  }
+
+  .pick-banner {
+    --map-edge: bottom;
+  }
+
+  .search {
+    --map-edge: top;
+  }
+
+  .map-controls {
+    --map-edge: right;
+  }
+
+  .panel-settings {
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.625rem;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .panel-settings svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  /* The same edge as the map buttons'. */
+  .panel-settings {
+    box-shadow: var(--map-control-shadow);
+  }
+
+  /* Reports: every sighting in the list is a card of its own, with its status
+     on its border as well as its icon. The sections around the list lose
+     their own card, since the sheet or pane they're in is one already. */
+  .panel-cards {
+    gap: 1.25rem;
+  }
+
+  .panel-cards .card {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+  }
+
+  .nearby-card::before {
+    content: none;
+  }
+
+  .panel-cards .card-head {
+    padding: 0.25rem 0.25rem 0.625rem;
+  }
+
+  .report-list,
+  .report-list:has(> :nth-child(3)) {
+    display: grid;
+    gap: 0.625rem;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border-radius: 0;
+  }
+
+  .report-list .report-row {
+    gap: 0.75rem;
+    padding: 0.75rem 0.875rem;
+    border: 0.125rem solid var(--card-edge);
+    border-radius: 1rem;
+    background: var(--card);
+  }
+
+  .report-list .report-row:has(.status-verified) {
+    border-color: var(--red-strong);
+  }
+
+  .report-list .report-row:has(.status-unverified) {
+    border-color: var(--yellow);
+  }
+
+  .report-list .report-row:has(.status-disputed) {
+    border-style: dashed;
+    border-color: var(--disputed-edge);
+  }
+
+  @media (hover: hover) {
+    .report-list .report-row:hover {
+      background: var(--card-hover);
+    }
+  }
+
+  .report-list .report-row[aria-pressed="true"] {
+    background: var(--card-selected);
+    box-shadow: none;
+  }
+
+  .report-list .report-row:focus-visible {
+    outline-offset: 0.125rem;
+  }
+
+  /* A long address wraps onto a second line before it is cut short. */
+  .report-row .row-address {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .panel-cards .list-empty {
+    border-radius: 1rem;
+    background: var(--card);
+  }
+
+  .panel-cards .place-link {
+    margin-bottom: 0.5rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 1rem;
+    background: var(--card);
+  }
+
+  @media (hover: hover) {
+    .panel-cards .place-link:hover {
+      background: var(--card-hover);
+    }
+  }
+
+  .panel-cards .place-link:active {
+    background: var(--card-hover);
+  }
+
+  .panel-cards .places-more {
+    margin: 0 0.25rem;
+  }
+
+  .panel-cards .area-stats {
+    padding: 0.875rem 0;
+    border-radius: 1rem;
+    background: var(--card);
+  }
+
+  /* Alert card: a long address wraps onto a second line before it is cut,
+     since there's no hovering over it to read the rest. */
+  .detail-head h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-head {
+    padding: 0.75rem 0.75rem 0.75rem 1.125rem;
+  }
+
+  .detail-body {
+    padding: 0.875rem 1.125rem 0.75rem;
+  }
+
+  .detail-footer {
+    padding: 0.75rem 1.125rem 1rem;
+  }
+
+  /* Rows in a "sightings here" card are tall enough to tap. */
+  .group-list .report-row {
+    min-height: 3.5rem;
+    padding: 0.625rem 1.125rem;
+  }
+
+  /* Know Your Rights: the title and "What you'll find" tall enough to tap
+     comfortably. */
+  .resource-link {
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .resource-more summary {
+    min-height: 2.75rem;
+  }
+
+  /* Log in and Save account: the logo above the form, as on a sign-in page. */
+  .auth-logo {
+    display: block;
+    justify-self: center;
+    width: 9rem;
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  .auth-logo img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* Settings: a saved place's buttons are big enough to tap and apart from
+     each other. When they don't fit beside the name, they go under it. */
+  .place-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .place-row .row-text {
+    flex: 1 1 7rem;
+    min-width: 0;
+  }
+
+  .place-actions {
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+}
+
+/* Phones, upright or on their side. */
+@media (width < 768px), (width < 1280px) and (height < 500px) {
+  :root {
+    --layout: phone;
+    /* The map credits get their own row at the bottom of the map, and
+       everything else at the bottom sits above it. */
+    --map-credits: 1.125rem;
+    /* How much of the bottom of the map the credits and the floating tab bar
+       take up: everything else there sits above it. */
+    --tabbar: var(--map-credits);
+    --nav-left: 0px;
+  }
+
+  /* The rail becomes a tab bar: Home, Reports, Know Your Rights. Settings
+     moves up beside the search box. */
+  .app {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-shell {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .rail {
+    align-items: stretch;
+  }
+
+  .rail .brand-logo,
+  .rail-settings {
+    display: none;
+  }
+
+  .rail-item {
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 0.125rem;
+    width: auto;
+    min-width: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .rail-reports {
+    margin-top: 0;
+  }
+
+  .rail-icon {
+    width: 3.5rem;
+    height: 1.875rem;
+    border-radius: 0.625rem;
+  }
+
+  .leaflet-bottom.leaflet-right {
+    left: 0;
+  }
+
+  .leaflet-bottom.leaflet-right .leaflet-control-attribution {
+    --map-edge: bottom;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: max-content;
+    max-width: 100%;
+    transform: translateX(-50%);
+  }
+
+  /* Home: Settings and the search box across the top of the map, with the
+     map buttons at the top right. */
+  .panel {
+    top: calc(var(--gutter) + var(--safe-top));
+    right: calc(var(--gutter) + 3.5rem + var(--safe-right));
+    bottom: auto;
+    left: calc(var(--gutter) + var(--safe-left));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.5rem;
+    width: auto;
+  }
+
+  .panel-settings {
+    display: grid;
+  }
+
+  /* The list of places found hangs from the whole row, not just the box. */
+  .search,
+  .search-field {
+    position: static;
+  }
+
+  .search,
+  .app[data-panel="closed"] .search {
+    padding: 0;
+    border-radius: 0.75rem;
+  }
+
+  .search-results {
+    right: -3.5rem;
+    left: 0;
+  }
+
+  .app[data-panel="closed"] .panel-cards {
+    display: none;
+  }
+
+  .map-controls {
+    top: calc(var(--gutter) + var(--safe-top));
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: auto;
+    gap: 0.5rem;
+  }
+
+  .report-button {
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: calc(var(--gutter) + var(--tabbar));
+    gap: 0.5rem;
+    height: 3.5rem;
+    padding: 0 1.25rem 0 1rem;
+    font-size: 1.125rem;
+  }
+
+  .report-button svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  /* The words keep their own width while the button around them shrinks, so
+     they never break into lines on the way. */
+  .report-label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    /* Room for the tails of letters such as p. */
+    padding-block: 0.1875rem;
+    overflow: hidden;
+  }
+
+  .report-label > span {
+    width: max-content;
+    line-height: 1.15;
+    text-align: start;
+  }
+
+  /* While the map is being moved, only the + is left, in a circle, so more of
+     the map shows. Its words stay its name. Not with the keyboard on it, and
+     not with reduced motion: it would only jump. */
+  @media (prefers-reduced-motion: no-preference) {
+    .report-button {
+      transition:
+        transform 0.1s,
+        background 0.15s,
+        gap 0.32s var(--ease-out),
+        padding 0.32s var(--ease-out);
+    }
+
+    .report-label {
+      transition:
+        grid-template-columns 0.32s var(--ease-out),
+        opacity 0.2s;
+    }
+
+    .report-button[data-small]:not(:focus-visible) {
+      gap: 0;
+      padding: 0 1.0625rem;
+    }
+
+    .report-button[data-small]:not(:focus-visible) .report-label {
+      grid-template-columns: minmax(0, 0fr);
+      opacity: 0;
+    }
+  }
+
+  /* + and − come with a tap on the map and fade out after a while (map-app.tsx).
+     Hidden they let taps through to the map, but keyboards, screen readers and
+     switches still find them, and they show while they have the focus ring.
+     With a mouse, which can't pinch, they always show. */
+  @media (pointer: coarse) {
+    .map-control-group {
+      transition: opacity 0.25s;
+    }
+
+    /* Only the buttons take taps, not the box around them. */
+    .map-controls {
+      pointer-events: none;
+    }
+
+    .map-control {
+      pointer-events: auto;
+    }
+
+    .map-control-group:not([data-shown], :has(:focus-visible)) {
+      opacity: 0;
+    }
+
+    .map-control-group:not([data-shown], :has(:focus-visible)) .map-control {
+      pointer-events: none;
+    }
+  }
+
+  /* Above the tab bar, and wide enough for the captcha (300px) on a 360px phone. */
+  .starter {
+    bottom: calc(var(--tabbar) + var(--gutter));
+    width: calc(100% - 1.5rem);
+    padding: 1rem;
+  }
+
+  /* Reports: a sheet over the whole map, under the search box, with the list
+     or the places found. */
+  .app[data-panel="open"] .panel {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: calc(var(--gutter) + var(--safe-top)) calc(var(--gutter) + var(--safe-right)) 0
+      calc(var(--gutter) + var(--safe-left));
+    background: var(--surface);
+    pointer-events: auto;
+  }
+
+  .panel-cards {
+    grid-column: 1 / -1;
+    /* No pull below the sheet: it ends at the tab bar or the screen's edge. */
+    margin-bottom: 0;
+    padding-top: 0.75rem;
+  }
+
+  /* The places found take the list's place until one is chosen or the box is
+     cleared. */
+  .app[data-panel="open"] .panel:has(.search-results) .panel-cards {
+    display: none;
+  }
+
+  /* They fill the sheet under the search box, one card each. */
+  .app[data-panel="open"] .search-results {
+    top: calc(var(--gutter) + var(--safe-top) + 3.75rem);
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: 0;
+    left: calc(var(--gutter) + var(--safe-left));
+    max-height: none;
+    padding: 0.25rem 0 var(--gutter);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  .app[data-panel="open"] .search-results button,
+  .app[data-panel="open"] .search-empty {
+    margin-bottom: 0.5rem;
+    padding: 0.875rem 1rem;
+    border-radius: 1rem;
+    background: var(--card);
+  }
+
+  .app[data-panel="open"] .search-results button:active {
+    background: var(--card-hover);
+  }
+
+  /* Text: nothing a person reads on a phone is smaller than 16px. The tab
+     labels and the map's credits are the only exceptions. */
+  .card-head span,
+  .row-title,
+  .row-meta,
+  .search-status,
+  .search-results button,
+  .search-empty,
+  .places-more,
+  .secondary-button,
+  .danger-button,
+  .text-button,
+  .vote,
+  .badge,
+  .detail-description,
+  .detail-status,
+  .detail-meta,
+  .detail-note,
+  .detail-hint,
+  .confirm-row,
+  .form label,
+  .form .field-with-link,
+  .report-form label,
+  .form small,
+  .report-form small,
+  .counter,
+  .form-tip,
+  .warning-list,
+  .form label.check-row,
+  .spot,
+  .choice-group legend,
+  .choice-label,
+  .choice-hint,
+  .nearby h3,
+  .modal .nearby p,
+  .searched-label,
+  .pick-banner .place-form-tips p,
+  .totals dt {
+    font-size: 1rem;
+  }
+
+  .modal
+    :is(
+      .rights-lead,
+      .rights-warning p,
+      .resource-by,
+      .resource-summary,
+      .resource-privacy,
+      .resource-more summary,
+      .resource-more ul,
+      .resource-more p,
+      .rights-checked
+    ) {
+    font-size: 1rem;
+  }
+
+  /* Alert card: docked at the bottom of the map, above the tab bar, with its
+     status on its border. It takes half the map at most: then only the text in
+     the middle scrolls, and the heading and the buttons stay in view. */
+  .detail-card {
+    --map-edge: bottom;
+    top: auto;
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: calc(0.375rem + var(--tabbar));
+    left: calc(var(--gutter) + var(--safe-left));
+    width: auto;
+    max-height: min(27rem, 50%);
+    border: 0.125rem solid var(--card-edge);
+    border-radius: 1.5rem;
+  }
+
+  .detail-card > * {
+    flex: none;
+  }
+
+  /* With very large text there isn't room for all three: the text keeps a few
+     lines, and the whole card scrolls. */
+  .detail-body,
+  .detail-card > .group-list {
+    flex: 0 1 auto;
+    min-height: 5.5rem;
+    overflow-y: auto;
+  }
+
+  .detail-body[data-scrolls] {
+    /* More to read below: the last line fades out. */
+    mask-image: linear-gradient(to top, transparent, #000 1rem);
+  }
+
+  /* The status comes right after the first line, so it always shows, however
+     long the description is and with photos. */
+  .detail-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail-body > * {
+    flex: none;
+  }
+
+  .detail-body > .detail-summary {
+    order: -2;
+  }
+
+  .detail-body > .detail-status {
+    order: -1;
+    margin: 0.5rem 0 0;
+  }
+
+  .detail-body:focus-visible {
+    outline-offset: -0.1875rem;
+  }
+
+  .detail-card:has(.badge-verified) {
+    border-color: var(--red-strong);
+  }
+
+  .detail-card:has(.badge-unverified) {
+    border-color: var(--yellow);
+  }
+
+  .detail-card:has(.badge-disputed) {
+    border-style: dashed;
+    border-color: var(--disputed-edge);
+  }
+
+  /* The card takes the report button's place until it is closed. */
+  .detail-card ~ .report-button {
+    display: none;
+  }
+
+  /* Choosing a spot on the map needs the map: the card waits. */
+  .map-shell:has(> .pick-banner) > .detail-card {
+    display: none;
+  }
+
+  /* Dialogs become pages on a phone: the whole screen, with a title bar that
+     stays put while the page scrolls under it. */
+  .modal-layer {
+    display: block;
+    padding: 0;
+    background: var(--surface);
+  }
+
+  .modal {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    padding: 0 calc(1rem + var(--safe-right)) calc(1.5rem + var(--safe-bottom))
+      calc(1rem + var(--safe-left));
+    border-radius: 0;
+  }
+
+  .modal-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0 calc(-1rem - var(--safe-right)) 1rem calc(-1rem - var(--safe-left));
+    padding: calc(0.625rem + var(--safe-top)) calc(0.625rem + var(--safe-right)) 0.625rem
+      calc(1rem + var(--safe-left));
+    border-bottom: 0.0625rem solid var(--line);
+    background: var(--surface);
+  }
+
+  .modal-head h2 {
+    font-size: 1.5rem;
+  }
+
+  /* A sticky footer (the terms' Back button) reaches the page's edges too. */
+  .sticky-actions {
+    bottom: calc(-1.5rem - var(--safe-bottom));
+    margin: 0 calc(-1rem - var(--safe-right)) calc(-1.5rem - var(--safe-bottom))
+      calc(-1rem - var(--safe-left));
+    padding: 0.875rem calc(1rem + var(--safe-right)) calc(1.5rem + var(--safe-bottom))
+      calc(1rem + var(--safe-left));
+  }
+
+  /* Buttons at the end of a form: full width, the main one first. They are
+     part of the page, not pinned over it, so they never cover a text box. */
+  .form-actions {
+    flex-direction: column-reverse;
+    flex-wrap: nowrap;
+  }
+
+  .form-actions > * {
+    min-height: 3rem;
+  }
+
+  /* Submit a report: choosing the spot. The banner is docked at the bottom of
+     the map, its two buttons side by side. */
+  .pick-banner {
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: calc(var(--gutter) + var(--tabbar));
+    left: calc(var(--gutter) + var(--safe-left));
+    width: auto;
+    transform: none;
+  }
+
+  .pick-banner .form-actions {
+    flex-direction: row;
+  }
+
+  .pick-banner .form-actions > * {
+    flex: 1;
+  }
+
+  /* Naming a place has a text box, so it goes at the top of the map, where
+     the keyboard can't cover it. Notices move below it. */
+  .pick-banner.place-form {
+    --map-edge: top;
+    top: calc(var(--gutter) + var(--safe-top) + 3.5rem);
+    right: calc(var(--gutter) + 3.5rem + var(--safe-right));
+    bottom: auto;
+  }
+
+  /* Submit a report: the form, made to fit an iPhone-sized screen without
+     scrolling (the owner chose this, 15 December 2026). "What did you see?"
+     is two kinds to a row, icon and name, "Other" across the last row; the
+     chosen kind's hint shows under them. Each hint stays in its card for
+     screen readers. Cancel and Post sit side by side. */
+  .report-form {
+    gap: 0.75rem;
+  }
+
+  .choices {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* min-content: a card grows for a long word (in other languages), which
+     would stick out of it on a narrow phone. */
+  .report-form .choice {
+    grid-template-columns: auto minmax(min-content, 1fr);
+    align-items: center;
+    column-gap: 0.625rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .report-form .choice .icon-chip {
+    margin: 0;
+  }
+
+  .report-form .choice .choice-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kind-now {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .kind-now b {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .report-form .form-actions {
+    flex-direction: row;
+  }
+
+  .report-form .form-actions > * {
+    flex: 1;
+  }
+
+  /* A form shorter than the screen fills it, so its buttons are at the bottom
+     either way. */
+  .modal:has(> .report-form) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal > .report-form {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .report-form > * {
+    flex-shrink: 0;
+  }
+
+  /* As low as the buttons allow, so more of the form is in view. */
+  .report-actions {
+    gap: 0.625rem;
+    margin-top: auto;
+    padding-block: 0.625rem max(0.625rem, var(--safe-bottom));
+  }
+
+  /* Know Your Rights is one of the three tabs: its page leaves the tabs in
+     reach, down the left on a phone on its side, or floating over the page. */
+  .modal-layer[data-kind="rights"] {
+    left: var(--nav-left);
+  }
+
+  .modal-layer[data-kind="rights"] .modal {
+    padding-bottom: 1.5rem;
+  }
+
+  /* Settings: buttons run the width of the page, one under another. */
+  .button-row {
+    flex-direction: column;
+  }
+
+  .button-row > * {
+    min-height: 3rem;
+  }
+
+  .totals dt {
+    line-height: 1.25;
+  }
+}
+
+/* Upright phones: the tab bar floats over the map (and over the Reports and
+   Know Your Rights pages), one rounded piece of glass clear of the edges, with
+   the map's credits centered under it. */
+@media (width < 768px) and (height >= 500px), (width < 480px) {
+  :root {
+    /* From the bottom of the screen: the credits, clear of the home indicator,
+       then the bar. --tabbar is where the bar's top edge is. */
+    --credits-up: max(0px, var(--safe-bottom) - 0.75rem);
+    --bar: 4.125rem;
+    --bar-bottom: calc(var(--credits-up) + var(--map-credits) + 0.375rem);
+    --tabbar: calc(var(--bar-bottom) + var(--bar));
+    /* How far the bar goes down while a page covers the credits: to as far
+       from the bottom edge as from the sides, or just above the home
+       indicator. */
+    --bar-drop: calc(var(--bar-bottom) - max(var(--gutter), var(--credits-up)));
+  }
+
+  .app {
+    position: relative;
+  }
+
+  .rail {
+    --map-edge: bottom;
+    --at: 0;
+    --bar-pad: 0.25rem;
+    /* Each tab's part of the bar, the last a little wider for its three words.
+       A name too long for its part wraps instead of widening the page. */
+    --bar-room: calc(100% - 2 * var(--bar-pad));
+    --part-1: calc(var(--bar-room) * 0.295);
+    --part-2: calc(var(--bar-room) * 0.315);
+    --part-3: calc(var(--bar-room) * 0.39);
+
+    position: absolute;
+    inset: auto calc(var(--gutter) + var(--safe-right)) var(--bar-bottom)
+      calc(var(--gutter) + var(--safe-left));
+    flex-direction: row;
+    gap: 0;
+    max-width: 30rem;
+    height: var(--bar);
+    margin-inline: auto;
+    padding: var(--bar-pad);
+    border: 0;
+    border-radius: calc(var(--bar) / 2);
+    box-shadow:
+      inset 0 0.0625rem 0 var(--glass-shine),
+      inset 0 0 0 0.0625rem var(--bar-line),
+      var(--bar-shadow);
+  }
+
+  /* Reports and Know Your Rights cover the map and its credits: the bar takes
+     their place, and goes back up with the map. */
+  .app:is([data-panel="open"], [data-modal="rights"]) .rail {
+    translate: 0 var(--bar-drop);
+  }
+
+  /* On top of the Know Your Rights page. */
+  .app[data-modal="rights"] .rail {
+    z-index: 2050;
+  }
+
+  .rail-item {
+    position: relative;
+    gap: 0.1875rem;
+    padding: 0 0.125rem;
+    border-radius: calc(var(--bar) / 2 - var(--bar-pad));
+    font-size: 0.8125rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .rail-home {
+    flex-grow: 0.295;
+  }
+
+  .rail-reports {
+    flex-grow: 0.315;
+  }
+
+  .rail-rights {
+    flex-grow: 0.39;
+  }
+
+  .rail-icon {
+    width: auto;
+    height: 1.5rem;
+  }
+
+  /* The highlight behind the current tab, its icon and its name. It slides
+     along the bar to the next tab, its back end a little behind its front
+     (see motion.css). --at is the current tab: 0, 1 or 2. */
+  .app[data-panel="open"]:not([data-modal]) .rail {
+    --at: 1;
+  }
+
+  .app[data-modal="rights"] .rail {
+    --at: 2;
+  }
+
+  .rail::before {
+    --front: var(--at);
+    --end: var(--at);
+    --from: min(var(--front), var(--end));
+    --to: max(var(--front), var(--end));
+
+    content: "";
+    position: absolute;
+    inset-block: var(--bar-pad);
+    inset-inline-start: calc(
+      var(--bar-pad) + min(var(--from), 1) * var(--part-1) + max(var(--from) - 1, 0) * var(--part-2)
+    );
+    inset-inline-end: calc(
+      var(--bar-pad) + min(2 - var(--to), 1) * var(--part-3) + max(1 - var(--to), 0) * var(--part-2)
+    );
+    border-radius: calc(var(--bar) / 2 - var(--bar-pad));
+    background: var(--tab-on);
+  }
+
+  .rail-item:is([aria-expanded="true"], [aria-current="page"], :hover) .rail-icon {
+    background: none;
+  }
+
+  /* Inside the bar, whose ends are round, and light on the highlight too. */
+  .rail-item:focus-visible {
+    outline-color: var(--text);
+    outline-offset: -0.25rem;
+  }
+
+  @media (width < 385px) {
+    .rail-item {
+      font-size: 0.75rem;
+    }
+  }
+
+  .leaflet-bottom.leaflet-right .leaflet-control-attribution {
+    bottom: calc(var(--credits-up) + 0.125rem);
+    border-radius: 0.5rem;
+  }
+
+  /* The search box runs the whole width, so its hint is never cut short. */
+  .app:not([data-panel="open"]) .panel {
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  .search-results {
+    right: 0;
+  }
+
+  .pick-banner.place-form {
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  /* Words too long for the room beside the locate button (in other languages)
+     go onto a second line. */
+  .report-label > span {
+    max-width: calc(100vw - 2 * var(--gutter) - var(--safe-left) - var(--safe-right) - 8.125rem);
+    text-wrap: balance;
+  }
+
+  /* The locate button: at the bottom left, level with "Submit a report" and as
+     tall. + and − come above that button. Over a message docked down there
+     (--dock, map-app.tsx) both sit just above it. */
+  .map-controls {
+    --map-edge: bottom;
+    top: auto;
+    right: calc(var(--gutter) + var(--safe-right));
+    bottom: calc(var(--gutter) + var(--tabbar) + var(--dock, 0px));
+    left: calc(var(--gutter) + var(--safe-left));
+    display: flex;
+    pointer-events: none;
+  }
+
+  .map-control {
+    pointer-events: auto;
+  }
+
+  .map-controls > .map-control {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+  }
+
+  .map-control-group {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+  }
+
+  .map-shell:has(> .pick-banner) .map-control-group {
+    bottom: 0;
+  }
+
+  @media (width < 350px) {
+    .search-field {
+      gap: 0;
+      padding: 0 0.25rem 0 0;
+    }
+
+    .search-submit {
+      width: 2.5rem;
+    }
+  }
+
+  /* What scrolls under the bar (which is down then) can scroll clear of it, and
+     fades out behind it instead of showing in pieces around it. */
+  .panel-cards,
+  .app[data-panel="open"] .search-results,
+  .modal-layer[data-kind="rights"] .modal {
+    --bar-top: calc(var(--tabbar) - var(--bar-drop));
+    padding-bottom: calc(var(--bar-top) + 1rem);
+    scroll-padding-block-end: calc(var(--bar-top) + 1rem);
+    mask-image: linear-gradient(
+      to top,
+      transparent calc(var(--bar-top) - 1.5rem),
+      #000 calc(var(--bar-top) + 1.5rem)
+    );
+  }
+}
+
+/* Phones on their side: too short for a tab bar under the map, so the tabs
+   go down the left, with Settings back among them. From 480px wide, so an
+   upright phone whose keyboard has shortened the page doesn't switch. */
+@media (480px <= width < 1280px) and (height < 500px) {
+  :root {
+    --nav-left: calc(4.75rem + var(--safe-left));
+  }
+
+  .app {
+    flex-direction: row;
+  }
+
+  .rail {
+    gap: 0.25rem;
+    width: var(--nav-left);
+    padding: 0.5rem 0.25rem 0.5rem calc(0.25rem + var(--safe-left));
+    overflow-y: auto;
+  }
+
+  .rail-item {
+    flex: none;
+    min-height: 3rem;
+    white-space: normal;
+  }
+
+  .rail-settings {
+    display: flex;
+    margin-top: auto;
+  }
+
+  /* Home, on its side: the search box at the top left, the map buttons in a
+     row at the bottom left. */
+  .panel {
+    right: auto;
+    left: var(--gutter);
+    grid-template-columns: minmax(0, 1fr);
+    width: min(22rem, 46%);
+  }
+
+  .panel-settings {
+    display: none;
+  }
+
+  .search-results {
+    right: 0;
+  }
+
+  .map-controls {
+    --map-edge: bottom;
+    top: auto;
+    right: auto;
+    bottom: calc(var(--gutter) + var(--map-credits));
+    left: var(--gutter);
+    grid-auto-flow: column;
+  }
+
+  .map-control-group {
+    grid-auto-flow: column;
+  }
+
+  .map-control-group .map-control + .map-control {
+    border-top: 0;
+    border-left: 0.0625rem solid var(--line);
+  }
+
+  /* Reports, on its side: a sheet down the left, the map still showing. */
+  .app[data-panel="open"] .panel {
+    right: auto;
+    width: min(24rem, 52%);
+    border-right: 0.0625rem solid var(--line);
+  }
+
+  /* Alert card, on its side: down the right of the map. */
+  .detail-card {
+    --map-edge: right;
+    top: var(--gutter);
+    bottom: auto;
+    left: auto;
+    width: min(21rem, 46%);
+    max-height: calc(100% - var(--gutter) - 0.375rem - var(--map-credits));
+  }
+
+  /* Choosing a spot, on its side: the banner at the bottom right, clear of
+     the map buttons. */
+  .pick-banner {
+    left: auto;
+    width: min(26rem, 56%);
+  }
+
+  .pick-banner.place-form {
+    top: var(--gutter);
+    right: calc(var(--gutter) + var(--safe-right));
+  }
+
+  /* Log in and Save account, on its side: a centred column, not the full
+     width of the screen. */
+  .account-form {
+    justify-self: center;
+    width: min(30rem, 100%);
+  }
+
+  .auth-logo {
+    width: 6rem;
+  }
+}
+
+/* Tablets. On their side, the rail stays down the left as on desktop. */
+@media (768px <= width < 1280px) and (height >= 500px) {
+  :root {
+    --rail-width: calc(5.75rem + var(--safe-left));
+    --pane: clamp(20rem, 40vw, 23.75rem);
+  }
+
+  .rail {
+    gap: 0.75rem;
+    padding: 1rem 0.375rem calc(1rem + var(--safe-bottom)) calc(0.375rem + var(--safe-left));
+  }
+
+  .brand-logo {
+    width: 4.25rem;
+  }
+
+  .rail-item {
+    gap: 0.25rem;
+    min-height: 3rem;
+    font-size: 0.8125rem;
+  }
+
+  .rail-home {
+    margin-top: 0.75rem;
+  }
+
+  .rail-reports {
+    margin-top: 0;
+  }
+
+  .rail-icon {
+    width: 4rem;
+    height: 2.5rem;
+  }
+
+  /* Home: with the list closed, the search box floats over the map's top
+     left corner. */
+  .panel {
+    top: var(--gutter);
+    bottom: auto;
+    left: var(--gutter);
+    width: calc(var(--pane) - 2 * var(--gutter));
+  }
+
+  .search,
+  .app[data-panel="closed"] .search {
+    padding: 0;
+    border-radius: 0.75rem;
+  }
+
+  .app[data-panel="closed"] .panel-cards {
+    display: none;
+  }
+
+  .map-controls {
+    right: calc(1rem + var(--safe-right));
+    bottom: 6.5rem;
+    gap: 0.5rem;
+  }
+
+  .report-button {
+    right: calc(1rem + var(--safe-right));
+    bottom: 2rem;
+    height: 3.5rem;
+    font-size: 1.125rem;
+  }
+
+  .report-button svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  /* Reports: the list in a pane down the left, and the map beside it (not
+     under it), so what the map shows is what can be seen. */
+  .app[data-panel="open"] .panel {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--pane);
+    padding: var(--gutter) var(--gutter) 0;
+    border-right: 0.0625rem solid var(--line);
+    background: var(--surface);
+    pointer-events: auto;
+  }
+
+  .app[data-panel="open"] .search {
+    box-shadow: none;
+  }
+
+  .panel-cards {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+    padding-top: 0.875rem;
+  }
+
+  /* Alert card: in the pane, in place of the list, which comes back when the
+     card is closed. The map keeps its width. */
+  .detail-card {
+    top: calc(3rem + 2 * var(--gutter));
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: var(--pane);
+    max-height: none;
+    border-right: 0.0625rem solid var(--line);
+    border-radius: 0;
+  }
+
+  .map-shell:has(> .detail-card) > .panel {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    width: var(--pane);
+    padding: var(--gutter);
+    border-right: 0.0625rem solid var(--line);
+    background: var(--surface);
+    pointer-events: auto;
+  }
+
+  .map-shell:has(> .detail-card) .search {
+    box-shadow: none;
+  }
+
+  .map-shell:has(> .detail-card) .panel-cards {
+    display: none;
+  }
+
+  /* What's centred on the map is centred on the part beside the pane. */
+  .map-shell {
+    --map-left: 0px;
+  }
+
+  .app[data-panel="open"] .map-shell,
+  .map-shell:has(> .detail-card) {
+    --map-left: var(--pane);
+  }
+
+  .map {
+    left: var(--map-left);
+  }
+
+  .pick-banner {
+    left: calc(var(--map-left) + (100% - var(--map-left)) / 2);
+    width: min(30rem, calc(100% - var(--map-left) - 2rem));
+  }
+
+  /* The map buttons move up, out from under the banner. */
+  .pick-banner ~ .map-controls {
+    bottom: 10.5rem;
+  }
+
+  .place-form ~ .map-controls {
+    bottom: 17rem;
+  }
+
+  /* Submit a report: the form is a centred column, its buttons full size. */
+  .form-actions > * {
+    min-height: 3rem;
+  }
+
+  /* Settings: a wider dialog. Log in and Save account are a centred column
+     inside it. */
+  .modal-layer[data-kind="settings"] .modal {
+    width: min(40rem, 100%);
+  }
+
+  .account-form {
+    justify-self: center;
+    width: min(26rem, 100%);
+  }
+}
+
+/* Upright tablets: a tab bar under the map, with room for the logo and
+   Settings at its ends and for labels beside the icons. */
+@media (768px <= width < 1280px) and (height >= 500px) and (orientation: portrait) {
+  .app {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-shell {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .rail {
+    order: 1;
+    flex-direction: row;
+    gap: 0.5rem;
+    padding: 0.5rem calc(1rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom))
+      calc(1rem + var(--safe-left));
+    border-top: 0.0625rem solid var(--line);
+    border-right: 0;
+  }
+
+  /* The logo and Settings take equal shares of the ends, which centres
+     the three tabs between them. */
+  .brand-logo {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .brand-logo-tall {
+    display: none;
+  }
+
+  .brand-logo-wide {
+    display: block;
+  }
+
+  .brand-logo img {
+    width: 4.25rem;
+  }
+
+  .rail-item {
+    flex-direction: row;
+    gap: 0.375rem;
+    width: auto;
+    padding-right: 0.875rem;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .rail-home {
+    margin-top: 0;
+  }
+
+  .rail-settings {
+    flex: 1 1 0;
+    justify-content: flex-end;
+    margin-top: 0;
+    padding-right: 0;
+  }
+
+  .rail-icon {
+    width: 3rem;
+    height: 2.5rem;
+  }
+}

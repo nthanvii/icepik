@@ -4,10 +4,13 @@
 // own choice differs (lib/i18n/react.tsx).
 
 import { headers } from "next/headers";
-import { languageFor, rawText, type ActiveLanguage, type MessageKey, type Messages } from "./core";
-import { EN } from "./english";
+import en from "@/messages/en.json";
+import { languageFor, rawText, registerEnglish, type ActiveLanguage, type MessageKey, type Messages } from "./core";
 import { DEFAULT_LANG, enabledLanguages, languageInfo, type LangCode } from "./languages";
 import { parseAcceptLanguage, pickLang } from "./pick";
+
+const EN: Messages = en;
+registerEnglish(EN);
 
 export async function serverLang(): Promise<LangCode> {
   const header = (await headers()).get("accept-language");
@@ -20,7 +23,8 @@ export async function serverLanguage(): Promise<ActiveLanguage> {
   const load = languageInfo(lang).load;
   if (lang === DEFAULT_LANG || !load) return languageFor(DEFAULT_LANG, EN);
   try {
-    return languageFor(lang, await load());
+    const [first, later] = await Promise.all([load("first"), load("later")]);
+    return languageFor(lang, { ...first, ...later });
   } catch {
     return languageFor(DEFAULT_LANG, EN);
   }

@@ -37,9 +37,7 @@
 :is(
   [aria-current]:not([aria-current="false"]),
   [aria-pressed="true"],
-  [aria-selected="true"],
-  [aria-checked="true"],
-  [data-icon-on]
+  [aria-selected="true"]
 ),
 .rail-item[aria-expanded="true"],
 .map-control[aria-busy="true"],
@@ -68,7 +66,7 @@ label:has(input:is([type="radio"], [type="checkbox"]):checked) {
   }
 }
 
-/* These turn over instead (globals.css), so their lines stay put. */
+/* These turn over instead (motion.css), so their lines stay put. */
 .detail-title-toggle,
 .resource-more summary {
   & .line-draw {

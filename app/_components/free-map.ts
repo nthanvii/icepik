@@ -9,7 +9,7 @@ export const DETAIL_ZOOM = 16;
 
 type Edge = "top" | "right" | "bottom" | "left";
 
-// Everything that can float over the map on phones and tablets. globals.css
+// Everything that can float over the map on phones and tablets. phones.css
 // gives each one a --map-edge: the side of the map it takes up there.
 const MAP_COVERS =
   ".rail, .search, .map-shell > .detail-card, .map-controls, .report-button, .pick-banner, .leaflet-control-attribution";
@@ -68,7 +68,7 @@ export function mapPadding(): Padding {
   if (!shell) return { paddingTopLeft: [48, 96], paddingBottomRight: [48, 48] };
 
   // The list's right edge: its cards plus 0.75rem, as before its scroll
-  // area grew to hold their shadow (globals.css). The margin pulls that
+  // area grew to hold their shadow (glass.css). The margin pulls that
   // area back to the cards' edge.
   const style = panel ? getComputedStyle(panel) : null;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);

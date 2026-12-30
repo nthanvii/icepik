@@ -8,9 +8,10 @@
 // answer is made at the end of the build and served as a file. If the names
 // can't be found there, the script does nothing and the map's code is asked
 // for as usual (instrumentation-client.ts), only later.
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { enabledLanguages } from "@/lib/i18n/languages";
+import { loadEnglish } from "@/lib/i18n/english";
+import { enabledLanguages, languageInfo, type LangCode } from "@/lib/i18n/languages";
 
 export const dynamic = "force-static";
 
@@ -21,37 +22,58 @@ export async function GET() {
   });
 }
 
+// A file, or the files of one language's texts.
+type MapFile = string | Partial<Record<LangCode, string[]>>;
+
 // What the shell's code downloads for the imports in map-code.tsx and
-// lib/i18n/languages.ts: the lists of files in it. A list of one file is a
-// language's texts. With more than one language the script can't tell which
-// texts to ask for, so it leaves them to the map's code.
-async function mapFiles(): Promise<string[]> {
+// lib/i18n/languages.ts: the lists of files in it.
+async function mapFiles(): Promise<MapFile[]> {
   const build = path.join(process.cwd(), ".next");
-  const inBuild = (file: string) => path.join(/* turbopackIgnore: true */ build, file);
-  const read = (file: string) => readFile(inBuild(file), "utf8");
+  const read = (file: string) => readFile(path.join(/* turbopackIgnore: true */ build, file), "utf8");
   try {
     const { rootMainFiles } = JSON.parse(await read("build-manifest.json")) as { rootMainFiles: string[] };
     const shell = await Promise.all(rootMainFiles.map(read));
-    const lists = shell.flatMap((code) => code.match(/\["static\/chunks\/[^\]]+\](?=\.map\()/g) ?? []);
-    const wanted = lists
-      .map((list) => JSON.parse(list) as string[])
-      .filter((list) => list.length > 1 || enabledLanguages().length === 1);
-    // Leaflet and the map in it last, the list with the largest file: the
-    // screen can be prepared without them (icepik-app.tsx), but not without
-    // its texts and styles.
-    const size = async (list: string[]) =>
-      Math.max(...(await Promise.all(list.map(async (file) => (await stat(inBuild(file))).size))));
-    const sizes = await Promise.all(wanted.map(size));
-    const last = sizes.indexOf(Math.max(...sizes));
-    return [...new Set([...wanted.filter((_, i) => i !== last), ...wanted.slice(last, last + 1)].flat())];
+    const lists = shell
+      .flatMap((code) => code.match(/\["static\/chunks\/[^\]]+\](?=\.map\()/g) ?? [])
+      .map((list) => JSON.parse(list) as string[]);
+    const screen: string[] = [];
+    const texts: Partial<Record<LangCode, string[]>> = {};
+    const leaflet: string[] = [];
+    const known = await knownTexts();
+    for (const list of lists) {
+      const code = (await Promise.all(list.map(read))).join("");
+      const lang = known.find(({ text }) => text && code.includes(text))?.lang;
+      if (lang) texts[lang] = list;
+      // The screen's code has the styles with it.
+      else if (list.some((file) => file.endsWith(".css"))) screen.push(...list);
+      else if (code.includes("leaflet-container")) leaflet.push(...list);
+      // Nobody waits for the others: the dialogs' texts, and the texts of a
+      // language that is switched off.
+    }
+    // Leaflet and the map in it last: the screen can be prepared without them
+    // (icepik-app.tsx), but not without its texts and styles.
+    return [...new Set([...screen, texts, ...leaflet])];
   } catch {
     return [];
   }
 }
 
+// For each language a long text that no other has, to know its file by. Of
+// letters and digits, which the build leaves as they are.
+async function knownTexts() {
+  const all = await Promise.all(
+    enabledLanguages().map(async (lang) => ({ lang, texts: Object.values(await (languageInfo(lang).load ?? loadEnglish)("first")) })),
+  );
+  return all.map(({ lang, texts }) => {
+    const own = texts.filter((text) => /^[\p{L}\p{M}\p{N} ,.]+$/u.test(text) && !all.some((other) => other.lang !== lang && other.texts.includes(text)));
+    return { lang, text: own.sort((a, b) => b.length - a.length).at(0) };
+  });
+}
+
 // Runs in the page, on its own: nothing from outside this function.
-function askForFiles(files: string[]) {
-  const nonce = (document.currentScript as HTMLScriptElement).nonce;
+function askForFiles(files: MapFile[]) {
+  // lang: the phone's language, from lib/start-script.ts.
+  const { nonce, lang } = document.currentScript as HTMLScriptElement;
   const look = () => {
     if (document.readyState === "loading") return;
     const scripts = [...document.querySelectorAll<HTMLScriptElement>("script[src]")];
@@ -66,7 +88,7 @@ function askForFiles(files: string[]) {
     const [, before, after] = scripts.map(({ src }) => /^(.*\/_next\/)static\/[^?]*(.*)$/.exec(src)).find(Boolean) ?? [];
     if (before === undefined) return;
     const known = [...scripts.map(({ src }) => src), ...[...document.querySelectorAll("link")].map(({ href }) => href)];
-    for (const file of files) {
+    for (const file of files.flatMap((entry) => (typeof entry === "string" ? entry : (entry[lang as LangCode] ?? [])))) {
       const href = `${before}${file}${after}`;
       if (known.includes(href)) continue;
       const link = document.createElement("link");

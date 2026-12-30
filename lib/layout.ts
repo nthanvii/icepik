@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// Which layout the stylesheets are showing. base.css and globals.css set
+// Which layout the stylesheets are showing. base.css and phones.css set
 // --layout on the root element inside the media queries that lay the page
 // out, so the breakpoints are written once, there. Desktop is anything it doesn't name.
 export type Layout = "phone" | "tablet" | "desktop";
@@ -20,5 +20,5 @@ export function useLayout(): Layout {
   return useSyncExternalStore(subscribe, readLayout, () => "desktop");
 }
 
-// The phone layout in globals.css: a tab bar, and sheets that cover the map.
+// The phone layout in phones.css: a tab bar, and sheets that cover the map.
 export const isPhone = () => readLayout() === "phone";

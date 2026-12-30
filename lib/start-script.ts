@@ -32,7 +32,8 @@ const DEV = process.env.NEXT_PUBLIC_I18N_DEV === "1";
 
 // Someone who agreed to this version goes straight to the map: for them the
 // script also adds app/api/map-files/route.ts to the page, which asks for the
-// map's files early.
+// map's files early. It finds the phone's language in its own lang attribute:
+// that stays in the page, like the one on <html>.
 //
 // It also watches over the app's code. "failed" comes 3 seconds after a file
 // that the browser couldn't get, or when no file has arrived for 30 seconds.
@@ -47,16 +48,16 @@ export function startScript(lang: LangCode, policyVersion: string) {
   const js = JSON.stringify;
   const enabled = enabledLanguages();
   // pickLang() uses nothing from outside itself, so its own source works in
-  // the page too.
-  const otherLanguage = DEV
-    ? "true"
+  // the page too. "": not known here (development builds).
+  const phoneLanguage = DEV
+    ? `""`
     : enabled.length > 1
-      ? `(${pickLang})(get(${js(LANGUAGE_KEY)}),navigator.languages||[navigator.language],${js(enabled)},${js(DEFAULT_LANG)})!==${js(lang)}`
-      : "false";
+      ? `(${pickLang})(get(${js(LANGUAGE_KEY)}),navigator.languages||[navigator.language],${js(enabled)},${js(DEFAULT_LANG)})`
+      : js(lang);
   // Storage that is blocked reads as empty: the terms show.
   return `${THEME_SCRIPT};(function(){function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
-var p=get(${js(POLICY_KEY)}),m=[];
-if(p===${js(policyVersion)}||${otherLanguage})m.push("hold");
+var p=get(${js(POLICY_KEY)}),l=${phoneLanguage},m=[];
+if(p===${js(policyVersion)}||l!==${js(lang)})m.push("hold");
 if(p!==null)m.push("updated");
 if(get(${js(BACKGROUND_MOTION_KEY)})==="off")m.push("still");
 var r=document.documentElement,w,x,s;
@@ -66,5 +67,5 @@ function wait(ms){clearTimeout(w);w=setTimeout(function(){if(r.hasAttribute("dat
 mark();wait(30000);
 document.addEventListener("load",function(e){if(code(e)&&!x)wait(30000)},true);
 addEventListener("error",function(e){if(code(e)){x=1;wait(3000)}},true);
-if(p===${js(policyVersion)}&&location.pathname==="/"){s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
+if(p===${js(policyVersion)}&&location.pathname==="/"){s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;s.lang=l;document.head.append(s)}})()`;
 }

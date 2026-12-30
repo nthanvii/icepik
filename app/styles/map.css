@@ -1,0 +1,71 @@
+/* The map is CARTO's Dark Matter style in dark mode and its Positron style in
+   light mode (base-map.ts). What's drawn on it takes its colours from
+   the map's part of the two token blocks in app/base.css: the
+   searched place, the selected pin's rings, the buttons' edge and the
+   credits. The searched place keeps its colours in high contrast mode too. */
+.pin-ring-outer {
+  stroke: var(--ring-outer);
+}
+
+.pin-ring-gap {
+  stroke: var(--ring-gap);
+}
+
+.map-control-group,
+.map-controls > .map-control {
+  box-shadow: var(--map-control-shadow);
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background: var(--credit);
+  color: var(--credit-ink);
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--credit-link);
+}
+
+/* A sighting card covers the map buttons (phones): hide them, so keyboard
+   focus can't land on a button nobody can see. They come back with the
+   card closed. */
+.map-controls[data-covered] {
+  visibility: hidden;
+}
+
+/* "N more saved places in Settings" under "Your places". */
+.places-more {
+  margin: 0.25rem 1.25rem 0.875rem;
+  font-size: 0.9375rem;
+}
+
+/* Settings: saved place names wrap instead of being cut to a few letters. */
+.place-row .row-address {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* High contrast mode would turn every cluster the same colour, so verified
+   and unverified ones looked alike. Like the pins, they keep their colours
+   (each with a white edge that shows on the map). */
+@media (forced-colors: active) {
+  .cluster {
+    forced-color-adjust: none;
+  }
+}
+
+/* Dark raster map (the fallback without WebGL): the street and place names,
+   drawn from their own tiles, are lightened so they read on the dark map.
+   Their dark outlines stay dark. The vector map lightens them in its style. */
+.map-labels {
+  filter: brightness(2.6);
+}
+
+/* The vector map sits in Leaflet's tile pane like the raster map's images
+   (MapLibre's stylesheet would put it in the page flow, which stretches the
+   pane), and only draws: taps and drags pass through it to Leaflet. */
+.leaflet-pane > .leaflet-gl-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
