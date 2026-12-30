@@ -8250,7 +8250,7 @@
     "refersTo": []
   },
   "policy.privacy.nobodySeesWho": {
-    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the three results of a sighting: use each one word for word as it is translated.",
     "screen": "consent",
     "tier": 1,
     "max": null,
@@ -8259,7 +8259,11 @@
       "lead"
     ],
     "labelOf": null,
-    "refersTo": []
+    "refersTo": [
+      "status.verified",
+      "status.disputed",
+      "status.unverified"
+    ]
   },
   "policy.privacy.location": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces.",
@@ -8301,6 +8305,18 @@
       "settings.recoveryMakeNew",
       "settings.deleteHeading"
     ]
+  },
+  "policy.privacy.addressSearch": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. OpenStreetMap is a name and stays untranslated.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
   },
   "policy.privacy.translations": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Translate with Google”: use its translated label word for word.",
