@@ -78,6 +78,7 @@ create function auth.jwt() returns jsonb language sql stable as $$
   from auth.sessions s where s.user_id = auth.uid() $$;
 grant usage on schema auth to anon, authenticated, service_role;
 create table cron.job (jobname text primary key, schedule text, command text);
+create function cron.unschedule(a text) returns boolean language sql as 'delete from cron.job where jobname = a returning true';
 create function cron.schedule(a text, b text, c text) returns bigint language sql as $$
   insert into cron.job values (a, b, c) on conflict (jobname) do update set schedule = b, command = c;
   select 1::bigint $$;
@@ -813,6 +814,8 @@ checks: try {
     return sum;
   }, [0, 0, 0]).join("|");
   check("The last three migrations, on an older project and run twice, make the same as icepik_schema.sql", () => {
+    // icepik_schema.sql has the moderation site, and an older project doesn't.
+    sql(read("undo_moderation.sql"), "before");
     sql(OLDER + "analyze public.sightings;", "before");
     sql(read("migrations/20261217_sighting_photos.sql"), "before");
     if (sql(EVERYTHING, "before") === sql(EVERYTHING, "fresh")) return "the older project was no older";
@@ -838,6 +841,11 @@ checks: try {
     copy("today", "before");
     for (let time = 0; time < 2; time++) if (says(newest(), "before") !== "t|t") return `the last lines of the moderation migration say ${says(newest(), "before")}`;
     return differs("before", "fresh");
+  });
+  check("undo_moderation.sql, run twice, brings back what was there before the moderation migration", () => {
+    copy("undone", "before");
+    for (let time = 0; time < 2; time++) if (says(read("undo_moderation.sql"), "undone") !== "t") return "its last line doesn't say true";
+    return differs("undone", "today");
   });
   check("...and again when the two migrations before them ran again, as the steps say", () => {
     seen.push(files("before"));

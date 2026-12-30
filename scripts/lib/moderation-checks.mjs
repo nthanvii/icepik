@@ -9,7 +9,11 @@
 //
 // Each check makes the reports and moderators it needs, so that it also works
 // alone.
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadSender } from "./sender.mjs";
 
 const DB = "mod";
 const ADDRESS = "https://site.example";
@@ -1343,6 +1347,340 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
       db("update moderation.limits set switched_on = false where what in ('new_account', 'same_text')");
     }
     return all(facts);
+  });
+
+  // --- 6. The jobs, the photo function, a copy of the database, and undoing ---
+  // As pg_cron runs it: not inside a transaction, because these end several.
+  const alone = (text) => execFileSync(program("psql"), ["-h", dir, "-U", "postgres", "-d", DB, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", text], options);
+  const job = (name) => alone(db(`select command from cron.job where jobname = '${name}'`));
+  // Today's clean-up and rewriting jobs, in their order.
+  const cleanUp = () =>
+    db("select command from cron.job where schedule in ('0,20,40 * * * *', '1,21,41 * * * *') order by schedule, jobname").split("\n").forEach((command) => alone(command.replace("pg_sleep(10)", "pg_sleep(0)")));
+  const tidy = () => job("moderation-tidy");
+  // What the job does with one of the reports of a block: sets the moment, then runs it.
+  const dueNow = (id, column = "goes_at") => db(`update moderation.hidden set ${column} = now() - interval '1 second' where sighting_id = '${id}' and block_id is not null`);
+
+  await check("Moderation: the job hides and brings back each report by itself and in its own second, and leaves one that got confirmed", () => {
+    full();
+    const ana = moderator();
+    const trolls = [person(DB), person(DB), person(DB)];
+    const others = trolls.map((who, n) => (report(who, `The judged one of number ${n}`), report(who, `The other one of number ${n}`)));
+    trolls.forEach((_, n) => on(ana, `The judged one of number ${n}`, "block"));
+    others.forEach((id) => dueNow(id));
+    db(`update public.sightings set confirm_count = 2 where id = '${others[2]}'`);
+    const start = Date.now();
+    job("moderation-due");
+    const took = Date.now() - start;
+    const facts = {
+      hidden: (row(others[0]).hidden === 2 && row(others[1]).hidden === 2) || others.map((id) => row(id).hidden),
+      confirmed: row(others[2]).hidden === 0 && db(`select count(*) from moderation.hidden where sighting_id = '${others[2]}'`) === "0",
+      apart: (took > 1900 && took < 20000) || took,
+      own: db(`select count(distinct xmin::text) from public.sightings where id in ('${others.join("','")}')`) === "3",
+    };
+    act(ana, "lift", list(ana, "blocks").blocks.find((one) => one.report.text.endsWith("0")).handle);
+    facts.notYet = row(others[0]).hidden === 2;
+    db("update moderation.hidden set back_at = back_at + interval '1 hour' where back_at is not null");
+    dueNow(others[0], "back_at");
+    job("moderation-due");
+    facts.back = row(others[0]).hidden === 0 && row(others[1]).hidden === 2;
+    facts.schedule = db("select string_agg(jobname || ' ' || schedule, ', ' order by jobname) from cron.job where jobname like 'moderation%'") === "moderation-due * * * * *, moderation-tidy 3,23,43 * * * *";
+    return all(facts);
+  });
+  await check("Moderation: two reports of a blocked account never vanish together, also when the job comes late", () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB);
+    report(troll, "The one that was judged here");
+    const others = [1, 2, 3, 4].map((n) => report(troll, `Number ${n} is late with the others`));
+    on(ana, "The one that was judged here", "block");
+    db("update moderation.hidden set goes_at = now() - interval '5 minutes' where goes_at is not null");
+    const facts = {};
+    for (let n = 1; n <= 4; n++) {
+      // Everything that is due now, as the job takes it.
+      db("select moderation.hide_or_bring_back(h.id) from moderation.hidden h where h.goes_at <= now()");
+      const gone = others.filter((id) => row(id).hidden === 2).length;
+      const next = Number(db("select coalesce(min(extract(epoch from goes_at - now())), 99) from moderation.hidden where goes_at is not null"));
+      facts[`after ${n}`] = (gone === n && next > 19.5) || `${gone} are gone, the next one in ${next} seconds`;
+      db("update moderation.hidden set goes_at = goes_at - interval '31 seconds' where goes_at is not null");
+    }
+    return all(facts);
+  });
+  await check("Moderation: an account goes when all its browsers have the marker or its block ends, and its reports stay", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const [troll, late] = [person(DB), person(DB)];
+    const there = (who) => db(`select count(*) from auth.users where id = '${who}'`) === "1";
+    const sessions = [browser(troll), browser(troll)];
+    browser(late);
+    const judged = report(troll, "Two of us want it deleted");
+    // Only blocked, and signed in nowhere.
+    const plain = person(DB);
+    report(plain, "Blocked, and nothing more");
+    on(ben, "Blocked, and nothing more", "block");
+    const good = report(troll, "Confirmed by many of us", "confirm_count = 3");
+    photo(good);
+    report(late, "Never comes back to ICEPik");
+    on(ana, "Two of us want it deleted", "delete");
+    tidy();
+    const facts = { asked: there(troll) && there(plain) };
+    act(ben, "yes", waiting(ben).handle);
+    on(ben, "Never comes back to ICEPik", "delete");
+    act(ana, "yes", waiting(ana).handle);
+    const mark = (id) => db(`set local role service_role; select public.marker_is_set('${id}')`);
+    mark(sessions[0]);
+    tidy();
+    facts.waits = there(troll) && there(late);
+    mark(sessions[1]);
+    tidy();
+    facts.gone = !there(troll) && there(late) && there(plain);
+    facts.reports = row(judged).hidden === 2 && onMap(good) && db(`select count(*) from public.sighting_photos where sighting_id = '${good}'`) === "0";
+    facts.date = db("select count(*) from moderation.blocks where code is null and moderators is null and browsers is null and not waits") === "1";
+    // The Vault doesn't answer on the last day: nothing goes by mistake, and the block stays for the next time.
+    db(`update moderation.blocks set until = '${inDays(0)}' where waits; alter view vault.decrypted_secrets rename to away`);
+    tidy();
+    facts.vault = there(late) && db("select count(*) from moderation.blocks where waits") === "1";
+    db("alter view vault.away rename to decrypted_secrets");
+    tidy();
+    facts.lastDay = !there(late);
+    // Somebody who logs out in the meantime isn't waited for.
+    const third = person(DB);
+    const only = browser(third);
+    report(third, "Logs out while it waits");
+    db("delete from moderation.log");
+    on(ana, "Logs out while it waits", "delete");
+    act(ben, "yes", waiting(ben).handle);
+    db(`delete from auth.sessions where id = '${only}'`);
+    tidy();
+    facts.loggedOut = !there(third);
+    return all(facts);
+  });
+  await check("Moderation: what is over goes: blocks, sessions, lock keys, setup codes, unused passkeys, and the log after 90 days", () => {
+    full();
+    db("delete from moderation.sessions; delete from moderation.moderators");
+    const [quiet, unused, old, here] = [moderator(), moderator(), moderator(), moderator()];
+    const [code, passkey] = [added(), added()];
+    calm();
+    setup(passkey);
+    ago(quiet, "seen_at", "3 minutes");
+    ago(unused, "used_at", "11 minutes");
+    ago(old, "started_at", "4 hours 1 minute");
+    db(`update moderation.moderators set setup_until = now() - interval '1 minute' where name in ('${code.name}', '${passkey.name}');
+        update moderation.settings set wrong_logins = array[now() - interval '11 minutes', now() - interval '1 minute'];
+        insert into moderation.blocks (until, code) values ('${inDays(0)}', '\\x01'), ('${inDays(1)}', '\\x02');
+        insert into moderation.log (moderator, action, hour) values ('x', 'old', date_trunc('hour', now()) - interval '90 days 1 hour'), ('x', 'young', date_trunc('hour', now()) - interval '89 days');
+        insert into cron.job_run_details (command, start_time) values ('call moderation.hide_what_is_due()', now() - interval '25 hours'), ('call moderation.hide_what_is_due()', now()), ('another', now() - interval '9 days')`);
+    tidy();
+    const facts = {
+      sessions: db(`select string_agg(moderator || case when token_hash is null and secret is null then ' ended' else ' open' end, ', ' order by moderator) from moderation.sessions`) === [`${quiet.name} ended`, `${unused.name} ended`, `${here.name} open`].sort().join(", ") || db("select * from moderation.sessions"),
+      stillLocks: db(`select count(lock_hash) from moderation.sessions`) === "3",
+      setup: db(`select count(*) from moderation.moderators where name in ('${code.name}', '${passkey.name}') and setup_hash is null and passkey is null`) === "2",
+      others: db("select count(*) from moderation.moderators where passkey_confirmed and passkey is not null") === "4",
+      wrong: db("select cardinality(wrong_logins) from moderation.settings") === "1",
+      blocks: db("select string_agg(until::text, ' ') from moderation.blocks") === inDays(1),
+      log: db("select string_agg(action, ' ') from moderation.log where action in ('old', 'young')") === "young",
+      history: db("select string_agg(command, ', ' order by command) from cron.job_run_details") === "another, call moderation.hide_what_is_due()",
+      open: ask("mod_alive", SITE, here.session).ok,
+    };
+    return all(facts);
+  });
+  await check("Moderation: after a report is gone, a copy of the database ties no account to a place: no row, no deleted row in a file, no sample, no trace of the moment", () => {
+    full();
+    db("delete from moderation.sessions; delete from moderation.moderators");
+    const [ana, ben] = [moderator(), moderator()];
+    const people = Array.from({ length: 8 }, () => person(DB));
+    const sessions = people.map(browser);
+    const pins = people.flatMap((who, n) => [report(who, `made up text number ${n} a`), report(who, `made up text number ${n} b`)]);
+    pins.slice(8).forEach((id) => db(`update public.sightings set confirm_count = 2 where id = '${id}'`));
+    const text = (n, which = "a") => `made up text number ${n} ${which}`;
+    // Blocked, blocked and lifted, asked to be deleted, hidden, text taken off.
+    db("update moderation.limits set an_hour = 99, a_day = 99 where an_hour is not null");
+    try {
+      [0, 1, 2].forEach((n) => on(ana, text(n), "block"));
+      act(ana, "lift", list(ana, "blocks").blocks.find((one) => one.report.text === text(1)).handle);
+      on(ana, text(3), "delete");
+      act(ben, "yes", waiting(ben).handle);
+      hide(ben, text(4), { take_off: true });
+      hide(ben, text(5));
+      act(ana, "yes", waiting(ana).handle);
+      db(`insert into moderation.picks select id from public.sightings where description = '${text(6)}'`);
+    } finally {
+      db("update moderation.limits l set an_hour = o.h, a_day = o.d from (values ('open', 5, 15), ('hide', 5, 20), ('hide_ownerless', 20, 60), ('ask_hide', 3, 10), ('block', 3, 8), ('lift', 3, 8), ('delete', 1, 3), ('yes', 5, 15), ('no', 10, 30), ('restore', 10, 30)) o(w, h, d) where o.w = l.what");
+    }
+    const bytes = (id) => Buffer.from(id.replaceAll("-", ""), "hex");
+    // Every table of the site with its indexes, as files on the disk.
+    const look = () => {
+      db("analyze");
+      alone("checkpoint");
+      const files = db(`with t as (select oid, reltoastrelid from pg_class where relkind = 'r' and (relnamespace = 'moderation'::regnamespace or oid = 'public.map_removals'::regclass))
+        select pg_relation_filepath(c.oid) from pg_class c where pg_relation_filepath(c.oid) is not null and (c.oid in (select oid from t union select reltoastrelid from t)
+          or c.oid in (select indexrelid from pg_index where indrelid in (select oid from t union select reltoastrelid from t)))`).split("\n").map((file) => readFileSync(join(data, file)));
+      const holds = (what) => what.filter((part) => files.some((file) => file.includes(part))).length;
+      return {
+        accounts: holds(people.map(bytes)), sessions: holds(sessions.map(bytes)), reports: holds(pins.map(bytes)), texts: holds([Buffer.from("made up text")]),
+        samples: Number(db("select count(*) from pg_stats where schemaname = 'moderation' or tablename = 'map_removals'")),
+        // Rows that the same transaction wrote or locked as an account's or a report's.
+        together: Number(db(`with ours as (${["sessions", "moderators", "blocks", "hidden", "requests", "picks", "log"].map((name) => `select xmin::text as a, nullif(xmax::text, '0') as b from moderation.${name}`).join(" union all ")}),
+          theirs as (select xmin::text as a, nullif(xmax::text, '0') as b from public.profiles union all select xmin::text, nullif(xmax::text, '0') from public.sightings)
+          select count(*) from ours, theirs where array[ours.a, ours.b] && array[theirs.a, theirs.b]`)),
+        moments: Number(db(`select count(distinct x) from (${["sessions", "moderators", "blocks", "log", "limits"].map((name) => `select xmin::text as x from moderation.${name}`).join(" union all ")}) t`)),
+        order: db("select (select string_agg(id::text, ' ' order by ctid) = string_agg(id::text, ' ' order by id) from moderation.blocks) and (select string_agg(id::text, ' ' order by ctid) = string_agg(id::text, ' ' order by id) from moderation.log)"),
+      };
+    };
+    const before = look();
+    db("update public.sightings set expires_at = now()");
+    cleanUp();
+    tidy();
+    const now = look();
+    return all({
+      power: (before.reports > 8 && before.texts === 1 && before.together > 0 && before.moments > 3) || before,
+      gone: JSON.stringify(now) === JSON.stringify({ accounts: 0, sessions: 0, reports: 0, texts: 0, samples: 0, together: 0, moments: 1, order: "t" }) || now,
+      blocks: db("select count(*) from moderation.blocks") === "4" && db("select count(*) from moderation.hidden") === "0" && db("select count(*) from moderation.requests") === "0",
+      // The accounts are blocked all the same.
+      works: blocked(people[0]) === true && blocked(people[2]) === true && Boolean(posts(people[1])),
+    });
+  });
+  await check("Moderation: the tidying gets out of the way of posts and calls, and each of its steps stands alone", async () => {
+    full();
+    const ana = moderator();
+    // Something reads the log for 4 seconds. A post, which needs other tables of
+    // the site, doesn't have to wait as long.
+    const slow = together("select 1 from moderation.log; select pg_sleep(4)", DB);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const start = Date.now();
+    const old = "insert into moderation.log (moderator, action, hour) values ('x', 'old', now() - interval '100 days'); insert into cron.job_run_details (command, start_time) values ('call moderation.hide_what_is_due()', now() - interval '2 days')";
+    const left = () => db("select (select count(*) from moderation.log where action = 'old') + (select count(*) from cron.job_run_details)");
+    db(`delete from cron.job_run_details; ${old}`);
+    const tidying = together("select pg_sleep(0.3)", DB).then(() => {
+      const from = Date.now();
+      posts(person(DB));
+      return Date.now() - from;
+    });
+    const ended = new Promise((resolve, reject) =>
+      execFile(program("psql"), ["-h", dir, "-U", "postgres", "-d", DB, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-c", "call moderation.tidy()"], options, (error) => (error ? reject(error) : resolve())));
+    const waited = await tidying;
+    await Promise.all([slow, ended]);
+    const tidied = left() === "0";
+    db(`${old}; alter table moderation.picks rename to away`);
+    let broken;
+    try {
+      tidy();
+      broken = left() === "0" || left();
+    } finally {
+      db("alter table moderation.away rename to picks");
+    }
+    return all({ finished: Date.now() - start < 20000, waited: waited < 1500 || waited, tidied, broken, alive: ask("mod_alive", SITE, ana.session).ok });
+  });
+  await check("Moderation: the photo function hands out a photo only with the site key, an open session and a handle of it, and logs nothing about it", async () => {
+    full();
+    const ana = moderator();
+    const id = report(person(DB), "A report with a photo to show");
+    const file = photo(id);
+    const { photos, handle } = shown(ana, "A report with a photo to show");
+    const sender = await loadSender("moderation-photo");
+    const asked = [];
+    let stored = new Response(Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]));
+    const answer = async (url, body) => {
+      asked.push(url);
+      if (url.endsWith("/rest/v1/rpc/mod_photo")) {
+        const { p_site_key, p_session, p_photo } = JSON.parse(body);
+        return new Response(db(`set local role service_role; ${call("mod_photo", p_site_key, p_session, p_photo)}`));
+      }
+      return stored;
+    };
+    const get = async (given, how = answer) => {
+      asked.length = 0;
+      const said = await sender.call({ site_key: SITE, session: ana.session, photo: photos[0], ...given }, how);
+      return { status: said.status, log: said.log, type: said.answer.headers.get("content-type"), cache: said.answer.headers.get("cache-control"), body: Buffer.from(await said.answer.arrayBuffer()) };
+    };
+    const word = (said, status, text) => (said.status === status && said.body.toString() === text && !said.log && asked.length === 1) || { ...said, body: said.body.toString() };
+    const right = await get({});
+    const facts = {
+      right: (right.status === 200 && right.type === "image/jpeg" && right.cache === "no-store" && right.body.length === 6 && right.log === "") || right,
+      file: asked[1] === `http://sender.invalid/storage/v1/object/sighting-photos/${file}.jpg` || asked,
+      siteKey: word(await get({ site_key: "wrong" }), 403, "closed"),
+      session: word(await get({ session: random() }), 401, "session"),
+      handle: word(await get({ photo: handle }), 404, "gone"),
+      noPhoto: (await get({ photo: 5 })).status === 400 && asked.length === 0,
+      long: (await get({ photo: "x".repeat(3000) })).status === 400 && asked.length === 0,
+    };
+    stored = new Response("no", { status: 400 });
+    facts.purged = (await get({})).status === 404;
+    const failed = await get({}, async () => { throw new Error(`secret ${file}`); });
+    facts.failure = (failed.status === 500 && failed.body.toString() === "error" && failed.log === '{"event":"moderation-photo","error":"unexpected"}') || failed;
+    const down = await get({}, async () => new Response("x", { status: 503 }));
+    facts.down = (down.status === 500 && down.log === '{"event":"moderation-photo","error":"lookup_failed"}') || down;
+    db("select moderation.lock()");
+    facts.locked = word(await get({}), 403, "closed");
+    db("select moderation.unlock()");
+    return all(facts);
+  });
+  await check("Moderation: every function refuses a visitor, an account, a moderator without the passkey, a removed one, after logging out and while the site is locked", () => {
+    full();
+    const [ana, gone, out] = [moderator(), moderator(), moderator()];
+    report(person(DB), "The report for everybody here");
+    const handle = shown(ana, "The report for everybody here").handle;
+    const secret = (who) => db(`select secret from moderation.sessions where moderator = '${who.name}' and token_hash is not null`);
+    const id = db("select id from public.sightings");
+    const handles = Object.fromEntries([gone, out].map((who) => [who.name, db(`select moderation.handle('${secret(who)}', 'report', '${id}')`)]));
+    const ACTIONS = ["open", "hide", "restore", "block", "delete", "lift", "yes", "no"];
+    const choices = { open: { reason: "threat" }, hide: { reason: "threat" }, block: { reason: "threat", days: 1 }, delete: { reason: "threat" } };
+    const LISTS = ["reports", "waiting", "hidden", "blocks"];
+    const picture = (who, session) => JSON.parse(db(`set local role service_role; ${call("mod_photo", SITE, session, handles[who.name] ?? handle)}`));
+    // Everything with a session, as somebody whose session isn't open.
+    const everything = (who, session, code) => {
+      const said = [ask("mod_alive", SITE, session), picture(who, session), ...LISTS.map((name) => ask("mod_read", SITE, session, name)), ...ACTIONS.map((action) => act({ ...who, session }, action, handles[who.name] ?? handle, choices[action] ?? {}))];
+      return said.every((one) => says(one, code) === true) || said;
+    };
+    const facts = { visitor: everything(ana, null, "session"), madeUp: everything(ana, random(), "session") };
+    // An account, with everything right but its role.
+    const calls = [call("mod_challenge", SITE, null, "login", null, null), call("mod_login", SITE, ana.login_name, ana.password, "x", "x", "x", "x", null), call("mod_alive", SITE, ana.session), call("mod_read", SITE, ana.session, "reports"),
+      call("mod_act", SITE, ana.session, "open", handle, {}, "x", "x", "x", "x"), call("mod_end", SITE, ana.session, ana.lock, true), call("mod_photo", SITE, ana.session, handle)];
+    facts.account = calls.every((one) => fails(() => db(`set local role authenticated; ${one}`), "permission denied") === true);
+    facts.photoAsVisitor = fails(() => db(`set local role anon; ${calls.at(-1)}`), "permission denied");
+    // Her session is stolen, but not her passkey: only looking works.
+    facts.noPasskey = ACTIONS.every((action) => says(act({ ...ana, phone: phone() }, action, handle, choices[action] ?? {}), "passkey") === true && says(act(ana, action, handle, choices[action] ?? {}, { answer: [null, null, null] }), "passkey") === true);
+    facts.nothingDone = row(id).hidden === 0 && db("select count(*) from moderation.log where action <> 'passkey'") === "0" && blocks().length === 0;
+    db(`select moderation.remove_moderator('${gone.name}')`);
+    facts.removed = everything(gone, gone.session, "session");
+    ask("mod_end", SITE, out.session, null, false);
+    facts.loggedOut = everything(out, out.session, "session");
+    db("select moderation.lock()");
+    // With a session as if the lock had forgotten it.
+    db(`insert into moderation.sessions (moderator, token_hash, secret, seen_at, used_at) values ('${ana.name}', '\\x${hash(ana.session).toString("hex")}', '\\x00', now(), now())`);
+    const said = [ask("mod_alive", SITE, ana.session), picture(ana, ana.session), ask("mod_challenge", SITE, null, "login", null, null), ...LISTS.map((name) => ask("mod_read", SITE, ana.session, name)),
+      ...ACTIONS.map((action) => act(ana, action, handle, choices[action] ?? {}, { question: older(1, ana.session, action, handle, choices[action] ?? {}) }))];
+    facts.locked = said.every((one) => says(one, "closed") === true) || said;
+    db("select moderation.unlock()");
+    return all(facts);
+  });
+  await check("Moderation: the undo script leaves nothing hidden or private behind, and brings no hidden report back", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB), person(DB)];
+    const hidden = report(other, "Hidden before the undoing");
+    const bare = confirmed("Bare before the undoing");
+    photo(bare);
+    report(troll, "Blocked before the undoing");
+    hide(ana, "Hidden before the undoing");
+    hide(ana, "Bare before the undoing", { take_off: true });
+    on(ana, "Blocked before the undoing", "block");
+    copy("undo", DB);
+    const said = [1, 2].map(() => sql(read("undo_moderation.sql"), "undo").split("\n").at(-1));
+    const there = (text) => sql(text, "undo");
+    return all({
+      said: said.join() === "t,t" || said,
+      reports: there(`select string_agg(coalesce(description, '-'), ',') from public.sightings`) === "-" || there("select string_agg(coalesce(description, '-'), ',') from public.sightings"),
+      hidden: there(`select count(*) from public.sightings where id = '${hidden}'`) === "0",
+      photos: there("select count(*) from public.sighting_photos") === "0",
+      vault: there("select count(*) from vault.secrets") === "0",
+      jobs: there("select count(*) from cron.job where jobname like 'moderation%'") === "0",
+      posts: Boolean(sql(asPerson(troll, "insert into public.sightings (lat, lng, category) values (39.95, -75.16, 'patrol') returning id"), "undo")),
+    });
+  });
+  await check("Moderation: no answer that the site ever got holds an id, a username, an exact place or the end of a block", () => {
+    const text = answers.join("\n");
+    const found = text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|test_\d+|icepik\.invalid|"(lat|lng|until|username|reporter_id|voter_id|created_at|expires_at)"|39\.9\d|-75\.1\d/);
+    return (answers.length > 100 || pattern !== undefined) && !found ? true : `${answers.length} answers, ${found?.[0]}`;
   });
 
   return { answers };

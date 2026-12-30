@@ -14,12 +14,15 @@
 //                                     they are refused, and never leave the
 //                                     machine
 //
+// Another Edge Function runs in the same way: loadSender("moderation-photo").
+// call() also returns the Response it gave, as "answer".
+//
 // Needs a Node that reads TypeScript as it is (22.18 or later).
 import { webcrypto } from "node:crypto";
 
 const SECRET = "test-webhook-secret";
 
-export async function loadSender() {
+export async function loadSender(name = "push-sightings") {
   const { privateKey } = await webcrypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
   const env = {
     SUPABASE_URL: "http://sender.invalid",
@@ -35,7 +38,7 @@ export async function loadSender() {
   globalThis.EdgeRuntime = { waitUntil: (task) => work.add(task) };
   // It also listens for stray errors, which a check should see instead.
   globalThis.addEventListener ??= () => {};
-  await import("../../supabase/functions/push-sightings/index.ts");
+  await import(`../../supabase/functions/${name}/index.ts`);
   // From now on: what it still sends after a call has ended goes nowhere. The
   // checks themselves only ask this machine.
   const machine = fetch;
@@ -60,9 +63,9 @@ export async function loadSender() {
     console.log = console.error = (line) => log.push(line);
     try {
       const headers = { "content-type": "application/json", "x-icepik-webhook": SECRET };
-      const { status } = await handle(new Request("http://sender.invalid/", { method: "POST", headers, body: JSON.stringify(body) }));
+      const answer = await handle(new Request("http://sender.invalid/", { method: "POST", headers, body: JSON.stringify(body) }));
       for (const task of work) await task;
-      return { status, log: log.join("\n"), waits };
+      return { status: answer.status, answer, log: log.join("\n"), waits };
     } finally {
       work.clear();
       globalThis.fetch = real.fetch;

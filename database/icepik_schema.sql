@@ -2210,6 +2210,16 @@ begin
   loop
     execute format('alter table %s alter column %I set statistics 0', c.in_table, c.attname);
   end loop;
+  -- Postgres samples what an index works out, too.
+  for c in
+    select i.indexrelid::regclass as in_table, k.place
+    from pg_index i
+    join pg_class t on t.oid = i.indrelid
+    cross join lateral unnest(i.indkey::int2[]) with ordinality k (attnum, place)
+    where t.relnamespace = 'moderation'::regnamespace and k.attnum = 0
+  loop
+    execute format('alter index %s alter column %s set statistics 0', c.in_table, c.place);
+  end loop;
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -4141,6 +4151,225 @@ $$;
 
 revoke execute on function public.mod_act(text, text, text, text, jsonb, text, text, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.mod_act(text, text, text, text, jsonb, text, text, text, text) to anon;
+
+-- ---------------------------------------------------------------------
+-- Two jobs
+-- ---------------------------------------------------------------------
+
+-- Hides or brings back one report whose moment has come. A report that two
+-- people have confirmed in the meantime stays on the map. The others of the
+-- same block that are late, because the job didn't run for a while, get a new
+-- moment, 20 seconds away or more.
+create function moderation.hide_or_bring_back(p_hidden uuid)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  one moderation.hidden;
+  target public.sightings;
+begin
+  perform set_config('lock_timeout', '900ms', true);
+  target := moderation.lock_report((select h.sighting_id from moderation.hidden h where h.id = p_hidden));
+  select * into one from moderation.hidden h
+  where h.id = p_hidden and h.sighting_id = target.id and least(h.goes_at, h.back_at) <= clock_timestamp()
+  for update;
+  if not found then
+    return;
+  end if;
+  if one.back_at is not null or target.confirm_count >= 2 then
+    delete from moderation.hidden h where h.id = one.id;
+  else
+    update moderation.hidden h set goes_at = null where h.id = one.id;
+  end if;
+  perform moderation.refresh_report(target.id);
+
+  update moderation.hidden h
+  set goes_at = case when h.goes_at is not null then clock_timestamp() + make_interval(secs => 20 + random() * 10) end,
+      back_at = case when h.back_at is not null then clock_timestamp() + make_interval(secs => 20 + random() * 10) end
+  where h.block_id = one.block_id and h.id <> one.id
+    and least(h.goes_at, h.back_at) < clock_timestamp() + interval '20 seconds';
+exception
+  -- Something else has the report at this moment: again in a second.
+  when lock_not_available or deadlock_detected then
+    return;
+end;
+$$;
+
+-- Every minute: what is due in this minute, each report in its own second. It
+-- waits in between without holding anything.
+create procedure moderation.hide_what_is_due()
+language plpgsql
+as $$
+declare
+  ends constant timestamptz := clock_timestamp() + interval '57 seconds';
+  one uuid;
+  due timestamptz;
+begin
+  loop
+    select h.id, least(h.goes_at, h.back_at) into one, due
+    from moderation.hidden h
+    join public.sightings s on s.id = h.sighting_id
+    where least(h.goes_at, h.back_at) < ends and s.expires_at > clock_timestamp()
+    order by 2, 1 limit 1;
+    exit when one is null or clock_timestamp() > ends;
+    if due <= clock_timestamp() then
+      perform moderation.hide_or_bring_back(one);
+      commit;
+      perform pg_sleep(1);
+    else
+      commit;
+      perform pg_sleep(least(5, greatest(0.05, extract(epoch from due - clock_timestamp()))));
+    end if;
+    commit;
+  end loop;
+end;
+$$;
+
+-- An account that two moderators want deleted goes as soon as every browser in
+-- which it is still signed in has the marker, and at the latest when its block
+-- ends. As with delete_my_account(), its photos go first and its reports stay.
+create function moderation.delete_accounts()
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  waiting moderation.blocks;
+  secret bytea := moderation.vault_key('icepik_moderation_key');
+  account uuid;
+begin
+  if secret is null then
+    return;
+  end if;
+  for waiting in select * from moderation.blocks b where b.waits and b.code is not null order by b.id loop
+    select u.id into account from auth.users u
+    where extensions.hmac(convert_to('account ' || u.id, 'UTF8'), secret, 'sha256') = waiting.code;
+    if account is null then
+      -- Deleted while the Vault didn't answer.
+      update moderation.blocks b set code = null, moderators = null, browsers = null, waits = false where b.id = waiting.id;
+      continue;
+    end if;
+    if (waiting.until > moderation.today() and exists (
+         select 1 from auth.sessions s where s.user_id = account and moderation.code('browser', s.id::text) = any(waiting.browsers))) then
+      continue;
+    end if;
+    delete from public.sighting_photos p
+    using public.sighting_reporters r
+    where r.sighting_id = p.sighting_id and r.reporter_id = account;
+    delete from auth.users u where u.id = account;
+  end loop;
+end;
+$$;
+
+-- What has ended goes.
+create function moderation.end_what_is_over()
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  -- A block whose account should be gone by now, but isn't, stays for the next
+  -- time.
+  delete from moderation.blocks b where b.until <= moderation.today() and not b.waits;
+  delete from moderation.sessions s where s.started_at <= now() - interval '4 hours';
+  update moderation.sessions s set token_hash = null, secret = null, seen_at = null, used_at = null
+  where s.token_hash is not null and (s.seen_at <= now() - interval '2 minutes' or s.used_at <= now() - interval '10 minutes');
+  -- A setup code, or a passkey that nobody has logged in with, after 48 hours.
+  update moderation.moderators m
+  set setup_hash = null, setup_until = null, passkey = case when m.passkey_confirmed then m.passkey end
+  where m.setup_until <= now();
+  update moderation.settings s
+  set wrong_logins = array(select w from unnest(s.wrong_logins) w where w > now() - interval '10 minutes' order by w)
+  where s.wrong_logins[1] <= now() - interval '10 minutes';
+  perform moderation.look_for_answers();
+  -- pg_net has forgotten the answer by then.
+  update moderation.log l set arrived = false, message = null where l.message is not null and l.hour < now() - interval '1 day';
+  delete from moderation.log l where l.hour < now() - interval '90 days';
+end;
+$$;
+
+-- Writes every row of these tables anew at the same moment, so that nothing
+-- shows which ones were written together, or together with a report.
+create function moderation.write_anew()
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+begin
+  -- "settings" first, as every call does.
+  lock table moderation.settings, moderation.sessions, moderation.moderators, moderation.limits, moderation.blocks,
+    moderation.hidden, moderation.requests, moderation.picks, moderation.log in access exclusive mode;
+  update moderation.settings set one = one;
+  update moderation.sessions set id = id;
+  update moderation.moderators set name = name;
+  update moderation.limits set what = what;
+  update moderation.blocks set id = id;
+  update moderation.hidden set id = id;
+  update moderation.requests set id = id;
+  update moderation.picks set sighting_id = sighting_id;
+  update moderation.log set id = id;
+end;
+$$;
+
+-- Every 20 minutes, two minutes after today's rewriting jobs: ends what is
+-- over, then does with these tables what those jobs do with the others, so that
+-- deleted rows are gone from the files too. Each step by itself: if one can't
+-- run, the others still do.
+create procedure moderation.tidy()
+language plpgsql
+as $$
+declare
+  step text;
+begin
+  foreach step in array array[
+    'select moderation.delete_accounts()',
+    'select moderation.end_what_is_over()',
+    'select moderation.write_anew()',
+    'cluster moderation.settings using settings_pkey',
+    'cluster moderation.sessions using sessions_pkey',
+    'cluster moderation.moderators using moderators_pkey',
+    'cluster moderation.limits using limits_pkey',
+    'cluster moderation.blocks using blocks_pkey',
+    'cluster moderation.hidden using hidden_pkey',
+    'cluster moderation.requests using requests_pkey',
+    'cluster moderation.picks using picks_pkey',
+    'cluster moderation.log using log_pkey',
+    'cluster public.map_removals using map_removals_pkey',
+    -- pg_cron notes every run, and the other job runs 1440 times a day.
+    'delete from cron.job_run_details d where d.command = ''call moderation.hide_what_is_due()'' and d.start_time < now() - interval ''1 day'''
+  ] loop
+    -- Never in the way for long: posts and logins wait for it. If something else
+    -- is busy with a table, it looks again in a moment.
+    for attempt in 1..10 loop
+      begin
+        perform set_config('lock_timeout', '500ms', true);
+        execute step;
+        exit;
+      exception
+        when lock_not_available or deadlock_detected then
+          null;
+        when others then
+          raise warning 'ICEPik moderation: a step of the tidying failed.';
+          exit;
+      end;
+      commit;
+      perform pg_sleep(0.5);
+    end loop;
+    commit;
+  end loop;
+end;
+$$;
+
+do $$
+begin
+  perform cron.schedule('moderation-due', '* * * * *', 'call moderation.hide_what_is_due()');
+  perform cron.schedule('moderation-tidy', '3,23,43 * * * *', 'call moderation.tidy()');
+end $$;
 
 -- ---------------------------------------------------------------------
 -- Rights: nobody but the owner has any on the schema "moderation"
