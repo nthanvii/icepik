@@ -656,7 +656,7 @@ export function ReportForm({
         <section className="nearby" aria-labelledby={nearbyTitleId}>
           <h3 id={nearbyTitleId}>{t("report.nearbyTitle")}</h3>
           <p>{t("report.nearbyIntro")}</p>
-          <ul>
+          <ul role="list">
             {nearby.map(({ sighting, distance }) => (
               <li key={sighting.id}>
                 <button

@@ -1092,6 +1092,19 @@ if (wants("places")) {
     const line = () => map.locator(`${SETUP} .setup [role=status]`).allTextContents().then((all) => all.join(""));
     await map.getByRole("button", { name: either("Remove Home", true) }).click();
     const removed = (await line()).startsWith("Home removed");
+    // Another tab changes the language: the place's name in the line follows.
+    const SPANISH = languageMessages("es");
+    const beside = await map.context().newPage();
+    await beside.goto(`${url}/sw.js`);
+    const changeTo = (code) => beside.evaluate((value) => localStorage.setItem("icepik.language", value), code);
+    const choice = await map.evaluate(() => localStorage.getItem("icepik.language"));
+    await changeTo("es");
+    await map.waitForFunction(() => document.documentElement.lang.startsWith("es"));
+    const inSpanish = SPANISH["settings.placeRemoved"].replace("{place}", SPANISH["place.home"]);
+    check("Removed, then another language: the line is all in the new one", (await line()) === inSpanish, await line());
+    await beside.evaluate((value) => (value === null ? localStorage.removeItem("icepik.language") : localStorage.setItem("icepik.language", value)), choice);
+    await map.waitForFunction(() => document.documentElement.lang.startsWith("en"));
+    await beside.close();
     await map.click('[data-setup-pick="home"]');
     await map.waitForSelector(".pick-banner");
     await map.waitForTimeout(600);
@@ -1102,6 +1115,18 @@ if (wants("places")) {
     }
     await map.context().close();
   }
+}
+
+// The names of the areas a screen reader finds inside, "" for one without a
+// name, and whether one is empty or a name comes twice.
+function areas(page, inside) {
+  return page.evaluate((selector) => {
+    const box = document.querySelector(selector);
+    const all = [...box.querySelectorAll("section"), ...(box.matches("section") ? [box] : [])].filter((el) => el.checkVisibility());
+    const names = all.map((el) => el.getAttribute("aria-label") ?? document.getElementById(el.getAttribute("aria-labelledby"))?.textContent.trim() ?? "");
+    const named = names.filter(Boolean);
+    return { names, wrong: new Set(named).size < named.length || all.some((el) => !el.textContent.trim()) };
+  }, inside);
 }
 
 if (wants("alerts")) {
@@ -1117,6 +1142,7 @@ if (wants("alerts")) {
     await toStep(page, "Alerts");
     check("The Alerts step starts with what alerts do and the places, and Not now beside Next", (await setupPage(page)) === "alerts-ask" && (await page.textContent("[data-setup-skip]")) === "Not now");
     await shot(page, "setup-alerts");
+    const heard = { ask: await areas(page, ".setup") };
     await page.click(NEXT);
     await page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim()));
     check("With no place on, Next stays and says what's needed", (await setupPage(page)) === "alerts-ask" && (await page.locator(".setup [role=status]").allTextContents()).includes("Switch on at least one place first."));
@@ -1125,7 +1151,9 @@ if (wants("alerts")) {
     const warned = [];
     await setupTo(page, "alerts-distance");
     if (await page.getByRole("button", { name: either("Turn on alerts") }).count()) warned.push("TOO EARLY");
+    heard.distance = await areas(page, ".setup");
     await setupTo(page, "alerts-warn");
+    heard.warn = await areas(page, ".setup");
     warned.push(...(await page.locator(".setup .setup-warning p").allTextContents()));
     check("The warnings page starts by saying where the button is", (await page.textContent(`${SETUP} [data-setup-heading] + p`)) === "Read this first. “Turn on alerts” is at the end.");
     check("The button comes after every warning", await page.evaluate(() => {
@@ -1140,25 +1168,133 @@ if (wants("alerts")) {
     await page.getByRole("button", { name: either("Turn on alerts") }).click();
     await page.waitForSelector("#alerts-test-title", { timeout: 30000 });
     check("Turned on, the page says so and its heading takes focus", (await heading(page)) === "Alerts are on" && (await activeIs(page, "[data-setup-heading]")));
+    heard.on = await areas(page, ".setup");
+    const twice = Object.entries(heard).filter(([, found]) => found.wrong);
+    check(`${size}: on no page of the Alerts step does a screen reader find an empty area or a name twice`, !twice.length, JSON.stringify(twice));
     const before = requestUrls.length;
     await page.getByRole("button", { name: either("Send a test alert") }).click();
     await page.waitForFunction(() => /Test alert sent/.test(document.querySelector(`.modal [role=status][aria-live]`)?.textContent ?? ""), null, { timeout: 10000 });
+    check("After a test alert, focus is still on its button", await page.evaluate(() => document.activeElement?.closest("section")?.getAttribute("aria-labelledby") === "alerts-test-title"));
     const shown = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration("/");
-      return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag }));
+      return (await reg.getNotifications()).map((n) => ({ title: n.title, body: n.body, tag: n.tag, badge: n.badge }));
     });
     check("The test alert shows on the phone", shown.some((n) => n.title === "ICEPik test alert" && n.tag === "icepik-test" && n.body.includes("No sighting")));
+    check("...with the sign real alerts have in Android's status bar", shown.some((n) => n.badge.endsWith("/icons/badge-96.png")), JSON.stringify(shown.map((n) => n.badge)));
     // The notification's icon is the only thing it may load, as a real alert does.
     const sent = requestUrls.slice(before).filter((u) => u.startsWith(url) && !new URL(u).pathname.startsWith("/icons/"));
     check("The test alert sends ICEPik's server nothing (only its icon loads)", sent.length === 0, sent.map((u) => new URL(u).pathname).join(", "));
     await shot(page, "setup-alerts-test");
+    const where = await progress(page);
+    const [part, parts] = where.match(/\d+/g).slice(2).map(Number);
     await page.goBack();
     await page.waitForFunction(() => document.querySelector(".setup")?.dataset.page !== "alerts-on");
     check("Back from there passes over the pages that turned them on", (await setupPage(page)) === behind, await setupPage(page));
+    check("...and is one part back, of as many", (await progress(page)) === `Step 6 of 6: Alerts, part ${part - 1} of ${parts}`, `${where} -> ${await progress(page)}`);
+    await page.click(NEXT);
+    await page.waitForFunction((was) => document.querySelector(".setup")?.dataset.page !== was, behind);
+    check("...and Next returns to Alerts are on", (await setupPage(page)) === "alerts-on" && (await progress(page)) === where, `${await setupPage(page)}, ${await progress(page)}`);
     await toSummary(page);
     check("Done says alerts are on", (await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).locator("dd").textContent()) === "On");
+
+    // The setup opened again, with alerts only for where ICEPik was last
+    // opened: every place is switched off.
+    await page.click(NEXT);
+    await page.waitForSelector(SETUP, { state: "detached" });
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const settings = JSON.parse(localStorage.getItem("icepik.alerts"));
+          localStorage.setItem("icepik.alerts", JSON.stringify({ ...settings, placeIds: [], lastLocation: true }));
+          window.dispatchEvent(new StorageEvent("storage", { key: "icepik.alerts" }));
+          const request = indexedDB.open("icepik-alerts");
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const tx = request.result.transaction("copy", "readwrite");
+            tx.objectStore("copy").put({ lat: 39.95, lng: -75.16 }, "last");
+            tx.oncomplete = () => (request.result.close(), resolve());
+          };
+        }),
+    );
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await opened(page, ".modal .settings");
+    await page.locator(".settings button").filter({ hasText: either("Open setup", true) }).click();
+    await waitSetupShown(page);
+    await setupTo(page, "alerts-on");
+    await page.click(NEXT);
+    await page.waitForSelector('.setup[data-page="alerts-places"]');
+    await page.click(NEXT);
+    await page.waitForTimeout(500);
+    check("With alerts only for where ICEPik was last opened, Next goes on from the places", (await setupPage(page)) === (size === "390x844" ? "alerts-distance" : "done"), await setupPage(page));
+    // The same page for somebody who has deleted every saved place since.
+    const savedPlaces = (values) =>
+      page.evaluate((values) => {
+        const old = {};
+        for (const [key, value] of Object.entries(values)) {
+          old[key] = localStorage.getItem(key);
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+          window.dispatchEvent(new StorageEvent("storage", { key }));
+        }
+        return old;
+      }, values);
+    const had = await savedPlaces({ "icepik.places": null, "icepik.custom-places": null });
+    while ((await setupPage(page)) !== "alerts-places") await page.click(`${SETUP} [data-setup-back]`);
+    await page.waitForTimeout(300);
+    const says = await page.locator(`${SETUP} .settings-section`).allTextContents();
+    check("Without a saved place, the setup's page about places says so", says.some((text) => text.includes("You haven't saved any places yet.")), JSON.stringify(says));
+    await savedPlaces(had);
+    await page.waitForTimeout(300);
+
+    while ((await setupPage(page)) !== "alerts-on") await page.click(`${SETUP} [data-setup-back]`);
+    await page.getByRole("button", { name: either("Turn off alerts") }).click();
+    await page.waitForSelector('.setup[data-page="alerts-ask"]');
+    const saysOff = () => page.waitForFunction(() => [...document.querySelectorAll(".setup [role=status]")].some((el) => el.textContent.trim() === "Alerts are off."), null, { timeout: 1500 }).then(() => true, () => false);
+    check("Turned off, the page that comes says so", await saysOff());
+
+    // On again, and off again, all in the same visit.
+    await setupTo(page, "alerts-warn");
+    await page.getByLabel(/understand/i).check();
+    await page.locator(".setup").getByText("Ready to turn on.").waitFor({ timeout: 10000 }).catch(() => undefined);
+    await page.getByRole("button", { name: either("Turn on alerts") }).click();
+    const onAgain = await page.waitForSelector("#alerts-test-title", { timeout: 5000 }).then(() => true, () => false);
+    check("Alerts can be turned on again after turning them off, without leaving the setup", onAgain, (await page.locator(".setup [role=status]").allTextContents()).join(" "));
+    if (onAgain) {
+      await page.getByRole("button", { name: either("Turn off alerts") }).click();
+      await page.waitForSelector("#alerts-test-title", { state: "detached" });
+      check("...and that page says so too when they are off again", await saysOff());
+    }
     await context.close();
   }
+
+  // "Block", when the browser asks if ICEPik may show notifications.
+  const context = await newContext({ size: "390x844", notifications: true, home: true });
+  await context.exposeBinding("__block", async ({ page }) => {
+    const devtools = await context.newCDPSession(page);
+    const { targetInfo } = await devtools.send("Target.getTargetInfo");
+    await devtools.send("Browser.setPermission", { permission: { name: "notifications" }, setting: "denied", origin: url, browserContextId: targetInfo.browserContextId });
+  });
+  await context.addInitScript(() => {
+    PushManager.prototype.subscribe = async () => {
+      await window.__block();
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
+  const page = await openPage(context);
+  await agree(page);
+  await waitSetupShown(page);
+  await setupTo(page, "alerts-warn");
+  const was = await progress(page);
+  await page.getByLabel(/understand/i).check();
+  await page.getByRole("button", { name: either("Turn on alerts") }).click();
+  await page.locator(".setup").getByText("Notifications are blocked for ICEPik.").waitFor();
+  await page.waitForTimeout(300);
+  const focused = await page.evaluate(() => `${document.activeElement.tagName} ${document.activeElement.innerText.trim().slice(0, 60)}`);
+  check("Notifications blocked: focus goes to what explains it", focused.startsWith("P Notifications are blocked for ICEPik."), focused);
+  check("...the step still says where it is", (await progress(page)) === was, `${was} -> ${await progress(page)}`);
+  check("...and the sentence about the button goes with the button", !(await page.locator(".setup").getByText("is at the end").count()));
+  await context.close();
 }
 
 // Each page whole on a small phone, a common one, both ways a tablet is held
@@ -1214,11 +1350,28 @@ if (wants("finish")) {
   await toSummary(page);
   check("The last step is a summary", (await heading(page)) === "You're all set");
   await shot(page, "setup-done");
+  await page.click(`${SETUP} [data-setup-back]`);
+  check("Back on the summary returns to the last step", /^Step 6 of 6: Alerts/.test(await progress(page)), await progress(page));
+  await toSummary(page);
   await page.click(NEXT);
   await page.waitForSelector(SETUP, { state: "detached" });
   check("Go to the map ends it and remembers it", (await stored(page, "icepik.setup")) === "done");
   check("Focus goes to the start of the map", await activeIs(page, "#main"));
   await page.context().close();
+
+  // Allowed, but the phone takes its time to find itself.
+  const context = await newContext({ position: PHILADELPHIA });
+  await context.addInitScript(() => {
+    window.__geoPermission.state = "granted";
+    window.__positionHeld = new Promise(() => {});
+  });
+  const slow = await openPage(context);
+  await agree(slow);
+  await waitSetupShown(slow);
+  await toSummary(slow);
+  const line = await slow.locator(".setup-summary div").filter({ hasText: "Location" }).locator("dd").textContent();
+  check("While the location is being found, the summary says it is on", line === ENGLISH["setup.doneLocationOn"], line);
+  await context.close();
 }
 
 if (wants("settings")) {
@@ -4406,12 +4559,35 @@ if (wants("language")) {
 // Where focus and the page's title go, and small things around the dialogs.
 if (wants("focus")) {
   const titled = (page) => page.title().then((title) => title.replace(/ · /g, " | "));
+  const tab = (page, name) => page.evaluate((n) => document.querySelector(`#settings-tab-${n}`)?.getAttribute("aria-selected") === "true", name);
   const settingsButton = async (page) => ((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   const openSettings = async (page, name) => {
     await page.click(await settingsButton(page));
     await page.click(`#profile-menu [data-tab="${name}"]`);
     await opened(page, ".modal-layer:not([hidden]) .modal .settings");
   };
+
+  // Settings opened while the setup waits behind the map for a place.
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await openPage(await returning({ size }));
+    await waitForMap(page);
+    await openSettings(page, "general");
+    await page.click('.settings button:text-is("Open setup")');
+    await waitSetupShown(page);
+    await toStep(page, "Places");
+    if (!(await page.locator('[data-setup-pick="home"]').count())) await next(page);
+    await page.click('[data-setup-pick="home"]');
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(700);
+    await openSettings(page, "account");
+    await page.click('.modal-layer:not([hidden]) [data-opens="login"]');
+    await page.waitForSelector(".account-form");
+    const onHeading = await page
+      .waitForFunction(() => document.activeElement?.matches(".modal-layer:not([hidden]) .account-form h3"), null, { timeout: 2000 })
+      .then(() => true, () => false);
+    check(`Log in opened while the setup waits for a place: its heading takes focus (${size})`, onHeading, await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    await page.context().close();
+  }
 
   // The terms come back: "Clear this device", here and in another tab.
   {
@@ -4449,6 +4625,77 @@ if (wants("focus")) {
     await agree(page);
     check("After agreeing to new terms, focus is at the start of the map", await activeIs(page, "#main"), await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
     await context.close();
+  }
+
+  // The profile menu when the phone is turned: its button isn't there any more.
+  {
+    const page = await openPage(await returning({ size: "390x844" }));
+    await waitForMap(page);
+    await page.click(".panel-settings");
+    await page.waitForSelector("#profile-menu");
+    await page.setViewportSize({ width: 844, height: 390 });
+    const closed = await page.waitForSelector("#profile-menu", { state: "detached", timeout: 2000 }).then(() => true, () => false);
+    check("The profile menu closes when the phone is turned", closed);
+    check("...and focus goes to the button that is there now", await activeIs(page, ".rail-settings"));
+    await page.context().close();
+  }
+
+  // The lamp's pause button fades 10 seconds after it is first on screen, not
+  // after Settings opened (here after 1 second).
+  {
+    const context = await returning();
+    await context.addInitScript(() => {
+      const real = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) => real(run, ms === 10000 ? 1000 : ms, ...rest);
+    });
+    const page = await openPage(context);
+    await waitForMap(page);
+    await openSettings(page, "account");
+    await page.waitForTimeout(1500);
+    await page.click('[data-opens="login"]');
+    const pause = page.locator(".lava-toggle");
+    await pause.waitFor();
+    const faded = () => pause.evaluate((button) => button.hasAttribute("data-idle"));
+    const first = await faded();
+    await page.waitForTimeout(1500);
+    check("The lamp's pause button is at full strength when it comes, and fades later", !first && (await faded()), `${first} ${await faded()}`);
+    await context.close();
+  }
+
+  // A touch that becomes a scroll doesn't play the icon under the finger.
+  {
+    const page = await openPage(await returning({ size: "390x844" }));
+    await waitForMap(page);
+    const marks = await page.evaluate(() => {
+      const button = document.querySelector(".rail-reports");
+      const send = (type) => button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "touch" }));
+      send("pointerdown");
+      const down = button.hasAttribute("data-tapped");
+      send("pointercancel");
+      return [down, button.hasAttribute("data-tapped")];
+    });
+    check("A touch that becomes a scroll takes the icon's fill back at once", marks.join() === "true,false", marks.join());
+    await page.context().close();
+  }
+
+  // Shortcuts with an arrow key belong to the browser, also on Settings' tabs.
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    await openSettings(page, "places");
+    await page.focus("#settings-tab-places");
+    await page.evaluate(() => {
+      window.__taken = [];
+      window.addEventListener("keydown", (event) => event.defaultPrevented && window.__taken.push(event.key));
+    });
+    for (const keys of ["Alt+ArrowLeft", "Meta+ArrowLeft", "Control+Home", "Shift+End"]) await page.keyboard.press(keys);
+    const taken = await page.evaluate(() => window.__taken);
+    check("Alt+Left and other shortcuts on Settings' tabs stay the browser's", !taken.length && (await tab(page, "places")), taken.join(", "));
+    await page.keyboard.press("ArrowDown");
+    check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
+    await page.waitForSelector(".settings .settings-section");
+    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", !(await areas(page, ".settings")).wrong, JSON.stringify(await areas(page, ".settings")));
+    await page.context().close();
   }
 
   // The profile menu before the saved account has been read.

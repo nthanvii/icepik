@@ -20,14 +20,6 @@ const TIMEOUT_MS = 5000;
 // "failed": Cloudflare didn't answer in time.
 export type TurnstileResult = "ok" | "captcha" | "not_configured" | "failed";
 
-// True when tokens are checked. Off only on a local run (no VERCEL_ENV) with
-// no secret, as in the checks against scripts/mock-supabase.mjs. Every Vercel
-// deployment, previews included (they use the real database), checks or
-// refuses.
-export function turnstileCheckIsOn(): boolean {
-  return Boolean(process.env.TURNSTILE_SECRET_KEY?.trim()) || Boolean(process.env.VERCEL_ENV);
-}
-
 export async function verifyTurnstile(token: unknown, action: string): Promise<TurnstileResult> {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
   if (!secret) return process.env.VERCEL_ENV ? "not_configured" : "ok";

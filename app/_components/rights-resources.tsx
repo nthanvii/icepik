@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { startAtTop } from "@/lib/focus";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
 import type { MessageKey, Values } from "@/lib/i18n/core";
@@ -18,7 +19,6 @@ import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 // came from ICEPik.
 
 type Resource = {
-  id: string;
   // Who runs it, as the organisation names it: never translated. The kind
   // (nonprofit, government...) is a message.
   org: string[];
@@ -73,7 +73,6 @@ const GROUPS: Group[] = [
     intro: "rights.everyone.intro",
     resources: [
       {
-        id: "nijc",
         org: ["National Immigrant Justice Center"],
         kind: "rights.kind.nonprofitChicago",
         href: "https://immigrantjustice.org/for-immigrants/know-your-rights/",
@@ -85,7 +84,6 @@ const GROUPS: Group[] = [
         values: { guide: "If You Encounter ICE" },
       },
       {
-        id: "redCards",
         org: ["Immigrant Legal Resource Center"],
         kind: "rights.kind.nonprofit",
         href: "https://www.ilrc.org/redcards",
@@ -96,7 +94,6 @@ const GROUPS: Group[] = [
         privacy: "rights.redCards.privacy",
       },
       {
-        id: "ruses",
         org: ["Immigrant Defense Project"],
         kind: "rights.kind.nonprofitNewYork",
         href: "https://www.immigrantdefenseproject.org/ice-ruses/",
@@ -107,7 +104,6 @@ const GROUPS: Group[] = [
         privacy: "rights.ruses.privacy",
       },
       {
-        id: "directory",
         org: ["Immigration Advocates Network"],
         kind: "rights.kind.nonprofitDirectory",
         href: "https://www.immigrationadvocates.org/legaldirectory/",
@@ -118,7 +114,6 @@ const GROUPS: Group[] = [
         privacy: "rights.directory.privacy",
       },
       {
-        id: "locator",
         org: ["ICE"],
         kind: "rights.kind.usGovernment",
         href: "https://locator.ice.gov/odls/",
@@ -131,7 +126,6 @@ const GROUPS: Group[] = [
         values: { phone: "1-888-351-4024" },
       },
       {
-        id: "acis",
         org: ["Justice Department"],
         kind: "rights.kind.usGovernment",
         href: "https://acis.eoir.justice.gov/en/",
@@ -150,7 +144,6 @@ const GROUPS: Group[] = [
     summary: "rights.legal.summary",
     resources: [
       {
-        id: "notario",
         org: ["Justice Department"],
         kind: "rights.kind.usGovernment",
         href: "https://www.justice.gov/eoir/notario-national-notice",
@@ -161,7 +154,6 @@ const GROUPS: Group[] = [
         privacy: "rights.notario.privacy",
       },
       {
-        id: "roster",
         org: ["Justice Department"],
         kind: "rights.kind.usGovernment",
         href: "https://www.justice.gov/eoir/recognition-accreditation-roster-reports",
@@ -180,7 +172,6 @@ const GROUPS: Group[] = [
     intro: "rights.report.intro",
     resources: [
       {
-        id: "crcl",
         org: ["DHS Office for Civil Rights and Civil Liberties"],
         kind: "rights.kind.usGovernment",
         href: "https://www.dhs.gov/file-civil-rights-complaint",
@@ -192,7 +183,6 @@ const GROUPS: Group[] = [
         privacy: "rights.crcl.privacy",
       },
       {
-        id: "oig",
         org: ["DHS Office of Inspector General"],
         kind: "rights.kind.usGovernment",
         href: "https://www.oig.dhs.gov/hotline",
@@ -202,10 +192,9 @@ const GROUPS: Group[] = [
         finds: ["rights.oig.find1", "rights.oig.find2", "rights.oig.find3"],
         languages: "rights.oig.languages",
         privacy: "rights.oig.privacy",
-        values: { phone: "1-800-323-8603",tty: "1-844-889-4357" },
+        values: { phone: "1-800-323-8603", tty: "1-844-889-4357" },
       },
       {
-        id: "opr",
         org: ["ICE Office of Professional Responsibility"],
         kind: "rights.kind.usGovernment",
         href: "https://www.ice.gov/about-ice/opr",
@@ -215,7 +204,7 @@ const GROUPS: Group[] = [
         finds: ["rights.opr.find1", "rights.opr.find2", "rights.opr.find3", "rights.opr.find4"],
         languages: "rights.opr.languages",
         privacy: "rights.opr.privacy",
-        values: { vanity: "833-4ICE-OPR",phone: "833-442-3677" },
+        values: { vanity: "833-4ICE-OPR", phone: "833-442-3677" },
       },
     ],
   },
@@ -225,8 +214,7 @@ const GROUPS: Group[] = [
     summary: "rights.situations.summary",
     resources: [
       {
-        id: "phila",
-        org: ["Office of Immigrant Affairs","City of Philadelphia"],
+        org: ["Office of Immigrant Affairs", "City of Philadelphia"],
         href: "https://www.phila.gov/departments/office-of-immigrant-affairs/resources/",
         title: "rights.phila.title",
         summary: "rights.phila.summary",
@@ -235,7 +223,6 @@ const GROUPS: Group[] = [
         privacy: "rights.phila.privacy",
       },
       {
-        id: "narf",
         org: ["Native American Rights Fund"],
         kind: "rights.kind.nonprofit",
         href: "https://narf.org/ice-resources-2026/",
@@ -247,7 +234,6 @@ const GROUPS: Group[] = [
         values: { phone: "(303) 447-8760" },
       },
       {
-        id: "ailLawyer",
         org: ["American Immigration Lawyers Association"],
         href: "https://www.ailalawyer.com/",
         title: "rights.ailLawyer.title",
@@ -257,7 +243,6 @@ const GROUPS: Group[] = [
         privacy: "rights.ailLawyer.privacy",
       },
       {
-        id: "immdef",
         org: ["Immigrant Defenders Law Center"],
         kind: "rights.kind.nonprofitCalifornia",
         href: "https://www.immdef.org/immigration-emergency",
@@ -271,7 +256,6 @@ const GROUPS: Group[] = [
     ],
   },
 ];
-
 
 // Laid out like Settings: on tablets and desktop, the groups are tabs in a
 // sidebar beside the open group; on phones, a list of the groups, each
@@ -292,11 +276,8 @@ export function RightsResources() {
   // Phones: Back from a topic returns to the list, like "All topics".
   useBackStep("rights", compact && chosen !== null, () => choose(null));
   useEffect(() => {
-    document.querySelector(".rights .split-pane")?.scrollTo(0, 0);
-    document.querySelector(".modal-layer[data-kind='rights'] .modal")?.scrollTo(0, 0);
-    const target = focusNext.current ? document.querySelector<HTMLElement>(focusNext.current) : null;
+    startAtTop("rights", focusNext.current);
     focusNext.current = null;
-    target?.focus({ preventScroll: true });
   }, [shown]);
 
   const items: SplitItem<GroupId>[] = GROUPS.map((g) => ({
@@ -411,7 +392,7 @@ function GroupPane({ group }: { group: Group }) {
           <p>{t("rights.warningBody")}</p>
         </div>
       </aside>
-      <ul className="resource-list" aria-labelledby="rights-pane-title">
+      <ul role="list" className="resource-list" aria-labelledby="rights-pane-title">
         {group.resources.map((resource) => {
           const values = { ...NAMES, ...resource.values };
           const tags = phoneTags(values);

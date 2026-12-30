@@ -28,14 +28,14 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { pushDatabaseError } from "@/lib/errors";
 import { UUID } from "@/lib/action-result";
-import { MAX_ALERT_CELLS } from "@/lib/push-cells";
+import { isCell, MAX_ALERT_CELLS } from "@/lib/push-cells";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export type PushError = "invalid" | "captcha" | "endpoint_taken" | "not_found" | "not_configured" | "failed";
 // The error is a code; the Alerts screen says what it means (lib/alerts/client.ts).
-export type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
-export type PushKeys = { endpoint: string; p256dh: string; auth: string };
+type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
+type PushKeys = { endpoint: string; p256dh: string; auth: string };
 
 // 32 random bytes in base64url, without padding.
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
@@ -47,11 +47,6 @@ const AUTH = /^[A-Za-z0-9_-]{22}$/;
 const ENDPOINT =
   /^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)\/[\x21-\x7e]*$/;
 const MAX_ENDPOINT_LENGTH = 1024;
-// The grid of lib/push-cells.ts: cell = row * 20000 + col, rows 0 to 9000,
-// columns 0 to 13846.
-const ROW = 20_000;
-const LAST_ROW = 9_000;
-const LAST_COL = 13_846;
 
 export async function createPushSubscription(
   input: PushKeys & { cells: number[]; secret: string; captchaToken: string },
@@ -144,12 +139,8 @@ function checkKeys(input: Record<string, unknown>): PushKeys | null {
 // 1 to MAX_ALERT_CELLS squares on the grid, sorted and without repeats.
 function checkCells(value: unknown): number[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ALERT_CELLS) return null;
-  for (const cell of value) {
-    if (!Number.isSafeInteger(cell) || cell < 0 || Math.floor(cell / ROW) > LAST_ROW || cell % ROW > LAST_COL) {
-      return null;
-    }
-  }
-  return [...new Set(value as number[])].sort((a, b) => a - b);
+  if (!value.every(isCell)) return null;
+  return [...new Set(value)].sort((a, b) => a - b);
 }
 
 function isId(value: unknown): value is string {

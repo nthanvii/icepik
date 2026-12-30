@@ -17,7 +17,6 @@ import { useId, type ReactNode } from "react";
 
 type Common = {
   className?: string;
-  viewBox?: string;
   /** The family's line width, in the icon's own units. */
   weight: number;
 };
@@ -28,7 +27,6 @@ export function MorphIcon({
   details,
   extra,
   className = "",
-  viewBox = "0 0 24 24",
   weight,
 }: Common & {
   /** The body's outer edge: one closed path, or several. */
@@ -48,7 +46,7 @@ export function MorphIcon({
   const size = { "--rest": `${weight * 2}px`, "--reach": `${reach * 2}px` } as React.CSSProperties;
   const grown = <path className="morph-grow" d={body} fill="none" stroke="currentColor" strokeLinejoin="round" />;
   return (
-    <svg className={`icon morph ${className}`.trim()} viewBox={viewBox} style={size} aria-hidden="true">
+    <svg className={`icon morph ${className}`.trim()} viewBox="0 0 24 24" style={size} aria-hidden="true">
       <defs>
         <clipPath id={`${id}b`}>
           <path d={body} />
@@ -91,18 +89,15 @@ export function MorphIcon({
 export function LineIcon({
   lines,
   className = "",
-  viewBox = "0 0 24 24",
   weight,
-  cap = "round",
 }: Common & {
   /** Each line runs from its end to its start when it is drawn again: write an
       arrow from its tip to its tail. */
   lines: string[];
-  cap?: "round" | "butt" | "square";
 }) {
-  const pen = { fill: "none", stroke: "currentColor", strokeLinecap: cap, strokeLinejoin: "round" } as const;
+  const pen = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
   return (
-    <svg className={`icon line ${className}`.trim()} viewBox={viewBox} aria-hidden="true">
+    <svg className={`icon line ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true">
       {lines.map((d) => (
         <path key={d} className="line-draw" d={d} pathLength={1} {...pen} strokeWidth={weight} />
       ))}

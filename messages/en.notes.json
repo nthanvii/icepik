@@ -169,7 +169,7 @@
     "refersTo": []
   },
   "alerts.stoppedExpired": {
-    "note": "Notice when the server no longer has this phone's alerts (not_found on open). Two or three lines.",
+    "note": "Notice when this phone is no longer signed up for alerts: the server doesn't have them any more, the browser dropped the subscription, or ICEPik has a new key. Two or three lines.",
     "screen": "notice",
     "tier": 1,
     "max": null,
@@ -189,7 +189,7 @@
     "refersTo": []
   },
   "alerts.stoppedBlocked": {
-    "note": "Notice when notification permission was taken away or the browser dropped the subscription. Two lines.",
+    "note": "Notice when notification permission was taken away. Two lines.",
     "screen": "notice",
     "tier": 1,
     "max": null,
@@ -320,28 +320,8 @@
     "labelOf": null,
     "refersTo": []
   },
-  "alerts.screenTitle": {
-    "note": "Heading of the Alerts screen and the label of its Settings section. Short.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "alerts.entryOn": {
     "note": "Settings main screen: status line under the Alerts entry. One line.",
-    "screen": "alerts",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "alerts.back": {
-    "note": "Button that leaves the Alerts screen.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -413,7 +393,7 @@
     "refersTo": []
   },
   "alerts.installStep1": {
-    "note": "Install step 1. One line.",
+    "note": "Install step 1, in a numbered list. Up to two lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -423,7 +403,7 @@
     "refersTo": []
   },
   "alerts.installStep2": {
-    "note": "Install step 2. One line.",
+    "note": "Install step 2, in a numbered list. Up to two lines.",
     "screen": "alerts",
     "tier": 1,
     "max": null,
@@ -441,7 +421,7 @@
     "tags": [],
     "labelOf": null,
     "refersTo": [
-      "alerts.screenTitle"
+      "settings.tabAlerts"
     ]
   },
   "alerts.iosTooOld": {
@@ -1520,7 +1500,29 @@
     "refersTo": []
   },
   "error.recoveryKeyNotReplaced": {
-    "note": "Password reset: the password changed, but the new key couldn't be made.",
+    "note": "Password reset: the password changed, but the new key couldn't be made or shown. The key the person used may no longer work, so the text must not tell them to use it again. “Settings” is the Settings menu.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.resetUnsure": {
+    "note": "Forgot password: ICEPik's answer never arrived, so nobody knows whether the new password is set. It must not say that the reset failed, nor send people to Log in: only pressing the form's button again shows the new recovery key.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": [
+      "recovery.resetButton"
+    ]
+  },
+  "error.recoveryKeyUnsure": {
+    "note": "“Make a new recovery key”: the answer with the new key never arrived. The old key may have been replaced already.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -1531,16 +1533,6 @@
   },
   "error.pushCaptcha": {
     "note": "Turning on alerts: the security check failed on the server.",
-    "screen": "error",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.pushEndpointTaken": {
-    "note": "Alerts: the server already has this browser's subscription.",
     "screen": "error",
     "tier": 1,
     "max": null,
@@ -4952,6 +4944,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "notice.loggedOutElsewhere": {
+    "note": "Message on the map, with a “Log in” button beside it (settings.loginButton): the saved account's session ended while ICEPik was open, without the person asking for it here. ICEPik goes on with a new, empty account.",
+    "screen": "map",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "notice.thanksConfirm": {
     "note": "Message after the person confirmed a sighting.",
     "screen": "map",
@@ -7711,31 +7713,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.placeNotSet": {
-    "note": "Second line of the Home and Work rows on the fifth setup step, when no place is saved.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.placeMove": {
     "note": "Button on the Home and Work rows when the place is saved. Lets the person choose it again on the map.",
     "screen": "setup",
     "tier": 2,
     "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placeSetOnMap": {
-    "note": "Button on the Home and Work rows when the place isn't saved yet. Lets the person choose it on the map.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 18,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -7753,92 +7735,12 @@
     "labelOf": "setup.placeMove",
     "refersTo": []
   },
-  "setup.placeSetOnMapAria": {
-    "note": "Accessible name of the Set on map button of a Home or Work row. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 40,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.placeSetOnMap",
-    "refersTo": []
-  },
-  "setup.placeRemove": {
-    "note": "Button on the Home and Work rows that removes the saved place from this device.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placeRemoveAria": {
-    "note": "Accessible name of the Remove button of a Home or Work row. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 40,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.placeRemove",
-    "refersTo": []
-  },
-  "setup.placeRemoved": {
-    "note": "Status line, read by screen readers, after Home or Work was removed.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 50,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.customSaved": {
     "note": "Second line of each other saved place (a school, a clinic…) on the fifth setup step.",
     "screen": "setup",
     "tier": 2,
     "max": 30,
     "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.customDelete": {
-    "note": "Button on each other saved place on the fifth setup step. Deletes the place from this device.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 14,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.customDeleteAria": {
-    "note": "Accessible name of the Delete button of another saved place. Read by screen readers. Not shown.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
-    "tags": [],
-    "labelOf": "setup.customDelete",
-    "refersTo": []
-  },
-  "setup.customDeleted": {
-    "note": "Status line, read by screen readers, after another saved place was deleted.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 60,
-    "placeholders": {
-      "place": "Home, Work or a place the person named (up to 40 characters, typed by them, never translated)"
-    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -8102,10 +8004,10 @@
     "refersTo": []
   },
   "setup.doneFooter": {
-    "note": "Last paragraph of the last setup step. “Settings” is the Settings menu.",
+    "note": "Last paragraph of the last setup step, under a list that includes location. “Settings” is ICEPik's own Settings menu; the browser's or the phone's settings are something else. Three lines on a phone.",
     "screen": "setup",
     "tier": 2,
-    "max": 90,
+    "max": 170,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -8377,7 +8279,7 @@
     ],
     "labelOf": null,
     "refersTo": [
-      "alerts.screenTitle"
+      "settings.tabAlerts"
     ]
   },
   "policy.privacy.pushCompanies": {

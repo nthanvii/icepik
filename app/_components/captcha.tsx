@@ -23,6 +23,7 @@ type Turnstile = {
       sitekey: string;
       action?: string;
       theme?: "dark" | "light" | "auto";
+      size?: "normal" | "compact";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -38,7 +39,14 @@ declare global {
   }
 }
 
+// A request can hang without failing. After this long the check couldn't load.
+const LOAD_LIMIT_MS = 20_000;
+// The check is 300 px wide. In a narrower box, on the smallest phones, it's
+// drawn in Cloudflare's narrower and higher shape.
+const FULL_WIDTH = 300;
+
 let loading: Promise<Turnstile> | null = null;
+let tries = 0;
 
 // Loaded on demand, and only after the person has agreed to the policy.
 function loadTurnstile() {
@@ -46,14 +54,23 @@ function loadTurnstile() {
     if (window.turnstile) return resolve(window.turnstile);
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    // The browser would let a second request for the same address wait for the
+    // first one, which hangs.
+    if (tries++) script.src += `&try=${tries}`;
     script.async = true;
     // Forget a failed load, so the next attempt fetches the script again.
     const fail = () => {
+      window.clearTimeout(limit);
       loading = null;
       script.remove();
       reject();
     };
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : fail());
+    const limit = window.setTimeout(fail, LOAD_LIMIT_MS);
+    script.onload = () => {
+      if (!window.turnstile) return fail();
+      window.clearTimeout(limit);
+      resolve(window.turnstile);
+    };
     script.onerror = fail;
     document.head.appendChild(script);
   });
@@ -75,6 +92,7 @@ function draw(turnstile: Turnstile, box: HTMLElement, latest: { current: Report 
     sitekey: SITE_KEY,
     action: latest.current.action,
     theme,
+    size: box.dataset.size === "compact" ? "compact" : "normal",
     callback: (token) => latest.current.onToken(token),
     "expired-callback": () => latest.current.onToken(null),
     "error-callback": () => {
@@ -107,13 +125,18 @@ export function Captcha({ action, onToken, onError, resetKey = 0 }: Report & { r
 
   useEffect(() => {
     let cancelled = false;
+    const room = box.current!;
+    // The check's place is kept free until it comes, so nothing moves then.
+    if (room.clientWidth < FULL_WIDTH) room.dataset.size = "compact";
     loadTurnstile().then(
       (turnstile) => {
         if (cancelled || !box.current) return;
         widget.current = draw(turnstile, box.current, latest);
       },
       () => {
-        if (!cancelled) latest.current.onError();
+        if (cancelled) return;
+        room.hidden = true;
+        latest.current.onError();
       },
     );
 

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 /**
  * Enter in a form with several boxes goes to the next one while that is still
  * empty, as a phone keyboard's "Next" key promises, instead of sending a form
@@ -17,23 +19,29 @@ export function enterToNextEmpty(event: React.KeyboardEvent<HTMLFormElement>) {
 }
 
 /**
- * After a form shows an error, put the cursor back in the field that needs
- * fixing and select what's in it, so typing replaces it. `prefer` picks one
- * field when a message marks several (a wrong login marks the username and
- * the password, but the password is the likelier mistake). Waits a frame so
- * the error's aria-invalid is on the page first.
+ * After a form shows an error, puts the cursor back in the field that needs
+ * fixing and selects what's in it, so typing replaces it. Call the function
+ * together with setting the message: focus moves once that message is on the
+ * page, and the field's aria-invalid with it. `prefer` picks one field when a
+ * message marks several (a wrong login marks the username and the password,
+ * but the password is the likelier mistake).
  */
-export function focusInvalid(form: HTMLFormElement | null, prefer?: string) {
-  if (!form) return;
-  window.requestAnimationFrame(() => {
+export function useFocusInvalid(message: object | null) {
+  const asked = useRef<{ form: HTMLFormElement; prefer?: string } | null>(null);
+  useEffect(() => {
+    if (!message || !asked.current) return;
+    const { form, prefer } = asked.current;
+    asked.current = null;
     const marked = 'input[aria-invalid="true"]:not([hidden]):not(:disabled)';
     const field =
       (prefer ? form.querySelector<HTMLInputElement>(`${marked}${prefer}`) : null) ??
       form.querySelector<HTMLInputElement>(marked);
-    if (!field) return;
-    field.focus();
-    field.select();
-  });
+    field?.focus();
+    field?.select();
+  }, [message]);
+  return (form: HTMLFormElement, prefer?: string) => {
+    asked.current = { form, prefer };
+  };
 }
 
 /**
@@ -59,6 +67,21 @@ export function keepFocusInList(button: HTMLElement) {
     const target = near?.querySelector<HTMLElement>("button:not(:disabled)") ?? after;
     target?.focus();
   });
+}
+
+/**
+ * A dialog shows its next page or section: it starts at the top, with focus on
+ * `focus` in it (its heading, say), so keyboard users carry on from there and
+ * screen readers read it. `kind`: the caller's own dialog, as another one can
+ * wait behind it. While it waits there itself, nothing moves.
+ * Returns the dialog.
+ */
+export function startAtTop(kind: string, focus: string | null = null) {
+  const dialog = document.querySelector<HTMLElement>(`.modal-layer[data-kind="${kind}"]:not([hidden])`);
+  if (!dialog) return null;
+  for (const box of [dialog, ...dialog.querySelectorAll(".modal, .split-pane")]) box.scrollTo(0, 0);
+  if (focus) dialog.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+  return dialog;
 }
 
 /** Focus the first of these that is on screen and can take focus. */

@@ -242,6 +242,11 @@ function pageStubs() {
         userVisibleOnly: options?.userVisibleOnly === true,
         hasKey: Boolean(options?.applicationServerKey),
       });
+      // "Block", when the browser asks.
+      if (sessionStorage.getItem("__block")) {
+        sessionStorage.setItem("__perm", "denied");
+        return Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
+      }
       // As browsers do: one that is there already is handed out again.
       const state = read() ?? {
         endpoint: `https://fcm.googleapis.com/fcm/send/alerts-test-${b64(18)}`,
@@ -256,6 +261,12 @@ function pageStubs() {
       return Promise.resolve(make(read()));
     };
   }
+  // "__offline": the worker's file can't be downloaded.
+  const register = ServiceWorkerContainer.prototype.register;
+  ServiceWorkerContainer.prototype.register = function () {
+    if (sessionStorage.getItem("__offline")) return Promise.reject(new TypeError("Failed to register a ServiceWorker"));
+    return register.apply(this, arguments);
+  };
   const realFetch = window.fetch;
   window.fetch = function (input, init) {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -515,6 +526,21 @@ async function holdCreate(page) {
   };
 }
 
+// A limit of the app's runs out after 1 second in this page.
+const hurry = (page, limit) =>
+  page.evaluate((limit) => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => real(run, ms === limit ? 1000 : ms, ...rest);
+  }, limit);
+
+// ICEPik comes back into view, after this many hours.
+const comeBack = (page, hours = 0) =>
+  page.evaluate((hours) => {
+    const now = Date.now;
+    if (hours) Date.now = () => now() + hours * 3600_000 + 1000;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hours);
+
 // Settings, Alerts, as a person gets there; then the box and the button.
 async function openAlertsScreen(page) {
   await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
@@ -766,6 +792,25 @@ if (wants("enable") || wants("push") || wants("tap")) {
     check("The only place switched off meanwhile: alerts go off again, on the server too", (await mockRows()).length === 0 && (await settings(page)).on === false);
     await clearMockRows();
     await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
+    await alerts(page, "disableAlerts");
+
+    // The server's answer hangs: "Turning on…" ends (after 30 s, here 1 s),
+    // and a row that turns out to be there after all is deleted.
+    await clearMockRows();
+    await alerts(page, "updateAlertSettings", { placeIds: ["home"] });
+    await alerts(page, "prepareAlerts");
+    const hung = await holdCreate(page);
+    await hurry(page, 30000);
+    await startEnabling(page);
+    await hung.there();
+    await rememberDevice(page);
+    const ended = await page.evaluate(() => Promise.race([window.__enabling, new Promise((resolve) => setTimeout(() => resolve(null), 5000))]));
+    check("Turning alerts on ends when the server doesn't answer, and says so", ended?.ok === false && /couldn't reach its server/.test(ended.message), JSON.stringify(ended));
+    check("...with the browser's subscription ended", (await page.evaluate(() => sessionStorage.getItem("__pushStub"))) === null);
+    await hung.letGo();
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+    check("...and a late answer's row is deleted on the server", (await mockRows()).length === 0 && (await settings(page)).on === false, `${(await mockRows()).length} rows`);
+    await clearMockRows();
     await alerts(page, "disableAlerts");
     await enableWith(page, { placeIds: ["home", "test-place-clinic"], distanceMiles: 1 });
   }
@@ -1233,6 +1278,86 @@ if (wants("sync")) {
   check("Turning the last-opened option off with places switched on reaches the server", (await alerts(page, "updateAlertSettings", { placeIds: ["home"] })).ok && (await alerts(page, "updateAlertSettings", { lastLocation: false })).ok && (await settle()));
   check("...and forgets the last-opened spot", (await readCopy(page, ["last"]))?.last === null);
 
+  // Coming back to an ICEPik that stayed open: after an hour the spot is taken
+  // again, from the first position after that or from one found just before.
+  await alerts(page, "updateAlertSettings", { lastLocation: true });
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last, 5000, "the last spot").catch(() => undefined);
+  const moveTo = async (lat) => {
+    remember(String(lat));
+    await context.setGeolocation({ latitude: lat, longitude: HERE.lng, accuracy: 20 });
+    await sleep(1500);
+  };
+  const spotIs = async (lat) => {
+    await waitFor(async () => (await readCopy(page, ["last"]))?.last?.lat === lat, 4000, "the spot").catch(() => undefined);
+    return (await readCopy(page, ["last"]))?.last?.lat === lat && (await settle({ lat, lng: lastSpot.lng }));
+  };
+  const away = [0.05, 0.1, 0.15, 0.2].map((step) => Math.round((lastSpot.lat + step) * 1000) / 1000);
+  await moveTo(away[0]);
+  await comeBack(page);
+  await sleep(1000);
+  check("Coming back within the hour leaves the last-opened spot", await spotIs(lastSpot.lat));
+  await comeBack(page, 1);
+  await sleep(1000);
+  const old = (await readCopy(page, ["last"]))?.last?.lat;
+  await moveTo(away[1]);
+  check("Coming back after an hour: the first position after that becomes the last-opened spot", old === lastSpot.lat && (await spotIs(away[1])));
+  await moveTo(away[2]);
+  check("...and only the first one", await spotIs(away[1]));
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 3600_000 + 1000;
+  });
+  await moveTo(away[3]);
+  await comeBack(page);
+  check("...and a position found just before coming back counts too", await spotIs(away[3]));
+
+  // Location blocked for ICEPik: the spot is forgotten. Its question only
+  // closed: it stays.
+  const answerIs = (answer) =>
+    page.evaluate((answer) => {
+      localStorage.setItem("icepik.location", answer);
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.location" }));
+    }, answer);
+  await answerIs("denied");
+  await sleep(1000);
+  check("The browser's question about location closed: the spot stays", Boolean((await readCopy(page, ["last"]))?.last));
+  await answerIs("granted");
+  await page.evaluate(() => sessionStorage.setItem("__perm", "granted"));
+  await context.clearPermissions();
+  await context.grantPermissions(["notifications"], { origin: url });
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last === null, 5000, "the spot to go").catch(() => undefined);
+  check("Location blocked: the last-opened spot is forgotten, on the server too", (await readCopy(page, ["last"]))?.last === null && (await settle()));
+  await alerts(page, "updateAlertSettings", { lastLocation: false });
+
+  // Allowed only once, or reset: the browser would ask again.
+  await context.grantPermissions(["notifications", "geolocation"], { origin: url });
+  await alerts(page, "updateAlertSettings", { lastLocation: true });
+  await reload(page);
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last, 10000, "the last spot").catch(() => undefined);
+  const again = Boolean((await readCopy(page, ["last"]))?.last);
+  await context.clearPermissions();
+  await answerIs("denied");
+  await sleep(1500);
+  const state = await page.evaluate(async () => (await navigator.permissions.query({ name: "geolocation" })).state);
+  check("Location allowed only once: the last-opened spot stays, on the server too", again && state === "prompt" && Boolean((await readCopy(page, ["last"]))?.last), `${again}, ${state}`);
+  const hint = async () => {
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="alerts"]');
+    await opened(page);
+    await sleep(500);
+    const text = await page.locator(".settings").innerText();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    return /near the spot where you most recently opened/.test(text) ? /there is no spot to watch/.test(text) : null;
+  };
+  check("...and the Alerts screen doesn't say that there is none", (await hint()) === false);
+  await context.grantPermissions(["notifications"], { origin: url });
+  await reload(page);
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last === null, 5000, "the spot to go").catch(() => undefined);
+  await sleep(600);
+  check("...and with location blocked, it goes at the next open, and the screen says so", (await hint()) === true && (await readCopy(page, ["last"]))?.last === null);
+  await alerts(page, "updateAlertSettings", { lastLocation: false });
+
   // Places renamed or removed on the map.
   await page.evaluate(() => {
     localStorage.setItem("icepik.places", JSON.stringify({ work: JSON.parse(localStorage.getItem("icepik.places")).work }));
@@ -1280,11 +1405,47 @@ if (wants("stop")) {
   check("...with a notice", (await notices(page)).some((t) => /notifications for ICEPik were blocked/.test(t)));
   await page.evaluate(() => sessionStorage.removeItem("__perm"));
 
+  // The same while ICEPik stays open.
+  await enableWith(page);
+  await watchNotices(page);
+  await clearMockRequests();
+  await page.evaluate(() => {
+    sessionStorage.setItem("__perm", "denied");
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await waitFor(async () => (await settings(page)).on === false, 5000, "alerts off").catch(() => undefined);
+  await sleep(500);
+  check("Permission taken away while ICEPik is open: alerts turn off on coming back", (await settings(page)).on === false && (await mockRows()).length === 0);
+  check("...with a notice, and one delete", (await notices(page)).some((t) => /were blocked/.test(t)) && (await pushCalls()).join() === "push_delete", (await pushCalls()).join());
+  await page.evaluate(() => sessionStorage.removeItem("__perm"));
+
   await enableWith(page);
   await page.evaluate(() => sessionStorage.removeItem("__pushStub"));
   await reload(page);
+  await watchNotices(page);
   await waitFor(async () => (await settings(page)).on === false, 10000, "alerts off").catch(() => undefined);
   check("Subscription gone from the browser: alerts turn off on open", (await settings(page)).on === false && (await mockRows()).length === 0);
+  const endedSays = async () => {
+    await waitFor(async () => (await notices(page)).length > 0, 3000, "the notice").catch(() => undefined);
+    const said = (await notices(page)).join(" | ");
+    return [/no longer signed up/.test(said) && !/blocked/.test(said), said];
+  };
+  check("...and the notice doesn't speak of blocked notifications", ...(await endedSays()));
+
+  // ICEPik has a new VAPID key, or what the phone kept is damaged.
+  for (const [what, damage] of [["The subscription was made with another key", { vapidKey: "another-key" }], ["The phone's copy is damaged", { id: 7 }]]) {
+    await clearMockRows();
+    await enableWith(page);
+    await writeCopyKey(page, "device", { ...(await readCopy(page, ["device"])).device, ...damage });
+    await reload(page);
+    await watchNotices(page);
+    await waitFor(async () => (await settings(page)).on === false, 5000, "alerts off").catch(() => undefined);
+    check(`${what}: alerts turn off on open`, (await settings(page)).on === false && (damage.id === 7 || (await mockRows()).length === 0));
+    check("...with the notice that this phone is no longer signed up", ...(await endedSays()));
+    if ((await settings(page)).on) await alerts(page, "disableAlerts");
+  }
+  await clearMockRows();
 
   // A new endpoint the worker couldn't hand over is sent on open.
   await enableWith(page);
@@ -1434,6 +1595,35 @@ if (wants("teardown")) {
     r.log.includes("unsubscribe") && !r.seen.workers && !r.seen.database && r.s.on === false,
     `${r.log.join(",")} | ${JSON.stringify(r.seen)}`,
   );
+  const goes = async () => {
+    const left = (await mockRows()).length;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+    return [left === 1 && (await mockRows()).length === 0, `${left} rows, then ${(await mockRows()).length}`];
+  };
+  check("...and the server's row goes once the connection is back", ...(await goes()));
+  await clearMockRows();
+
+  // Closed while the server doesn't answer: no alert may come any more.
+  await enableWith(page);
+  let first = true;
+  await page.route(`${url}/`, (route) => {
+    if (!first || !route.request().headers()["next-action"]) return route.continue();
+    first = false;
+  });
+  await page.evaluate(() => {
+    window.__alertLog.length = 0;
+    void window.__icepikAlerts.disableAlerts();
+  });
+  const stops = () => page.evaluate(() => window.__alertLog.some((e) => e.name === "unsubscribe"));
+  await waitFor(stops, 3000, "the subscription to end").catch(() => undefined);
+  check("Turning off on a connection that hangs: the phone stops at once, not after the server's 10 seconds", await stops());
+  const kept = (await mockRows()).length;
+  await reload(page);
+  await waitFor(async () => (await settings(page)).on === false && (await mockRows()).length === 0, 10000, "the row to go").catch(() => undefined);
+  await page.unroute(`${url}/`);
+  check("...and closed meanwhile, the next open deletes the server's row", kept === 1 && (await settings(page)).on === false && (await mockRows()).length === 0, `${kept} rows, then ${(await mockRows()).length}`);
+  if ((await settings(page)).on) await alerts(page, "disableAlerts");
   await clearMockRows();
 
   // Clear this device, on /.
@@ -1456,6 +1646,44 @@ if (wants("teardown")) {
     (await pushCalls()).includes("push_delete") && clearLog.includes("unsubscribe") && !seen.workers && !seen.database && (await settings(page)) === null && (await mockRows()).length === 0,
     `${clearLog.join(",")} | ${JSON.stringify(seen)}`,
   );
+
+  // The same on a connection that hangs: the delete is sent again at the end.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await savePlaces(page);
+  await enableWith(page);
+  let stuck = 0;
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] && stuck++ === 0 ? undefined : route.fallback()));
+  await hurry(page, 10000);
+  await page.click(rail ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
+  await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+  check("Clear this device while the connection hangs: the server's row goes once it is back", stuck > 0 && (await mockRows()).length === 0, `${(await mockRows()).length} rows, ${stuck} requests`);
+  await page.unroute(`${url}/`);
+  await clearMockRows();
+
+  // And without any connection.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await savePlaces(page);
+  await enableWith(page);
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback()));
+  await page.click(rail ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
+  await sleep(1000);
+  await page.unroute(`${url}/`);
+  check("Clear this device offline: the server's row goes once the connection is back", ...(await goes()));
+  await clearMockRows();
 
   // Clear this device while alerts are being turned on, before the server's
   // answer is here: it comes while the device is being cleared, or not in time.
@@ -1495,11 +1723,17 @@ if (wants("teardown")) {
     await clearMockRows();
   }
 
-  // Clear this device, in a second tab.
+  // Clear this device, in a second tab. The reload leaves out the setup, as
+  // before.
+  await page.reload({ waitUntil: "domcontentloaded" });
   await agree(page);
   await savePlaces(page);
   await enableWith(page);
-  const second = await openPage(context, { consent: false });
+  // The subscription is the browser's: the second tab has it too.
+  const stub = await page.evaluate(() => sessionStorage.getItem("__pushStub"));
+  const second = await openPicture(context);
+  await second.evaluate((stub) => sessionStorage.setItem("__pushStub", stub), stub);
+  await second.goto(url, { waitUntil: "domcontentloaded" });
   await waitForMap(second);
   await clearMockRequests();
   await second.click((await second.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
@@ -1600,6 +1834,11 @@ if (wants("screen")) {
   const calls = () => page.evaluate(() => window.__alertLog.map((e) => e.name));
   const status = () => page.locator(".settings [role=status]").last().textContent();
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+  const focusedOn = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return `focus on ${el?.tagName.toLowerCase()}.${el?.className} "${el?.textContent?.trim().slice(0, 40)}"`;
+    });
   const tap = async () => {
     await page.evaluate(() => (window.__alertLog.length = 0));
     await page.click(".settings .primary-button", { force: true });
@@ -1639,7 +1878,7 @@ if (wants("screen")) {
   check("...with the line about farther alerts", (await page.locator(".settings").textContent()).includes("a little farther away"));
 
   const text = await page.locator(".settings").textContent();
-  check("An unset place says Not set and can't be switched on", text.includes("Not set") && (await page.locator("#alert-place-work").evaluate((el) => el.closest("label").querySelector("input").disabled)));
+  check("An unset place says Not set and can't be switched on", text.includes("Not set") && (await page.locator("#alert-place-work-label").evaluate((el) => el.closest("label").querySelector("input").disabled)));
   const order = await page.evaluate(() => {
     const at = (el) => (el ? [...document.querySelectorAll("*")].indexOf(el) : -1);
     const heading = document.querySelector("#alerts-warning-title");
@@ -1656,14 +1895,14 @@ if (wants("screen")) {
   check("No place and an unticked box: the tap calls neither subscribe nor the server", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and a polite live region says why", (await status()).length > 0, await status());
 
-  await page.locator("#alert-place-home").evaluate((el) => el.closest("label").querySelector("input").click());
+  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => (await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch on");
   await tap();
   log = await calls();
   check("A place on but the box unticked: neither is called", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and the message asks for the box", (await status()).includes("Tick the box"), await status());
 
-  await page.locator("#alert-place-home").evaluate((el) => el.closest("label").querySelector("input").click());
+  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => !(await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch off");
   await page.locator('.settings input[type="checkbox"]:not([role])').check();
   await tap();
@@ -1671,7 +1910,7 @@ if (wants("screen")) {
   check("The box ticked but no place on: neither is called", !log.includes("subscribe") && !log.includes("action"), log.join(","));
   check("...and the message asks for a place", (await status()).includes("at least one place"), await status());
 
-  await page.locator("#alert-place-home").evaluate((el) => el.closest("label").querySelector("input").click());
+  await page.locator("#alert-place-home-label").evaluate((el) => el.closest("label").querySelector("input").click());
   await waitFor(async () => (await settings(page))?.placeIds?.includes("home"), 5000, "Home to switch on");
   await sleep(1500);
   await clearMockRows();
@@ -1689,6 +1928,17 @@ if (wants("screen")) {
   check("...with the 30-day line and Turn off alerts", (await page.locator(".settings").textContent()).includes("30 days") && (await page.getByRole("button", { name: either("Turn off alerts") }).count()) === 1);
 
   const lastBox = page.locator("#last-label").locator("xpath=ancestor::label//input");
+  const lastHint = () => page.locator("#last-label").locator("xpath=ancestor::label").textContent();
+  const hints = {};
+  for (const answer of ["denied", "unavailable", "granted"]) {
+    await page.evaluate((answer) => {
+      localStorage.setItem("icepik.location", answer);
+      window.dispatchEvent(new StorageEvent("storage", { key: "icepik.location" }));
+    }, answer);
+    await sleep(100);
+    hints[answer] = /isn't allowed/.test(await lastHint());
+  }
+  check("The option's hint says that location isn't allowed only when it is refused", hints.denied && !hints.unavailable && !hints.granted, JSON.stringify(hints));
   await lastBox.click();
   check("Turning on the last-opened option shows its warning first", (await page.locator("#last-title").count()) === 1 && (await settings(page)).lastLocation === false);
   check("...with focus on its heading", (await focusedText()) === "Alerts near where you last opened ICEPik", await focusedText());
@@ -1698,23 +1948,87 @@ if (wants("screen")) {
   check(
     "Cancel leaves it off and returns focus to the switch",
     (await settings(page)).lastLocation === false && (await focusedLabel()) === "last-label",
-    await page.evaluate(() => {
-      const el = document.activeElement;
-      return `focus on ${el?.tagName.toLowerCase()}.${el?.className} "${el?.textContent?.trim().slice(0, 40)}"`;
-    }),
+    await focusedOn(),
   );
   await lastBox.click();
   await page.getByRole("button", { name: either("Turn on", true) }).click();
   await waitFor(async () => (await settings(page)).lastLocation === true, 5000, "the last-opened option");
   check("Turn on in that warning switches it on", true);
+  await waitFor(async () => (await focusedLabel()) === "last-label", 3000, "focus").catch(() => {});
+  check("...and returns focus to the switch too", (await focusedLabel()) === "last-label", await focusedOn());
   await lastBox.click();
   await waitFor(async () => (await settings(page)).lastLocation === false, 5000, "the option to switch off");
   check("Turning it off needs no confirmation", (await page.locator("#last-title").count()) === 0);
 
+  // The server takes its time.
+  const slow = async (route) => {
+    if (route.request().headers()["next-action"]) await sleep(1500);
+    await route.continue();
+  };
+  await page.route(`${url}/`, slow);
   await page.getByRole("button", { name: either("Turn off alerts") }).click();
+  await sleep(700);
+  check("While alerts are being turned off, focus stays on the button, which says so", (await focusedText()) === "Turning off…", await focusedOn());
   await waitFor(async () => (await mockRows()).length === 0, 15000, "the server row to go");
+  await page.unroute(`${url}/`, slow);
+  await page.waitForSelector("#alerts-warning-title");
   check("Turn off alerts deletes the server row and shows the warning again", (await page.locator("#alerts-warning-title").count()) === 1);
   check("...with the box unticked again", !(await page.locator('.settings input[type="checkbox"]:not([role])').isChecked()));
+
+  // Whether a press turns them on, once the screen says it can.
+  const turnsOn = async () => {
+    await page.locator('.settings input[type="checkbox"]:not([role])').check();
+    await page.getByText("Ready to turn on.").waitFor({ timeout: 5000 }).catch(() => undefined);
+    await page.click(".settings .primary-button", { force: true });
+    const on = await page.waitForSelector("#alerts-on-title", { timeout: 5000 }).then(() => true, () => false);
+    if (on) await rememberDevice(page);
+    return on;
+  };
+  const turnOffAgain = async () => {
+    await page.getByRole("button", { name: either("Turn off alerts") }).click();
+    await page.waitForSelector("#alerts-warning-title");
+  };
+  let onAgain = await turnsOn();
+  check("They can be turned on again at once, without leaving Alerts", onAgain && (await mockRows()).length === 1, await status());
+  if (onAgain) await turnOffAgain();
+
+  // Alerts open in two tabs. Leaving them in one removes the worker of both;
+  // the other has it again when the person comes back to it.
+  const twin = await openPage(context, { consent: false });
+  await waitForMap(twin);
+  await openAlertsScreen(twin);
+  await twin.click("#settings-tab-general");
+  await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+  await twin.close();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waitFor(async () => (await footprint(page)).workers === 1, 5000, "the worker to come back").catch(() => undefined);
+  check("Alerts closed in another tab: this one gets its worker back when the person returns", (await footprint(page)).workers === 1);
+  onAgain = await turnsOn();
+  check("...and alerts can be turned on", onAgain, await status());
+  if (onAgain) await turnOffAgain();
+
+  // Without a connection when Alerts opens, so the worker can't come.
+  const needs = () => page.locator(".settings .button-row + .detail-hint").textContent();
+  const gotReady = () => waitFor(async () => (await needs()) === "Ready to turn on.", 5000, "alerts to get ready").then(() => true, () => false);
+  for (const [name, again] of [
+    ["they get ready once the connection is back", () => page.evaluate(() => window.dispatchEvent(new Event("online")))],
+    ["a press that finds them not ready makes the next one work", tap],
+  ]) {
+    await page.click("#settings-tab-general");
+    await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
+    await page.evaluate(() => sessionStorage.setItem("__offline", "yes"));
+    await page.click("#settings-tab-alerts");
+    await page.locator('.settings input[type="checkbox"]:not([role])').check();
+    await sleep(500);
+    const missing = await needs();
+    await page.evaluate(() => {
+      sessionStorage.removeItem("__offline");
+      window.__alertLog.length = 0;
+    });
+    await again();
+    const ready = await gotReady();
+    check(`Alerts opened without a connection: ${name}`, missing === "Still needed: wait while alerts get ready." && ready && !(await calls()).includes("subscribe"), `${missing} -> ${await needs()}`);
+  }
 
   await page.click("#settings-tab-general");
   await waitFor(async () => (await footprint(page)).workers === 0, 10000, "the worker to go");
@@ -1794,6 +2108,11 @@ if (wants("screen")) {
   await waitFor(async () => !(await page.locator(".settings").textContent()).includes("wait while alerts get ready"), 20000, "alerts to get ready").catch(() => undefined);
   await page.locator(".settings input[type=checkbox]:not([role])").check();
   check("...and nothing is still missing", (await page.locator(".settings").textContent()).includes("Ready to turn on"), (await page.locator(".settings .button-row + .detail-hint").textContent()));
+  await page.evaluate(() => sessionStorage.setItem("__block", "yes"));
+  await button.click();
+  await help.waitFor();
+  await sleep(300);
+  check("Notifications blocked when the browser asks: focus goes to what explains it", (await focusedText()).startsWith("Notifications are blocked for ICEPik."), await focusedOn());
   await context.close();
 }
 

@@ -1972,7 +1972,7 @@
           "why": "Meaning review: “recibir uno” suggests that a code is sent; the glossary asks for “muestra”.",
           "predicted": "No new flag, and no more lines than the English in fit.mjs.",
           "observed": "No screen state shows this text, so fit.mjs did not measure it. It keeps to its note's max, if it has one. No new flag; i18n:check passes.",
-          "result": "kept",
+          "result": "revised",
           "by": "Claude Opus 5.6",
           "stage": "task 8",
           "date": "2026-12-25",
@@ -3184,35 +3184,95 @@
         {
           "n": 17,
           "lang": "es",
+          "key": "error.recoveryKeyNotReplaced",
+          "from": "Su contraseña cambió, pero ICEPik no pudo crear su nuevo código de recuperación. Cambie la contraseña otra vez con el mismo código para que ICEPik le muestre uno.",
+          "to": "Su contraseña cambió, pero ICEPik no pudo mostrarle su nuevo código de recuperación. Entre con su contraseña nueva y cambie el código en Ajustes.",
+          "why": "The used key may no longer work, so the English now sends people to Log in and Settings instead of a second reset.",
+          "predicted": "No flag, and it fits: messages in the account forms wrap freely.",
+          "observed": "No flag after the stamp; the message wraps in the form at 390x844.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 210
+        },
+        {
+          "n": 18,
+          "lang": "id",
+          "key": "error.recoveryKeyNotReplaced",
+          "from": "Password Anda sudah diganti, tapi ICEPik tidak bisa membuat kode cadangan Anda yang baru. Ganti password sekali lagi dengan kode yang sama untuk mendapatkannya.",
+          "to": "Password Anda sudah diganti, tapi ICEPik tidak bisa menampilkan kode cadangan Anda yang baru. Login dengan password baru Anda, lalu buat kode baru di Setting.",
+          "why": "The used key may no longer work, so the English now sends people to Log in and Settings instead of a second reset.",
+          "predicted": "No flag, and it fits: messages in the account forms wrap freely.",
+          "observed": "No flag after the stamp; the message wraps in the form at 390x844.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 211
+        },
+        {
+          "n": 19,
+          "lang": "es",
+          "key": "setup.doneFooter",
+          "from": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí.",
+          "to": "Puede cambiar todo esto en Ajustes, y también ver los pasos otra vez ahí. Para apagar la ubicación, use los ajustes de su navegador o teléfono.",
+          "why": "Location can't be turned off in ICEPik, so the English now says where it can.",
+          "predicted": "No flag; three lines under the list in the setup at 390x844, and nothing is cut.",
+          "observed": "No flag after the stamp. It is the last paragraph of a page that scrolls, so its length cuts nothing.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 212
+        },
+        {
+          "n": 20,
+          "lang": "id",
+          "key": "setup.doneFooter",
+          "from": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana.",
+          "to": "Semua ini bisa diganti di Setting, dan langkah awal ini bisa dibuka lagi di sana. Untuk mematikan lokasi, pakai setting browser atau HP Anda.",
+          "why": "Location can't be turned off in ICEPik, so the English now says where it can.",
+          "predicted": "No flag; three lines under the list in the setup at 390x844, and nothing is cut.",
+          "observed": "No flag after the stamp. It is the last paragraph of a page that scrolls, so its length cuts nothing.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "refactoring, stage 3",
+          "date": "2026-12-29",
+          "seq": 213
+        },
+        {
+          "n": 21,
+          "lang": "es",
           "key": "error.outdated",
           "from": "ICEPik se actualizó. Copie lo que escribió y quiera guardar, y vuelva a cargar la página.",
           "to": "Esto no se envió: ICEPik se actualizó. Copie lo que quiera guardar y vuelva a cargar la página, o cierre ICEPik por completo y ábralo otra vez.",
           "why": "The English now says that nothing was sent, and what to do in the installed app.",
           "predicted": "No new flag, and it fits on a 320 px phone.",
-          "observed": null,
-          "result": "open",
+          "observed": "No new flag. It fits at 320 px in 16 px text, and the owner saw the picture on 30 December 2026.",
+          "result": "kept",
           "by": "agent",
           "stage": "review of pull request 45",
           "date": "2026-12-30",
-          "seq": 210
+          "seq": 214
         },
         {
-          "n": 18,
+          "n": 22,
           "lang": "id",
           "key": "error.outdated",
           "from": "ICEPik sudah diperbarui. Salin dulu tulisan yang mau Anda simpan, lalu buka ulang (reload) halamannya.",
           "to": "Ini belum terkirim: ICEPik sudah diperbarui. Salin dulu yang mau Anda simpan, lalu buka ulang (reload) halamannya, atau tutup ICEPik sepenuhnya dan buka lagi.",
           "why": "The English now says that nothing was sent, and what to do in the installed app.",
           "predicted": "No new flag, and it fits on a 320 px phone.",
-          "observed": null,
-          "result": "open",
+          "observed": "No new flag. It fits at 320 px in 16 px text, and the owner saw the picture on 30 December 2026.",
+          "result": "kept",
           "by": "agent",
           "stage": "review of pull request 45",
           "date": "2026-12-30",
-          "seq": 211
+          "seq": 215
         },
         {
-          "n": 19,
+          "n": 23,
           "lang": "es",
           "key": "policy.privacy.nobodySeesWho",
           "from": "<lead>Nadie más puede ver quién publicó un reporte ni quién dijo que ICE sigue ahí.</lead> Esa conexión con la persona se borra en menos de una hora después de que el reporte sale del mapa. Guardamos el reporte mismo, sin esa conexión, para medir qué tan exactos son los reportes.",
@@ -3224,10 +3284,10 @@
           "by": "agent",
           "stage": "privacy notice",
           "date": "2026-12-30",
-          "seq": 212
+          "seq": 216
         },
         {
-          "n": 20,
+          "n": 24,
           "lang": "es",
           "key": "setup.placesNote",
           "from": "Sus lugares se guardan solo en este navegador. Nunca se envían al servidor de ICEPik ni a nadie más, y solo las personas que usan este teléfono pueden verlos. Póngales nombres que solo usted entienda. Si decide prender alertas, el servidor recibe los cuadros del mapa alrededor de los lugares que elija para las alertas, de {size} de ancho más o menos, nunca los lugares mismos.",
@@ -3239,10 +3299,10 @@
           "by": "agent",
           "stage": "privacy notice",
           "date": "2026-12-30",
-          "seq": 213
+          "seq": 217
         },
         {
-          "n": 21,
+          "n": 25,
           "lang": "id",
           "key": "policy.privacy.nobodySeesWho",
           "from": "<lead>Orang lain tidak bisa melihat siapa yang memposting laporan atau bilang ICE masih ada.</lead> Kaitan antara orang dan laporannya dihapus paling lama satu jam setelah laporan hilang dari peta. Laporannya sendiri kami simpan, tanpa kaitan itu, untuk mengukur seberapa tepat laporan-laporan yang masuk.",
@@ -3254,10 +3314,10 @@
           "by": "agent",
           "stage": "privacy notice",
           "date": "2026-12-30",
-          "seq": 214
+          "seq": 218
         },
         {
-          "n": 22,
+          "n": 26,
           "lang": "id",
           "key": "setup.placesNote",
           "from": "Tempat Anda hanya disimpan di browser ini. ICEPik tidak pernah mengirimnya ke servernya atau ke siapa pun, dan hanya orang yang memakai perangkat ini yang bisa melihatnya. Beri nama yang hanya Anda yang mengerti. Kalau Anda menyalakan notifikasi, server mendapat kotak di peta di sekitar tempat yang Anda pilih untuk notifikasi, lebarnya sekitar {size}, tidak pernah tempat persisnya.",
@@ -3269,7 +3329,37 @@
           "by": "agent",
           "stage": "privacy notice",
           "date": "2026-12-30",
-          "seq": 215
+          "seq": 219
+        },
+        {
+          "n": 27,
+          "lang": "es",
+          "key": "error.resetUnsure",
+          "from": "Se perdió la conexión, y puede que su contraseña ya haya cambiado. Intente entrar con su contraseña nueva.",
+          "to": "Se perdió la conexión, y puede que su contraseña ya haya cambiado. Cuando vuelva la conexión, toque “Cambiar contraseña” otra vez.",
+          "why": "The English now sends people to the same button again instead of to Log in, because only that shows the new recovery key.",
+          "predicted": "No new flag, and it wraps in the form like the other errors.",
+          "observed": "No new flag. The owner approved the wording on 30 December 2026; no native speaker has read it yet.",
+          "result": "kept",
+          "by": "agent",
+          "stage": "review of pull request 46",
+          "date": "2026-12-30",
+          "seq": 220
+        },
+        {
+          "n": 28,
+          "lang": "id",
+          "key": "error.resetUnsure",
+          "from": "Koneksi terputus, jadi password Anda mungkin sudah diganti. Coba login dengan password baru Anda.",
+          "to": "Koneksi terputus, jadi password Anda mungkin sudah diganti. Kalau Anda sudah online lagi, tekan “Ganti password” sekali lagi.",
+          "why": "The English now sends people to the same button again instead of to Log in, because only that shows the new recovery key.",
+          "predicted": "No new flag, and it wraps in the form like the other errors.",
+          "observed": "No new flag. The owner approved the wording on 30 December 2026; no native speaker has read it yet.",
+          "result": "kept",
+          "by": "agent",
+          "stage": "review of pull request 46",
+          "date": "2026-12-30",
+          "seq": 221
         }
       ]
     }

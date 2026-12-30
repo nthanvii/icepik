@@ -604,7 +604,7 @@ async function alertsOn(page) {
   await alertsState(page, null);
   await openAlerts(page);
   if (await page.locator("#alerts-on-title").count()) return;
-  const home = page.locator("#alert-place-home").locator("xpath=ancestor::label//input");
+  const home = page.locator("#alert-place-home-label").locator("xpath=ancestor::label//input");
   if (!(await home.isChecked())) await home.click();
   await page.locator('.settings input[type="checkbox"]:not([role])').check();
   await page.waitForFunction((source) => new RegExp(source).test(document.body.textContent), eitherSource("Ready to turn on."), {

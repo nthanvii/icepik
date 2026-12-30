@@ -1237,6 +1237,14 @@ input:placeholder-shown {
   list-style: disc;
 }
 
+/* What to do one after the other. */
+.steps {
+  display: grid;
+  gap: 0.375rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
 /* Account recovery (app/_components/account-recovery.tsx). */
 
 /* The recovery key, shown once: like a text box, in a fixed-width font so
@@ -2005,8 +2013,13 @@ input:placeholder-shown {
   transform: translateX(-50%);
 }
 
-.captcha:empty {
-  display: none;
+/* Cloudflare's own sizes, in its pixels (captcha.tsx). */
+.captcha {
+  min-height: 65px;
+}
+
+.captcha[data-size="compact"] {
+  min-height: 140px;
 }
 
 /* Settings */
@@ -5267,6 +5280,20 @@ input:placeholder-shown {
   width: 2.25rem;
   height: 2.25rem;
   color: var(--notice-ink);
+}
+
+/* "Log in", in the message about being logged out elsewhere. */
+.notice-action {
+  flex: none;
+  min-height: 2.75rem;
+  color: var(--notice-ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.notice-action:focus-visible {
+  outline-color: var(--blue-strong);
 }
 
 .notice-close:hover {

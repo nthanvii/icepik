@@ -10,8 +10,16 @@ import { CloseIcon } from "./icons";
 // right; tablets and phones: top center; over a phone's dialog: above its
 // buttons). Screen readers hear a copy of it at
 // the end of the page. `text` can also be a line that isn't a notice and has
-// nothing to close.
-export function NoticeBox({ text, notices }: { text: string; notices: Notices }) {
+// nothing to close. action: what the person can do about it.
+export function NoticeBox({
+  text,
+  notices,
+  action,
+}: {
+  text: string;
+  notices: Notices;
+  action?: { label: string; run: () => void };
+}) {
   const { notice, dismiss, used, keep, setBox } = notices;
   const { t } = useT();
   const element = useRef<HTMLDivElement | null>(null);
@@ -82,6 +90,11 @@ export function NoticeBox({ text, notices }: { text: string; notices: Notices })
       }}
     >
       <p>{text}</p>
+      {action ? (
+        <button type="button" className="text-button notice-action" onClick={action.run}>
+          {action.label}
+        </button>
+      ) : null}
       {notice ? (
         <button
           type="button"

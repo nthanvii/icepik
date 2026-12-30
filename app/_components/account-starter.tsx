@@ -36,6 +36,7 @@ export function AccountStarter({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaFailed, setCaptchaFailed] = useState(false);
+  const [captchaTry, setCaptchaTry] = useState(0);
   const [error, setError] = useState<ErrorCode | null>(null);
   const { t } = useT();
   // One check and one sign-up per attempt, even when effects run twice in
@@ -96,6 +97,8 @@ export function AccountStarter({
               className="primary-button"
               disabled={noSession && captchaEnabled && !token && !captchaFailed}
               onClick={() => {
+                // A check that couldn't load is loaded again.
+                if (captchaFailed) setCaptchaTry((count) => count + 1);
                 setError(null);
                 setCaptchaFailed(false);
                 setAttempt((count) => count + 1);
@@ -110,6 +113,7 @@ export function AccountStarter({
       )}
       {noSession && captchaEnabled ? (
         <Captcha
+          key={captchaTry}
           action="anonymous-signin"
           onToken={(next) => {
             setToken(next);

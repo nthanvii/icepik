@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  alertSupport,
   useAlertSupport,
   disableAlerts,
+  keepsLastSpot,
   enableAlerts,
   prepareAlerts,
   releaseAlerts,
@@ -16,13 +18,14 @@ import { alertText, METERS_PER_MILE } from "@/lib/alerts/strings";
 import type { MessageKey } from "@/lib/i18n/core";
 import { formatList } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
-import { ALERT_DISTANCES_MI } from "@/lib/push-cells";
+import { ALERT_DISTANCES_MI, MAX_ALERT_PLACES } from "@/lib/push-cells";
 import { useUnits } from "@/lib/units";
 import { useLocationAnswer, type CustomPlace, type SavedPlaces } from "@/lib/device-storage";
 import { Captcha, captchaEnabled } from "./captcha";
+import { SwitchRow } from "./switch-row";
 
-// How many places can be switched on at once (the server's limit).
-const MAX_PLACES = 5;
+// Why alerts went off by themselves.
+const REASON_TEXT = { blocked: "reasonBlocked", expired: "reasonExpired", "no-places": "reasonNoPlaces" } as const;
 
 // The release of the worker waits one tick, so React's double mount in
 // development (mount, unmount, mount) doesn't unregister a worker that the
@@ -62,6 +65,18 @@ export function AlertsSettings({
   const shows = (...pages: AlertsPage[]) => !page || pages.some((name) => here.includes(name));
   const settings = useAlertSettings();
   const location = useLocationAnswer();
+  // The hint of the last-opened option says so when there is no spot.
+  const [keepsSpot, setKeepsSpot] = useState(false);
+  const findsSpot = location === "granted" || location === "unavailable" || (settings.lastLocation && keepsSpot);
+  useEffect(() => {
+    let cancelled = false;
+    void keepsLastSpot().then((keeps) => {
+      if (!cancelled) setKeepsSpot(keeps);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [location, settings.lastLocation]);
   const support = useAlertSupport();
   const [ready, setReady] = useState(false);
   // The warning's box: unticked each time the screen opens.
@@ -69,46 +84,63 @@ export function AlertsSettings({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaBroken, setCaptchaBroken] = useState(false);
+  const [captchaTry, setCaptchaTry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [confirmLast, setConfirmLast] = useState(false);
   // What the last action did, read from a polite live region: a message key,
-  // shown in the current language.
-  const [said, setSaid] = useState<{ key: MessageKey | null; page?: AlertsPage }>({ key: null });
-  const setStatus = (key: MessageKey | null) => setSaid({ key, page });
-  // In the setup, only on the page where it was done.
+  // shown in the current language. In the setup, only on the page where it was
+  // done, or on the ones that may come next because of it.
+  const [said, setSaid] = useState<{ key: MessageKey | null; pages: (AlertsPage | undefined)[] }>({ key: null, pages: [] });
+  const setStatus = (key: MessageKey | null, ...next: AlertsPage[]) => setSaid({ key, pages: [page, ...next] });
   // The security check has finished: the wait for it is over.
   const waited = said.key === "alerts.captchaWait" && token !== null;
-  const status = said.page === page && !waited ? said.key : null;
+  const status = said.pages.includes(page) && !waited ? said.key : null;
   const { t, tr } = useT();
   const units = useUnits();
-  const statusId = useId();
   const needsId = useId();
-  const stateHeading = useRef<HTMLHeadingElement>(null);
+  // The heading of alerts off or on, or what says that they are blocked.
+  const stateHeading = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   const lastHeading = useRef<HTMLHeadingElement>(null);
   const lastSwitch = useRef<HTMLInputElement>(null);
 
+  // The worker has to be there before the tap. It goes when alerts are turned
+  // off, or when Alerts is left in another tab, and it can't come without a
+  // connection: so again after each of these, and after a tap without it.
+  const [tries, setTries] = useState(0);
+  const { on } = settings;
   useEffect(() => {
     clearTimeout(releaseTimer);
-    let cancelled = false;
-    if (support === "ok") {
+    const stop = new AbortController();
+    const { signal } = stop;
+    const prepare = () => {
+      if (support !== "ok" || document.visibilityState === "hidden") return;
       void prepareAlerts().then((ok) => {
-        if (!cancelled) setReady(ok);
+        if (!signal.aborted) setReady(ok);
       });
-    }
+    };
+    prepare();
+    document.addEventListener("visibilitychange", prepare, { signal });
+    window.addEventListener("online", prepare, { signal });
     return () => {
-      cancelled = true;
+      stop.abort();
+      setReady(false);
       releaseTimer = setTimeout(() => void releaseAlerts(), 0);
     };
-  }, [support]);
+  }, [support, on, tries]);
 
-  // After alerts turn on or off, the button that was used is gone: focus
-  // moves to the heading of the new state, once it has rendered.
+  // After alerts turn on or off, or are blocked, the button that was used is
+  // gone: focus moves to the heading of the new state, once it has rendered.
   const focusState = () => setTimeout(() => stateHeading.current?.focus({ preventScroll: true }), 50);
 
   useEffect(() => {
     if (confirmLast) lastHeading.current?.focus({ preventScroll: true });
   }, [confirmLast]);
+  // The switch takes the place of its warning, and the focus.
+  const closeConfirm = () => {
+    setConfirmLast(false);
+    requestAnimationFrame(() => lastSwitch.current?.focus());
+  };
 
   const rows: Row[] = [
     { id: "home", label: t("place.home"), set: Boolean(places.home) },
@@ -117,7 +149,7 @@ export function AlertsSettings({
   ];
   const existing = new Set(rows.filter((row) => row.set).map((row) => row.id));
   const watched = settings.placeIds.filter((id) => existing.has(id));
-  const full = watched.length >= MAX_PLACES;
+  const full = watched.length >= MAX_ALERT_PLACES;
   const anySaved = rows.some((row) => row.set);
 
   async function change(patch: Parameters<typeof updateAlertSettings>[0]) {
@@ -136,7 +168,14 @@ export function AlertsSettings({
     if (busy) return;
     setStatus(null);
     const refusedFirst = !understood || watched.length === 0;
-    if (!refusedFirst && captchaEnabled && !token) return setStatus("alerts.captchaWait");
+    if (!refusedFirst && captchaEnabled && !token) {
+      // A check that couldn't load is loaded again.
+      if (captchaBroken) {
+        setCaptchaBroken(false);
+        setCaptchaTry((count) => count + 1);
+      }
+      return setStatus("alerts.captchaWait");
+    }
     setBusy(true);
     let pending: Promise<AlertResult>;
     try {
@@ -148,9 +187,10 @@ export function AlertsSettings({
     void pending.then((result) => {
       setBusy(false);
       setStatus(result.status);
-      if (result.ok) {
-        focusState();
-      } else if (captchaEnabled) {
+      // "Block" in the browser's question.
+      if (result.ok || alertSupport() !== "ok") focusState();
+      if (result.status === "alerts.notReady" || result.status === "alerts.subscribeFailed") setTries((count) => count + 1);
+      if (!result.ok && captchaEnabled) {
         // A token works once.
         setToken(null);
         setCaptchaReset((count) => count + 1);
@@ -165,7 +205,8 @@ export function AlertsSettings({
       setBusy(false);
       focusState();
       setUnderstood(false);
-      setStatus("alerts.turnedOff");
+      // Off, the setup shows the first page, or the one that just turned them on.
+      setStatus("alerts.turnedOff", "ask", "warn");
     });
   }
 
@@ -189,47 +230,29 @@ export function AlertsSettings({
   const blocked = needs.length > 0 || busy;
 
   // Side by side in the setup on tablets and desktop, each with its own heading. Alone,
-  // the setup's heading says what it is.
+  // the setup's heading says what it is, and the section has no name: the step's
+  // own section has that one.
   const beside = roomy && shows("distance") && support === "ok" && anySaved;
   const titled = !inSetup || beside;
 
   const placesToWatch =
     shows("ask", "places") && support === "ok" && (!inSetup || anySaved) ? (
-      <section className="settings-section" aria-labelledby={titled ? "alerts-places-title" : "setup-step-title"}>
+      <section className="settings-section" aria-labelledby={titled ? "alerts-places-title" : undefined}>
         {titled ? <h3 id="alerts-places-title">{alertText("placesHeading")}</h3> : null}
         {rows.map((row) => {
           const on = watched.includes(row.id);
-          const labelId = `alert-place-${row.id}`;
-          const hintId = `${labelId}-hint`;
           const tooMany = !on && full && row.set;
           const reason = !row.set ? alertText("placeNotSet") : tooMany ? alertText("tooManyPlaces") : null;
           return (
-            <label key={row.id} className="switch-row">
-              <span className="switch-text">
-                <span id={labelId} className="switch-label">
-                  {row.label}
-                </span>
-                {reason ? (
-                  <span id={hintId} className="detail-hint">
-                    {reason}
-                  </span>
-                ) : null}
-              </span>
-              <span className="switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  // Safari on iPhone: a haptic tick when it flips (the system setting).
-                  {...{ switch: "" }}
-                  checked={on}
-                  disabled={!row.set || tooMany}
-                  onChange={(event) => togglePlace(row.id, event.target.checked)}
-                  aria-labelledby={labelId}
-                  aria-describedby={reason ? hintId : undefined}
-                />
-                <span className="switch-track" aria-hidden="true" />
-              </span>
-            </label>
+            <SwitchRow
+              key={row.id}
+              id={`alert-place-${row.id}`}
+              label={row.label}
+              hint={reason}
+              checked={on}
+              disabled={!row.set || tooMany}
+              onChange={(next) => togglePlace(row.id, next)}
+            />
           );
         })}
         {!anySaved ? <p className="detail-hint">{alertText("noSavedPlaces")}</p> : null}
@@ -237,96 +260,71 @@ export function AlertsSettings({
     ) : null;
 
   const nearMe = (
-    <label className="switch-row">
-      <span className="switch-text">
-        <span id="near-me-label" className="switch-label">
-          {alertText("nearMeLabel")}
-        </span>
-        <span id="near-me-hint" className="detail-hint">
-          {alertText("nearMeHint")}
-        </span>
-      </span>
-      <span className="switch">
-        <input
-          type="checkbox"
-          role="switch"
-          // Safari on iPhone: a haptic tick when it flips (the system setting).
-          {...{ switch: "" }}
-          checked={settings.nearMeInApp}
-          onChange={(event) => void change({ nearMeInApp: event.target.checked })}
-          aria-labelledby="near-me-label"
-          aria-describedby="near-me-hint"
-        />
-        <span className="switch-track" aria-hidden="true" />
-      </span>
-    </label>
+    <SwitchRow
+      id="near-me"
+      label={alertText("nearMeLabel")}
+      hint={alertText("nearMeHint")}
+      checked={settings.nearMeInApp}
+      onChange={(on) => void change({ nearMeInApp: on })}
+    />
   );
 
   const distance = shows("distance") ? (
     <section
       className="settings-section"
-      aria-labelledby={beside ? "alert-distance-title" : inSetup ? "setup-step-title" : "settings-pane-title"}
+      aria-labelledby={beside ? "alert-distance-title" : inSetup ? undefined : "settings-pane-title"}
     >
       {beside ? <h3 id="alert-distance-title">{t("setup.alertsDistanceHeading")}</h3> : null}
-      {shows("distance") ? (
-        <>
-          {/* A slider with three stops: its position is the index in
-            ALERT_DISTANCES_MI (1, 2, 5), so the steps are equal. */}
-          <div className="choice-group">
-            <label htmlFor="alert-distance">
-              {tr(
-                "alerts.distanceLegendValue",
-                { distance: units.short(settings.distanceMiles * METERS_PER_MILE) },
-                { value: (c) => <strong>{c}</strong> },
-              )}
-            </label>
-            <input
-              id="alert-distance"
-              type="range"
-              min={0}
-              max={ALERT_DISTANCES_MI.length - 1}
-              step={1}
-              value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
-              aria-valuetext={units.within(settings.distanceMiles * METERS_PER_MILE)}
-              aria-describedby="alert-distance-note"
-              onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
-              style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
-            />
-            <div className="switch-row" style={{ minHeight: 0 }} aria-hidden="true">
-              {ALERT_DISTANCES_MI.map((miles) => (
-                <span key={miles}>{units.short(miles * METERS_PER_MILE)}</span>
-              ))}
-            </div>
-          </div>
-          <p id="alert-distance-note" className="detail-hint">
-            {alertText("distanceNote")}
-          </p>
+      {/* A slider with three stops: its position is the index in
+        ALERT_DISTANCES_MI (1, 2, 5), so the steps are equal. */}
+      <div className="choice-group">
+        <label htmlFor="alert-distance">
+          {tr(
+            "alerts.distanceLegendValue",
+            { distance: units.short(settings.distanceMiles * METERS_PER_MILE) },
+            { value: (c) => <strong>{c}</strong> },
+          )}
+        </label>
+        <input
+          id="alert-distance"
+          type="range"
+          min={0}
+          max={ALERT_DISTANCES_MI.length - 1}
+          step={1}
+          value={Math.max(0, ALERT_DISTANCES_MI.indexOf(settings.distanceMiles))}
+          aria-valuetext={units.within(settings.distanceMiles * METERS_PER_MILE)}
+          aria-describedby="alert-distance-note"
+          onChange={(event) => void change({ distanceMiles: ALERT_DISTANCES_MI[Number(event.target.value)] })}
+          style={{ width: "100%", minHeight: "2.75rem", accentColor: "var(--blue-strong)" }}
+        />
+        <div className="switch-row" style={{ minHeight: 0 }} aria-hidden="true">
+          {ALERT_DISTANCES_MI.map((miles) => (
+            <span key={miles}>{units.short(miles * METERS_PER_MILE)}</span>
+          ))}
+        </div>
+      </div>
+      <p id="alert-distance-note" className="detail-hint">
+        {alertText("distanceNote")}
+      </p>
 
-          {beside ? null : nearMe}
-        </>
-      ) : null}
+      {beside ? null : nearMe}
     </section>
   ) : null;
 
+  const wentOff = settings.on ? null : settings.turnedOffReason;
+  const intro = [
+    wentOff ? (
+      <p key="reason" className="detail-hint">
+        {alertText(REASON_TEXT[wentOff])}
+      </p>
+    ) : null,
+    page === "ask" && !settings.on ? <p key="what">{alertText("whatAlertsDo")}</p> : null,
+    inSetup && !anySaved ? <p key="places">{alertText("noSavedPlacesSetup")}</p> : null,
+  ].filter((part) => part && support === "ok");
+
   return (
     <>
-      {shows("ask") ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "settings-pane-title"}>
-          {shows("ask") && support === "ok" && !settings.on && settings.turnedOffReason ? (
-            <p className="detail-hint">
-              {alertText(
-                settings.turnedOffReason === "blocked"
-                  ? "reasonBlocked"
-                  : settings.turnedOffReason === "expired"
-                    ? "reasonExpired"
-                    : "reasonNoPlaces",
-              )}
-            </p>
-          ) : null}
-          {page === "ask" && support === "ok" && !settings.on ? <p>{alertText("whatAlertsDo")}</p> : null}
-          {page === "ask" && support === "ok" && !anySaved ? <p>{alertText("noSavedPlacesSetup")}</p> : null}
-        </section>
-      ) : null}
+      {shows("ask", "places") && intro.length ? <section className="settings-section">{intro}</section> : null}
       {beside ? (
         <div className="setup-columns">
           {placesToWatch}
@@ -348,7 +346,7 @@ export function AlertsSettings({
       {shows("ask", "warn") && support === "install-ios" ? (
         <section className="settings-section">
           <p>{alertText("installIntro")}</p>
-          <ol>
+          <ol className="steps">
             <li>{alertText("installStep1")}</li>
             <li>{alertText("installStep2")}</li>
             <li>{alertText("installStep3")}</li>
@@ -367,14 +365,16 @@ export function AlertsSettings({
       ) : null}
       {shows("ask", "warn") && support === "blocked" ? (
         <section className="settings-section">
-          <p>{alertText("blockedHelp")}</p>
+          <p ref={stateHeading} tabIndex={-1}>
+            {alertText("blockedHelp")}
+          </p>
         </section>
       ) : null}
 
       {inSetup ? null : placesToWatch}
 
       {shows("warn") && support === "ok" && !settings.on ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "alerts-warning-title"}>
+        <section className="settings-section" aria-labelledby={inSetup ? undefined : "alerts-warning-title"}>
           {inSetup ? null : (
             <h3 id="alerts-warning-title" ref={stateHeading} tabIndex={-1}>
               {alertText("warningHeading")}
@@ -423,6 +423,7 @@ export function AlertsSettings({
           {/* Only now, so looking at this screen doesn't contact the check. */}
           {captchaEnabled && understood ? (
             <Captcha
+              key={captchaTry}
               action="alerts"
               onToken={(next) => {
                 setToken(next);
@@ -451,7 +452,7 @@ export function AlertsSettings({
       ) : null}
 
       {shows("on", "options") && support === "ok" && settings.on ? (
-        <section className="settings-section" aria-labelledby={inSetup ? "setup-step-title" : "alerts-on-title"}>
+        <section className="settings-section" aria-labelledby={inSetup ? undefined : "alerts-on-title"}>
           {inSetup ? null : (
             <h3 id="alerts-on-title" ref={stateHeading} tabIndex={-1}>
               {alertText("alertsAreOn")}
@@ -461,101 +462,57 @@ export function AlertsSettings({
             <>
               <p>{alertText("thirtyDays")}</p>
               <div className="button-row">
-                <button type="button" className="secondary-button" onClick={turnOff} disabled={busy}>
+                {/* Not `disabled` while it works, here and for the test: focus stays on it. */}
+                <button type="button" className="secondary-button" onClick={turnOff} aria-disabled={busy || undefined}>
                   {busy ? alertText("turningOff") : alertText("turnOff")}
                 </button>
               </div>
             </>
           ) : null}
           {shows("options") && !(inSetup && confirmLast) ? (
-            <>
-              <label className="switch-row">
-                <span className="switch-text">
-                  <span id="details-label" className="switch-label">
-                    {alertText("detailsLabel")}
-                  </span>
-                  <span id="details-hint" className="detail-hint">
-                    {alertText("detailsHint")}
-                  </span>
-                </span>
-                <span className="switch">
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    // Safari on iPhone: a haptic tick when it flips (the system setting).
-                    {...{ switch: "" }}
-                    checked={settings.showDetails}
-                    onChange={(event) => void change({ showDetails: event.target.checked })}
-                    aria-labelledby="details-label"
-                    aria-describedby="details-hint"
-                  />
-                  <span className="switch-track" aria-hidden="true" />
-                </span>
-              </label>
-            </>
+            <SwitchRow
+              id="details"
+              label={alertText("detailsLabel")}
+              hint={alertText("detailsHint")}
+              checked={settings.showDetails}
+              onChange={(on) => void change({ showDetails: on })}
+            />
           ) : null}
-          {shows("options") ? (
-            <>
-              {confirmLast ? (
-                <div role="group" aria-labelledby="last-title">
-                  <h3 id="last-title" ref={lastHeading} tabIndex={-1}>
-                    {alertText("lastHeading")}
-                  </h3>
-                  <p>{alertText("lastWarning")}</p>
-                  <div className="button-row">
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={() => {
-                        setConfirmLast(false);
-                        void change({ lastLocation: true });
-                      }}
-                    >
-                      {alertText("lastConfirm")}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => {
-                        setConfirmLast(false);
-                        requestAnimationFrame(() => lastSwitch.current?.focus());
-                      }}
-                    >
-                      {alertText("lastCancel")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <label className="switch-row">
-                  <span className="switch-text">
-                    <span id="last-label" className="switch-label">
-                      {alertText("lastLabel")}
-                    </span>
-                    <span id="last-hint" className="detail-hint">
-                      {alertText(location !== "granted" ? "lastHintNoLocation" : "lastHint")}
-                    </span>
-                  </span>
-                  <span className="switch">
-                    <input
-                      ref={lastSwitch}
-                      type="checkbox"
-                      role="switch"
-                      // Safari on iPhone: a haptic tick when it flips (the system setting).
-                      {...{ switch: "" }}
-                      checked={settings.lastLocation}
-                      onChange={(event) => {
-                        if (event.target.checked) setConfirmLast(true);
-                        else void change({ lastLocation: false });
-                      }}
-                      aria-labelledby="last-label"
-                      aria-describedby="last-hint"
-                    />
-                    <span className="switch-track" aria-hidden="true" />
-                  </span>
-                </label>
-              )}
-            </>
-          ) : null}
+          {!shows("options") ? null : confirmLast ? (
+            <div role="group" aria-labelledby="last-title">
+              <h3 id="last-title" ref={lastHeading} tabIndex={-1}>
+                {alertText("lastHeading")}
+              </h3>
+              <p>{alertText("lastWarning")}</p>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => {
+                    closeConfirm();
+                    void change({ lastLocation: true });
+                  }}
+                >
+                  {alertText("lastConfirm")}
+                </button>
+                <button type="button" className="secondary-button" onClick={closeConfirm}>
+                  {alertText("lastCancel")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <SwitchRow
+              ref={lastSwitch}
+              id="last"
+              label={alertText("lastLabel")}
+              hint={alertText(findsSpot ? "lastHint" : "lastHintNoLocation")}
+              checked={settings.lastLocation}
+              onChange={(on) => {
+                if (on) setConfirmLast(true);
+                else void change({ lastLocation: false });
+              }}
+            />
+          )}
         </section>
       ) : null}
 
@@ -564,7 +521,7 @@ export function AlertsSettings({
           <h3 id="alerts-test-title">{alertText("testHeading")}</h3>
           <p className="detail-hint">{alertText("testIntro")}</p>
           <div className="button-row">
-            <button type="button" className="secondary-button" onClick={test} disabled={testing}>
+            <button type="button" className="secondary-button" onClick={test} aria-disabled={testing || undefined}>
               {alertText("testButton")}
             </button>
           </div>
@@ -572,7 +529,7 @@ export function AlertsSettings({
       ) : null}
 
       {/* What the last action did, also for screen readers. */}
-      <p id={statusId} className="detail-hint" role="status" aria-live="polite">
+      <p className="detail-hint" role="status" aria-live="polite">
         {status ? t(status) : ""}
       </p>
     </>

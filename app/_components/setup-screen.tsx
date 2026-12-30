@@ -4,22 +4,20 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { usernameOf } from "@/lib/accounts";
 import { useAlertSettings, useAlertSupport } from "@/lib/alerts/client";
 import {
-  CUSTOM_PLACES_MAX,
-  removeCustomPlace,
-  savePlace,
   useThemeChoice,
   type LocationAnswer,
   type PlaceName,
 } from "@/lib/device-storage";
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings, type AlertsPage } from "./alerts-settings";
-import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
+import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
-import { keepFocusInList } from "@/lib/focus";
+import { startAtTop } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { languageInfo } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";
+import { PlacesList, type PlaceSaid } from "./places-list";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
 import { ALERT_SQUARE_M, ONE_MILE_M } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
@@ -29,16 +27,20 @@ import { THEME_LABEL, ThemeChoice } from "./theme-choice";
 // The setup: language, light or dark, account, location, saved places and
 // alerts, one step at a time. A long step has short pages, so a phone shows
 // each whole: nobody has to scroll to find what to do or what a choice can
-// reveal. The language comes first, then light or dark, so the rest already shows in them.
+// reveal. The language comes first, then light or dark, so the rest already
+// shows in them.
 // It opens by itself once, after the terms are agreed, and again from
 // Settings ("Open setup"). It sits over the live map, which it steps away
 // from to show the person where they are and to let them place their home,
 // work and other places. Nothing here is sent anywhere that the same choice
 // in Settings or on the map wouldn't send: each step uses the same code.
 
-type Step = "language" | "theme" | "account" | "location" | "places" | "alerts" | "done";
+const STEPS = ["language", "theme", "account", "location", "places", "alerts"] as const;
+type CountedStep = (typeof STEPS)[number];
+// The last page, "done", isn't counted as a step.
+type Step = CountedStep | "done";
 
-const STEP_NAME: Record<Exclude<Step, "done">, MessageKey> = {
+const STEP_NAME: Record<CountedStep, MessageKey> = {
   language: "setup.stepLanguage",
   theme: "setup.stepTheme",
   account: "setup.stepAccount",
@@ -76,9 +78,10 @@ function pageOf({ step, page = FIRST_PAGE[step] }: Screen, on: boolean, roomy: b
 
 // The pages of the alerts step, in order. Without a saved place, or on a
 // phone that can't show alerts, only the distance for notices inside ICEPik
-// is left to choose. Once on, a first visit skips what was just chosen.
+// is left to choose. Just turned on, "Alerts are on" comes after the pages
+// that led there; otherwise it comes first.
 function alertsPages(on: boolean, canTurnOn: boolean, justTurnedOn: boolean, roomy: boolean): AlertsPage[] {
-  if (on && justTurnedOn) return roomy ? ["on"] : ["on", "options"];
+  if (on && justTurnedOn) return roomy ? ["places", "on"] : ["places", "distance", "on", "options"];
   if (on) return roomy ? ["on", "places"] : ["on", "places", "distance", "options"];
   const choices: AlertsPage[] = roomy ? ["ask"] : ["ask", "distance"];
   return canTurnOn ? [...choices, "warn"] : choices;
@@ -89,7 +92,7 @@ function alertsPages(on: boolean, canTurnOn: boolean, justTurnedOn: boolean, roo
 type Line = { key: MessageKey; values?: Values } | null;
 
 // The steps' icons in the sidebar (tablets and desktop), as in Settings.
-const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
+const STEP_ICON: Record<CountedStep, ReactNode> = {
   language: <GlobeIcon />,
   theme: <ThemeIcon />,
   account: <PersonIcon />,
@@ -103,7 +106,7 @@ type AccountChoice = "anonymous" | "login" | "create" | "keep";
 
 // Where location stands, for the Location step. outside: the last "Show where
 // I am" found a place the map doesn't cover.
-export type SetupLocation = {
+type SetupLocation = {
   status: LocationStatus;
   answer: LocationAnswer | null | undefined;
   outside: boolean;
@@ -127,7 +130,6 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const { t } = useT();
   const compact = useLayout() === "phone";
   const roomy = !compact;
-  const steps: Step[] = ["language", "theme", "account", "location", "places", "alerts", "done"];
   // Every screen on the way here, the one you're on last: Back returns to it.
   const [trail, setTrail] = useState<Screen[]>([{ step: "language" }]);
   const alertsOn = useAlertSettings().on;
@@ -139,9 +141,12 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   const [accountView, setAccountView] = useState<"choose" | "save" | "login">("choose");
   // Kept here: Back from Log in or Save account returns to the same choice.
   const [accountChoice, setAccountChoice] = useState<AccountChoice | null>(null);
-  const at = steps.indexOf(step);
-  // Done isn't counted as a step.
-  const total = steps.length - 1;
+  // Alerts were turned on here, since the alerts step was opened: also after
+  // Back has cut the page that did it from the trail.
+  const [turnedOn, setTurnedOn] = useState(false);
+  const justTurnedOn = turnedOn || trail.some((screen) => screen.page === "warn");
+  const total = STEPS.length;
+  const at = step === "done" ? total : STEPS.indexOf(step);
 
   // Each step starts at the top, with its heading focused, so keyboard users
   // carry on from the top and screen readers read it. Not when the setup
@@ -152,11 +157,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
       opened.current = true;
       return;
     }
-    document.querySelector('.modal-layer[data-kind="setup"] .modal')?.scrollTo(0, 0);
-    document.querySelector('.modal-layer[data-kind="setup"] .split-pane')?.scrollTo(0, 0);
-    document.querySelector('.modal-layer[data-kind="setup"]')?.scrollTo(0, 0);
-    if (accountView !== "choose") return;
-    document.querySelector<HTMLElement>("[data-setup-heading]")?.focus({ preventScroll: true });
+    startAtTop("setup", accountView === "choose" ? "[data-setup-heading]" : null);
   }, [step, page, accountView]);
 
   const open = (screen: Screen) => {
@@ -164,15 +165,17 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
     setTrail((now) => [...now, screen]);
   };
   const next = () => {
-    const to = steps[Math.min(at + 1, steps.length - 1)];
+    const to = STEPS[at + 1] ?? "done";
     open({ step: to, page: to === "alerts" ? (alertsOn ? "on" : "ask") : undefined });
   };
   const back = () => {
     // Past any screen that would show the same again (alerts were just turned
-    // on: the pages that led there are now "Alerts are on").
+    // on: the page that did it is now "Alerts are on").
     let to = trail.length - 2;
     while (to > 0 && trail[to].step === step && shown(trail[to]) === page) to--;
-    setTrail(trail.slice(0, Math.max(to, 0) + 1));
+    to = Math.max(to, 0);
+    setTrail(trail.slice(0, to + 1));
+    setTurnedOn(justTurnedOn && trail[to].step === "alerts");
   };
   // Back (the phone's or the browser's) goes a screen back, like the step's
   // own Back button; from the first step it closes the setup.
@@ -195,11 +198,11 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   }
 
   const canTurnOn = support === "ok" && savedPlaceIds(settings).length > 0;
-  const justTurnedOn = trail.some((screen) => screen.page === "warn");
   let pages: Page[] = [];
   if (step === "account" && !roomy) pages = ["choose", "risks"];
   if (step === "places" && settings && !roomy) pages = ["note", "list"];
-  if (step === "alerts" && settings) pages = alertsPages(alertsOn, canTurnOn, justTurnedOn, roomy);
+  // The page with the button stays one of them when notifications are blocked there.
+  if (step === "alerts" && settings) pages = alertsPages(alertsOn, canTurnOn || page === "warn", justTurnedOn, roomy);
   // Where the person is, in words: read with each step's heading.
   const parts = Math.max(pages.length, 1);
   const part = Math.max(pages.indexOf(page as Page), 0) + 1;
@@ -270,7 +273,7 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
         {/* The bar is for the eye only: the heading says the step in words. */}
         {step === "done" ? null : (
           <ol className="setup-bar" aria-hidden="true">
-            {steps.slice(0, total).map((name, i) => (
+            {STEPS.map((name, i) => (
               <li
                 key={name}
                 data-state={i < at ? "done" : i === at ? "now" : undefined}
@@ -290,16 +293,16 @@ export function SetupScreen({ settings, location, onShowLocation, onDeclineLocat
   return (
     <div className="settings setup split" data-layout="wide" data-page={page ? `${step}-${page}` : step}>
       <div className="split-aside">
-        <ol className="setup-steps" aria-label={t("setup.stepsAria")}>
-          {steps.slice(0, total).map((name, i) => {
-            const state = step === "done" || i < at ? "done" : i === at ? "now" : "next";
+        <ol role="list" className="setup-steps" aria-label={t("setup.stepsAria")}>
+          {STEPS.map((name, i) => {
+            const state = i < at ? "done" : i === at ? "now" : "next";
             return (
               <li key={name} className="setup-step" data-state={state} aria-current={state === "now" ? "step" : undefined}>
                 <span className="icon-chip">
-                  {state === "done" ? <CheckIcon /> : STEP_ICON[name as Exclude<Step, "done">]}
+                  {state === "done" ? <CheckIcon /> : STEP_ICON[name]}
                 </span>
                 <span>
-                  {t(STEP_NAME[name as Exclude<Step, "done">])}
+                  {t(STEP_NAME[name])}
                   {state === "done" ? <span className="visually-hidden"> {t("setup.stepDone")}</span> : null}
                 </span>
               </li>
@@ -525,7 +528,7 @@ function AccountStep({
   const riskTitle = t("setup.riskTitle", { choice: t(ACCOUNT_OPTIONS[chosen].label) });
   const risks = (
     <>
-      <ul className="setup-risks">
+      <ul role="list" className="setup-risks">
         {ACCOUNT_OPTIONS[chosen].risks.map((risk) => (
           <li key={risk}>{t(risk)}</li>
         ))}
@@ -697,12 +700,7 @@ function PlacesStep({
   const { t } = useT();
   const units = useUnits();
   const { places, customPlaces } = settings;
-  const [status, setStatus] = useState<Line>(null);
-  // "Home removed" isn't true any more once it's set again.
-  const pick = (name: PlaceName | "custom") => {
-    setStatus(null);
-    onPickPlace(name);
-  };
+  const [said, setSaid] = useState<PlaceSaid>(null);
 
   const note = (
     <>
@@ -730,102 +728,15 @@ function PlacesStep({
     <>
       <section className="settings-section" aria-labelledby="setup-step-title">
         {page === "both" ? note : <StepHeading>{t("setup.placesListHeading")}</StepHeading>}
-        <ul className="place-list">
-          {(["home", "work"] as const).map((name) => {
-            const place = places[name];
-            const label = t(name === "home" ? "place.home" : "place.work");
-            return (
-              <li key={name} className="place-row">
-                <span className="place-icon">
-                  <PlaceIcon name={name} />
-                </span>
-                <span className="row-text">
-                  <span className="row-address">{label}</span>
-                  <span className="row-meta">{place ? t("setup.placeSaved") : t("setup.placeNotSet")}</span>
-                </span>
-                <span className="place-actions">
-                  <button
-                    type="button"
-                    className="text-button"
-                    data-setup-pick={name}
-                    aria-label={place ? t("setup.placeMoveAria", { place: label }) : t("setup.placeSetOnMapAria", { place: label })}
-                    onClick={() => pick(name)}
-                  >
-                    {place ? t("setup.placeMove") : t("setup.placeSetOnMap")}
-                  </button>
-                  {place ? (
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={t("setup.placeRemoveAria", { place: label })}
-                      onClick={(event) => {
-                        keepFocusInList(event.currentTarget);
-                        setStatus(
-                          savePlace(name, null)
-                            ? { key: "setup.placeRemoved", values: { place: label } }
-                            : { key: "error.placeRemoveBlocked", values: { place: label } },
-                        );
-                      }}
-                    >
-                      {t("setup.placeRemove")}
-                    </button>
-                  ) : null}
-                </span>
-              </li>
-            );
-          })}
-          {customPlaces.map((place) => {
-            const name = place.name || t("place.custom");
-            return (
-              <li key={place.id} className="place-row">
-                <span className="place-icon">
-                  <PlaceIcon name="custom" />
-                </span>
-                <span className="row-text">
-                  <span className="row-address">{name}</span>
-                  <span className="row-meta">{t("setup.customSaved")}</span>
-                </span>
-                <span className="place-actions">
-                  <button
-                    type="button"
-                    className="text-button"
-                    aria-label={t("setup.customDeleteAria", { place: name })}
-                    onClick={(event) => {
-                      keepFocusInList(event.currentTarget);
-                      setStatus(
-                        removeCustomPlace(place.id)
-                          ? { key: "setup.customDeleted", values: { place: name } }
-                          : { key: "error.placeDeleteBlocked", values: { place: name } },
-                      );
-                    }}
-                  >
-                    {t("setup.customDelete")}
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {customPlaces.length < CUSTOM_PLACES_MAX ? (
-          <div className="button-row">
-            <button
-              type="button"
-              className="secondary-button"
-              data-setup-pick="custom"
-              onClick={() => pick("custom")}
-            >
-              {t("setup.addPlace")}
-            </button>
-          </div>
-        ) : (
-          <p className="detail-hint">
-            {t("error.placesFullHint", { max: CUSTOM_PLACES_MAX })}
-          </p>
-        )}
-        {/* Says what Remove and Delete did, also to screen readers. */}
-        <p className="detail-hint" role="status">
-          {status ? t(status.key, status.values) : ""}
-        </p>
+        <PlacesList
+          places={places}
+          customPlaces={customPlaces}
+          under={(_, custom) => t(custom ? "setup.customSaved" : "setup.placeSaved")}
+          onPick={onPickPlace}
+          addLabel={t("setup.addPlace")}
+          said={said}
+          onSaid={setSaid}
+        />
       </section>
       <StepButtons onBack={onBack} onNext={onNext} />
     </>
@@ -858,10 +769,11 @@ function AlertsStep({
   const { placeIds } = useAlertSettings();
   const { places, customPlaces } = settings;
   const saved = savedPlaceIds(settings);
-  // Next with every place off: it says what's missing, and stays.
+  // Next with every place off: it says what's missing, and stays. Only before
+  // alerts are on: then they may watch just where ICEPik was last opened.
   const [asked, setAsked] = useState(false);
   const noneOn = !placeIds.some((id) => saved.includes(id));
-  const choosing = (page === "ask" && canTurnOn) || page === "places";
+  const choosing = page === "ask" && canTurnOn;
   const missing = choosing && asked && noneOn;
   const missingId = useId();
 
@@ -879,7 +791,7 @@ function AlertsStep({
       <section className="settings-section" aria-labelledby="setup-step-title">
         <StepHeading>{heading[page]}</StepHeading>
         {page === "ask" ? <p>{t("setup.alertsIntro")}</p> : null}
-        {page === "warn" ? <p>{t("setup.alertsWarnLead", { button: t("alerts.turnOn") })}</p> : null}
+        {page === "warn" && canTurnOn ? <p>{t("setup.alertsWarnLead", { button: t("alerts.turnOn") })}</p> : null}
       </section>
       <AlertsSettings places={places} customPlaces={customPlaces} page={page} roomy={roomy} />
       {choosing ? (
@@ -893,7 +805,7 @@ function AlertsStep({
       ) : (
         <StepButtons
           onBack={onBack}
-          onSkip={page === "ask" && canTurnOn ? onSkip : undefined}
+          onSkip={choosing ? onSkip : undefined}
           onNext={choosing && noneOn ? () => setAsked(true) : onNext}
           nextDescribedBy={missing ? missingId : undefined}
         />
@@ -919,8 +831,7 @@ function DoneStep({
   const alerts = useAlertSettings();
   const themeChoice = useThemeChoice();
   const username = usernameOf(settings?.user ?? null);
-  const placeCount =
-    (settings?.places.home ? 1 : 0) + (settings?.places.work ? 1 : 0) + (settings?.customPlaces.length ?? 0);
+  const placeCount = savedPlaceIds(settings).length;
 
   return (
     <>
@@ -941,7 +852,7 @@ function DoneStep({
           </div>
           <div>
             <dt>{t("setup.doneLocation")}</dt>
-            <dd>{location.status === "on" ? t("setup.doneLocationOn") : t("setup.doneLocationOff")}</dd>
+            <dd>{["on", "finding"].includes(location.status) ? t("setup.doneLocationOn") : t("setup.doneLocationOff")}</dd>
           </div>
           <div>
             <dt>{t("setup.donePlaces")}</dt>

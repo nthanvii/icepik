@@ -10,7 +10,7 @@ const LINE = 2;
 const ink = { fill: "none", stroke: "currentColor", strokeWidth: LINE, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export function CloseIcon() {
-  return <LineIcon className="close-icon" weight={LINE} lines={["M18.25 5.75l-12.5 12.5", "M18.25 18.25l-12.5-12.5"]} />;
+  return <LineIcon weight={LINE} lines={["M18.25 5.75l-12.5 12.5", "M18.25 18.25l-12.5-12.5"]} />;
 }
 
 const CHEVRON_PATH = {
@@ -76,7 +76,7 @@ export function ArrowIcon() {
   return <LineIcon className="arrow" weight={LINE} lines={["M19 12H5", "M13 6l6 6-6 6"]} />;
 }
 
-// A map pin, for the empty report list.
+// A map pin: Places in Settings, the profile menu and the setup's sidebar.
 export function PinOutlineIcon() {
   return (
     <MorphIcon
@@ -323,30 +323,6 @@ export function SignpostIcon() {
       reach={4.5}
       body="M4 4.3a1.6 1.6 0 0 1 1.6-1.6h10.35a1.6 1.6 0 0 1 1.12.45l2.65 2.59a1.2 1.2 0 0 1 0 1.72l-2.65 2.59a1.6 1.6 0 0 1-1.12.45H5.6A1.6 1.6 0 0 1 4 8.9ZM20 13.2a1.6 1.6 0 0 0-1.6-1.6H8.05a1.6 1.6 0 0 0-1.12.45l-2.65 2.59a1.2 1.2 0 0 0 0 1.72l2.65 2.59a1.6 1.6 0 0 0 1.12.45H18.4a1.6 1.6 0 0 0 1.6-1.6Z"
       extra={<path d="M12 19.5v2.75M12 1.75v.75" {...ink} />}
-    />
-  );
-}
-
-// A note that warns: a triangle.
-export function WarningIcon() {
-  return (
-    <MorphIcon
-      weight={LINE}
-      reach={7.5}
-      body="M9.38 3.66a3 3 0 0 1 5.24 0l6.97 12.67A3.1 3.1 0 0 1 18.88 21H5.12a3.1 3.1 0 0 1-2.71-4.67Z"
-      details={<path d="M12 9v4M12 16.75v.01" {...ink} strokeWidth={2.2} />}
-    />
-  );
-}
-
-// A note that tells: a circled "i".
-export function InfoIcon() {
-  return (
-    <MorphIcon
-      weight={LINE}
-      reach={9.75}
-      body="M12 2.25a9.75 9.75 0 1 1 0 19.5 9.75 9.75 0 0 1 0-19.5Z"
-      details={<path d="M12 11.5v5M12 7.5v.01" {...ink} strokeWidth={2.2} />}
     />
   );
 }

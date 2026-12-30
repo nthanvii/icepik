@@ -386,7 +386,7 @@ async function login(page, { username, password }) {
   await page.waitForSelector(".account-form");
   await page.getByLabel(either("Username")).fill(username);
   await page.locator('.account-form input[type="password"]').fill(password);
-  await page.waitForSelector('.account-form button[type="submit"]:not([disabled])', { timeout: 60000 });
+  await page.waitForSelector('.account-form button[type="submit"]:not([aria-disabled="true"])', { timeout: 60000 });
   await page.press('.account-form input[type="password"]', "Enter");
   await page.waitForSelector(".account-form", { state: "detached" });
   if (await page.locator(".modal").count()) await closeModal(page);

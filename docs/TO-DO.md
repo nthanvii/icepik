@@ -27,7 +27,7 @@ Figma shows a photo in each alert card and in the reports list, and an "Add an i
 - Update `docs/database-handoff.md`.
 
 ### Know Your Rights articles
-Figma shows Know Your Rights as article cards with an image, headline, source, date and summary. Today it is three links to trusted legal resources.
+Figma shows Know Your Rights as article cards with an image, headline, source, date and summary. Today it is 15 links to trusted resources, in four groups.
 - Needs someone to choose and keep the articles up to date, and a place to keep them.
 - Images must be stored on the site itself (the Content Security Policy blocks other image hosts).
 

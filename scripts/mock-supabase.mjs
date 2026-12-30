@@ -296,6 +296,9 @@ async function accounts(req, url) {
   }
   if (path === "/auth/v1/user") {
     const s = live(req);
+    // Supabase looks for the token's account first, then for its session.
+    const sub = JSON.parse(Buffer.from(bearer(req).split(".")[1] ?? "e30", "base64url").toString() || "{}").sub;
+    if (sub && !users.has(sub)) return authError(403, "user_not_found", "User from sub claim in JWT does not exist");
     if (!s) return authError(403, "session_not_found", "Session from session_id claim in JWT does not exist");
     const u = users.get(s.userId);
     if (req.method === "PUT") {

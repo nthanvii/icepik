@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
+import { focusFirst } from "@/lib/focus";
 import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
 import { ProfileAvatar } from "./profile-avatar";
@@ -68,10 +69,15 @@ export function ProfileMenu({
   const emoji = profile.avatar.kind === "emoji";
 
   useEffect(() => {
-    const measure = () => setPlace(placeBeside(anchor));
+    const measure = () => {
+      if (anchor.getClientRects().length) return setPlace(placeBeside(anchor));
+      // The phone was turned: another of the buttons is on screen now.
+      focusFirst([...document.querySelectorAll<HTMLElement>(OPENERS)]);
+      onClose(false);
+    };
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [anchor]);
+  }, [anchor, onClose]);
 
   // Focus starts on the first button, so keyboard users are in the menu.
   useEffect(() => {

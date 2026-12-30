@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/react";
 import { PauseIcon, PlayIcon } from "./icons";
 
-// How long the pause button stays at full strength before it fades.
+// How long the pause button stays at full strength, once on screen, before it
+// fades.
 const HIDE_AFTER_MS = 10_000;
 
 // The moving blue background of the consent screen and of Log in and Save
@@ -30,12 +31,24 @@ export function LavaLamp({ paused }: { paused: boolean }) {
 export function LavaToggle({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
   const { t } = useT();
   const [idle, setIdle] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setIdle(true), HIDE_AFTER_MS);
-    return () => clearTimeout(timer);
+    let timer = 0;
+    // Settings and the setup have it in the page before it shows.
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      timer = window.setTimeout(() => setIdle(true), HIDE_AFTER_MS);
+    });
+    if (button.current) seen.observe(button.current);
+    return () => {
+      seen.disconnect();
+      window.clearTimeout(timer);
+    };
   }, []);
   return (
     <button
+      ref={button}
       type="button"
       className="icon-button lava-toggle"
       data-idle={idle || undefined}
