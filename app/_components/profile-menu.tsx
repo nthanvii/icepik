@@ -6,9 +6,8 @@ import { usernameOf } from "@/lib/accounts";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
 import type { MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
-import { useDemo } from "./demo-context";
 import { ProfileAvatar } from "./profile-avatar";
-import { SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
+import { SETTINGS_TABS, SettingsTabIcon, type SettingsTab } from "./settings-tabs";
 
 export const PROFILE_MENU_ID = "profile-menu";
 // The buttons that open it: the rail's Settings, and the phone's beside the search.
@@ -57,13 +56,15 @@ export function ProfileMenu({
   onClose: (refocus: boolean) => void;
 }) {
   const { t } = useT();
-  const demo = useDemo();
   const menu = useRef<HTMLDivElement>(null);
   // Placed from the first paint, so focus can move into it at once.
   const [place, setPlace] = useState<CSSProperties>(() => placeBeside(anchor));
   // The key of what was said, read aloud; "" for nothing yet.
   const [status, setStatus] = useState<MessageKey | "">("");
   const username = usernameOf(user ?? null);
+  // Whose account it is isn't known yet, for a moment on a slow connection:
+  // the menu says nothing about it, in as much space.
+  const unread = user === undefined;
   const emoji = profile.avatar.kind === "emoji";
 
   useEffect(() => {
@@ -95,7 +96,8 @@ export function ProfileMenu({
       id={PROFILE_MENU_ID}
       className="profile-menu"
       role="dialog"
-      aria-labelledby="profile-menu-title"
+      aria-label={unread ? t("profile.navLabel") : undefined}
+      aria-labelledby={unread ? undefined : "profile-menu-title"}
       style={place}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -121,11 +123,19 @@ export function ProfileMenu({
     >
       <div className="profile-menu-head">
         <ProfileAvatar avatar={profile.avatar} className="avatar-large" />
-        <div className="profile-menu-who">
+        <div className="profile-menu-who" aria-hidden={unread || undefined}>
           <h2 id="profile-menu-title" translate={username ? "no" : undefined}>
-            {username ?? t("profile.anonymous")}
+            {unread ? "\u00a0" : (username ?? t("profile.anonymous"))}
           </h2>
-          <p>{username ? t("profile.statusSaved") : user ? t("profile.statusNotSaved") : t("profile.statusSettingUp")}</p>
+          <p>
+            {unread
+              ? "\u00a0"
+              : username
+                ? t("profile.statusSaved")
+                : user
+                  ? t("profile.statusNotSaved")
+                  : t("profile.statusSettingUp")}
+          </p>
         </div>
       </div>
 
@@ -163,7 +173,7 @@ export function ProfileMenu({
       {/* Settings' tabs, in the same order and words. */}
       <nav aria-label={t("profile.navLabel")}>
         <ul className="profile-menu-list">
-          {settingsTabs(demo).map((tab) => (
+          {SETTINGS_TABS.map((tab) => (
             <li key={tab.id}>
               <button type="button" data-tab={tab.id} onClick={() => onOpenSettings(tab.id)}>
                 <span className="icon-chip">

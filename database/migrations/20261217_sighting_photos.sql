@@ -2,12 +2,12 @@
 -- ICEPik migration, December 2026: photos on reports.
 --
 -- For a project that already runs database/icepik_schema.sql from before
--- this date (the real project, and the demo project before
--- database/icepik_demo_changes.sql is run again). A fresh project doesn't
--- need it: icepik_schema.sql includes all of this.
+-- this date. A fresh project doesn't need it: icepik_schema.sql includes all
+-- of this.
 -- It runs as one transaction (if any statement fails, nothing changes) and
--- is safe to run more than once; then run 20261229_database_fixes.sql again,
--- which replaces some of the same functions. See "Photos on reports" in
+-- is safe to run more than once. After it, run every later migration again
+-- too, in the order of their dates, because they replace some of the same
+-- functions and this file puts the older ones back. See "Photos on reports" in
 -- docs/database-handoff.md for the steps around it (the Edge Function and
 -- its two Vault secrets).
 --

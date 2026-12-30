@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
 // The CARTO key is built into the page, so a production build without it would
@@ -23,6 +24,18 @@ if (
   );
 }
 
+// The languages whose file has every text, so a phone that shows one of them
+// needn't download the English texts too (lib/i18n/react.tsx). While a new
+// text isn't translated yet, that language is left out here, and the text shows
+// in English. A language without a plural's .one has its .other for it.
+const texts = (code: string) => JSON.parse(readFileSync(`messages/${code}.json`, "utf8")) as Record<string, string>;
+const english = Object.keys(texts("en"));
+const files = readdirSync("messages").flatMap((file) => /^([a-z]{2})\.json$/.exec(file)?.[1] ?? []);
+const completeLanguages = files.filter((code) => {
+  const own = texts(code);
+  return english.every((key) => key in own || (key.endsWith(".one") && `${key.slice(0, -4)}.other` in own));
+});
+
 const nextConfig: NextConfig = {
   // Always defined, so builds without it treat it as a constant "" and leave
   // out what only NEXT_PUBLIC_I18N_DEV=1 builds have: the fake language en-XA
@@ -31,6 +44,16 @@ const nextConfig: NextConfig = {
   // ship switched off, for the checks only: never in a production build.
   env: {
     NEXT_PUBLIC_I18N_DEV: process.env.NEXT_PUBLIC_I18N_DEV ?? "",
+    NEXT_PUBLIC_COMPLETE_LANGUAGES: completeLanguages.join(","),
+    // For app/global-error.tsx, which can't count on any file of texts.
+    NEXT_PUBLIC_CRASH_TEXTS: JSON.stringify(
+      Object.fromEntries(
+        files.map((code) => {
+          const own = { ...texts("en"), ...texts(code) };
+          return [code, { sentence: own["error.generic"], retry: own["map.list.retry"] }];
+        }),
+      ),
+    ),
     NEXT_PUBLIC_FEATURES_FOR_CHECKS:
       process.env.VERCEL_ENV === "production" ? "" : (process.env.NEXT_PUBLIC_FEATURES_FOR_CHECKS ?? ""),
   },

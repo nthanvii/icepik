@@ -1,16 +1,8 @@
 import "server-only";
-import { photosOn } from "./features";
-import { createAdminClient, createDemoAdminClient } from "./supabase/admin";
-import { pickDemo } from "./supabase/config";
-
-export function photoClient(useDemo: boolean) {
-  return useDemo ? createDemoAdminClient() : createAdminClient();
-}
+import { featureOn } from "./features";
+import { createAdminClient } from "./supabase/admin";
 
 // Whether photos can be stored and shown here: false where the server has no
 // secret key (Vercel's preview deployments). The page is told when it is made,
 // so that the report form needn't ask.
-export function photosAvailable(demo: boolean) {
-  const useDemo = pickDemo(demo);
-  return useDemo !== null && photosOn(useDemo) && photoClient(useDemo) !== null;
-}
+export const photosAvailable = () => featureOn("photos") && createAdminClient() !== null;

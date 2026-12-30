@@ -1,6 +1,5 @@
-// Drives every account-recovery flow in Chromium, on the real map (/) and on
-// the demo (/demo), and checks what the person sees and what the browser
-// keeps:
+// Drives every account-recovery flow in Chromium, and checks what the person
+// sees and what the browser keeps:
 //
 //   - Save account shows the recovery key once, in full, with Copy;
 //   - "Make a new recovery key" asks for the password and replaces the key;
@@ -13,14 +12,12 @@
 //     close Settings or the setup, for 30 seconds at most, and the key shows;
 //   - a log-in or a deletion that ends after the person has gone on to
 //     something else says so, and neither closes nor moves what is open then;
-//   - on /demo any letters and numbers work as the key, and the screen says
-//     so; the real map never says so and needs the real key;
-//   - the demo's reset reaches only the demo project (stand-in only);
 //   - while Supabase's sign-in service is down or silent, the page still comes
 //     within seconds, and the account is there afterwards (stand-in only);
-//   - Clear this device: no cookie of an account, the map's or the demo's, is
-//     left at the moment the terms show, whatever the sign-in service does,
+//   - Clear this device: no cookie of an account is left at the moment the terms show, whatever the sign-in service does,
 //     and none comes back (stand-in only);
+//   - over https the account's cookie is marked for https only (stand-in only,
+//     with a certificate that openssl makes for the run);
 //   - no key is ever in localStorage, sessionStorage, IndexedDB, cookies, a
 //     request URL or the server's output.
 //
@@ -29,11 +26,10 @@
 //            output>  --only save,forgot,...  --shots <dir> (screenshots for
 //            a person, at device scale factor 1)
 //
-// Stand-ins: build the app as in scripts/mock-supabase.mjs, with the demo on
-// a second stand-in (MOCK_DEMO=1 MOCK_PORT=54322), and start it with
-// SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key.
+// Stand-in: build the app as in scripts/mock-supabase.mjs, and start it with
+// SUPABASE_SECRET_KEY=test-secret-key.
 //
-// Against real Supabase projects (the demo project as a test project), set
+// Against a real Supabase project made for testing, set
 // ICEPIK_SCRATCH_PROJECT=yes and --live; the CAPTCHA must accept Cloudflare's
 // test token (see scripts/supabase-live-checks.mjs). --live skips the checks
 // that need a stand-in (the request lists) and the interrupted save, which
@@ -43,7 +39,11 @@
 // a request's headers or body. Test usernames start with rktest_.
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { createServer } from "node:https";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { either, holdToTheEnd, setupTo } from "./lib/app-states.mjs";
 import { cli, summary } from "./lib/cli.mjs";
@@ -52,7 +52,7 @@ import { opened } from "./lib/opened.mjs";
 
 cli({
   name: "scripts/recovery-flows.mjs",
-  about: "drives every account-recovery flow in Chromium, on the map and the demo, against the stand-ins.",
+  about: "drives every account-recovery flow in Chromium, against the stand-in.",
   flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these flows (save, forgot, …)", shots: "dir:screenshots for a person" },
   switches: { live: "against real projects (ICEPIK_SCRATCH_PROJECT=yes; see the top of this file)" },
   example: "node scripts/recovery-flows.mjs --server-log /tmp/app.log",
@@ -73,7 +73,7 @@ if (liveRun && process.env.ICEPIK_SCRATCH_PROJECT !== "yes") {
   console.error("Refusing --live: set ICEPIK_SCRATCH_PROJECT=yes to confirm the app points at a test project.");
   process.exit(2);
 }
-const MOCKS = { real: "http://127.0.0.1:54321", demo: "http://127.0.0.1:54322" };
+const MOCK = "http://127.0.0.1:54321";
 const KEY_FORMAT = /^([0-9a-f]{4}-){7}[0-9a-f]{4}$/;
 const NO_MATCH = "That username and recovery key don't match.";
 
@@ -123,7 +123,7 @@ async function blockServices(page) {
   );
 }
 
-async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
+async function newPage(size = "1280x800", { setup = false, here = false, at = url } = {}) {
   const [width, height] = size.split("x").map(Number);
   const context = await browser.newContext({
     viewport: { width, height },
@@ -131,20 +131,22 @@ async function newPage(path = "/", size = "1280x800", { setup = false } = {}) {
     hasTouch: width < 1280,
     timezoneId: "UTC",
     locale: "en-US",
+    ignoreHTTPSErrors: at !== url,
   });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
+  await context.grantPermissions(["clipboard-read", "clipboard-write", ...(here ? ["geolocation"] : [])], { origin: at });
+  // Beside the stand-in's first sighting, near enough to vote.
+  if (here) await context.setGeolocation({ latitude: 39.9526, longitude: -75.1652 });
   // No location prompt, and the setup (scripts/setup-flows.mjs) done, or not.
   await context.addInitScript((setup) => {
     localStorage.setItem("icepik.location", "denied");
     if (setup) return;
     localStorage.setItem("icepik.setup", "done");
-    localStorage.setItem("icepik.demo.setup", "done");
   }, setup);
   const page = await context.newPage();
   await blockServices(page);
   page.on("request", (request) => requestUrls.push(request.url()));
   page.on("pageerror", (error) => console.error(`      page error: ${firstLine(error)}`));
-  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.goto(at, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".consent-text");
   await page.waitForFunction(
     () => {
@@ -334,8 +336,31 @@ async function storedValues(page) {
 }
 const holdsSecret = (text) => [...secrets].some((s) => s.length >= 8 && text.toLowerCase().includes(s.toLowerCase()));
 
-const mockLog = async (which, clear = false) =>
-  liveRun ? [] : (await fetch(`${MOCKS[which]}/__mock/requests`, { method: clear ? "POST" : "GET" })).json();
+// The cookie that keeps a browser's account (stand-in only from here on).
+const COOKIE = "sb-127-auth-token";
+// The session in a cookie, or null: a deleted one is empty.
+const sessionIn = (value) => {
+  try {
+    return JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+};
+const cookies = async (page) => (await page.context().cookies(page.url())).filter((c) => c.name.startsWith("sb-"));
+// The account this browser keeps, or null.
+const sessionOf = async (page) => sessionIn((await cookies(page)).find((c) => c.name === COOKIE)?.value);
+// A new account comes a moment after the map.
+const accountIn = async (page) => {
+  for (let i = 0; i < 150 && !(await sessionOf(page)); i++) await page.waitForTimeout(100);
+  return sessionOf(page);
+};
+// As an hour after it was last renewed.
+const runOut = async (page) => {
+  const session = { ...(await sessionOf(page)), expires_at: Math.floor(Date.now() / 1000) - 60 };
+  await page.context().addCookies([{ name: COOKIE, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url }]);
+};
+// How the stand-in answers a renewal.
+const renewals = (how) => fetch(`${MOCK}/__mock/renewals`, { method: "POST", body: JSON.stringify(how) });
 
 const wants = (name) => !only || only.includes(name);
 
@@ -345,7 +370,7 @@ const real = { username: newUsername(), password: newPassword() };
 let currentKey = null;
 
 if (wants("save")) {
-  const page = await newPage("/");
+  const page = await newPage();
   await save(page, real.username, real.password);
   const { key, visible } = await readKey(page);
   currentKey = key;
@@ -399,9 +424,8 @@ if (wants("save")) {
   await page.context().close();
 
   // Phone B: Forgot password.
-  const phone = await newPage("/");
+  const phone = await newPage();
   await openForgot(phone);
-  check("The real reset screen has no demo note", !(await phone.content()).includes("Demo only"));
   await shot(phone, "forgot-password");
   await forgot(phone, real.username, oldKey, newPassword());
   const replaced = await formError(phone);
@@ -431,7 +455,7 @@ if (wants("save")) {
   await phone.context().close();
 
   // Phone C: the used key no longer works; the new one works without dashes.
-  const third = await newPage("/");
+  const third = await newPage();
   await openForgot(third);
   await forgot(third, real.username, usedKey, newPassword());
   check("A used key no longer works", (await formError(third)) === NO_MATCH);
@@ -448,7 +472,7 @@ if (wants("save")) {
 if (wants("nokey")) {
   // An interrupted save: the sign-in after saving fails.
   const account = { username: newUsername(), password: newPassword() };
-  const page = await newPage("/");
+  const page = await newPage();
   await page.route("**/auth/v1/token?grant_type=password*", (route) => route.abort(), { times: 1 });
   await save(page, account.username, account.password);
   await page.waitForSelector('[data-opens="newkey"]');
@@ -457,7 +481,7 @@ if (wants("nokey")) {
   await page.context().close();
 
   // Logging in to it asks once to make one.
-  const other = await newPage("/");
+  const other = await newPage();
   await login(other, account.username, account.password);
   await other.waitForSelector(".account-form .primary-button:text('Make my recovery key')");
   check("Logging in to an account without a key asks to make one", (await heading(other)) === "Make a recovery key");
@@ -471,7 +495,7 @@ if (wants("nokey")) {
   await other.context().close();
 
   // With a key, logging in doesn't ask.
-  const again = await newPage("/");
+  const again = await newPage();
   await login(again, account.username, account.password);
   await again.waitForSelector(".modal", { state: "detached" });
   check("Logging in to an account with a key doesn't ask", (await notice(again)).includes("Logged in as"));
@@ -508,7 +532,7 @@ if (wants("closing")) {
   const submit = '.account-form button[type="submit"]';
   // A new page, back in Settings, with an account that was just saved.
   async function savedAccount() {
-    const page = await newPage("/");
+    const page = await newPage();
     const account = { username: newUsername(), password: newPassword() };
     await save(page, account.username, account.password);
     account.key = (await readKey(page)).key;
@@ -516,7 +540,7 @@ if (wants("closing")) {
     return { page, account };
   }
 
-  const page = await newPage("/");
+  const page = await newPage();
   const saving = await holdAnswer(page, KEY);
   await save(page, newUsername(), newPassword());
   const saved = await tryToLeave(page, "Save account", ["Escape", "Close", "Outside", "Back"], saving);
@@ -543,7 +567,7 @@ if (wants("closing")) {
   await again.context().close();
 
   // The question after a log-in to an account without a key.
-  const question = await newPage("/");
+  const question = await newPage();
   await question.route("**/rest/v1/rpc/has_recovery_key", (route) => route.fulfill({ json: false, headers: { "access-control-allow-origin": "*" } }));
   await login(question, one.username, one.password);
   await question.waitForSelector(".account-form .primary-button:text('Make my recovery key')");
@@ -555,7 +579,7 @@ if (wants("closing")) {
   // Forgot password: the server action, a POST to the page itself.
   const { page: other, account: two } = await savedAccount();
   await other.context().close();
-  const lost = await newPage("/", "390x844");
+  const lost = await newPage("390x844");
   await openForgot(lost);
   const resetting = await holdAnswer(lost, `${url}/`);
   await forgot(lost, two.username, two.key, newPassword());
@@ -564,7 +588,7 @@ if (wants("closing")) {
 
   // The setup, on a phone and on desktop.
   for (const [size, names] of [["390x844", ["Back", "Escape", "Close"]], ["1280x800", ["Escape", "Close", "Back"]]]) {
-    const setup = await newPage("/", size, { setup: true });
+    const setup = await newPage(size, { setup: true });
     const held = await holdAnswer(setup, KEY);
     await setupForm(setup, "Create an account");
     await fillSave(setup, newUsername(), newPassword());
@@ -574,7 +598,7 @@ if (wants("closing")) {
 
   // An answer that never comes holds nobody: 30 seconds, on a clock that the
   // check moves on.
-  const stalled = await newPage("/");
+  const stalled = await newPage();
   await stalled.clock.install();
   const never = await holdAnswer(stalled, KEY);
   await save(stalled, newUsername(), newPassword());
@@ -593,7 +617,7 @@ if (wants("closing")) {
   // The new key has arrived, and only the log-in that follows hangs.
   const { page: before, account: three } = await savedAccount();
   await before.context().close();
-  const slow = await newPage("/");
+  const slow = await newPage();
   // Before anything opens: its clock starts at 0, and the app compares the
   // time of a press with when something opened.
   await slow.clock.install();
@@ -619,7 +643,7 @@ if (wants("late")) {
   const says = (page, text) => page.waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent.includes(text), text, { timeout: 5000 }).then(() => page.waitForTimeout(400)).then(() => true, () => false);
   const shows = (page, selector) => page.locator(`.modal-layer:not([hidden]) ${selector}`).count().then(Boolean);
   const account = { username: newUsername(), password: newPassword() };
-  const first = await newPage("/");
+  const first = await newPage();
   await save(first, account.username, account.password);
   await readKey(first);
   await first.context().close();
@@ -635,7 +659,7 @@ if (wants("late")) {
   }
   // hasKey: whether the account has a recovery key; without one, Log in asks to make it.
   for (const hasKey of [true, false]) {
-    const page = await newPage("/");
+    const page = await newPage();
     await page.route("**/rest/v1/rpc/has_recovery_key", (route) => route.fulfill({ json: hasKey, headers: { "access-control-allow-origin": "*" } }));
     const held = await holdAnswer(page, LOG_IN);
     await login(page, account.username, account.password);
@@ -647,7 +671,7 @@ if (wants("late")) {
   }
 
   // Back in Settings on a phone: the sections, which stay.
-  const phone = await newPage("/", "390x844");
+  const phone = await newPage("390x844");
   const back = await holdAnswer(phone, LOG_IN);
   await login(phone, account.username, account.password);
   await back.asked;
@@ -659,7 +683,7 @@ if (wants("late")) {
 
   // An account that isn't saved: hold the button (the check moves the clock
   // on), then the last question.
-  const gone = await newPage("/");
+  const gone = await newPage();
   const deleting = await holdAnswer(gone, "**/rest/v1/rpc/delete_my_account");
   await openSettings(gone);
   await gone.click('#settings-tab-privacy');
@@ -678,7 +702,7 @@ if (wants("late")) {
   const NEXT = '.modal-layer[data-kind="setup"] [data-setup-next]';
   const step = (page) => page.evaluate(() => document.querySelector("#setup-step-place")?.textContent.match(/Step (\d)/)?.[1]);
   for (const size of ["390x844", "1280x800"]) {
-    const setup = await newPage("/", size, { setup: true });
+    const setup = await newPage(size, { setup: true });
     const held = await holdAnswer(setup, LOG_IN);
     await setupForm(setup, "Log in to an existing account");
     await fillLogin(setup, account.username, account.password);
@@ -695,59 +719,11 @@ if (wants("late")) {
     check(`In the setup, ${size}, a log-in that ends late says so and moves nobody to another step`, heard && before === "5" && (await step(setup)) === "5", `${heard ? "said so" : "said nothing"}, step ${before}, then ${await step(setup)}`);
     await setup.context().close();
   }
-  const usual = await newPage("/", "390x844", { setup: true });
+  const usual = await newPage("390x844", { setup: true });
   await setupForm(usual, "Log in to an existing account");
   await fillLogin(usual, account.username, account.password);
   check("A log-in that nobody left goes on to the next step, as before", (await says(usual, `Logged in as ${account.username}`)) && (await step(usual)) === "4", `step ${await step(usual)}`);
   await usual.context().close();
-}
-
-if (wants("demo")) {
-  const account = { username: newUsername(), password: newPassword() };
-  const page = await newPage("/demo");
-  await save(page, account.username, account.password);
-  const saved = await readKey(page);
-  check("Demo: Save account shows a recovery key", KEY_FORMAT.test(saved.key) && saved.visible);
-  await finishKey(page);
-  await page.context().close();
-
-  const phone = await newPage("/demo");
-  await openForgot(phone);
-  check("Demo: the reset screen has the demo note", (await phone.locator(".account-form small").allTextContents()).some((t) => t.startsWith("Demo only: any letters and numbers")));
-  await shot(phone, "forgot-password-demo");
-  await forgot(phone, account.username, "abc!", newPassword());
-  check("Demo: a key with other characters is caught", (await formError(phone)) === "On the demo, the key can be any letters and numbers.");
-  await forgot(phone, newUsername(), "hello123", newPassword());
-  check("Demo: an unknown username is refused", (await formError(phone)) === NO_MATCH);
-  await mockLog("real", true);
-  await mockLog("demo", true);
-  account.password = newPassword();
-  await forgot(phone, account.username, "Hello 123 any key", account.password);
-  const reset = await readKey(phone);
-  check("Demo: any letters and numbers reset the password and show a new key", KEY_FORMAT.test(reset.key));
-  check("Demo: the reset logs in at once", (await phone.locator(".account-card p").first().textContent()).includes(`logged in as ${account.username}`));
-  if (!liveRun) {
-    const realLog = await mockLog("real");
-    const demoLog = await mockLog("demo");
-    check("Demo: the reset never reached the real project", !realLog.some((r) => r.secretKey || r.path.includes("admin") || r.path.includes("recovery_key")));
-    check(
-      "Demo: the reset used the demo project's secret key",
-      demoLog.some((r) => r.secretKey && r.path.startsWith("/auth/v1/admin/users/")) &&
-        demoLog.some((r) => r.secretKey && r.path === "/rest/v1/rpc/replace_recovery_key"),
-    );
-  }
-  await finishKey(phone);
-  await phone.waitForSelector(".modal", { state: "detached" });
-  await phone.context().close();
-
-  // The real map refuses the same made-up key for a real account.
-  if (!only || only.includes("save")) {
-    const realPage = await newPage("/");
-    await openForgot(realPage);
-    await forgot(realPage, real.username, "hello123", newPassword());
-    check("The real map doesn't take any letters and numbers", (await formError(realPage)).startsWith("Check your recovery key"));
-    await realPage.context().close();
-  }
 }
 
 if (wants("sizes")) {
@@ -755,7 +731,7 @@ if (wants("sizes")) {
   const sizes = ["1280x800", "1024x768", "820x1180", "768x1024", "390x844", "360x667", "844x390", "320x568", "320x200"];
   const failed = [];
   for (const size of sizes) {
-    const page = await newPage("/", size);
+    const page = await newPage(size);
     await save(page, newUsername(), newPassword());
     const { visible } = await readKey(page);
     if (!visible) failed.push(size);
@@ -767,7 +743,7 @@ if (wants("sizes")) {
 if (wants("keyboard")) {
   // The key field: reachable by Tab, named for screen readers, and the
   // form sends with Enter.
-  const page = await newPage("/");
+  const page = await newPage();
   await openForgot(page);
   // With CAPTCHA on, Reset password works (and takes focus) once the check
   // has given a token, as on Log in.
@@ -800,20 +776,7 @@ if (wants("keyboard")) {
 }
 
 if (wants("clear") && !liveRun) {
-  const SESSION = { real: "sb-127-auth-token", demo: "sb-icepik-demo-auth-token" };
-  const renewals = (which, how) => fetch(`${MOCKS[which]}/__mock/renewals`, { method: "POST", body: JSON.stringify(how) });
-  const cookies = async (page) => (await page.context().cookies(url)).filter((c) => c.name.startsWith("sb-"));
-  // The session of an account kept in this browser, or undefined.
-  const sessionOf = async (page, which) => {
-    const value = (await cookies(page)).find((c) => c.name === SESSION[which])?.value;
-    return value && JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
-  };
-  // As an hour after it was last renewed.
-  const runOut = async (page, which) => {
-    const session = { ...(await sessionOf(page, which)), expires_at: Math.floor(Date.now() / 1000) - 60 };
-    await page.context().addCookies([{ name: SESSION[which], value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, url }]);
-  };
-  // Clears the device. left: the accounts' cookies at the moment the terms
+  // Clears the device. left: the account's cookies at the moment the terms
   // show; seconds: how long after the last press that was.
   async function clear(page) {
     await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
@@ -834,20 +797,10 @@ if (wants("clear") && !liveRun) {
     return { left: await page.evaluate(() => window.__left), seconds: (performance.now() - start) / 1000 };
   }
   const told = ({ left, seconds }) => `${left.join(", ") || "nothing"} left after ${seconds.toFixed(1)} s`;
-  // Both accounts in one browser: the map's first, then the demo's, or the reverse.
-  async function both(first, size) {
-    const page = await newPage(first === "real" ? "/demo" : "/", size);
-    for (let i = 0; i < 50 && !(await cookies(page)).length; i++) await page.waitForTimeout(100);
-    await page.goto(first === "real" ? url : `${url}/demo`, { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
-    for (let i = 0; i < 50 && (await cookies(page)).length < 2; i++) await page.waitForTimeout(100);
-    return page;
-  }
-
-  const secondTab = async (page, path = "/") => {
+  const secondTab = async (page) => {
     const other = await page.context().newPage();
     await blockServices(other);
-    await other.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+    await other.goto(url, { waitUntil: "domcontentloaded" });
     await other.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
     return other;
   };
@@ -855,7 +808,7 @@ if (wants("clear") && !liveRun) {
   // Saving an account leaves cookies beside the session's own (auth-js, for a
   // confirmation link ICEPik never sends).
   {
-    const page = await newPage("/");
+    const page = await newPage();
     await save(page, newUsername(), newPassword());
     await readKey(page);
     await finishKey(page);
@@ -863,50 +816,40 @@ if (wants("clear") && !liveRun) {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".modal", { state: "detached" });
     const before = (await cookies(page)).length;
-    await renewals("real", { answer: "403" });
-    await runOut(page, "real");
+    await renewals({ answer: "403" });
+    await runOut(page);
     await clear(page);
-    for (let i = 0; i < 40 && (await sessionOf(page, "real")); i++) await page.waitForTimeout(1000);
+    for (let i = 0; i < 40 && (await sessionOf(page)); i++) await page.waitForTimeout(1000);
     const left = (await cookies(page)).map((c) => c.name.replace(/-flow-.*-code/, "-flow-…-code"));
     check("A saved account's cookies all go with Clear this device, also when it can't be signed out", before > 1 && left.length === 0, `${before} before, left: ${left.join(", ")}`);
-    await renewals("real", {});
+    await renewals({});
     await page.context().close();
   }
 
   // Signing out is only asked for: the terms don't wait for the answer.
   {
-    const page = await both("real");
+    const page = await newPage();
+    await accountIn(page);
     const had = (await cookies(page)).length;
-    const { access_token: token } = await sessionOf(page, "real");
+    const { access_token: token } = await sessionOf(page);
     const { asked, letGo } = await holdAnswer(page, "**/auth/v1/logout**");
     const cleared = await clear(page);
-    check("Clear this device: both accounts are gone from the browser when the terms show", had === 2 && cleared.left.length === 0, `${had} before, ${told(cleared)}`);
+    check("Clear this device: the account is gone from the browser when the terms show", had === 1 && cleared.left.length === 0, `${had} before, ${told(cleared)}`);
     const signedOut = await Promise.race([asked.then(() => true), page.waitForTimeout(5000).then(() => false)]);
     letGo();
-    const over = await fetch(`${MOCKS.real}/auth/v1/user`, { headers: { authorization: `Bearer ${token}` } });
+    const over = await fetch(`${MOCK}/auth/v1/user`, { headers: { authorization: `Bearer ${token}` } });
     check("...and the server has ended the session", signedOut && !over.ok, `asked: ${signedOut}, then ${over.status}`);
-    await page.context().close();
-  }
-
-  // Each page can reach its own project only. The other one's account, not
-  // used for an hour, can't be renewed there.
-  for (const [here, other, size] of [["demo", "real", "390x844"], ["real", "demo", "1280x800"]]) {
-    const page = await both(here, size);
-    const had = (await cookies(page)).length;
-    await runOut(page, other);
-    const cleared = await clear(page);
-    check(`${size}, ${here === "demo" ? "on /demo, also the map's account" : "on the map, also the demo's account"}, last used an hour ago`, had === 2 && cleared.left.length === 0, `${had} before, ${told(cleared)}`);
     await page.context().close();
   }
 
   // The page's own account has to be renewed first, and the sign-in service
   // doesn't answer, or when the terms are already there.
   async function runOutPage(how) {
-    const page = await newPage("/");
-    for (let i = 0; i < 50 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
-    const before = await sessionOf(page, "real");
-    await renewals("real", how);
-    await runOut(page, "real");
+    const page = await newPage();
+    await accountIn(page);
+    const before = await sessionOf(page);
+    await renewals(how);
+    await runOut(page);
     return { page, before };
   }
   const inTime = ({ left, seconds }) => left.length === 0 && seconds < 5;
@@ -917,14 +860,14 @@ if (wants("clear") && !liveRun) {
     if (how.wait) {
       await page.waitForTimeout(6000);
       check("...and a late answer doesn't bring it back", (await cookies(page)).length === 0);
-      await renewals("real", {});
+      await renewals({});
       await page.evaluate(() => (document.querySelector(".consent-text").scrollTop = 1e6));
       await page.click('.consent-agree[aria-disabled="false"]');
-      for (let i = 0; i < 100 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
-      const next = await sessionOf(page, "real");
+      await accountIn(page);
+      const next = await sessionOf(page);
       check("...and whoever agrees next gets an account of their own", Boolean(next) && next.user.id !== before.user.id);
     }
-    await renewals("real", {});
+    await renewals({});
     await page.context().close();
   }
 
@@ -941,7 +884,7 @@ if (wants("clear") && !liveRun) {
     const cleared = await clear(page);
     const had = waiting.size;
     check("While the sign-in service is down, the terms come within 5 seconds, with no account left", inTime(cleared), told(cleared));
-    await renewals("real", {});
+    await renewals({});
     for (let i = 0; i < 30 && waiting.size; i++) await page.waitForTimeout(1000);
     await page.waitForTimeout(1000);
     const left = (await cookies(page)).length;
@@ -952,13 +895,13 @@ if (wants("clear") && !liveRun) {
   // The live updates of whoever agrees next, without loading the page again.
   // Their connection must not show the server the account that was cleared.
   for (const tabs of [1, 2]) {
-    const page = await newPage("/");
+    const page = await newPage();
     const feed = await liveFeed(page.context());
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
-    for (let i = 0; i < 50 && !(await sessionOf(page, "real")); i++) await page.waitForTimeout(100);
+    await accountIn(page);
     const other = tabs === 2 ? await secondTab(page) : page;
-    const old = (await sessionOf(page, "real")).access_token;
+    const old = (await sessionOf(page)).access_token;
     for (let i = 0; i < 50 && !feed.listening(); i++) await page.waitForTimeout(100);
     await page.bringToFront();
     await clear(page);
@@ -970,7 +913,7 @@ if (wants("clear") && !liveRun) {
     let next;
     for (let i = 0; i < 100 && !(next && feed.tokens().includes(next)); i++) {
       await other.waitForTimeout(100);
-      next = (await sessionOf(page, "real"))?.access_token;
+      next = (await sessionOf(page))?.access_token;
     }
     const after = feed.tokens().slice(before);
     check(
@@ -985,11 +928,11 @@ if (wants("clear") && !liveRun) {
   {
     const username = newUsername();
     const password = newPassword();
-    const elsewhere = await newPage("/");
+    const elsewhere = await newPage();
     await save(elsewhere, username, password);
     await readKey(elsewhere);
     await elsewhere.context().close();
-    const page = await newPage("/");
+    const page = await newPage();
     const other = await secondTab(page);
     const { asked, letGo } = await holdAnswer(other, "**/auth/v1/token?grant_type=password**");
     await login(other, username, password);
@@ -1003,14 +946,13 @@ if (wants("clear") && !liveRun) {
     await page.context().close();
   }
   for (const tab of ["this", "another"]) {
-    // On the demo, where a vote needs no location.
-    const page = await newPage("/demo");
-    for (let i = 0; i < 50 && !(await sessionOf(page, "demo")); i++) await page.waitForTimeout(100);
-    const voter = tab === "this" ? page : await secondTab(page, "/demo");
-    await renewals("demo", { wait: 14000 });
-    await runOut(page, "demo");
+    const page = await newPage("1280x800", { here: true });
+    await accountIn(page);
+    const voter = tab === "this" ? page : await secondTab(page);
+    await renewals({ wait: 14000 });
+    await runOut(page);
     let sent = 0;
-    voter.on("request", (request) => request.method() === "POST" && request.url() === `${url}/demo` && sent++);
+    voter.on("request", (request) => request.method() === "POST" && request.url() === `${url}/` && sent++);
     await voter.locator(".report-row").first().click();
     await opened(voter, ".detail-card");
     await voter.click(".detail-card .vote-up");
@@ -1021,10 +963,71 @@ if (wants("clear") && !liveRun) {
     await page.waitForTimeout(14000);
     const left = (await cookies(page)).length;
     check(`Cleared while a vote from ${tab} tab was on its way: the account doesn't come back`, sent > 0 && cleared.left.length === 0 && left === 0, `${sent} sent, ${told(cleared)}, ${left} later`);
-    await renewals("demo", {});
+    await renewals({});
     await page.context().close();
   }
+}
 
+if (wants("https") && !liveRun) {
+  // As on the live site: the app behind https, with a certificate made for
+  // this run. The account's cookie then never travels over plain http.
+  const folder = mkdtempSync(join(tmpdir(), "icepik-https-"));
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "key.pem", "-out", "cert.pem", "-days", "2", "-subj", "/CN=127.0.0.1"], { cwd: folder, stdio: "ignore" });
+  const app = new URL(url);
+  const front = createServer({ key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "cert.pem")) }, (request, response) => {
+    const headers = { ...request.headers, "x-forwarded-proto": "https", "x-forwarded-host": request.headers.host };
+    const onward = httpRequest({ host: app.hostname, port: app.port, path: request.url, method: request.method, headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+    onward.on("error", () => response.destroy());
+    request.pipe(onward);
+  });
+  await new Promise((ready) => front.listen(0, "127.0.0.1", ready));
+  const safe = `https://127.0.0.1:${front.address().port}`;
+  const page = await newPage("1280x800", { at: safe });
+  const first = await accountIn(page);
+  const marks = async () => (await cookies(page)).filter((c) => c.name.startsWith(COOKIE)).map((c) => c.secure);
+  const all = (list) => list.length > 0 && list.every(Boolean);
+  check("Over https the account's cookie is marked for https only", Boolean(first) && all(await marks()), JSON.stringify(await marks()));
+
+  // A cookie from before, without the mark, whose session has to be renewed:
+  // the server does that before the page comes.
+  const session = { ...first, expires_at: Math.floor(Date.now() / 1000) - 60 };
+  const old = { name: COOKIE, value: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`, domain: "127.0.0.1", path: "/", secure: false, sameSite: "Lax" };
+  await page.context().clearCookies();
+  await page.context().addCookies([old]);
+  const answer = await page.request.get(`${safe}/`);
+  const set = answer.headersArray().filter((h) => h.name.toLowerCase() === "set-cookie" && h.value.startsWith(COOKIE));
+  check("...also when the server renews the session", set.length > 0 && set.every((h) => /;\s*secure/i.test(h.value)), `${set.length} cookies set`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const now = await accountIn(page);
+  check("...and nobody is signed out by it", now?.user.id === first?.user.id && all(await marks()), JSON.stringify(await marks()));
+  await page.context().close();
+  front.close();
+  front.closeAllConnections();
+  rmSync(folder, { recursive: true, force: true });
+}
+
+if (wants("vote") && !liveRun) {
+  // A server action's own client renews too, once lib/supabase/proxy.ts has
+  // given up after about 26 seconds.
+  const page = await newPage("1280x800", { here: true });
+  const old = await accountIn(page);
+  await page.locator(".report-row").first().click();
+  await page.waitForSelector(".vote-up");
+  await runOut(page);
+  await renewals({ answer: "403" });
+  const start = performance.now();
+  const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url() === `${url}/`, { timeout: 70000 }).then((r) => r.ok(), () => false);
+  await page.click(".vote-up");
+  await page.waitForTimeout(28000);
+  await renewals({});
+  const ok = await answered;
+  const seconds = (performance.now() - start) / 1000;
+  const now = await sessionOf(page);
+  check("A vote whose own server action has to renew the session keeps the account", ok && seconds > 26 && now?.user.id === old?.user.id && now.expires_at * 1000 > Date.now(), `${seconds.toFixed(1)} s, ${ok ? "answered" : "no answer"}, ${now ? "a session" : "no session"}`);
+  await page.context().close();
 }
 
 if (wants("outage") && !liveRun) {
@@ -1033,52 +1036,12 @@ if (wants("outage") && !liveRun) {
   // server renews it before it answers (lib/supabase/proxy.ts).
   const mock = async (path, body) => (await fetch(`http://127.0.0.1:54321${path}`, body && { method: "POST", body: JSON.stringify(body) })).json();
   const requests = async (path) => (await mock("/__mock/requests")).filter((r) => r.path === path).length;
-  const COOKIE = "sb-127-auth-token";
-  // A server action's own client renews too, once lib/supabase/proxy.ts has
-  // given up after about 26 seconds. On the demo, whose stand-in nothing else
-  // here uses, while the other checks run.
-  const vote = (async () => {
-    const demo = (answer) => fetch(`${MOCKS.demo}/__mock/renewals`, { method: "POST", body: JSON.stringify({ answer }) });
-    const page = await newPage("/demo");
-    const context = page.context();
-    const stored = async () => (await context.cookies(url)).find((c) => /^sb-.*-auth-token$/.test(c.name) && c.name !== COOKIE);
-    let cookie;
-    for (let i = 0; i < 150 && !cookie; i++) {
-      await page.waitForTimeout(200);
-      cookie = await stored();
-    }
-    const old = sessionIn(cookie?.value);
-    if (!old) return "no account on the demo";
-    await page.locator(".pin-icon").first().dispatchEvent("click");
-    await page.waitForSelector(".vote-up");
-    const value = `base64-${Buffer.from(JSON.stringify({ ...old, expires_at: Math.floor(Date.now() / 1000) - 60 })).toString("base64url")}`;
-    await context.addCookies([{ name: cookie.name, value, url }]);
-    await demo("403");
-    const start = performance.now();
-    const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url() === `${url}/demo`, { timeout: 70000 }).then((r) => r.ok(), () => false);
-    await page.click(".vote-up");
-    await page.waitForTimeout(28000);
-    await demo();
-    const ok = await answered;
-    const seconds = (performance.now() - start) / 1000;
-    const now = sessionIn((await stored())?.value);
-    await context.close();
-    return { kept: ok && seconds > 26 && now?.user.id === old.user.id && now.expires_at * 1000 > Date.now(), told: `${seconds.toFixed(1)} s, ${ok ? "answered" : "no answer"}, ${now ? "a session" : "no session"}` };
-  })().catch((error) => `${error}`);
   async function account() {
     const session = { ...(await mock("/auth/v1/signup", {})), expires_at: Math.floor(Date.now() / 1000) - 60 };
     return { id: session.user.id, token: session.access_token, cookie: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}` };
   }
   // As that account, but not from this device.
   const elsewhere = (path, token) => fetch(`http://127.0.0.1:54321${path}`, { method: "POST", body: "{}", headers: { authorization: `Bearer ${token}` } });
-  // The session in a cookie, or null: a deleted one is empty.
-  const sessionIn = (value) => {
-    try {
-      return JSON.parse(Buffer.from(decodeURIComponent(value).replace(/^base64-/, ""), "base64url").toString("utf8"));
-    } catch {
-      return null;
-    }
-  };
   async function visit(renewals, before) {
     const { id, token, cookie } = await account();
     await before?.(token);
@@ -1154,14 +1117,10 @@ if (wants("outage") && !liveRun) {
     const value = set.length === 1 && set[0].split(";")[0].slice(COOKIE.length + 1);
     check(`A server action that comes while the service ${name} keeps the account`, sessionIn(value)?.user.id === id, `${set.length} cookies`);
   }
-  {
-    const out = await vote;
-    check("...also when the action itself has to renew the session", out.kept === true, out.told ?? out);
-  }
   // The same in the browser: the map works during it, and the account is the same after it.
   for (const [answer, name] of [["503", "is down"], ["429", "is busy"], ["403", "can't be reached"]]) {
     await mock("/__mock/renewals", {});
-    const page = await newPage("/");
+    const page = await newPage();
     const context = page.context();
     const { id, cookie } = await account();
     await page.close();
@@ -1192,7 +1151,7 @@ if (wants("outage") && !liveRun) {
   // gets an account of its own, as on a first visit.
   {
     await mock("/__mock/renewals", {});
-    const page = await newPage("/");
+    const page = await newPage();
     const context = page.context();
     const { id, token, cookie } = await account();
     await page.close();

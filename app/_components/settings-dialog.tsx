@@ -34,7 +34,6 @@ import {
 import { ALERT_SQUARE_M, ONE_MILE_M, distanceMeters } from "@/lib/geo";
 import { useUnits } from "@/lib/units";
 import type { Sighting } from "@/lib/sightings";
-import { projectFor } from "@/lib/supabase/config";
 import { forgetSession, type Client } from "@/lib/supabase/client";
 import type { ProfileTotals } from "@/lib/use-my-activity";
 import { useProfileAvatar } from "@/lib/avatar";
@@ -56,12 +55,11 @@ import {
 } from "./account-recovery";
 import { AlertsSettings } from "./alerts-settings";
 import { BrandLogo } from "./brand-logo";
-import { useDemo } from "./demo-context";
 import { Captcha, captchaEnabled } from "./captcha";
 import { HoldButton } from "./hold-button";
 import { ChevronIcon, PlaceIcon } from "./icons";
 import { ProfileAvatar } from "./profile-avatar";
-import { SETTINGS_TABS, SettingsTabIcon, settingsTabs, type SettingsTab } from "./settings-tabs";
+import { SETTINGS_TABS, SettingsTabIcon, type SettingsTab } from "./settings-tabs";
 import { BackLink, SplitList, SplitTabs, type SplitItem } from "./split-view";
 import { PolicyText } from "./policy";
 import { LanguageChoice } from "./language-choice";
@@ -132,14 +130,13 @@ export function SettingsDialog(outerProps: Props) {
   const props: Props = onExit ? { ...outerProps, onClose: () => onExit(true) } : outerProps;
   const { supabase, user, reloadActivity, onNotice, onClose, onCloseGuard, onForm } = props;
   const [view, setView] = useState<View>(start ?? "main");
-  const demo = useDemo();
   // Phones show the sections as a list that opens each one (null: the list);
   // tablets and desktop show them as tabs beside the content, one always open.
   const compact = useLayout() === "phone";
   // Kept here, not in a view, so Back from Log in, Terms or Clear this
   // device returns to the same section.
   const [tab, setTab] = useState<SettingsTab | null>(
-    props.startTab && settingsTabs(demo).some((item) => item.id === props.startTab) ? props.startTab : null,
+    props.startTab ?? null,
   );
   const shownTab = tab ?? (compact ? null : "account");
   // Phones: whether the list of sections has been on screen since Settings
@@ -387,8 +384,6 @@ function SettingsShell({
   children: ReactNode;
 }) {
   const { t, tp } = useT();
-  const demo = useDemo();
-  const tabs = settingsTabs(demo);
   const motion = useBackgroundMotion();
   const { on: alertsOn } = useAlertSettings();
   const username = usernameOf(user);
@@ -402,7 +397,7 @@ function SettingsShell({
     privacy: t("settings.summaryPrivacy"),
   };
 
-  const items: SplitItem<SettingsTab>[] = tabs.map((tab) => ({
+  const items: SplitItem<SettingsTab>[] = SETTINGS_TABS.map((tab) => ({
     id: tab.id,
     label: t(tab.label),
     icon: <SettingsTabIcon tab={tab.id} />,
@@ -455,7 +450,6 @@ function SettingsShell({
 // Whose Settings these are: the picture, the name, and whether it's saved.
 function ProfileCard({ user }: { user: User | null }) {
   const { t } = useT();
-  const demo = useDemo();
   const { avatar } = useProfileAvatar(user);
   const username = usernameOf(user);
   return (
@@ -466,11 +460,7 @@ function ProfileCard({ user }: { user: User | null }) {
           {username ?? (user ? t("settings.profileAnonymous") : t("settings.profileSettingUp"))}
         </span>
         <span className="settings-profile-status">
-          {demo
-            ? t("settings.profileDemo")
-            : username
-              ? t("settings.profileSaved")
-              : t("settings.profileDeviceOnly")}
+          {username ? t("settings.profileSaved") : t("settings.profileDeviceOnly")}
         </span>
       </span>
     </div>
@@ -505,7 +495,6 @@ function TabPane({
   const username = usernameOf(user);
   const motion = useBackgroundMotion();
   const keepNotices = useKeepNotices();
-  const demo = useDemo();
   // What Remove and Delete did: the message's key and the place it names (Home
   // or Work by code, so its name follows the language, or a name the person
   // typed), turned into text when shown.
@@ -539,11 +528,6 @@ function TabPane({
 
       {tab === "account" ? (
         <>
-          {demo ? (
-            <div className="setup-note">
-              <p>{t("settings.demoAccountNote")}</p>
-            </div>
-          ) : null}
           <section className="pane-group" aria-labelledby="account-title">
             <h4 id="account-title">{username ? t("settings.accountHeadingSaved") : t("settings.accountHeadingDevice")}</h4>
             {username ? (
@@ -791,7 +775,7 @@ function TabPane({
           {onOpenSetup ? (
             <section className="pane-group" aria-labelledby="setup-entry-title">
               <h4 id="setup-entry-title">{t("settings.setupHeading")}</h4>
-              <p>{demo ? t("settings.setupIntroDemo") : t("settings.setupIntro")}</p>
+              <p>{t("settings.setupIntro")}</p>
               <div className="button-row">
                 <button type="button" className="secondary-button" onClick={onOpenSetup}>
                   {t("settings.setupButton")}
@@ -1147,7 +1131,6 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
   const loginId = user?.email ? user.email : null;
   const username = usernameOf(user) ?? loginId;
   const { t, tr } = useT();
-  const demo = useDemo();
   const [password, setPassword] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
@@ -1207,8 +1190,7 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
       return setMessage(errorMsg(databaseErrorCode(error)));
     }
     // Push alerts have no account, so they outlive it: turn them off too.
-    // Not on /demo, where the account is the demo's.
-    if (!demo) await disableAlerts();
+    await disableAlerts();
     // The account is gone, so just clear this device's session.
     await supabase.auth.signOut({ scope: "local" });
     onNotice({ key: "settings.noticeAccountDeleted" });
@@ -1304,7 +1286,6 @@ function DeleteAccount({ supabase, user, onNotice, onClose, onBack }: Props & { 
 function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
-  const demo = useDemo();
   // The button was held to the end: now the last question.
   const [held, setHeld] = useState(false);
   const question = useRef<HTMLParagraphElement>(null);
@@ -1314,9 +1295,8 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
 
   async function clearDevice() {
     setBusy(true);
-    // Push alerts belong to this browser, so they go on /demo too. First, so
-    // the server's copy is deleted with the stored id and secret before
-    // anything is cleared ("Keep the server in step").
+    // Push alerts first, so the server's copy is deleted with the stored id and
+    // secret before anything is cleared ("Keep the server in step").
     await disableAlerts();
     // The token that ends the session on the server. A session that has run
     // out is renewed first, which can take long: no longer than this.
@@ -1326,15 +1306,12 @@ function ClearDevice({ supabase, user, onBack }: Props & { onBack: () => void })
     ]).catch(() => undefined);
     // Then everything on this device, in one step without waiting: forgetting
     // the accepted policy brings back the terms, and people put the phone away
-    // or hand it over when they see them. Both sessions live in this browser,
-    // the map's and the demo's, and this page can't reach the other one's
-    // server, so that session only ends here. An answer from ICEPik's server
-    // that is still on its way can hold the renewed session (lib/supabase/
-    // proxy.ts) and would put it back: stop() drops every open request.
+    // or hand it over when they see them. An answer from ICEPik's server that
+    // is still on its way can hold the renewed session (lib/supabase/proxy.ts)
+    // and would put it back: stop() drops every open request.
     window.stop();
     clearDeviceStorage();
-    forgetSession(demo);
-    if (projectFor(!demo).configured) forgetSession(!demo);
+    forgetSession();
     if (token) void supabase.auth.admin.signOut(token, "local").catch(() => undefined);
   }
 

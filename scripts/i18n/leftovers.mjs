@@ -18,10 +18,10 @@
 // reports. Exit 2: the app or the stand-in database isn't running.
 //
 // Needs a development build, made after `npm run i18n:pseudo`, with
-// NEXT_PUBLIC_I18N_DEV=1, started against scripts/mock-supabase.mjs (and the
-// demo's stand-in on 54322), as for scripts/a11y-audit.mjs (alerts states
-// need a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY). Like the other checks, map
-// tiles are blocked and the place search and reverse lookup are stubbed
+// NEXT_PUBLIC_I18N_DEV=1, started against scripts/mock-supabase.mjs, as
+// for scripts/a11y-audit.mjs (alerts states need a throwaway
+// NEXT_PUBLIC_VAPID_PUBLIC_KEY). Like the other checks, map tiles are blocked
+// and the place search and reverse lookup are stubbed
 // (scripts/lib/app-states.mjs): nothing reaches CARTO, Nominatim, Google or
 // OpenAI. Output names elements by tag and class, and prints texts from the
 // app only: never a key, a URL with a secret or a coordinate.
@@ -278,7 +278,6 @@ async function runSize(browser, size) {
         localStorage.setItem("icepik.language", "en-XA");
         localStorage.setItem("icepik.location", "denied");
         localStorage.setItem("icepik.setup", "done");
-        localStorage.setItem("icepik.demo.setup", "done");
       },
       { version: policy?.value ?? "" },
     );

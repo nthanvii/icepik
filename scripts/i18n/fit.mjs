@@ -42,9 +42,9 @@
 // With --lang en, English is measured on its own terms.
 //
 // Needs a development build (NEXT_PUBLIC_I18N_DEV=1) against the stand-ins,
-// as scripts/i18n/leftovers.mjs: scripts/mock-supabase.mjs on 54321 (and the
-// demo's on 54322), a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY for the alerts
-// states, and for en-XA, `npm run i18n:pseudo` before the build. The language
+// as scripts/i18n/leftovers.mjs: scripts/mock-supabase.mjs on 54321, a
+// throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY for the alerts states, and for en-XA,
+// `npm run i18n:pseudo` before the build. The language
 // is shown through the development override (icepik.dev.i18n-override), so a
 // language that is switched off works once it has a load() line and a file.
 // Every screen is checked to be in that language (<html lang>) before it is

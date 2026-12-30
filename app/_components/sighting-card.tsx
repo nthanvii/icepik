@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
 import { featureOn } from "@/lib/features";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
@@ -18,7 +18,6 @@ import {
   type Sighting,
   type VoteType,
 } from "@/lib/sightings";
-import { useDemo } from "./demo-context";
 import { ChevronIcon, CloseIcon } from "./icons";
 import { SightingDescription } from "./sighting-description";
 import { SightingPhotos } from "./sighting-photos";
@@ -61,6 +60,29 @@ type Props = {
   onDeleted: (id: string) => void;
 };
 
+// In the card's place when drawing it went wrong (broken-part.tsx).
+export function BrokenCard({ message, onClose }: { message: ReactNode; onClose: () => void }) {
+  const { t } = useT();
+  return (
+    <section className="detail-card" aria-labelledby="detail-title">
+      <header className="detail-head">
+        <h2 id="detail-title">{t("alerts.fallbackCategory")}</h2>
+        <CloseCard onClose={onClose} />
+      </header>
+      {message}
+    </section>
+  );
+}
+
+function CloseCard({ onClose }: { onClose: () => void }) {
+  const { t } = useT();
+  return (
+    <button type="button" className="icon-button" onClick={onClose} aria-label={t("card.closeLabel")} title={t("card.closeTitle")} aria-keyshortcuts="Escape">
+      <CloseIcon />
+    </button>
+  );
+}
+
 export function SightingCard({
   sighting,
   position,
@@ -74,7 +96,6 @@ export function SightingCard({
   onDeleted,
 }: Props) {
   const { t, tp, tr, lang } = useT();
-  const demo = useDemo();
   const status = statusOf(sighting);
   const title = sightingTitle(sighting);
   // A long address is cut short (one line on desktop, two on phones and
@@ -161,9 +182,7 @@ export function SightingCard({
             <ChevronIcon direction="down" />
           </button>
         ) : null}
-        <button type="button" className="icon-button" onClick={onClose} aria-label={t("card.closeLabel")} title={t("card.closeTitle")} aria-keyshortcuts="Escape">
-          <CloseIcon />
-        </button>
+        <CloseCard onClose={onClose} />
       </header>
 
       <div
@@ -175,7 +194,7 @@ export function SightingCard({
         aria-labelledby={scrolls ? "detail-title" : undefined}
       >
         <p className="detail-summary">{sightingSummary(sighting)}</p>
-        {sighting.description?.trim() && !demo && featureOn("descriptionTranslation") ? (
+        {sighting.description?.trim() && featureOn("descriptionTranslation") ? (
           <SightingDescription
             key={`${sighting.id} ${lang} ${sighting.description}`}
             id={sighting.id}
@@ -271,8 +290,6 @@ function VoteControls({
   const [locating, setLocating] = useState(false);
   const [voting, setVoting] = useState<VoteType | null>(null);
   const [message, setMessage] = useState<ErrorCode | null>(null);
-  // The demo votes from anywhere: no location is asked for or sent.
-  const demo = useDemo();
 
   async function locate() {
     setLocating(true);
@@ -293,7 +310,6 @@ function VoteControls({
   // Allowing location later, in the browser's site settings, takes effect in
   // a card that's already open (it said "Turn on location…").
   useEffect(() => {
-    if (demo) return;
     let cancelled = false;
     let watched: PermissionStatus | null = null;
     async function check() {
@@ -322,24 +338,29 @@ function VoteControls({
       cancelled = true;
       if (watched) watched.onchange = null;
     };
-  }, [demo]);
+  }, []);
+
+  // The card can close while a vote still waits for the location (up to 15
+  // seconds): nothing is sent then.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
 
   async function vote(choice: VoteType) {
     setVoting(choice);
     setMessage(null);
-    const here = demo ? null : await locate();
-    if (
-      !demo &&
-      (!here || distanceMeters(here.lat, here.lng, sighting.lat, sighting.lng) > VOTE_RADIUS_M)
-    ) {
+    const here = await locate();
+    if (closed.current) return;
+    if (!here || distanceMeters(here.lat, here.lng, sighting.lat, sighting.lng) > VOTE_RADIUS_M) {
       setVoting(null);
       return;
     }
     const result = await runAction(() =>
-      voteOnSighting(
-        { sightingId: sighting.id, vote: choice, myLat: here?.lat ?? null, myLng: here?.lng ?? null },
-        demo,
-      ),
+      voteOnSighting({ sightingId: sighting.id, vote: choice, myLat: here.lat, myLng: here.lng }),
     );
     setVoting(null);
     if (result.ok) onVoted(result.data, choice);
@@ -350,19 +371,7 @@ function VoteControls({
   const distance = fix ? distanceMeters(fix.lat, fix.lng, sighting.lat, sighting.lng) : null;
 
   let body: React.ReactNode;
-  if (demo) {
-    body = (
-      <>
-        <p className="vote-question">{t("card.voteQuestion")}</p>
-        <VoteButtons
-          myVote={myVote}
-          voting={voting}
-          onVote={vote}
-        />
-        <p className="detail-hint">{t("card.demoHint")}</p>
-      </>
-    );
-  } else if (problem === "denied") {
+  if (problem === "denied") {
     body = (
       <>
         <p className="detail-note">{t("error.voteNeedsLocation")}</p>
@@ -473,12 +482,11 @@ function OwnSighting({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<ErrorCode | null>(null);
-  const demo = useDemo();
 
   async function remove() {
     setBusy(true);
     setMessage(null);
-    const result = await runAction(() => deleteSighting(sighting.id, demo));
+    const result = await runAction(() => deleteSighting(sighting.id));
     setBusy(false);
     if (result.ok) onDeleted(sighting.id);
     else setMessage(result.code);
@@ -503,7 +511,11 @@ function OwnSighting({
             className="secondary-button"
             data-focus-first
             aria-disabled={busy || undefined}
-            onClick={() => busy || setConfirming(false)}
+            onClick={() => {
+              if (busy) return;
+              setConfirming(false);
+              setMessage(null);
+            }}
           >
             {t("card.cancel")}
           </button>

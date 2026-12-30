@@ -1,8 +1,6 @@
-@import "tailwindcss";
-/* The agent skills hold example code. Without this, Tailwind would build styles
-   for the class names in it. */
-@source not "../.claude";
-@source not "../.agents";
+/* Of Tailwind the app uses only the reset, no classes. source(none): it reads
+   no files, or it would make a class of every word that looks like one. */
+@import "tailwindcss" source(none);
 
 /* The font. "swap": text shows at once, in Arial at the font's measures, if
    the font isn't here yet. The second file has all the letters of English,
@@ -618,12 +616,14 @@ summary {
 
 /* First visit: the terms and privacy, before the map. */
 .splash,
+.start-failed,
 .consent {
   min-height: 100dvh;
   background: var(--surface);
 }
 
-.map-failed {
+.map-failed,
+.start-failed {
   display: grid;
   place-content: center;
 }
@@ -654,15 +654,18 @@ summary {
   display: block;
 }
 
+/* Dark where nothing says which: JavaScript is off. */
 [data-theme="light"] .for-dark,
-[data-theme="dark"] .for-light {
+:root:not([data-theme="light"]) .for-light {
   display: none;
 }
 
 /* The server draws the terms before anyone knows who they are for. Until the
    app has started, the marks of the inline script (lib/start-script.ts) say
    what to show. */
-[data-start~="hold"] .consent {
+[data-start~="hold"] .consent,
+[data-start~="failed"] .consent,
+:root:not([data-start~="failed"]) .start-failed {
   display: none;
 }
 
@@ -724,13 +727,13 @@ summary {
   text-align: center;
 }
 
-.policy h3 {
+.policy :is(h2, h3) {
   margin: 1rem 0 0.5rem;
   font-size: 1rem;
   font-weight: 700;
 }
 
-.policy h3:first-child {
+.policy :is(h2, h3):first-child {
   margin-top: 0;
 }
 

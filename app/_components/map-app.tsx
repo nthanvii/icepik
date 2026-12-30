@@ -43,7 +43,8 @@ import { photoAccessFor } from "@/lib/photo-access";
 import { setTileTemplate } from "@/lib/pin-check";
 import { type Sighting, type VoteType } from "@/lib/sightings";
 import { clientCode, useClient } from "@/lib/supabase/client-code";
-import { projectFor } from "@/lib/supabase/config";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { findReport, type SentReport } from "@/lib/find-report";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -51,7 +52,7 @@ import { modalOpen, msg, useNotices } from "@/lib/use-notices";
 import { useProfileAvatar } from "@/lib/avatar";
 import { AccountStarter } from "./account-starter";
 import { BrandLogo } from "./brand-logo";
-import { DEMO_AREA, PhotoServerContext, useDemo } from "./demo-context";
+import { KeepApart } from "./broken-part";
 import {
   RightsResources,
   SettingsDialog,
@@ -80,10 +81,12 @@ import type { SettingsTab } from "./settings-tabs";
 import { ProfileAvatar } from "./profile-avatar";
 import { PROFILE_MENU_ID, ProfileMenu } from "./profile-menu";
 import { AreaCard, NearbyCard, PlacesCard, RightsCard, nearPlace, type ListState } from "./panel-cards";
+import { PhotoServerContext } from "./photo-server-context";
 import { GroupCard, useCard } from "./open-card";
 import { NamingForm, usePlaceChoice, type Picking } from "./place-choice";
+import type { PostedNotice } from "./report-form";
 import { PickBanner, ReportDialog, useReport } from "./reporting";
-import { SightingCard } from "./sighting-card";
+import { BrokenCard, SightingCard } from "./sighting-card";
 import type {
   Bounds,
   MapApi,
@@ -110,14 +113,10 @@ function MapWhenHere(props: ComponentProps<LeafletCode["SightingsMap"]>) {
 export function MapApp() {
   const { t } = useT();
   const units = useUnits();
-  // The demo at /demo has its own database (demo-context.tsx).
-  const demo = useDemo();
-  const connected = projectFor(demo).configured;
-  const supabase = useClient(demo);
+  const supabase = useClient();
   // undefined until the saved session (if any) has been read.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync } = useLiveSightings(
-    demo,
     supabase,
     onNewSighting,
   );
@@ -211,7 +210,6 @@ export function MapApp() {
     focusInDialog.current = selector;
   }, []);
   const me = useMyLocation({
-    demo,
     mapApi,
     setupOpen: setupDue,
     busy: Boolean(card.open || searchResult || picking || naming),
@@ -234,12 +232,12 @@ export function MapApp() {
   // (it shows in tabs and history).
   const pageTitleKey: MessageKey =
     modal === "settings"
-      ? demo ? "page.titleSettingsDemo" : "page.titleSettings"
+      ? "page.titleSettings"
       : modal === "rights"
-        ? demo ? "page.titleRightsDemo" : "page.titleRights"
+        ? "page.titleRights"
         : setupShown
-          ? demo ? "page.titleSetupDemo" : "page.titleSetup"
-          : demo ? "page.titleDemo" : "page.title";
+          ? "page.titleSetup"
+          : "page.title";
   useEffect(() => {
     document.title = t(pageTitleKey);
   }, [pageTitleKey, t]);
@@ -262,14 +260,6 @@ export function MapApp() {
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  // The demo says what it is when it opens: a frame later, because screen
-  // readers announce only what changes in a line that was there before.
-  useEffect(() => {
-    if (!demo) return;
-    const frame = window.requestAnimationFrame(() => showNotice(msg("demo.about"), "demo-about"));
-    return () => window.cancelAnimationFrame(frame);
-  }, [demo, showNotice]);
-
   // Said once each time the list stops being live, not again until it's
   // back. Only after a first load: before that there's nothing out of date.
   const lostSaid = useRef(false);
@@ -277,13 +267,13 @@ export function MapApp() {
     lostSaid.current = false;
     noticeOver("connection-lost");
   });
+  // `notice`: when one that has to go first is gone, it's said after all.
   useEffect(() => {
     if (live) onLive();
     else if (lastSync && !lostSaid.current) {
-      lostSaid.current = true;
-      showNotice(msg("error.connectionLost"), "connection-lost");
+      lostSaid.current = showNotice(msg("error.connectionLost"), "connection-lost");
     }
-  }, [live, lastSync, showNotice]);
+  }, [live, lastSync, notice, showNotice]);
 
   // The account is ready, the location is known, or the searched place is off
   // the map: a message that says otherwise goes.
@@ -300,12 +290,11 @@ export function MapApp() {
     if (searchOver) noticeOver("searched-place");
   }, [searchOver, noticeOver]);
 
-  // Push alerts (lib/alerts): on the real map only, never on /demo.
+  // Push alerts (lib/alerts).
   const alertSettings = useAlertSettings();
   // caughtUp: whether the list was up to date once it had caught up.
   const [openRequest, setOpenRequest] = useState<(OpenRequest & { caughtUp?: boolean }) | null>(null);
   useAlertsUpkeep({
-    enabled: !demo,
     on: alertSettings.on,
     lastLocation: alertSettings.lastLocation,
     turnedOffReason: alertSettings.turnedOffReason,
@@ -316,7 +305,6 @@ export function MapApp() {
     onOpen: setOpenRequest,
   });
   const nearbyNotice = useNearbyNotice({
-    enabled: !demo,
     position: me.position,
     posts: activity.posts,
     onNotice: showNotice,
@@ -337,13 +325,15 @@ export function MapApp() {
   // or types something else, moves the map, or goes Back (backPressed) or to the search with
   // Ctrl+K, so that nothing opens over what they went on to do.
   // (The second press of a double press belongs to the first.)
-  const { opened, willOpen } = useSecondPress();
+  const { opened, closed, willOpen } = useSecondPress();
   // Also what a press brings back: the form once its pin was moved, or the
   // setup once a place was chosen, and the map that waits for the next one.
   const onTop = dialog ?? (naming ? "naming" : picking && `pick-${picking}`);
   useLayoutEffect(() => {
-    if (onTop) opened();
-  }, [onTop, opened]);
+    if (!onTop) return;
+    opened();
+    return closed;
+  }, [onTop, opened, closed]);
   const waiting = useRef<AbortController | null>(null);
   function startWaiting() {
     waiting.current?.abort();
@@ -460,7 +450,7 @@ export function MapApp() {
   function openSetup() {
     if (!endChoosing()) return;
     setModal(null);
-    me.forgetProblem();
+    me.forgetOutside();
     setSetupOpen(true);
   }
 
@@ -470,7 +460,7 @@ export function MapApp() {
     if (!dialogOpener.current) focusAfterDialog.current = "#main";
     rememberSetupDone();
     setSetupOpen(false);
-    me.forgetProblem();
+    me.forgetOutside();
   }
 
   // Close and Escape. Like Settings, it asks first while a recovery key is on
@@ -898,7 +888,7 @@ export function MapApp() {
   }
 
   function startReport() {
-    if (!connected) return showNotice(msg("error.notConnected"));
+    if (!isSupabaseConfigured) return showNotice(msg("error.notConnected"));
     if (user === undefined) return waitForAccount();
     if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
@@ -939,14 +929,36 @@ export function MapApp() {
     else placeChoice.take(point);
   }
 
-  function posted(sighting: Sighting, photosFailed: boolean) {
+  // left: the person closed the form before the answer came, and goes on with
+  // something else. The screen stays as it is then.
+  const lastSent = useRef<SentReport | null>(null);
+  // Only the account that sent it hears how it ended: `user` is the one it was
+  // sent from.
+  const account = useRef(user?.id);
+  // The account of the last report. While nobody is logged in there is none
+  // to change to, and saving an account or renewing its session keeps its id.
+  const sentFrom = useRef(user?.id);
+  useEffect(() => {
+    account.current = user?.id;
+    if (!user || sentFrom.current === user.id) return;
+    sentFrom.current = user.id;
+    // The next report is another one, also on the same spot.
+    lastSent.current = null;
+  }, [user]);
+  function maybeNotPosted() {
+    if (account.current === user?.id) showNotice(msg("notice.maybeNotPosted"), "report");
+  }
+  function posted(sighting: Sighting, says: PostedNotice, left = false) {
+    if (left && account.current !== user?.id) return;
     upsert(sighting);
     activity.addPost(sighting.id);
-    // The address was for this report: the next one doesn't start there.
-    if (report.searched) search.end();
-    report.end();
-    selectSighting(sighting.id);
-    showNotice(msg(photosFailed ? "notice.photosNotAdded" : "notice.posted"));
+    if (!left) {
+      // The address was for this report: the next one doesn't start there.
+      if (report.searched) search.end();
+      report.end();
+      selectSighting(sighting.id);
+    }
+    showNotice(msg(`notice.${says}`), says === "posted" ? null : "report");
   }
 
   function voted(sighting: Sighting, vote: VoteType) {
@@ -974,7 +986,7 @@ export function MapApp() {
     () => (bounds ? sightings.filter((s) => inBounds(s, bounds)) : []),
     [sightings, bounds],
   );
-  const listState: ListState = !connected
+  const listState: ListState = !isSupabaseConfigured
     ? "not-connected"
     : loadState === "loading" || !bounds
       ? "loading"
@@ -1004,14 +1016,9 @@ export function MapApp() {
       }
     : null;
 
-  // On a first visit to /demo, the demo's opening notice and the reason for
-  // the location prompt show together, so the prompt is never unexplained.
   const says = notice?.says ?? "";
   const noticeContent = typeof says === "string" ? says : t(says.key, says.values);
-  const noticeText =
-    notice?.kind === "demo-about" && me.status === "asking"
-      ? t("demo.aboutWithLocationAsk")
-      : noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
+  const noticeText = noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
   // Behind Log in and Save account, in Settings and in the setup.
   const movingBackground = (
@@ -1115,11 +1122,11 @@ export function MapApp() {
             setMapKeyboardFocus(false);
         }}
       >
-        <h1 className="visually-hidden">{t(demo ? "map.headingDemo" : "map.heading")}</h1>
+        <h1 className="visually-hidden">{t("map.heading")}</h1>
         <MapWhenHere
           ref={mapApi}
           sightings={sightings}
-          settled={!connected || loadState !== "loading"}
+          settled={!isSupabaseConfigured || loadState !== "loading"}
           selectedId={card.selectedId}
           onSelect={selectSighting}
           onSelectGroup={card.selectGroup}
@@ -1140,8 +1147,7 @@ export function MapApp() {
           onVectorTiles={setTileTemplate}
           // The map keeps part of the U.S. in the part people can see.
           visibleArea={mapPadding}
-          label={t(demo ? "map.headingDemo" : "map.heading")}
-          openOn={demo ? DEMO_AREA : undefined}
+          label={t("map.heading")}
           covered={sheetCovers}
           // While the map waits for a spot, focusing it reads the banner's words.
           describedBy={picking && !naming ? "pick-help" : undefined}
@@ -1207,19 +1213,23 @@ export function MapApp() {
         </div>
 
         {selected ? (
-          <SightingCard
+          <KeepApart
             key={selected.id}
-            sighting={selected}
-            now={now}
-            isMine={activity.posts.has(selected.id)}
-            myVote={activity.votes.get(selected.id)}
-            signedIn={Boolean(user)}
-            position={me.position}
-            onClose={card.close}
-            onVoted={voted}
-            onGone={gone}
-            onDeleted={deleted}
-          />
+            frame={(message) => <BrokenCard message={message} onClose={card.close} />}
+          >
+            <SightingCard
+              sighting={selected}
+              now={now}
+              isMine={activity.posts.has(selected.id)}
+              myVote={activity.votes.get(selected.id)}
+              signedIn={Boolean(user)}
+              position={me.position}
+              onClose={card.close}
+              onVoted={voted}
+              onGone={gone}
+              onDeleted={deleted}
+            />
+          </KeepApart>
         ) : card.group.length ? (
           <GroupCard
             sightings={card.group}
@@ -1290,11 +1300,15 @@ export function MapApp() {
         now={now}
         onSent={activity.addPost}
         onPosted={posted}
-        photoAccess={photoAccessFor(user, demo, photoServer, now)}
+        onMaybeNotPosted={maybeNotPosted}
+        lastSentRef={lastSent}
+        findReport={(sent) => findReport(supabase, sent)}
+        photoAccess={photoAccessFor(user, photoServer, now)}
         onPhotoOpen={onPhotoOpen}
         isStrayPress={isStrayPress}
         onShowSighting={(id) => {
-          report.end();
+          if (!report.mayDiscard()) return;
+          report.end(activity.posts.has(id));
           showSighting(id);
         }}
       />
@@ -1321,14 +1335,16 @@ export function MapApp() {
                 <CloseIcon />
               </button>
             </header>
-            <SetupScreen
-              settings={settingsProps}
-              location={{ status: me.status, answer: locationAnswer, problem: me.problem }}
-              onShowLocation={me.showForSetup}
-              onDeclineLocation={me.decline}
-              onPickPlace={pickPlaceFromSetup}
-              onFinish={finishSetup}
-            />
+            <KeepApart>
+              <SetupScreen
+                settings={settingsProps}
+                location={{ status: me.status, answer: locationAnswer, outside: me.outside }}
+                onShowLocation={me.showForSetup}
+                onDeclineLocation={me.decline}
+                onPickPlace={pickPlaceFromSetup}
+                onFinish={finishSetup}
+              />
+            </KeepApart>
           </section>
           {setupShown ? movingBackground : null}
         </div>
@@ -1371,13 +1387,15 @@ export function MapApp() {
               </button>
             </header>
 
-            {modal === "rights" ? (
-              <RightsResources />
-            ) : settingsProps ? (
-              <SettingsDialog {...settingsProps} />
-            ) : connected ? null : (
-              <p>{t("error.notConnected")}</p>
-            )}
+            <KeepApart key={modal}>
+              {modal === "rights" ? (
+                <RightsResources />
+              ) : settingsProps ? (
+                <SettingsDialog {...settingsProps} />
+              ) : isSupabaseConfigured ? null : (
+                <p>{t("error.notConnected")}</p>
+              )}
+            </KeepApart>
           </section>
           {/* Shown only with Log in or Save account (CSS :has). */}
           {modal === "settings" ? movingBackground : null}

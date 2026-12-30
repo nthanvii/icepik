@@ -2,13 +2,13 @@
 // database, and checks what the server is told and what the phone shows:
 //
 //   - /sw.js has its own headers, no page policy and no cookie;
-//   - nothing of alerts exists before consent, after consent, or on /demo,
-//     until the Alerts screen prepares them (prepareAlerts());
+//   - nothing of alerts exists before consent, or after consent, until
+//     the Alerts screen prepares them (prepareAlerts());
 //   - the tap that turns alerts on calls pushManager.subscribe() inside the
 //     click, before the server action (which checks Turnstile);
 //   - every push shows exactly one notification, with the right words,
 //     tagged with the sighting id, even when the message is broken or empty;
-//   - tapping one opens the sighting on /, never /demo, with nothing in the URL,
+//   - tapping one opens the sighting on /, with nothing in the URL,
 //     and it is called gone only once an up-to-date list doesn't have it: not
 //     while ICEPik, back from the background, is still loading what it missed;
 //     its card is never behind something else: what only shows something closes,
@@ -33,8 +33,7 @@
 //            teardown,realtime,screen,sender
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
 //
-// It starts scripts/mock-supabase.mjs on ports 54321 (the real map) and
-// 54322 (the demo), and `next dev` with NEXT_PUBLIC_TURNSTILE_SITE_KEY empty
+// It starts scripts/mock-supabase.mjs on port 54321, and `next dev` with NEXT_PUBLIC_TURNSTILE_SITE_KEY empty
 // and a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY made here (never a real key),
 // so nothing reaches Supabase, Cloudflare or a push service. Map tiles are
 // blocked and the place search and reverse lookup are stubbed. The browser's
@@ -76,7 +75,7 @@ const only = option("only")?.split(",");
 const wants = (name) => !only || only.includes(name);
 const logDir = option("keep-logs") ?? mkdtempSync(join(tmpdir(), "icepik-alerts-"));
 if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
-const MOCKS = { real: "http://127.0.0.1:54321", demo: "http://127.0.0.1:54322" };
+const MOCK = "http://127.0.0.1:54321";
 
 const firstLine = (error) => String(error?.message ?? error).split("\n")[0];
 const printed = [];
@@ -163,14 +162,10 @@ function start(command, args, env, name) {
   return child;
 }
 start(process.execPath, ["scripts/mock-supabase.mjs"], { MOCK_PORT: "54321" }, "mock");
-start(process.execPath, ["scripts/mock-supabase.mjs"], { MOCK_PORT: "54322", MOCK_DEMO: "1" }, "mock-demo");
 const appEnv = {
-  NEXT_PUBLIC_SUPABASE_URL: MOCKS.real,
+  NEXT_PUBLIC_SUPABASE_URL: MOCK,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
-  NEXT_PUBLIC_DEMO_SUPABASE_URL: MOCKS.demo,
-  NEXT_PUBLIC_DEMO_SUPABASE_ANON_KEY: "test-anon-key",
   SUPABASE_SECRET_KEY: "test-secret-key",
-  DEMO_SUPABASE_SECRET_KEY: "test-secret-key",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: VAPID_KEY,
   TURNSTILE_SECRET_KEY: "",
@@ -191,14 +186,13 @@ async function waitFor(test, timeoutMs, what) {
     await new Promise((resolve) => setTimeout(resolve, 300));
   }
 }
-await waitFor(async () => (await fetch(`${MOCKS.real}/__mock/push`)).ok, 20000, "the stand-in");
-await waitFor(async () => (await fetch(`${MOCKS.demo}/__mock/push`)).ok, 20000, "the demo stand-in");
+await waitFor(async () => (await fetch(`${MOCK}/__mock/push`)).ok, 20000, "the stand-in");
 await waitFor(async () => (await fetch(`${url}/sw.js`)).ok, 180000, "next dev");
 
-const mockRows = async () => (await (await fetch(`${MOCKS.real}/__mock/push`)).json());
-const clearMockRows = () => fetch(`${MOCKS.real}/__mock/push`, { method: "POST" });
-const mockRequests = async () => (await (await fetch(`${MOCKS.real}/__mock/requests`)).json());
-const clearMockRequests = () => fetch(`${MOCKS.real}/__mock/requests`, { method: "POST" });
+const mockRows = async () => (await (await fetch(`${MOCK}/__mock/push`)).json());
+const clearMockRows = () => fetch(`${MOCK}/__mock/push`, { method: "POST" });
+const mockRequests = async () => (await (await fetch(`${MOCK}/__mock/requests`)).json());
+const clearMockRequests = () => fetch(`${MOCK}/__mock/requests`, { method: "POST" });
 const pushCalls = async () =>
   (await mockRequests()).map((r) => r.path.match(/\/rpc\/(push_\w+)$/)?.[1]).filter(Boolean);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -293,7 +287,6 @@ async function newContext({ position = null } = {}) {
       if (!localStorage.getItem("icepik.location")) localStorage.setItem("icepik.location", answer);
       // The setup is checked by scripts/setup-flows.mjs.
       localStorage.setItem("icepik.setup", "done");
-      localStorage.setItem("icepik.demo.setup", "done");
     },
     position ? "granted" : "denied",
   );
@@ -308,15 +301,22 @@ async function newContext({ position = null } = {}) {
   return context;
 }
 
-async function openPage(context, path = "/", { consent = true } = {}) {
+async function openPage(context, { consent = true } = {}) {
   const page = await context.newPage();
   page.on("console", (message) => consoleLines.push(message.text()));
   page.on("pageerror", (error) => {
     consoleLines.push(String(error));
     say(`      page error: ${firstLine(error)}`);
   });
-  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   if (consent) await agree(page);
+  return page;
+}
+
+// Another page of the site, without the app: a picture.
+async function openPicture(context) {
+  const page = await context.newPage();
+  await page.goto(`${url}/icon.png`);
   return page;
 }
 
@@ -610,7 +610,7 @@ if (wants("headers")) {
 
 if (wants("fresh")) {
   const context = await newContext();
-  const page = await openPage(context, "/", { consent: false });
+  const page = await openPage(context, { consent: false });
   await page.waitForSelector(".consent-text", { timeout: 120000 });
   let seen = await footprint(page);
   check("Before consent: no service worker, no icepik-alerts database", !seen.workers && !seen.database, JSON.stringify(seen));
@@ -632,15 +632,6 @@ if (wants("fresh")) {
   seen = await footprint(page);
   check("releaseAlerts() with alerts off leaves nothing", !seen.workers && !seen.database, JSON.stringify(seen));
   await context.close();
-
-  const demoContext = await newContext();
-  const demo = await openPage(demoContext, "/demo");
-  await sleep(2000);
-  seen = await footprint(demo);
-  check("On /demo after consent: no worker, no database", !seen.workers && !seen.database, JSON.stringify(seen));
-  const log = await demo.evaluate(() => window.__alertLog.map((e) => e.name));
-  check("On /demo no alerts code touched the push subscription", !log.includes("getSubscription") && !log.includes("subscribe"), log.join(","));
-  await demoContext.close();
 }
 
 // --- 3. Turning alerts on: subscribe() inside the tap -----------------------------
@@ -649,7 +640,7 @@ if (wants("enable") || wants("push") || wants("tap")) {
   await clearMockRows();
   await clearMockRequests();
   const context = await newContext();
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page);
   await sleep(300);
 
@@ -663,6 +654,20 @@ if (wants("enable") || wants("push") || wants("tap")) {
     check("...and with the warning's box unticked", !unticked.ok && /Tick the box/.test(unticked.message), unticked.message);
     const calls = await page.evaluate(() => window.__alertLog.map((e) => e.name));
     check("...and then calls neither subscribe() nor the server", !calls.includes("subscribe") && !calls.includes("action") && !(await pushCalls()).includes("push_create"), calls.join(","));
+    await clearMockRequests();
+  }
+
+  if (wants("enable")) {
+    // A new version of the site went live: the server doesn't know this
+    // page's actions any more.
+    const outdated = (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 404, headers: { "x-nextjs-action-not-found": "1", "content-type": "text/plain" }, body: "Server action not found." })
+        : route.fallback();
+    await page.route(page.url(), outdated);
+    const old = await tapEnable(page);
+    check("After an update of the site, turning alerts on says so", !old.ok && /was updated/.test(old.message), old.message);
+    await page.unroute(page.url(), outdated);
     await clearMockRequests();
   }
 
@@ -906,9 +911,8 @@ if (wants("enable") || wants("push") || wants("tap")) {
     await waitFor(async () => (await notices(page)).includes("That sighting is no longer on the map."), 10000, "the gone notice").catch(() => undefined);
     check("An alert for a sighting that's gone centres the map and says so", (await notices(page)).includes("That sighting is no longer on the map."));
 
-    // Only /demo open: the tap opens /, never /demo, and the new page shows it.
-    const demo = await openPage(context, "/demo", { consent: false });
-    await waitForMap(demo);
+    // Only another page of the site open: the tap opens /, which shows it.
+    const picture = await openPicture(context);
     await page.close();
     const opened = await worker.evaluate(async (data) => {
       const urls = [];
@@ -921,13 +925,13 @@ if (wants("enable") || wants("push") || wants("tap")) {
       self.clients.openWindow = real;
       return urls;
     }, { id: FIXTURE_ID, lat: 39.953, lng: -75.165 });
-    check("With only /demo open, the tap opens / (never /demo, nothing in the URL)", opened.length === 1 && opened[0] === "/", JSON.stringify(opened));
-    const fresh = await openPage(context, "/", { consent: false });
+    check("With the map not open, the tap opens / (nothing in the URL)", opened.length === 1 && opened[0] === "/", JSON.stringify(opened));
+    const fresh = await openPage(context, { consent: false });
     await waitForMap(fresh);
     await fresh.waitForSelector(".detail-card", { timeout: 15000 }).catch(() => undefined);
     const freshCard = await fresh.evaluate(() => document.querySelector(".detail-card")?.textContent ?? "");
     check("...and / opens the sighting from pendingOpen when it loads", /Market Street & 15th/.test(freshCard));
-    await demo.close();
+    await picture.close();
     await alerts(fresh, "disableAlerts");
     await context.close();
   } else {
@@ -950,7 +954,7 @@ if (wants("asleep")) {
     const rows = await response.json();
     reads.held.push({ rows, answer: (json = rows) => route.fulfill({ response, json }), fail: () => route.fulfill({ response, status: 500, json: {} }) });
   });
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page);
   await enableWith(page);
   const worker = await alertsWorker(context);
@@ -1066,7 +1070,7 @@ if (wants("asleep")) {
 if (wants("busy")) {
   await clearMockRows();
   const context = await newContext();
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await guard(page);
   await savePlaces(page);
   await enableWith(page);
@@ -1169,7 +1173,7 @@ if (wants("busy")) {
 if (wants("sync")) {
   await clearMockRows();
   const context = await newContext({ position: HERE });
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page);
   await enableWith(page, { placeIds: ["home"] });
   const serverCells = async () => JSON.stringify((await mockRows())[0]?.cells ?? null);
@@ -1250,7 +1254,7 @@ if (wants("sync")) {
 if (wants("stop")) {
   await clearMockRows();
   const context = await newContext();
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page);
   await enableWith(page);
   // The server's row is gone (expired and purged).
@@ -1367,7 +1371,7 @@ if (wants("stop")) {
   crash.send("Page.crash").catch(() => undefined);
   await crashed;
   await page.close();
-  const left = await openPage(context, "/demo", { consent: false });
+  const left = await openPicture(context);
   seen = await footprint(left);
   check("Closed while alerts are being turned on: the worker is still there", seen.workers === 1, JSON.stringify(seen));
   await left.close();
@@ -1375,7 +1379,7 @@ if (wants("stop")) {
     if (!sessionStorage.getItem("__stubGiven")) sessionStorage.setItem("__pushStub", stub);
     sessionStorage.setItem("__stubGiven", "1");
   }, stub);
-  const next = await openPage(context, "/", { consent: false });
+  const next = await openPage(context, { consent: false });
   await waitForMap(next);
   await waitFor(async () => (await footprint(next)).workers === 0, 5000, "the worker to go").catch(() => undefined);
   seen = await footprint(next);
@@ -1388,7 +1392,7 @@ if (wants("stop")) {
 
   // A worker without a subscription belongs to a tab that shows Alerts.
   await alerts(next, "prepareAlerts");
-  const other = await openPage(context, "/demo", { consent: false });
+  const other = await openPicture(context);
   await other.evaluate(() => sessionStorage.removeItem("__pushStub"));
   await other.goto(`${url}/`, { waitUntil: "domcontentloaded" });
   await waitForMap(other);
@@ -1402,7 +1406,7 @@ if (wants("stop")) {
 if (wants("teardown")) {
   await clearMockRows();
   const context = await newContext();
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page);
 
   const order = async (run) => {
@@ -1491,32 +1495,31 @@ if (wants("teardown")) {
     await clearMockRows();
   }
 
-  // Clear this device, on /demo: alerts belong to the browser.
+  // Clear this device, in a second tab.
   await agree(page);
   await savePlaces(page);
   await enableWith(page);
-  const demo = await openPage(context, "/demo", { consent: false });
-  await waitForMap(demo);
+  const second = await openPage(context, { consent: false });
+  await waitForMap(second);
   await clearMockRequests();
-  const demoRail = await demo.locator(".rail-settings").isVisible();
-  await demo.click(demoRail ? ".rail-settings" : ".panel-settings");
+  await second.click((await second.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
   // The button opens the profile menu, with an entry for each of Settings' tabs.
-  await demo.click('#profile-menu [data-tab="privacy"]');
-  await opened(demo);
-  await demo.click('[data-opens="clear"]');
-  await holdToTheEnd(demo);
-  await demo.click(".modal .danger-button");
-  await demo.waitForSelector(".consent-text", { timeout: 30000 });
-  seen = await footprint(demo);
+  await second.click('#profile-menu [data-tab="privacy"]');
+  await opened(second);
+  await second.click('[data-opens="clear"]');
+  await holdToTheEnd(second);
+  await second.click(".modal .danger-button");
+  await second.waitForSelector(".consent-text", { timeout: 30000 });
+  seen = await footprint(second);
   check(
-    "Clear this device on /demo turns the browser's alerts off too",
+    "Clear this device in a second tab turns the browser's alerts off",
     (await pushCalls()).includes("push_delete") && !seen.workers && !seen.database && (await mockRows()).length === 0,
     JSON.stringify(seen),
   );
-  await demo.close();
+  await second.close();
 
   // Deleting the account (an anonymous one, as the stand-in makes). Clearing
-  // the device in the demo's tab brings the terms back in this one too: a reload
+  // the device in the other tab brings the terms back in this one too: a reload
   // before that would catch the tab halfway, with its history not in order.
   await page.waitForSelector(".consent-text", { timeout: 30000 });
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -1546,7 +1549,7 @@ if (wants("teardown")) {
 if (wants("realtime")) {
   const context = await newContext({ position: HERE });
   const feed = await liveFeed(context);
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await waitFor(() => feed.listening(), 15000, "the Realtime join");
   // Time for the first position.
   await sleep(3000);
@@ -1584,7 +1587,7 @@ if (wants("realtime")) {
 
 if (wants("screen")) {
   const context = await newContext({ position: HERE });
-  const page = await openPage(context, "/");
+  const page = await openPage(context);
   await savePlaces(page, { work: false });
   await reload(page);
   const openSettings = async () => {
@@ -1792,18 +1795,6 @@ if (wants("screen")) {
   await page.locator(".settings input[type=checkbox]:not([role])").check();
   check("...and nothing is still missing", (await page.locator(".settings").textContent()).includes("Ready to turn on"), (await page.locator(".settings .button-row + .detail-hint").textContent()));
   await context.close();
-
-  const demoContext = await newContext();
-  const demo = await openPage(demoContext, "/demo");
-  const rail = await demo.locator(".rail-settings").isVisible();
-  await demo.click(rail ? ".rail-settings" : ".panel-settings");
-  // The button opens the profile menu, with an entry for each of Settings' tabs.
-  await demo.click('#profile-menu [data-tab="account"]');
-  await opened(demo, ".modal .settings");
-  check("On /demo Settings has no Alerts entry", (await demo.locator('[data-opens="alerts"], #settings-tab-alerts, #profile-menu [data-tab="alerts"]').count()) === 0);
-  seen = await footprint(demo);
-  check("...and no worker or database", !seen.workers && !seen.database, JSON.stringify(seen));
-  await demoContext.close();
 }
 
 // --- 9c. The sender -----------------------------------------------------------------

@@ -5,14 +5,15 @@
 // (consent-screen.tsx).
 import { loadMap } from "@/app/_components/map-code";
 import { POLICY_VERSION } from "@/app/_components/policy-version";
-import { onDemoPage, readAcceptedPolicyVersion } from "@/lib/device-storage";
+import { readAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
+import { forgetOldDemo } from "@/lib/old-demo";
+
+forgetOldDemo();
 
 // As in lib/start-script.ts: not on an address that doesn't exist.
-const mapPage = /^\/(demo)?$/.test(window.location.pathname);
-
-if (mapPage && readAcceptedPolicyVersion() === POLICY_VERSION) {
+if (window.location.pathname === "/" && readAcceptedPolicyVersion() === POLICY_VERSION) {
   // icepik-app.tsx shows a failure.
   loadMap().catch(() => {});
-  askForSightings(onDemoPage());
+  askForSightings();
 }

@@ -8,15 +8,12 @@ import { currentUnits } from "@/lib/units";
 import { msg, type Notice } from "@/lib/use-notices";
 
 // For a new pin from Realtime: within the alert distance of the live position
-// it shows a notice once, while ICEPik is open. Nothing is sent anywhere. Not
-// on /demo (`enabled`).
+// it shows a notice once, while ICEPik is open. Nothing is sent anywhere.
 export function useNearbyNotice({
-  enabled,
   position,
   posts,
   onNotice,
 }: {
-  enabled: boolean;
   position: { lat: number; lng: number } | null;
   // The person's own.
   posts: ReadonlySet<string>;
@@ -30,7 +27,7 @@ export function useNearbyNotice({
   });
   const seen = useRef(new Set<string>());
   return (sighting: Sighting) => {
-    if (!enabled || seen.current.has(sighting.id)) return;
+    if (seen.current.has(sighting.id)) return;
     seen.current.add(sighting.id);
     // A moment later, so a pin this person just posted counts as theirs (the
     // report form's onSent).

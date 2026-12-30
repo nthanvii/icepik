@@ -7,13 +7,9 @@ const SHIPPED = {
   // owner's approval of the layout and the policy text (POLICY_VERSION
   // 2026-12-17).
   photos: true,
-  // Photos on the demo (/demo), which also needs "photos": off until the
-  // demo project has the photo migration, the purge-photos function and its
-  // Vault secrets (docs/database-handoff.md, "Owner steps for photos").
-  demoPhotos: false,
   // The button "Translate with Google" under a sighting: switched on 29
   // December 2026, with the owner's approval of the policy text
-  // (POLICY_VERSION 2026-12-29). /demo never has it.
+  // (POLICY_VERSION 2026-12-29).
   descriptionTranslation: true,
 } as const;
 
@@ -34,9 +30,4 @@ export function featureOn(name: Feature): boolean {
   if (typeof window === "undefined" && process.env.VERCEL_ENV === "production") return SHIPPED[name];
   if (FOR_CHECKS.includes(`-${name}`)) return false;
   return SHIPPED[name] || FOR_CHECKS.includes(name);
-}
-
-// Photos on the real map, or on the demo when demo is true.
-export function photosOn(demo: boolean): boolean {
-  return featureOn("photos") && (!demo || featureOn("demoPhotos"));
 }

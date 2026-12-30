@@ -28,13 +28,13 @@ function oneDecimal(value: number, language: ActiveLanguage) {
 
 // "0.4 mi": miles with one decimal, at least 0.1, as the alert distances are
 // in miles.
-export function formatMiles(meters: number, language: ActiveLanguage = activeLanguage()) {
+function formatMiles(meters: number, language: ActiveLanguage = activeLanguage()) {
   const miles = Math.max(0.1, Math.round(meters / METERS_PER_MILE / 0.1) * 0.1);
   return translate(language, "alerts.distanceMiles", { n: oneDecimal(miles, language) });
 }
 
 // "120 m" under 1 km, rounded to 10 m; "1.4 km" from there.
-export function formatMeters(meters: number, language: ActiveLanguage = activeLanguage()) {
+function formatMeters(meters: number, language: ActiveLanguage = activeLanguage()) {
   const tens = Math.round(meters / 10) * 10;
   if (tens < 1000) {
     return translate(language, "distance.meters", { n: formatNumber(tens, { useGrouping: false }, language) });

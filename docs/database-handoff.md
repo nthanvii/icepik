@@ -12,7 +12,6 @@ The ICEPik backend is ready for the MVP: a Supabase Postgres database with ten t
 - Schema: `icepik_schema.sql`, run once in Supabase's SQL Editor.
 - Upgrade a project that already has data: the files in `database/migrations`, in the order of their dates. They keep every pin, vote and account. Which project needs which file, and the steps, are under "Existing project".
 - Live checks for a scratch Supabase project: `scripts/supabase-live-checks.mjs`.
-- Demo at `/demo`, in a separate Supabase project only: `database/icepik_demo_changes.sql`, run after the schema (see "Demo project" under "Before you start").
 - Server code: `lib/supabase/server.ts`, `lib/supabase/admin.ts`, `app/actions/sightings.ts` and `app/actions/recovery.ts`, also printed under "How to call it".
 - Diagram, access rules and copyable SQL: [ICEPik Database Map](https://claude.ai/artifact/8dMTG4gPJUmLJvZ2vKpZaS), or `icepik-database-map.html` in the package.
 - **Frontend:** The setup code assumes Next.js on Vercel.
@@ -33,34 +32,31 @@ Confirm these nine Supabase settings with the backend owner, then set up the cli
 | Sign In / Providers → Email → Password Requirements | No required characters | The app suggests a few random words; requiring capitals, digits or symbols refuses those (the live checks' step 2a fails), and NIST advises against such rules |
 | Sign In / Providers → Email → Require current password when changing password | On | Someone holding an unlocked phone can't change the password without knowing it |
 
-**Secret key.** Set Supabase's secret key as `SUPABASE_SECRET_KEY` in Vercel **Production** only, with **Sensitive** turned on. Keep it out of Preview, Development, local files and all `NEXT_PUBLIC_` variables. Only `lib/supabase/admin.ts` reads it, for password resets, push alerts, photos and sighting description translation. Without it, these features are unavailable. The key bypasses row level security, so a leak would expose accounts and the private links between people and pins. If it leaks, replace it in Supabase and revoke the old key. The same safeguards apply to `DEMO_SUPABASE_SECRET_KEY`.
+**Secret key.** Set Supabase's secret key as `SUPABASE_SECRET_KEY` in Vercel **Production** only, with **Sensitive** turned on. Keep it out of Preview, Development, local files and all `NEXT_PUBLIC_` variables. Only `lib/supabase/admin.ts` reads it, for password resets, push alerts, photos and sighting description translation. Without it, these features are unavailable. The key bypasses row level security, so a leak would expose accounts and the private links between people and pins. If it leaks, replace it in Supabase and revoke the old key.
 
 **Existing project.** ICEPik's own Supabase project had no real users, so it was started over instead: its ICEPik tables, functions and accounts were deleted and the whole schema was run fresh. A project that still runs the earlier schema and holds real data upgrades with the files in `database/migrations`, never the whole schema or its "Starting over" lines, which delete every pin, vote and profile total. The first file, `20261116_recovery_keys.sql`, has its steps in its header; do them in this order. (0) Run `scripts/supabase-live-checks.mjs` on a scratch project, and stop unless every check passes. (1) Make sure the Turnstile widget's hostname list includes the live domain, and deploy the app version that ships with the migration (ICEPik's Turnstile site key is built into `app/_components/captcha.tsx`; a production build stops if `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set to an empty value, which would turn the check off). Its "Delete my account" asks a saved account for its password, which the migration starts to require, and it works with the old database too. Open the site in a private window, accept the terms, and check that the Turnstile check completes and a new anonymous user appears. (2) Count the saved accounts whose login ID breaks the username rule, and delete or rename them: once the migration has run they can be deleted but no longer renamed. The app can't log them in or reset their password (one already signed in on a device can still delete itself). (3) Run the migration. (4) Turn on the settings above, CAPTCHA last. (5) Repeat the private-window check with CAPTCHA on.
 
 Then run the files that came later, each on its own, in this order. Every one is a single transaction and can be run again.
 
-| File in `database/migrations` | Real project | Demo project |
-| --- | --- | --- |
-| `20261116_recovery_keys.sql` | Yes | Only if it was made from an earlier schema |
-| `20261125_push_subscriptions.sql` | Yes ("Owner steps for push") | **Never** |
-| `20261217_sighting_photos.sql` | Yes ("Owner steps for photos") | Yes |
-| `20261221_description_translation.sql` | Yes ("Owner steps for translation") | Not needed |
-| `20261229_database_fixes.sql` | Yes | Yes, and then `database/icepik_demo_changes.sql` again |
+| File in `database/migrations` | Steps around it |
+| --- | --- |
+| `20261116_recovery_keys.sql` | At the top of the file |
+| `20261125_push_subscriptions.sql` | "Owner steps for push" |
+| `20261217_sighting_photos.sql` | "Owner steps for photos" |
+| `20261221_description_translation.sql` | "Owner steps for translation" |
+| `20261229_database_fixes.sql` | None |
 
 The owner ran the last one on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
 
 ```sql
 select '20261116 recovery keys' as file, to_regclass('public.recovery_keys') is not null as is_there
-union all select '20261125 alerts (real project only)', to_regclass('public.push_subscriptions') is not null
+union all select '20261125 alerts', to_regclass('public.push_subscriptions') is not null
 union all select '20261217 photos', to_regclass('public.sighting_photos') is not null
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account()') and prosrc like '%sighting_photos%')
-union all select '20261221 translations (real project only)', to_regclass('public.sighting_translations') is not null
+union all select '20261221 translations', to_regclass('public.sighting_translations') is not null
 union all select '20261229 database fixes', to_regprocedure('public.purge_disputed_photos()') is not null
-  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%')
-union all select 'This is the demo project', to_regprocedure('public.reset_demo()') is not null;
+  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%');
 ```
-
-**Demo project.** The demo at `/demo` is the same app on a second Supabase project, so its sample pins and votes never mix with the real map. That project runs this schema and then `database/icepik_demo_changes.sql`, which loosens two rules: anyone can confirm or dispute from anywhere (`vote_on_sighting()` keeps its location arguments but ignores them), and one confirmation that outnumbers the disputes marks a pin verified. Everything else stays the same, including every setting above, with CAPTCHA using the same Turnstile widget's secret key. The file stops unless the line near its top that confirms it's the demo project is uncommented: never run it on the real one. It adds four sample pins near City Hall, one verified, two unverified and one disputed, and the app opens `/demo` on them wherever the presenter is. Before presenting, run `select public.reset_demo();` in the demo project's SQL Editor: it puts the samples back and clears everyone else's pins and votes. It also runs every night. In the app, `lib/supabase/config.ts` holds both projects (`NEXT_PUBLIC_DEMO_SUPABASE_URL` and `NEXT_PUBLIC_DEMO_SUPABASE_PUBLISHABLE_KEY` for the demo), the server actions take a `demo` flag that only chooses the database, and the demo keeps its session in its own cookie (`sb-icepik-demo-auth-token`) and its saved places under their own names in the browser. "Clear this device" signs out of both projects and clears both. On `/demo`, "Forgot password?" is the demo's own reset, so a presenter can show it without a real key: any letters and numbers work as the recovery key, and the screen says so. The `resetPasswordWithRecoveryKey` action takes the same `demo` flag; only a literal `true` picks the demo (`pickDemo()` in `lib/supabase/config.ts`, shared with the sightings actions). The demo's reset finds the saved account by its username and uses a client built only from the demo project's URL and `DEMO_SUPABASE_SECRET_KEY` (`createDemoAdminClient()` in `lib/supabase/admin.ts`), which refuses to exist if that URL is the real project's, so it can't reach the real project. The real reset always checks the real key.
 
 **Client.** Set up supabase-js with `@supabase/ssr`, the way Supabase's [Next.js guide](https://supabase.com/docs/guides/auth/server-side/nextjs) does: `createBrowserClient` in client components, and `createServerClient` with cookies in server code and middleware. The saved session *is* the anonymous account: if its cookie isn't kept, the user loses their account and their posts.
 
@@ -172,7 +168,7 @@ Reads and live updates use supabase-js in the browser. The first read of the sig
 
 `lib/supabase/server.ts` is Supabase's official server client for Next.js. `lib/supabase/admin.ts` is the only client that holds the secret key (see [Keep the server actions safe](#keep-the-server-actions-safe)). `app/actions/sightings.ts` holds posting, voting and deleting; `app/actions/recovery.ts` holds the password reset. All of them import the generated types from `database.types.ts` at the project root; change that path if yours differs. They pass a type-check against Next.js 16.4, `@supabase/ssr` 0.12 and `@supabase/supabase-js` 2.118, plus tests that call them with missing, wrong-type and oversized input. Run `npm install server-only` for the guard at the top of both `lib` files.
 
-These copies are for one Supabase project. ICEPik's own files in this repository add the demo at `/demo` on top: each action takes a `demo` flag that only picks the demo project (`pickDemo()` in `lib/supabase/config.ts`), and `lib/supabase/admin.ts` also has `createDemoAdminClient()`, for the demo's own password reset (see "Demo project" above). Its browser and server clients also use the `fetch` in `lib/supabase/renewals.ts`: the client deletes a session after nearly every refusal of its renewal, "too many requests" too, and an unsaved account can't be recovered. With that `fetch` a session only ends when Supabase says that it is over.
+ICEPik's own browser and server clients also use the `fetch` in `lib/supabase/renewals.ts`: the client deletes a session after nearly every refusal of its renewal, "too many requests" too, and an unsaved account can't be recovered. With that `fetch` a session only ends when Supabase says that it is over.
 
 ```ts
 // lib/supabase/server.ts
@@ -625,8 +621,7 @@ The log-in screen's "Forgot password?" asks for the username, the recovery key a
 ```ts
 import { resetPasswordWithRecoveryKey } from '@/app/actions/recovery'
 
-// demo: true only on /demo, where any letters and numbers work as the key
-const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword }, demo)
+const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword })
 if (!result.ok) showMessage(result.message)
 else {
   showNewKeyOnce(result.data.newRecoveryKey) // the used key no longer works
@@ -715,8 +710,6 @@ ICEPik's own checks return `error.code` `P0001` with a message written for users
 | "Choose a stronger password." | Supabase rejected the new password as weak | Suggest a longer passphrase; the key was not used up |
 | "Your password was changed, but ICEPik couldn't make your new recovery key. Reset again with the same key to get one." | The reset worked but making the new key failed twice | Show it as is; the used key still works once more |
 | "Password reset isn't available on this version of the site." | A deployment without `SUPABASE_SECRET_KEY` (Preview or local) | Expected outside Production; test the reset there or on the scratch project |
-| "The demo's password reset isn't set up yet." | The reset on `/demo`, on a deployment without `DEMO_SUPABASE_SECRET_KEY` | Add the demo project's secret key in Vercel (Production, Sensitive) |
-| "On the demo, the key can be any letters and numbers." | The reset on `/demo` with other characters in the key | Show it as is |
 
 ## What we need from you
 
@@ -754,7 +747,7 @@ Server actions are public endpoints: anyone can call one directly with any input
 - **Check every argument at runtime.** TypeScript types aren't enforced when a request arrives. `sightings.ts` checks types, ranges and lengths before touching the database; any new action must do the same.
 - **Build database rows field by field.** Never pass the caller's object into `.insert()` or `.update()`, or they could set fields such as `expires_at`.
 - **Take the user from the session, never from the input.** Don't add a `userId` argument: the database already knows who is calling. If an action ever needs the user on the server, use `supabase.auth.getClaims()`, never `getSession()`.
-- **Keep the secret key in one place.** Only password resets (`app/actions/recovery.ts`), push alerts (`app/actions/push.ts`, which `app/api/push/renew/route.ts` calls), private photos (`lib/photo-server.ts`) and description translation (`app/api/translate/route.ts`) may use a secret key, through `lib/supabase/admin.ts` (`createAdminClient()` for the real project, `createDemoAdminClient()` for the demo's reset and photos); never create a secret-key client anywhere else, and never use the cookie client for push. It skips every database rule, so a mistake there lets any visitor do anything.
+- **Keep the secret key in one place.** Only password resets (`app/actions/recovery.ts`), push alerts (`app/actions/push.ts`, which `app/api/push/renew/route.ts` calls), private photos (`lib/photo-server.ts`) and description translation (`app/api/translate/route.ts`) may use a secret key, through `lib/supabase/admin.ts` (`createAdminClient()`); never create a secret-key client anywhere else, and never use the cookie client for push. It skips every database rule, so a mistake there lets any visitor do anything.
 - **Return only what the screen needs**, and pass on only ICEPik's own error messages (`P0001`). Everything else becomes "Something went wrong."
 - **Keep Next.js's defaults.** Don't add `serverActions.allowedOrigins` or raise `bodySizeLimit` without checking with the backend owner.
 - **Keep server code out of the browser.** `lib/supabase/server.ts` starts with `import 'server-only'`, so the build fails if a client component imports it.
@@ -849,7 +842,7 @@ See the table under "Server functions" above. In short: `push_create`, `push_upd
 What the phone side does (built in handoff 4; `scripts/alerts-flows.mjs` checks each point against `scripts/mock-supabase.mjs`):
 
 - **Where it lives.** `public/sw.js` (the service worker: `push`, `notificationclick` and `pushsubscriptionchange`, no `fetch` handler and no cache; served by `next.config.ts` with its own CSP, and skipped by `proxy.ts`); `lib/alerts/client.ts` (the API the screens use: `alertSupport`, `prepareAlerts`, `releaseAlerts`, `enableAlerts`, `disableAlerts`, `updateAlertSettings`, `useAlertSettings`); `lib/alerts/idb.ts` (the `icepik-alerts` IndexedDB copy the worker reads); `lib/alerts/upkeep.ts` (refresh on open, pending open, the in-app notice); `lib/alerts/strings.ts` (every text); `app/_components/alerts-settings.tsx` (Settings → Alerts, on `/` only); the alerts section of `policy.tsx`. The settings live in `localStorage` under `icepik.alerts` (no id, secret or endpoint there; those are in IndexedDB).
-- **Nothing exists before it's asked for.** No service worker and no IndexedDB database until the person opens Settings → Alerts (after consent, on `/`); leaving that screen with alerts off removes them again, and so does the next open if ICEPik was closed while alerts were being turned on. `/demo` has no Alerts entry and registers nothing; its Clear this device still runs the teardown.
+- **Nothing exists before it's asked for.** No service worker and no IndexedDB database until the person opens Settings → Alerts (after consent, on `/`); leaving that screen with alerts off removes them again, and so does the next open if ICEPik was closed while alerts were being turned on.
 
 - **Show a notification for every push.** In the service worker's `push` handler, show one inside `event.waitUntil()`, even for a pin farther away than the chosen distance: a push with no notification makes Safari revoke the site's push permission, and Chrome shows its own notice instead. Say how far the sighting is from the nearest watched place, and which place that is.
 - **Use the sighting id as the notification's tag.** The message's `id` goes in `tag`, so a repeat of the same sighting replaces the first where the browser supports it. iPhones may not: same-tag notifications don't replace each other on iOS (WebKit bug 258922), which is why the sender never repeats a follow-on call that may have run (see "No second chances" below).
@@ -857,11 +850,11 @@ What the phone side does (built in handoff 4; `scripts/alerts-flows.mjs` checks 
 - **Keep the server in step.** The phone can't hide a push, so every way of stopping or narrowing alerts has to reach the server. Turning alerts off and "Clear this device" call `deletePushSubscription` with the stored id and device secret before clearing them, then `PushSubscription.unsubscribe()`, even if the delete failed (the push service then answers 404 or 410, and the sender drops the row). Clear also deletes the service worker's own copy of the places. Otherwise the next person on a shared phone sees alerts for the last person's squares, and turning alerts on again fails with `endpoint_taken`, because the browser keeps its old subscription. Every other change to what is watched calls `updatePushSubscription` with the new squares: adding, moving or removing a place, switching one on or off, changing the distance, turning the last-opened option on or off, and a new last-opened spot. With nothing left to watch, turn alerts off as above. A change is done only when `updatePushSubscription` answers `{ ok: true }`; until then the server keeps sending for the old squares. If the call fails (no network, `failed` or `not_configured`), keep the change pending and send it again, with the current squares, when the app next opens or the network is back. `not_found` means the server has no row and sends nothing, so show its message. The renewal each time the app opens sends the current squares too, because an update without `cells` keeps the old ones.
 - **Offer the distance choices.** The setting offers `ALERT_DISTANCES_MI`, with `DEFAULT_ALERT_DISTANCE_MI` chosen at first, and its wording says that some alerts may be a little farther away.
 - **Show the warning first.** Turning alerts on needs the warning's box ticked, a place switched on and a Turnstile token (action `alerts`; none when the check is off locally). The tap calls `enableAlerts()` with no `await` before it, so `subscribe()` is the first thing that waits. The last-opened option has its own warning with Turn on and Cancel, and is off each time alerts are turned on. The notification text is private by default; the "Show place and distance in alerts" switch turns the detailed text on.
-- **Refresh on open** (and when the page becomes visible again, at most hourly): register the worker again, drop alerts if permission or the browser's subscription is gone (`blocked`), send a changed endpoint, send the current squares plus any change still `pending` (this renews the 30 days), and drop alerts on `not_found` (`expired`). Changes to places that leave nothing to watch turn alerts off (`no-places`) with a notice. A tap on a notification opens `/` (never `/demo`) and the app reads `pendingOpen` from IndexedDB to show the sighting.
+- **Refresh on open** (and when the page becomes visible again, at most hourly): register the worker again, drop alerts if permission or the browser's subscription is gone (`blocked`), send a changed endpoint, send the current squares plus any change still `pending` (this renews the 30 days), and drop alerts on `not_found` (`expired`). Changes to places that leave nothing to watch turn alerts off (`no-places`) with a notice. A tap on a notification opens `/` and the app reads `pendingOpen` from IndexedDB to show the sighting.
 
 ### Owner steps for push
 
-Do these on your own computer and in the dashboards. The real project only: `/demo` has no push alerts, so never run the push migration on the demo project.
+Do these on your own computer and in the dashboards.
 
 1. **VAPID keys.** On your own computer, make a key pair with Node 20 or later (the app already needs it); nothing is added to the repository. Save this as `vapid-keys.mjs` in a folder outside the repository (your Desktop, say) and run `node vapid-keys.mjs` there:
 
@@ -1016,7 +1009,7 @@ Do these on your own computer, in the real project only. The Supabase CLI runs w
    ```
 
    Expect `200` and the body `ok`, an alert on the test phone within seconds, and in Dashboard → Edge Functions → push-sightings → Logs one line such as `{"event":"push-sightings","sent":1,"dropped":0,"failed":0,"next":false}`. With a wrong or missing `x-icepik-webhook` header the answer is `401` and `unauthorized`, and nothing is sent. A made-up pin that is valid but matches no phone logs `"sent":0`. Try an iPhone with the app on the Home Screen first: the encryption and the signing follow RFC 8291 and RFC 8292 and reproduce the RFC's own worked example, but they haven't met a real push service yet.
-5. **Create the webhook, real project only** (never the demo or a scratch project: it would send pushes for their pins too). Dashboard → Database → Webhooks → Create a new hook:
+5. **Create the webhook, real project only** (never a scratch project: it would send pushes for its pins too). Dashboard → Database → Webhooks → Create a new hook:
    - Name `push_sightings`; Table `public.sightings`; Events: **Insert** only.
    - Type of webhook: **Supabase Edge Functions** and pick `push-sightings` (or **HTTP Request** with method `POST` and the URL `https://<project-ref>.supabase.co/functions/v1/push-sightings`).
    - HTTP Headers: keep `Content-Type: application/json` and add `x-icepik-webhook` with the same value as `PUSH_WEBHOOK_SECRET`. Don't add the "auth header with service key" option: the function doesn't need it, and it would send the secret key to it. The webhook stores the header value in its trigger, visible to anyone with database access.
@@ -1034,7 +1027,7 @@ What to know:
 
 ## Photos on reports
 
-**Switched on 17 December 2026**, with the owner's approval of the layout and the policy text: `photos` in `lib/features.ts` is `true`, and the policy gained the photos item with `POLICY_VERSION` `2026-12-17`. Setting it back to `false` hides every photo part and makes every call to `app/actions/photos.ts` answer the code `photosUnavailable`; the policy would then go back in the same change. A build can turn a feature on for checks with `NEXT_PUBLIC_FEATURES_FOR_CHECKS` (ignored when `VERCEL_ENV` is `production`). On the real project, the migration, the `purge-photos` function and its Vault secrets are in place (17 December 2026). **The demo project isn't set up yet**, so `demoPhotos` in `lib/features.ts` is `false`: `/demo` shows nothing about photos and the server refuses demo photo calls with `photosUnavailable`. Once the steps below have run on the demo project, set `demoPhotos` to `true`.
+**Switched on 17 December 2026**, with the owner's approval of the layout and the policy text: `photos` in `lib/features.ts` is `true`, and the policy gained the photos item with `POLICY_VERSION` `2026-12-17`. Setting it back to `false` hides every photo part and makes every call to `app/actions/photos.ts` answer the code `photosUnavailable`; the policy would then go back in the same change. A build can turn a feature on for checks with `NEXT_PUBLIC_FEATURES_FOR_CHECKS` (ignored when `VERCEL_ENV` is `production`). On the real project, the migration, the `purge-photos` function and its Vault secrets are in place (17 December 2026).
 
 When photos are on: a saved account can add up to 3 photos to a report it has just posted, starting an hour after the account was saved. Anyone who can see the pin can see its photos. When the pin expires, is Disputed or is deleted, or its poster deletes their account, its photos can't be seen any more, at once, and the hourly cleanup deletes the files.
 
@@ -1059,9 +1052,9 @@ The hourly `purge_expired_links()` also deletes the photo rows of expired pins a
 
 ### Owner steps for photos
 
-Done on the real project on 17 December 2026. Still to do on the demo project; then set `demoPhotos` to `true` in `lib/features.ts` for `/demo`.
+Done on the real project on 17 December 2026.
 
-1. **Run the migration.** In the SQL Editor, run `database/migrations/20261217_sighting_photos.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). On the demo project, run `database/icepik_demo_changes.sql` again afterwards, as after any schema change. It is one transaction and safe to run twice.
+1. **Run the migration.** In the SQL Editor, run `database/migrations/20261217_sighting_photos.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). It is one transaction and safe to run twice. If it runs again later, run every later file of that folder again after it, in the order of their dates: it puts back older versions of some functions.
 2. **Make a purge secret.** A long random value, for example from `openssl rand -base64 32`. Keep it out of the repository and chats.
 3. **Deploy the function**, from your own computer, linked as in "Owner steps for push": `npx supabase functions deploy purge-photos --no-verify-jwt --use-api` (pass `--no-verify-jwt` on every deploy: the database sends no Supabase login token, and the secret header is this function's check), then set its secret: `npx supabase secrets set PURGE_PHOTOS_SECRET=<the value>` (or in Dashboard → Edge Functions → Secrets). `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` are provided by Supabase.
 4. **Tell the database where it is.** In the SQL Editor: `select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/purge-photos', 'icepik_purge_photos_url');` and `select vault.create_secret('<the value>', 'icepik_purge_photos_secret');`.
@@ -1078,11 +1071,11 @@ Done on the real project on 17 December 2026. Still to do on the demo project; t
    ```
 
    It returns a request number. After a few seconds, `select status_code, content from net._http_response where id = <that number>;` should be `200` and `ok`, and the function's log should show `{"event":"purge-photos","deleted":0,"failed":0}`. `401 unauthorized`: the Vault secret and `PURGE_PHOTOS_SECRET` differ (watch for a trailing space or newline). `404`: the URL is wrong or the function isn't deployed. `500 error`: see the function's log (`not_configured`: its secret isn't set; `list_failed`: the migration hasn't run). No row at all: `pg_net` isn't on, or the URL secret is missing.
-6. **The app.** `SUPABASE_SECRET_KEY` (and `DEMO_SUPABASE_SECRET_KEY` for `/demo`) are already set for the password reset; photos use the same keys, so nothing new goes into Vercel. Without the key, the form says photos can't be added here and cards show none.
+6. **The app.** `SUPABASE_SECRET_KEY` is already set for the password reset; photos use the same key, so nothing new goes into Vercel. Without the key, the form says photos can't be added here and cards show none.
 
 ## Sighting description translation
 
-**Switched on 29 December 2026**, with the owner's approval of the policy text: `descriptionTranslation` in `lib/features.ts` is `true`. Setting it back to `false` hides the button, and the server then answers every request with `translationOff`. `/demo` never has the button. Vercel's previews have no key, so there a press says that translation isn't set up yet.
+**Switched on 29 December 2026**, with the owner's approval of the policy text: `descriptionTranslation` in `lib/features.ts` is `true`. Setting it back to `false` hides the button, and the server then answers every request with `translationOff`. Vercel's previews have no key, so there a press says that translation isn't set up yet.
 
 What happens:
 
@@ -1118,7 +1111,7 @@ Google's [attribution rules](https://docs.cloud.google.com/translate/attribution
 The owner did steps 1 to 5 by 29 December 2026. They stay here for a new project or a new key.
 
 1. **Merge it switched off.** Nothing changes on the site.
-2. **Supabase, real project only.** SQL Editor → New query → paste `database/migrations/20261221_description_translation.sql` → Run. It is one transaction, and running it twice is safe. The last result must say `true` three times: `anon_blocked`, `signed_in_blocked`, `server_allowed`. A fresh project gets the same from `database/icepik_schema.sql`. The demo project doesn't need it.
+2. **Supabase, real project only.** SQL Editor → New query → paste `database/migrations/20261221_description_translation.sql` → Run. It is one transaction, and running it twice is safe. The last result must say `true` three times: `anon_blocked`, `signed_in_blocked`, `server_allowed`. A fresh project gets the same from `database/icepik_schema.sql`.
 3. **Google Cloud,** in a project of its own:
    - Turn on billing: Google requires it for Cloud Translation. The first 500,000 characters a month stay free.
    - Turn on the Cloud Translation API (APIs & Services → Library).
@@ -1170,7 +1163,7 @@ Run these on two real phones (A and B) against the Supabase project before calli
 These are outside the MVP schema. Ask before building screens that need them.
 
 - **Push alerts: built, not yet tried on real phones.** The tables, functions, cleanup job, server actions, renew route and sender (see "Push alerts" above), and the phone side ("In the app": service worker, Settings → Alerts, subscribe flow, upkeep, policy text) are built and checked against stand-ins. The owner approved the policy wording and the in-app warning text on 28 November 2026, and `POLICY_VERSION` became `2026-11-28`, no longer marked draft (on 17 December 2026 it was `2026-12-17`: `2026-12-14` added the profile picture to "What this device keeps", `2026-12-15` the choice for keeping messages until they are closed, and `2026-12-17` photos on reports; `app/_components/policy-version.ts` has today's, and `policy.tsx` says what came later). Still to do: the owner's device check on a preview deployment (iPhone Home Screen app and Android).
-- **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md), and the demo project isn't set up, so photos are off on `/demo` (`demoPhotos`). What a photo shows is sent as it is, apart from the black covers the reporter puts on it in the form (since 21 December 2026): nothing finds faces or licence plates by itself, so the form asks people to cover them, and the policy says the picture is sent as it shows. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
+- **Photos: on since 17 December 2026** (`lib/features.ts`). The real project has the migration, the function and the Vault secrets, and the function answered `ok`; the end-to-end flows haven't run on Supabase yet (phase 3 in PLAN.md). What a photo shows is sent as it is, apart from the black covers the reporter puts on it in the form (since 21 December 2026): nothing finds faces or licence plates by itself, so the form asks people to cover them, and the policy says the picture is sent as it shows. A photo shows that the reporter has a saved account, and anyone who sees it can keep a copy.
 - **Description translation: on since 29 December 2026.** Step 7 of its [owner steps](#owner-steps-for-translation), the try on the live site, is still open.
 - **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.

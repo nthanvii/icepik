@@ -1,5 +1,7 @@
 # ICEPik accessibility checklist (WCAG 2.2 AA)
 
+The demo at `/demo`, which some of the dated checks below name, was removed on 29 December 2026.
+
 Checked on 12 November 2026, on the work branch after the style pass (glass cards, lava lamp, field edges). Every line of the owner's checklist is below, in the owner's order, with a status, the evidence and the file or screen it refers to.
 
 **Statuses.** **Pass**: met as it was. **Fixed**: met after a change in this pass. **Not applicable**: nothing in ICEPik that the line is about. **Needs a person**: only a person on a real device can check it; the test script at the end says how. **Not in this pass**: the fix is a new feature or is outside this pass's scope; what it would need is written down.
@@ -29,7 +31,7 @@ The recovery-key screens (`app/_components/account-recovery.tsx`, Settings) use 
 What the screens do for keyboard and screen-reader users:
 
 - Each screen's heading takes focus when it opens; Back returns focus to the control that opened it ("Forgot password?", "Make a new recovery key").
-- The key field on "Reset your password" is a plain text box named "Recovery key" (its hint and, on `/demo`, the demo note are part of its label), so it can be typed, pasted or filled by a password manager; dashes, spaces and capitals don't matter. Errors are tied to the fields with `aria-invalid` and `aria-describedby`; a wrong key marks the username and the key, as the answer is the same for both.
+- The key field on "Reset your password" is a plain text box named "Recovery key" (its hint is part of its label), so it can be typed, pasted or filled by a password manager; dashes, spaces and capitals don't matter. Errors are tied to the fields with `aria-invalid` and `aria-describedby`; a wrong key marks the username and the key, as the answer is the same for both.
 - The key shown once is text, every character in view at every size down to 320 px (it wraps only between its groups of 4), with a Copy button; what Copy did is read from a live region. Done without ticking "I've stored my recovery key" says so and moves focus to the box.
 - Closing Settings while a key is on screen (Close, Escape, a click outside) asks first with the browser's own dialog.
 - On phones nothing in these screens is under 16 px. The audit now checks this on every phone-size state (in dialogs and pages it's a failure, elsewhere a note): none found anywhere.
@@ -137,8 +139,8 @@ How it was checked: a production build against the stand-in, offline as above (e
 - `eslint .` and `tsc` are clean.
 - `node scripts/a11y-audit.mjs` on every state, at every size, light and dark: 818 screen states, with no contrast, target, reflow or text-spacing failures.
   - Four states need extras to be reached:
-    - `forgot-demo` needs the demo's stand-in.
     - `alerts-refused`, `alerts-on` and `alerts-last` need a throwaway `NEXT_PUBLIC_VAPID_PUBLIC_KEY` in the build.
+    - `forgot-demo` needs the demo's stand-in.
   - Rerun with both: all 64 of those screens pass.
   - Run `alerts-refused` before `alerts-on`, as the full audit does. Listed after it, alerts are already on, so there is no "Turn on alerts" button to press.
 - `node scripts/setup-flows.mjs`: 76 of 76 pass.
@@ -201,7 +203,7 @@ Fixes most people won't notice, found by going through every screen. Nothing mov
 **Report form** (`report-form.tsx`, `globals.css`):
 - **Empty details fold back on phones.** Details left empty fold back into "Add details (optional)" when focus moves on, and spaces count as empty. They don't fold while the finger that moved focus is still down, so a tap on Post sighting isn't lost to the form shrinking. They don't fold when only the page lost focus either.
 - **Enter moves on.** In a count or Location, Enter goes to the next field, and the phone keyboard shows Next. This never happens while an input method is composing a word.
-- **Autofill and autocorrect are off.** Counts and Location have autofill off, so a shared phone doesn't offer past report locations. Location isn't autocorrected or spellchecked, because some browsers' enhanced spellcheck sends the text to their servers.
+- **Autofill and autocorrect are off.** Counts and Location have autofill off, so a shared phone doesn't offer past report locations. Location isn't autocorrected or spellchecked, because some browsers' enhanced spellcheck sends the text to their servers. The details aren't spellchecked either, for the same reason (since stage 3, 4.24).
 - **Counts ignore the mouse wheel.** The wheel no longer changes a focused count while scrolling.
 - **The details box grows** with the text, up to about eight lines.
 - **The limit is announced.** Screen readers hear when 20 characters or fewer are left, and when none are.
@@ -266,7 +268,7 @@ Asked for by the owner: people found the notice's pause button odd, and Escape c
   Screen readers hear every notice from the live region, whatever the timer does.
 
 **The report form** (`report-form.tsx`, `reporting.tsx`):
-- **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask.
+- **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask. After an error that leaves it open whether the report arrived, it asks "Close this report? It may already be on the map." instead, and once the form is closed, in any way, a notice says that the sighting may not have been posted.
 - **The details box's height is restored.** Since the "Small things" change, an empty details box on tablets and phones was one line high instead of three: a later touch-size rule won. On desktop it was 1.5 px taller. It is now the three rows it was, everywhere.
 
 **Labels.** "Password for …" on Delete my account and Make a new recovery key had moved the username onto a line of its own. It's back on one line.
@@ -307,7 +309,7 @@ Asked for by the owner: small details that make the app nicer, including animate
 - **Tooltips on icon-only buttons.** These now have a tooltip (`title`) as well as their name:
   - Clear search, Show where I am, Zoom in and out, Full address, Close message;
   - the closers Escape closes, which say "Close (Esc)" and have `aria-keyshortcuts="Escape"`.
-- **The tab title names the open dialog:** "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" ("ICEPik demo" on /demo). It never names a place, a sighting or the report form. The owner approved this (decision 4, which section 1.2 had left alone).
+- **The tab title names the open dialog:** "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik". It never names a place, a sighting or the report form. The owner approved this (decision 4, which section 1.2 had left alone).
 - **Focus after the pick banner.** When the "Tap the map" banner or the place-name form goes away with focus in it (Cancel, or a place saved by tapping), focus now goes to the map. Before, it went to the page.
 - **Tablet list position.** On tablets, closing a card puts the list back where it was, with its row in view. The Reports tab still opens it at the top.
 - **Copy feedback.** The recovery key's Copy button shows "✓ Copied" for 2 seconds. Its width doesn't change, and its name stays "Copy". The status under it is emptied and filled again, so a second press is heard too.
@@ -486,8 +488,8 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 1.2 Give every route a unique, descriptive, translated `<title>` with the Metadata API. The route announcer reads `document.title`, then `<h1>`, then the URL path.
 - **Status:** Pass, with notes.
-- **Evidence:** There are two routes, each with its own title (since 25 December 2026 a `<title>` in the page instead of the Metadata API; `app/page.tsx` says why): `/`, "ICEPik", and `/demo` (added after this check), "ICEPik demo", kept out of search results. The demo is the same app on a separate database with looser verification rules; `scripts/a11y-audit.mjs` passes on it too. It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title was Ask-first decision 4. On 15 December 2026 the owner approved naming the open dialog: "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" (never a place or sighting); see [Finishing touches](#finishing-touches-15-december-2026).
-- **Where:** `app/page.tsx`, `app/demo/page.tsx`, `app/layout.tsx`, `consent-screen.tsx`, `map-app.tsx`.
+- **Evidence:** There is one route, `/`, with the title "ICEPik" (since 25 December 2026 a `<title>` in the page instead of the Metadata API; `app/page.tsx` says why). It is short on purpose: it shows in tabs and in the browser history, and it never names a street (comment in `app/layout.tsx`). The app never changes route, so the route announcer has nothing to announce; the consent screen and the map are the same route. The consent screen has an `<h1>`; the map screens now have one too (hidden, "ICEPik map"). Translated titles: Not in this pass (English only). Changing the title was Ask-first decision 4. On 15 December 2026 the owner approved naming the open dialog: "Settings · ICEPik", "Know Your Rights · ICEPik" or "Set up · ICEPik" (never a place or sighting); see [Finishing touches](#finishing-touches-15-december-2026).
+- **Where:** `app/page.tsx`, `app/layout.tsx`, `consent-screen.tsx`, `map-app.tsx`.
 
 ### 1.3 Use `next/link` for internal navigation, so client-side transitions are announced.
 - **Status:** Not applicable.
@@ -513,7 +515,7 @@ The "Fix now" changes keep every element where it was. The owner then approved e
 
 ### 2.1 Semantic HTML first (`button`, `nav`, `main`, real headings). ARIA only when native elements cannot do the job.
 - **Status:** Fixed.
-- **Evidence:** Every control is a `<button>`, `<a>`, `<input>` or `<textarea>`; landmarks are `<nav aria-label="ICEPik">` and `<main>`; dialogs are `<section role="dialog" aria-modal="true">` with a labelled title. Fixed here: the map screens had no `<h1>` (problem 3, now a hidden one); the id `nearby-title` was used twice (problem 4); the terms box had an `aria-label` with no role (problem 5, now `role="region"`); notices and search changes are now in live regions screen readers hear (F13, part of problem 7). Left as they are: the terms' headings are `<h3>` under the consent screen's `<h1>` (they live in `policy.tsx`, which this pass doesn't edit); map pins come from Leaflet as `<div role="button">` with a `title` (the map files stay as they are).
+- **Evidence:** Every control is a `<button>`, `<a>`, `<input>` or `<textarea>`; landmarks are `<nav aria-label="ICEPik">` and `<main>`; dialogs are `<section role="dialog" aria-modal="true">` with a labelled title. Fixed here: the map screens had no `<h1>` (problem 3, now a hidden one); the id `nearby-title` was used twice (problem 4); the terms box had an `aria-label` with no role (problem 5, now `role="region"`); notices and search changes are now in live regions screen readers hear (F13, part of problem 7). The terms' headings follow the consent screen's `<h1>` as `<h2>`, and in Settings its `<h2>` as `<h3>`. Left as they are: map pins come from Leaflet as `<div role="button">` with a `title` (the map files stay as they are).
 - **Where:** `map-app.tsx`, `notice-box.tsx`, `search-box.tsx`, `report-form.tsx`, `consent-screen.tsx`; screens: map, consent, report form.
 
 ### 2.2 Everything works by keyboard: logical order, no traps, a skip link, and a visible `:focus-visible` outline. Modals move focus in and restore it on close.

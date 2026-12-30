@@ -1,7 +1,7 @@
 "use client";
 
-import { Activity, useEffect, useLayoutEffect, useState } from "react";
-import { useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readSetupDone, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { askAgainForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
@@ -10,13 +10,13 @@ import { useLater } from "@/lib/later";
 import { POLICY_KEY } from "@/lib/start-script";
 import { useThemeSetup } from "@/lib/theme";
 import { ConsentScreen } from "./consent-screen";
-import { DemoContext, PhotoServerContext, useDemo } from "./demo-context";
 import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
+import { PhotoServerContext } from "./photo-server-context";
 import { POLICY_VERSION } from "./policy-version";
 
-// demo: the demo at /demo (see demo-context.tsx). language: what the server
-// picked, with the terms' texts. photos: whether it can store photos.
-export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; language: PageLanguage; photos: boolean }) {
+// language: what the server picked, with the terms' texts. photos: whether it
+// can store photos.
+export function IcepikApp({ language, photos }: { language: PageLanguage; photos: boolean }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   // Someone who agreed before has them on their way already
@@ -48,6 +48,7 @@ export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; 
   // sight where they aren't wanted (lib/start-script.ts).
   const decided = accepted !== undefined && languageReady;
   useStartMarks(decided);
+  useFocusBetween(decided ? agreed : undefined, map !== null && leafletCode !== null);
 
   let screen;
   if (!decided) screen = <ConsentScreen />;
@@ -70,9 +71,7 @@ export function IcepikApp({ demo = false, language, photos }: { demo?: boolean; 
   }
   return (
     <PageLanguageContext value={pageLanguage}>
-      <DemoContext value={demo}>
-        <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
-      </DemoContext>
+      <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
     </PageLanguageContext>
   );
 }
@@ -86,6 +85,28 @@ function useStartMarks(decided: boolean) {
   }, [decided]);
 }
 
+// Focus when the terms and the map take each other's place. Nothing on an
+// ordinary page load. agreed: undefined while it isn't known.
+function useFocusBetween(agreed: boolean | undefined, mapReady: boolean) {
+  const before = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (agreed === undefined) return;
+    if (!agreed) {
+      // "Clear this device", here or in another tab.
+      if (before.current) document.getElementById("consent-title")?.focus();
+      before.current = false;
+      return;
+    }
+    if (before.current === false) {
+      if (!mapReady) return;
+      // "I agree" went with the terms. Without a setup, which takes focus
+      // itself, focus goes to the start of the map.
+      if (readSetupDone() && document.activeElement === document.body) document.getElementById("main")?.focus();
+    }
+    before.current = true;
+  }, [agreed, mapReady]);
+}
+
 // The map's code couldn't be downloaded: a lost connection, or a newer version
 // of the site that no longer has this page's files. "Try again" asks for the
 // code again. If that fails too, or stalls, although the site answers, the page
@@ -96,11 +117,10 @@ const RETRY_LIMIT_MS = 15000;
 
 function MapFailed() {
   const { t } = useT();
-  const demo = useDemo();
   const [retrying, setRetrying] = useState(false);
   const retry = async () => {
     setRetrying(true);
-    askAgainForSightings(demo);
+    askAgainForSightings();
     try {
       await Promise.race([
         loadMap(),

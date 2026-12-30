@@ -3,7 +3,7 @@ import { BellIcon, GearIcon, PersonIcon, PinOutlineIcon, ShieldIcon } from "./ic
 
 // Settings' sections, shown as tabs beside the content on tablets and
 // desktop, and as a list that opens each one on phones. The profile menu
-// lists them too, with the same icons and words. Alerts isn't on /demo.
+// lists them too, with the same icons and words.
 export type SettingsTab = "account" | "places" | "alerts" | "general" | "privacy";
 
 // label and lead are message keys (messages/en.json), turned into text where
@@ -16,8 +16,6 @@ export const SETTINGS_TABS: { id: SettingsTab; label: MessageKey; lead: MessageK
   { id: "general", label: "settings.tabGeneral", lead: "settings.leadGeneral" },
   { id: "privacy", label: "settings.tabPrivacy", lead: null },
 ];
-
-export const settingsTabs = (demo: boolean) => SETTINGS_TABS.filter((t) => !(demo && t.id === "alerts"));
 
 export function SettingsTabIcon({ tab }: { tab: SettingsTab }) {
   switch (tab) {

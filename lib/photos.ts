@@ -26,10 +26,10 @@ export const PHOTO_LIMITS = {
 // they are; Safari decodes them.
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 
-export type PhotoKind = "jpeg" | "png" | "webp" | "heic";
+type PhotoKind = "jpeg" | "png" | "webp" | "heic";
 
 // The type from the file's first bytes, never from its name or MIME type.
-export function sniffPhoto(head: Uint8Array): PhotoKind | null {
+function sniffPhoto(head: Uint8Array): PhotoKind | null {
   const at = (offset: number, text: string) =>
     [...text].every((char, i) => head[offset + i] === char.charCodeAt(0));
   if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "jpeg";
@@ -91,7 +91,10 @@ async function encode(
     paint(context, width, height);
     for (const quality of [0.82, 0.72, 0.62]) {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-      if (!blob) return null;
+      if (!blob) {
+        canvas.width = canvas.height = 0;
+        return null;
+      }
       if (blob.size <= PHOTO_LIMITS.uploadBytes) {
         canvas.width = canvas.height = 0;
         return { blob, width, height };
@@ -115,7 +118,7 @@ export async function preparePhoto(file: File): Promise<PrepareResult> {
   return { ok: true, photo: { ...copy, url: URL.createObjectURL(copy.blob), original: copy.blob, covers: [] } };
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 // The photo with these covers burned in: a new JPEG made from the uncovered
 // copy (not from the last covered one, so nothing is lost each time), with

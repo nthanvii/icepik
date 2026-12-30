@@ -4,7 +4,7 @@
 -- Run in the SQL Editor of the real project, before the app's button is
 -- switched on (docs/database-handoff.md, "Owner steps for translation").
 -- It is one transaction and safe to run again. A fresh project gets the
--- same from database/icepik_schema.sql. The demo project doesn't need it.
+-- same from database/icepik_schema.sql.
 --
 -- The check at the end should show three true values. It asks for nothing
 -- to be translated.

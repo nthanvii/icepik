@@ -86,7 +86,7 @@ export function translate(language: ActiveLanguage, key: MessageKey, values?: Va
 
 // The plural form's key for count: the language's own category, else .other.
 // When the language lacks the key altogether, English and its rules.
-export function pluralText(language: ActiveLanguage, key: PluralKey, count: number) {
+function pluralText(language: ActiveLanguage, key: PluralKey, count: number) {
   const own = `${key}.other` in language.messages ? language : english;
   const category = pluralRules(own.locale).select(count);
   return own.messages[`${key}.${category}`] ?? own.messages[`${key}.other`] ?? key;

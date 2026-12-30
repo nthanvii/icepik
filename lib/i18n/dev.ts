@@ -12,8 +12,8 @@
 
 import { isLangCode, LANGUAGES, type LangCode, type Messages } from "./languages";
 
-export const DEV_OVERRIDE_KEY = "icepik.dev.i18n-override";
-export const PSEUDO_LANG = "en-XA" as LangCode;
+const DEV_OVERRIDE_KEY = "icepik.dev.i18n-override";
+const PSEUDO_LANG = "en-XA" as LangCode;
 
 LANGUAGES[PSEUDO_LANG] = {
   name: "[Éñglíšh]",

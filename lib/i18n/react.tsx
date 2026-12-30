@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { POLICY_VERSION } from "@/app/_components/policy-version";
 import { readAcceptedPolicyVersion, readStoredLanguage, rememberLanguage, useStoredLanguage } from "@/lib/device-storage";
 import { later } from "@/lib/later";
 import {
@@ -48,7 +49,7 @@ const dev = DEV ? later(() => import("./dev")) : null;
 // filled inside each piece, so a value can never add a tag.
 export type Tags = Record<string, (chunks: ReactNode) => ReactNode>;
 
-export function richText(text: string, values: Values = {}, tags: Tags = {}): ReactNode[] {
+function richText(text: string, values: Values = {}, tags: Tags = {}): ReactNode[] {
   const out: ReactNode[] = [];
   const pattern = /<(\w+)>([\s\S]*?)<\/\1>/g;
   let last = 0;
@@ -122,28 +123,48 @@ function wantedLanguage(stored: string | null, preferred: string) {
 // page's own are all there is.
 let complete: string | null = null;
 
-// Makes this phone's language current, with all its texts: its own file, and
-// English, which it falls back to. Fails if English can't be downloaded; if
-// only the language's own file can't, the app goes on in English.
+// The languages that need no English texts beside their own (next.config.ts).
+const COMPLETE = (process.env.NEXT_PUBLIC_COMPLETE_LANGUAGES ?? "").split(",");
+
+// A language's texts: its own file (null for English itself), and English
+// where it falls back to that. Fails if one can't be downloaded.
+async function textsOf(lang: LangCode) {
+  const load = languageInfo(lang).load;
+  const [own, english] = await Promise.all([
+    load?.() ?? null,
+    load && COMPLETE.includes(lang) && !DEV ? null : import("./english"),
+  ]);
+  return { own, english: english?.EN ?? null };
+}
+
+// The phone's language couldn't be downloaded, and the app went on in English.
+let missing = false;
+
+// Makes this phone's language current, with all its texts. If they can't be
+// downloaded, the app goes on in English; it fails if that can't be either.
+// While the person still reads the terms it fails at once: they have come in a
+// language already, and "I agree" asks again.
 export async function loadLanguage(): Promise<void> {
   if (dev) await dev.load();
   const wanted = wantedLanguage(readStoredLanguage(), navigatorLanguages());
   if (wanted.key === complete) return;
-  const [{ EN }, own] = await Promise.all([
-    import("./english"),
-    languageInfo(wanted.lang)
-      .load?.()
-      .catch(() => null),
-  ]);
+  const loaded = await textsOf(wanted.lang).catch((error: unknown) => {
+    if (readAcceptedPolicyVersion() !== POLICY_VERSION) throw error;
+    return null;
+  });
+  // The texts, or null to go on in English.
+  const own = loaded && (loaded.own ?? loaded.english);
+  const texts = own ?? (await import("./english")).EN;
   // Another choice was made while the files were on their way.
   if (wantedLanguage(readStoredLanguage(), navigatorLanguages()).key !== wanted.key) return loadLanguage();
   if (wanted.key === complete) return;
   // Without its own file the next call asks for it again.
-  complete = own === null ? null : wanted.key;
+  missing = own === null;
+  complete = missing ? null : wanted.key;
   const lang = own ? wanted.lang : DEFAULT_LANG;
   // Copying close to a thousand texts takes a slow phone 30 ms: only for an
   // override.
-  activate(lang, wanted.texts ? { ...(own ?? EN), ...wanted.texts } : (own ?? EN));
+  activate(lang, wanted.texts ? { ...texts, ...wanted.texts } : texts);
   syncHtmlLang(lang);
 }
 
@@ -173,6 +194,21 @@ export function useLanguageSetup(page: { lang: LangCode; messages: Messages }) {
       .then(() => setReady(true));
   }, [wanted]);
 
+  // A language that couldn't be downloaded is asked for again once the
+  // connection is back, or the page is in front again (a short gap in the
+  // signal has no "online"). Nothing open is lost.
+  useEffect(() => {
+    const again = () => {
+      if (missing && document.visibilityState === "visible") void loadLanguage().catch(() => {});
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, []);
+
   return { language, ready };
 }
 
@@ -196,7 +232,7 @@ let choices = 0;
 export async function chooseLanguage(code: LangCode | null): Promise<boolean> {
   const turn = ++choices;
   try {
-    await Promise.all([import("./english"), languageInfo(code ?? deviceLanguage(navigatorLanguages())).load?.()]);
+    await textsOf(code ?? deviceLanguage(navigatorLanguages()));
   } catch {
     return false;
   }

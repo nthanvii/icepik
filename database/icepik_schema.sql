@@ -6,9 +6,8 @@
 -- version keeps its data with the files in database/migrations instead
 -- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql, then
 -- 20261217_sighting_photos.sql, then 20261221_description_translation.sql, then
--- 20261229_database_fixes.sql). The demo project never runs the second and
--- doesn't need the fourth. Never use the "Starting over" lines at the bottom
--- on real data.
+-- 20261229_database_fixes.sql). Never use the "Starting over" lines at the
+-- bottom on real data.
 --
 -- Dashboard settings this schema expects (Authentication section):
 --   1. Sign In / Providers -> "Allow anonymous sign-ins": ON
@@ -274,10 +273,7 @@ on conflict (id) do nothing;
 -- (drop trigger is refused: Supabase's Auth role owns auth.users), then fix it
 -- and run 20261116_recovery_keys.sql again to put it back. After it, run every
 -- later migration again too, in the order of their dates, because they
--- replace the same functions:
---   real project: 20261125, 20261217, 20261221, 20261229
---   demo project: 20261217, 20261229, then icepik_demo_changes.sql
--- 20261125_push_subscriptions.sql must never run on the demo project.
+-- replace the same functions.
 create function public.check_login_id()
 returns trigger
 language plpgsql

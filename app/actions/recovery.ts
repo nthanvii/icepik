@@ -8,44 +8,25 @@
 // This action uses the secret key through lib/supabase/admin.ts.
 //
 // Usage from the reset screen:
-//   const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword }, demo);
+//   const result = await resetPasswordWithRecoveryKey({ username, recoveryKey, newPassword });
 //   if (result.ok) show result.data.newRecoveryKey once, then sign in with the
 //   new password (with a fresh CAPTCHA token: each token works only once).
-//
-// The demo at /demo passes demo = true. As in sightings.ts, pickDemo() turns
-// only a literal true into the demo; anything else means the real project.
-// The demo has its own reset (resetDemoPassword below), with its own client
-// built from the demo project's secret key: any letters and numbers work as
-// the key there, so a presenter can show the flow without a real key. It
-// can't reach the real project, and the real reset always needs the real key.
 
-import type { ActionResult } from "@/app/actions/sightings";
+import type { ActionResult } from "@/lib/action-result";
 import type { ErrorCode } from "@/lib/errors";
-import {
-  checkPassword,
-  checkRecoveryKey,
-  checkUsername,
-  loginIdFor,
-  normalizeUsername,
-} from "@/lib/accounts";
-import { createAdminClient, createDemoAdminClient } from "@/lib/supabase/admin";
-import { pickDemo } from "@/lib/supabase/config";
+import { checkPassword, checkUsername, normalizeUsername } from "@/lib/accounts";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
 type ResetResult = ActionResult<{ newRecoveryKey: string }>;
 
 // Unknown usernames and wrong keys get one answer: recoveryNoMatch.
 
-export async function resetPasswordWithRecoveryKey(
-  input: {
-    username: string;
-    recoveryKey: string;
-    newPassword: string;
-  },
-  demo?: boolean,
-): Promise<ResetResult> {
-  const useDemo = pickDemo(demo);
-  if (useDemo === null) return { ok: false, code: "noDemo" };
+export async function resetPasswordWithRecoveryKey(input: {
+  username: string;
+  recoveryKey: string;
+  newPassword: string;
+}): Promise<ResetResult> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     return { ok: false, code: "generic" };
   }
@@ -58,8 +39,6 @@ export async function resetPasswordWithRecoveryKey(
   }
   const passwordProblem = checkPassword(newPassword);
   if (passwordProblem) return { ok: false, code: passwordProblem };
-
-  if (useDemo) return resetDemoPassword(username, recoveryKey, newPassword);
 
   // Only Vercel's Production environment has the secret key.
   const admin = createAdminClient();
@@ -75,44 +54,6 @@ export async function resetPasswordWithRecoveryKey(
   return setPasswordAndReplaceKey(admin, userId, newPassword);
 }
 
-// The demo's reset. Any letters and numbers work as the key; the account is
-// found by its username alone, in the demo project only.
-async function resetDemoPassword(
-  username: string,
-  recoveryKey: string,
-  newPassword: string,
-): Promise<ResetResult> {
-  const keyProblem = checkRecoveryKey(recoveryKey, true);
-  if (keyProblem) return { ok: false, code: keyProblem };
-
-  // Built only from the demo project's URL and DEMO_SUPABASE_SECRET_KEY.
-  const admin = createDemoAdminClient();
-  if (!admin) return { ok: false, code: "demoResetUnavailable" };
-
-  const userId = await findDemoAccount(admin, loginIdFor(username));
-  if (userId === undefined) return { ok: false, code: "generic" };
-  if (userId === null) return { ok: false, code: "recoveryNoMatch" };
-
-  return setPasswordAndReplaceKey(admin, userId, newPassword);
-}
-
-// The demo account with this login ID: its id, null if there's none, or
-// undefined if the list couldn't be read. Only saved accounts have a login
-// ID. The demo project holds few accounts, so reading the list is enough.
-async function findDemoAccount(admin: AdminClient, loginId: string) {
-  const perPage = 1000;
-  for (let page = 1; page <= 50; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
-    if (error) return undefined;
-    const account = data.users.find((user) => user.email === loginId);
-    if (account) return account.id;
-    if (data.users.length < perPage) return null;
-  }
-  return null;
-}
-
-// admin is the client for the project the account is in: the real one, or
-// the demo's on /demo.
 async function setPasswordAndReplaceKey(
   admin: AdminClient,
   userId: string,

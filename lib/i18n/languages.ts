@@ -17,8 +17,9 @@ export type LanguageInfo = {
   units: "mi" | "km";
   // Only enabled languages are picked from the phone's or browser's settings.
   enabled: boolean;
-  // English is bundled with the app (lib/i18n/core.ts); other languages load
-  // their file while the splash shows, so a phone downloads only its own.
+  // Its file. English has none here: its texts are what the others fall back
+  // to (english.ts). A phone downloads only its own language, once that has
+  // every text (next.config.ts).
   load?: () => Promise<Messages>;
 };
 

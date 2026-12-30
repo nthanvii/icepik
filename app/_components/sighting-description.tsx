@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ActionResult } from "@/app/actions/sightings";
+import type { ActionResult } from "@/lib/action-result";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import type { LangCode } from "@/lib/i18n/languages";
 import { useT } from "@/lib/i18n/react";

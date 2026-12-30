@@ -27,6 +27,7 @@
 
 import type { PostgrestError } from "@supabase/supabase-js";
 import { pushDatabaseError } from "@/lib/errors";
+import { UUID } from "@/lib/action-result";
 import { MAX_ALERT_CELLS } from "@/lib/push-cells";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -36,7 +37,6 @@ export type PushError = "invalid" | "captcha" | "endpoint_taken" | "not_found" |
 export type PushResult<T> = { ok: true; data: T } | { ok: false; error: PushError };
 export type PushKeys = { endpoint: string; p256dh: string; auth: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // 32 random bytes in base64url, without padding.
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 // The browser's push keys: a P-256 public key (65 bytes) and a 16-byte auth secret.
@@ -118,9 +118,8 @@ export async function deletePushSubscription(input: { id: string; secret: string
   return data === true ? { ok: true, data: null } : failure("not_found");
 }
 
-// The real project's admin client, or null when push isn't set up here: no
-// VAPID public key (the phones couldn't subscribe), or no secret key.
-// Push never uses the demo project.
+// The admin client, or null when push isn't set up here: no VAPID public key
+// (the phones couldn't subscribe), or no secret key.
 function pushAdmin() {
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()) return null;
   return createAdminClient();

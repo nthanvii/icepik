@@ -5,42 +5,28 @@ import { THEME_KEY } from "./theme-script";
 
 // Things ICEPik keeps only in this browser's localStorage. Never cookies:
 // cookies travel to the server with every request.
-// Saved places are kept apart for the demo at /demo, so a demo shown on a
-// shared screen never draws the person's real home, work or named places, and
-// places added in the demo don't appear on the real map.
-const PLACES_KEYS = { real: "icepik.places", demo: "icepik.demo.places" };
+const PLACES_KEY = "icepik.places";
 // Only the answer to "may ICEPik use your location?", never a position.
 const LOCATION_KEY = "icepik.location";
 // Places people add and name themselves. Names can say a lot ("Mom's
 // house"), so like home and work they never leave this browser.
-const CUSTOM_PLACES_KEYS = { real: "icepik.custom-places", demo: "icepik.demo.custom-places" };
+const CUSTOM_PLACES_KEY = "icepik.custom-places";
 // "on": messages (the app's notices) stay until closed, with no time limit.
 const KEEP_NOTICES_KEY = "icepik.keep-notices";
 // "mi" or "km" (Settings, "Distances"). No key: as the language does.
 const UNITS_KEY = "icepik.units";
 // "closed": the Know Your Rights card in the desktop panel was closed for good.
 const RIGHTS_CARD_KEY = "icepik.rights-card";
-// Push alerts' settings (lib/alerts/client.ts). Real map only: /demo has no
-// alerts. No place or position in it, only which places are watched (ids).
+// Push alerts' settings (lib/alerts/client.ts). No place or position in it,
+// only which places are watched (ids).
 const ALERTS_KEY = "icepik.alerts";
 // "done" once the setup (setup-screen.tsx) was finished or skipped, so it
-// opens by itself only once. Kept apart for the demo, like saved places, so a
-// presenter can show it without the real map's setup being affected.
-const SETUP_KEYS = { real: "icepik.setup", demo: "icepik.demo.setup" };
+// opens by itself only once.
+const SETUP_KEY = "icepik.setup";
 // A saved account's emoji profile picture, chosen at the person's request
 // (lib/avatar.ts): the emoji and a tag from a hash of the account, so it shows
-// for that account only. Kept apart for the demo, like saved places.
-const AVATAR_EMOJI_KEYS = { real: "icepik.avatar-emoji", demo: "icepik.demo.avatar-emoji" };
-
-export function onDemoPage() {
-  if (typeof window === "undefined") return false;
-  const path = window.location.pathname;
-  return path === "/demo" || path.startsWith("/demo/");
-}
-const placesKey = () => PLACES_KEYS[onDemoPage() ? "demo" : "real"];
-const customPlacesKey = () => CUSTOM_PLACES_KEYS[onDemoPage() ? "demo" : "real"];
-const setupKey = () => SETUP_KEYS[onDemoPage() ? "demo" : "real"];
-const avatarEmojiKey = () => AVATAR_EMOJI_KEYS[onDemoPage() ? "demo" : "real"];
+// for that account only.
+const AVATAR_EMOJI_KEY = "icepik.avatar-emoji";
 
 export const PLACE_NAME_MAX = 40;
 export const CUSTOM_PLACES_MAX = 25;
@@ -124,16 +110,16 @@ export function acceptPolicy(version: string) {
 }
 
 export function useSavedPlaces(): SavedPlaces {
-  const raw = useStored(placesKey());
+  const raw = useStored(PLACES_KEY);
   return useMemo(() => parsePlaces(raw), [raw]);
 }
 
 // False when it couldn't be saved: storage is blocked or full.
 export function savePlace(name: PlaceName, place: SavedPlace | null) {
-  const places = parsePlaces(read(placesKey()));
+  const places = parsePlaces(read(PLACES_KEY));
   if (place) places[name] = place;
   else delete places[name];
-  return write(placesKey(), Object.keys(places).length ? JSON.stringify(places) : null);
+  return write(PLACES_KEY, Object.keys(places).length ? JSON.stringify(places) : null);
 }
 
 // "declined": the person chose "Not now" in the setup, so the browser was
@@ -218,14 +204,18 @@ export function closeRightsCard() {
 
 // undefined until storage can be read.
 export function useSetupDone(): boolean | undefined {
-  const raw = useStored(setupKey());
+  const raw = useStored(SETUP_KEY);
   return raw === undefined ? undefined : raw === "done";
+}
+
+export function readSetupDone() {
+  return read(SETUP_KEY) === "done";
 }
 
 // False when it couldn't be stored: storage is blocked or full. The setup
 // then opens again on the next visit, which does no harm.
 export function rememberSetupDone() {
-  return write(setupKey(), "done");
+  return write(SETUP_KEY, "done");
 }
 
 export type AvatarEmoji = { for: string; emoji: string };
@@ -243,21 +233,21 @@ function parseAvatarEmoji(raw: string | null | undefined): AvatarEmoji | null {
 }
 
 export function useAvatarEmoji(): AvatarEmoji | null {
-  const raw = useStored(avatarEmojiKey());
+  const raw = useStored(AVATAR_EMOJI_KEY);
   return useMemo(() => parseAvatarEmoji(raw), [raw]);
 }
 
 export function readAvatarEmoji() {
-  return parseAvatarEmoji(read(avatarEmojiKey()));
+  return parseAvatarEmoji(read(AVATAR_EMOJI_KEY));
 }
 
 // null goes back to the pattern. False when it couldn't be stored.
 export function saveAvatarEmoji(value: AvatarEmoji | null) {
-  return write(avatarEmojiKey(), value ? JSON.stringify(value) : null);
+  return write(AVATAR_EMOJI_KEY, value ? JSON.stringify(value) : null);
 }
 
 export function useCustomPlaces(): CustomPlace[] {
-  const raw = useStored(customPlacesKey());
+  const raw = useStored(CUSTOM_PLACES_KEY);
   return useMemo(() => parseCustomPlaces(raw), [raw]);
 }
 
@@ -266,7 +256,7 @@ export type AddPlaceResult = { status: "saved" | "limit" | "failed"; name: strin
 // The name it was saved under comes back: a name already in use gets a
 // number ("Clinic 2"), so places can be told apart.
 export function addCustomPlace(name: string, place: SavedPlace): AddPlaceResult {
-  const places = parseCustomPlaces(read(customPlacesKey()));
+  const places = parseCustomPlaces(read(CUSTOM_PLACES_KEY));
   let unique = cleanName(name);
   if (places.length >= CUSTOM_PLACES_MAX) return { status: "limit", name: unique };
   const taken = new Set(places.map((p) => p.name.toLowerCase()));
@@ -280,14 +270,14 @@ export function addCustomPlace(name: string, place: SavedPlace): AddPlaceResult 
     lat: Math.round(place.lat * 1e4) / 1e4,
     lng: Math.round(place.lng * 1e4) / 1e4,
   };
-  const saved = write(customPlacesKey(), JSON.stringify([...places, added]));
+  const saved = write(CUSTOM_PLACES_KEY, JSON.stringify([...places, added]));
   return { status: saved ? "saved" : "failed", name: unique };
 }
 
 // False when it couldn't be removed: storage is blocked.
 export function removeCustomPlace(id: string) {
-  const places = parseCustomPlaces(read(customPlacesKey())).filter((place) => place.id !== id);
-  return write(customPlacesKey(), places.length ? JSON.stringify(places) : null);
+  const places = parseCustomPlaces(read(CUSTOM_PLACES_KEY)).filter((place) => place.id !== id);
+  return write(CUSTOM_PLACES_KEY, places.length ? JSON.stringify(places) : null);
 }
 
 // Cut by characters, not UTF-16 units, so an emoji is never split in half.
@@ -297,7 +287,7 @@ export function shorten(text: string, max: number) {
 
 // A name left empty stays empty: no English is saved on the phone. A place
 // without a name is called by its kind where it is shown (place.custom).
-export function cleanName(name: string) {
+function cleanName(name: string) {
   return shorten(name.replace(/\s+/g, " ").trim(), PLACE_NAME_MAX).trim();
 }
 
@@ -321,7 +311,7 @@ export type AlertSettings = {
   nearMeInApp: boolean;
 };
 
-export const DEFAULT_ALERT_SETTINGS: AlertSettings = {
+const DEFAULT_ALERT_SETTINGS: AlertSettings = {
   on: false,
   distanceMiles: DEFAULT_ALERT_DISTANCE_MI,
   placeIds: [],
@@ -345,13 +335,13 @@ export function saveAlertSettings(settings: AlertSettings) {
   return write(ALERTS_KEY, JSON.stringify(clean));
 }
 
-// The real map's places, outside React (the alerts read them on /).
+// The saved places, outside React (for the alerts).
 export function readSavedPlaces(): SavedPlaces {
-  return parsePlaces(read(PLACES_KEYS.real));
+  return parsePlaces(read(PLACES_KEY));
 }
 
 export function readCustomPlaces(): CustomPlace[] {
-  return parseCustomPlaces(read(CUSTOM_PLACES_KEYS.real));
+  return parseCustomPlaces(read(CUSTOM_PLACES_KEY));
 }
 
 function parseAlertSettings(raw: string | null | undefined): AlertSettings {
@@ -376,10 +366,10 @@ function parseAlertSettings(raw: string | null | undefined): AlertSettings {
 
 // "Clear this device": forget everything ICEPik stored in this browser.
 export function clearDeviceStorage() {
-  // Both the real map's places and the demo's, wherever it's run from.
-  for (const key of [...Object.values(PLACES_KEYS), ...Object.values(CUSTOM_PLACES_KEYS)]) write(key, null);
-  for (const key of Object.values(SETUP_KEYS)) write(key, null);
-  for (const key of Object.values(AVATAR_EMOJI_KEYS)) write(key, null);
+  write(PLACES_KEY, null);
+  write(CUSTOM_PLACES_KEY, null);
+  write(SETUP_KEY, null);
+  write(AVATAR_EMOJI_KEY, null);
   write(LOCATION_KEY, null);
   write(BACKGROUND_MOTION_KEY, null);
   write(KEEP_NOTICES_KEY, null);

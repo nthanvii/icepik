@@ -32,20 +32,30 @@ export function usePressUnderPhoto() {
 // For the whole map screen: the second press of a double press, on whatever
 // its first press has opened, does nothing, wherever it lands. Neither does the
 // double click that the browser makes of the two, which would zoom the map.
+// When something closes, that goes only for a press in the same place as the
+// first: people know the map that is there again, and may press something else
+// on it at once.
 // Enter and Space are never held back: browsers report them as clicks too, but
 // with a count of 0.
+const SAME_PLACE_PX = 24;
+
 export function useSecondPress() {
   const since = useRef(-Infinity);
   const lastPress = useRef(-Infinity);
+  const lastPlace = useRef({ x: 0, y: 0 });
+  const closedSince = useRef(-Infinity);
   useEffect(() => {
     const stop = new AbortController();
     const onPress = (event: MouseEvent) => {
-      if (event.detail && pressedSoonAfter(since.current, event)) {
+      const { x, y } = lastPlace.current;
+      const samePlace = Math.hypot(event.clientX - x, event.clientY - y) <= SAME_PLACE_PX;
+      if (event.detail && (pressedSoonAfter(since.current, event) || (samePlace && pressedSoonAfter(closedSince.current, event)))) {
         event.preventDefault();
         return event.stopImmediatePropagation();
       }
       const now = performance.now();
       lastPress.current = Math.abs(now - event.timeStamp) < 5000 ? event.timeStamp : now;
+      lastPlace.current = { x: event.clientX, y: event.clientY };
     };
     for (const type of ["click", "dblclick"] as const) {
       window.addEventListener(type, onPress, { capture: true, signal: stop.signal });
@@ -57,5 +67,11 @@ export function useSecondPress() {
   // The press that is being handled will open something, once its code is here.
   // Counted from when it was made: a busy phone gets to it later.
   const willOpen = useCallback(() => void (since.current = lastPress.current), []);
-  return { opened, willOpen };
+  // Something closes now. Only if a press did it: not Escape, Back, or the end
+  // of something that took its time.
+  const closed = useCallback(() => {
+    const now = performance.now();
+    if (now - lastPress.current < DOUBLE_PRESS_MS) closedSince.current = now;
+  }, []);
+  return { opened, closed, willOpen };
 }

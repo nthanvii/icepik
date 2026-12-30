@@ -24,17 +24,15 @@
 // area at zoom 15 data. If no template was set, it first reads the template
 // from CARTO's Positron style, once. Nothing here logs anything.
 //
-// Self-contained on purpose (no imports), so Node can run it directly in tests.
-//
 // Distances use a local flat projection, which is exact enough (centimetres)
 // at Philadelphia's latitude. Not handled, because the map never goes there:
 // above about 80 degrees the nearest-first order can be off by a few
 // centimetres, and near the 180-degree meridian distances across it are wrong.
 
-export const SNAP_RANGE_M = 300; // how far a pin may move from where it was put
+const SNAP_RANGE_M = 300; // how far a pin may move from where it was put
 export const ROAD_RANGE_M = 200; // a pinnable spot is within this of a road or footpath
 
-export type LatLng = { lat: number; lng: number };
+type LatLng = { lat: number; lng: number };
 export type SnapResult =
   | { ok: true; spot: LatLng } // a 0.001-degree grid point
   | { ok: false; reason: "none-nearby" | "unavailable" | "outside" };
@@ -51,11 +49,6 @@ const MAX_CACHED_TILES = 64; // a check needs 4 to 9 tiles at Philadelphia's lat
 const EARTH_RADIUS_M = 6371000; // as in lib/geo.ts
 const M_PER_DEG = (EARTH_RADIUS_M * Math.PI) / 180;
 const MAX_LAT = 85.05112878; // the edge of the Web Mercator world
-
-// Must equal lib/geo.ts roundCoord exactly.
-function roundCoord(value: number) {
-  return Math.round(value * 1000) / 1000;
-}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -88,7 +81,7 @@ export async function snapToPinnable(point: LatLng, options: CheckOptions = {}):
     const template = await abortable(currentTemplate(), signal);
     // Most pins are put somewhere pinnable. The nearest grid point needs only
     // the tiles within ROAD_RANGE_M of it, which the map is most likely
-    // showing, so check it before reading the whole box (tilesAround).
+    // showing, so check it before reading the whole box.
     const near = await abortable(loadArea(template, nearest, ROAD_RANGE_M), signal);
     throwIfAborted(signal);
     if (near.isPinnable(nearest)) return { ok: true, spot: nearest };
@@ -102,24 +95,6 @@ export async function snapToPinnable(point: LatLng, options: CheckOptions = {}):
     if (area.isPinnable(spot)) return { ok: true, spot };
   }
   return { ok: false, reason: "none-nearby" };
-}
-
-/**
- * Whether a pin may sit at `gridPoint`. The point is rounded to the grid
- * first (roundCoord), so isPinnable(p) says whether snapToPinnable(p) keeps
- * the pin where it is. Rejects with an Error when the tiles can't be fetched
- * or decoded, and with `signal.reason` when `signal` aborts.
- */
-export async function isPinnable(gridPoint: LatLng, options: CheckOptions = {}): Promise<boolean> {
-  const { signal, inArea } = options;
-  throwIfAborted(signal);
-  if (!isValid(gridPoint)) return false;
-  const spot = { lat: roundCoord(gridPoint.lat), lng: roundCoord(gridPoint.lng) };
-  if (inArea && !inArea(spot)) return false;
-  const template = await abortable(currentTemplate(), signal);
-  const area = await abortable(loadArea(template, spot, ROAD_RANGE_M), signal);
-  throwIfAborted(signal);
-  return area.isPinnable(spot);
 }
 
 /**
@@ -140,16 +115,6 @@ export function setTileTemplate(template: string): void {
   if (isTemplate(template)) tileTemplate = template;
 }
 
-/**
- * The zoom-15 tiles a snapToPinnable(point) check may read, north-west first:
- * every tile within SNAP_RANGE_M + ROAD_RANGE_M of the point. A check whose
- * nearest grid point is pinnable reads only the tiles within ROAD_RANGE_M of
- * that grid point.
- */
-export function tilesAround(point: LatLng): { z: number; x: number; y: number }[] {
-  return isValid(point) ? tilesInBox(point, SNAP_RANGE_M + ROAD_RANGE_M) : [];
-}
-
 // ---------------------------------------------------------------------------
 // Candidates and tile maths
 
@@ -164,7 +129,7 @@ function isValid(p: LatLng) {
 }
 
 // Grid points within SNAP_RANGE_M of `point`, nearest first. Each coordinate
-// is an integer divided by 1000: the same number roundCoord returns.
+// is an integer divided by 1000: the same number lib/geo.ts roundCoord returns.
 function candidates(point: LatLng): LatLng[] {
   const kLat = Math.round(point.lat * 1000);
   const kLng = Math.round(point.lng * 1000);

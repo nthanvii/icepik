@@ -13,7 +13,6 @@ import {
 } from "@/lib/device-storage";
 import type { LocationStatus } from "@/lib/use-my-position";
 import { AlertsSettings, type AlertsPage } from "./alerts-settings";
-import { useDemo } from "./demo-context";
 import { ArrowIcon, BellIcon, CheckIcon, GlobeIcon, LocateIcon, PersonIcon, PinOutlineIcon, PlaceIcon, PlusIcon, ThemeIcon } from "./icons";
 import { useLayout } from "@/lib/layout";
 import { useBackStep } from "@/lib/use-back-layers";
@@ -102,12 +101,12 @@ const STEP_ICON: Record<Exclude<Step, "done">, ReactNode> = {
 // "keep": a saved account carries on as it is.
 type AccountChoice = "anonymous" | "login" | "create" | "keep";
 
-// Where location stands, for the Location step. problem: why the last "Show
-// where I am" here couldn't show the dot on the map.
+// Where location stands, for the Location step. outside: the last "Show where
+// I am" found a place the map doesn't cover.
 export type SetupLocation = {
   status: LocationStatus;
   answer: LocationAnswer | null | undefined;
-  problem: "outside" | "demo" | null;
+  outside: boolean;
 };
 
 type Props = {
@@ -126,13 +125,9 @@ type Props = {
 
 export function SetupScreen({ settings, location, onShowLocation, onDeclineLocation, onPickPlace, onFinish }: Props) {
   const { t } = useT();
-  const demo = useDemo();
   const compact = useLayout() === "phone";
   const roomy = !compact;
-  // The demo has no alerts.
-  const steps: Step[] = demo
-    ? ["language", "theme", "account", "location", "places", "done"]
-    : ["language", "theme", "account", "location", "places", "alerts", "done"];
+  const steps: Step[] = ["language", "theme", "account", "location", "places", "alerts", "done"];
   // Every screen on the way here, the one you're on last: Back returns to it.
   const [trail, setTrail] = useState<Screen[]>([{ step: "language" }]);
   const alertsOn = useAlertSettings().on;
@@ -630,7 +625,7 @@ function LocationStep({
 }) {
   const { t } = useT();
   const units = useUnits();
-  const { status, answer, problem } = location;
+  const { status, answer, outside } = location;
   const busy = status === "asking" || status === "finding";
   const on = status === "on";
   // Nothing answered yet: Next is "Not now", and remembered as that.
@@ -639,8 +634,7 @@ function LocationStep({
   let state: string;
   if (status === "asking") state = t("setup.locationAsking");
   else if (status === "finding") state = t("setup.locationFinding");
-  else if (on && problem === "outside") state = t("error.setupOutside");
-  else if (on && problem === "demo") state = t("setup.locationOnDemo");
+  else if (on && outside) state = t("error.setupOutside");
   else if (on) state = t("setup.locationOn");
   else if (status === "denied")
     state = t("error.setupLocationBlocked");
@@ -703,7 +697,6 @@ function PlacesStep({
   const { t } = useT();
   const units = useUnits();
   const { places, customPlaces } = settings;
-  const demo = useDemo();
   const [status, setStatus] = useState<Line>(null);
   // "Home removed" isn't true any more once it's set again.
   const pick = (name: PlaceName | "custom") => {
@@ -714,10 +707,10 @@ function PlacesStep({
   const note = (
     <>
       <StepHeading>{t("setup.placesHeading")}</StepHeading>
-      <p>{t(demo ? "setup.placesIntroDemo" : "setup.placesIntro", { distance: units.within(ONE_MILE_M) })}</p>
+      <p>{t("setup.placesIntro", { distance: units.within(ONE_MILE_M) })}</p>
       <div className="setup-note">
         <h4>{t("setup.placesNoteTitle")}</h4>
-        <p>{demo ? t("setup.placesNoteDemo") : t("setup.placesNote", { size: units.within(ALERT_SQUARE_M) })}</p>
+        <p>{t("setup.placesNote", { size: units.within(ALERT_SQUARE_M) })}</p>
       </div>
     </>
   );
@@ -923,7 +916,6 @@ function DoneStep({
   onFinish: () => void;
 }) {
   const { t, tp, lang } = useT();
-  const demo = useDemo();
   const alerts = useAlertSettings();
   const themeChoice = useThemeChoice();
   const username = usernameOf(settings?.user ?? null);
@@ -955,12 +947,10 @@ function DoneStep({
             <dt>{t("setup.donePlaces")}</dt>
             <dd>{placeCount === 0 ? t("setup.donePlacesNone") : tp("setup.donePlacesCount", placeCount)}</dd>
           </div>
-          {demo ? null : (
-            <div>
-              <dt>{t("setup.doneAlerts")}</dt>
-              <dd>{alerts.on ? t("setup.doneAlertsOn") : t("setup.doneAlertsOff")}</dd>
-            </div>
-          )}
+          <div>
+            <dt>{t("setup.doneAlerts")}</dt>
+            <dd>{alerts.on ? t("setup.doneAlertsOn") : t("setup.doneAlertsOff")}</dd>
+          </div>
         </dl>
         <p>{t("setup.doneFooter")}</p>
       </section>

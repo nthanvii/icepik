@@ -1,10 +1,9 @@
-// Drives the setup (app/_components/setup-screen.tsx) in Chromium, on the
-// real map (/) and on the demo (/demo), and checks what the person sees and
-// what the browser keeps:
+// Drives the setup (app/_components/setup-screen.tsx) in Chromium and checks
+// what the person sees and what the browser keeps:
 //
 //   - it opens by itself after the terms, once: finishing or closing it is
-//     remembered on this device, the demo's apart from the real map's; the
-//     tab's title names it as long as it is open;
+//     remembered on this device; the tab's title names it as long as it is
+//     open;
 //   - it never asks for location by itself: the Location step asks, "Not
 //     now" is remembered and nothing asks after it, and closing the setup
 //     early leaves the map's own first-visit ask as it was;
@@ -20,8 +19,8 @@
 //     person, the blue dot pops out with "This is your location", and the
 //     setup comes back by itself (sooner with "Back to setup" or Escape,
 //     later while the pointer is on the banner), with focus where it was;
-//     with reduced motion nothing moves (a fade is fine); outside the covered places, and on
-//     the demo away from its area, the setup stays and says why;
+//     with reduced motion nothing moves (a fade is fine); outside the covered places the
+//     setup stays and says why;
 //   - after "Allow", nothing asks for an answer any more while the position
 //     takes its time, and when it comes after the person has left that step,
 //     the setup doesn't make way for the map;
@@ -63,20 +62,22 @@
 //     NEXT_PUBLIC_I18N_DEV=1, after npm run i18n:pseudo; skipped on others);
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
+//   - a part that breaks while it is drawn leaves the rest, and code that
+//     never arrives is said, both in the phone's language, but not while
+//     more of it keeps coming;
 //   - no coordinates reach a request URL, the console or the server's output.
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
 //   Options: --url http://127.0.0.1:3000  --server-log <file with the app's
 //            output>  --only terms,first,theme,account,location,preview,motion,outside,
-//            places,alerts,pages,finish,settings,demo,phone,loading,outline,
+//            places,alerts,pages,finish,settings,gone,phone,crash,loading,outline,
 //            waiting,late,position,map,messages,outdated,cards,twice,
 //            pins,moves,gestures,drawing,search,spot,sea,language,picker
 //            --shots <dir>
 //
 // Stand-ins: build and start the app as for scripts/recovery-flows.mjs: the
-// stand-in database on 54321, the demo's on 54322 (MOCK_DEMO=1
-// MOCK_PORT=54322), NEXT_PUBLIC_TURNSTILE_SITE_KEY empty and a throwaway
-// NEXT_PUBLIC_VAPID_PUBLIC_KEY (never a real key) for the alerts flow. Map
+// stand-in database on 54321, NEXT_PUBLIC_TURNSTILE_SITE_KEY empty and a
+// throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY (never a real key) for the alerts flow. Map
 // tiles are blocked, the place search and reverse lookup are stubbed, the
 // position is Playwright's, and the push subscription is a stub, so nothing
 // reaches CARTO, Nominatim, a geocoder or a push service.
@@ -95,7 +96,7 @@ import { blockCarto } from "./stand-in-tile.mjs";
 
 cli({
   name: "scripts/setup-flows.mjs",
-  about: "drives the setup screen in Chromium, on the map and the demo, against the stand-ins.",
+  about: "drives the setup screen in Chromium, against the stand-ins.",
   flags: { url: "url:the app (default http://127.0.0.1:3000)", "server-log": "file:the app's output, checked for leaks", only: "a,b:only these parts (terms, first, account, …, language)", shots: "dir:screenshots for a person" },
   example: "node scripts/setup-flows.mjs --only first,finish",
 });
@@ -132,12 +133,10 @@ function check(name, ok, detail = "") {
 }
 
 // Test positions, chosen so their digits are easy to find in any output:
-// Philadelphia (in the demo's area), Pittsburgh (covered, outside the demo's
-// area) and London (not covered).
+// Philadelphia (covered) and London (not covered).
 const PHILADELPHIA = { latitude: 39.95267, longitude: -75.16511 };
-const PITTSBURGH = { latitude: 40.44173, longitude: -79.99587 };
 const LONDON = { latitude: 51.50731, longitude: -0.12763 };
-const DIGITS = ["39.9526", "75.1651", "40.4417", "79.9958", "51.5073", "0.12763"];
+const DIGITS = ["39.9526", "75.1651", "51.5073", "0.12763"];
 
 // --- Driving the app -------------------------------------------------------
 
@@ -212,7 +211,7 @@ function pageStubs() {
 // One grey dot, for the map's pictures.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
-async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state } = {}) {
+async function newContext({ size = "1280x800", position = null, reducedMotion = "no-preference", notifications = false, home = false, state, locale = "en-US" } = {}) {
   const [width, height] = size.split("x").map(Number);
   if (notifications && !fullBrowser) fullBrowser = await chromium.launch({ channel: "chromium" });
   const context = await (notifications ? fullBrowser : browser).newContext({
@@ -220,7 +219,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
     deviceScaleFactor: 1,
     hasTouch: width < 1280,
     timezoneId: "UTC",
-    locale: "en-US",
+    locale,
     reducedMotion,
     storageState: state,
   });
@@ -239,7 +238,7 @@ async function newContext({ size = "1280x800", position = null, reducedMotion = 
 }
 
 // slowness: how many times slower than this computer the page runs.
-async function openPage(context, path = "/", slowness = 1) {
+async function openPage(context, slowness = 1) {
   const page = await context.newPage();
   if (slowness > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slowness });
   page.on("console", (message) => consoleLines.push(message.text()));
@@ -247,7 +246,7 @@ async function openPage(context, path = "/", slowness = 1) {
     consoleLines.push(String(error));
     console.error(`      page error: ${firstLine(error)}`);
   });
-  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   return page;
 }
 
@@ -276,9 +275,9 @@ async function waitForMap(page) {
 }
 
 // A first visit: the terms, then the map with the setup over it.
-async function firstVisit(options = {}, path = "/") {
+async function firstVisit(options = {}) {
   const context = await newContext(options);
-  const page = await openPage(context, path);
+  const page = await openPage(context);
   await agree(page);
   return page;
 }
@@ -371,7 +370,7 @@ async function mapPoint(page) {
 // Only ICEPik's own site, and only reading from it, until "I agree".
 // The terms, as each frame of a visit shows them. code "none": none of the
 // app's code ever comes.
-async function visit({ code = "comes", stored = {}, blocked = false, colorScheme = "dark", path = "/", size } = {}) {
+async function visit({ code = "comes", stored = {}, blocked = false, colorScheme = "dark", size } = {}) {
   const context = await newContext({ position: PHILADELPHIA, size });
   const logos = [];
   context.on("request", (request) => /icepik-logo/.test(request.url()) && logos.push(/dark-text/.test(request.url()) ? "dark" : "light"));
@@ -405,7 +404,7 @@ async function visit({ code = "comes", stored = {}, blocked = false, colorScheme
   await page.emulateMedia({ colorScheme });
   page.on("pageerror", (error) => code === "none" || console.error(`      page error: ${firstLine(error)}`));
   page.on("console", (message) => consoleLines.push(message.text()));
-  await page.goto(`${url}${path}`, { waitUntil: "domcontentloaded" });
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   if (code === "none") await page.waitForTimeout(1500);
   else await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start") && document.querySelector(".consent, .leaflet-container"), null, { timeout: 30000 });
   await page.waitForTimeout(300);
@@ -511,11 +510,6 @@ if (wants("terms")) {
     check('...and "I agree" says that it can\'t be pressed yet', (await page.getAttribute(".consent-agree", "aria-disabled")) === "true");
     await context.close();
   }
-  {
-    const { context, last } = await visit({ code: "none", path: "/demo" });
-    check("The demo's terms come with its own paragraph", last.terms && (await context.pages()[0].locator(".consent-intro").count()) === 2);
-    await context.close();
-  }
   for (const code of ["none", "comes"]) {
     const when = code === "none" ? "before the code" : "with the code";
     const agreed = await visit({ code, stored: { [policyKey]: agreedTo } });
@@ -577,23 +571,22 @@ if (wants("first")) {
   // it opens while React is still taking over what the server sent. A title in
   // the page's metadata comes last there and would be written over the
   // setup's (app/page.tsx).
-  const inPage = async (path) => (await (await fetch(url + path)).text()).match(/<title[^<]*<\/title>/g)?.join("");
-  const served = `${await inPage("/")} ${await inPage("/demo")}`;
-  check("The page comes with one title, its own", served === "<title>ICEPik</title> <title>ICEPik demo</title>", served);
+  const served = (await (await fetch(url)).text()).match(/<title[^<]*<\/title>/g)?.join("");
+  check("The page comes with one title, its own", served === "<title>ICEPik</title>", served);
   const before = await firstVisit({ size: "390x844" });
   await waitSetupShown(before);
   const state = await before.context().storageState();
   await before.context().close();
   let slow;
   const titles = [];
-  for (const path of ["/", "/demo", "/"]) {
+  for (let i = 0; i < 2; i++) {
     await slow?.context().close();
-    slow = await openPage(await newContext({ size: "390x844", state }), path, 12);
+    slow = await openPage(await newContext({ size: "390x844", state }), 12);
     await waitSetupShown(slow, 60000);
     await slow.waitForTimeout(2000);
     titles.push(await slow.title());
   }
-  check("On a slow phone the tab's title still names the setup a while after it opened", titles.join() === "Set up · ICEPik,Set up · ICEPik demo,Set up · ICEPik", titles.join());
+  check("On a slow phone the tab's title still names the setup a while after it opened", titles.join() === "Set up · ICEPik,Set up · ICEPik", titles.join());
   await slow.click(`${SETUP} .modal-head .icon-button`);
   await slow.waitForSelector(SETUP, { state: "detached" });
   await slow.waitForTimeout(500);
@@ -1408,38 +1401,6 @@ if (wants("settings")) {
   }
 }
 
-if (wants("demo")) {
-  const context = await newContext({ position: PITTSBURGH });
-  await context.addInitScript(() => localStorage.setItem("icepik.setup", "done"));
-  const page = await openPage(context, "/demo");
-  await agree(page);
-  await waitSetupShown(page);
-  check("The demo has its own setup, even after the real map's", await setupOpen(page));
-  check("The demo's has no Alerts step", (await progress(page)) === "Step 1 of 5: Language");
-  await toStep(page, "Location");
-  await page.click("[data-setup-location]");
-  await page.waitForFunction(() => document.querySelector(".setup-status")?.textContent.includes("demo"), null, { timeout: 15000 });
-  check("Away from the demo's area, the demo stays on its samples and says so", await setupOpen(page));
-  await toStep(page, "Places");
-  await toSummary(page);
-  // An address that doesn't exist isn't the map.
-  {
-    const lost = await context.newPage();
-    const asked = [];
-    lost.on("request", (request) => asked.push(new URL(request.url()).pathname));
-    const answer = await lost.goto(`${url}/demo/nothing`);
-    await lost.waitForTimeout(1500);
-    const wrong = asked.filter((path) => /\/rest\/|map-files/.test(path));
-    check("A page under /demo that doesn't exist asks for no sightings", answer.status() === 404 && !wrong.length, wrong.join(" "));
-    await lost.close();
-  }
-  check("The demo's summary has no Alerts line", !(await page.locator(".setup-summary div").filter({ hasText: either("Alerts") }).count()));
-  await page.click(NEXT);
-  await page.waitForSelector(SETUP, { state: "detached" });
-  check("The demo's setup is remembered apart", (await stored(page, "icepik.demo.setup")) === "done");
-  await context.close();
-}
-
 // A visit by someone who agreed and finished the setup before.
 async function returning(options = {}) {
   const page = await firstVisit(options);
@@ -1448,6 +1409,38 @@ async function returning(options = {}) {
   await page.waitForSelector(SETUP, { state: "detached" });
   await page.close();
   return page.context();
+}
+
+if (wants("gone")) {
+  // The demo that ICEPik had at /demo: what it kept in this browser goes, and
+  // its address doesn't exist.
+  const context = await returning();
+  const seed = await context.newPage();
+  await seed.goto(`${url}/icon.png`);
+  const own = await seed.evaluate(() => {
+    const own = Object.keys(localStorage);
+    for (const name of ["places", "custom-places", "setup", "avatar-emoji"]) localStorage.setItem(`icepik.demo.${name}`, "[]");
+    return own;
+  });
+  await context.addCookies(["", ".0", ".1", "-code-verifier"].map((end) => ({ name: `sb-icepik-demo-auth-token${end}`, value: "x", url })));
+  const page = await openPage(context);
+  await waitForMap(page);
+  const left = await page.evaluate(() => [...Object.keys(localStorage), document.cookie].filter((text) => /demo/.test(text)));
+  const cookies = (await context.cookies(url)).filter((cookie) => /demo/.test(cookie.name)).length;
+  check("What the old demo kept in this browser goes when ICEPik opens", !left.length && !cookies, `${left.length} left, ${cookies} cookies`);
+  const kept = await page.evaluate(() => Object.keys(localStorage));
+  check("...and everything else stays", own.length > 1 && own.every((key) => kept.includes(key)), `${kept.length} of ${own.length}`);
+  for (const path of ["/demo", "/demo/nothing"]) {
+    const lost = await context.newPage();
+    const asked = [];
+    lost.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    const answer = await lost.goto(url + path);
+    await lost.waitForTimeout(1500);
+    const wrong = asked.filter((path) => /\/rest\/|map-files/.test(path));
+    check(`${path} doesn't exist, and asks for no sightings`, answer.status() === 404 && new URL(lost.url()).pathname === path && !wrong.length, `${answer.status()} ${wrong.join(" ")}`);
+    await lost.close();
+  }
+  await context.close();
 }
 
 // Holds back the app's own files with a certain text in them (Leaflet's code,
@@ -1585,7 +1578,200 @@ if (wants("position")) {
   }
 }
 
+// A part of the screen that breaks while it is drawn: here because a sighting
+// has something in it that no version of ICEPik would send, or the browser
+// refuses an answer.
+if (wants("crash")) {
+  for (const [locale, code] of [["en-US", "en"], ["es-US", "es"], ["id-ID", "id"]]) {
+    const texts = code === "en" ? ENGLISH : languageMessages(code);
+    const context = await browser.newContext({ javaScriptEnabled: false, locale, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await guard(page);
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    check(`Without JavaScript the terms say that ICEPik needs it (${code})`, (await page.locator(".consent noscript, .consent .form-error").allInnerTexts()).join(" ").includes(texts["consent.noScript"]) && (await page.locator(".consent-text").isVisible()) && !(await page.locator(".start-failed").isVisible()));
+    const inView = await page.locator(".consent .form-error").boundingBox().then((box) => box.y + box.height < 844, () => false);
+    const logos = await page.locator(".consent-logo").evaluateAll((all) => all.filter((logo) => logo.checkVisibility()).length);
+    check("...at once, without scrolling, under one logo", inView && logos === 1, JSON.stringify({ inView, logos }));
+    if (shots) await page.screenshot({ path: join(shots, `no-script-${code}.png`) });
+    await context.close();
+  }
+  const faulty = async (context, faults) => {
+    await context.route(/\/rest\/v1\/sightings\?/, async (route) => {
+      const answer = await route.fetch();
+      const rows = await answer.json();
+      await route.fulfill({ response: answer, json: rows.map((row, i) => ({ ...row, ...faults(i) })) });
+    });
+    await context.route(/\/realtime\/v1\//, (route) => route.abort());
+  };
+  for (const size of ["1280x800", "390x844"]) {
+    const context = await returning({ size });
+    await faulty(context, (i) => (i === 0 ? { description: {} } : {}));
+    const page = await openPage(context);
+    await waitForMap(page);
+    if (size === "390x844") await page.click(".rail-reports");
+    const open = async (n) => {
+      await page.locator(".report-row").nth(n).click();
+      await page.waitForSelector(".detail-card");
+      await page.waitForTimeout(600);
+      return page.locator(".detail-card").innerText();
+    };
+    let broken = null;
+    const rows = await page.locator(".report-row").count();
+    for (let n = 0; n < rows && broken === null; n++) {
+      if ((await open(n)).includes(ENGLISH["error.generic"])) broken = n;
+      else {
+        await page.click(`.detail-card [aria-label="${ENGLISH["card.closeLabel"]}"]`);
+        if (size === "390x844" && !(await page.locator(".report-row").first().isVisible())) await page.click(".rail-reports");
+        await page.waitForTimeout(600);
+      }
+    }
+    const map = await page.locator(".pin-icon, .cluster-icon").count();
+    check(`${size}: a sighting that can't be drawn leaves the map, and its card says so`, broken !== null && map > 0, JSON.stringify({ broken, map }));
+    if (broken !== null) {
+      if (shots) await page.screenshot({ path: join(shots, `crash-card-${size}.png`) });
+      await page.click(".detail-card .link-button");
+      await page.waitForTimeout(300);
+      check("...\"Try again\" doesn't take more away", (await page.locator(".detail-card").innerText()).includes(ENGLISH["error.generic"]) && (await page.locator(".report-button").count()) === 1);
+      await page.click(`.detail-card [aria-label="${ENGLISH["card.closeLabel"]}"]`);
+      await page.waitForSelector(".detail-card", { state: "detached" });
+      if (size === "390x844" && !(await page.locator(".report-row").first().isVisible())) await page.click(".rail-reports");
+      await page.waitForTimeout(600);
+      const other = await open(broken ? 0 : 1);
+      check("...it closes, and another sighting opens as always", !other.includes(ENGLISH["error.generic"]), other.slice(0, 60));
+    }
+    await context.close();
+  }
+  {
+    const page = await openPage(await returning());
+    await waitForMap(page);
+    await page.evaluate(() => Object.defineProperty(navigator, "languages", { configurable: true, get: () => { throw new Error("no answer"); } }));
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="general"]');
+    await page.waitForSelector(".modal .list-empty");
+    check("Settings that can't be drawn keep their title and Close, over the map", (await page.locator("#modal-title").innerText()) === ENGLISH["modal.settings.title"] && (await page.locator(".modal .list-empty").innerText()).includes(ENGLISH["error.generic"]) && (await page.locator(".report-button").count()) === 1);
+    if (shots) await page.screenshot({ path: join(shots, "crash-settings.png") });
+    check("...and focus stays in the dialog", await page.evaluate(() => Boolean(document.activeElement?.closest(".modal"))));
+    await page.evaluate(() => delete navigator.languages);
+    // Sooner it would count as the rest of the press that opened Settings.
+    await page.waitForTimeout(600);
+    await page.click(".modal .list-empty .link-button");
+    check('..."Try again" brings them back', await page.waitForSelector(".modal .settings", { timeout: 3000 }).then(() => true, () => false));
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    await page.context().close();
+  }
+  for (const [locale, theme] of [["en-US", "light"], ["es-US", "dark"]]) {
+    const TEXTS = locale === "en-US" ? ENGLISH : languageMessages("es");
+    const context = await returning({ locale });
+    await context.addInitScript((value) => localStorage.setItem("icepik.theme", value), theme);
+    let broken = true;
+    await faulty(context, () => (broken ? { location_label: {} } : {}));
+    const page = await openPage(context);
+    const screen = page.locator("main.map-failed");
+    const shown = await screen.waitFor({ timeout: 15000 }).then(() => screen.innerText(), () => "");
+    const kept = await page.evaluate(() => document.documentElement.dataset.theme);
+    check(`${locale}: when the whole screen breaks, ICEPik says so itself, in the phone's language and light or dark as chosen`, shown.includes(TEXTS["error.generic"]) && shown.includes(TEXTS["map.list.retry"]) && kept === theme, JSON.stringify({ shown, kept }));
+    if (shown) {
+      if (shots) await page.screenshot({ path: join(shots, `crash-screen-${locale}.png`) });
+      check("...with focus on its button", await activeIs(page, "main.map-failed .link-button"));
+      await screen.locator(".link-button").click();
+      await page.waitForTimeout(1500);
+      check("...a try that fails leaves the message there", await screen.isVisible());
+      broken = false;
+      await screen.locator(".link-button").click();
+      check('...and "Try again" brings the map once it can be drawn', await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false));
+    }
+    await context.close();
+  }
+}
+
 if (wants("loading")) {
+  // The app's own first files don't come: nothing of the app can say so, the
+  // page itself does (start-failed.tsx).
+  // The 30 seconds of the page's script pass sooner.
+  const sooner = () => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 4000 : ms, ...rest);
+  };
+  for (const who of ["someone who agreed before", "someone on a first visit"]) {
+    for (const how of ["is lost", "stalls"]) {
+      const SPANISH = languageMessages("es");
+      const options = { size: "390x844", locale: "es-US" };
+      const context = who === "someone who agreed before" ? await returning(options) : await newContext(options);
+      let broken = true;
+      const release = {};
+      release.wait = new Promise((go) => (release.go = go));
+      await holdFile(context, REACT_DOM, () => (how === "stalls" ? release.wait : broken && "fail"));
+      await context.addInitScript(sooner);
+      const page = await openPage(context);
+      const failed = page.locator(".start-failed");
+      check(`A first file that ${how}, for ${who}: not said too early`, !(await failed.isVisible()));
+      const said = await failed.waitFor({ timeout: 12000 }).then(() => failed.innerText(), () => "");
+      check(`...then the page says so, in its language`, said.includes(SPANISH["error.listLoadFailedTitle"]) && said.includes(SPANISH["map.list.retry"]) && !(await page.locator(".consent").isVisible()), said.slice(0, 80));
+      if (shots) await page.screenshot({ path: join(shots, `start-${how === "stalls" ? "stalls" : "lost"}.png`) });
+      broken = false;
+      if (how === "stalls") release.go();
+      else if (said) await failed.locator("a").click();
+      const next = who === "someone who agreed before" ? ".pin-icon, .cluster-icon" : ".consent-agree";
+      const back = await page.waitForSelector(next, { state: "attached", timeout: 15000 }).then(() => true, () => false);
+      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start"), null, { timeout: 10000 }).catch(() => {});
+      check(how === "stalls" ? "...and it goes by itself when the file comes after all" : '...and "Try again" loads the page anew', back && !(await failed.isVisible()));
+      await context.close();
+    }
+  }
+  {
+    // A very slow connection: the app's files come one by one, a second
+    // apart, which takes longer than the wait for a single one. The last one
+    // doesn't come until later.
+    const context = await newContext();
+    let arrived = 0;
+    let lastAt = 0;
+    let turn = Promise.resolve();
+    let open = false;
+    let release;
+    const later = new Promise((go) => (release = go));
+    await holdFile(context, /./, (body) => {
+      if (open) return null;
+      if (REACT_DOM.test(body)) return later;
+      return (turn = turn.then(() => new Promise((go) => setTimeout(go, 1000))).then(() => {
+        arrived++;
+        lastAt = Date.now();
+      }));
+    });
+    await context.addInitScript(sooner);
+    const page = await openPage(context);
+    const failed = page.locator(".start-failed");
+    const files = (await page.locator("script[src]:not([nomodule])").count()) - 1;
+    const said = failed.waitFor({ timeout: 30000 }).then(() => ({ arrived, at: Date.now() }), () => null);
+    const all = await until(() => arrived === files, 30000);
+    const message = await said;
+    check("While the app's files keep coming, however slowly, a slow start isn't taken for a failed one", all && files > 5 && message?.arrived === files, `said after ${message?.arrived} of ${files} files`);
+    const pause = message ? message.at - lastAt : null;
+    check("...it is once no other file has come for as long as the page waits", pause > 3500 && pause < 8000, `${pause} ms after the last one`);
+    open = true;
+    release();
+    const back = await page.waitForSelector(".consent-agree", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start"), null, { timeout: 10000 }).catch(() => {});
+    check("...and the terms come when the last one does", back && !(await failed.isVisible()));
+    await context.close();
+  }
+  {
+    // Only the request for the map's files fails, and the app's code is slow.
+    const context = await returning();
+    const slow = new Promise((go) => setTimeout(go, 6000));
+    await holdFile(context, REACT_DOM, () => slow);
+    let asked = 0;
+    await context.route("**/api/map-files", (route) => {
+      asked++;
+      return route.abort();
+    });
+    const page = await openPage(context);
+    await page.waitForTimeout(4500);
+    check("Without the names of the map's files, a slow start isn't taken for a failed one", asked === 1 && !(await page.locator(".start-failed").isVisible()), `${asked} asked`);
+    const there = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    check("...and the map comes", there);
+    await context.close();
+  }
   for (const size of ["1280x800", "390x844"]) {
     const context = await returning({ size });
     let broken = true;
@@ -1659,7 +1845,7 @@ if (wants("loading")) {
     await context.close();
   }
 
-  for (const path of ["/", "/demo"]) {
+  {
     // The page names the map's files itself (app/api/map-files): they must be
     // the ones the map really loads, or they are downloaded for nothing. (Also
     // true of a build with NEXT_DEPLOYMENT_ID, which adds "?dpl=" to them.)
@@ -1675,13 +1861,13 @@ if (wants("loading")) {
     await holdFile(context, /./, (body) => (REACT_DOM.test(body) ? held : null));
     const page = await context.newPage();
     await guard(page);
-    await page.goto(url + path, { waitUntil: "commit" });
+    await page.goto(url, { waitUntil: "commit" });
     const answer = await context.request.get(`${url}/api/map-files`);
     const version = await page.evaluate(() => new URL(document.querySelector('script[src*="/_next/static/"]').src).search);
     const names = JSON.parse((await answer.text()).match(/\((\[[^\]]*\])\)\s*$/)[1]).map((name) => `/_next/${name}${version}`);
     for (let i = 0; i < 50 && !names.every((name) => asked.includes(name)); i++) await page.waitForTimeout(100);
     const early = names.filter((name) => asked.includes(name)).length;
-    check(`${path}: the map's files are asked for while the page's own code is still arriving`, names.length > 3 && early === names.length, `${early} of ${names.length}`);
+    check("The map's files are asked for while the page's own code is still arriving", names.length > 3 && early === names.length, `${early} of ${names.length}`);
     release();
     const pins = await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 10000 }).then(() => true, () => false);
     const used = await page.evaluate(() => [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map((el) => new URL(el.src || el.href)).map((address) => address.pathname + address.search));
@@ -1782,7 +1968,7 @@ if (wants("loading")) {
         check("...with the public key alone, not the person's account", !cookie && authorization === "Bearer test-anon-key", `cookie ${Boolean(cookie)}, account ${authorization?.length > 30}`);
       } else if (broken === "sightings") check("If that request fails, the client asks again", pins && asked.length > 1);
       else {
-        check("Without the Supabase client's code, the pins show all the same", pins && !(await page.locator(".list-empty").count()));
+        check("Without the Supabase client's code, the pins show all the same", pins && !(await page.locator("main .list-empty").count()));
         await page.click(".report-button");
         check("...a report can't start, and a message says so", await saidNotLoaded(page), await notice(page));
         fails = null;
@@ -2390,12 +2576,12 @@ const GONE = "That sighting is no longer on the map.";
 // card whose sighting is taken down by somebody else.
 if (wants("position")) {
   // answered: what the browser remembers of the last visit.
-  const visit = async ({ answered = null, path = "/", size, before } = {}) => {
+  const visit = async ({ answered = null, size, before } = {}) => {
     const context = await returning({ size, home: true });
     await device(context);
     await before?.(context);
     await context.addInitScript((answer) => (answer ? localStorage.setItem("icepik.location", answer) : localStorage.removeItem("icepik.location")), answered);
-    const page = await openPage(context, path);
+    const page = await openPage(context);
     await waitForMap(page);
     return page;
   };
@@ -2500,24 +2686,6 @@ if (wants("position")) {
     await page.evaluate((spot) => window.__fix(spot), LONDON);
     check("Outside the places ICEPik covers, the button says so", await says(page, "You're outside the places ICEPik covers"), await notice(page));
     await page.context().close();
-  }
-  {
-    // A message counts as new for screen readers only when it changes a line
-    // that was there before.
-    const context = await returning();
-    await context.addInitScript(() => {
-      window.__told = [];
-      new MutationObserver(() => {
-        const line = [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1);
-        if (line && window.__told.at(-1) !== line.textContent) window.__told.push(line.textContent);
-      }).observe(document, { subtree: true, childList: true, characterData: true });
-    });
-    const page = await openPage(context, "/demo");
-    await waitForMap(page);
-    const said = await says(page, "This is the ICEPik demo.");
-    const told = await page.evaluate(() => window.__told);
-    check("The demo says what it is when it opens, in a line that was empty before", said && told[0] === "" && told[1]?.startsWith("This is the ICEPik demo."), JSON.stringify(told.map((text) => text.slice(0, 30))));
-    await context.close();
   }
   for (const size of ["1280x800", "1024x768"]) {
     const context = await returning({ size });
@@ -4104,6 +4272,51 @@ if (wants("twice")) {
     check(`${size}: a place chosen with two taps: the setup is back where it was, and nothing in it was pressed`, now.shown && now.list && (await progress(page)) === step, JSON.stringify(now));
     await page.context().close();
   }
+  // The other way round: what closes leaves the map, and the second press of a
+  // double press lands on what is there.
+  for (const size of ["390x844", "820x1180"]) {
+    const page = await visit(size);
+    const cancel = async () => {
+      await page.click(".report-button");
+      await page.waitForSelector(".pick-banner");
+      await page.waitForTimeout(700);
+      return middle(page, ".pick-banner .secondary-button");
+    };
+    await twice(page, ...(await cancel()), 130);
+    await page.waitForTimeout(500);
+    check(`${size}: Cancel over the map pressed twice starts no new report`, !(await picking(page)) && !(await dialog(page)));
+    const [x, y] = await cancel();
+    const settings = await middle(page, (await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(130);
+    await page.mouse.click(...settings);
+    await page.waitForTimeout(300);
+    check(`${size}: ...but a quick press somewhere else still works`, (await page.locator("#profile-menu").count()) === 1);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    await page.mouse.click(...(await middle(page, ".report-button")));
+    await page.waitForTimeout(300);
+    check(`${size}: ...and so does the button there a moment later`, await picking(page));
+    await page.context().close();
+  }
+  for (const button of ["secondary", "primary"]) {
+    const page = await visit("820x1180");
+    await page.click(".rail-settings");
+    await page.click('#profile-menu [data-tab="places"]');
+    await opened(page, ".modal .settings");
+    await page.click('.settings button:text-is("Add a place")');
+    await page.waitForSelector(".pick-banner");
+    await page.waitForTimeout(700);
+    const point = await mapPoint(page);
+    await page.mouse.click(point.x, point.y);
+    await opened(page, ".place-form input");
+    await page.fill(".place-form input", "Clinic");
+    await page.waitForTimeout(700);
+    await twice(page, ...(await middle(page, `.place-form .${button}-button`)), 130);
+    await page.waitForTimeout(700);
+    check(`820x1180: ${button === "primary" ? "Save" : "Cancel"} of a new place's name pressed twice opens no report`, !(await page.locator(".report-form, .place-form").count()) && !(await picking(page)));
+    await page.context().close();
+  }
   {
     // The keyboard is never held back. Enter on a button that has just come up:
     const page = await visit("1280x800", { position: PHILADELPHIA });
@@ -4128,6 +4341,30 @@ if (wants("twice")) {
 }
 
 if (wants("language")) {
+  // This phone's language can't be downloaded at first. The terms, which the
+  // server sent in it, stay in it.
+  {
+    const SPANISH = languageMessages("es");
+    const context = await newContext({ locale: "es-US" });
+    let refused = 0;
+    let refuse = true;
+    await holdFile(context, new RegExp(SPANISH["setup.languageHeading"].slice(0, 12)), () => (refuse ? (refused++, "fail") : undefined));
+    const page = await openPage(context);
+    await page.waitForSelector(".consent-text");
+    for (let i = 0; i < 60 && !refused; i++) await page.waitForTimeout(100);
+    await page.waitForTimeout(500);
+    const title = await page.locator("#consent-title").textContent();
+    check("The terms stay in the phone's language when its other texts can't be downloaded", refused > 0 && title === SPANISH["consent.titleFirst"], `${refused} refused, ${title}`);
+    await agree(page);
+    const lang = () => page.evaluate(() => document.documentElement.lang);
+    check("...and the map opens in English", (await lang()) === "en", await lang());
+    refuse = false;
+    await backOnline(page);
+    const back = await page.waitForFunction(() => document.documentElement.lang === "es", null, { timeout: 5000 }).then(() => true, () => false);
+    check("Back online, the phone's language comes by itself", back && (await page.locator(".report-button").innerText()).includes(SPANISH["report.open"] ?? SPANISH["map.report"] ?? ""), await lang());
+    await context.close();
+  }
+
   const context = await returning();
   const probe = await context.newPage();
   await probe.goto(url, { waitUntil: "domcontentloaded" });
@@ -4164,6 +4401,77 @@ if (wants("language")) {
     check("...and changes the words, the dialog's and the map's", kept.words && (await page.locator(".report-button").innerText()).startsWith("["), JSON.stringify(kept));
   }
   await context.close();
+}
+
+// Where focus and the page's title go, and small things around the dialogs.
+if (wants("focus")) {
+  const titled = (page) => page.title().then((title) => title.replace(/ · /g, " | "));
+  const settingsButton = async (page) => ((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+  const openSettings = async (page, name) => {
+    await page.click(await settingsButton(page));
+    await page.click(`#profile-menu [data-tab="${name}"]`);
+    await opened(page, ".modal-layer:not([hidden]) .modal .settings");
+  };
+
+  // The terms come back: "Clear this device", here and in another tab.
+  {
+    const context = await returning();
+    const page = await openPage(context);
+    await waitForMap(page);
+    const other = await openPage(context);
+    await waitForMap(other);
+    await other.click(".rail-rights");
+    await opened(other);
+    check("The tab is called Know Your Rights", /Know Your Rights/.test(await titled(other)), await titled(other));
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="clear"]');
+    await holdToTheEnd(page);
+    await page.click(".modal .danger-button");
+    for (const [tab, where] of [[page, "in this tab"], [other, "in another tab"]]) {
+      await tab.waitForSelector(".consent-text");
+      await tab.waitForTimeout(300);
+      check(`After Clear this device, the tab is called ICEPik again (${where})`, (await titled(tab)) === ENGLISH["page.title"].replace(/ · /g, " | "), await titled(tab));
+      check(`...and the terms' heading has focus (${where})`, await activeIs(tab, "#consent-title"), await tab.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    }
+    await context.close();
+  }
+  // The terms on an ordinary first visit don't take focus. New terms, agreed
+  // to again: the map takes it, as no setup opens.
+  {
+    const context = await returning();
+    const fresh = await openPage(await newContext());
+    await fresh.waitForSelector(".consent-text");
+    await fresh.waitForTimeout(1000);
+    check("On a first visit the terms leave focus at the start of the page", await activeIs(fresh, "body"));
+    await fresh.context().close();
+    await context.addInitScript(() => sessionStorage.getItem("older") || (sessionStorage.setItem("older", "1"), localStorage.setItem("icepik.policy-version", "2020-01-01")));
+    const page = await openPage(context);
+    await agree(page);
+    check("After agreeing to new terms, focus is at the start of the map", await activeIs(page, "#main"), await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName));
+    await context.close();
+  }
+
+  // The profile menu before the saved account has been read.
+  {
+    const context = await returning();
+    const read = {};
+    read.wait = new Promise((go) => (read.go = go));
+    await holdFile(context, CLIENT, () => read.wait);
+    const page = await openPage(context);
+    await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+    await page.click(".rail-settings");
+    await page.waitForSelector("#profile-menu");
+    const head = () => page.locator(".profile-menu-head").innerText().then((text) => text.replace(/\s+/g, " ").trim());
+    const before = await head();
+    const height = () => page.locator(".profile-menu-head").evaluate((el) => el.getBoundingClientRect().height);
+    const high = await height();
+    const name = await page.locator("#profile-menu").evaluate((el) => el.getAttribute("aria-label") || el.getAttribute("aria-labelledby").split(" ").map((id) => document.getElementById(id)?.textContent.trim()).join(" "));
+    check("Until the account has been read, the profile menu says nothing about it", before === "" && name.trim() !== "", JSON.stringify({ before, name }));
+    read.go();
+    const known = await page.waitForFunction(() => /Anonymous account/.test(document.querySelector(".profile-menu-head")?.textContent ?? ""), null, { timeout: 10000 }).then(() => true, () => false);
+    check("...and then whose it is, in the same place", known && Math.abs((await height()) - high) < 1, `${high} ${await height()}`);
+    await context.close();
+  }
 }
 
 // Choosing a language, in the setup and in Settings (language-choice.tsx).

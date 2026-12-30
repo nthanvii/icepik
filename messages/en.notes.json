@@ -997,8 +997,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.outdated": {
+    "note": "A new version of ICEPik went live while this page was open, so sending (a sighting, a vote, an account form) no longer works. Reloading loses what was typed. The app on the home screen has no reload button: there, closing it completely and opening it again does the same.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "error.offline": {
-    "note": "A request failed and the phone has no connection.",
+    "note": "A request failed because the phone has no connection, or the connection broke off on the way.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -1008,20 +1018,10 @@
     "refersTo": []
   },
   "error.rateLimited": {
-    "note": "A request failed while online: most often the hosting's rate limit.",
+    "note": "The server refused a request: most often the hosting's rate limit.",
     "screen": "error",
     "tier": 2,
     "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.noDemo": {
-    "note": "On /demo, when the demo's database isn't configured. Rare.",
-    "screen": "error",
-    "tier": 2,
-    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -1359,16 +1359,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "error.recoveryKeyDemoFormat": {
-    "note": "Password reset on /demo: a key with other characters.",
-    "screen": "error",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "error.recoveryKeyFormat": {
     "note": "Password reset: a key of the wrong form.",
     "screen": "error",
@@ -1524,16 +1514,6 @@
     "screen": "error",
     "tier": 2,
     "max": 70,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "error.demoResetUnavailable": {
-    "note": "Password reset on /demo without the demo's server key. Rare.",
-    "screen": "error",
-    "tier": 2,
-    "max": 60,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -2558,7 +2538,7 @@
     "refersTo": []
   },
   "status.verified": {
-    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people confirmed it, and at least twice as many as disputed it): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -2650,7 +2630,7 @@
     "refersTo": []
   },
   "status.disputed": {
-    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it; in the demo one is enough): a badge on the card and the first word of a list row's second line. One line.",
+    "note": "Status of a sighting (at least two people disputed it, and more than confirmed it): a badge on the card and the first word of a list row's second line. One line.",
     "screen": "card",
     "tier": 2,
     "max": 15,
@@ -3112,19 +3092,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "card.demoHint": {
-    "note": "Hint under the vote buttons in the demo only (a practice version of the app). Up to three lines. Use the same words as the status badges.",
-    "screen": "card",
-    "tier": 2,
-    "max": 140,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": [
-      "status.verified",
-      "status.disputed"
-    ]
-  },
   "card.locating": {
     "note": "Text of the location button on a sighting card while the phone is finding the person's position. Replaces card.useLocation or card.tryAgain; one line.",
     "screen": "card",
@@ -3268,7 +3235,7 @@
     "refersTo": []
   },
   "place.blockOf": {
-    "note": "Suggested location for a new report, made from the map's street name: the hundred-block of the street, for example “1200 block of North Broad Street”. The person can edit it. Up to 120 characters in total.",
+    "note": "Suggested location for a new report, made from the map's street name: the hundred-block of the street, for example “1200 block of North Broad Street”. The person can edit it. Up to 120 characters in total. The database removes a house number at the start of a label, but keeps a number that “block” follows. So a translation that starts with {block} must go on with “block”, or put the street first.",
     "screen": "report",
     "tier": 2,
     "max": 60,
@@ -3878,6 +3845,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "report.slow": {
+    "note": "In the report form, above “Cancel” and “Posting…”, when there is no answer after 30 seconds. Nobody knows yet whether the sighting was posted, so it must not say that it failed.",
+    "screen": "report",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "report.post": {
     "note": "Main button that sends the report so it appears on the map for everyone. Right of report.cancel.",
     "screen": "report",
@@ -3898,33 +3875,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "page.titleDemo": {
-    "note": "Title of the browser tab on the demo map (a practice version of the app), when no dialog is open. It is also the title the server sends before the app opens.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "page.titleSettings": {
     "note": "Title of the browser tab while Settings is open. Settings is the dialog with the person's account, places and choices.",
     "screen": "meta",
     "tier": 3,
     "max": 35,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": [
-      "nav.settings"
-    ]
-  },
-  "page.titleSettingsDemo": {
-    "note": "Title of the browser tab while Settings is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 40,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -3942,31 +3897,11 @@
     "labelOf": null,
     "refersTo": []
   },
-  "page.titleRightsDemo": {
-    "note": "Title of the browser tab while the Know Your Rights page is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 45,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "page.titleSetup": {
     "note": "Title of the browser tab while the first-run setup is open.",
     "screen": "meta",
     "tier": 3,
     "max": 35,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "page.titleSetupDemo": {
-    "note": "Title of the browser tab while the first-run setup is open in the demo.",
-    "screen": "meta",
-    "tier": 3,
-    "max": 40,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -4032,16 +3967,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "map.headingDemo": {
-    "note": "Heading for screen readers only (not shown) at the top of the demo page.",
-    "screen": "map",
-    "tier": 3,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "notice.close": {
     "note": "Tooltip and accessible name of the X button that closes a message shown at the top of the screen. Icon button, no visible text.",
     "screen": "map",
@@ -4074,6 +3999,16 @@
   },
   "report.discard": {
     "note": "Question in the browser's own confirm box, asked when the person presses Escape while the report form has something typed in. OK discards the report, Cancel keeps it.",
+    "screen": "report",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "report.closeUnsure": {
+    "note": "Question in the browser's own confirm box, in place of report.discard: posting failed without a clear answer, so the report may be on the map all the same, and the person presses Escape or Back or taps a sighting nearby. OK closes the form, Cancel keeps it.",
     "screen": "report",
     "tier": 2,
     "max": 70,
@@ -4997,6 +4932,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "notice.postedUnchanged": {
+    "note": "Message when a report is on the map as it was at an earlier press of Post sighting, and the person changed something after that press: while the report was on its way, or before pressing again because the answer got lost. The map doesn't show that change. Two or three lines.",
+    "screen": "map",
+    "tier": 1,
+    "max": 130,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.maybeNotPosted": {
+    "note": "Message on the map after the person closed the report form because posting took very long, and then no answer came, or closed it after posting failed without a clear answer. Nobody knows whether the report is on the map. Two lines.",
+    "screen": "map",
+    "tier": 1,
+    "max": 110,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "notice.thanksConfirm": {
     "note": "Message after the person confirmed a sighting.",
     "screen": "map",
@@ -5061,16 +5016,6 @@
       "groups": "a number: how many groups (8)",
       "size": "a number: characters in each group (4)"
     },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "recovery.demoKeyNote": {
-    "note": "Second hint under the Recovery key box, shown only on the demo. Warns that the demo accepts any key while the real app accepts only the account's own key. Must stay accurate.",
-    "screen": "settings",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -5522,7 +5467,7 @@
     "refersTo": []
   },
   "settings.tabAlerts": {
-    "note": "Name of the Alerts section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Not on the demo. Doesn't wrap: one line, beside an icon.",
+    "note": "Name of the Alerts section: a tab, a row in the Settings list, a row in the profile menu, and the section's heading. Doesn't wrap: one line, beside an icon.",
     "screen": "settings",
     "tier": 2,
     "max": 26,
@@ -5719,16 +5664,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "settings.profileDemo": {
-    "note": "Status line of the profile card on the demo.",
-    "screen": "settings",
-    "tier": 2,
-    "max": 25,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "settings.profileSaved": {
     "note": "Status line of the profile card for a saved account.",
     "screen": "settings",
@@ -5754,16 +5689,6 @@
     "screen": "settings",
     "tier": 2,
     "max": 20,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.demoAccountNote": {
-    "note": "Box at the top of the Account section on the demo. Says what the demo is and that its account is separate from the real map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
-    "screen": "settings",
-    "tier": 1,
-    "max": null,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
@@ -6266,16 +6191,6 @@
   },
   "settings.setupIntro": {
     "note": "Paragraph in the Setup group (real map). Lists the setup's steps.",
-    "screen": "settings",
-    "tier": 2,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "settings.setupIntroDemo": {
-    "note": "Paragraph in the Setup group on the demo, which has no alerts step.",
     "screen": "settings",
     "tier": 2,
     "max": null,
@@ -6940,26 +6855,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "demo.about": {
-    "note": "What the demo says about itself: at the top of the demo's terms screen and as the demo's opening message at the top of the map. “Verified” and “Disputed” are the names of the sighting statuses (status.verified, status.disputed).",
-    "screen": "demo",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "demo.aboutWithLocationAsk": {
-    "note": "The demo's opening message on a first visit, when the browser is also about to ask for location: demo.about followed by the reason for the location prompt (map.locationAsk). Says location stays on this device. Shown at the top of the map.",
-    "screen": "demo",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "profile.anonymous": {
     "note": "Name line at the top of the profile menu, when the account isn't saved and has no username.",
     "screen": "profile",
@@ -7124,6 +7019,16 @@
     "note": "First paragraph under the heading of the consent screen. “ICE” is the immigration enforcement agency. Says the map loads only after agreeing.",
     "screen": "consent",
     "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "consent.noScript": {
+    "note": "On the terms screen, above the terms, only when JavaScript is turned off in the browser: nothing works then. “JavaScript” stays as it is.",
+    "screen": "consent",
+    "tier": 2,
     "max": null,
     "placeholders": {},
     "tags": [],
@@ -7710,16 +7615,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.locationOnDemo": {
-    "note": "Status line in the demo once location is on.",
-    "screen": "setup",
-    "tier": 2,
-    "max": 110,
-    "placeholders": {},
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.locationOn": {
     "note": "Status line once location is on.",
     "screen": "setup",
@@ -7784,18 +7679,6 @@
     "labelOf": null,
     "refersTo": []
   },
-  "setup.placesIntroDemo": {
-    "note": "Fifth setup step, first paragraph, in the demo (which has no alerts).",
-    "screen": "setup",
-    "tier": 2,
-    "max": 110,
-    "placeholders": {
-      "distance": "a distance ICEPik sets, in the units the person uses: 1 mile or 1.6 km"
-    },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
   "setup.placesNoteTitle": {
     "note": "Heading of the note box on the fifth setup step.",
     "screen": "setup",
@@ -7814,16 +7697,6 @@
     "placeholders": {
       "size": "how wide a square is: 1.4 miles or 2.2 km"
     },
-    "tags": [],
-    "labelOf": null,
-    "refersTo": []
-  },
-  "setup.placesNoteDemo": {
-    "note": "Note box on the fifth setup step, in the demo (which has no alerts). Privacy text: keep every fact.",
-    "screen": "setup",
-    "tier": 1,
-    "max": null,
-    "placeholders": {},
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -8199,7 +8072,7 @@
     "refersTo": []
   },
   "setup.doneAlerts": {
-    "note": "Label in the summary list on the last setup step, above the alerts' state. Not shown in the demo.",
+    "note": "Label in the summary list on the last setup step, above the alerts' state.",
     "screen": "setup",
     "tier": 2,
     "max": 18,

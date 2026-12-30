@@ -95,9 +95,6 @@ type Props = {
   onVectorTiles?: (template: string) => void;
   // The part of the map the panels and cards leave visible, as padding.
   visibleArea?: () => Padding;
-  // Where the map opens, as [[south, west], [north, east]]. The lower 48
-  // states when not given.
-  openOn?: [[number, number], [number, number]];
   // Nobody can see the map now: it leaves the Tab order.
   covered?: boolean;
   // Its name for screen readers.
@@ -147,7 +144,6 @@ export function SightingsMap({
   onViewChange,
   onVectorTiles,
   visibleArea,
-  openOn,
   covered,
   label,
   describedBy,
@@ -172,9 +168,9 @@ export function SightingsMap({
   const { language } = useT();
   const centred = useRef<unknown>(null);
   // Leaflet handlers are attached once; they call the latest props.
-  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn });
+  const latest = useRef({ onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea });
   useEffect(() => {
-    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea, openOn };
+    latest.current = { onSelect, onSelectGroup, onPlace, onTap, onRoam, placing, onViewChange, onVectorTiles, visibleArea };
   });
 
   useImperativeHandle(
@@ -276,7 +272,7 @@ export function SightingsMap({
     if (!node.current) return;
 
     const instance = L.map(node.current, {
-      center: L.latLngBounds(latest.current.openOn ?? LOWER_48).getCenter(),
+      center: L.latLngBounds(LOWER_48).getCenter(),
       zoom: 4,
       minZoom: MIN_ZOOM,
       // Lower with CARTO's map images (base-map.ts).
@@ -285,10 +281,10 @@ export function SightingsMap({
     });
     // The part of it the panels and cards leave visible.
     const visible = () => latest.current.visibleArea?.() ?? { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] };
-    // Open on the lower 48 states (or openOn), as large as fits the part of
-    // the map the panels leave visible (my-location.tsx flies to the person's
-    // city once they share their location, except in the demo).
-    instance.fitBounds(latest.current.openOn ?? LOWER_48, { ...visible(), animate: false });
+    // Open on the lower 48 states, as large as fits the part of the map the
+    // panels leave visible (my-location.tsx flies to the person's city once
+    // they share their location).
+    instance.fitBounds(LOWER_48, { ...visible(), animate: false });
 
     const base = createBaseMap(instance, (template) => latest.current.onVectorTiles?.(template));
     baseMap.current = base;

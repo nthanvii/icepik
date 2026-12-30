@@ -5,7 +5,6 @@ import { acceptPolicy, useBackgroundMotion } from "@/lib/device-storage";
 import { askForSightings } from "@/lib/first-sightings";
 import { useT } from "@/lib/i18n/react";
 import { BothLogos } from "./brand-logo";
-import { useDemo } from "./demo-context";
 import { LavaLamp, LavaToggle } from "./lava-lamp";
 import { loadAhead } from "./map-code";
 import { PolicyText } from "./policy";
@@ -30,7 +29,6 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
   // person agrees. Pausing lasts until the page is left.
   const motion = useBackgroundMotion();
   const [paused, setPaused] = useState(false);
-  const demo = useDemo();
 
   useEffect(() => {
     const box = textBox.current;
@@ -51,13 +49,20 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
 
   useEffect(loadAhead, []);
 
+  // The map before it may have named the tab after a dialog ("Settings"), and
+  // the server's title is in the language it picked.
+  const known = updated !== undefined;
+  useEffect(() => {
+    if (known) document.title = t("page.title");
+  }, [known, t]);
+
   function agree() {
     // Still focusable and announced while it can't be used, so keyboard and
     // screen reader users can find it and hear why.
     if (!readToEnd) return;
     const kept = acceptPolicy(POLICY_VERSION);
     // The map screen comes next: the sightings are on their way before it.
-    if (kept) askForSightings(demo);
+    if (kept) askForSightings();
     setBlocked(!kept);
   }
 
@@ -65,12 +70,14 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
     <main className="consent">
       <section className="consent-card" aria-labelledby="consent-title">
         <BothLogos className="consent-logo" />
-        <h1 id="consent-title">
+        <h1 id="consent-title" tabIndex={-1}>
           {updated !== true ? <span className="consent-title-first">{t("consent.titleFirst")}</span> : null}
           {updated !== false ? <span className="consent-title-updated">{t("consent.titleUpdated")}</span> : null}
         </h1>
         <p className="consent-intro">{t("consent.intro")}</p>
-        {demo ? <p className="consent-intro">{t("demo.about")}</p> : null}
+        <noscript>
+          <p className="form-error">{t("consent.noScript")}</p>
+        </noscript>
         {/* A region, so its name is read when it takes focus (it takes
             focus so the keyboard can scroll it). */}
         <div
@@ -80,7 +87,7 @@ export function ConsentScreen({ updated }: { updated?: boolean }) {
           tabIndex={0}
           aria-label={t("consent.termsLabel")}
         >
-          <PolicyText />
+          <PolicyText heading="h2" />
           <span ref={textEnd} className="consent-text-end" aria-hidden="true" />
         </div>
         {blocked ? (

@@ -21,6 +21,7 @@
 // the device secret.
 
 import { useMemo, useSyncExternalStore } from "react";
+import { unstable_isUnrecognizedActionError as isUnknownAction } from "next/navigation";
 import { createPushSubscription, deletePushSubscription, updatePushSubscription } from "@/app/actions/push";
 import {
   readAlertSettings,
@@ -386,9 +387,10 @@ async function finishEnabling(
   let created: Awaited<ReturnType<typeof createPushSubscription>>;
   try {
     created = await createPushSubscription({ endpoint, p256dh, auth, cells, secret, captchaToken });
-  } catch {
+  } catch (error) {
     await quietly(() => subscription.unsubscribe());
-    return { ok: false, status: "alerts.networkFailed" };
+    // A newer version of the site no longer has this page's actions.
+    return { ok: false, status: isUnknownAction(error) ? "error.outdated" : "alerts.networkFailed" };
   }
   if (!created.ok) {
     // endpoint_taken: the server still has this browser's old subscription.

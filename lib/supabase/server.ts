@@ -1,8 +1,8 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Database } from "@/database.types";
-import { projectFor } from "./config";
+import { sessionCookieOptions, supabaseKey, supabaseUrl } from "./config";
 import { sessionFetch } from "./renewals";
 
 /**
@@ -11,16 +11,14 @@ import { sessionFetch } from "./renewals";
  *
  * Don't put this client in a global variable. Create a new one inside each
  * function that uses it.
- *
- * demo: the demo project at /demo (call only when isDemoConfigured).
  */
-export async function createClient(demo = false) {
+export async function createClient() {
   const cookieStore = await cookies();
-  const { url, key, cookieName } = projectFor(demo);
+  const protocol = (await headers()).get("x-forwarded-proto");
 
-  return createServerClient<Database>(url!, key!, {
+  return createServerClient<Database>(supabaseUrl!, supabaseKey!, {
     global: { fetch: sessionFetch },
-    ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
+    cookieOptions: sessionCookieOptions(protocol),
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { projectFor } from "./config";
+import { isSupabaseConfigured, sessionCookieOptions, supabaseKey, supabaseUrl } from "./config";
 import { sessionFetch } from "./renewals";
 
 // The longest a page waits for Supabase Auth. A renewal takes a fraction of a
@@ -51,20 +51,17 @@ function patience() {
 
 // Refreshes the signed-in user's session before the page renders, so server
 // actions see valid auth cookies. The anonymous session is the user's account,
-// so keeping its cookie fresh keeps their account. On /demo it's the demo
-// project's session.
+// so keeping its cookie fresh keeps their account.
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const demo = request.nextUrl.pathname === "/demo" || request.nextUrl.pathname.startsWith("/demo/");
-  const { url, key, configured, cookieName } = projectFor(demo);
-  if (!configured) return response;
+  if (!isSupabaseConfigured) return response;
 
   // A server action needs the session: it waits as long as it takes.
   const limit = request.method === "GET" ? patience() : null;
-  const supabase = createServerClient(url!, key!, {
+  const supabase = createServerClient(supabaseUrl!, supabaseKey!, {
     global: { fetch: limit ? limit.fetch : sessionFetch },
-    ...(cookieName ? { cookieOptions: { name: cookieName } } : {}),
+    cookieOptions: sessionCookieOptions(request.headers.get("x-forwarded-proto")),
     cookies: {
       getAll() {
         return request.cookies.getAll();

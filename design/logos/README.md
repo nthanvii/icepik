@@ -41,7 +41,7 @@ Design tools that ignore SVG filters show the outline at its original thickness.
 
 The four files in `public/brand/` hold the same drawing in half the size and in whole numbers, which takes less than half the download: 24 KB compressed instead of 53 KB. The logo is shown at most 240 px wide, where a point moves by at most a tenth of a pixel. Each path's rounding is worked out from its exact place, so shapes don't drift. This was done once, with a script that isn't in the repository. If a logo changes here, a plain copy into `public/brand/` works too, only larger.
 
-`app/_components/brand-logo.tsx` shows the dark-text logo only in high contrast mode with a light theme. Everywhere else the logo sits on a dark background.
+`app/_components/brand-logo.tsx` shows the dark-text logo in light mode and the light-text logo in dark mode. In high contrast mode it follows the device instead.
 
 `app/favicon.ico` (16, 32 and 48 px) was rendered from `icepik_icon/icepik_icon-faithful.svg`. `app/apple-icon.png` (180 px, on #1a1e22) and the install icons in `public/icons/` are drawn by `scripts/render-icons.mjs` from the white backing version.
 

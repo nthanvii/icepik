@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "ICEPik",
     description: translate(language, "meta.description"),
     // Opens full-screen from an iPhone's home screen. "black-translucent" lets
-    // the page reach under the status bar; globals.css already pads the safe
+    // the page reach under the status bar; base.css already pads the safe
     // areas.
     appleWebApp: {
       capable: true,
@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 // "cover" lets the page reach under a phone's notch and home indicator, and
-// makes env(safe-area-inset-*) report their sizes: globals.css pads the tab
+// makes env(safe-area-inset-*) report their sizes: base.css pads the tab
 // bar and the edges with them.
 export const viewport: Viewport = {
   width: "device-width",

@@ -66,10 +66,7 @@
 --   drop function public.check_login_id() cascade;
 -- then fix it and run this file again. After it, whatever the reason, run every
 -- later migration again too, in the order of their dates, because they
--- replace the same functions:
---   real project: 20261125, 20261217, 20261221, 20261229
---   demo project: 20261217, 20261229, then icepik_demo_changes.sql
--- 20261125_push_subscriptions.sql must never run on the demo project.
+-- replace the same functions.
 -- =====================================================================
 
 begin;

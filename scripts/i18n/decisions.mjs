@@ -58,10 +58,11 @@ export function latestAttempts(log) {
   return latest;
 }
 
-// What is wrong with the log: [[where, problem], …]. `enKeys` is a Set of
-// English keys, `langs` a Set of language codes in the registry, and
-// `messagesOf(code)` the language's messages or null. check.mjs prints these.
-export function logProblems(log, { enKeys, langs, messagesOf }) {
+// What is wrong with the log: [[where, problem], …]. `langs` is a Set of
+// language codes in the registry, and `messagesOf(code)` the language's
+// messages or null. check.mjs prints these. A text deleted since keeps its
+// attempts; `add` refuses a key that isn't in messages/en.json.
+export function logProblems(log, { langs, messagesOf }) {
   const found = [];
   const bad = (where, text) => found.push([where, text]);
   if (!log || typeof log !== "object" || Array.isArray(log) || !Array.isArray(log.causes)) {
@@ -93,7 +94,6 @@ export function logProblems(log, { enKeys, langs, messagesOf }) {
       else if (RESULTS.includes(a.result) && a.result !== "open" && !String(a.observed ?? "").trim()) bad(at, `${a.result} needs an observed text`);
       if (typeof a.date !== "string" || !DATE.test(a.date)) bad(at, "date must be YYYY-MM-DD");
       if (a.seq !== undefined && !(Number.isInteger(a.seq) && a.seq > 0)) bad(at, "seq must be a whole number above 0");
-      if (typeof a.key === "string" && !enKeys.has(a.key)) bad(at, `${a.key} is not a key in messages/en.json`);
       if (typeof a.lang === "string" && !langs.has(a.lang)) bad(at, `${a.lang} is not in lib/i18n/languages.ts`);
     });
   });

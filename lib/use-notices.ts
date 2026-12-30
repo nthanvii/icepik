@@ -5,15 +5,16 @@ import type { MessageKey, Values } from "@/lib/i18n/core";
 
 // A message at the top of the screen: the key of its text and the values to
 // fill in, so it follows a change of language while it shows. A string is a
-// finished text from elsewhere (the demo's opening notice, other files' notices).
+// finished text from elsewhere (lib/alerts/upkeep.ts).
 type NoticeMessage = { key: MessageKey; values?: Values };
 export type Notice = string | NoticeMessage;
 export const msg = (key: MessageKey, values?: Values): NoticeMessage => ({ key, values });
-// Which notice it is, where code needs to know: the demo's opening one, and
-// those that can stop being true while they show (over): the connection is
-// lost, the account isn't ready, the location can't be seen, and what was wrong
+// Which notice it is, for those that can stop being true while they show
+// (over): the connection is lost, the account isn't ready, the location can't be seen, and what was wrong
 // with the place searched for or with the spot tapped for a report.
-type NoticeKind = "demo-about" | "connection-lost" | "account" | "location" | "searched-place" | "spot";
+// report: something is missing from a report, or all of it. Nothing else says
+// that, so "connection lost" waits until this one is gone.
+type NoticeKind = "connection-lost" | "account" | "location" | "searched-place" | "spot" | "report";
 const signatureOf = (notice: Notice) => (typeof notice === "string" ? notice : JSON.stringify(notice));
 
 // How long a notice stays (it was 6 seconds: too short to read for many people).
@@ -63,8 +64,16 @@ export function useNotices(covered: boolean) {
     }, NOTICE_MS);
   }, []);
 
+  // "Connection lost" had to let one about a report go first. From then on it
+  // waits until none is on screen, or it would take the next one away.
+  const waits = useRef(false);
+  // false: it isn't shown, because another one has to go first.
   const show = useCallback(
-    (says: Notice, kind: NoticeKind | null = null) => {
+    (says: Notice, kind: NoticeKind | null = null): boolean => {
+      if (kind === "connection-lost") {
+        waits.current = kindOnScreen.current === "report" || (waits.current && onScreen.current !== "");
+        if (waits.current) return false;
+      }
       kept.current = false;
       missed.current = modalOpen();
       window.clearTimeout(again.current);
@@ -78,6 +87,7 @@ export function useNotices(covered: boolean) {
       onScreen.current = signature;
       kindOnScreen.current = kind;
       startTimer();
+      return true;
     },
     [startTimer],
   );
@@ -133,6 +143,7 @@ export function useNotices(covered: boolean) {
   // stay until they're closed. Any other notice stays.
   const over = useCallback(
     (...kinds: NoticeKind[]) => {
+      if (kinds.includes("connection-lost")) waits.current = false;
       if (kindOnScreen.current && kinds.includes(kindOnScreen.current)) dismiss();
     },
     [dismiss],

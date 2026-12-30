@@ -70,12 +70,9 @@ export function normalizeRecoveryKey(input: string) {
   return input.replace(/[\s-]/g, "").toLowerCase();
 }
 
-// A problem with the key's form, before it's sent. On the demo any letters
-// and numbers work.
-export function checkRecoveryKey(input: string, demo: boolean): ErrorCode | null {
-  const key = normalizeRecoveryKey(input);
-  if (demo) return /^[a-z0-9]{1,64}$/.test(key) ? null : "recoveryKeyDemoFormat";
-  return RECOVERY_KEY_PATTERN.test(key) ? null : "recoveryKeyFormat";
+// A problem with the key's form, before it's sent.
+export function checkRecoveryKey(input: string): ErrorCode | null {
+  return RECOVERY_KEY_PATTERN.test(normalizeRecoveryKey(input)) ? null : "recoveryKeyFormat";
 }
 
 // The key in its groups of 4, for showing it.

@@ -4,10 +4,8 @@
 --
 -- For a project that already runs icepik_schema.sql from before this date,
 -- with 20261116_recovery_keys.sql and 20261217_sighting_photos.sql. It
--- doesn't need the alerts (20261125) or the translations (20261221), so it
--- runs on the demo project too. There, run database/icepik_demo_changes.sql
--- again afterwards, as after any change of the schema. A fresh project
--- doesn't need this file: icepik_schema.sql includes all of it.
+-- doesn't need the alerts (20261125) or the translations (20261221). A fresh
+-- project doesn't need this file: icepik_schema.sql includes all of it.
 --
 -- It is one transaction (if any statement fails, nothing changes) and safe
 -- to run more than once. The app works with the database before and after

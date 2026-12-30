@@ -30,7 +30,7 @@ The owner's rules for the words themselves. They come before what a dictionary s
 The fit and review tools run a development build against the stand-in database. Before the first build, add the language to `lib/i18n/languages.ts` with its file, keeping `enabled: false`:
 
 ```ts
-es: { name: "Español", formatLocale: "es-US", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
+es: { name: "Español", formatLocale: "es-US", units: "mi", enabled: false, load: () => import("@/messages/es.json").then((m) => m.default) },
 ```
 
 Add the `load` line and the file together, because a `load` line without its file breaks the build. Then build and start the app:
@@ -39,10 +39,9 @@ Add the `load` line and the file together, because a `load` line without its fil
 npm run i18n:pseudo                      # the fake language en-XA, for layout tests
 KEY=$(node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign"]).then(async k=>console.log(Buffer.from(await crypto.subtle.exportKey("raw",k.publicKey)).toString("base64url")))')
 NEXT_PUBLIC_I18N_DEV=1 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key \
-  NEXT_PUBLIC_DEMO_SUPABASE_URL=http://127.0.0.1:54322 NEXT_PUBLIC_DEMO_SUPABASE_ANON_KEY=test-anon-key \
   NEXT_PUBLIC_TURNSTILE_SITE_KEY= NEXT_PUBLIC_VAPID_PUBLIC_KEY=$KEY npx next build
-node scripts/mock-supabase.mjs &  MOCK_PORT=54322 MOCK_DEMO=1 node scripts/mock-supabase.mjs &
-SUPABASE_SECRET_KEY=test-secret-key DEMO_SUPABASE_SECRET_KEY=test-secret-key npx next start -p 3000 -H 127.0.0.1
+node scripts/mock-supabase.mjs &
+SUPABASE_SECRET_KEY=test-secret-key npx next start -p 3000 -H 127.0.0.1
 ```
 
 `KEY` is a throwaway key that is never used for real. The tools show the language through the development override, and they pass `messages/<code>.json` as it is now. So an edited file needs no rebuild: only a new `load` line does. Each tool checks `<html lang>` on every screen. If the page isn't in the language, it stops and says why.
@@ -105,7 +104,7 @@ Several agents and people rework the same texts one after another, and each sees
 - Record the prediction with `add` before running `fit.mjs` or `flag.mjs`, and the outcome with `observe` after.
 - When starting a new language, read the home view (`npm run i18n:decisions`) and each cause first. The same problems, such as space in the tab bar, will recur.
 
-**The commands.** Only these two write the log, and nothing in it is ever deleted or rewritten except by them.
+**The commands.** Only these two write the log, and nothing in it is ever deleted or rewritten except by them. A text that ICEPik no longer has keeps its attempts.
 
 ```sh
 npm run i18n:decisions                                   # causes, open predictions
@@ -118,7 +117,7 @@ npm run i18n:decisions -- observe --cause tab-label-space --n 1 --observed "<wha
 
 `add` appends an attempt with `result: open`, takes `from` from `messages/<code>.json`, fills `n`, `date` and `seq`, and writes `--to` into `messages/<code>.json`, so the log and the file can't disagree. With `--new` it creates the cause; without it the cause must exist. A `--new` text that exactly matches an existing cause joins that cause. `observe` records the outcome of an `open` attempt; when it is `kept`, an earlier `kept` attempt on the same text becomes `revised`.
 
-`npm run i18n:check` validates the log: its shape, that every key is in `messages/en.json` and every language in `lib/i18n/languages.ts`, unique cause ids, `n` counting up within each cause, no `observed` while `open`, and that **no decided wording is overwritten without a record**: when a text's latest attempt is `kept`, the language file must read as that attempt's `to`. If it doesn't, the change wasn't logged: run `decisions.mjs add`. `npm run i18n:status` shows each language's causes, attempts and open predictions, and points to the log when a key it would have you rework already has entries.
+`npm run i18n:check` validates the log: its shape, that every language is in `lib/i18n/languages.ts`, unique cause ids, `n` counting up within each cause, no `observed` while `open`, and that **no decided wording is overwritten without a record**: when a text's latest attempt is `kept`, the language file must read as that attempt's `to`. If it doesn't, the change wasn't logged: run `decisions.mjs add`. `npm run i18n:status` shows each language's causes, attempts and open predictions, and points to the log when a key it would have you rework already has entries.
 
 ## A translation pass
 

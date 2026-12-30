@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { ActionResult } from "@/app/actions/sightings";
+import type { ActionResult } from "@/lib/action-result";
 import { featureOn } from "@/lib/features";
 import { enabledLanguages, isLangCode, type LangCode } from "@/lib/i18n/languages";
 import { fromThisSite } from "@/lib/same-origin";

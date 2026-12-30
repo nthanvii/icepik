@@ -9,6 +9,7 @@ import { loadPinCheck, ROAD_RANGE_M } from "@/lib/pin-check";
 import type { SnapResult } from "@/lib/pinnable";
 import { useUnits } from "@/lib/units";
 import { msg, type Notices } from "@/lib/use-notices";
+import { KeepApart } from "./broken-part";
 import { ReportForm } from "./dialogs";
 import { DETAIL_ZOOM, mapPadding } from "./free-map";
 import { CloseIcon } from "./icons";
@@ -86,10 +87,13 @@ export function useReport({
   // Cancel's map view, put back once the rest of the screen is.
   const viewToRestore = useRef<MapView | null>(null);
   const [restoreTick, setRestoreTick] = useState(0);
-  // Whether the form has anything entered (report-form.tsx).
+  // Whether the form has anything entered, and whether its report may be on
+  // the map although posting it failed (report-form.tsx).
   const typed = useRef(false);
-  const setTyped = useCallback((entered: boolean) => {
+  const maybePosted = useRef(false);
+  const setTyped = useCallback((entered: boolean, maybe = false) => {
     typed.current = entered;
+    maybePosted.current = maybe;
   }, []);
   // While the report is being posted, Close, Escape and Back don't close it.
   const [busy, setBusy] = useState(false);
@@ -100,16 +104,19 @@ export function useReport({
   }, []);
 
   // The report is over (posted, or the person went to a sighting near it):
-  // leave everything where it is now.
-  const end = useCallback(() => {
+  // leave everything where it is now. Every way out of the form ends here.
+  // toOwn: the person went to a report of their own.
+  const end = useCallback((toOwn = false) => {
     dropCheck();
     onNoticeOver("spot", "searched-place");
+    // Whoever goes to the report itself sees that it is there.
+    if (maybePosted.current && !toOwn) onNotice(msg("notice.maybeNotPosted"), "report");
     before.current = null;
     setPicking(null);
     setDraft(null);
     setFormOpen(false);
     setSearched(null);
-  }, [dropCheck, setPicking, onNoticeOver]);
+  }, [dropCheck, setPicking, onNotice, onNoticeOver]);
 
   // Cancel, in any of its forms (the form's Cancel and close buttons, the
   // banner's Cancel, Escape): nothing is sent, and the map, the search and the
@@ -327,7 +334,8 @@ export function useReport({
     movePin: () => setPicking("report"),
     returnToSearched,
     // Something entered isn't thrown away without asking.
-    mayDiscard: () => !typed.current || window.confirm(translateNow("report.discard")),
+    mayDiscard: () =>
+      !typed.current || window.confirm(translateNow(maybePosted.current ? "report.closeUnsure" : "report.discard")),
   };
 }
 
@@ -411,7 +419,7 @@ export function ReportDialog({
   isStrayPress: FormProps["isStrayPress"];
 } & Pick<
   FormProps,
-  "sightings" | "myPosts" | "now" | "onSent" | "onPosted" | "photoAccess" | "onPhotoOpen" | "onShowSighting"
+  "sightings" | "myPosts" | "now" | "onSent" | "onPosted" | "onMaybeNotPosted" | "lastSentRef" | "findReport" | "photoAccess" | "onPhotoOpen" | "onShowSighting"
 >) {
   const { t } = useT();
   const { draft, searched } = report;
@@ -435,26 +443,34 @@ export function ReportDialog({
             <CloseIcon />
           </button>
         </header>
-        <ReportForm
-          {...form}
-          point={draft}
-          searched={
-            searched
-              ? {
-                  label: searched.label,
-                  spot: searched.spot,
-                  moved: draft.lat !== searched.spot.lat || draft.lng !== searched.spot.lng,
-                  onReturn: report.returnToSearched,
-                }
-              : null
-          }
-          onMoveSpot={report.movePin}
-          onCancel={report.cancel}
-          onTyped={report.setTyped}
-          onBusy={report.setBusy}
-          hidden={aside}
-          isStrayPress={isStrayPress}
-        />
+        <KeepApart
+          onBroken={() => {
+            // What was typed is gone, and nothing is being sent any more.
+            report.setTyped(false);
+            report.setBusy(false);
+          }}
+        >
+          <ReportForm
+            {...form}
+            point={draft}
+            searched={
+              searched
+                ? {
+                    label: searched.label,
+                    spot: searched.spot,
+                    moved: draft.lat !== searched.spot.lat || draft.lng !== searched.spot.lng,
+                    onReturn: report.returnToSearched,
+                  }
+                : null
+            }
+            onMoveSpot={report.movePin}
+            onCancel={report.cancel}
+            onTyped={report.setTyped}
+            onBusy={report.setBusy}
+            hidden={aside}
+            isStrayPress={isStrayPress}
+          />
+        </KeepApart>
       </section>
     </div>
   );

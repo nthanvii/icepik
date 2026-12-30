@@ -1,13 +1,8 @@
 import { NextResponse } from "next/server";
 import { roundCoord } from "@/lib/geo";
+import { askNominatim } from "@/lib/nominatim";
 import { fromThisSite } from "@/lib/same-origin";
 
-const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
-// Nominatim's usage policy asks for a User-Agent that identifies the app.
-const HEADERS = {
-  "User-Agent": "ICEPik/1.0 (community safety map)",
-  Accept: "application/json",
-};
 const MAX_LABEL = 120;
 
 type NominatimAddress = Partial<
@@ -53,25 +48,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    const response = await fetch(
-      `${NOMINATIM_BASE}/reverse?${new URLSearchParams({
-        lat: String(roundCoord(lat)),
-        lon: String(roundCoord(lng)),
-        format: "jsonv2",
-        zoom: "17",
-        addressdetails: "1",
-      }).toString()}`,
-      {
-        headers: HEADERS,
-        cache: "no-store",
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(`Nominatim responded with ${response.status}`);
-    }
-
-    const data: { address?: NominatimAddress } = await response.json();
+    const data = await askNominatim<{ address?: NominatimAddress }>("reverse", {
+      lat: String(roundCoord(lat)),
+      lon: String(roundCoord(lng)),
+      format: "jsonv2",
+      zoom: "17",
+      addressdetails: "1",
+    });
     return NextResponse.json(streetParts(data.address ?? {}));
   } catch {
     return NextResponse.json(
