@@ -65,14 +65,16 @@ export function useNotices(covered: boolean) {
     }, NOTICE_MS);
   }, []);
 
-  // "Connection lost" had to let one about a report go first. From then on it
-  // waits until none is on screen, or it would take the next one away.
+  // "Connection lost" had to let one about a report, or about being logged
+  // out, go first. From then on it waits until none is on screen, or it would
+  // take the next one away.
   const waits = useRef(false);
   // false: it isn't shown, because another one has to go first.
   const show = useCallback(
     (says: Notice, kind: NoticeKind | null = null): boolean => {
       if (kind === "connection-lost") {
-        waits.current = kindOnScreen.current === "report" || (waits.current && onScreen.current !== "");
+        const first = kindOnScreen.current === "report" || kindOnScreen.current === "logged-out";
+        waits.current = first || (waits.current && onScreen.current !== "");
         if (waits.current) return false;
       }
       // Whoever posts and votes from another account now has to hear why.

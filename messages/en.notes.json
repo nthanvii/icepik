@@ -1510,14 +1510,16 @@
     "refersTo": []
   },
   "error.resetUnsure": {
-    "note": "Forgot password: ICEPik's answer never arrived, so nobody knows whether the new password is set. It must not say that the reset failed.",
+    "note": "Forgot password: ICEPik's answer never arrived, so nobody knows whether the new password is set. It must not say that the reset failed, nor send people to Log in: only pressing the form's button again shows the new recovery key.",
     "screen": "error",
     "tier": 2,
     "max": null,
     "placeholders": {},
     "tags": [],
     "labelOf": null,
-    "refersTo": []
+    "refersTo": [
+      "recovery.resetButton"
+    ]
   },
   "error.recoveryKeyUnsure": {
     "note": "“Make a new recovery key”: the answer with the new key never arrived. The old key may have been replaced already.",

@@ -147,7 +147,7 @@
   "error.anonymousDisabled": "ICEPik tidak bisa membuat akun sekarang: login anonim dimatikan di Supabase.",
   "error.resetUnavailable": "Ganti password tidak tersedia di versi website ini.",
   "error.recoveryKeyNotReplaced": "Password Anda sudah diganti, tapi ICEPik tidak bisa menampilkan kode cadangan Anda yang baru. Login dengan password baru Anda, lalu buat kode baru di Setting.",
-  "error.resetUnsure": "Koneksi terputus, jadi password Anda mungkin sudah diganti. Coba login dengan password baru Anda.",
+  "error.resetUnsure": "Koneksi terputus, jadi password Anda mungkin sudah diganti. Kalau Anda sudah online lagi, tekan “Ganti password” sekali lagi.",
   "error.recoveryKeyUnsure": "ICEPik tidak bisa menampilkan kode cadangan Anda yang baru. Kode yang lama mungkin sudah tidak berlaku, jadi buat kode baru sekali lagi.",
   "error.pushCaptcha": "Selesaikan dulu tesnya, lalu coba lagi.",
   "error.pushNotFound": "Notifikasi ini sudah dimatikan. Nyalakan lagi.",

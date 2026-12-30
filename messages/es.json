@@ -147,7 +147,7 @@
   "error.anonymousDisabled": "ICEPik no puede crear cuentas ahora mismo: las cuentas anónimas están apagadas en Supabase.",
   "error.resetUnavailable": "Cambiar la contraseña no está disponible en esta versión del sitio.",
   "error.recoveryKeyNotReplaced": "Su contraseña cambió, pero ICEPik no pudo mostrarle su nuevo código de recuperación. Entre con su contraseña nueva y cambie el código en Ajustes.",
-  "error.resetUnsure": "Se perdió la conexión, y puede que su contraseña ya haya cambiado. Intente entrar con su contraseña nueva.",
+  "error.resetUnsure": "Se perdió la conexión, y puede que su contraseña ya haya cambiado. Cuando vuelva la conexión, toque “Cambiar contraseña” otra vez.",
   "error.recoveryKeyUnsure": "ICEPik no pudo mostrarle su nuevo código de recuperación. Puede que el anterior ya no sirva, así que cámbielo otra vez.",
   "error.pushCaptcha": "Complete la prueba “No soy un robot” e intente otra vez.",
   "error.pushNotFound": "Estas alertas se apagaron. Préndalas otra vez.",

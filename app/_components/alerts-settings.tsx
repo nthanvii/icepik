@@ -71,6 +71,7 @@ export function AlertsSettings({
   const [token, setToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [captchaBroken, setCaptchaBroken] = useState(false);
+  const [captchaTry, setCaptchaTry] = useState(0);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [confirmLast, setConfirmLast] = useState(false);
@@ -154,7 +155,14 @@ export function AlertsSettings({
     if (busy) return;
     setStatus(null);
     const refusedFirst = !understood || watched.length === 0;
-    if (!refusedFirst && captchaEnabled && !token) return setStatus("alerts.captchaWait");
+    if (!refusedFirst && captchaEnabled && !token) {
+      // A check that couldn't load is loaded again.
+      if (captchaBroken) {
+        setCaptchaBroken(false);
+        setCaptchaTry((count) => count + 1);
+      }
+      return setStatus("alerts.captchaWait");
+    }
     setBusy(true);
     let pending: Promise<AlertResult>;
     try {
@@ -402,6 +410,7 @@ export function AlertsSettings({
           {/* Only now, so looking at this screen doesn't contact the check. */}
           {captchaEnabled && understood ? (
             <Captcha
+              key={captchaTry}
               action="alerts"
               onToken={(next) => {
                 setToken(next);

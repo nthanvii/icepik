@@ -421,7 +421,7 @@ const USERNAME = /^[a-z0-9_]{3,20}$/
 const NO_MATCH = "That username and recovery key don't match."
 const TRY_AGAIN = 'Something went wrong. Please try again.'
 const KEY_NOT_REPLACED =
-  "Your password was changed, but ICEPik couldn't make your new recovery key. Reset again with the same key to get one."
+  "Your password was changed, but ICEPik couldn't show your new recovery key. Log in with your new password, then make a new key in Settings."
 
 export async function resetPasswordWithRecoveryKey(input: {
   username: string
@@ -716,7 +716,7 @@ ICEPik's own checks return `error.code` `P0001` with a message written for users
 | "Use a password of at least 15 characters. A few random words work well." | New password under 15 characters | Show the rule next to the field |
 | "That password is too long. Use up to 72 characters, fewer if it has accented letters or emoji." | New password over 72 bytes | Show the rule next to the field |
 | "Choose a stronger password." | Supabase rejected the new password as weak | Suggest a longer passphrase; the key was not used up |
-| "Your password was changed, but ICEPik couldn't make your new recovery key. Reset again with the same key to get one." | The reset worked but making the new key failed twice | Show it as is; the used key still works once more |
+| "Your password was changed, but ICEPik couldn't show your new recovery key. Log in with your new password, then make a new key in Settings." | The reset worked but making the new key failed twice | Show it as is; the used key may no longer work |
 | "Password reset isn't available on this version of the site." | A deployment without `SUPABASE_SECRET_KEY` (Preview or local) | Expected outside Production; test the reset there or on the scratch project |
 
 ## What we need from you

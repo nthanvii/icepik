@@ -2913,6 +2913,7 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: `hasKey` null means "not known", but the text is chosen with `hasKey === false ? recoveryNone : recoveryHave`. So a saved account without a key reads "Your recovery key lets you set a new password if you forget yours." whenever the question fails (offline, say), and for a moment each time Settings opens. The comment at 165 says that such an account "is told so in Settings". Log in has the same gap: if the question fails there, the offer to make a key doesn't come.
 - Fix: while it isn't known, show neither sentence, only the heading and the button. Ask again when the connection is back.
 - Checks: none.
+- After the review of pull request 46, 30 December 2026: when saving the account worked but making its key didn't, Settings again didn't know, and the next screens spoke of an old key that never existed. Fixed (`recovery-flows.mjs --only nokey`).
 
 ### 5.29 The stand-in ends an account that Supabase would keep, when a session is renewed twice at once
 - Group: A (only `scripts/`). Stage: 1. Risk: low. Effort: small. Recommend: yes. Found by the review of stage 1, 24 December 2026, and by a check that failed by chance.
@@ -2939,6 +2940,34 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 - Problem: clearing drops every open request of its own page, but not those of other tabs. Two of the three cases are older than this work; for a vote it was the other way round before 5.2. What that can mean is with the owner.
 - Done in stage 2: when the terms are forgotten in one tab, the others drop their open requests too. New checks in `recovery-flows.mjs` (`clear`): both fail on the build before it.
 - One case is left: a second tab that is just being loaded. Really rare; the owner decided on 26 December 2026 to leave it.
+
+## Found by the review of pull request 46, 30 December 2026 (areas 5 to 7)
+
+Fixed, each with a check that fails without the fix:
+
+- Alerts: after the security check couldn't load, "Turn on alerts" loads it again. Before, only unticking the box or leaving the screen helped (`recovery-flows.mjs --only security`).
+- "Connection lost" waits while "You were logged out of your saved account" is on the screen. Before, it took its place, and the "Log in" button was gone (`recovery-flows.mjs --only sessions`).
+- A reset without an answer: the form says to press "Reset password" again, because only that shows the new recovery key.
+- Small fixes for alerts (`alerts-flows.mjs --only sync,teardown`).
+
+Really rare, so left alone. "Seen" was tried in a browser, "read" was only found in the code:
+
+- A new recovery key that takes longer than 30 seconds is lost when the person closes the form meanwhile (seen; see 5.1).
+- "This account has no recovery key yet" can show right after saving, when the question about the key takes longer than writing the key down (seen).
+- A wrong "You were logged out" after deleting the account or clearing the device. It needs a reset elsewhere, a new log-in here and a second tab, all within an hour (read).
+- A second tab gets the new account without the message. It needs a reset elsewhere and two open tabs (read).
+- "Don't match" or "Your current password is wrong" at the second press. It needs a lost answer, a lost question after it, and something else typed the second time (read).
+- A recovery key that nobody saw. It needs an account without a key, a lost answer to making the first one, and then "Not now" (read).
+- "Try again" on the security check can take 20 seconds more. It needs a first script that comes too late and a second one that hangs (read).
+- Closing the account set-up message with the keyboard over Settings sends the focus to the page behind it (seen).
+- On a 320x568 phone the same message covers "Save account" and "Log in" when the sign-up fails. "Just view the map" uncovers them (seen).
+- "Home saved on this device." can stay after Home was removed again within 20 seconds (read).
+- The same ids are in the page twice. It needs the setup open at its log-in form, a log-out elsewhere, and "Log in" pressed in the message (read).
+- A second press on "Turn on alerts" waits behind a first request that still hangs (seen).
+- ICEPik opened in a second tab while the first says "Turning on…" ends the first one's try (read; as 7.30).
+- "Alerts stopped because this phone is no longer signed up" right after turning them off by hand. It needs two changes in a row and a slow connection (read). The same at the next open, when ICEPik was closed while it still said "Turning off…" (seen).
+- An empty database called `icepik-alerts` comes back after turning alerts off. It holds nothing (read).
+- No hourly refresh for a while after the phone's clock was set back (read).
 
 ## Speed and refactoring (area 5)
 

@@ -503,6 +503,20 @@ if (wants("nokey")) {
   check("Settings says the account has no key and offers one", (await page.locator('[data-opens="newkey"]').textContent()) === "Make a recovery key");
   await page.context().close();
 
+  // A save whose key can't be made.
+  const without = await newPage();
+  // Only after Settings has asked whether there is one, as on a slow connection.
+  const fails = (route) => without.waitForTimeout(1000).then(() => route.abort());
+  await without.route("**/rest/v1/rpc/create_recovery_key", fails, { times: 1 });
+  await save(without, newUsername(), newPassword());
+  await without.waitForSelector('[data-opens="newkey"]');
+  const said = await without.locator('section[aria-labelledby="recovery-title"]').innerText();
+  check("Saved, but the key couldn't be made: Settings says that there is none", /no recovery key yet/.test(said), said.replace(/\n/g, " | "));
+  await without.click('[data-opens="newkey"]');
+  await without.waitForSelector(".account-form");
+  check("...and the next screen doesn't speak of an old one", (await heading(without)) === "Make a recovery key", await heading(without));
+  await without.context().close();
+
   // Logging in to it asks once to make one.
   const other = await newPage();
   await login(other, account.username, account.password);
@@ -837,7 +851,7 @@ if (wants("lost") && !liveRun) {
       await openForgot(page);
       await forgot(page, account.username, account.key, newPassword());
       const text = await said(page);
-      check("A reset that never arrived says nothing about a changed password", !/changed/.test(text) && /Too many tries/.test(text), text);
+      check("A reset that never arrived says nothing about a changed password", !/changed/.test(text) && /You're offline/.test(text), text);
       await page.unroute(page.url(), stop);
       await again(page);
       check("...and works at the next press", await keyShown(page));
@@ -957,6 +971,13 @@ if (wants("sessions") && !liveRun) {
       await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 15000 }).catch(() => {});
       await shot(page, "logged-out-390x844");
       const action = page.locator(".notice .notice-action");
+      if (heard) {
+        await page.evaluate(() => void window.dispatchEvent(new Event("offline")));
+        await page.waitForTimeout(4500);
+        check("...and \"Connection lost\" doesn't take its place", (await action.count()) === 1, await notice(page));
+        await page.evaluate(() => void window.dispatchEvent(new Event("online")));
+        await page.waitForTimeout(500);
+      }
       if (heard && (await action.count())) {
         await page.waitForTimeout(600);
         await action.click();
@@ -1143,6 +1164,7 @@ if (only?.includes("security") && !liveRun) {
     await page.route("https://challenges.cloudflare.com/**", async (route) => {
       state.asked++;
       if (state.how === "hangs") return;
+      if (state.how === "fails") return route.abort();
       if (state.how === "late") await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.fulfill({ contentType: "text/javascript", body: SCRIPT }).catch(() => {});
     });
@@ -1161,6 +1183,29 @@ if (only?.includes("security") && !liveRun) {
         const gone = await page.waitForFunction(() => !document.querySelector(".starter"), null, { timeout: 8000 }).then(() => true, () => false);
         check("...and \"Try again\" asks for the check again and sets the account up", gone && state.asked === 2, `${state.asked} asked`);
       }
+      await page.context().close();
+    })(),
+    (async () => {
+      // Alerts, on a later visit: the script isn't in the page yet.
+      const { page, state } = await withCheck("390x844", "comes");
+      await enter(page);
+      // This browser refuses notifications by itself.
+      await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
+      await page.evaluate(() => localStorage.setItem("icepik.places", JSON.stringify({ home: { lat: 39.9526, lng: -75.1652 } })));
+      state.how = "fails";
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached", timeout: 60000 });
+      await openSettings(page, "alerts");
+      await page.locator(".settings").getByRole("switch", { name: either("Home") }).check();
+      await page.locator('.settings input[type="checkbox"]:not([role])').check();
+      await page.waitForSelector(".settings .form-error");
+      state.how = "comes";
+      const asked = state.asked;
+      await page.waitForTimeout(600);
+      await page.click(".settings .primary-button", { force: true });
+      const came = await appears(page, ".settings .stand-in");
+      check("Alerts: the security check didn't load, and pressing the button loads it again", came && state.asked === asked + 1, `${state.asked - asked} asked`);
+      check("...and its error goes", (await page.locator(".settings .form-error").count()) === 0);
       await page.context().close();
     })(),
     ...["1280x800", "390x844", "360x740", "320x640"].map(async (size) => {
