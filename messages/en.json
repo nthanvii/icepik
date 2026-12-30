@@ -94,7 +94,7 @@
   "place.home": "Home",
   "place.work": "Work",
   "error.generic": "Something went wrong. Please try again.",
-  "error.outdated": "ICEPik was updated. Copy anything you typed and want to keep, then reload the page.",
+  "error.outdated": "This wasn't sent: ICEPik was updated. Copy what you want to keep, then reload the page, or close ICEPik completely and open it again.",
   "error.offline": "You're offline. Check your connection and try again.",
   "error.rateLimited": "Too many tries. Wait a minute.",
   "error.sessionExpired": "Your session has expired. Reload the page and try again.",

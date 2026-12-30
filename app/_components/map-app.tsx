@@ -978,8 +978,15 @@ export function MapApp() {
   // Only the account that sent it hears how it ended: `user` is the one it was
   // sent from.
   const account = useRef(user?.id);
+  // The account of the last report. While nobody is logged in there is none
+  // to change to, and saving an account or renewing its session keeps its id.
+  const sentFrom = useRef(user?.id);
   useEffect(() => {
     account.current = user?.id;
+    if (!user || sentFrom.current === user.id) return;
+    sentFrom.current = user.id;
+    // The next report is another one, also on the same spot.
+    lastSent.current = null;
   }, [user]);
   function maybeNotPosted() {
     if (account.current === user?.id) showNotice(msg("notice.maybeNotPosted"), "report");
