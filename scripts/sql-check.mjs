@@ -26,7 +26,9 @@
 //   - migrations/20261229_database_fixes.sql, 20261230_database_upkeep.sql and
 //     20261231_old_sightings.sql make the same as the schema on an older
 //     project, with and without alerts, twice, and stop where something is
-//     missing.
+//     missing;
+//   - migrations/20270102_moderation.sql, so far only its check of a passkey's
+//     signature: right ones, wrong ones, damaged ones and broken keys.
 //
 //   node scripts/sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
@@ -154,6 +156,86 @@ select tablename, policyname, roles, cmd, qual, with_check from pg_policies wher
 select a.attrelid::regclass::text, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by 1, 2;
 select * from cron.job order by 1;
+`;
+// The check of a passkey's signature. The first two are the examples of
+// RFC 6979, A.2.5, and the numbers are cases of Wycheproof
+// (github.com/C2SP/wycheproof, ecdsa_secp256r1_sha256_test.json). Each case is
+// there because the check goes wrong on it if one of its lines is missing.
+// Key without its first byte 04, message and signature, all in hex.
+const SAMPLE = {
+  key: "60fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299",
+  message: Buffer.from("sample").toString("hex"),
+  r: "efd48b2aacb6a8fd1140dd9cd45e81d69d2c877b56aaf991c34d0ea84eaf3716",
+  s: "f7cb1c942d657c41d436c7a1b6e29f65f3e900dbb9aff4064dc4ab2f843acda8",
+};
+const TEST = {
+  message: Buffer.from("test").toString("hex"),
+  r: "f1abb023518351cd71d881567b1ea663ed3efcf6c5132b354f28d3b0b7d38367",
+  s: "019f4113742a2b14bd25926b49c649155f267e60d3814b4c0cc84250e46f0083",
+};
+const N = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551";
+const P = "ffffffff00000001000000000000000000000000ffffffffffffffffffffffff";
+const ZERO = "00".repeat(32);
+// One part of a signature: its tag, its length and what is in it.
+const der = (tag, content) => tag + (content.length / 2).toString(16).padStart(2, "0") + content;
+const signature = (r, s, more = "") => der("30", der("02", r) + der("02", s) + more);
+const hexSum = (a, b) => (BigInt(`0x${a}`) + BigInt(`0x${b}`)).toString(16).padStart(64, "0");
+const GOOD = signature(`00${SAMPLE.r}`, `00${SAMPLE.s}`);
+const [KEY_X, KEY_Y] = [SAMPLE.key.slice(0, 64), SAMPLE.key.slice(64)];
+const SMALL_Y = ["04bcbb2914c79f045eaa6ecbbc612816b3be5d2d6796707d8125e9f851c18af015000000001352bb4a0fa2ea4cceb9ab63dd684ade5a1127bcf300a698a7193bc2", "4d657373616765", "3046022100caa797da65b320ab0d5c470cda0b36b294359c7db9841d679174db34c4855743022100cf543a62f23e212745391aaf7505f345123d2685ee3b941d3de6d9b36242e5a0"];
+const RIGHT = {
+  "the first example": [`04${SAMPLE.key}`, SAMPLE.message, GOOD],
+  "the second example": [`04${SAMPLE.key}`, TEST.message, signature(`00${TEST.r}`, TEST.s)],
+  "433, a point is added to itself": ["04c6a771527024227792170a6f8eee735bf32b7f98af669ead299802e32d7c3107bc3b4b5e65ab887bbd343572b3e5619261fe3a073e2ffd78412f726867db589e", "313233343030", "304502207cf27b188d034f7e8a52380304b51ac3c08969e277f21b35a60b48fc47669978022100b6db6db6249249254924924924924924625bd7a09bec4ca81bcdd9f8fd6b63cc"],
+  "295, a point and its opposite": ["042927b10512bae3eddcfe467828128bad2903269919f7086069c8c4df6c732838c7787964eaac00e5921fb1498a60f4606766b3d9685001558d1a974e7341513e", "3639383139", "3044022064a1aab5000d0e804f3e2fc02bdee9be8ff312334e2ba16d11547c97711c898e02206af015971cc30be6d1a206d4e013e0997772a2f91d73286ffd683b9bb2cf4f1b"],
+  "350, r stands for r + n": ["040ad99500288d466940031d72a9f5445a4d43784640855bf0a69874d2de5fe103c5011e6ef2c42dcd50d5d3d29f99ae6eba2c80c9244f4c5422f0979ff0c3ba5e", "313233343030", "303502104319055358e8617b0c46353d039cdaab022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254e"],
+  "467, a key with a small y": SMALL_Y,
+};
+const WRONG = {
+  "another message": [`04${SAMPLE.key}`, TEST.message, GOOD],
+  "another key": [SMALL_Y[0], SAMPLE.message, GOOD],
+  "481, r + n would be too large": ["040ec505bc19b14a43e05678cccf07a443d3e871a2e19b68a4da91859a0650f32477300e4f64e9982d94dff5d294428bb37cc9be66117cae9c389d2d495f68b987", "68656c6c6f2c20776f726c64", "303502104319055358e8617b0c46353d039cdab3022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63254e"],
+  "r and s swapped": [`04${SAMPLE.key}`, SAMPLE.message, signature(`00${SAMPLE.s}`, `00${SAMPLE.r}`)],
+  // The signature is damaged.
+  "s + n": [`04${SAMPLE.key}`, TEST.message, signature(`00${TEST.r}`, `01${hexSum(TEST.s, N).slice(-64)}`)],
+  "r = 0": [`04${SAMPLE.key}`, SAMPLE.message, signature("00", `00${SAMPLE.s}`)],
+  "s = 0": [`04${SAMPLE.key}`, SAMPLE.message, signature(`00${SAMPLE.r}`, "00")],
+  "r = s = 0": [`04${SAMPLE.key}`, SAMPLE.message, signature("00", "00")],
+  "r and s empty": [`04${SAMPLE.key}`, SAMPLE.message, signature("", "", "0500")],
+  "r negative": [`04${SAMPLE.key}`, SAMPLE.message, signature(SAMPLE.r, `00${SAMPLE.s}`)],
+  "a zero too many": [`04${SAMPLE.key}`, TEST.message, signature(`00${TEST.r}`, `00${TEST.s}`)],
+  "a byte too many at the end": [`04${SAMPLE.key}`, TEST.message, signature(`00${TEST.r}`, TEST.s, "00")],
+  "s longer than what is there": [`04${SAMPLE.key}`, TEST.message, signature(`00${TEST.r}`, TEST.s).replace(`0220${TEST.s}`, `0221${TEST.s}`)],
+  "the whole length wrong": [`04${SAMPLE.key}`, SAMPLE.message, GOOD.replace(/^3046/, "3045")],
+  "another first tag": [`04${SAMPLE.key}`, SAMPLE.message, GOOD.replace(/^30/, "31")],
+  "another tag for r": [`04${SAMPLE.key}`, SAMPLE.message, GOOD.replace(/^304602/, "304603")],
+  "s missing": [`04${SAMPLE.key}`, SAMPLE.message, der("30", der("02", `00${SAMPLE.r}`))],
+  "cut short": [`04${SAMPLE.key}`, SAMPLE.message, GOOD.slice(0, -2)],
+  "r and s without DER": [`04${SAMPLE.key}`, SAMPLE.message, SAMPLE.r + SAMPLE.s],
+  "far too long": [`04${SAMPLE.key}`, SAMPLE.message, GOOD + "00".repeat(5000)],
+  "no signature": [`04${SAMPLE.key}`, SAMPLE.message, ""],
+  // The key is broken.
+  "a key that isn't on the curve": [`04${KEY_X}${hexSum(KEY_Y, "01")}`, SAMPLE.message, GOOD],
+  // Signed without knowing any secret: it is right for a check that forgets the curve.
+  "a key of zeros, and a signature made up for it": [`04${ZERO}${ZERO}`, Buffer.from("forged 0").toString("hex"), signature("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296", "2ef50ec79c1152cb6200bbcdd41ffbf99a366d5ec955beb5b9a7fc42281dcac5")],
+  "a key of zeros only": ["00".repeat(65), SAMPLE.message, GOOD],
+  "467, the same key with y + p": [SMALL_Y[0].slice(0, 66) + hexSum(SMALL_Y[0].slice(66), P), SMALL_Y[1], SMALL_Y[2]],
+  "x too large": [`04${"ff".repeat(32)}${KEY_Y}`, SAMPLE.message, GOOD],
+  "a key without its first byte": [SAMPLE.key, SAMPLE.message, GOOD],
+  "a key with another first byte": [`02${SAMPLE.key}`, SAMPLE.message, GOOD],
+  "a key with a byte too many": [`04${SAMPLE.key}00`, SAMPLE.message, GOOD],
+  "a key in its short form": [`03${KEY_X}`, SAMPLE.message, GOOD],
+  "an empty key": ["", SAMPLE.message, GOOD],
+};
+// The cases it answers wrongly. An error or no answer is wrong too.
+const SIGNATURES = `
+create function pg_temp.answer(k bytea, m bytea, s bytea) returns text language plpgsql as $$
+begin return coalesce(moderation.signature_is_right(k, m, s)::text, 'null'); exception when others then return sqlerrm; end $$;
+select coalesce(string_agg(name || ': ' || said, ' | '), '') from (
+  select name, wanted, pg_temp.answer(decode(k, 'hex'), decode(m, 'hex'), decode(s, 'hex')) as said
+  from (values ${[[RIGHT, true], [WRONG, false]].flatMap(([cases, wanted]) => Object.entries(cases).map(([name, hex]) => `('${name.replaceAll("'", "''")}', '${wanted}', '${hex.join("', '")}')`)).join(",\n    ")},
+    ('no key', 'false', null, '00', '${GOOD}'), ('no message', 'false', '04${SAMPLE.key}', null, '${GOOD}'), ('nothing signed', 'false', '04${SAMPLE.key}', '00', null)) c (name, wanted, k, m, s)) answers
+where said <> wanted;
 `;
 // The two extensions only Supabase has.
 const withoutExtensions = (sql) =>
@@ -773,6 +855,28 @@ try {
       execFileSync(program("dropdb"), ["-h", dir, "-U", "postgres", "missing"], options);
     }
     return !wrong.length || wrong.join(" | ");
+  });
+
+  check("The moderation migration runs after the schema, and again, and only the owner can use what it makes", () => {
+    copy("moderation");
+    const wrong = [];
+    for (let time = 0; time < 2; time++) {
+      const said = sql(read("migrations/20270102_moderation.sql"), "moderation");
+      if (said !== "t|t") wrong.push(`its last lines say ${said}`);
+    }
+    for (const role of ["anon", "authenticated", "service_role"])
+      for (const what of ["bytes_to_number('')", "signature_is_right('', '', '')"])
+        try {
+          sql(`set local role ${role}; select moderation.${what};`, "moderation");
+          wrong.push(`${role} can call ${what}`);
+        } catch (error) {
+          if (!error.message.includes("permission denied")) wrong.push(error.message);
+        }
+    return !wrong.length || wrong.join(" | ");
+  });
+  check("A passkey's signature counts only if it is right, and a damaged one or a broken key is a no, not an error", () => {
+    const wrong = sql(SIGNATURES, "moderation");
+    return !wrong || wrong;
   });
 
   check("The photo migration runs after the schema, and again", () => {
