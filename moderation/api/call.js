@@ -6,7 +6,8 @@
 //   - refusing whatever doesn't come from the site's own page, or has the
 //     wrong form, before the database is asked;
 //   - the waiting: every answer to a login takes the same time;
-//   - making a locked site look like a wrong password.
+//   - answering a locked site like a wrong password, or like a session that
+//     has ended.
 //
 // Environment: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, MODERATION_SITE_KEY.
 // Rules for this file: it logs nothing, and no package is imported.
@@ -106,28 +107,21 @@ const askForQuestion = (config, session, action, handle, choices) =>
 // --- Logging in ---------------------------------------------------------
 const sleep = (ms) => new Promise((done) => setTimeout(done, Math.max(0, ms)));
 
-// A locked site gives no question and doesn't say how long a login has to
-// wait. So that it looks like a wrong password, this server makes a question
-// of the same form (the time in microseconds, then 48 random bytes) and keeps
-// the database's rule itself, from the times alone: 10 seconds more after 5
-// wrong logins within 10 minutes.
+// A locked site gives its question and its wait like an open one, and refuses
+// every login: nothing is kept here. Without any question from the database
+// (a wrong site key, or a database that isn't set up) the page still gets one
+// of the same form: the time in microseconds, then 48 random bytes.
 function standIn() {
   const time = Buffer.alloc(8);
   time.writeBigInt64BE(BigInt(Date.now()) * 1000n + BigInt(randomInt(1000)));
   return Buffer.concat([time, randomBytes(48)]).toString("base64url");
 }
 
-let wrong = [];
-const noteWrong = () => {
-  wrong = [...wrong, Date.now()].slice(-5);
-};
-const ownWait = () => (wrong.length === 5 && Date.now() - wrong[0] < 10 * 60_000 ? 10 : 0);
-
 // The page never learns how long the wait is: this server does the waiting.
 async function start(config, { action }) {
   const started = Date.now();
   const said = await askForQuestion(config, null, action, null, null);
-  const challenge = said.ok === true ? said.challenge : standIn();
+  const challenge = said.challenge ?? standIn();
   await sleep(started + START_MS - Date.now());
   return { ok: true, challenge, wait: 0 };
 }
@@ -139,7 +133,7 @@ async function login(config, asked) {
   try {
     const action = asked.code === null ? "login" : "setup";
     const now = await askForQuestion(config, null, action, null, null);
-    let wait = now.ok === true ? now.wait : ownWait();
+    let wait = now.wait ?? 0;
     for (let attempt = 1; !answer; attempt++) {
       waited += wait;
       await sleep(wait * 1000);
@@ -156,10 +150,7 @@ async function login(config, asked) {
       // Wrong logins have piled up since the question above: wait and send the same again.
       if (said.code === "slow" && attempt === 1) wait = said.wait;
       else if (said.ok === true) answer = said;
-      else {
-        if (said.code === "login" || said.code === "closed") noteWrong();
-        answer = { ok: false, code: "login" };
-      }
+      else answer = { ok: false, code: "login" };
     }
   } catch {
     answer = { ok: false, code: "unreachable" };
@@ -169,13 +160,27 @@ async function login(config, asked) {
 }
 
 // --- Everything else ----------------------------------------------------
+const alive = (config, { session }) => rpc(config, "mod_alive", { p_site_key: config.siteKey, p_session: session });
+
+// The database makes a question for any token, and none when it is locked. So
+// look first whether the session is there: without one, open and locked say the
+// same.
+async function actionQuestion(config, asked) {
+  const here = await alive(config, asked);
+  return here.ok === true ? askForQuestion(config, asked.session, asked.action, asked.handle, asked.choices) : here;
+}
+
+// What needs a session answers on a locked site as for a session that has
+// ended. The page treats the two the same.
+const asEnded = (said) => (said.code === "closed" ? { ok: false, code: "session" } : said);
+
 const OPERATIONS = {
   start,
   login,
-  alive: (config, { session }) => rpc(config, "mod_alive", { p_site_key: config.siteKey, p_session: session }),
+  alive,
   read: (config, { session, list }) => rpc(config, "mod_read", { p_site_key: config.siteKey, p_session: session, p_list: list }),
   photo,
-  question: (config, asked) => askForQuestion(config, asked.session, asked.action, asked.handle, asked.choices),
+  question: actionQuestion,
   act: (config, asked) =>
     rpc(config, "mod_act", {
       p_site_key: config.siteKey,
@@ -199,7 +204,7 @@ async function photo(config, { session, photo: which }) {
     return new Response(res.body, { headers: { ...HEADERS, "content-type": "image/jpeg" } });
   }
   const word = (await res.text()).trim();
-  return json({ ok: false, code: ["closed", "session", "gone"].includes(word) ? word : "unreachable" });
+  return json(asEnded({ ok: false, code: ["closed", "session", "gone"].includes(word) ? word : "unreachable" }));
 }
 
 const handler = {
@@ -219,7 +224,8 @@ const handler = {
       const config = readConfig();
       if (!config) return json({ ok: false, code: "unreachable" }, 500);
       const answer = await OPERATIONS[asked.op](config, asked);
-      return answer instanceof Response ? answer : json(answer);
+      if (answer instanceof Response) return answer;
+      return json("session" in asked ? asEnded(answer) : answer);
     } catch {
       // Nothing is written down: an error could hold what was sent.
       return json({ ok: false, code: "unreachable" }, 502);

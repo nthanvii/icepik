@@ -7,6 +7,7 @@
 //   node scripts/moderation-flows.mjs --only looks --shots <folder>
 //
 // Needs Chromium (Playwright), Postgres 15 or newer and Node 22.18 or later.
+import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -303,6 +304,68 @@ async function loginTiming() {
   const slowTimes = Object.values(slow).map((done) => done.ms);
   check("slowed down: every kind takes the same time", Math.min(...slowTimes) >= 11495 && Math.max(...slowTimes) < 12100, slowTimes.map(Math.round).join());
   check("slowed down: a right login still works", slow.success.answer.ok === true);
+
+  // Open against locked on a server that has just started, so it has seen none
+  // of the wrong logins: only the database can know them.
+  const madeUp = () => {
+    const time = Buffer.alloc(8);
+    time.writeBigInt64BE(BigInt(Date.now()) * 1000n);
+    return Buffer.concat([time, randomBytes(48)]).toString("base64url");
+  };
+  const realQuestion = async () => (await start()).answer.challenge;
+  const wrongName = (challenge) => send(challenge, { name: "zzzz-zzzz" });
+  const afterFive = async (locked, five) => {
+    await fresh();
+    if (locked) database.db("select moderation.lock()");
+    await five();
+    await site.restart();
+    const done = await send(await realQuestion(), { password: "wrong-password" });
+    if (locked) database.db("select moderation.unlock()");
+    return done.ms;
+  };
+  const slowed = (ms) => ms >= 11495 && ms < 12100;
+  const fives = {
+    "5 wrong logins, one after the other": [slowed, async () => {
+      for (let i = 0; i < 5; i++) await wrongName(await realQuestion());
+    }],
+    "5 wrong logins at once": [slowed, async () => {
+      const asked = [];
+      for (let i = 0; i < 5; i++) asked.push(await realQuestion());
+      await Promise.all(asked.map(wrongName));
+    }],
+    "5 made-up questions, which count nowhere": [(ms) => ms < 1800, async () => {
+      for (let i = 0; i < 5; i++) await wrongName(madeUp());
+    }],
+  };
+  for (const [name, [expected, five]] of Object.entries(fives)) {
+    const open = await afterFive(false, five);
+    const locked = await afterFive(true, five);
+    console.log(`  new server, ${name}: open ${Math.round(open)}, locked ${Math.round(locked)}`);
+    check(`new server, ${name}: open and locked take the same time`, expected(open) && expected(locked), `open ${Math.round(open)}, locked ${Math.round(locked)}`);
+  }
+
+  // Somebody without a session gets the same answers, open and locked.
+  const session = "A".repeat(43);
+  const handle = "B".repeat(64);
+  const action = { session, action: "hide", handle, choices: {} };
+  const asks = [
+    { op: "alive", session },
+    { op: "read", session, list: "reports" },
+    { op: "photo", session, photo: handle },
+    { op: "question", ...action },
+    { op: "act", ...action, challenge: "C".repeat(75), client: "x", device: "x", signature: "x" },
+  ];
+  const stranger = async () => {
+    const said = [];
+    for (const body of asks) said.push(`${body.op} ${JSON.stringify((await api(body)).answer)}`);
+    return said;
+  };
+  const asOpen = await stranger();
+  database.db("select moderation.lock()");
+  const asLocked = await stranger();
+  database.db("select moderation.unlock()");
+  const ended = asks.map((body) => `${body.op} {"ok":false,"code":"session"}`).join();
+  check("without a session, every request says the same, open and locked", asOpen.join() === ended && asLocked.join() === ended, `open ${asOpen.join()} locked ${asLocked.join()}`);
   database.db("update moderation.settings set wrong_logins = '{}'");
   await site.restart();
 }
@@ -994,8 +1057,21 @@ function measure(smallest) {
       if (box.height < smallest - 0.5 || box.width < smallest - 0.5) small.push(`${element.textContent.trim().slice(0, 30)} ${Math.round(box.width)}x${Math.round(box.height)}`);
     }
   }
+  // The focus ring is 3 px wide, 2 px away from its field: the label above
+  // needs that much room.
+  const covered = [...document.querySelectorAll("input[type=text], input[type=password]")]
+    .filter((input) => seen(input) && input.labels[0]?.getBoundingClientRect().bottom > input.getBoundingClientRect().top - 5)
+    .map((input) => input.labels[0].textContent);
+  // The space from one reason's words to the next one's, the same for all.
+  const words = [...document.querySelectorAll("fieldset label.choice")].filter(seen).map((label) => {
+    const range = document.createRange();
+    range.selectNodeContents(label.lastChild);
+    return range.getBoundingClientRect();
+  });
+  const gaps = words.slice(1).map((next, i) => Math.round(next.top - words[i].bottom));
+  const uneven = gaps.length && Math.max(...gaps) - Math.min(...gaps) > 1 ? gaps.join(" ") : "";
   const bar = document.getElementById("bar").getBoundingClientRect();
-  return { faint, small, wide: document.documentElement.scrollWidth - innerWidth, barTop: bar.top, barBottom: innerHeight - bar.bottom, barShare: bar.height / innerHeight };
+  return { faint, small, covered, uneven, wide: document.documentElement.scrollWidth - innerWidth, barTop: bar.top, barBottom: innerHeight - bar.bottom, barShare: bar.height / innerHeight };
 }
 
 async function lookFlows() {
@@ -1006,6 +1082,8 @@ async function lookFlows() {
   const small = new Set();
   const wide = new Set();
   const barWrong = new Set();
+  const covered = new Set();
+  const uneven = new Set();
   let screens = 0;
   if (args.shots) mkdirSync(args.shots, { recursive: true });
 
@@ -1020,6 +1098,8 @@ async function lookFlows() {
       const at = `${screen} ${size.name}`;
       found.faint.forEach((text) => faint.add(`${at}: ${text}`));
       found.small.forEach((text) => small.add(`${at}: ${text}`));
+      found.covered.forEach((text) => covered.add(`${at}: ${text}`));
+      if (found.uneven) uneven.add(`${at}: ${found.uneven}`);
       if (found.wide > 0) wide.add(`${at}: ${found.wide}px`);
       // Phones: the bar at the bottom of the window. Otherwise at its top.
       const phone = size.width / size.text < 40;
@@ -1082,6 +1162,8 @@ async function lookFlows() {
   console.log(`  looked at ${screens} screens in ${SIZES.length} sizes`);
   check("text stands out enough and is 16 px or more, light and dark", !faint.size, [...faint].slice(0, 8).join("; "));
   check("targets are big enough", !small.size, [...small].slice(0, 8).join("; "));
+  check("a field's focus ring leaves its label whole", !covered.size, [...covered].slice(0, 8).join("; "));
+  check("the reasons are evenly spaced, also when one takes two lines", !uneven.size, [...uneven].slice(0, 8).join("; "));
   check("nothing sticks out sideways, also at 320 px and with large text", !wide.size, [...wide].slice(0, 8).join("; "));
   check("the emergency bar is at the top, on phones at the bottom", !barWrong.size, [...barWrong].slice(0, 8).join("; "));
   await page.emulateMedia({ media: "print" });
