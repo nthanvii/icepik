@@ -101,6 +101,18 @@ function views(current) {
   );
 }
 
+// The first stop on a list: past the four views, to the list itself. It
+// changes no address.
+function skip(main) {
+  const onclick = (event) => {
+    event.preventDefault();
+    const heading = main.querySelector("h1");
+    heading.tabIndex = -1;
+    heading.focus();
+  };
+  return h("a", { href: "#", class: "skip", onclick }, T.skipViews);
+}
+
 // --- The four lists ------------------------------------------------------
 const title = (text, seen = false) => h("h1", seen ? {} : { class: "sr-only" }, text);
 const listOf = (items, empty) => (items.length ? items : [h("p", { class: "note" }, empty)]);
@@ -212,7 +224,7 @@ export function go(list, { focus, message = "" } = {}) {
     latest = { here: said.here, waits: said.new, left: said.left };
     say(message);
     const main = h("main", {}, LISTS[list](said));
-    show([views(list), main], focus && main.querySelector(`#${focus}`));
+    show([skip(main), views(list), main], focus && main.querySelector(`#${focus}`));
   });
 }
 

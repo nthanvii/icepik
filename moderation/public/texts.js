@@ -31,6 +31,7 @@ export const T = {
 
   // The list of views.
   views: "Views",
+  skipViews: "Skip to the list",
   reports: "Reports",
   waiting: "Waiting",
   waitingNew: "Waiting (new)",

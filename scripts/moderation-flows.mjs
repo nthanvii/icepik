@@ -933,6 +933,15 @@ async function keyboardFlows() {
     await page.keyboard.press("Enter");
     check(`keyboard: the view ${name}`, await shown(heading(page, title)));
   }
+  // Past the four views in one step, without changing the address.
+  const address = page.url();
+  await tabTo(page, tab(page, "Reports"), "Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  const skip = page.getByRole("link", { name: "Skip to the list" });
+  const skipSeen = await skip.evaluate((e) => e === document.activeElement && e.getBoundingClientRect().height >= 44 && getComputedStyle(e).outlineStyle !== "none");
+  await page.keyboard.press("Enter");
+  check("keyboard: a skip link, seen while it has the focus", skipSeen);
+  check("keyboard: it goes past the views and leaves the address", page.url() === address && (await page.evaluate(() => document.activeElement.matches("main h1"))));
   check("keyboard: every stop can be seen and has its ring, at 320 px", !bad.length, [...new Set(bad)].join(", "));
   check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
   await context.close();
