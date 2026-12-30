@@ -438,5 +438,225 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     return all(facts);
   });
 
+  // --- 3. The lists, and the account behind a report ----------------------
+  // A report of somebody, or of nobody. more: what the owner changes in it.
+  const report = (who, text = null, more = "") => {
+    const values = `(39.95 + random() * 0.01, -75.16, 'raid', ${q(text)}, '1234 Market St & 52nd St')`;
+    const insert = `insert into public.sightings (lat, lng, category, description, location_label) values ${values} returning id`;
+    const id = who ? db(asPerson(who, insert)) : db(insert);
+    // Not over the hour's limit of posts, and picked only by a check that says so.
+    if (who) db(`update public.profiles set post_limit_count = 0 where id = '${who}'`);
+    db(`delete from moderation.picks where sighting_id = '${id}'; ${more && `update public.sightings set ${more} where id = '${id}'`}`);
+    return id;
+  };
+  const photo = (id, position = 1) => db(`insert into public.sighting_photos (sighting_id, position, width, height, ready) values ('${id}', ${position}, 9, 9, true) returning id`);
+  const aged = (who, days, posted) => db(`update public.profiles set created_at = now() - interval '${days} days', sightings_posted = ${posted} where id = '${who}'`);
+  const clear = () => db("delete from public.sightings; delete from moderation.log; delete from moderation.blocks; update moderation.settings set wrong_logins = '{}'");
+  const list = (who, name) => {
+    const said = ask("mod_read", SITE, who.session, name);
+    if (!said.ok) throw new Error(`${name}: ${JSON.stringify(said)}`);
+    return said;
+  };
+  // A report in the lists, found by its text.
+  const shown = (who, text) => {
+    const said = list(who, "reports");
+    return [...said.first, ...said.others].find((one) => one.text === text);
+  };
+  const opened = (who, text, reason = "not_true") => act(who, "open", shown(who, text).handle, { reason });
+
+  await check("Moderation: the list has every report on the map, with what the map shows, and no id or exact place", () => {
+    clear();
+    const ana = moderator();
+    const me = person(DB, true);
+    const live = report(me, "At the corner, two cars", "agent_count = 2, vehicle_count = 1, confirm_count = 1, created_at = now() - interval '12 minutes 30 seconds'");
+    photo(live);
+    report(null, "Not live any more", "expires_at = now()");
+    report(null, "Hidden before", "hidden = 2");
+    const twice = report(null, "Two said yes to it", "confirm_count = 2");
+    const said = list(ana, "reports");
+    const one = said.others.find((r) => r.text === "At the corner, two cars");
+    const { handle, photos, ...rest } = one;
+    return all({
+      two: said.first.length + said.others.length === 2,
+      seen: JSON.stringify(Object.entries(rest).sort()) === JSON.stringify(Object.entries({ kind: "raid", place: "Market St & 52nd St", minutes: 12, text: "At the corner, two cars", agents: 2, vehicles: 1, yes: 1, no: 0, status: "unverified", taken_off: false, needs_second: false, asked: false, disputed: false, same_text: false }).sort()) || rest,
+      photo: photos.length === 1,
+      second: said.others.find((r) => r.text === "Two said yes to it").needs_second,
+      noId: ![me, live, twice].some((id) => JSON.stringify(said).includes(id)) && !/"(id|lat|lng|created_at|expires_at)"/.test(JSON.stringify(said)),
+      new: said.new === false,
+      unknown: says(ask("mod_read", SITE, ana.session, "log"), "input"),
+    });
+  });
+  await check("Moderation: a report has another handle in every view, and a handle works only in its session and for its use", () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = report(person(DB), "The one report here");
+    photo(id);
+    const [a, b] = [shown(ana, "The one report here"), shown(ana, "The one report here")];
+    const other = shown(ben, "The one report here");
+    const open = (who, handle) => act(who, "open", handle, { reason: "not_true" });
+    const facts = {
+      different: a.handle !== b.handle && a.photos[0] !== b.photos[0] && !a.handle.startsWith(b.handle.slice(0, 8)),
+      sameSession: open(ana, a.handle).ok && open(ana, b.handle).ok,
+      otherSession: says(open(ana, other.handle), "gone"),
+      otherUse: says(open(ana, a.photos[0]), "gone"),
+      changed: says(open(ana, `${a.handle.slice(0, -4)}AAAA`), "gone"),
+      madeUp: ["", "x", id, null].every((handle) => says(open(ana, handle), "gone") === true),
+    };
+    enter(ana);
+    facts.newSession = says(open(ana, a.handle), "gone");
+    return all(facts);
+  });
+  await check("Moderation: disputed reports and later copies of a text come first and say why, picked ones come without a label", () => {
+    clear();
+    const ana = moderator();
+    report(null, "Nothing special about this", "created_at = now() - interval '1 minute'");
+    report(null, "They are at every door", "created_at = now() - interval '30 minutes'");
+    report(null, "  they ARE at every\n door ", "created_at = now() - interval '20 minutes'");
+    report(null, "Too short", "created_at = now() - interval '9 minutes'");
+    report(null, "Too short", "created_at = now() - interval '8 minutes'");
+    report(null, "Doubted by many people", "dispute_count = 2");
+    const pick = report(null, "Picked for no reason");
+    db(`insert into moderation.picks values ('${pick}')`);
+    const said = list(ana, "reports");
+    const text = (one) => `${one.text.trim().slice(0, 9)}${one.disputed ? " D" : ""}${one.same_text ? " S" : ""}`;
+    return all({
+      first: said.first.map(text).join() === "Doubted b D,they ARE  S,Picked fo" || said.first.map(text).join(),
+      others: said.others.map(text).sort().join() === "Nothing s,They are ,Too short,Too short" || said.others.map(text).join(),
+    });
+  });
+  await check("Moderation: whether a report is picked is decided once, at random or for one of a busy account, and a mistake there stops no post", () => {
+    clear();
+    const insert = "insert into public.sightings (lat, lng, category) select 39.95, -75.16, 'patrol' from generate_series(1, 800)";
+    db(insert);
+    const count = Number(db("select count(*) from moderation.picks"));
+    const facts = { eighth: (count > 60 && count < 145) || count };
+    // Busy accounts: with one that was picked at random they get no second one.
+    const busy = [];
+    for (let n = 0; n < 12; n++) {
+      const who = person(DB);
+      for (let post = 0; post < 4; post++) db(asPerson(who, "insert into public.sightings (lat, lng, category) values (39.95, -75.16, 'patrol')"));
+      busy.push(db(`select string_agg(case when p.sighting_id is null then '-' else 'x' end, '' order by s.created_at) from public.sighting_reporters r join public.sightings s on s.id = r.sighting_id left join moderation.picks p on p.sighting_id = s.id where r.reporter_id = '${who}'`));
+    }
+    facts.busy = (busy.every((marks) => marks.includes("x")) && busy.filter((marks) => marks === "--x-").length >= 4) || busy.join(" ");
+    const slow = person(DB);
+    db("alter table moderation.picks rename to away");
+    facts.broken = Boolean(db(asPerson(slow, "insert into public.sightings (lat, lng, category) values (39.95, -75.16, 'patrol') returning id")));
+    db("alter table moderation.away rename to picks");
+    return all(facts);
+  });
+  await check("Moderation: the account behind a report shows ranges, and up to 5 others without time or place, the same ones for everybody", () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const who = person(DB);
+    const about = (said) => (({ live, disputed, posted, age, block_needs_second }) => [live, disputed, posted, age, block_needs_second].join())(said.account);
+    report(who, "The first of eight reports");
+    aged(who, 0, 1);
+    const facts = { new: about(opened(ana, "The first of eight reports")) === "1,none,<5,<day,false" || "new" };
+    for (let n = 2; n <= 5; n++) report(who, `Number ${n} of eight reports`);
+    db(`update public.sightings set dispute_count = 2 where description like 'Number 2%'`);
+    aged(who, 3, 5);
+    facts.five = about(opened(ana, "The first of eight reports")) === "2-5,some,5-20,<week,false" || about(opened(ana, "The first of eight reports"));
+    for (let n = 6; n <= 8; n++) report(who, `Number ${n} of eight reports`);
+    const other = report(person(DB), "From somebody else here");
+    photo(other);
+    db(`update public.sightings set dispute_count = 2 where description like 'Number%'`);
+    aged(who, 8, 21);
+    db("delete from moderation.log");
+    const [a, b] = [opened(ana, "The first of eight reports"), opened(ben, "The first of eight reports")];
+    facts.many = about(a) === ">5,most,>20,older,true" || about(a);
+    aged(who, 8, 20);
+    facts.twenty = about(opened(ana, "The first of eight reports")) === ">5,most,5-20,older,false";
+    aged(who, 6, 21);
+    facts.week = about(opened(ana, "The first of eight reports")) === ">5,most,>20,<week,false";
+    const texts = (said) => said.account.others.map((one) => one.text);
+    facts.others = a.account.others.length === 5 && texts(a).every((text) => /^Number \d of eight reports$/.test(text));
+    facts.same = [...texts(a)].sort().join() === [...texts(b)].sort().join() || `${texts(a)} and ${texts(b)}`;
+    facts.keys = a.account.others.every((one) => Object.keys(one).sort().join() === "kind,photos,text");
+    // In random order: 8 times the same one happens once in 120^7.
+    db("delete from moderation.log");
+    db("update moderation.limits set an_hour = 100, a_day = 100 where what = 'open'");
+    const seen = Array.from({ length: 8 }, () => opened(ana, "The first of eight reports"));
+    db("update moderation.limits set an_hour = 5, a_day = 15 where what = 'open'");
+    facts.order = new Set(seen.map((said) => texts(said).join())).size > 1;
+    facts.cases = new Set(seen.map((said) => said.account.case_number)).size > 1 && seen.every((said) => said.account.case_number >= 1000 && said.account.case_number <= 9999);
+    facts.nothingElse = Object.keys(a.account).sort().join() === "age,block_needs_second,case,case_number,disputed,gone,live,others,posted" || Object.keys(a.account).sort().join();
+    facts.log = db(`select string_agg(distinct concat_ws(' ', moderator, action, reason, hour = date_trunc('hour', now())), ', ') from moderation.log where action = 'open'`) === `${ana.name} open not_true t`;
+    db(`delete from auth.users where id = '${who}'; delete from moderation.log`);
+    const gone = opened(ana, "The first of eight reports");
+    facts.gone = JSON.stringify(gone.account) === '{"gone":true}' || gone;
+    return all(facts);
+  });
+  await check("Moderation: opening an account needs a reason and a touch of the passkey for exactly that, and works once", () => {
+    clear();
+    const ana = moderator();
+    const other = moderator();
+    report(person(DB), "The report to be opened");
+    report(person(DB), "Another report for this");
+    const handle = shown(ana, "The report to be opened").handle;
+    const another = shown(ana, "Another report for this").handle;
+    const why = { reason: "threat" };
+    const asked = (...what) => challenge(ana.session, ...what);
+    const facts = {
+      noReason: says(act(ana, "open", handle, {}), "input"),
+      badReason: says(act(ana, "open", handle, { reason: "because" }), "input"),
+      more: says(act(ana, "open", handle, { ...why, days: 30 }), "input"),
+      unknown: says(act(ana, "read", handle, {}), "input"),
+    };
+    for (const [name, question] of Object.entries({
+      otherReport: asked("open", another, why), otherReason: asked("open", handle, { reason: "not_true" }), otherAction: asked("hide", handle, why),
+      otherSession: challenge(other.session, "open", handle, why), noSession: challenge(null, "open", handle, why), login: challenge(null, "login"), old: older(121, ana.session, "open", handle, why), madeUp: random(),
+    }))
+      facts[name] = says(act(ana, "open", handle, why, { question }), "passkey");
+    facts.none = says(act(ana, "open", handle, why, { answer: [null, null, null] }), "passkey");
+    for (const [name, how] of Object.entries({ signed: { signed: Buffer.from("x") }, type: { type: "webauthn.create" }, challenge: { challenge: random() }, address: { origin: "https://evil.example" }, domain: { domain: "evil.example" }, unchecked: { flags: 1 }, nobody: { flags: 4 } }))
+      facts[`wrong ${name}`] = says(act(ana, "open", handle, why, how), "passkey");
+    facts.otherPhone = says(act({ ...ana, phone: other.phone }, "open", handle, why), "passkey");
+    facts.nothingYet = db("select count(*) from moderation.log where action = 'open'") === "0";
+    const [first, second] = [older(20, ana.session, "open", handle, why), older(10, ana.session, "open", handle, why)];
+    db("update moderation.moderators set last_touch = null");
+    facts.right = act(ana, "open", handle, why, { question: second }).ok;
+    facts.twice = says(act(ana, "open", handle, why, { question: second }), "passkey");
+    facts.olderOne = says(act(ana, "open", handle, why, { question: first }), "passkey");
+    ago(ana, "used_at", "601 seconds");
+    facts.ended = says(act(ana, "open", handle, why), "session") === true && says(ask("mod_read", SITE, ana.session, "reports"), "session") === true;
+    enter(ana);
+    ago(ana, "used_at", "500 seconds");
+    list(ana, "reports");
+    facts.use = ask("mod_alive", SITE, ana.session).idle > 590;
+    return all(facts);
+  });
+  await check("Moderation: only the photo function gets a photo's file, for a live session and a photo that a moderator may see", () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = report(person(DB), "A report with a photo");
+    const file = photo(id);
+    const file2 = photo(id, 2);
+    const get = (who, handle, site = SITE, role = "service_role") => JSON.parse(db(`set local role ${role}; ${call("mod_photo", site, who.session, handle)}`));
+    const handle = shown(ana, "A report with a photo").photos[0];
+    const facts = {
+      right: get(ana, handle).name === `${file}.jpg`,
+      visitor: ["anon", "authenticated"].every((role) => fails(() => get(ana, handle, SITE, role), "permission denied") === true),
+      siteKey: says(get(ana, handle, "x"), "closed"),
+      other: says(get(ben, handle), "gone"),
+      report: says(get(ana, shown(ana, "A report with a photo").handle), "gone"),
+    };
+    db(`update public.sightings set dispute_count = 2 where id = '${id}'`);
+    facts.disputed = says(get(ana, handle), "gone") === true && shown(ana, "A report with a photo").photos.length === 0;
+    db(`update public.sightings set dispute_count = 0 where id = '${id}'; update public.sighting_photos set ready = false where id = '${file}'`);
+    facts.sending = says(get(ana, handle), "gone") === true && shown(ana, "A report with a photo").photos.length === 1;
+    db(`update public.sighting_photos set ready = true where id = '${file}'; update public.sightings set expires_at = now() where id = '${id}'`);
+    facts.expired = says(get(ana, handle), "gone");
+    ago(ana, "used_at", "601 seconds");
+    facts.ended = says(get(ana, handle), "session");
+    return all({ ...facts, two: file !== file2 });
+  });
+  await check("Moderation: moderators see who else is logged in", () => {
+    clear();
+    db("delete from moderation.sessions");
+    const [ana, ben, cy] = [moderator(), moderator(), moderator()];
+    ago(cy, "seen_at", "3 minutes");
+    return JSON.stringify(list(ana, "reports").here) === JSON.stringify([ben.name]) || list(ana, "reports").here;
+  });
+
   return { answers };
 }

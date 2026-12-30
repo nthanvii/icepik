@@ -2834,6 +2834,497 @@ grant execute on function public.mod_alive(text, text) to anon;
 grant execute on function public.mod_end(text, text, text, boolean) to anon;
 
 -- ---------------------------------------------------------------------
+-- Handles, limits and what a moderator can see
+-- ---------------------------------------------------------------------
+
+-- The page never gets an id. It gets a handle: the id, encrypted with the
+-- session's own secret, for one kind of use. It is another one every time, so
+-- two of them can't be compared.
+create function moderation.handle(p_secret bytea, p_kind text, p_id uuid)
+returns text
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  mixed bytea := extensions.gen_random_bytes(16);
+begin
+  mixed := mixed || extensions.encrypt_iv(uuid_send(p_id), extensions.hmac('handle', p_secret, 'sha256'), mixed, 'aes-cbc/pad:none');
+  return moderation.to_text(mixed || substr(extensions.hmac(convert_to(p_kind, 'UTF8') || mixed, p_secret, 'sha256'), 1, 16));
+end;
+$$;
+
+-- The id behind a handle, or null if it is another session's or for something else.
+create function moderation.from_handle(p_secret bytea, p_kind text, p_handle text)
+returns uuid
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  bytes bytea := moderation.to_bytes(p_handle);
+begin
+  if bytes is null or octet_length(bytes) <> 48 then
+    return null;
+  end if;
+  if (substr(bytes, 33) = substr(extensions.hmac(convert_to(p_kind, 'UTF8') || substr(bytes, 1, 32), p_secret, 'sha256'), 1, 16)) is not true then
+    return null;
+  end if;
+  return encode(extensions.decrypt_iv(substr(bytes, 17, 16), extensions.hmac('handle', p_secret, 'sha256'), substr(bytes, 1, 16), 'aes-cbc/pad:none'), 'hex')::uuid;
+end;
+$$;
+
+-- How often a moderator can still do something now. The log only knows the
+-- hour, so the hour before counts too.
+create function moderation.left_of(p_moderator text, p_what text)
+returns integer
+language sql
+stable
+set search_path = ''
+as $$
+  select greatest(0, least(
+    a.an_hour - count(l.id) filter (where l.hour >= date_trunc('hour', now()) - interval '1 hour'),
+    a.a_day - count(l.id)))::integer
+  from moderation.limits a
+  left join moderation.log l on l.moderator = p_moderator and split_part(l.action, ' ', 1) = a.what
+    and l.hour >= date_trunc('hour', now()) - interval '24 hours'
+  where a.what = p_what
+  group by a.an_hour, a.a_day;
+$$;
+
+create function moderation.all_left(p_moderator text)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_object_agg(a.what, moderation.left_of(p_moderator, a.what)) from moderation.limits a where a.an_hour is not null;
+$$;
+
+-- A text as it is compared with others, or null if it is too short to say
+-- anything: "ICE is here" can come from many people.
+create function moderation.comparable(p_text text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when char_length(t.said) >= 10 then t.said end
+  from (select lower(btrim(regexp_replace(p_text, '\s+', ' ', 'g'))) as said) t;
+$$;
+
+-- The photos of a report, as handles. Those of a Disputed one can be seen by
+-- nobody, as on the map.
+create function moderation.photo_handles(p_sighting uuid, p_secret bytea)
+returns jsonb
+language sql
+volatile
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(moderation.handle(p_secret, 'photo', p.id) order by p.position), '[]')
+  from public.sighting_photos p
+  join public.sightings s on s.id = p.sighting_id
+  where p.sighting_id = p_sighting and p.ready and s.verification_status <> 'disputed';
+$$;
+
+-- A report as a moderator sees it: what the map shows, without the exact
+-- position. p_all: also a text and photos that were taken off.
+create function moderation.report(p_sighting uuid, p_secret bytea, p_all boolean)
+returns jsonb
+language sql
+volatile
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'handle', moderation.handle(p_secret, 'report', s.id),
+    'kind', s.category,
+    'place', s.location_label,
+    'minutes', floor(extract(epoch from now() - s.created_at) / 60),
+    'text', case when p_all then coalesce(s.description, h.description) else s.description end,
+    'agents', s.agent_count,
+    'vehicles', s.vehicle_count,
+    'yes', s.confirm_count,
+    'no', s.dispute_count,
+    'status', s.verification_status,
+    'photos', case when h.level = 1 and not p_all then '[]' else moderation.photo_handles(s.id, p_secret) end,
+    'taken_off', coalesce(h.level = 1, false),
+    'needs_second', s.confirm_count >= 2)
+  from public.sightings s
+  left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
+  where s.id = p_sighting;
+$$;
+
+-- What a moderator learns about the account behind a report: four ranges, and
+-- up to 5 of its other live reports, the same ones for everybody, in random
+-- order and without time or place. gone: the author has deleted the account.
+create function moderation.account(p_sighting uuid, p_secret bytea)
+returns jsonb
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  who public.profiles;
+  live integer;
+  disputed integer;
+  others jsonb;
+begin
+  select p.* into who from public.profiles p
+  join public.sighting_reporters r on r.reporter_id = p.id
+  where r.sighting_id = p_sighting;
+  if not found then
+    return jsonb_build_object('gone', true);
+  end if;
+
+  select count(*), count(*) filter (where s.verification_status = 'disputed') into live, disputed
+  from public.sighting_reporters r
+  join public.sightings s on s.id = r.sighting_id
+  where r.reporter_id = who.id and s.expires_at > now();
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'kind', o.category, 'text', o.description,
+           'photos', case when o.hidden = 1 then '[]' else moderation.photo_handles(o.id, p_secret) end) order by random()), '[]')
+  into others
+  from (
+    select s.* from public.sighting_reporters r
+    join public.sightings s on s.id = r.sighting_id
+    where r.reporter_id = who.id and s.expires_at > now() and s.id <> p_sighting
+    order by moderation.code('other', s.id::text), s.id
+    limit 5) o;
+
+  return jsonb_build_object(
+    'gone', false,
+    'case', moderation.handle(p_secret, 'case', p_sighting),
+    'case_number', 1000 + floor(random() * 9000),
+    'live', case when live <= 1 then '1' when live <= 5 then '2-5' else '>5' end,
+    'disputed', case when disputed = 0 then 'none' when disputed * 2 > live then 'most' else 'some' end,
+    'posted', case when who.sightings_posted < 5 then '<5' when who.sightings_posted <= 20 then '5-20' else '>20' end,
+    'age', case when who.created_at > now() - interval '1 day' then '<day' when who.created_at > now() - interval '7 days' then '<week' else 'older' end,
+    'block_needs_second', moderation.is_established(who),
+    'others', others);
+end;
+$$;
+
+-- Older than a week and more than 20 reports: one moderator alone can block
+-- such an account for 1 day only.
+create function moderation.is_established(p_who public.profiles)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_who.created_at < now() - interval '7 days' and p_who.sightings_posted > 20;
+$$;
+
+-- When a report is posted, it is decided once whether it belongs in the upper
+-- part of the list without a label: about every 8th does at random, and one of
+-- those of an account that posts a lot in a short time. A mistake here never
+-- stops a post.
+create function moderation.pick_report()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  picked boolean;
+begin
+  picked := coalesce(get_byte(moderation.code('pick', new.id::text), 0) % 8 = 0, random() < 0.125);
+  if not picked and auth.uid() is not null then
+    picked := (
+        select count(*) >= 3 from public.sighting_reporters r
+        join public.sightings s on s.id = r.sighting_id
+        where r.reporter_id = auth.uid() and s.created_at > now() - interval '1 hour' and s.expires_at > now())
+      and not exists (
+        select 1 from public.sighting_reporters r
+        join moderation.picks p on p.sighting_id = r.sighting_id
+        where r.reporter_id = auth.uid());
+  end if;
+  if picked then
+    insert into moderation.picks (sighting_id) values (new.id);
+  end if;
+  return null;
+exception
+  when others then
+    return null;
+end;
+$$;
+
+create trigger after_sighting_pick
+  after insert on public.sightings
+  for each row execute function moderation.pick_report();
+
+-- The four lists: 'reports', 'waiting', 'hidden' and 'blocks'. This counts as
+-- use. here: the names of the others who are logged in. new: something waits
+-- for this moderator. left: how often each thing can still be done now.
+create function public.mod_read(p_site_key text, p_session text, p_list text)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  session moderation.sessions;
+  me text;
+  secret bytea;
+  answer jsonb;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  session := moderation.session(p_session);
+  if session.id is null then
+    return moderation.refuse('session');
+  end if;
+  me := session.moderator;
+  secret := session.secret;
+
+  if p_list = 'reports' then
+    -- Disputed ones and copies first, then those without a label. Of the same
+    -- text only the later copies are marked.
+    select jsonb_build_object(
+      'first', coalesce(jsonb_agg(r.report order by r.labelled desc, r.created_at desc) filter (where r.labelled or r.picked), '[]'),
+      'others', coalesce(jsonb_agg(r.report order by r.created_at desc) filter (where not (r.labelled or r.picked)), '[]'))
+    into answer
+    from (
+      select l.created_at, l.labelled, l.picked,
+             moderation.report(l.id, secret, false) || jsonb_build_object(
+               'disputed', l.disputed, 'same_text', l.is_copy,
+               'asked', exists (select 1 from moderation.requests q where q.sighting_id = l.id and q.what = 'hide' and q.asked_by = me)) as report
+      from (
+        select a.*, a.disputed or a.is_copy as labelled,
+               exists (select 1 from moderation.picks p where p.sighting_id = a.id) as picked
+        from (
+          select s.id, s.created_at, s.hidden, s.verification_status = 'disputed' as disputed,
+                 moderation.comparable(coalesce(s.description, h.description)) is not null
+                 and row_number() over (partition by moderation.comparable(coalesce(s.description, h.description)) order by s.created_at, s.id) > 1 as is_copy
+          from public.sightings s
+          left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
+          where s.expires_at > now()) a
+        where a.hidden < 2) l) r;
+
+  elsif p_list = 'waiting' then
+    -- One at a time, in random order. It doesn't say who asked, or when.
+    select jsonb_build_object(
+      'more', count(*) > 1,
+      'request', (jsonb_agg(jsonb_build_object(
+        'handle', moderation.handle(secret, 'request', q.id),
+        'what', q.what, 'days', q.days, 'reason', q.reason,
+        'report', case when q.what <> 'lift' then moderation.report(q.sighting_id, secret, true)
+                       else (select moderation.report(h.sighting_id, secret, true) from moderation.hidden h
+                             join public.sightings s on s.id = h.sighting_id
+                             where h.block_id = q.block_id and h.judged and s.expires_at > now()) end)) filter (where q.place = 1)) -> 0)
+    into answer
+    from (select w.*, row_number() over (order by random()) as place from moderation.waiting_for(me) w) q;
+
+  elsif p_list = 'hidden' then
+    -- What moderators hid. What a block hid isn't here.
+    select jsonb_build_object('hidden', coalesce(jsonb_agg(
+      moderation.report(h.sighting_id, secret, true) || jsonb_build_object(
+        'moderators', h.moderators, 'reason', h.reason, 'hour', h.hour,
+        'restore_needs_second', cardinality(h.moderators) > 1,
+        'asked', exists (select 1 from moderation.requests q where q.sighting_id = h.sighting_id and q.what = 'restore' and q.asked_by = me))
+      order by h.hour desc, h.id), '[]'))
+    into answer
+    from moderation.hidden h
+    join public.sightings s on s.id = h.sighting_id
+    where h.block_id is null and h.level > 0 and s.expires_at > now();
+
+  elsif p_list = 'blocks' then
+    -- Each block once, with the report it was made from as long as that is
+    -- live. Neither how many reports it hid nor when it ends.
+    select jsonb_build_object('blocks', coalesce(jsonb_agg(jsonb_build_object(
+        'handle', moderation.handle(secret, 'block', b.block_id),
+        'moderators', b.moderators, 'reason', b.reason, 'hour', b.hour,
+        'lift_needs_second', cardinality(b.moderators) > 1,
+        'asked', exists (select 1 from moderation.requests q where q.block_id = b.block_id and q.asked_by = me),
+        'report', case when b.judged then moderation.report(b.sighting_id, secret, true) end)
+      order by b.hour desc, b.block_id), '[]'))
+    into answer
+    from (
+      select distinct on (h.block_id) h.*
+      from moderation.hidden h
+      join public.sightings s on s.id = h.sighting_id
+      where h.block_id is not null and h.back_at is null and s.expires_at > now()
+      order by h.block_id, h.judged desc, h.id) b;
+
+  else
+    return moderation.refuse('input');
+  end if;
+
+  update moderation.sessions s set seen_at = now(), used_at = now() where s.id = session.id;
+  return jsonb_build_object('ok', true) || answer || jsonb_build_object(
+    'here', (select coalesce(jsonb_agg(distinct s.moderator), '[]') from moderation.sessions s
+             where s.moderator <> me and s.token_hash is not null and s.started_at > now() - interval '4 hours'
+               and s.seen_at > now() - interval '2 minutes' and s.used_at > now() - interval '10 minutes'),
+    'new', exists (select 1 from moderation.waiting_for(me)),
+    'left', moderation.all_left(me));
+end;
+$$;
+
+-- The requests that this moderator can decide.
+create function moderation.waiting_for(p_moderator text)
+returns setof moderation.requests
+language sql
+stable
+set search_path = ''
+as $$
+  select q.* from moderation.requests q
+  join public.sightings s on s.id = q.sighting_id
+  where s.expires_at > now() and q.asked_by <> p_moderator and not p_moderator = any(q.refused_by);
+$$;
+
+-- For the Edge Function moderation-photo only: the file behind a photo's
+-- handle, while its report would still be on the map. This counts as use.
+create function public.mod_photo(p_site_key text, p_session text, p_photo text)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  session moderation.sessions;
+  photo uuid;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  session := moderation.session(p_session);
+  if session.id is null then
+    return moderation.refuse('session');
+  end if;
+  update moderation.sessions s set seen_at = now(), used_at = now() where s.id = session.id;
+  photo := moderation.from_handle(session.secret, 'photo', p_photo);
+  if not exists (
+    select 1 from public.sighting_photos p
+    join public.sightings s on s.id = p.sighting_id
+    where p.id = photo and p.ready and s.expires_at > now() and s.verification_status <> 'disputed'
+  ) then
+    return moderation.refuse('gone');
+  end if;
+  return jsonb_build_object('ok', true, 'name', photo::text || '.jpg');
+end;
+$$;
+
+revoke execute on function public.mod_read(text, text, text) from public, anon, authenticated, service_role;
+revoke execute on function public.mod_photo(text, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.mod_read(text, text, text) to anon;
+grant execute on function public.mod_photo(text, text, text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- Everything that needs a touch of the passkey
+-- ---------------------------------------------------------------------
+
+-- Writes down what a moderator did, and tells the owner when that was the last
+-- time for now.
+create function moderation.did(p_moderator text, p_action text, p_reason text, p_message text default null)
+returns void
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  what text := split_part(p_action, ' ', 1);
+begin
+  perform moderation.note(p_moderator, p_action, p_reason, p_message);
+  if moderation.left_of(p_moderator, what) = 0 then
+    perform moderation.note(p_moderator, 'limit', null, p_moderator || ' has reached the limit for: '
+      || case what when 'open' then 'seeing accounts' when 'hide' then 'hiding reports' when 'hide_ownerless' then 'hiding reports whose author has deleted the account'
+           when 'ask_hide' then 'asking to hide confirmed reports' when 'block' then 'blocking accounts' when 'lift' then 'lifting blocks'
+           when 'delete' then 'asking to delete accounts' when 'yes' then 'saying yes to requests' when 'no' then 'saying no to requests'
+           else 'restoring reports' end || '.');
+  end if;
+end;
+$$;
+
+-- One action of a moderator whose passkey has just signed it. p_handle: a
+-- report's from the lists for 'open'.
+create function moderation.act(p_me text, p_secret bytea, p_action text, p_handle text, p_choices jsonb)
+returns jsonb
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  choices constant jsonb := coalesce(p_choices, '{}');
+  reason constant text := choices ->> 'reason';
+  sighting uuid;
+begin
+  -- Only the choices that this action has, each with a value it may have.
+  if jsonb_typeof(choices) <> 'object'
+     or choices - (case p_action when 'open' then array['reason'] else '{}' end) <> '{}'
+     or (p_action in ('open') and reason in ('not_true', 'shows_who', 'threat', 'same_text', 'not_ice')) is false
+     or (p_action in ('open') and reason is null) then
+    return moderation.refuse('input');
+  end if;
+
+  if p_action = 'open' then
+    sighting := moderation.from_handle(p_secret, 'report', p_handle);
+    if moderation.left_of(p_me, 'open') = 0 then
+      return moderation.refuse('limit');
+    end if;
+    if not exists (select 1 from public.sightings s where s.id = sighting and s.expires_at > now()) then
+      return moderation.refuse('gone');
+    end if;
+    perform moderation.did(p_me, 'open', reason);
+    return jsonb_build_object('ok', true, 'account', moderation.account(sighting, p_secret));
+  end if;
+
+  return moderation.refuse('input');
+end;
+$$;
+
+-- p_challenge is a question that mod_challenge() made for the same session,
+-- action, handle and choices. The passkey's answer to it counts once.
+create function public.mod_act(
+  p_site_key text, p_session text, p_action text, p_handle text, p_choices jsonb,
+  p_challenge text, p_client_data text, p_authenticator_data text, p_signature text
+)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  who moderation.moderators;
+  session moderation.sessions;
+  made_at timestamptz;
+  answer jsonb;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+
+  -- The moderator's row first: of two calls at the same moment, the second
+  -- waits, and then finds what the first one has done.
+  select m.* into who from moderation.moderators m
+  where m.name = (moderation.session(p_session)).moderator
+  for update;
+  session := moderation.session(p_session);
+  if who.name is null or session.id is null then
+    return moderation.refuse('session');
+  end if;
+
+  made_at := moderation.question_time(p_challenge, p_session, p_action, p_handle, p_choices);
+  if (made_at is not null
+      and (who.last_touch is null or made_at > who.last_touch)
+      and moderation.answer_is_right('webauthn.get', p_challenge, p_client_data, p_authenticator_data)
+      and moderation.signature_is_right(who.passkey,
+            moderation.to_bytes(p_authenticator_data) || sha256(moderation.to_bytes(p_client_data)), moderation.to_bytes(p_signature))) is not true then
+    return moderation.refuse('passkey');
+  end if;
+  update moderation.moderators m set last_touch = made_at where m.name = who.name;
+
+  answer := moderation.act(who.name, session.secret, p_action, p_handle, p_choices);
+
+  update moderation.sessions s set seen_at = now(), used_at = now() where s.id = session.id and s.token_hash is not null;
+  return answer || jsonb_build_object('left', moderation.all_left(who.name));
+end;
+$$;
+
+revoke execute on function public.mod_act(text, text, text, text, jsonb, text, text, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.mod_act(text, text, text, text, jsonb, text, text, text, text) to anon;
+
+-- ---------------------------------------------------------------------
 -- Rights: nobody but the owner has any on the schema "moderation"
 -- ---------------------------------------------------------------------
 
