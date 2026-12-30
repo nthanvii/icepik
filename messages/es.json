@@ -381,6 +381,7 @@
   "map.locationAsk": "ICEPik le pide su ubicación para mostrar dónde está usted y centrar el mapa. Se queda en este teléfono/PC.",
   "map.myLocationLabel": "Esta es su ubicación",
   "report.discard": "¿Borrar este reporte? Lo que escribió no se enviará.",
+  "report.closeUnsure": "¿Cerrar este reporte? Puede que ya esté en el mapa.",
   "map.panel.settings": "Ajustes",
   "map.search.submit": "Buscar",
   "map.search.placeholder": "Buscar dirección o lugar",

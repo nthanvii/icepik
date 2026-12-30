@@ -39,16 +39,19 @@
 //   - in the report form, focus stays on Post while a report is sent and when
 //     that fails; a count that is no number is refused; the same message is
 //     said again; a message about a photo waits until the new photos closed
-//     and is then in sight; a card that said "too far" looks again;
+//     and is then in sight, until a photo is opened again; a card that said "too far" looks again;
 //   - the card shows the photos and opens them large; Escape and Back close
 //     the photo, not the card, and a second Back closes the card; a notice that
 //     came while a photo was open shows when it closes;
 //   - a card asks for its photos one after the other: a vote waits for one of
 //     them at most, and a card that is closed asks for no more;
-//   - a report whose answer got lost isn't posted twice; a sighting nearby asks
+//   - a report whose answer got lost isn't posted twice, and when its form is
+//     closed, ICEPik says that it may be on the map; a sighting nearby asks
 //     before the report is thrown away; a vote that waits for the location
 //     isn't sent once its card is gone; a photo whose request got lost is asked
 //     for again;
+//   - a report whose request breaks off while the phone still counts as online
+//     is told so, at every press; only a refusal says "Too many tries";
 //   - when the database refuses (an account the browser thinks is old
 //     enough but isn't), the report is still posted, no other photo is sent and
 //     the notice says the photos weren't added;
@@ -73,6 +76,7 @@
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
@@ -1515,6 +1519,13 @@ if (wants("form")) {
     }
     const lines = await page.evaluate(() => window.__lines);
     check(`Each "bigger" on a cover is said (${size})`, lines === 3, `${lines} of 3`);
+
+    // "Up to 3 photos" was read before this photo was opened.
+    await viewerButton(page, "Remove this photo").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    await idle(page);
+    const old = await page.locator(".modal .photo-section .form-error").allTextContents();
+    check(`"Up to 3 photos" isn't said again after a photo was opened and removed (${size})`, !old.length && (await previews(page)) === 2, old.join(" | "));
     await page.context().close();
   }
 }
@@ -2017,6 +2028,57 @@ if (wants("lost")) {
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   });
+  // The answer got lost, the form shows an error, and the person closes it
+  // instead of pressing again. The question says that the report may be on the
+  // map, and so does a notice afterwards, unless they went to the report itself.
+  for (const [how, size, close] of [
+    ["Escape", "1280x800", (page) => page.keyboard.press("Escape")],
+    ["Back on a phone", "390x844", (page) => page.evaluate(() => history.back())],
+    ["a sighting nearby", "1280x800", (page) => page.locator(".modal .nearby-row").last().click()],
+    ["the report itself, nearby", "1280x800", (page) => page.locator(".modal .nearby-row").first().click()],
+    ["Cancel", "1280x800", (page) => page.locator(".modal .form-actions .secondary-button").click()],
+    ["Close", "390x844", (page) => page.locator(".modal .modal-head .icon-button").click()],
+    ["Escape, with a mistake instead", "1280x800", (page) => page.keyboard.press("Escape")],
+  ]) await flow(async () => {
+    const page = await newPage({ size, position: { latitude: 39.958, longitude: -75.158 } });
+    await openReportForm(page, { nearby: /nearby/.test(how) });
+    await fillIn(page);
+    const mistake = /mistake/.test(how);
+    if (mistake) await page.locator('.modal input[type="number"]').first().fill("100");
+    else await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    if (/itself/.test(how)) {
+      // The live updates bring its pin: the nearest one in the form's list.
+      const before = await page.locator(".modal .nearby-row").count();
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForFunction((count) => document.querySelectorAll(".modal .nearby-row").length > count, before, { timeout: 5000 });
+    }
+    const asked = [];
+    let yes = false;
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      return yes ? dialog.accept() : dialog.dismiss();
+    });
+    await page.waitForTimeout(550);
+    if (!/^C/.test(how)) {
+      await close(page);
+      await page.waitForTimeout(400);
+      const kept = (await page.locator(".modal textarea").inputValue({ timeout: 1000 }).catch(() => "")) === typed;
+      const right = mistake ? /won.t be sent/ : /^Close this report\? It may already be on the map\.$/;
+      check(`Closed after ${mistake ? "a mistake" : "a lost answer"} (${how}): the question is true, and No keeps the report`, asked.length === 1 && right.test(asked[0]) && kept, JSON.stringify({ asked, kept }));
+      yes = true;
+    }
+    asked.length = 0;
+    await close(page);
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    await page.waitForTimeout(600);
+    const told = await notice(page);
+    const quiet = mistake || /itself/.test(how);
+    check(`...and ${quiet ? "nothing is said about it" : "ICEPik says that it may not have been posted"} (${how})`, (quiet ? !/posted/i.test(told) : /may not have been posted/.test(told)) && asked.length === (yes ? 1 : 0), JSON.stringify({ told, asked: asked.length }));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  });
   await flow(async () => {
     // Without a connection the message comes back at once, at every press.
     const page = await newPage();
@@ -2032,6 +2094,51 @@ if (wants("lost")) {
     await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
     check("The second press without a connection is answered within 2 seconds", Date.now() - start < 2000, `${Date.now() - start} ms`);
     await page.context().close();
+  });
+  await flow(async () => {
+    // A weak signal, or wifi without internet: the phone still counts as
+    // online. (Where the checks run it may not, so the page is told so.)
+    const online = (context) => context.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => true }));
+    // Starts an answer and breaks off in the middle of it.
+    const half = createServer((request, response) => {
+      response.writeHead(200, { "content-type": "text/x-component" });
+      response.write('0:{"a":"$@1"}\n1:{"ok":tr', () => setTimeout(() => response.destroy(), 100));
+    });
+    await new Promise((resolve) => half.listen(0, "127.0.0.1", resolve));
+    const refuse = (status) => (route) => route.fulfill({ status, contentType: "text/plain; charset=utf-8", body: "Refused" });
+    for (const [what, answer, says] of [
+      ["A request that breaks off", (route) => route.abort("connectionreset"), /offline/],
+      ["An answer that breaks off halfway", (route) => route.continue({ url: `http://127.0.0.1:${half.address().port}/` }), /offline/],
+      ["A refusal (429)", refuse(429), /Too many tries/],
+      ["A refusal (504)", refuse(504), /Too many tries/],
+    ]) {
+      const page = await newPage({ before: online });
+      await openReportForm(page);
+      await fillIn(page);
+      let sent = 0;
+      await page.route(page.url(), (route) => {
+        const request = route.request();
+        if (request.method() !== "POST" || !isReport(request.postData() ?? "")) return route.fallback();
+        sent++;
+        return answer(route);
+      });
+      await pressPost(page);
+      const message = page.locator(".modal .report-actions .form-error");
+      const first = await message.textContent({ timeout: 10000 }).catch(() => "");
+      check(`${what} while the phone counts as online is called what it is`, says.test(first) && sent === 1 && (await page.evaluate(() => navigator.onLine)), `${sent} sent: ${first}`);
+      if (says.test("offline")) {
+        // Nor can it be found out now whether the report arrived.
+        await page.route(/\/rest\/v1\/sighting/, (route) => route.abort());
+        await page.waitForTimeout(550);
+        await page.click(".modal .report-submit");
+        await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
+        const second = await message.textContent({ timeout: 5000 }).catch(() => "");
+        check("...and the second press says the same", says.test(second) && sent === 1, `${sent} sent: ${second}`);
+      }
+      await page.unrouteAll({ behavior: "wait" });
+      await page.context().close();
+    }
+    half.close();
   });
   await flow(async () => {
     // The report never arrived: the second press posts it.

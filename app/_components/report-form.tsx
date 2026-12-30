@@ -77,7 +77,8 @@ type Props = {
   onMoveSpot: () => void;
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
-  onTyped: (typed: boolean) => void;
+  // maybePosted: posting it failed, but it may be on the map all the same.
+  onTyped: (typed: boolean, maybePosted?: boolean) => void;
   // The report is posted, and its photos are still to be sent.
   onSent: (id: string) => void;
   // The report is on the map. left: the form was closed before the answer came
@@ -331,9 +332,10 @@ export function ReportForm({
       typedLabel !== null ||
       description.trim() !== "" ||
       photos.length > 0);
+  const maybePosted = message !== null && MAYBE_POSTED.has(message);
   useEffect(() => {
-    onTyped(typed);
-  }, [typed, onTyped]);
+    onTyped(typed, maybePosted);
+  }, [typed, maybePosted, onTyped]);
   useEffect(() => () => onTyped(false), [onTyped]);
   // Reloading, closing the tab or leaving the site asks too, as Escape does.
   useEffect(() => {
@@ -497,8 +499,10 @@ export function ReportForm({
     const before = last && (sentBefore.current || sameSpot(last, spot)) ? last : null;
     if (before) postedAgain.add(before);
     let earlier: { sighting: Sighting | null } | null = { sighting: null };
+    let lost = false;
     if (before) {
       const answer = await before.answer;
+      lost = !answer.ok && answer.code === "offline";
       if (answer.ok) earlier = { sighting: answer.data };
       else if (MAYBE_POSTED.has(answer.code)) earlier = await findReport(before);
     }
@@ -511,7 +515,8 @@ export function ReportForm({
     if (!earlier) {
       setBusy(false);
       setSightingsBefore(null);
-      return setMessage(navigator.onLine ? "generic" : "offline");
+      // After a lost connection it's most likely still that.
+      return setMessage(lost || !navigator.onLine ? "offline" : "generic");
     }
     let sent = before;
     if (!earlier.sighting) {

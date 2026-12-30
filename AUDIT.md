@@ -601,6 +601,26 @@ Really rare, so nothing was changed for them:
 - A clear no from the server after the form was closed (too many reports, for example) is also called "may not have been posted". The reason shows when the person reports it again.
 - While an answer hangs, a new report of the same kind on the same spot waits for it, until it settles or the page is loaded again.
 
+### The review of pull request 45: what it found
+
+A reviewer who hadn't seen the reasons for the changes read the whole pull request at `ee221d0`, on 29 December 2026. Nothing had to hold it up. Four things were worth fixing, and each check fails on `ee221d0` and passes after:
+
+- After a lost answer, closing the form asked "Discard this report?" and then said nothing, although the report may be on the map. It now asks "Close this report? It may already be on the map.", a text the owner approved, and the notice "may not have been posted" shows afterwards (`7372be0`, `photo-flows.mjs --only lost`).
+- A connection that broke off was called "Too many tries" (`e92dfa0`, the same check).
+- At about 30 to 50 kbps, the first start showed the failure message after 30 seconds, although files were still coming (`707ac5f`, `setup-flows.mjs --only loading`).
+- "You can add up to 3 photos" stayed after a photo was opened and removed (`dc0c973`, `photo-flows.mjs --only form`).
+
+Two limits of the first fix: the question also shows when the phone was offline from the start, and the notice can show above the person's own report, when its pin came in the meantime.
+
+Really rare, so nothing was changed for them:
+
+- A script from outside ICEPik is refused, and the start takes more than 3 seconds: "Couldn't load sightings" shows until the code is there (`lib/start-script.ts`).
+- One photo needs more than 60 seconds to send: ICEPik says that not all photos could be added, but that photo can still arrive.
+- The server fails while making the page: the error screen shows `error.generic` and `map.list.retry` instead of words (`app/error.tsx`).
+- A part of the page crashes and "Try again" repairs it: focus isn't put back (`app/_components/broken-part.tsx`).
+
+About the checks, the app is right in all of these: in `photo-flows.mjs`, "...and no other photo is sent behind it" can't fail, because Next.js sends one action at a time, and the "too far" round runs twice with the blue dot on. No check covers three rules: a closed form sends no photos, two closed forms with the same report send it once, and an earlier report of one's own on the same spot isn't taken for the new one.
+
 ## Areas read
 
 Each area was read in full by a new agent, then a second agent opened every place its findings name and tried to refute them, and then I opened the places again before the findings came here. The files read are at the end of each area.
@@ -648,7 +668,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 1.12 | In another language, the texts are asked for last | A | 1 | medium | medium | yes | approved | done: part in stage 1, the rest in `e3b062f`: a phone in Spanish or Indonesian no longer downloads the English texts too, 21 KB less (761 to 740 KB of JavaScript, compressed); asked for early again since `2a7a42f` |
 | 1.13 | A language file that fails to load leaves English for the whole visit | C | 3 | low | small to medium | yes | approved | done: `e3b062f`. `setup-flows.mjs --only language` fails on `8603d09` and passes after |
 | 1.14 | A crash in any part takes the whole screen away | B | 3 | low | medium | yes | yes, 29 December 2026 | done: `4f35ac7`. `setup-flows.mjs --only crash` fails on `f678099` and passes after. Left, really rare: when the server itself can't answer, Next.js still sends its own English page, and a report form that crashes loses what was typed |
-| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, `0691077`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after |
+| 1.15 | If the code does not arrive, the screen stays empty for good | B | 3 | low | small | yes | yes, 29 December 2026 | done: `ae729c4`, `0691077`, and without JavaScript `641ba1c`. `setup-flows.mjs --only loading,crash` fails on `f678099` and passes after. From the review of the pull request: `707ac5f`, a slow start isn't taken for a failed one |
 | 1.16 | After a change of the terms, two open tabs ask in turns | B | 1 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 1.17 | After "Clear this device" the tab is still called "Settings" | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
 | 1.18 | Focus is lost when the terms come and go | C | 3 | low | small | yes | approved | done: `1617c92`. `setup-flows.mjs --only focus` fails on `8603d09` and passes after |
@@ -700,7 +720,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 2.16 | "Connection lost" stays on screen after the connection is back | B | 2 | low | small | yes | approved | done in stage 2 |
 | 2.17 | Late search results replace the Reports list on phones | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.18 | One failed request hides photos for the whole visit, and it is sent when nobody needs it | B | 2 | low | small | yes | approved | done in stage 2 |
-| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 | done: `60f5d13` and `a8dfc60`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
+| 2.19 | Every failed action is explained as "Too many tries" | B | 3 | low | small | yes | yes, 29 December 2026 | done: `60f5d13` and `a8dfc60`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after. From the review of the pull request: `e92dfa0`, a connection that breaks off |
 | 2.20 | Map buttons can stay reachable under a card that has grown | C | 2 | low | small | yes | approved | not done: can't happen |
 | 2.45 | The app announces your own report as a new sighting near you | C | 2 | low | small | yes | approved | done in stage 2 |
 | 2.46 | The answer to a vote can put back older counts | C | 2 | low | small | no | not done | not done, as decided at checkpoint 1 |
@@ -772,7 +792,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.4 | "Move pin" and the nearby reports still work while a report is being posted or a photo is being prepared | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.5 | While its photos are being sent, your own report is shown to you as somebody else's | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.6 | A card's photos hold up votes, deleting and posting, and go on loading after the card is closed | B | 2 | low | small | yes, step 1 | step 1 approved | step 1 done in stage 2 |
-| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, `1d58a4a`, `9a6178e`, `e65ae1d` and `cab637d`, with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after |
+| 4.7 | When the answer gets lost, the report can be posted twice | B | 3 | medium | medium | yes | yes, 29 December 2026 | done: `7077d80`, `dc51ddb`, `0691077`, `7be26e7`, `1d58a4a`, `9a6178e`, `e65ae1d` and `cab637d`, with two texts the owner approved: a report that was left while it was slow and then fails is no longer passed over in silence, and changes made before a second press are no longer called posted. The checks (`photo-flows.mjs --only lost` and `--only slow`) fail on `704cf87` and pass after. From the review of the pull request: `7372be0`, closing the form after a lost answer |
 | 4.8 | On a stalled connection the report form can't be left | B | 3 | low | small | yes | yes, 29 December 2026 | done: `cf80ced`, `dc51ddb`. `photo-flows.mjs --only slow` fails on `ae729c4` and passes after |
 | 4.9 | Back closes a card together with the photo on it | C | 2 | low | small | yes | approved | done in stage 2 |
 | 4.10 | A photo that fails half-way hides the next one, and its answer is not checked | C | 3 | low | small | yes | no, 29 December 2026 | not done: the owner's answer |
@@ -792,7 +812,7 @@ One line for each item. The details are under its ID further down. "First" means
 | 4.24 | Details are open to the browser's online spellcheck, Location is not | B | 3 | low | small | yes | yes, 29 December 2026 | done: `7077d80`, the same check as 4.7 |
 | 4.25 | A photo open from a card vanishes when the report becomes Disputed, and can open again by itself | C | 3 | low | small | yes | really rare: leave | not done: left, as the owner decided |
 | 4.26 | A double press on "Done" posts the report | B | first | low | small | yes | approved | done, `a52eb7b`, in pull request 38 |
-| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check |
+| 4.27 | The message about a refused photo is out of sight, and "Remove this photo" deletes it unread | C | 3 | low | small | yes | approved | done: `5a7167b`, the same check. From the review of the pull request: `dc0c973`, the message goes once a photo is opened |
 | 4.28 | A card that says you are too far away never looks again | C | 3 | low | small | yes | approved | done in stage 2 (`1d8b306`): the blue dot follows the phone, and an open card looks again with it. Without the dot a card still looks once |
 | 4.29 | With a clock that runs ahead, the map says there are no sightings | C | 2 | medium | medium | yes, low | really rare: leave | not done: left, as the owner decided |
 | 4.30 | A notice that comes while a photo is open is hidden, and its 20 seconds run out unseen | C | 2 | low | small | yes | approved | done in stage 2 |

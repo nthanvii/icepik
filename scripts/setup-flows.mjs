@@ -63,7 +63,8 @@
 //   - on a phone on its side, Settings' menu opens on top of Know Your Rights;
 //   - Escape and Close end it, and keyboard focus is always in it;
 //   - a part that breaks while it is drawn leaves the rest, and code that
-//     never arrives is said, both in the phone's language;
+//     never arrives is said, both in the phone's language, but not while
+//     more of it keeps coming;
 //   - no coordinates reach a request URL, the console or the server's output.
 //
 //   node scripts/setup-flows.mjs       against the stand-ins (see below)
@@ -1862,6 +1863,11 @@ if (wants("crash")) {
 if (wants("loading")) {
   // The app's own first files don't come: nothing of the app can say so, the
   // page itself does (start-failed.tsx).
+  // The 30 seconds of the page's script pass sooner.
+  const sooner = () => {
+    const real = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 4000 : ms, ...rest);
+  };
   for (const who of ["someone who agreed before", "someone on a first visit"]) {
     for (const how of ["is lost", "stalls"]) {
       const SPANISH = languageMessages("es");
@@ -1871,11 +1877,7 @@ if (wants("loading")) {
       const release = {};
       release.wait = new Promise((go) => (release.go = go));
       await holdFile(context, REACT_DOM, () => (how === "stalls" ? release.wait : broken && "fail"));
-      // The 30 seconds of the page's script pass sooner.
-      await context.addInitScript(() => {
-        const real = window.setTimeout;
-        window.setTimeout = (run, ms, ...rest) => real(run, ms === 30000 ? 4000 : ms, ...rest);
-      });
+      await context.addInitScript(sooner);
       const page = await openPage(context);
       const failed = page.locator(".start-failed");
       check(`A first file that ${how}, for ${who}: not said too early`, !(await failed.isVisible()));
@@ -1891,6 +1893,42 @@ if (wants("loading")) {
       check(how === "stalls" ? "...and it goes by itself when the file comes after all" : '...and "Try again" loads the page anew', back && !(await failed.isVisible()));
       await context.close();
     }
+  }
+  {
+    // A very slow connection: the app's files come one by one, a second
+    // apart, which takes longer than the wait for a single one. The last one
+    // doesn't come until later.
+    const context = await newContext();
+    let arrived = 0;
+    let lastAt = 0;
+    let turn = Promise.resolve();
+    let open = false;
+    let release;
+    const later = new Promise((go) => (release = go));
+    await holdFile(context, /./, (body) => {
+      if (open) return null;
+      if (REACT_DOM.test(body)) return later;
+      return (turn = turn.then(() => new Promise((go) => setTimeout(go, 1000))).then(() => {
+        arrived++;
+        lastAt = Date.now();
+      }));
+    });
+    await context.addInitScript(sooner);
+    const page = await openPage(context);
+    const failed = page.locator(".start-failed");
+    const files = (await page.locator("script[src]:not([nomodule])").count()) - 1;
+    const said = failed.waitFor({ timeout: 30000 }).then(() => ({ arrived, at: Date.now() }), () => null);
+    const all = await until(() => arrived === files, 30000);
+    const message = await said;
+    check("While the app's files keep coming, however slowly, a slow start isn't taken for a failed one", all && files > 5 && message?.arrived === files, `said after ${message?.arrived} of ${files} files`);
+    const pause = message ? message.at - lastAt : null;
+    check("...it is once no other file has come for as long as the page waits", pause > 3500 && pause < 8000, `${pause} ms after the last one`);
+    open = true;
+    release();
+    const back = await page.waitForSelector(".consent-agree", { state: "attached", timeout: 15000 }).then(() => true, () => false);
+    await page.waitForFunction(() => !document.documentElement.hasAttribute("data-start"), null, { timeout: 10000 }).catch(() => {});
+    check("...and the terms come when the last one does", back && !(await failed.isVisible()));
+    await context.close();
   }
   {
     // Only the request for the map's files fails, and the app's code is slow.
