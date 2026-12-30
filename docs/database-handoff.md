@@ -45,6 +45,7 @@ Then run the files that came later, each on its own, in this order. Every one is
 | `20261217_sighting_photos.sql` | "Owner steps for photos" |
 | `20261221_description_translation.sql` | "Owner steps for translation" |
 | `20261229_database_fixes.sql` | None |
+| `20261230_database_upkeep.sql` | None |
 
 The owner ran the last one on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
 
@@ -55,7 +56,8 @@ union all select '20261217 photos', to_regclass('public.sighting_photos') is not
   and exists (select 1 from pg_proc where oid = to_regprocedure('public.delete_my_account()') and prosrc like '%sighting_photos%')
 union all select '20261221 translations', to_regclass('public.sighting_translations') is not null
 union all select '20261229 database fixes', to_regprocedure('public.purge_disputed_photos()') is not null
-  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%');
+  and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%')
+union all select '20261230 database upkeep', exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%deadlock_detected%');
 ```
 
 **Client.** Set up supabase-js with `@supabase/ssr`, the way Supabase's [Next.js guide](https://supabase.com/docs/guides/auth/server-side/nextjs) does: `createBrowserClient` in client components, and `createServerClient` with cookies in server code and middleware. The saved session *is* the anonymous account: if its cookie isn't kept, the user loses their account and their posts.
@@ -103,7 +105,7 @@ Browsers read pins, receive live updates and manage their own account (recovery 
 | --- | --- | --- |
 | `id` | uuid | Primary key |
 | `lat`, `lng` | number | Rounded to 3 decimals (about 100 m) when saved |
-| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed. A number that is the street's name stays ("200 South", "8 Mile Road") |
+| `location_label` | text, up to 120 characters, optional | Street names only; a leading house number is removed. A number that is the street's name stays ("200 South", "8 Mile Road"). Before a direction only, that is a number that ends in 00 or 50: "614 South" becomes "South" |
 | `category` | `patrol`, `vehicle`, `checkpoint`, `raid` or `other` | Defaults to `other` |
 | `agent_count`, `vehicle_count` | whole number 0–99, optional | Empty means "not sure" |
 | `description` | text, up to 280 characters, optional | Public and not moderated |
@@ -155,10 +157,12 @@ The browser roles have only the rights they need: both may read `sightings` and 
 | `reserve_sighting_photo(target_sighting_id, photo_width, photo_height)` | Signed in | Called by the addSightingPhoto server action. Checks who may add a photo and gives its id. See "How a photo travels" below |
 | `sighting_photo(target_sighting_id, photo_position)` | Anyone | Called by the loadSightingPhoto server action. One photo's id and size, if this viewer may see it |
 | `photo_uploaded(p_photo_id)`, `photo_upload_failed(p_photo_id)`, `photos_to_delete()` | Server only (secret key) | After an upload, and for the `purge-photos` function: the files that no pin on the map needs |
-| `purge_expired_links()` | Nobody through the API | The hourly clean-up: who posted and voted on expired pins, posting hours that are over, and photos nobody can see |
+| `purge_expired_links()` | Nobody through the API | The hourly clean-up: who posted and voted on expired pins, posting hours that are over, and photos nobody can see. Its job waits 10 seconds first, longer than any request may take, and tries again when something is in the way |
 | `purge_disputed_photos()` | Nobody through the API | The hourly deletion of the photos of Disputed pins. A job of its own |
 | `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
+
+Three times an hour, four more jobs (`rewrite-votes`, `rewrite-reporters`, `rewrite-profiles` and `rewrite-push-subscriptions`) write the tables that name a person or hold map squares anew, in the order of their ids. So deleted rows are gone from the tables' files too, and of who posted, who voted and which squares have alerts Postgres keeps no samples either (`set statistics 0`). Backups keep deleted rows as long as Supabase keeps the backups.
 
 ## How to call it
 

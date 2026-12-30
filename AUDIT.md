@@ -3915,12 +3915,19 @@ Every fix in `database/` changes something under Must stay, so it is group B and
 `20261229_database_fixes.sql` was run on the real project by the owner on 29 December 2026. All of these are really rare, so nothing was changed for them.
 
 - A photo that finishes uploading just as its sighting's photos are deleted because it became Disputed can leave a gap in the order of the photos.
-- Deleting an account while the hourly clean-up runs can end with one of the two refused ("deadlock detected"). The clean-up runs again an hour later, and the person can press again. The same was possible before.
 - Both hourly jobs may ask for the photo files to be deleted in the same minute. The second request finds nothing to do.
-- A house number stays in a label when a direction with no street name follows it, such as "1234 South & Broad St" or "1234 N, Broad St": a numbered street, "200 South", looks the same. ICEPik's own suggestion is always a block, never a house number.
+- A house number stays in a label when a direction with no street name follows it, such as "1234 South & Broad St" or "1234 N, Broad St": a numbered street, "200 South", looks the same. ICEPik's own suggestion is always a block, never a house number. Since `20261230_database_upkeep.sql` this is only so for numbers that end in 00 or 50.
 - Running the migration while someone deletes an account can stop it with "deadlock detected". Nothing is changed then, and running it again works.
 - Found by the review of the pull request: with more than about 100,000 accounts, posts and votes sent at the full hour wait a second or more, because the clean-up writes every account in one go (1.5 to 3.5 seconds with 200,000). Below that nobody notices. If ICEPik ever gets that big, save after every 500 accounts.
 - Found by the same review: two photos of one report that get ready in the same few milliseconds can count as one, until the next change of its photos. If `refresh_photo_count` is changed for another reason, make the second one wait, and check 9.12 again.
+
+The review of pull request 44 led to a second file, `20261230_database_upkeep.sql`. Its header says what it changes. Among other things, an account that is deleted during the hourly clean-up no longer stops it; an earlier version of this list called that harmless. The owner ran the file on the real project on 29 December 2026. Two new agents tried to break it first. These really rare findings were left alone:
+
+- A vote that is still under way when its sighting ends at the full hour can bring the sighting back without its photo: the row is there, the file is gone. If it ever matters, let `photos_to_delete()` keep files until 10 seconds after the end.
+- The photo of a Disputed sighting can stay in storage an hour longer if its sighting is in use at the full hour. Nobody can see it meanwhile.
+- Changing a vote and deleting that sighting at the same moment can still collide. One of the two then fails and can be tried again.
+
+Two effects that the owner accepted: the vote of a deleted account stays in the count until the sighting leaves the map, and a place written as "614 South" or "95 South" becomes "South" ("I-95 South" stays).
 
 ## Already found by other areas, confirmed here from the SQL (area 9)
 

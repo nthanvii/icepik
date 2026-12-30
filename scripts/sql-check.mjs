@@ -17,8 +17,12 @@
 //     changes nothing about a sighting doesn't write it;
 //   - the photos of a Disputed sighting go at the next clean-up;
 //   - items 9.6 and 9.12 of AUDIT.md;
-//   - migrations/20261229_database_fixes.sql makes the same as the schema on an
-//     older project, with and without alerts, twice, and stops where something is missing.
+//   - accounts and sightings deleted during the clean-up, slow requests and votes
+//     of the last moment don't disturb it, and what was deleted is in no
+//     statistics and no table's file afterwards;
+//   - migrations/20261229_database_fixes.sql and 20261230_database_upkeep.sql
+//     make the same as the schema on an older project, with and without alerts,
+//     twice, and stop where something is missing.
 //
 //   node scripts/sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
@@ -49,6 +53,8 @@ const program = (name) => (bin ? join(bin, name) : name);
 
 const SUPABASE = `
 create role anon; create role authenticated; create role service_role; create role supabase_auth_admin;
+-- Supabase's own time limits.
+alter role anon set statement_timeout = '3s'; alter role authenticated set statement_timeout = '8s';
 create schema auth; create schema extensions; create schema storage; create schema cron;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, phone text,
   created_at timestamptz default now(), email_confirmed_at timestamptz, is_anonymous boolean default false);
@@ -141,6 +147,8 @@ select table_name, column_name, data_type, column_default, is_nullable, generati
 select conrelid::regclass, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2;
 select pg_get_triggerdef(oid) from pg_trigger where not tgisinternal order by 1;
 select tablename, policyname, roles, cmd, qual, with_check from pg_policies where schemaname = 'public' order by 1, 2;
+select a.attrelid::regclass, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by 1, 2;
 select * from cron.job order by 1;
 `;
 // The two extensions only Supabase has.
@@ -253,7 +261,7 @@ try {
     return said.join() === TRANSLATED.join() || said.join(", ");
   };
   copy("older");
-  for (const name of ["fresh", "rules", "links", "before", "bare"]) copy(name);
+  for (const name of ["fresh", "rules", "links", "meets", "gone", "before", "bare"]) copy(name);
   check("Translations: who may ask, one at a time, the limit, and when they go", translates());
   check("The translation migration, on a project without it and run twice, makes the same", () => {
     sql(`drop table public.sighting_translations, public.translation_usage;
@@ -295,6 +303,13 @@ try {
     });
   }
 
+  check("Visitors and signed-in people have only the rights on tables that the app needs", () => {
+    const has = ["closed", "rules"].map((database) => sql(`select string_agg(r || ' ' || c.relname || ' ' || p, ', ' order by r, c.relname, p)
+      from pg_class c, unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and (has_table_privilege(r, c.oid, p) or (p in ('select', 'insert', 'update') and has_any_column_privilege(r, c.oid, p)))`, database));
+    const needed = "anon sighting_photos select, anon sightings select, authenticated profiles select, authenticated sighting_photos select, authenticated sighting_reporters select, authenticated sighting_votes select, authenticated sightings insert, authenticated sightings select";
+    return has.every((rights) => rights === needed) || has.join(" | ");
+  });
   check("Visitors and signed-in people can call only the functions meant for them", () => {
     const may = ["anon", "authenticated"].map((role) => sql(`select string_agg(proname, ' ' order by proname) from pg_proc
       where pronamespace = 'public'::regnamespace and prorettype <> 'trigger'::regtype and has_function_privilege('${role}', oid, 'execute')`, "fresh"));
@@ -309,7 +324,8 @@ try {
       ["1234b S & Broad St", "S & Broad St"], ["12-34 S, Philadelphia", "S, Philadelphia"], ["1234 W Y St", "W Y St"], ["1234 E Dan Beard Dr", "E Dan Beard Dr"],
       ["1234 East, 200 South", "East, 200 South"], ["1234 East 200 South", "East 200 South"],
       ["  1234 N Broad St", "N Broad St"], ["12 Miles Ave", "Miles Ave"], ["1200 Blocker St", "Blocker St"], ["1234 E Anderson St", "E Anderson St"],
-      ["200 North"], ["200 West"], ["200 N"], ["200 E"], ["200 W"],
+      ["200 North"], ["200 West"], ["200 N"], ["200 E"], ["200 W"], ["1050 West"], ["50 South"],
+      ["614 South", "South"], ["1420 South", "South"], ["820 North", "North"], ["2005 S & Broad St", "S & Broad St"], ["12-50 South", "South"],
       ["200 South"], ["200  South"], ["200 S"], ["300 East & 400 South"], ["300 East and 400 South"], ["300 East y 400 South"], ["300 East dan 400 South"],
       ["200 South, blok 1200"], ["200 South, Salt Lake City"], ["200 South and State St"], ["1200-1300 block of N Broad St"], ["8 Mile Road"], ["12  Mile Rd & Main St"], ["5th St & Market St"], ["1200 block of N Broad St"], ["1200  block of N Broad St"], ["Cuadra 1200 de N Broad St"],
     ];
@@ -365,9 +381,12 @@ try {
   }
 
   // --- The hourly clean-up --------------------------------------------------
-  // Every hourly job, each in a transaction of its own as pg_cron runs them.
+  // Every hourly job, those of the full hour and those a minute later, each
+  // sent as pg_cron sends it: all its statements at once. The 10 seconds that
+  // the first one waits are left out.
   const cleanUp = (database) => {
-    for (const job of sql("select command from cron.job where schedule = '0 * * * *' order by jobname", database).split("\n")) sql(job, database);
+    for (const job of sql("select command from cron.job where schedule in ('0 * * * *', '1,21,41 * * * *') order by schedule, jobname", database).split("\n"))
+      execFileSync(program("psql"), ["-h", dir, "-U", "postgres", "-d", database, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", job.replace("pg_sleep(10)", "pg_sleep(0)")], options);
   };
   // Supabase's Vault, and pg_net, which only counts what it is asked to send.
   sql(`create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
@@ -401,6 +420,8 @@ try {
       const order = sql("select string_agg(id::text, ' ' order by ctid) = string_agg(id::text, ' ' order by id) from public.profiles", "links");
       found.push(`${linked()} of ${marks} ${order}`);
     };
+    // With many accounts a row can also land in a gap that others left.
+    sql("insert into auth.users (is_anonymous) select true from generate_series(1, 400)", "links");
     const people = Array.from({ length: 6 }, (_, n) => person("links", n < 3));
     const [ana, ben, eve, cy, dee, fay] = people;
     // Each stays on the map for a few seconds more, set in the same step.
@@ -432,7 +453,24 @@ try {
     const said = [now, before].map((who) => sql(`select post_limit_count, post_limit_hour is null, sightings_posted from public.profiles where id = '${who}'`, "links")).join();
     return said === "2|f|2,0|t|1" || said;
   });
-  check("AUDIT.md 9.6, and the next vote counts right", () => {
+  check("...and the map squares with alerts keep no trace of when they were renewed", () => {
+    const [marks, order] = [
+      () => sql("select count(distinct xmin::text) from public.push_subscriptions", "links"),
+      () => sql("select string_agg(id::text, ' ' order by ctid) = string_agg(id::text, ' ' order by id) from public.push_subscriptions", "links"),
+    ];
+    for (let n = 0; n < 300; n += 30)
+      sql(`select public.push_create('https://web.push.apple.com/' || n, repeat('a', 87), repeat('b', 22), array[public.push_cell(39.95, -75.16)], repeat('c', 43)) from generate_series(${n}, ${n + 29}) n`, "links");
+    const renew = () => sql("select public.push_update(id, repeat('c', 43)) from public.push_subscriptions order by random() limit 5", "links");
+    renew();
+    const before = marks();
+    cleanUp("links");
+    const said = [marks(), order()];
+    renew();
+    cleanUp("links");
+    said.push(marks(), order());
+    return (before !== "1" && said.join() === "1,t,1,t") || `${before}, then ${said}`;
+  });
+  check("AUDIT.md 9.6, and the next votes add up", () => {
     const [leaves, stays] = [person("links"), person("links")];
     const pins = [seed("links"), seed("links")];
     for (const pin of pins) vote(leaves, pin, "confirm", "links");
@@ -446,7 +484,124 @@ try {
     sql(`update public.sightings set expires_at = now() + interval '1 hour' where id = '${pins[1]}'`, "links");
     vote(stays, pins[1], "confirm", "links");
     const kept = sql(`select confirm_count, expires_at > now() + interval '119 minutes' from public.sightings where id = '${pins[1]}'`, "links");
-    return (same && after === "0|1|1" && kept === "1|t") || `${same ? "unchanged" : "changed"}, then ${after}, then ${kept}`;
+    vote(stays, pins[0], "confirm", "links");
+    const switched = sql(`select confirm_count, dispute_count from public.sightings where id = '${pins[0]}'`, "links");
+    return (same && after === "1|1|1" && kept === "2|t" && switched === "2|0") || `${same ? "unchanged" : "changed"}, then ${after}, then ${kept}, then ${switched}`;
+  });
+
+  // --- What was deleted is gone ---------------------------------------------
+  {
+    // Two people who voted on a sighting that is over delete their accounts
+    // while the clean-up is between its steps, and the other way round.
+    sql("create function public.test_wait() returns trigger language plpgsql as 'begin perform pg_sleep(1); return null; end'", "meets");
+    const slow = (table, act) => {
+      sql(`create trigger a_wait after delete on public.${table} for each statement execute function public.test_wait()`, "meets");
+      return act().finally(() => sql(`drop trigger a_wait on public.${table}`, "meets"));
+    };
+    const over = () => sql("update public.sightings set expires_at = now()", "meets");
+    const after = (ms, text) => new Promise((go) => setTimeout(go, ms)).then(() => together(text, "meets"));
+    const cleaning = "select public.purge_expired_links()";
+    const leaving = (who) => asPerson(who, "select public.delete_my_account()");
+    const left = () => sql("select (select count(*) from public.sighting_votes) + (select count(*) from public.sighting_reporters) + (select count(*) from public.sighting_photos)", "meets");
+    const said = [];
+    for (const [cleaningAt, leavingAt] of [[0, 300], [300, 0]]) {
+      const [voters, poster] = [[person("meets"), person("meets"), person("meets")], person("meets", true)];
+      const pin = post(poster, "meets");
+      reserve(poster, pin, "meets");
+      for (const who of voters) vote(who, pin, "confirm", "meets");
+      over();
+      const errors = await slow("sighting_votes", () => Promise.all([after(cleaningAt, cleaning), ...[...voters.slice(0, 2), poster].map((who) => after(leavingAt, leaving(who)))]));
+      said.push([errors.map((error) => error ?? "ok").join(), left(), sql(`select count(*) from public.profiles where id in ('${[...voters, poster].join("','")}')`, "meets")].join(" "));
+    }
+    check("Accounts deleted during the clean-up don't stop it, nor it them", () => said.every((one) => one === "ok,ok,ok,ok 0 1") || said.join(" | "));
+
+    // A sighting that runs out while its deletion is under way. The clean-up
+    // waits for the deletion, and half a second later the deletion for the
+    // clean-up. Postgres ends the clean-up's first try, which waited longer.
+    sql(`create function public.test_hold() returns trigger language plpgsql as 'begin if current_setting(''icepik.who'', true) <> '''' then perform pg_sleep(1.5); end if; return old; end';
+         create function public.test_hold_new() returns trigger language plpgsql as 'begin perform pg_sleep(1.5); return new; end';
+         create trigger a_hold before delete on public.sighting_votes for each row execute function public.test_hold()`, "meets");
+    const poster = person("meets", true);
+    const pin = post(poster, "meets");
+    reserve(poster, pin, "meets");
+    vote(person("meets"), pin, "confirm", "meets");
+    sql(`update public.sightings set expires_at = clock_timestamp() + interval '800 milliseconds' where id = '${pin}'`, "meets");
+    const errors = await Promise.all([after(0, asPerson(poster, `select public.delete_my_sighting('${pin}')`)), after(1000, cleaning)]);
+    check("...nor does a sighting that is deleted as it runs out", () => {
+      const now = [errors.map((error) => error ?? "ok").join(), left(), sql("select count(*) from public.sightings where id = '" + pin + "'", "meets")].join(" ");
+      return now === "ok,ok 0 0" || now;
+    });
+
+    // A vote sent just before its sighting ends, and still on its way when the
+    // clean-up starts. The job waits for it: 2 seconds here, not 10.
+    const author = person("meets", true);
+    const last = post(author, "meets");
+    vote(person("meets"), last, "confirm", "meets");
+    const voter = person("meets");
+    sql(`drop trigger a_hold on public.sighting_votes; create trigger a_hold before insert on public.sighting_votes for each row execute function public.test_hold_new();
+         update public.sightings set expires_at = clock_timestamp() + interval '800 milliseconds' where id = '${last}'`, "meets");
+    const job = sql("select command from cron.job where jobname = 'purge-expired-links'", "meets").replace("pg_sleep(10)", "pg_sleep(2)");
+    const late = await Promise.all([after(0, asPerson(voter, voting(last, "confirm"))), after(1000, job)]);
+    check("A vote of the last moment brings its sighting back with its links, not without them", () => {
+      const now = sql(`select expires_at > now(), confirm_count, (select count(*) from public.sighting_votes v where v.sighting_id = s.id), (select count(*) from public.sighting_reporters r where r.sighting_id = s.id) from public.sightings s where id = '${last}'`, "meets");
+      return (late.every((error) => !error) && now === "t|2|2|1") || `${late.join()} ${now}`;
+    });
+
+    // A request that holds the accounts for 5 seconds as the clean-up starts,
+    // and a vote right after it.
+    sql("drop trigger a_hold on public.sighting_votes", "meets");
+    const [slowOne, quickOne, pinned] = [person("meets"), person("meets"), seed("meets")];
+    sql("update public.sightings set expires_at = now() where id <> '" + pinned + "'", "meets");
+    const began = Date.now();
+    const took = [];
+    const timed = (promise) => promise.then((error) => (took.push(Date.now() - began), error));
+    const said2 = await Promise.all([
+      after(0, `update public.profiles set votes_cast = votes_cast where id = '${slowOne}'; select pg_sleep(5)`),
+      timed(after(700, asPerson(quickOne, voting(pinned, "confirm")))),
+      after(300, cleaning),
+    ]);
+    check("A slow request at the full hour doesn't keep the clean-up away, and the votes of others don't wait for it", () => {
+      const all = `${said2.map((error) => error ?? "ok")} ${left()} ${took[0] < 3500 ? "soon" : took[0]}`;
+      return all === "ok,ok,ok 1 soon" || all;
+    });
+
+    // The photos of a Disputed sighting that is deleted at that moment. The
+    // deletion holds the sighting, the clean-up its photos.
+    const reporter = person("meets", true);
+    const doubted = post(reporter, "meets");
+    sql(`select public.photo_uploaded('${reserve(reporter, doubted, "meets")}')`, "meets");
+    for (let n = 0; n < 2; n++) vote(person("meets"), doubted, "dispute", "meets");
+    sql(`create trigger a_hold before delete on public.sighting_votes for each row execute function public.test_hold()`, "meets");
+    const both = await Promise.all([after(0, asPerson(reporter, `select public.delete_my_sighting('${doubted}')`)), after(1000, "select public.purge_disputed_photos()")]);
+    check("The photos of a Disputed sighting go, even if it is deleted at that moment", () => {
+      const now = [...both.map((error) => error ?? "ok"), sql(`select count(*) from public.sighting_photos where sighting_id = '${doubted}'`, "meets")].join();
+      return now === "ok,ok,0" || now;
+    });
+  }
+  check("After the clean-up, no statistics and no file still hold who posted, who voted or a list of map squares that is gone", () => {
+    const people = Array.from({ length: 40 }, (_, n) => person("gone", n < 10));
+    const pins = people.slice(0, 10).map((who) => post(who, "gone"));
+    for (const [n, who] of people.entries()) if (n >= 10) vote(who, pins[n % 10], n % 3 ? "confirm" : "dispute", "gone");
+    sql("select public.push_create('https://web.push.apple.com/private' || n, repeat('a', 87), repeat('b', 22), array[public.push_cell(39 + n * 0.1, -75.16)], repeat('c', 43)) from generate_series(1, 40) n", "gone");
+    // Two bytes of each square are the same everywhere, so look for all eight.
+    const squares = sql("select encode(int8send(cells[1]), 'hex') from public.push_subscriptions", "gone").split("\n").map((hex) => Buffer.from(hex, "hex").reverse());
+    sql("analyze", "gone");
+    const TABLES = ["sighting_votes", "sighting_reporters", "push_subscriptions"];
+    const look = () => {
+      sql("analyze", "gone");
+      execFileSync(program("psql"), ["-h", dir, "-U", "postgres", "-d", "gone", "-X", "-q", "-c", "checkpoint"], options);
+      const samples = sql(`select count(*) from pg_stats where schemaname = 'public' and tablename in ('${TABLES.join("','")}') and attname not in ('id', 'created_on', 'expires_on')`, "gone");
+      const files = sql(`select pg_relation_filepath(c.oid) from pg_class c where c.relnamespace = 'public'::regnamespace and (c.relname in ('${TABLES.join("','")}')
+        or c.oid in (select indexrelid from pg_index where indrelid::regclass::text in ('${TABLES.join("','")}')))`, "gone").split("\n");
+      const bytes = files.map((file) => readFileSync(join(data, file)));
+      const holds = (what) => what.filter((part) => bytes.some((file) => file.includes(part))).length;
+      return [samples, holds(people.map((id) => Buffer.from(id.replaceAll("-", ""), "hex"))), holds(squares), holds([Buffer.from("apple.com/private")])].join();
+    };
+    const before = look();
+    sql("update public.sightings set expires_at = now(); select public.push_delete(id, repeat('c', 43)) from public.push_subscriptions", "gone");
+    cleanUp("gone");
+    const now = look();
+    return (before.endsWith(",40,40,1") && now === "0,0,0,0") || `${before}, then ${now}`;
   });
 
   // --- The migration --------------------------------------------------------
@@ -468,20 +623,31 @@ try {
     drop function public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations cascade;
     delete from cron.job where jobname in ('purge-translations', 'purge-push-subscriptions');`;
   const migration = () => read("migrations/20261229_database_fixes.sql");
-  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229.
+  const upkeep = () => read("migrations/20261230_database_upkeep.sql");
+  // Its last lines, which should all say true.
+  const says = (text, database) => sql(text, database).split("\n").at(-1);
+  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230.
   const query = readFileSync(new URL("../docs/database-handoff.md", import.meta.url), "utf8").match(/```sql\n(select '20261116[^`]+)```/)[1];
   const files = (database) => sql(query, database).split("\n").map((line) => line.at(-1)).join("");
   const seen = [];
-  check("The new migration, on an older project and run twice, makes the same as icepik_schema.sql", () => {
+  check("The last two migrations, on an older project and run twice, make the same as icepik_schema.sql", () => {
     sql(OLDER, "before");
     sql(read("migrations/20261217_sighting_photos.sql"), "before");
     if (sql(EVERYTHING, "before") === sql(EVERYTHING, "fresh")) return "the older project was no older";
     seen.push(files("before"));
-    const said = [1, 2].map(() => sql(migration(), "before"));
-    if (!said.every((text) => /^(t\|)+t$/.test(text.split("\n").at(-1)))) return `its last lines say ${said.join(" and ")}`;
+    const said = [migration, migration].map((file) => says(file(), "before"));
+    seen.push(files("before"));
+    said.push(...[upkeep, upkeep].map((file) => says(file(), "before")));
+    if (!said.every((text) => /^(t\|)+t$/.test(text))) return `their last lines say ${said.join(" and ")}`;
+    // The last line but one says so when a request may take longer than the
+    // clean-up waits.
+    sql("alter role authenticated set statement_timeout = '15s'", "before");
+    const slower = says(upkeep(), "before");
+    sql("alter role authenticated set statement_timeout = '8s'", "before");
+    if (slower !== "t|t|t|t|f|t") return `with a longer time limit its last lines say ${slower}`;
     return differs("before", "fresh");
   });
-  check("...and again when the two migrations before it ran again, as the steps say", () => {
+  check("...and again when the two migrations before them ran again, as the steps say", () => {
     seen.push(files("before"));
     for (const file of ["20261116_recovery_keys.sql", "20261217_sighting_photos.sql"]) {
       sql(read(`migrations/${file}`), "before");
@@ -489,31 +655,34 @@ try {
     }
     if (differs("before", "fresh") === true) return "nothing was brought back";
     sql(migration(), "before");
+    seen.push(files("before"));
+    sql(upkeep(), "before");
     return differs("before", "fresh");
   });
-  check("Without alerts and translations, which it doesn't need, it runs too, twice", () => {
+  check("Without alerts and translations, which they don't need, they run too, twice", () => {
     sql(OLDER + NO_ALERTS, "bare");
     sql(read("migrations/20261217_sighting_photos.sql"), "bare");
-    for (let time = 0; time < 2; time++) sql(migration(), "bare");
+    for (const file of [migration, migration, upkeep, upkeep]) sql(file(), "bare");
     seen.push(files("bare"));
     return true;
   });
-  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttf,ttttt,ttftt,ttttf,tftft" || seen.join());
-  check("Where the photo migration or the recovery keys are missing, it stops before it changes anything", () => {
+  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttff,tttttf,tttttt,ttfttt,ttttff,tttttf,tftftt" || seen.join());
+  check("Where a migration before them is missing, they stop before they change anything", () => {
     const wrong = [];
-    for (const [missing, file] of [
+    for (const [missing, file, runs = migration] of [
       ["drop table public.sighting_photos cascade", "20261217"],
       ["drop table public.recovery_keys cascade", "20261116"],
       ["create or replace function public.delete_my_account() returns void language sql as 'select null::void'", "20261217"],
       ["drop function public.request_photo_purge", "20261217"],
       ["drop function public.signed_in_with_password_recently", "20261116"],
       ["drop table public.sightings cascade", "icepik_schema.sql"],
+      ["select 1", "20261229", upkeep],
     ]) {
       copy("missing", "bare");
       sql(OLDER + missing, "missing");
       const before = sql(EVERYTHING, "missing");
       try {
-        sql(migration(), "missing");
+        sql(runs(), "missing");
         wrong.push(`${file}: it ran`);
       } catch (error) {
         if (!error.message.includes("Stopped before changing anything") || !error.message.includes(file)) wrong.push(error.message);
