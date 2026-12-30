@@ -2974,14 +2974,14 @@ The most serious points: 5.1 (a new recovery key can be lost without a word) and
 
 ## Found by the review of pull request 46, 30 December 2026 (areas 5 to 7)
 
-Fixed, each with a check that fails without the fix:
+Fixed. Where a check is named, it fails without the fix:
 
 - Alerts: after the security check couldn't load, "Turn on alerts" loads it again. Before, only unticking the box or leaving the screen helped (`recovery-flows.mjs --only security`).
 - "Connection lost" waits while "You were logged out of your saved account" is on the screen. Before, it took its place, and the "Log in" button was gone (`recovery-flows.mjs --only sessions`).
 - A reset without an answer: the form says to press "Reset password" again, because only that shows the new recovery key.
 - Small fixes for alerts (`alerts-flows.mjs --only sync,teardown`).
 - With 200% text the buttons of "You were logged out of your saved account" were off the screen on phones. They go below the text now, and at normal text size nothing moves (`recovery-flows.mjs --only sessions`). A layout change, approved by the owner on 30 December 2026.
-- On the first visit on phones narrower than about 356 px, the security check covered the last language choices, and they couldn't be scrolled free. There is more room to scroll now. A layout change, approved the same day.
+- On the first visit on phones narrower than about 356 px, the security check covered the last language choices, and they couldn't be scrolled free. There is more room to scroll now (measured by hand at 320x568: 77 px covered before, 1 px after). A layout change, approved the same day.
 
 Really rare, so left alone. "Seen" was tried in a browser, "read" was only found in the code:
 
