@@ -1329,6 +1329,35 @@ if (wants("sync")) {
   check("Location blocked: the last-opened spot is forgotten, on the server too", (await readCopy(page, ["last"]))?.last === null && (await settle()));
   await alerts(page, "updateAlertSettings", { lastLocation: false });
 
+  // Allowed only once, or reset: the browser would ask again.
+  await context.grantPermissions(["notifications", "geolocation"], { origin: url });
+  await alerts(page, "updateAlertSettings", { lastLocation: true });
+  await reload(page);
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last, 10000, "the last spot").catch(() => undefined);
+  const again = Boolean((await readCopy(page, ["last"]))?.last);
+  await context.clearPermissions();
+  await answerIs("denied");
+  await sleep(1500);
+  const state = await page.evaluate(async () => (await navigator.permissions.query({ name: "geolocation" })).state);
+  check("Location allowed only once: the last-opened spot stays, on the server too", again && state === "prompt" && Boolean((await readCopy(page, ["last"]))?.last), `${again}, ${state}`);
+  const hint = async () => {
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    await page.click('#profile-menu [data-tab="alerts"]');
+    await opened(page);
+    await sleep(500);
+    const text = await page.locator(".settings").innerText();
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".modal", { state: "detached" });
+    return /near the spot where you most recently opened/.test(text) ? /there is no spot to watch/.test(text) : null;
+  };
+  check("...and the Alerts screen doesn't say that there is none", (await hint()) === false);
+  await context.grantPermissions(["notifications"], { origin: url });
+  await reload(page);
+  await waitFor(async () => (await readCopy(page, ["last"]))?.last === null, 5000, "the spot to go").catch(() => undefined);
+  await sleep(600);
+  check("...and with location blocked, it goes at the next open, and the screen says so", (await hint()) === true && (await readCopy(page, ["last"]))?.last === null);
+  await alerts(page, "updateAlertSettings", { lastLocation: false });
+
   // Places renamed or removed on the map.
   await page.evaluate(() => {
     localStorage.setItem("icepik.places", JSON.stringify({ work: JSON.parse(localStorage.getItem("icepik.places")).work }));
@@ -1566,6 +1595,35 @@ if (wants("teardown")) {
     r.log.includes("unsubscribe") && !r.seen.workers && !r.seen.database && r.s.on === false,
     `${r.log.join(",")} | ${JSON.stringify(r.seen)}`,
   );
+  const goes = async () => {
+    const left = (await mockRows()).length;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
+    return [left === 1 && (await mockRows()).length === 0, `${left} rows, then ${(await mockRows()).length}`];
+  };
+  check("...and the server's row goes once the connection is back", ...(await goes()));
+  await clearMockRows();
+
+  // Closed while the server doesn't answer: no alert may come any more.
+  await enableWith(page);
+  let first = true;
+  await page.route(`${url}/`, (route) => {
+    if (!first || !route.request().headers()["next-action"]) return route.continue();
+    first = false;
+  });
+  await page.evaluate(() => {
+    window.__alertLog.length = 0;
+    void window.__icepikAlerts.disableAlerts();
+  });
+  const stops = () => page.evaluate(() => window.__alertLog.some((e) => e.name === "unsubscribe"));
+  await waitFor(stops, 3000, "the subscription to end").catch(() => undefined);
+  check("Turning off on a connection that hangs: the phone stops at once, not after the server's 10 seconds", await stops());
+  const kept = (await mockRows()).length;
+  await reload(page);
+  await waitFor(async () => (await settings(page)).on === false && (await mockRows()).length === 0, 10000, "the row to go").catch(() => undefined);
+  await page.unroute(`${url}/`);
+  check("...and closed meanwhile, the next open deletes the server's row", kept === 1 && (await settings(page)).on === false && (await mockRows()).length === 0, `${kept} rows, then ${(await mockRows()).length}`);
+  if ((await settings(page)).on) await alerts(page, "disableAlerts");
   await clearMockRows();
 
   // Clear this device, on /.
@@ -1607,6 +1665,24 @@ if (wants("teardown")) {
   await waitFor(async () => (await mockRows()).length === 0, 5000, "the row to go").catch(() => undefined);
   check("Clear this device while the connection hangs: the server's row goes once it is back", stuck > 0 && (await mockRows()).length === 0, `${(await mockRows()).length} rows, ${stuck} requests`);
   await page.unroute(`${url}/`);
+  await clearMockRows();
+
+  // And without any connection.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await agree(page);
+  await savePlaces(page);
+  await enableWith(page);
+  await page.route(`${url}/`, (route) => (route.request().headers()["next-action"] ? route.abort() : route.fallback()));
+  await page.click(rail ? ".rail-settings" : ".panel-settings");
+  await page.click('#profile-menu [data-tab="privacy"]');
+  await opened(page);
+  await page.click('[data-opens="clear"]');
+  await holdToTheEnd(page);
+  await page.click(".modal .danger-button");
+  await page.waitForSelector(".consent-text", { timeout: 30000 });
+  await sleep(1000);
+  await page.unroute(`${url}/`);
+  check("Clear this device offline: the server's row goes once the connection is back", ...(await goes()));
   await clearMockRows();
 
   // Clear this device while alerts are being turned on, before the server's

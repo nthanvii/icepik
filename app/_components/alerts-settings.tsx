@@ -5,6 +5,7 @@ import {
   alertSupport,
   useAlertSupport,
   disableAlerts,
+  keepsLastSpot,
   enableAlerts,
   prepareAlerts,
   releaseAlerts,
@@ -64,6 +65,18 @@ export function AlertsSettings({
   const shows = (...pages: AlertsPage[]) => !page || pages.some((name) => here.includes(name));
   const settings = useAlertSettings();
   const location = useLocationAnswer();
+  // The hint of the last-opened option says so when there is no spot.
+  const [keepsSpot, setKeepsSpot] = useState(false);
+  const findsSpot = location === "granted" || location === "unavailable" || (settings.lastLocation && keepsSpot);
+  useEffect(() => {
+    let cancelled = false;
+    void keepsLastSpot().then((keeps) => {
+      if (!cancelled) setKeepsSpot(keeps);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [location, settings.lastLocation]);
   const support = useAlertSupport();
   const [ready, setReady] = useState(false);
   // The warning's box: unticked each time the screen opens.
@@ -492,7 +505,7 @@ export function AlertsSettings({
               ref={lastSwitch}
               id="last"
               label={alertText("lastLabel")}
-              hint={alertText(location === "granted" || location === "unavailable" ? "lastHint" : "lastHintNoLocation")}
+              hint={alertText(findsSpot ? "lastHint" : "lastHintNoLocation")}
               checked={settings.lastLocation}
               onChange={(on) => {
                 if (on) setConfirmLast(true);
