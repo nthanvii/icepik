@@ -51,19 +51,19 @@ export function perform(action, handle, choices, { list, then }) {
 }
 
 // --- Why ----------------------------------------------------------------
-// Asks for the reason, then for the passkey. takeOff: the report was confirmed.
-function reason({ action, handle, list, more, choices = {}, takeOff = false, then }) {
-  let back;
+// Asks for the reason, then for the passkey. confirmed: the report needs a
+// second moderator. takeOff: its text and photos can come off the map at once.
+function reason({ action, handle, list, more, choices = {}, confirmed = false, takeOff = false, then }) {
   const radios = Object.entries(T.choices).map(([value, label]) =>
     h("label", { class: "choice" }, h("input", { type: "radio", name: "reason", value, required: true }), label),
   );
   const box = takeOff && h("input", { type: "checkbox", checked: true });
   const submit = (event) => {
     event.preventDefault();
-    const chosen = new FormData(event.target).get("reason");
-    perform(action, handle, { reason: chosen, ...choices, ...(box ? { take_off: box.checked } : {}) }, { list, then: (said) => then(said, back) });
+    const chosen = { reason: new FormData(event.target).get("reason"), ...choices, ...(confirmed ? { take_off: Boolean(box) && box.checked } : {}) };
+    perform(action, handle, chosen, { list, then: (said) => then(said, chosen) });
   };
-  back = aside([
+  const back = aside([
     h(
       "main",
       {},
@@ -72,7 +72,7 @@ function reason({ action, handle, list, more, choices = {}, takeOff = false, the
         "form",
         { method: "post", onsubmit: submit },
         h("fieldset", { "aria-labelledby": "why" }, radios),
-        takeOff && h("p", {}, T.secondHasToAgree),
+        confirmed && h("p", {}, T.secondHasToAgree),
         box && h("label", { class: "choice" }, box, T.takeOffNow),
         h("p", { class: "note" }, T.logged(T.more[more](latest.left[more]))),
         h(
@@ -87,6 +87,18 @@ function reason({ action, handle, list, more, choices = {}, takeOff = false, the
   say();
 }
 
+export function hideReport(report) {
+  const confirmed = report.needs_second;
+  // A disputed report's photos aren't listed, but the map still has them.
+  const takeOff = confirmed && !report.taken_off && (report.text !== null || report.photos.length > 0 || report.status === "disputed");
+  reason({ action: "hide", handle: report.handle, list: "reports", more: confirmed ? "ask_hide" : "hide", confirmed, takeOff, then: finished("reports") });
+}
+
+// The actions without a reason of their own go straight to the passkey.
+export const restore = (report) => perform("restore", report.handle, {}, { list: "hidden", then: finished("hidden") });
+export const lift = (block) => perform("lift", block.handle, {}, { list: "blocks", then: finished("blocks") });
+export const answer = (request, yes) => perform(yes ? "yes" : "no", request.handle, {}, { list: "waiting", then: finished("waiting") });
+
 // --- The account behind a report -----------------------------------------
 export function seeAccount(report, list) {
   reason({ action: "open", handle: report.handle, list, more: "open", then: (said) => showAccount(said.account, list) });
@@ -94,9 +106,11 @@ export function seeAccount(report, list) {
 
 // After an action on the account or a report: back to the list, with what
 // happened.
-export const finished = (list) => (answer) => {
-  const done = answer.done === "blocked" && answer.asked ? "blockedAndAsked" : answer.done;
-  go(list, { message: T.done[done](answer.days) });
+export const finished = (list) => (answered, chosen) => {
+  let { done } = answered;
+  if (done === "blocked" && answered.asked) done = "blockedAndAsked";
+  if (done === "asked" && chosen?.take_off) done = "askedAndTakenOff";
+  go(list, { message: T.done[done](answered.days) });
 };
 
 function showAccount(account, list) {

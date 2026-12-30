@@ -1,6 +1,6 @@
 // The four lists. Text from reports only ever becomes text on the page, and a
 // photo is fetched when somebody asks to see it.
-import { seeAccount } from "./actions.js";
+import { answer, hideReport, lift, restore, seeAccount } from "./actions.js";
 import { h } from "./dom.js";
 import { ask, Gone, photoUrl, say, session, show, used } from "./session.js";
 import { T } from "./texts.js";
@@ -107,7 +107,16 @@ const listOf = (items, empty) => (items.length ? items : [h("p", { class: "note"
 const button = (label, about, onclick) => h("button", { type: "button", "aria-describedby": about, onclick }, label);
 const accountButton = (report, list) => (about) => [button(T.seeAccount, about, () => seeAccount(report, list))];
 
-const live = (report) => card(report, { buttons: accountButton(report, "reports") });
+// One that I have asked to hide, with its text off already, has nothing left to
+// ask for.
+const live = (report) =>
+  card(report, {
+    lines: [report.asked && T.youAskedHide],
+    buttons: (about) => [
+      !(report.asked && report.taken_off) && button(report.needs_second ? T.askHide : T.hide, about, () => hideReport(report)),
+      ...accountButton(report, "reports")(about),
+    ],
+  });
 
 const LISTS = {
   reports(said) {
@@ -129,6 +138,13 @@ const LISTS = {
         ? card(request.report, { buttons: ["block", "delete", "lift"].includes(request.what) ? accountButton(request.report, "waiting") : undefined })
         : h("p", { class: "note" }, T.reportLeft),
       h("p", {}, T.reasonGiven(T.reasons[request.reason])),
+      h(
+        "div",
+        { class: "actions" },
+        h("button", { type: "button", "aria-describedby": "with-passkey", onclick: () => answer(request, false) }, T.no),
+        h("button", { type: "button", class: "primary", "aria-describedby": "with-passkey", onclick: () => answer(request, true) }, T.yes[request.what]),
+        h("span", { id: "with-passkey", class: "note" }, T.bothWithPasskey),
+      ),
     ];
   },
   hidden({ hidden }) {
@@ -138,9 +154,11 @@ const LISTS = {
         hidden.map((report) => {
           const textOnly = report.taken_off;
           const by = textOnly ? T.textTakenOffBy : T.hiddenBy;
+          const label = report.restore_needs_second ? T.askRestore : textOnly ? T.restoreText : T.restore;
           return card(report, {
             marks: textOnly ? [T.stillOnMap] : [],
-            lines: [by(report.moderators, hourOf(report.hour), T.reasons[report.reason])],
+            lines: [by(report.moderators, hourOf(report.hour), T.reasons[report.reason]), report.asked && T.youAskedRestore],
+            buttons: (about) => [!report.asked && button(label, about, () => restore(report))],
           });
         }),
         T.noneHidden,
@@ -151,14 +169,18 @@ const LISTS = {
     return [
       title(T.blocksHiding, true),
       ...listOf(
-        blocks.map((block) =>
-          h(
+        blocks.map((block, i) => {
+          const about = `block-${i}`;
+          return h(
             "section",
             { class: "block" },
-            h("h2", {}, T.blockedBy(block.moderators, hourOf(block.hour), T.reasons[block.reason])),
+            h("h2", { id: about }, T.blockedBy(block.moderators, hourOf(block.hour), T.reasons[block.reason])),
             block.report ? card(block.report) : h("p", { class: "note" }, T.reportLeft),
-          ),
-        ),
+            block.asked
+              ? h("p", {}, T.youAskedLift)
+              : h("div", { class: "actions" }, button(block.lift_needs_second ? T.askLift : T.lift, about, () => lift(block))),
+          );
+        }),
         T.noBlocks,
       ),
     ];

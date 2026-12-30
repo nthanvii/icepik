@@ -14,10 +14,10 @@ import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing, lists, account", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists, account, actions", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing", "lists", "account"];
+const PARTS = ["login", "timing", "lists", "account", "actions"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -60,7 +60,7 @@ async function main() {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
     database.db("delete from moderation.sessions");
-    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows }[part]();
+    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows }[part]();
   }
   search();
 }
@@ -561,6 +561,177 @@ async function accountFlows() {
 
   check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
   await context.close();
+}
+
+// --- Each action ------------------------------------------------------------
+const press = (locator, name) => locator.getByRole("button", { name, exact: true }).click();
+// The request that "Waiting" shows now, as its whole text.
+async function waitingFor(page) {
+  await tab(page, "Reports").click();
+  await heading(page, "Reports").waitFor();
+  await page.locator("nav").getByRole("button", { name: /^Waiting/ }).click();
+  await heading(page, "One request at a time").waitFor();
+  return texts(page.locator("main"));
+}
+const giveReason = async (page, label = "Not true") => {
+  await choose(page, label);
+  await goOn(page);
+};
+
+async function actionFlows() {
+  await world();
+  const dee = await inBrowser("Dee");
+  const eli = await inBrowser("Eli");
+  const page = dee.page;
+  const other = eli.page;
+  const list = async (who = page) => {
+    await open(who, "Reports", "Reports");
+    await card(who, TEXTS.take).waitFor();
+  };
+  await list();
+
+  // Hiding a report that fewer than two confirmed.
+  await press(card(page, TEXTS.door), "Hide");
+  await why(page, "Why do you want to hide this report?");
+  check("hide: how often still, and no word of a second one", (await texts(page.locator("main"))).includes("You can hide 5 more reports this hour.") && (await page.getByRole("checkbox").count()) === 0 && !(await texts(page.locator("main"))).includes("second moderator"));
+  await giveReason(page, "Threat, or calls for hurting someone");
+  check("hide: done, and gone from the list", (await said(page, "The report is hidden.")) && (await shown(heading(page, "Reports"))) && (await card(page, TEXTS.door).count()) === 0);
+  check("after an action the list's heading has the focus", await heading(page, "Reports").evaluate((e) => e === document.activeElement));
+
+  // Asking to hide confirmed ones, with and without taking the text off.
+  await press(card(page, TEXTS.man), "Ask to hide");
+  await why(page, "Why do you want to hide this report?");
+  const confirmed = await texts(page.locator("main"));
+  const box = page.getByLabel("Take its text and photos off the map now");
+  check("ask to hide: the second moderator, a ticked box, and how often still", confirmed.includes("Two or more people confirmed it, so a second moderator has to agree.") && (await box.isChecked()) && confirmed.includes("You can ask 3 more times this hour."), confirmed);
+  await giveReason(page, "Shows who someone is: name, home, face, license plate");
+  check("ask to hide: its text is off at once", await said(page, "Its text and photos are off the map. A second moderator has to agree to hide the report."));
+  await card(page, PLACES.man).waitFor();
+  const offCard = await texts(card(page, PLACES.man));
+  check("and the card says so, with nothing left to ask", offCard.includes("Its text and photos have been taken off the map.") && offCard.includes("You have asked to hide it.") && (await card(page, PLACES.man).getByRole("button", { name: "Ask to hide" }).count()) === 0, offCard);
+
+  await press(card(page, TEXTS.north), "Ask to hide");
+  await choose(page, "Not true");
+  await box.uncheck();
+  await goOn(page);
+  check("ask to hide without taking the text off", (await said(page, "Asked. A second moderator has to agree.")) && (await shown(card(page, TEXTS.north).getByText("You have asked to hide it."))));
+  await press(card(page, TEXTS.north), "Ask to hide");
+  await choose(page, "Not true");
+  await box.uncheck();
+  await goOn(page);
+  check("asking the same twice is no second moderator", await said(page, "You have asked for this yourself. Another moderator has to agree."));
+
+  // The second moderator says no to one and yes to the other.
+  let decided = 0;
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    const request = await waitingFor(other);
+    seen.push(request);
+    if (request.includes(TEXTS.north)) {
+      await press(other, "Yes, hide it");
+      if (await said(other, "The report is hidden.")) decided++;
+    } else {
+      await press(other, "No");
+      if (await said(other, "You said no.")) decided++;
+    }
+  }
+  check("waiting: one said no, one said yes, each with a passkey", decided === 2 && seen.every((request) => request.includes("Hide this report? Two or more people confirmed it.") && request.includes("both with your passkey")), seen.join(" | "));
+  check("then nothing waits for that one", (await waitingFor(other)).includes("No request waits for you."));
+
+  // Restoring.
+  await open(page, "Hidden", "Hidden reports");
+  const hiddenCards = [await texts(card(page, TEXTS.door)), await texts(card(page, TEXTS.north)), await texts(card(page, TEXTS.man))];
+  check("hidden: one by one, by two, and the text alone", /Hidden by Dee around .*: threat/.test(hiddenCards[0]) && /Hidden by Dee and Eli around .*: not true/.test(hiddenCards[1]) && hiddenCards[2].includes("still on the map"), hiddenCards.join(" | "));
+  await press(card(page, TEXTS.door), "Restore");
+  check("restore: with the passkey, no reason", (await said(page, "The report is back.")) && (await card(page, TEXTS.door).count()) === 0);
+  await press(card(page, TEXTS.man), "Restore the text");
+  check("restore the text", await said(page, "The report is back."));
+  await press(card(page, TEXTS.north), "Ask to restore");
+  check("what two hid, two restore", (await said(page, "Asked. A second moderator has to agree.")) && (await shown(card(page, TEXTS.north).getByText("You have asked to restore it."))) && (await card(page, TEXTS.north).getByRole("button").count()) === 0);
+  const back = await waitingFor(other);
+  check("waiting: a request to restore", back.includes("Restore this report? Two moderators hid it.") && back.includes(TEXTS.north), back);
+  await press(other, "Yes, restore it");
+  check("yes, restore it", await said(other, "The report is back."));
+
+  // Blocking a new account, and lifting that.
+  await list();
+  await seeAccountOf(page, TEXTS.door);
+  await press(page, "7 days");
+  await why(page, "Why do you want to block this account?");
+  check("block: a reason, and how often still", (await texts(page.locator("main"))).includes("You can block 3 more times this hour."));
+  await page.getByRole("button", { name: "Cancel" }).click();
+  check("Cancel goes back to the account", (await shown(page.getByRole("heading", { level: 1, name: /^Case/ }))) && (await page.getByRole("button", { name: "7 days" }).evaluate((e) => e === document.activeElement)));
+  await press(page, "7 days");
+  await giveReason(page, "Threat, or calls for hurting someone");
+  check("block for 7 days", await said(page, "The account is blocked for 7 days."));
+  await open(page, "Blocks", "Blocks that still hide a report");
+  await press(page.locator("section.block"), "Lift this block");
+  check("lift this block", (await said(page, "The block is lifted.")) && (await shown(page.getByText("No block hides a report."))));
+
+  // An account that posted a lot: longer takes two, and so does lifting that.
+  await list();
+  await seeAccountOf(page, PLACES.money, "The same text again and again");
+  await press(page, "30 days");
+  await giveReason(page, "The same text again and again");
+  check("a big account: 1 day, the rest waits", await said(page, "The account is blocked for 1 day. The rest waits for a second moderator."));
+  const longer = await waitingFor(other);
+  check("waiting: a request to block for longer", longer.includes("Block this account for 30 days?") && longer.includes(PLACES.money), longer);
+  await press(card(other, PLACES.money), "See the account");
+  await giveReason(other, "The same text again and again");
+  check("from there the account can be seen", await shown(other.getByRole("heading", { level: 1, name: /^Case/ })));
+  await press(other, "Back");
+  await heading(other, "One request at a time").waitFor();
+  await press(other, "Yes, block it");
+  check("yes, block it", await said(other, "The account is blocked."));
+  await open(page, "Blocks", "Blocks that still hide a report");
+  check("blocks: by both", /By (Dee and Eli|Eli and Dee) around/.test(await texts(page.locator("section.block"))));
+  await press(page.locator("section.block"), "Ask to lift this block");
+  check("ask to lift a block of two", (await said(page, "Asked. A second moderator has to agree.")) && (await shown(page.getByText("You have asked to lift it."))));
+  // The judged report leaves the map by its own.
+  database.db(`delete from public.sightings where location_label = ${sql(PLACES.money)}`);
+  const lifting = await waitingFor(other);
+  check("waiting: a request to lift, after the report has left", lifting.includes("Lift this block? Two moderators agreed on it.") && lifting.includes("The report it was made from has left the map."), lifting);
+  await press(other, "Yes, lift it");
+  check("yes, lift it", await said(other, "The block is lifted."));
+
+  // Asking to delete an account.
+  await list();
+  await seeAccountOf(page, TEXTS.north);
+  await press(page, "Ask to delete this account");
+  await why(page, "Why do you want to delete this account?");
+  check("delete: a reason, and how often still", (await texts(page.locator("main"))).includes("You can ask 1 more time this hour."));
+  await giveReason(page);
+  check("delete: blocked at once, deleting waits", await said(page, "The account is blocked for 30 days. The rest waits for a second moderator."));
+  const deleting = await waitingFor(other);
+  check("waiting: a request to delete", deleting.includes("Delete this account?"), deleting);
+  await press(other, "Yes, delete it");
+  check("yes, delete it", await said(other, "The account is blocked."));
+
+  // What has changed meanwhile, and what is no longer allowed.
+  await list();
+  await press(card(page, TEXTS.take), "Hide");
+  await choose(page, "Not true");
+  database.db(`update public.sightings set expires_at = now() where description = ${sql(TEXTS.take)}`);
+  await goOn(page);
+  check("a report that left meanwhile: nothing was done, and the list again", (await said(page, "This has changed meanwhile. Nothing was done.")) && (await shown(heading(page, "Reports"))));
+
+  await open(page, "Reports", "Reports");
+  await seeAccountOf(page, TEXTS.man);
+  database.db(`delete from public.sighting_reporters where sighting_id in (select id from public.sightings where description = ${sql(TEXTS.man)})`);
+  await press(page, "1 day");
+  await giveReason(page);
+  check("an author who deleted the account meanwhile", await said(page, "The author has deleted the account. Nothing can be blocked."));
+
+  await open(page, "Reports", "Reports");
+  database.db("update moderation.limits set an_hour = 0 where what = 'hide_ownerless' or what = 'ask_hide'");
+  await press(card(page, TEXTS.man), "Ask to hide");
+  await giveReason(page);
+  check("over the limit: nothing was done, and the question stays", (await said(page, "You have reached the limit for this. Nothing was done.")) && (await heading(page, "Why do you want to hide this report?").isVisible()));
+  database.db("update moderation.limits set an_hour = case what when 'ask_hide' then 3 else 20 end where what = 'hide_ownerless' or what = 'ask_hide'");
+
+  check("no errors, no blocked content, nothing fetched elsewhere", !dee.problems.length && !eli.problems.length, [...dee.problems, ...eli.problems].join(" | "));
+  await dee.context.close();
+  await eli.context.close();
 }
 
 // --- What no answer may hold ----------------------------------------------

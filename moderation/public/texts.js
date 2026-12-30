@@ -110,6 +110,21 @@ export const T = {
 
   wentWrong: "That didn’t work.",
 
+  // What can be done from the lists.
+  hide: "Hide",
+  askHide: "Ask to hide",
+  restore: "Restore",
+  restoreText: "Restore the text",
+  askRestore: "Ask to restore",
+  lift: "Lift this block",
+  askLift: "Ask to lift this block",
+  youAskedHide: "You have asked to hide it.",
+  youAskedRestore: "You have asked to restore it.",
+  youAskedLift: "You have asked to lift it.",
+  no: "No",
+  yes: { hide: "Yes, hide it", restore: "Yes, restore it", block: "Yes, block it", delete: "Yes, delete it", lift: "Yes, lift it" },
+  bothWithPasskey: "both with your passkey",
+
   // Why, before an action.
   seeAccount: "See the account",
   why: {
@@ -146,7 +161,8 @@ export const T = {
     restored: () => "The report is back.",
     lifted: () => "The block is lifted.",
     refused: () => "You said no.",
-    blocked: (days) => (days === 1 ? "The account is blocked for 1 day." : `The account is blocked for ${days} days.`),
+    // After a yes to a request the database doesn't say for how long.
+    blocked: (days) => (days === undefined ? "The account is blocked." : days === 1 ? "The account is blocked for 1 day." : `The account is blocked for ${days} days.`),
     blockedAndAsked: (days) => `The account is blocked for ${days === 1 ? "1 day" : `${days} days`}. The rest waits for a second moderator.`,
   },
   failed: {
