@@ -182,6 +182,8 @@ export async function startSite() {
   const { default: handler } = await import(`../../moderation/api/call.js?instance=${++instances}`);
   const types = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
   let current = handler;
+  // Everything the server function said, for the search of what mustn't be there.
+  const answers = [];
 
   const { server, port } = await listen(async (req, res, body) => {
     const path = new URL(req.url, "http://site").pathname;
@@ -192,7 +194,9 @@ export async function startSite() {
     if (path === "/api/call") {
       const given = Object.fromEntries(Object.entries(req.headers).map(([name, value]) => [name, String(value)]));
       const answer = await current.fetch(new Request(`http://${req.headers.host}${path}`, { method: req.method, headers: given, body: ["GET", "HEAD"].includes(req.method) ? undefined : body }));
-      return res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...headers }).end(Buffer.from(await answer.arrayBuffer()));
+      const said = Buffer.from(await answer.arrayBuffer());
+      answers.push({ asked: body.toString(), type: answer.headers.get("content-type"), said });
+      return res.writeHead(answer.status, { ...Object.fromEntries(answer.headers), ...headers }).end(said);
     }
     const name = path === "/" ? "index.html" : path.slice(1);
     const file = new URL(`moderation/public/${name}`, root);
@@ -202,6 +206,7 @@ export async function startSite() {
   return {
     address: `http://localhost:${port}`,
     port,
+    answers,
     // A new server function, as after a restart: its memory is empty.
     restart: async () => (current = (await import(`../../moderation/api/call.js?instance=${++instances}`)).default),
     stop: () => server.close(),

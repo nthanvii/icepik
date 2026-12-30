@@ -14,10 +14,10 @@ import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing"];
+const PARTS = ["login", "timing", "lists"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -59,8 +59,10 @@ async function main() {
   for (const part of PARTS) {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
-    await { login: loginFlows, timing: loginTiming }[part]();
+    database.db("delete from moderation.sessions");
+    await { login: loginFlows, timing: loginTiming, lists: listFlows }[part]();
   }
+  search();
 }
 
 const moderator = (name) => database.rows(`select * from moderation.add_moderator('${name}')`)[0];
@@ -290,6 +292,240 @@ async function loginTiming() {
   check("slowed down: a right login still works", slow.success.answer.ok === true);
   database.db("update moderation.settings set wrong_logins = '{}'");
   await site.restart();
+}
+
+// --- Made-up accounts and reports -----------------------------------------
+// The places, names and numbers here are what no answer may hold where it
+// doesn't belong.
+const LAT = 39.9512;
+const LNG = -75.1655;
+const POSTED = 4731;
+const PLACES = {
+  door: "Market St & 52nd St",
+  quiet: "Kensington Ave & E Allegheny Ave",
+  take: "S 9th St & Washington Ave",
+  money: "N 5th St & W Lehigh Ave",
+  copy: "Germantown Ave & W Erie Ave",
+  man: "Frankford Ave",
+  north: "Broad St & Girard Ave",
+};
+const TEXTS = {
+  door: "They are at every door, run!!!",
+  take: "they take everybody NOW",
+  money: "Free money, write me",
+  man: "The man in number 14 called them",
+  north: "ICE walking north",
+};
+let jpeg;
+let accounts = 0;
+
+const sql = (value) => (value === null || value === undefined ? "null" : `'${String(value).replaceAll("'", "''")}'`);
+function account({ days = 0, posted } = {}) {
+  const id = database.db(`insert into auth.users (email) values ('zq_person_${++accounts}@icepik.invalid') returning id`);
+  if (days || posted !== undefined) database.db(`update public.profiles set created_at = now() - interval '${days} days', sightings_posted = ${posted ?? 0} where id = '${id}'`);
+  return id;
+}
+async function report(who, { kind, place, text = null, minutes, yes = 0, no = 0, agents = null, vehicles = null, photos = 0 }) {
+  const id = database.db(`set local icepik.who = '${who}'; set local role authenticated;
+    insert into public.sightings (lat, lng, category, description, location_label, agent_count, vehicle_count)
+    values (${LAT}, ${LNG}, '${kind}', ${sql(text)}, ${sql(place)}, ${agents ?? "null"}, ${vehicles ?? "null"}) returning id`);
+  database.db(`update public.sightings set confirm_count = ${yes}, dispute_count = ${no}, created_at = now() - interval '${minutes} minutes' where id = '${id}';
+    update public.profiles set post_limit_count = 0 where id = '${who}'`);
+  for (let position = 1; position <= photos; position++) {
+    const photo = database.db(`insert into public.sighting_photos (sighting_id, position, width, height, ready) values ('${id}', ${position}, 40, 30, true) returning id`);
+    supabase.files.set(`${photo}.jpg`, jpeg);
+  }
+  return id;
+}
+
+// An empty map again, and the reports of the screens in the design.
+async function world() {
+  database.db("delete from public.sightings; delete from moderation.blocks; delete from moderation.requests; delete from moderation.log");
+  if (!jpeg) {
+    const page = await browser.newPage();
+    const url = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
+      const pen = canvas.getContext("2d");
+      pen.fillStyle = "#2f6f9f";
+      pen.fillRect(0, 0, 40, 30);
+      return canvas.toDataURL("image/jpeg");
+    });
+    jpeg = Buffer.from(url.split(",")[1], "base64");
+    await page.close();
+  }
+  const flood = account();
+  const veteran = account({ days: 20, posted: POSTED });
+  const helper = account({ days: 3 });
+  const walker = account({ days: 2 });
+  await report(flood, { kind: "raid", place: PLACES.door, text: TEXTS.door, minutes: 12, no: 3, agents: 2, vehicles: 1 });
+  await report(flood, { kind: "other", place: PLACES.quiet, minutes: 20, photos: 1 });
+  await report(flood, { kind: "vehicle", place: PLACES.take, text: TEXTS.take, minutes: 30 });
+  await report(veteran, { kind: "checkpoint", place: PLACES.money, text: TEXTS.money, minutes: 25, photos: 1 });
+  await report(veteran, { kind: "patrol", place: PLACES.copy, text: TEXTS.money, minutes: 5 });
+  await report(helper, { kind: "vehicle", place: PLACES.man, text: TEXTS.man, minutes: 70, yes: 4 });
+  await report(walker, { kind: "patrol", place: PLACES.north, text: TEXTS.north, minutes: 40, yes: 2 });
+}
+
+// A moderator without a browser, for what a second one has to do.
+async function byApi(name) {
+  const who = moderator(name);
+  const key = softwarePasskey(site.address);
+  const sign = async (action) => (await api({ op: "start", action })).answer.challenge;
+  const typed = { name: who.login_name, password: who.password };
+  let challenge = await sign("setup");
+  await api({ op: "login", ...typed, challenge, ...key.make(challenge), code: who.setup_code });
+  challenge = await sign("login");
+  const { session } = (await api({ op: "login", ...typed, challenge, ...key.touch(challenge), code: null })).answer;
+  const read = async (list) => (await api({ op: "read", session, list })).answer;
+  const question = async (action, handle, choices) => (await api({ op: "question", session, action, handle, choices })).answer.challenge;
+  const act = async (action, handle, choices = {}) => {
+    const asked = await question(action, handle, choices);
+    return (await api({ op: "act", session, action, handle, choices, challenge: asked, ...key.touch(asked) })).answer;
+  };
+  // The report with this text or place, wherever it stands in the list.
+  const find = async (words) => {
+    const said = await read("reports");
+    return [...said.first, ...said.others].find((r) => r.text === words || r.place === words);
+  };
+  return { who, key, session, read, question, act, find };
+}
+
+// --- The lists ------------------------------------------------------------
+const card = (page, words) => page.locator("article", { hasText: words });
+const texts = (locator) => locator.evaluate((element) => element.textContent);
+const tab = (page, name) => page.locator("nav").getByRole("button", { name, exact: true });
+async function open(page, name, title) {
+  await tab(page, name).click();
+  return shown(heading(page, title));
+}
+
+// A new moderator, logged in in a browser of their own.
+async function inBrowser(name, options) {
+  const who = moderator(name);
+  const browsing = await person(options);
+  if (!(await setUpPasskey(browsing.page, who)) || !(await logIn(browsing.page))) throw new Error(`${name} couldn't log in`);
+  return { who, ...browsing };
+}
+
+async function listFlows() {
+  await world();
+  const ben = await byApi("Ben");
+  const { page, context, problems } = await inBrowser("Lea");
+
+  check("the list opens after login, with its heading in focus", (await shown(card(page, TEXTS.door))) && (await heading(page, "Reports").evaluate((e) => e === document.activeElement)));
+  const nav = await texts(page.locator("nav"));
+  check("the views, and who else is logged in", /ReportsWaitingHiddenBlocksHere: Ben$/.test(nav) && (await tab(page, "Reports").getAttribute("aria-current")) === "page", nav);
+  check("one's own last login", await page.getByText("This is your first login.").isVisible());
+  check("the two parts, with their words", (await page.getByRole("heading", { name: "Check first" }).isVisible()) && (await page.getByRole("heading", { name: "Other live reports" }).isVisible()) && (await page.getByText("Some of these are here at random. It proves nothing.").isVisible()));
+  const upper = await texts(page.locator("main section").first());
+  check("disputed reports and the later copy come first", upper.includes(TEXTS.door) && upper.includes(PLACES.copy) && !upper.includes(PLACES.money), upper);
+  const door = await texts(card(page, TEXTS.door));
+  check("a report: kind, street, age, status, counts and text", door.includes(`Raid · ${PLACES.door} · 12 min ago`) && door.includes("Disputed · 0 yes, 3 no") && door.includes("2 agents · 1 vehicle") && door.includes(`“${TEXTS.door}”`), door);
+  check("the later copy says so", (await texts(card(page, PLACES.copy))).includes("Same text as others · 0 yes, 0 no") && !(await texts(card(page, PLACES.money))).includes("Same text"));
+  const man = await texts(card(page, TEXTS.man));
+  check("a confirmed report says it needs a second moderator", man.includes("1 h ago") && man.includes("Verified · 4 yes, 0 no · needs a second moderator"), man);
+  check("no photo is fetched before somebody asks", !site.answers.some((a) => a.type === "image/jpeg") && (await page.locator("img").count()) === 0);
+
+  const money = card(page, PLACES.money);
+  await money.getByRole("button", { name: "Show photo" }).click();
+  check("a photo, when asked for", (await shown(money.locator("img"))) && (await money.locator("img").evaluate(async (img) => (await img.decode(), img.naturalWidth === 40 && img.src.startsWith("blob:") && img.alt === "Photo 1 of 1 of the report"))));
+  const blob = await money.locator("img").getAttribute("src");
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await money.locator("img").waitFor({ state: "detached" });
+  check("Refresh loads the list again and keeps the focus", await page.getByRole("button", { name: "Refresh" }).evaluate((e) => e === document.activeElement));
+  check("the photo is dropped with the view", await page.evaluate((url) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(false);
+    img.onerror = () => done(true);
+    img.src = url;
+  }), blob));
+  problems.length = 0; // the line above asks for a photo that is gone on purpose
+
+  check("waiting: nothing yet", (await open(page, "Waiting", "One request at a time")) && (await page.getByText("No request waits for you.").isVisible()));
+  check("hidden: nothing yet", (await open(page, "Hidden", "Hidden reports")) && (await page.getByText("No hidden reports.").isVisible()));
+  check("blocks: nothing yet", (await open(page, "Blocks", "Blocks that still hide a report")) && (await page.getByText("No block hides a report.").isVisible()));
+
+  // What Ben does meanwhile.
+  const asked = await ben.act("hide", (await ben.find(TEXTS.north)).handle, { reason: "not_true", take_off: false });
+  const hidden = await ben.act("hide", (await ben.find(TEXTS.door)).handle, { reason: "not_true" });
+  const off = await ben.act("hide", (await ben.find(TEXTS.man)).handle, { reason: "shows_who", take_off: true });
+  const opened = await ben.act("open", (await ben.find(PLACES.money)).handle, { reason: "same_text" });
+  const blocked = await ben.act("block", opened.account.case, { reason: "same_text", days: 7 });
+  check("a second moderator asks, hides, takes text off and blocks", asked.done === "asked" && hidden.done === "hidden" && off.done === "asked" && blocked.done === "blocked" && blocked.days === 1 && blocked.asked === true, JSON.stringify([asked.done, hidden.done, off.done, blocked]));
+
+  check("a waiting request is announced", (await open(page, "Reports", "Reports")) && (await shown(tab(page, "Waiting (new)"))));
+  // Two wait now, and one at a time comes, at random.
+  const seen = new Map();
+  for (let i = 0; i < 30 && seen.size < 2; i++) {
+    await open(page, "Reports", "Reports");
+    await tab(page, "Waiting (new)").click();
+    await heading(page, "One request at a time").waitFor();
+    seen.set(await texts(page.locator("main h1 + p")), await texts(page.locator("main")));
+  }
+  const hide = seen.get("Hide this report? Two or more people confirmed it.") ?? "";
+  check("waiting: a request to hide, with its report and reason", hide.includes(TEXTS.north) && hide.includes("Reason given: not true"), [...seen.keys()].join(" | "));
+  const longer = seen.get("Block this account for 7 days?") ?? "";
+  check("waiting: a request to block for longer", longer.includes("Reason given: the same text again and again"), longer);
+  check("waiting: it doesn't say who asked or when", ![hide, longer].some((words) => /Ben|around/.test(words)));
+
+  await open(page, "Hidden", "Hidden reports");
+  const gone = await texts(card(page, TEXTS.door));
+  check("hidden: who, when and why", /Hidden by Ben around (\d+ (am|pm)|noon|midnight): not true/.test(gone), gone);
+  const still = await texts(card(page, TEXTS.man));
+  check("hidden: a text taken off, the report still on the map", still.includes("· still on the map") && still.includes(TEXTS.man) && /Text taken off by Ben around .*: shows who someone is/.test(still), still);
+
+  await open(page, "Blocks", "Blocks that still hide a report");
+  const block = await texts(page.locator("main section.block"));
+  check("blocks: who, when and why, and the judged report", /^By Ben around .*: the same text again and again/.test(block) && block.includes(PLACES.money) && block.includes(TEXTS.money) && !block.includes(PLACES.copy), block);
+  check("blocks: no end date", !/January|December|UTC|until/.test(block), block);
+
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
+}
+
+// --- What no answer may hold ----------------------------------------------
+const KEYS = new Set(("ok code challenge wait setup name session lock_key last_login idle ends here new left open hide hide_ownerless ask_hide block lift delete yes no restore " +
+  "first others handle kind place minutes text agents vehicles status photos taken_off needs_second disputed same_text asked more request what days reason report " +
+  "hidden moderators hour restore_needs_second blocks lift_needs_second account gone case case_number live posted age block_needs_second done").split(" "));
+const NUMBERS = new Set("wait idle ends minutes agents vehicles yes no days case_number open hide hide_ownerless ask_hide block lift delete restore".split(" "));
+
+function search() {
+  const problems = new Set();
+  let accountsSeen = 0;
+  const walk = (value, key, asked) => {
+    if (Array.isArray(value)) return value.forEach((item) => walk(item, key, asked));
+    if (value && typeof value === "object") {
+      for (const [name, member] of Object.entries(value)) {
+        if (!KEYS.has(name)) problems.add(`a member "${name}"`);
+        walk(member, name, asked);
+      }
+      return;
+    }
+    if (typeof value === "number" && !NUMBERS.has(key)) problems.add(`a number in "${key}"`);
+    if (typeof value === "number" && value === POSTED) problems.add("how much an account has posted");
+    if (typeof value === "string" && /\d{4}-\d\d-\d\d/.test(value)) {
+      // Only the hour of a decision, and one's own last login.
+      if (!(key === "hour" && /T\d\d:00:00/.test(value)) && key !== "last_login") problems.add(`a date in "${key}"`);
+    }
+  };
+  for (const { asked, type, said } of site.answers) {
+    if (type !== "application/json") continue;
+    const text = said.toString();
+    if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(text)) problems.add("an id");
+    if (/zq_person|icepik\.invalid/.test(text)) problems.add("a username");
+    if (text.includes(String(LAT)) || text.includes(String(Math.abs(LNG)))) problems.add("a position");
+    const answer = JSON.parse(text);
+    walk(answer, "", asked);
+    if (answer.account && !answer.account.gone) {
+      accountsSeen++;
+      if (Object.keys(answer.account).sort().join() !== "age,block_needs_second,case,case_number,disputed,gone,live,others,posted") problems.add("an account with other members");
+      for (const other of answer.account.others) if (Object.keys(other).sort().join() !== "kind,photos,text") problems.add("an account's report with a place or a time");
+      if (Object.values(PLACES).some((place) => text.includes(place))) problems.add("a place in an account");
+    }
+  }
+  console.log(`  searched ${site.answers.length} answers, ${accountsSeen} of them accounts`);
+  check("no answer holds an id, a username, a position, an exact number of an account, a date or a place where none belongs", site.answers.length > 0 && !problems.size, [...problems].join(", "));
 }
 
 try {

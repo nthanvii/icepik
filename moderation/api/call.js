@@ -29,8 +29,15 @@ const oneOf = (...values) => (value) => values.includes(value);
 const nullOr = (is) => (value) => value === null || is(value);
 const typed = (value) => typeof value === "string" && value.length <= 100;
 const token = encoded(43); // a session's token
+const handle = encoded(64); // a report, photo, block or request, for this session only
 const question = encoded(75); // what a passkey signs
 const passkey = { client: encoded(1, 2700), device: encoded(1, 1500) };
+
+const action = oneOf("open", "hide", "restore", "block", "delete", "lift", "yes", "no");
+// What was chosen for an action. The database knows which action takes which.
+const CHOICES = { reason: oneOf("not_true", "shows_who", "threat", "same_text", "not_ice"), take_off: oneOf(true, false), days: oneOf(1, 7, 30) };
+const choices = (value) =>
+  typeof value === "object" && value !== null && !Array.isArray(value) && Object.entries(value).every(([name, chosen]) => Object.hasOwn(CHOICES, name) && CHOICES[name](chosen));
 
 // For each operation, exactly these members, each passing its test.
 const FORMS = {
@@ -39,6 +46,10 @@ const FORMS = {
   login: { name: typed, password: typed, challenge: question, ...passkey, signature: nullOr(encoded(1, 200)), code: nullOr(typed) },
   alive: { session: token },
   read: { session: token, list: oneOf("reports", "waiting", "hidden", "blocks") },
+  photo: { session: token, photo: handle },
+  // The question for one action, and the action with the passkey's answer.
+  question: { session: token, action, handle, choices },
+  act: { session: token, action, handle, choices, challenge: question, ...passkey, signature: encoded(1, 200) },
 };
 
 function readForm(body) {
@@ -163,9 +174,33 @@ const OPERATIONS = {
   login,
   alive: (config, { session }) => rpc(config, "mod_alive", { p_site_key: config.siteKey, p_session: session }),
   read: (config, { session, list }) => rpc(config, "mod_read", { p_site_key: config.siteKey, p_session: session, p_list: list }),
+  photo,
+  question: (config, asked) => askForQuestion(config, asked.session, asked.action, asked.handle, asked.choices),
+  act: (config, asked) =>
+    rpc(config, "mod_act", {
+      p_site_key: config.siteKey,
+      p_session: asked.session,
+      p_action: asked.action,
+      p_handle: asked.handle,
+      p_choices: asked.choices,
+      p_challenge: asked.challenge,
+      p_client_data: asked.client,
+      p_authenticator_data: asked.device,
+      p_signature: asked.signature,
+    }),
 };
 
 const json = (answer, status = 200) => Response.json(answer, { status, headers: HEADERS });
+
+// The photo function answers with the picture, or with one word.
+async function photo(config, { session, photo: which }) {
+  const res = await post(config, "/functions/v1/moderation-photo", { site_key: config.siteKey, session, photo: which });
+  if (res.ok && res.headers.get("content-type") === "image/jpeg") {
+    return new Response(res.body, { headers: { ...HEADERS, "content-type": "image/jpeg" } });
+  }
+  const word = (await res.text()).trim();
+  return json({ ok: false, code: ["closed", "session", "gone"].includes(word) ? word : "unreachable" });
+}
 
 const handler = {
   async fetch(request) {
