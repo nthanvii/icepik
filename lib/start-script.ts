@@ -38,8 +38,9 @@ const DEV = process.env.NEXT_PUBLIC_I18N_DEV === "1";
 // that the browser couldn't get, or when no file has arrived for 30 seconds.
 // The request for the map's files isn't one: without its answer the map only
 // comes a little later.
-// On a slow connection each one that does starts the 30 seconds anew. Code that
-// comes after all takes the mark away with the others.
+// On a slow connection each one that does starts the 30 seconds anew: a
+// script's load event reaches the document on its way down, but never the
+// window. Code that comes after all takes the mark away with the others.
 //
 // lang: the language of the page. policyVersion: today's.
 export function startScript(lang: LangCode, policyVersion: string) {
@@ -63,7 +64,7 @@ function mark(){r.setAttribute("data-start",m.join(" "))}
 function code(e){return e.target.tagName==="SCRIPT"&&e.target!==s}
 function wait(ms){clearTimeout(w);w=setTimeout(function(){if(r.hasAttribute("data-start")){m.push("failed");mark()}},ms)}
 mark();wait(30000);
-addEventListener("load",function(e){if(code(e)&&!x)wait(30000)},true);
+document.addEventListener("load",function(e){if(code(e)&&!x)wait(30000)},true);
 addEventListener("error",function(e){if(code(e)){x=1;wait(3000)}},true);
 if(p===${js(policyVersion)}&&location.pathname==="/"){s=document.createElement("script");s.src="/api/map-files";s.nonce=document.currentScript.nonce;document.head.append(s)}})()`;
 }
