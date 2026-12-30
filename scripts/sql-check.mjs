@@ -44,11 +44,16 @@ import { chownSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cli, fail, summary } from "./lib/cli.mjs";
+import { moderationChecks } from "./lib/moderation-checks.mjs";
 
 const args = cli({
   name: "scripts/sql-check.mjs",
   about: "runs the schema and its migrations on a throwaway local Postgres.",
-  flags: { bin: "dir:Postgres's programs (default: the newest in /usr/lib/postgresql, or the PATH)" },
+  flags: {
+    bin: "dir:Postgres's programs (default: the newest in /usr/lib/postgresql, or the PATH)",
+    moderation: "pattern:only the checks of the moderation site whose name fits this pattern ('.' for all of them)",
+    migration: "file:with --moderation: run this version of the moderation migration first, to see which checks notice a change",
+  },
   example: "node scripts/sql-check.mjs",
 });
 
@@ -156,6 +161,17 @@ select tablename, policyname, roles, cmd, qual, with_check from pg_policies wher
 select a.attrelid::regclass::text, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by 1, 2;
 select * from cron.job order by 1;
+-- The same of the private schema of the moderation site.
+select pg_get_functiondef(p.oid), (select string_agg(a::text, ' ' order by a::text) from unnest(p.proacl) a) from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'moderation' order by p.oid::regprocedure::text;
+select c.relname, c.relrowsecurity, (select string_agg(a::text, ' ' order by a::text) from unnest(c.relacl) a), n.nspacl from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'moderation' and c.relkind = 'r' order by 1;
+select table_name, column_name, data_type, column_default, is_nullable from information_schema.columns where table_schema = 'moderation' order by 1, 2;
+select conrelid::regclass::text, pg_get_constraintdef(c.oid) from pg_constraint c join pg_namespace n on n.oid = c.connamespace where n.nspname = 'moderation' order by 1, 2;
+select tablename, indexdef from pg_indexes where schemaname = 'moderation' order by 1, 2;
+select a.attrelid::regclass::text, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
+  join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'moderation' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by 1, 2;
+select tablename from pg_publication_tables where schemaname = 'public' order by 1;
 `;
 // The check of a passkey's signature. The first two are the examples of
 // RFC 6979, A.2.5, and the numbers are cases of Wycheproof
@@ -325,7 +341,7 @@ const runs = (text) => () => {
   return true;
 };
 
-try {
+checks: try {
   try {
     execFileSync(program("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8"], options);
     execFileSync(program("pg_ctl"), ["-D", data, "-w", "-l", join(dir, "log"), "-o", `-c listen_addresses= -c unix_socket_directories=${dir}`, "start"], { ...options, stdio: "ignore" });
@@ -341,6 +357,15 @@ try {
   const copy = (name, from = "icepik") => void execFileSync(program("createdb"), ["-h", dir, "-U", "postgres", "-T", from, name], options);
 
   check("icepik_schema.sql runs on an empty project", runs(read("icepik_schema.sql")));
+
+  // The moderation site: lib/moderation-checks.mjs.
+  const moderation = (only) =>
+    moderationChecks({ sql, copy, read, check, together, person, seed, program, dir, data, options, asPerson, run: args.migration && readFileSync(args.migration, "utf8") }, only);
+  if (args.moderation) {
+    copy("fresh");
+    await moderation(new RegExp(args.moderation));
+    break checks;
+  }
 
   const translates = (database) => () => {
     const said = sql(TRANSLATE, database).split("\n");
@@ -393,7 +418,7 @@ try {
     const has = ["closed", "rules"].map((database) => sql(`select string_agg(r || ' ' || c.relname || ' ' || p, ', ' order by r, c.relname, p)
       from pg_class c, unnest(array['anon', 'authenticated']) r, unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) p
       where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and (has_table_privilege(r, c.oid, p) or (p in ('select', 'insert', 'update') and has_any_column_privilege(r, c.oid, p)))`, database));
-    const needed = "anon sighting_photos select, anon sightings select, authenticated profiles select, authenticated sighting_photos select, authenticated sighting_reporters select, authenticated sighting_votes select, authenticated sightings insert, authenticated sightings select";
+    const needed = "anon map_removals select, anon sighting_photos select, anon sightings select, authenticated map_removals select, authenticated profiles select, authenticated sighting_photos select, authenticated sighting_reporters select, authenticated sighting_votes select, authenticated sightings insert, authenticated sightings select";
     return has.every((rights) => rights === needed) || has.join(" | ");
   });
   check("Visitors and signed-in people can call only the functions meant for them", () => {
@@ -774,6 +799,7 @@ try {
   const migration = () => read("migrations/20261229_database_fixes.sql");
   const upkeep = () => read("migrations/20261230_database_upkeep.sql");
   const old = () => read("migrations/20261231_old_sightings.sql");
+  const newest = () => read("migrations/20270102_moderation.sql");
   // Its last lines, which should all say true.
   const says = (text, database) => sql(text, database).split("\n").at(-1);
   // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230, 20261231.
@@ -807,6 +833,9 @@ try {
     const [first, again] = [old, old].map((file) => `${says(file(), "before")} ${results()}`);
     if (first !== `t|t|t|t|t|t|t ${COUNTED}|0|0` || again !== first) return `the old sightings: ${first} and ${again}`;
     if (noted("before") !== "0|0") return `the webhook's notes, and samples of them: ${noted("before")}`;
+    // The moderation site came after them.
+    copy("today", "before");
+    for (let time = 0; time < 2; time++) if (says(newest(), "before") !== "t|t") return `the last lines of the moderation migration say ${says(newest(), "before")}`;
     return differs("before", "fresh");
   });
   check("...and again when the two migrations before them ran again, as the steps say", () => {
@@ -820,6 +849,7 @@ try {
     seen.push(files("before"));
     sql(upkeep(), "before");
     sql(old(), "before");
+    sql(newest(), "before");
     return differs("before", "fresh");
   });
   check("Without alerts and translations, which they don't need, they run too, twice", () => {
@@ -841,6 +871,8 @@ try {
       ["drop table public.sightings cascade", "icepik_schema.sql"],
       ["select 1", "20261229", upkeep],
       ["create or replace function public.purge_expired_links() returns void language sql as 'select null::void'", "20261230", old],
+      ["create or replace function public.purge_expired_links() returns void language sql as 'select null::void'", "20261231", newest],
+      ["select 1", "20261221", newest],
     ]) {
       copy("missing", "bare");
       sql(OLDER + missing, "missing");
@@ -878,6 +910,8 @@ try {
     const wrong = sql(SIGNATURES, "moderation");
     return !wrong || wrong;
   });
+
+  await moderation();
 
   check("The photo migration runs after the schema, and again", () => {
     for (let time = 0; time < 2; time++) sql(read("migrations/20261217_sighting_photos.sql"));
