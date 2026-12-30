@@ -1,0 +1,257 @@
+/* The colours are ICEPik's own (app/base.css), dark and light. */
+:root {
+  color-scheme: light dark;
+  --surface: #1a1e22;
+  --card: #333438;
+  --line: #30343c;
+  --field: #242a31;
+  --text: #ffffff;
+  --muted: #a3a6ae;
+  --link: #5ba7ee;
+  --blue: #4f93c8;
+  --blue-strong: #2f6f9f;
+  --red-strong: #e3101b;
+  --on-fill: #ffffff;
+  --control-line: color-mix(in srgb, var(--text) 46%, var(--surface));
+  --error-ink: #ffb4b4;
+  --warn-ink: #ffe08a;
+  --warn-wash: rgb(255 200 0 / 0.1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface: #ffffff;
+    --card: #f0f3f6;
+    --line: #d9dee4;
+    --field: #f5f7f9;
+    --text: #15191e;
+    --muted: #545c67;
+    --link: #1763ad;
+    --blue: #2f6f9f;
+    --control-line: color-mix(in srgb, var(--text) 59%, var(--surface));
+    --error-ink: #9c0d14;
+    --warn-ink: #15191e;
+    --warn-wash: rgb(255 200 0 / 0.22);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding: 5rem 0;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+h1,
+h2 {
+  line-height: 1.25;
+  margin: 1rem 0 0.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+button.primary {
+  border-color: transparent;
+  background: var(--blue-strong);
+  color: var(--on-fill);
+}
+
+button.danger {
+  border-color: transparent;
+  background: var(--red-strong);
+  color: var(--on-fill);
+}
+
+button.link {
+  border: 0;
+  padding-inline: 0;
+  color: var(--link);
+  text-decoration: underline;
+  text-align: start;
+}
+
+button:disabled,
+button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+h1:focus:not(:focus-visible) {
+  outline: none;
+}
+
+input[type="text"],
+input[type="password"] {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.5rem;
+  background: var(--field);
+}
+
+.field label {
+  display: block;
+}
+
+.note {
+  color: var(--muted);
+}
+
+main,
+nav,
+#status {
+  width: min(100%, 40rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+main {
+  padding-bottom: 2rem;
+}
+
+#bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.emergency {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  max-width: 16rem;
+}
+
+.emergency kbd {
+  font: inherit;
+  color: var(--muted);
+}
+
+#status {
+  margin-block: 0.5rem 0;
+}
+
+#status:empty {
+  margin: 0;
+}
+
+#app.covered,
+#status.covered {
+  visibility: hidden;
+}
+
+#cover {
+  flex: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+
+#cover button {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+#warning {
+  position: sticky;
+  top: 5rem;
+  z-index: 2;
+  width: min(100% - 2rem, 38rem);
+  margin: 0.5rem auto;
+  padding: 0.5rem 1rem 1rem;
+  border: 2px solid var(--control-line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--warn-ink);
+}
+
+/* On a phone the emergency buttons are at the bottom, within reach. */
+@media (width < 40rem) {
+  html {
+    scroll-padding: 0 0 7rem;
+  }
+
+  #bar {
+    order: 1;
+    top: auto;
+    bottom: 0;
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  #warning {
+    top: 0.5rem;
+  }
+}
+
+/* Printing gives an empty page. */
+@media print {
+  body {
+    display: none;
+  }
+}
