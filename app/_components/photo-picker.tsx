@@ -306,7 +306,11 @@ export function PhotoPicker({ access, photos, onChange, busy, hidden, onWorking,
                   onClick={() => {
                     // Not while another one is still closing: its covers
                     // haven't been handed over yet.
-                    if (!busy && !opened.current) show([photo.original]);
+                    if (busy || opened.current) return;
+                    // A message shown until now has been read: it doesn't
+                    // come back when the photo closes.
+                    setMessage(null);
+                    show([photo.original]);
                   }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- a blob: address made on this device, which next/image can't load */}

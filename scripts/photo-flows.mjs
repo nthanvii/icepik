@@ -39,7 +39,7 @@
 //   - in the report form, focus stays on Post while a report is sent and when
 //     that fails; a count that is no number is refused; the same message is
 //     said again; a message about a photo waits until the new photos closed
-//     and is then in sight; a card that said "too far" looks again;
+//     and is then in sight, until a photo is opened again; a card that said "too far" looks again;
 //   - the card shows the photos and opens them large; Escape and Back close
 //     the photo, not the card, and a second Back closes the card; a notice that
 //     came while a photo was open shows when it closes;
@@ -1519,6 +1519,13 @@ if (wants("form")) {
     }
     const lines = await page.evaluate(() => window.__lines);
     check(`Each "bigger" on a cover is said (${size})`, lines === 3, `${lines} of 3`);
+
+    // "Up to 3 photos" was read before this photo was opened.
+    await viewerButton(page, "Remove this photo").click();
+    await page.waitForSelector("dialog.photo-viewer", { state: "detached" });
+    await idle(page);
+    const old = await page.locator(".modal .photo-section .form-error").allTextContents();
+    check(`"Up to 3 photos" isn't said again after a photo was opened and removed (${size})`, !old.length && (await previews(page)) === 2, old.join(" | "));
     await page.context().close();
   }
 }
