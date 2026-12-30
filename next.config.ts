@@ -65,7 +65,9 @@ const nextConfig: NextConfig = {
     rules: {
       "*.json": ["first", "later"].map((part) => ({
         condition: { query: `?${part}` },
-        loaders: [{ loader: "./lib/i18n/text-parts.cjs", options: { part } }],
+        // A build starts from the last one's work, and notices a change of the
+        // loader's own file (its list) only because it is among the options.
+        loaders: [{ loader: "./lib/i18n/text-parts.cjs", options: { part, loader: readFileSync("lib/i18n/text-parts.cjs", "utf8") } }],
       })),
     },
   },

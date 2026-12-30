@@ -165,9 +165,13 @@ for (const scheme of ["light", "dark"]) {
   const locate = page.locator(".map-control").first();
   const color = () => locate.evaluate((el) => getComputedStyle(el).backgroundColor);
   const before = await color();
-  await locate.tap();
-  await page.waitForTimeout(1200);
-  check("Touch: a button of the map loses its hover colour after a tap", (await color()) === before, `${before} -> ${await color()}`);
+  // A tap leaves the finger's place behind as if a mouse stood there. The
+  // tap() of this browser doesn't, so put the mouse there.
+  const box = await locate.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(400);
+  const over = await locate.evaluate((el) => el.matches(":hover"));
+  check("Touch: a button of the map gets no hover colour from a tap", over && (await color()) === before, `${over}, ${before} -> ${await color()}`);
   await page.context().close();
 }
 

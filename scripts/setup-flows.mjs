@@ -4799,7 +4799,8 @@ if (wants("focus")) {
     check("...and the arrow keys alone still change the tab", await tab(page, "alerts"));
     if (!(await tab(page, "alerts"))) await page.click("#settings-tab-alerts");
     await page.waitForSelector(".settings .settings-section", { timeout: 10000 }).catch(() => {});
-    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", !(await areas(page, ".settings")).wrong, JSON.stringify(await areas(page, ".settings")));
+    const heard = await areas(page, ".settings");
+    check("Settings, Alerts: a screen reader finds no empty area, and no name twice", heard.names.length > 0 && !heard.wrong, JSON.stringify(heard));
     await page.context().close();
   }
 

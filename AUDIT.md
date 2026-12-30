@@ -3002,6 +3002,21 @@ Really rare, so left alone. "Seen" was tried in a browser, "read" was only found
 - An empty database called `icepik-alerts` comes back after turning alerts off. It holds nothing (read).
 - No hourly refresh for a while after the phone's clock was set back (read).
 
+## Found by the review of pull request 47, 30 December 2026 (part 4)
+
+Fixed, each tried on a version with the problem and on one with the fix:
+
+- The build didn't notice a change of the list in `lib/i18n/text-parts.cjs` when it started from the last build's cache, so the map could have shown a text's key for a moment after a later update. This version was right. The loader's own text is among its options now (`next.config.ts`). There is no script for it; it was built four times over the same cache, with the list changed and changed back.
+- Two checks passed when they shouldn't: "Settings, Alerts: a screen reader finds no empty area" with an empty Alerts tab (`setup-flows.mjs --only focus`), and "a button of the map gets no hover colour from a tap" (`style-flows.mjs`), which couldn't fail.
+
+Really rare or without effect, so left alone ("seen" and "read" as above):
+
+- The language changes in another tab while the old one's dialog texts are still loading, and a dialog is opened just then. It opens once the old texts are here, in the right language (seen).
+- A new version goes live between the page and its question for the map's files. The start is only slower, as before part 4 (read).
+- In a later language written without spaces, the text used to know a file by could be short and stand in both parts. The start would only be slower (read).
+- `scripts/i18n/check.mjs` doesn't follow `app/error.tsx` and `app/global-error.tsx`, an `import(` over two lines, a folder's `index.ts`, or a key glued together with `+`. None of these is a problem today (seen).
+- `scripts/a11y-audit.mjs` drops a text without a word when it still doesn't show after scrolling. It never happened in 357 screens (read).
+
 ## Speed and refactoring (area 5)
 
 ### 5.18 Settings works out the profile picture a second time and shows the grey one first
