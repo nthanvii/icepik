@@ -499,8 +499,10 @@ export function ReportForm({
     const before = last && (sentBefore.current || sameSpot(last, spot)) ? last : null;
     if (before) postedAgain.add(before);
     let earlier: { sighting: Sighting | null } | null = { sighting: null };
+    let lost = false;
     if (before) {
       const answer = await before.answer;
+      lost = !answer.ok && answer.code === "offline";
       if (answer.ok) earlier = { sighting: answer.data };
       else if (MAYBE_POSTED.has(answer.code)) earlier = await findReport(before);
     }
@@ -513,7 +515,8 @@ export function ReportForm({
     if (!earlier) {
       setBusy(false);
       setSightingsBefore(null);
-      return setMessage(navigator.onLine ? "generic" : "offline");
+      // After a lost connection it's most likely still that.
+      return setMessage(lost || !navigator.onLine ? "offline" : "generic");
     }
     let sent = before;
     if (!earlier.sighting) {

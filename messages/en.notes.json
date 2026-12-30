@@ -1008,7 +1008,7 @@
     "refersTo": []
   },
   "error.offline": {
-    "note": "A request failed and the phone has no connection.",
+    "note": "A request failed because the phone has no connection, or the connection broke off on the way.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -1018,7 +1018,7 @@
     "refersTo": []
   },
   "error.rateLimited": {
-    "note": "A request failed while online: most often the hosting's rate limit.",
+    "note": "The server refused a request: most often the hosting's rate limit.",
     "screen": "error",
     "tier": 2,
     "max": null,

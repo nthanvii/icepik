@@ -50,6 +50,8 @@
 //     before the report is thrown away; a vote that waits for the location
 //     isn't sent once its card is gone; a photo whose request got lost is asked
 //     for again;
+//   - a report whose request breaks off while the phone still counts as online
+//     is told so, at every press; only a refusal says "Too many tries";
 //   - when the database refuses (an account the browser thinks is old
 //     enough but isn't), the report is still posted, no other photo is sent and
 //     the notice says the photos weren't added;
@@ -74,6 +76,7 @@
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { either, guard, settle } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
@@ -2082,6 +2085,51 @@ if (wants("lost")) {
     await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
     check("The second press without a connection is answered within 2 seconds", Date.now() - start < 2000, `${Date.now() - start} ms`);
     await page.context().close();
+  }
+  {
+    // A weak signal, or wifi without internet: the phone still counts as
+    // online. (Where the checks run it may not, so the page is told so.)
+    const online = (context) => context.addInitScript(() => Object.defineProperty(Navigator.prototype, "onLine", { get: () => true }));
+    // Starts an answer and breaks off in the middle of it.
+    const half = createServer((request, response) => {
+      response.writeHead(200, { "content-type": "text/x-component" });
+      response.write('0:{"a":"$@1"}\n1:{"ok":tr', () => setTimeout(() => response.destroy(), 100));
+    });
+    await new Promise((resolve) => half.listen(0, "127.0.0.1", resolve));
+    const refuse = (status) => (route) => route.fulfill({ status, contentType: "text/plain; charset=utf-8", body: "Refused" });
+    for (const [what, answer, says] of [
+      ["A request that breaks off", (route) => route.abort("connectionreset"), /offline/],
+      ["An answer that breaks off halfway", (route) => route.continue({ url: `http://127.0.0.1:${half.address().port}/` }), /offline/],
+      ["A refusal (429)", refuse(429), /Too many tries/],
+      ["A refusal (504)", refuse(504), /Too many tries/],
+    ]) {
+      const page = await newPage({ before: online });
+      await openReportForm(page);
+      await fillIn(page);
+      let sent = 0;
+      await page.route(page.url(), (route) => {
+        const request = route.request();
+        if (request.method() !== "POST" || !isReport(request.postData() ?? "")) return route.fallback();
+        sent++;
+        return answer(route);
+      });
+      await pressPost(page);
+      const message = page.locator(".modal .report-actions .form-error");
+      const first = await message.textContent({ timeout: 10000 }).catch(() => "");
+      check(`${what} while the phone counts as online is called what it is`, says.test(first) && sent === 1 && (await page.evaluate(() => navigator.onLine)), `${sent} sent: ${first}`);
+      if (says.test("offline")) {
+        // Nor can it be found out now whether the report arrived.
+        await page.route(/\/rest\/v1\/sighting/, (route) => route.abort());
+        await page.waitForTimeout(550);
+        await page.click(".modal .report-submit");
+        await page.waitForFunction(() => document.querySelector(".modal .report-submit:not([aria-disabled])"), null, { timeout: 20000 });
+        const second = await message.textContent({ timeout: 5000 }).catch(() => "");
+        check("...and the second press says the same", says.test(second) && sent === 1, `${sent} sent: ${second}`);
+      }
+      await page.unrouteAll({ behavior: "wait" });
+      await page.context().close();
+    }
+    half.close();
   }
   {
     // The report never arrived: the second press posts it.
