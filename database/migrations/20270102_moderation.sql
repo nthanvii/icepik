@@ -679,7 +679,7 @@ set search_path = ''
 as $$
 begin
   update moderation.settings set locked = true;
-  update moderation.sessions set token_hash = null, secret = null, seen_at = null, used_at = null;
+  perform moderation.end_sessions(null);
   return 'The moderation site is locked.';
 end;
 $$;
@@ -698,6 +698,421 @@ begin
   return 'The moderation site is open again.';
 end;
 $$;
+
+-- ---------------------------------------------------------------------
+-- Login and sessions
+-- ---------------------------------------------------------------------
+
+-- The key that only the site's server has. Without it every function refuses.
+create or replace function moderation.site_key_is_right(p_site_key text)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce((select s.site_key_hash = sha256(convert_to(p_site_key, 'UTF8')) from moderation.settings s), false);
+$$;
+
+create or replace function moderation.is_open(p_site_key text)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select moderation.site_key_is_right(p_site_key) and coalesce((select not s.locked from moderation.settings s), false);
+$$;
+
+create or replace function moderation.refuse(p_code text)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_build_object('ok', false, 'code', p_code);
+$$;
+
+-- A message to the owner, to Slack or Discord, if an address for it is in the
+-- Vault (icepik_moderation_messages_url). Returns pg_net's number for it, or
+-- null. It never says anything about a user or a report, and a failure here
+-- never stops what it is about.
+create or replace function moderation.tell(p_text text)
+returns bigint
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  address text;
+  number bigint;
+begin
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1' into address using 'icepik_moderation_messages_url';
+  if address is null or address !~ '^https://' then
+    return null;
+  end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3, timeout_milliseconds := 5000)' into number
+    using address,
+          case when address ~ '^https://([a-z]+\.)?discord(app)?\.com/'
+               then jsonb_build_object('content', p_text, 'allowed_mentions', jsonb_build_object('parse', '[]'::jsonb))
+               else jsonb_build_object('text', p_text) end,
+          jsonb_build_object('Content-Type', 'application/json');
+  return number;
+exception
+  when others then
+    return null;
+end;
+$$;
+
+-- Writes something down, and tells the owner if there is a message.
+create or replace function moderation.note(p_moderator text, p_action text, p_reason text default null, p_message text default null)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  insert into moderation.log (moderator, action, reason, message)
+  values (p_moderator, p_action, p_reason, case when p_message is not null then moderation.tell('ICEPik moderation: ' || p_message) end);
+$$;
+
+-- The question that a passkey signs: when it was made (microseconds, 8 bytes),
+-- 16 random bytes, and a signature of both and of everything it is for: the
+-- session, the action, the report's handle and every choice. So no table has
+-- to keep it, and an answer counts only for exactly that.
+create or replace function moderation.question_signature(p_start bytea, p_token text, p_action text, p_handle text, p_choices jsonb)
+returns bytea
+language sql
+stable
+set search_path = ''
+as $$
+  select moderation.code('question', jsonb_build_array(
+    encode(p_start, 'hex'), encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex'), p_action, p_handle, p_choices)::text);
+$$;
+
+create or replace function moderation.question(p_at timestamptz, p_token text, p_action text, p_handle text, p_choices jsonb)
+returns text
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  start bytea := int8send((extract(epoch from p_at) * 1000000)::bigint) || extensions.gen_random_bytes(16);
+begin
+  return moderation.to_text(start || moderation.question_signature(start, p_token, p_action, p_handle, p_choices));
+end;
+$$;
+
+-- When this question was made, or null if it isn't ours, isn't for this, or is
+-- older than 2 minutes.
+create or replace function moderation.question_time(p_question text, p_token text, p_action text, p_handle text, p_choices jsonb)
+returns timestamptz
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  bytes bytea := moderation.to_bytes(p_question);
+  made_at timestamptz;
+begin
+  if bytes is null or octet_length(bytes) <> 56 then
+    return null;
+  end if;
+  if (substr(bytes, 25) = moderation.question_signature(substr(bytes, 1, 24), p_token, p_action, p_handle, p_choices)) is not true then
+    return null;
+  end if;
+  made_at := timestamptz 'epoch' + (('x' || encode(substr(bytes, 1, 8), 'hex'))::bit(64)::bigint) * interval '1 microsecond';
+  return case when made_at > clock_timestamp() - interval '2 minutes' then made_at end;
+end;
+$$;
+
+-- Everything about a passkey's answer but its signature: the type, our
+-- question, the site's exact address, its domain, and that the device has
+-- checked that the person is there and who it is (PIN, fingerprint or face).
+create or replace function moderation.answer_is_right(p_type text, p_question text, p_client_data text, p_authenticator_data text)
+returns boolean
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  client bytea := moderation.to_bytes(p_client_data);
+  device bytea := moderation.to_bytes(p_authenticator_data);
+  said jsonb;
+  address text;
+begin
+  if client is null or device is null or octet_length(client) > 2000 or octet_length(device) < 37 then
+    return false;
+  end if;
+  said := convert_from(client, 'UTF8')::jsonb;
+  select s.address into address from moderation.settings s;
+  return coalesce(
+    said ->> 'type' = p_type
+    and said ->> 'challenge' = p_question
+    and said ->> 'origin' = address
+    and coalesce(said ->> 'crossOrigin', 'false') = 'false'
+    and substr(device, 1, 32) = sha256(convert_to(regexp_replace(address, '^https?://|:[0-9]+$', '', 'g'), 'UTF8'))
+    and get_byte(device, 32) & 1 = 1
+    and get_byte(device, 32) & 4 = 4, false);
+exception
+  when others then
+    return false;
+end;
+$$;
+
+-- The public key in the answer of a new passkey, as 65 bytes, or null. Only a
+-- key for ES256 counts, written in the one way that the standard allows, and
+-- only a point of the curve P-256.
+create or replace function moderation.new_key(p_authenticator_data text)
+returns bytea
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  p constant numeric := 115792089210356248762697446949407573530086143415290314195533631308867097853951;
+  b constant numeric := 41058363725152142129326129780047268409114441015993725554835256314039467401291;
+  device bytea := moderation.to_bytes(p_authenticator_data);
+  place integer;
+  x numeric;
+  y numeric;
+begin
+  if device is null or octet_length(device) < 132 then
+    return null;
+  end if;
+  if get_byte(device, 32) & 64 = 0 then
+    return null;
+  end if;
+  -- After the id of the passkey, whose length stands before it.
+  place := 56 + get_byte(device, 53) * 256 + get_byte(device, 54);
+  if octet_length(device) < place + 76 or (get_byte(device, 32) & 128 = 0 and octet_length(device) <> place + 76)
+     or substr(device, place, 10) <> '\xa5010203262001215820' or substr(device, place + 42, 3) <> '\x225820' then
+    return null;
+  end if;
+  x := moderation.bytes_to_number(substr(device, place + 10, 32));
+  y := moderation.bytes_to_number(substr(device, place + 45, 32));
+  if x >= p or y >= p or (y * y - x * x % p * x + 3 * x - b) % p <> 0 then
+    return null;
+  end if;
+  return '\x04'::bytea || substr(device, place + 10, 32) || substr(device, place + 45, 32);
+end;
+$$;
+
+-- The open session with this token. It ends 4 hours after the login, after 2
+-- minutes without a sign of life and after 10 without use.
+create or replace function moderation.session(p_token text)
+returns moderation.sessions
+language sql
+stable
+set search_path = ''
+as $$
+  select s from moderation.sessions s
+  where s.token_hash = sha256(convert_to(left(p_token, 100), 'UTF8'))
+    and s.started_at > now() - interval '4 hours'
+    and s.seen_at > now() - interval '2 minutes'
+    and s.used_at > now() - interval '10 minutes';
+$$;
+
+-- Only the key that can lock stays.
+create or replace function moderation.end_sessions(p_moderator text)
+returns void
+language sql
+volatile
+set search_path = ''
+as $$
+  update moderation.sessions s
+  set token_hash = null, secret = null, seen_at = null, used_at = null
+  where s.token_hash is not null and (p_moderator is null or s.moderator = p_moderator);
+$$;
+
+-- How many seconds a login has to wait: 10 when 5 wrong ones came within the
+-- last 10 minutes, whatever their names.
+create or replace function moderation.login_wait()
+returns integer
+language sql
+stable
+set search_path = ''
+as $$
+  select case when cardinality(s.wrong_logins) = 5 and s.wrong_logins[1] > now() - interval '10 minutes' then 10 else 0 end
+  from moderation.settings s;
+$$;
+
+-- A question for the passkey: for 'setup' or 'login' without a session, or for
+-- one action. wait: how many seconds old it has to be before a login with it
+-- counts.
+create or replace function public.mod_challenge(p_site_key text, p_session text, p_action text, p_handle text, p_choices jsonb)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  challenge text;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  challenge := moderation.question(clock_timestamp(), p_session, p_action, p_handle, p_choices);
+  if challenge is null then
+    return moderation.refuse('unavailable');
+  end if;
+  return jsonb_build_object('ok', true, 'challenge', challenge,
+    'wait', case when p_action in ('setup', 'login') then moderation.login_wait() else 0 end);
+end;
+$$;
+
+-- With a setup code: saves a new passkey, and opens nothing. Without: logs in.
+-- Every wrong name, password, code or passkey gets the same answer.
+create or replace function public.mod_login(
+  p_site_key text, p_name text, p_password text, p_challenge text,
+  p_client_data text, p_authenticator_data text, p_signature text, p_setup_code text
+)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  setup constant boolean := p_setup_code is not null;
+  made_at timestamptz;
+  who moderation.moderators;
+  is_right boolean;
+  new_passkey bytea;
+  token text;
+  lock_key text;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+
+  -- One after the other, so that many at the same moment are counted too.
+  perform pg_advisory_xact_lock(hashtext('icepik moderation login'));
+
+  made_at := moderation.question_time(p_challenge, null, case when setup then 'setup' else 'login' end, null, null);
+  if made_at is null then
+    return moderation.refuse('stale');
+  end if;
+  if made_at > clock_timestamp() - make_interval(secs => moderation.login_wait()) then
+    return moderation.refuse('slow') || jsonb_build_object('wait', moderation.login_wait());
+  end if;
+
+  select * into who from moderation.moderators m where m.login_name = moderation.typed(p_name) for update;
+  is_right := found and who.password_hash = moderation.typed_hash(p_password);
+
+  -- The passkey is looked at only if name and password are right.
+  if coalesce(is_right, false) and setup then
+    new_passkey := moderation.new_key(p_authenticator_data);
+    is_right := who.setup_hash = moderation.typed_hash(p_setup_code) and who.setup_until > now()
+      and new_passkey is not null
+      and moderation.answer_is_right('webauthn.create', p_challenge, p_client_data, p_authenticator_data);
+  elsif coalesce(is_right, false) then
+    is_right := who.passkey is not null
+      and (who.passkey_confirmed or who.setup_until > now())
+      and (who.last_touch is null or made_at > who.last_touch)
+      and moderation.answer_is_right('webauthn.get', p_challenge, p_client_data, p_authenticator_data)
+      and moderation.signature_is_right(who.passkey,
+            moderation.to_bytes(p_authenticator_data) || sha256(moderation.to_bytes(p_client_data)), moderation.to_bytes(p_signature));
+  end if;
+
+  if is_right is not true then
+    update moderation.moderators m set wrong_in_a_row = m.wrong_in_a_row + 1 where m.name = who.name;
+    if who.wrong_in_a_row = 4 then
+      perform moderation.note(who.name, 'wrong_logins', null, 'somebody tried to log in as ' || who.name || ' 5 times in a row, and it was wrong each time.');
+    end if;
+    update moderation.settings s
+    set wrong_logins = (s.wrong_logins || clock_timestamp())[greatest(cardinality(s.wrong_logins) - 3, 1):];
+    return moderation.refuse('login');
+  end if;
+
+  if setup then
+    update moderation.moderators m
+    set passkey = new_passkey, passkey_confirmed = false, setup_hash = null, wrong_in_a_row = 0, last_touch = made_at
+    where m.name = who.name;
+    perform moderation.note(who.name, 'passkey', null, who.name || ' has set up a passkey. If that wasn''t ' || who.name || ', run: select * from moderation.new_passkey(''' || replace(who.name, '''', '''''') || ''');');
+    return jsonb_build_object('ok', true, 'setup', true);
+  end if;
+
+  token := moderation.to_text(extensions.gen_random_bytes(32));
+  lock_key := moderation.to_text(extensions.gen_random_bytes(32));
+  update moderation.moderators m
+  set passkey_confirmed = true, setup_until = null, wrong_in_a_row = 0, last_touch = made_at, last_login = now()
+  where m.name = who.name;
+  perform moderation.end_sessions(who.name);
+  insert into moderation.sessions (moderator, token_hash, lock_hash, secret, seen_at, used_at)
+  values (who.name, sha256(convert_to(token, 'UTF8')), sha256(convert_to(lock_key, 'UTF8')), extensions.gen_random_bytes(32), now(), now());
+  return jsonb_build_object('ok', true, 'session', token, 'lock_key', lock_key, 'name', who.name, 'last_login', who.last_login);
+end;
+$$;
+
+-- The page is still there. idle and ends: in how many seconds the session ends
+-- if nobody does anything, and in any case. This isn't use: mod_read is.
+create or replace function public.mod_alive(p_site_key text, p_session text)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  session moderation.sessions;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  session := moderation.session(p_session);
+  if session.id is null then
+    return moderation.refuse('session');
+  end if;
+  update moderation.sessions s set seen_at = now() where s.id = session.id;
+  return jsonb_build_object('ok', true,
+    'idle', floor(extract(epoch from session.used_at + interval '10 minutes' - now())),
+    'ends', floor(extract(epoch from session.started_at + interval '4 hours' - now())));
+end;
+$$;
+
+-- Logs out, or locks the site for everybody. For that, the key that can only
+-- lock is enough, also when its session has ended.
+create or replace function public.mod_end(p_site_key text, p_session text, p_lock_key text, p_lock boolean)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  who text := (moderation.session(p_session)).moderator;
+begin
+  if not moderation.site_key_is_right(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  if who is null and p_lock then
+    select s.moderator into who from moderation.sessions s
+    where s.lock_hash = sha256(convert_to(left(p_lock_key, 100), 'UTF8')) and s.started_at > now() - interval '4 hours';
+  end if;
+  if who is null then
+    return moderation.refuse('session');
+  end if;
+  if not coalesce(p_lock, false) then
+    perform moderation.end_sessions(who);
+    return jsonb_build_object('ok', true);
+  end if;
+  update moderation.settings s set locked = true where not s.locked;
+  if found then
+    perform moderation.end_sessions(null);
+    perform moderation.note(who, 'lock', null, (
+      select who || ' has locked the moderation site. In the last hour or two, ' || who || ' hid '
+             || count(*) filter (where l.action in ('hide', 'hide_ownerless', 'yes hide')) || ' reports and blocked '
+             || count(*) filter (where l.action in ('block', 'delete', 'yes block', 'yes delete')) || ' accounts. To open it again, run: select moderation.unlock();'
+      from moderation.log l
+      where l.moderator = who and l.hour >= date_trunc('hour', now()) - interval '1 hour'));
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke execute on function public.mod_challenge(text, text, text, text, jsonb) from public, anon, authenticated, service_role;
+revoke execute on function public.mod_login(text, text, text, text, text, text, text, text) from public, anon, authenticated, service_role;
+revoke execute on function public.mod_alive(text, text) from public, anon, authenticated, service_role;
+revoke execute on function public.mod_end(text, text, text, boolean) from public, anon, authenticated, service_role;
+grant execute on function public.mod_challenge(text, text, text, text, jsonb) to anon;
+grant execute on function public.mod_login(text, text, text, text, text, text, text, text) to anon;
+grant execute on function public.mod_alive(text, text) to anon;
+grant execute on function public.mod_end(text, text, text, boolean) to anon;
 
 -- ---------------------------------------------------------------------
 -- What changes in the rest of the database
