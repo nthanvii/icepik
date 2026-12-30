@@ -1340,7 +1340,7 @@ export function MapApp() {
         isStrayPress={isStrayPress}
         onShowSighting={(id) => {
           if (!report.mayDiscard()) return;
-          report.end();
+          report.end(activity.posts.has(id));
           showSighting(id);
         }}
       />

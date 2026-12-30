@@ -12,6 +12,10 @@ export async function runAction<T>(action: () => Promise<ActionResult<T>>): Prom
     if (isUnknownAction(error)) return { ok: false, code: "outdated" };
     // Something failed inside the action: Next.js marks such an error.
     if (typeof error === "object" && error !== null && "digest" in error) return { ok: false, code: "generic" };
-    return { ok: false, code: navigator.onLine ? "rateLimited" : "offline" };
+    // The request, or its answer, broke off: fetch() throws a TypeError then,
+    // and a refusal is a plain Error. navigator.onLine alone doesn't tell: it
+    // stays true on a weak signal, or on wifi without internet.
+    const lost = !navigator.onLine || error instanceof TypeError;
+    return { ok: false, code: lost ? "offline" : "rateLimited" };
   }
 }
