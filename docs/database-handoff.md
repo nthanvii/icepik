@@ -1136,7 +1136,7 @@ Two jobs belong to it. `moderation-due`, every minute, hides and brings back the
 | `select moderation.lock();` and `select moderation.unlock();` | Closes the site for everyone, and opens it again |
 | `select moderation.undo('Name');` | Takes back everything this moderator hid or blocked that is still in force |
 | `select moderation.lift('<username, account id or block id>');` | Lifts one block |
-| `select * from moderation.overview();` | Shows whether the site is open, the moderators, the blocks, the last 50 lines of the log, and whether the messages arrived |
+| `select * from moderation.overview();` | Shows whether the site is open, the moderators, the blocks, the last 200 lines of the log, and whether the messages arrived |
 | `update moderation.limits set switched_on = true;` | Switches on the two measures against trolls: 2 reports in an account's first 24 hours, and not the same text twice |
 
 If the Vault has a secret called `icepik_moderation_messages_url` (a webhook of Slack or Discord), the owner gets a message about blocks, logins, locks and limits. It never says anything about a report or an account.

@@ -1611,6 +1611,36 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.loggedOut = !there(third);
     return all(facts);
   });
+  await check("Moderation: a new block at the last moment doesn't save an account from its deletion, and a block that ends lets its live reports go", () => {
+    full();
+    const [ana, ben, cat] = [moderator(), moderator(), moderator()];
+    const troll = person(DB);
+    browser(troll);
+    report(troll, "Two agree to delete this one");
+    on(ana, "Two agree to delete this one", "delete");
+    act(ben, "yes", waiting(ben).handle);
+    // Its last day is over, and the tidying hasn't run yet: it can post again.
+    db(`update moderation.blocks set until = '${inDays(0)}' where waits`);
+    const facts = { posts: Boolean(posts(troll)) };
+    report(troll, "Posted after midnight at once");
+    facts.blocked = on(cat, "Posted after midnight at once", "block", { days: 1 }).done === "blocked" && blocks().filter((one) => one.code).length === 1 && blocks().at(-1).waits;
+    db("delete from auth.sessions");
+    tidy();
+    facts.gone = db(`select count(*) from auth.users where id = '${troll}'`) === "0";
+    // Hidden by a block, and still live when it ends.
+    const other = person(DB);
+    const id = report(other, "Still live after the block");
+    on(cat, "Still live after the block", "block", { days: 1.0 });
+    facts.hidden = row(id).hidden === 2;
+    db(`update moderation.blocks set until = '${inDays(0)}' where code is not null`);
+    tidy();
+    facts.back = row(id).hidden === 0 && onMap(id);
+    // JSON can write the same number in another way.
+    const handle = opened(ana, "Still live after the block").account.case;
+    db(`insert into auth.sessions (user_id) values ('${other}')`);
+    facts.number = db(`select moderation.act('${ana.name}', (select secret from moderation.sessions where moderator = '${ana.name}' and token_hash is not null), 'block', '${handle}', '{"reason": "threat", "days": 7.0}') ->> 'days'`) === "7";
+    return all(facts);
+  });
   await check("Moderation: what is over goes: blocks, sessions, lock keys, setup codes, unused passkeys, and the log after 90 days", () => {
     full();
     db("delete from moderation.sessions; delete from moderation.moderators");

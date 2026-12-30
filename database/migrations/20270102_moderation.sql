@@ -1805,7 +1805,10 @@ declare
   since timestamptz := date_trunc('hour', now());
 begin
   -- Of a lifted block only the date stays, for the browsers that still have it.
-  update moderation.blocks b set code = null where b.code = new_code and (b.lifted or b.until <= moderation.today());
+  -- One whose account still waits to be deleted gets longer instead, so that
+  -- the account is deleted all the same.
+  update moderation.blocks b set code = null
+  where b.code = new_code and (b.lifted or (b.until <= moderation.today() and not b.waits));
 
   select * into running from moderation.blocks b where b.code = new_code for update;
   if found then
@@ -2293,7 +2296,7 @@ begin
       return moderation.refuse('unavailable');
     end if;
     select moderation.is_established(p) into established from public.profiles p where p.id = account;
-    for_days := case when p_action = 'delete' then 30 else (choices ->> 'days')::integer end;
+    for_days := case when p_action = 'delete' then 30 else (choices ->> 'days')::numeric::integer end;
 
     -- What one can't do alone is a request, unless somebody else has asked for
     -- the same, from any report of this account: that makes two.
@@ -2896,7 +2899,20 @@ language plpgsql
 volatile
 set search_path = ''
 as $$
+declare
+  one record;
 begin
+  -- A report that is still live when its block ends isn't hidden by it any more.
+  for one in
+    select h.id, h.sighting_id from moderation.hidden h
+    join moderation.blocks b on b.id = h.block_id
+    where b.until <= moderation.today() and not b.waits
+    order by h.sighting_id
+  loop
+    perform moderation.lock_report(one.sighting_id);
+    delete from moderation.hidden h where h.id = one.id;
+    perform moderation.refresh_report(one.sighting_id);
+  end loop;
   -- A block whose account should be gone by now, but isn't, stays for the next
   -- time.
   delete from moderation.blocks b where b.until <= moderation.today() and not b.waits;
