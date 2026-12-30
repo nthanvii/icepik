@@ -262,7 +262,10 @@ type Row = { id: string; secret: string };
 const undeleted = new Map<string, Row>();
 async function deleteRow({ id, secret }: Row) {
   undeleted.set(id, { id, secret });
-  if ((await deletePushSubscription({ id, secret })).ok) undeleted.delete(id);
+  const answer = await deletePushSubscription({ id, secret }).catch(() => null);
+  if (answer?.ok || answer?.error === "not_found") undeleted.delete(id);
+  // No connection: again as soon as it is back.
+  else window.addEventListener("online", deleteRowsAgain, { once: true });
 }
 
 // After Clear this device has dropped every open request (settings-dialog.tsx):
@@ -497,7 +500,12 @@ export async function disableAlerts(why: TurnedOffReason = null): Promise<void> 
     device = await readOne("device");
   });
   const row = device;
-  if (row) await quietly(() => inTime(deleteRow(row), SERVER_TIMEOUT_MS));
+  const deleted = row ? quietly(() => inTime(deleteRow(row), SERVER_TIMEOUT_MS)) : undefined;
+  // At once: no alert comes any more, even if ICEPik is closed while the server
+  // takes its time. The copy stays until then, so that the next open can delete
+  // the row ("expired").
+  await quietly(async () => (await (await currentRegistration())?.pushManager.getSubscription())?.unsubscribe());
+  await deleted;
   await removeFromBrowser();
   const turningOn = enabling;
   if (turningOn) await quietly(() => inTime(turningOn, SERVER_TIMEOUT_MS));
@@ -679,6 +687,13 @@ export async function forgetLastSpot(): Promise<SyncOutcome> {
     return "failed";
   }
   return syncServer(null);
+}
+
+// Whether a spot is watched although ICEPik can't find a new one now, because
+// location was allowed only once or its question was closed.
+export async function keepsLastSpot(): Promise<boolean> {
+  const permission = await navigator.permissions?.query({ name: "geolocation" }).catch(() => null);
+  return permission?.state !== "denied" && Boolean(await readOne("last").catch(() => null));
 }
 
 // The sighting a tapped notification asked for, read once.

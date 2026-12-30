@@ -147,7 +147,7 @@
   "error.anonymousDisabled": "ICEPik can't create accounts right now: anonymous sign-ins are turned off in Supabase.",
   "error.resetUnavailable": "Password reset isn't available on this version of the site.",
   "error.recoveryKeyNotReplaced": "Your password was changed, but ICEPik couldn't show your new recovery key. Log in with your new password, then make a new key in Settings.",
-  "error.resetUnsure": "The connection was lost, so your password may already be changed. Try to log in with your new password.",
+  "error.resetUnsure": "The connection was lost, so your password may already be changed. When you're back online, press “Reset password” again.",
   "error.recoveryKeyUnsure": "ICEPik couldn't show your new recovery key. Your old key may no longer work, so make a new one again.",
   "error.pushCaptcha": "Please complete the check and try again.",
   "error.pushNotFound": "These alerts were turned off. Turn them on again.",

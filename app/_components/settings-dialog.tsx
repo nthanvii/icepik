@@ -287,8 +287,9 @@ export function SettingsDialog(outerProps: Props) {
           onSaved={(name, key) => {
             if (key) return showKey({ key, reason: "saved", username: name, signedIn: true });
             // Saved, but the sign-in or the key didn't work. Settings says
-            // the account has no key and offers to make one.
-            setHasKey(false);
+            // the account has no key and offers to make one. Under its new
+            // name: here, username is still the one from before saving.
+            setKeyOf({ username: name, has: false });
             setTab("account");
             onNotice({ key: "settings.noticeSavedNoKey" });
             go("main", '[data-opens="newkey"]');
