@@ -111,7 +111,7 @@
   "error.voteSignIn": "Login dulu untuk bilang masih ada atau tidak.",
   "error.voteNeedsLocation": "Nyalakan lokasi untuk bilang masih ada atau tidak.",
   "error.translationOff": "Terjemahan sedang dimatikan.",
-  "error.translationNotConfigured": "Terjemahan belum disiapkan.",
+  "error.translationNotConfigured": "Terjemahan dimatikan untuk saat ini.",
   "error.translationLanguage": "Tidak bisa diterjemahkan ke bahasa ini.",
   "error.translationGone": "Keterangan ini sudah tidak ada.",
   "error.translationLimit": "Tidak bisa diterjemahkan sekarang. Jatah terjemahan hari ini sudah habis.",

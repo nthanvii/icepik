@@ -1148,7 +1148,7 @@
     "refersTo": []
   },
   "error.translationNotConfigured": {
-    "note": "The server lacks a required key. Do not name any credential.",
+    "note": "Under the grey “Translate with Google” button (card.translate), in every card with a description, while the server lacks the key. Do not name any credential.",
     "screen": "card",
     "tier": 2,
     "max": null,

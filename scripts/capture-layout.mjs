@@ -17,7 +17,8 @@
 //
 // Needs the app on --url, built and started against the stand-in database
 // (scripts/mock-supabase.mjs on port 54321); see "Verification setup" in
-// PLAN.md. Map tiles are blocked (a blank map is the worst case for
+// PLAN.md, and docs/translation.md for the command: without a stand-in for
+// Google the Translate button is grey, and the open cards are taller. Map tiles are blocked (a blank map is the worst case for
 // contrast, and it saves the map's quota), and the place search and reverse
 // lookup are stubbed, so nothing here reaches CARTO or Nominatim. Nothing
 // about the network is recorded: only element boxes. Screenshots go outside

@@ -41,10 +41,11 @@ KEY=$(node -e 'crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,
 NEXT_PUBLIC_I18N_DEV=1 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key \
   NEXT_PUBLIC_TURNSTILE_SITE_KEY= NEXT_PUBLIC_VAPID_PUBLIC_KEY=$KEY npx next build
 node scripts/mock-supabase.mjs &
-SUPABASE_SECRET_KEY=test-secret-key npx next start -p 3000 -H 127.0.0.1
+SUPABASE_SECRET_KEY=test-secret-key GOOGLE_TRANSLATE_URL=http://127.0.0.1:9 GOOGLE_TRANSLATE_API_KEY=stand-in \
+  npx next start -p 3000 -H 127.0.0.1
 ```
 
-`KEY` is a throwaway key that is never used for real. The tools show the language through the development override, and they pass `messages/<code>.json` as it is now. So an edited file needs no rebuild: only a new `load` line does. Each tool checks `<html lang>` on every screen. If the page isn't in the language, it stops and says why.
+Nothing listens at that address for Google, and no check with this server presses Translate. Without the two, the button is grey and has a line under it, so the layout comparison finds differences in the open cards. `KEY` is a throwaway key that is never used for real. The tools show the language through the development override, and they pass `messages/<code>.json` as it is now. So an edited file needs no rebuild: only a new `load` line does. Each tool checks `<html lang>` on every screen. If the page isn't in the language, it stops and says why.
 
 ## The tools
 

@@ -1,6 +1,8 @@
 // Checks the styles that no other script sees, because they show only while
 // something is pressed or selected, or with a setting of the device: high
-// contrast, less motion, less transparency, a touch screen.
+// contrast, less motion, less transparency, a touch screen. Also that a double
+// click on something to press marks no words, and that all words can still be
+// selected on purpose (lib/double-click.ts).
 //
 //   node scripts/style-flows.mjs     against the stand-in (scripts/mock-supabase.mjs)
 //   Options: --url http://127.0.0.1:3000
@@ -259,6 +261,89 @@ for (const scheme of ["light", "dark"]) {
     return Math.max(...rows);
   }, png);
   check(`The lamp behind Log in has no line across it, ${scheme}`, most < 2.5, `${most.toFixed(2)} steps of 255`);
+  await page.context().close();
+}
+
+// A double click on something to press marks no words, also when the first
+// click opened a card or a dialog and the second one lands on its words.
+{
+  const page = await open();
+  const marked = () => page.evaluate(() => {
+    const words = getSelection().toString().trim();
+    getSelection().removeAllRanges();
+    return words;
+  });
+  // The middle of an element's first words.
+  const words = (locator) => locator.evaluate((el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node = walk.nextNode();
+    while (node && !node.data.trim()) node = walk.nextNode();
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getClientRects()[0];
+    return { x: box.x + Math.min(box.width / 2, 40), y: box.y + box.height / 2, start: box.x + 1, end: box.right - 1 };
+  });
+  const twice = async (locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const { x, y } = await words(locator);
+    await marked();
+    await page.mouse.dblclick(x, y, { delay: 30 });
+    await page.waitForTimeout(700); // the app takes no second press for half a second
+    return marked();
+  };
+  const pressed = {};
+  const seen = page.locator(".report-list .report-row:visible");
+  if (!(await seen.count())) await page.click(".rail-reports");
+  pressed["a report in the list"] = await twice(seen.first());
+  const description = page.locator(".detail-description").first();
+  const read = await twice(description);
+  check("A double click on words to read still marks one", read.length > 0 && !/\s/.test(read), JSON.stringify(read));
+
+  await page.reload();
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+  await settle(page);
+  await STEPS.rights(page, { layout: "desktop", compact: false });
+  for (const topic of await page.locator('.rights-resources [role="tab"], [role="tab"]').all()) {
+    if (await page.locator("summary:visible").count()) break;
+    await topic.click();
+    await page.waitForTimeout(700);
+  }
+  pressed["a question about your rights"] = await twice(page.locator("summary:visible").first());
+
+  await page.reload();
+  await page.waitForSelector(".pin-icon, .cluster-icon", { state: "attached" });
+  await settle(page);
+  await STEPS["report-form"](page, { layout: "desktop", compact: false });
+  pressed["a choice in the report form"] = await twice(page.locator(".choice .choice-label").last());
+  const hint = page.locator(".choice .choice-hint").last();
+  pressed["the explanation in a choice"] = await twice(hint);
+  pressed["a field's name"] = await twice(page.locator("label:has(textarea)").first());
+
+  // The first press closes the list, so the second one lands on what is behind it.
+  const other = await open();
+  await STEPS["search-results"](other, { layout: "desktop", compact: false });
+  const result = await words(other.locator(".search-results button").last());
+  await other.mouse.dblclick(result.x, result.y, { delay: 30 });
+  await other.waitForTimeout(700);
+  pressed["a place found by the search"] = await other.evaluate(() => getSelection().toString().trim());
+  await other.context().close();
+  const missed = Object.entries(pressed).filter(([, text]) => text).map(([name, text]) => `${name}: ${text}`);
+  check("A double click on something to press marks no words", Object.keys(pressed).length === 6 && !missed.length, missed.join(" | "));
+
+  const { start, end, y } = await words(hint);
+  await page.mouse.move(start, y);
+  await page.mouse.down();
+  await page.mouse.move(end, y, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await marked();
+  check("The explanation in a choice can still be selected by dragging", dragged.length > 5, JSON.stringify(dragged));
+
+  const field = page.locator("label textarea").first();
+  await field.fill("hello");
+  const box = await field.boundingBox();
+  await page.mouse.dblclick(box.x + 24, box.y + 20);
+  const chosen = await field.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
+  check("A double click in a field still marks the word typed there", chosen === "hello", JSON.stringify(chosen));
   await page.context().close();
 }
 

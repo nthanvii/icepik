@@ -2,6 +2,7 @@
 
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readSetupDone, useAcceptedPolicyVersion } from "@/lib/device-storage";
+import { useCleanDoubleClicks } from "@/lib/double-click";
 import { askAgainForSightings } from "@/lib/first-sightings";
 import { useIconTaps } from "@/lib/icon-tap";
 import { PageLanguageContext, useLanguageSetup, useT } from "@/lib/i18n/react";
@@ -13,10 +14,11 @@ import { ConsentScreen } from "./consent-screen";
 import { leaflet, LeafletContext, loadMap, mapCode } from "./map-code";
 import { PhotoServerContext } from "./photo-server-context";
 import { POLICY_VERSION } from "./policy-version";
+import { TranslationServerContext } from "./translation-server-context";
 
-// language: what the server picked, with the terms' texts. photos: whether it
-// can store photos.
-export function IcepikApp({ language, photos }: { language: PageLanguage; photos: boolean }) {
+// language: what the server picked, with the terms' texts. photos and
+// translation: whether it can store photos and translate.
+export function IcepikApp({ language, photos, translation }: { language: PageLanguage; photos: boolean; translation: boolean }) {
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   // Someone who agreed before has them on their way already
@@ -40,6 +42,8 @@ export function IcepikApp({ language, photos }: { language: PageLanguage; photos
   }, []);
   // A quick tap still fills a button's icon completely (morph.css).
   useIconTaps();
+  // A double click on a control marks no words.
+  useCleanDoubleClicks();
   // Light or dark: set before the page showed; kept right from here on.
   useThemeSetup();
 
@@ -71,7 +75,9 @@ export function IcepikApp({ language, photos }: { language: PageLanguage; photos
   }
   return (
     <PageLanguageContext value={pageLanguage}>
-      <PhotoServerContext value={photos}>{screen}</PhotoServerContext>
+      <PhotoServerContext value={photos}>
+        <TranslationServerContext value={translation}>{screen}</TranslationServerContext>
+      </PhotoServerContext>
     </PageLanguageContext>
   );
 }

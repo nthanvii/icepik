@@ -111,7 +111,7 @@
   "error.voteSignIn": "Entre a su cuenta para decir si siguen ahí o no.",
   "error.voteNeedsLocation": "Prenda la ubicación para decir si siguen ahí o no.",
   "error.translationOff": "La traducción está apagada.",
-  "error.translationNotConfigured": "ICEPik todavía no puede traducir.",
+  "error.translationNotConfigured": "La traducción está apagada por ahora.",
   "error.translationLanguage": "No se puede traducir a este idioma.",
   "error.translationGone": "Este texto ya no está disponible.",
   "error.translationLimit": "No se puede traducir ahora. Ya se llegó al límite de hoy.",

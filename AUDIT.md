@@ -516,9 +516,9 @@ Also asked for by the owner, on 28 December 2026: the demo at `/demo` is deleted
 | Part | Branch | What | State |
 |---|---|---|---|
 | 1 | `refactor/3-database` | The database | done, nthanvii/icepik#44 |
-| 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done; its pull request waits for the owner |
-| 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | done; its pull request waits for part 2 |
-| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | done; its pull request waits for part 3 |
+| 2 | `refactor/3-reports` | Loading, map, search, reports and photos: the items 1 to 4 that aren't in part 1 | done, nthanvii/icepik#45 |
+| 3 | `refactor/3-accounts` | Accounts, setup, Settings and alerts: items 5 to 7 | done, nthanvii/icepik#46 |
+| 4 | `refactor/3-styles` | Styles and the rest: items 8 and 10 | done, nthanvii/icepik#47 |
 
 Within a part, privacy and bugs come first and tidying last, so that the work can stop at any point. What was finished on `refactor/3-rest` before this plan is moved to these branches.
 
@@ -3016,6 +3016,11 @@ Really rare or without effect, so left alone ("seen" and "read" as above):
 - In a later language written without spaces, the text used to know a file by could be short and stand in both parts. The start would only be slower (read).
 - `scripts/i18n/check.mjs` doesn't follow `app/error.tsx` and `app/global-error.tsx`, an `import(` over two lines, a folder's `index.ts`, or a key glued together with `+`. None of these is a problem today (seen).
 - `scripts/a11y-audit.mjs` drops a text without a word when it still doesn't show after scrolling. It never happened in 357 screens (read).
+
+## After stage 3, 30 December 2026: two wishes of the owner
+
+- **The Translate button without its key.** It could be pressed, and only then said that translation isn't set up. Now it is grey from the start, with "Translation is turned off right now." under it, and a press sends nothing. It still takes the keyboard's focus, so a screen reader says what it is and why it is off (`translate-flows.mjs`, "without a key").
+- **A double click on something to press marked words:** on switches, choices, checkboxes, field names and the questions under "Know your rights", and on whatever showed up when the first click opened or closed something. Now it marks nothing (`style-flows.mjs`, fails before). All words can still be selected by dragging, by holding a finger on them or with the keyboard, because people have selected words read aloud or translated. That is why it isn't `user-select: none` (`lib/double-click.ts`).
 
 ## Speed and refactoring (area 5)
 
