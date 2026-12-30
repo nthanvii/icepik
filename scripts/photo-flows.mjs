@@ -45,7 +45,8 @@
 //     came while a photo was open shows when it closes;
 //   - a card asks for its photos one after the other: a vote waits for one of
 //     them at most, and a card that is closed asks for no more;
-//   - a report whose answer got lost isn't posted twice; a sighting nearby asks
+//   - a report whose answer got lost isn't posted twice, and when its form is
+//     closed, ICEPik says that it may be on the map; a sighting nearby asks
 //     before the report is thrown away; a vote that waits for the location
 //     isn't sent once its card is gone; a photo whose request got lost is asked
 //     for again;
@@ -2012,6 +2013,57 @@ if (wants("lost")) {
     await page.waitForTimeout(500);
     const seen = { early, late, said, sent: answers.sent, own: await own(page) };
     check("A lost report whose pin comes while a new form is open isn't posted twice", early === 0 && late === 1 && said && answers.sent === 1 && seen.own === 1, JSON.stringify(seen));
+    await page.unrouteAll({ behavior: "wait" });
+    await page.context().close();
+  }
+  // The answer got lost, the form shows an error, and the person closes it
+  // instead of pressing again. The question says that the report may be on the
+  // map, and so does a notice afterwards, unless they went to the report itself.
+  for (const [how, size, close] of [
+    ["Escape", "1280x800", (page) => page.keyboard.press("Escape")],
+    ["Back on a phone", "390x844", (page) => page.evaluate(() => history.back())],
+    ["a sighting nearby", "1280x800", (page) => page.locator(".modal .nearby-row").last().click()],
+    ["the report itself, nearby", "1280x800", (page) => page.locator(".modal .nearby-row").first().click()],
+    ["Cancel", "1280x800", (page) => page.locator(".modal .form-actions .secondary-button").click()],
+    ["Close", "390x844", (page) => page.locator(".modal .modal-head .icon-button").click()],
+    ["Escape, with a mistake instead", "1280x800", (page) => page.keyboard.press("Escape")],
+  ]) {
+    const page = await newPage({ size, position: { latitude: 39.958, longitude: -75.158 } });
+    await openReportForm(page, { nearby: /nearby/.test(how) });
+    await fillIn(page);
+    const mistake = /mistake/.test(how);
+    if (mistake) await page.locator('.modal input[type="number"]').first().fill("100");
+    else await loseAnswers(page, isReport);
+    await pressPost(page);
+    await page.waitForSelector(".modal .report-actions .form-error");
+    if (/itself/.test(how)) {
+      // The live updates bring its pin: the nearest one in the form's list.
+      const before = await page.locator(".modal .nearby-row").count();
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await page.waitForFunction((count) => document.querySelectorAll(".modal .nearby-row").length > count, before, { timeout: 5000 });
+    }
+    const asked = [];
+    let yes = false;
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.message());
+      return yes ? dialog.accept() : dialog.dismiss();
+    });
+    await page.waitForTimeout(550);
+    if (!/^C/.test(how)) {
+      await close(page);
+      await page.waitForTimeout(400);
+      const kept = (await page.locator(".modal textarea").inputValue({ timeout: 1000 }).catch(() => "")) === typed;
+      const right = mistake ? /won.t be sent/ : /^Close this report\? It may already be on the map\.$/;
+      check(`Closed after ${mistake ? "a mistake" : "a lost answer"} (${how}): the question is true, and No keeps the report`, asked.length === 1 && right.test(asked[0]) && kept, JSON.stringify({ asked, kept }));
+      yes = true;
+    }
+    asked.length = 0;
+    await close(page);
+    await page.waitForSelector(".modal .report-form", { state: "detached" });
+    await page.waitForTimeout(600);
+    const told = await notice(page);
+    const quiet = mistake || /itself/.test(how);
+    check(`...and ${quiet ? "nothing is said about it" : "ICEPik says that it may not have been posted"} (${how})`, (quiet ? !/posted/i.test(told) : /may not have been posted/.test(told)) && asked.length === (yes ? 1 : 0), JSON.stringify({ told, asked: asked.length }));
     await page.unrouteAll({ behavior: "wait" });
     await page.context().close();
   }

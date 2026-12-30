@@ -4007,6 +4007,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "report.closeUnsure": {
+    "note": "Question in the browser's own confirm box, in place of report.discard: posting failed without a clear answer, so the report may be on the map all the same, and the person presses Escape or Back or taps a sighting nearby. OK closes the form, Cancel keeps it.",
+    "screen": "report",
+    "tier": 2,
+    "max": 70,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "map.panel.settings": {
     "note": "Accessible name of the round picture button beside the search box on phones, which opens the Settings menu. Icon button, no visible text.",
     "screen": "map",
@@ -4933,7 +4943,7 @@
     "refersTo": []
   },
   "notice.maybeNotPosted": {
-    "note": "Message on the map after the person closed the report form because posting took very long, and then no answer came. Nobody knows whether the report is on the map. Two lines.",
+    "note": "Message on the map after the person closed the report form because posting took very long, and then no answer came, or closed it after posting failed without a clear answer. Nobody knows whether the report is on the map. Two lines.",
     "screen": "map",
     "tier": 1,
     "max": 110,

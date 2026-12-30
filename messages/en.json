@@ -382,6 +382,7 @@
   "map.locationAsk": "ICEPik asks for your location to show where you are and center the map. It stays on this device.",
   "map.myLocationLabel": "This is your location",
   "report.discard": "Discard this report? What you entered won't be sent.",
+  "report.closeUnsure": "Close this report? It may already be on the map.",
   "map.panel.settings": "Settings",
   "map.search.submit": "Search",
   "map.search.placeholder": "Search an address or place",

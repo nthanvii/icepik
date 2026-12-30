@@ -77,7 +77,8 @@ type Props = {
   onMoveSpot: () => void;
   onCancel: () => void;
   // Whether anything has been entered, so Escape can ask before it's lost.
-  onTyped: (typed: boolean) => void;
+  // maybePosted: posting it failed, but it may be on the map all the same.
+  onTyped: (typed: boolean, maybePosted?: boolean) => void;
   // The report is posted, and its photos are still to be sent.
   onSent: (id: string) => void;
   // The report is on the map. left: the form was closed before the answer came
@@ -331,9 +332,10 @@ export function ReportForm({
       typedLabel !== null ||
       description.trim() !== "" ||
       photos.length > 0);
+  const maybePosted = message !== null && MAYBE_POSTED.has(message);
   useEffect(() => {
-    onTyped(typed);
-  }, [typed, onTyped]);
+    onTyped(typed, maybePosted);
+  }, [typed, maybePosted, onTyped]);
   useEffect(() => () => onTyped(false), [onTyped]);
   // Reloading, closing the tab or leaving the site asks too, as Escape does.
   useEffect(() => {

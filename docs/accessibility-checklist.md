@@ -268,7 +268,7 @@ Asked for by the owner: people found the notice's pause button odd, and Escape c
   Screen readers hear every notice from the live region, whatever the timer does.
 
 **The report form** (`report-form.tsx`, `reporting.tsx`):
-- **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask.
+- **Escape asks first.** With anything entered (a kind, a count, an edited location or details), Escape asks "Discard this report? What you entered won't be sent." in the browser's own dialog, as closing Settings does while a recovery key shows. With nothing entered, it closes as before. The form's Cancel and Close buttons are clear choices, so they don't ask. After an error that leaves it open whether the report arrived, it asks "Close this report? It may already be on the map." instead, and once the form is closed, in any way, a notice says that the sighting may not have been posted.
 - **The details box's height is restored.** Since the "Small things" change, an empty details box on tablets and phones was one line high instead of three: a later touch-size rule won. On desktop it was 1.5 px taller. It is now the three rows it was, everywhere.
 
 **Labels.** "Password for …" on Delete my account and Make a new recovery key had moved the username onto a line of its own. It's back on one line.

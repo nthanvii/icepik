@@ -382,6 +382,7 @@
   "map.locationAsk": "ICEPik minta lokasi Anda untuk menunjukkan posisi Anda di tengah peta. Lokasinya tetap di perangkat ini.",
   "map.myLocationLabel": "Ini lokasi Anda",
   "report.discard": "Buang laporan ini? Yang sudah Anda isi tidak akan dikirim.",
+  "report.closeUnsure": "Tutup laporan ini? Mungkin sudah ada di peta.",
   "map.panel.settings": "Setting",
   "map.search.submit": "Cari",
   "map.search.placeholder": "Cari alamat atau tempat",
