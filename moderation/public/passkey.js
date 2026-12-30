@@ -34,9 +34,11 @@ export async function forgetPasskey(id) {
 }
 
 // id: the passkey used at login, so the device doesn't ask which one again. It
-// is kept only in this page's memory.
-export async function signWithPasskey(challenge, id) {
+// is kept only in this page's memory. signal: closes the window when the
+// session ends under it.
+export async function signWithPasskey(challenge, id, signal) {
   const credential = await navigator.credentials.get({
+    signal,
     publicKey: {
       challenge: fromText(challenge),
       rpId: location.hostname,

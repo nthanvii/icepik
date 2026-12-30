@@ -112,6 +112,8 @@ export function leave(message = T.loggedOut) {
   hideWarning();
   dropPhotos();
   view.replaceChildren();
+  // Nothing from the session is held on to.
+  focusBeforeCover = focusBeforeWarning = undefined;
   loggedOutView(message);
 }
 

@@ -2,20 +2,21 @@
 // passkey, for exactly this action with exactly these choices.
 import { h } from "./dom.js";
 import { signWithPasskey } from "./passkey.js";
-import { aside, ask, say, session, show, used, withPasskey } from "./session.js";
+import { aside, ask, Gone, say, session, show, used, withPasskey } from "./session.js";
 import { T } from "./texts.js";
 import { go, latest, photos, run } from "./views.js";
 
 // One action: the server's question for it, the passkey, the action. Returns
 // the server's answer, or why there is none.
 async function act(action, handle, choices) {
-  const passkeyId = session.passkeyId;
+  const mine = session;
   const asked = await ask({ op: "question", action, handle, choices });
   if (!asked.ok) return asked;
   let proof;
   try {
-    proof = await withPasskey(() => signWithPasskey(asked.challenge, passkeyId));
+    proof = await withPasskey(() => signWithPasskey(asked.challenge, mine.passkeyId, mine.abort.signal));
   } catch {
+    if (mine !== session) throw new Gone();
     return { ok: false, code: "cancelled" };
   }
   const { client, device, signature } = proof;

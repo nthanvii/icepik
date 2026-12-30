@@ -815,8 +815,21 @@ async function sessionFlows() {
   await context.setOffline(false);
   problems.length = 0; // being offline was the point
 
-  // Leaving the page and coming back.
+  // The session ends while the passkey window is waiting.
+  const waits = (enabled) => browsing.cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId: browsing.authenticatorId, enabled });
   await logIn(page, browsing.who);
+  await door.getByRole("button", { name: "Hide" }).click();
+  await choose(page, "Not true");
+  await waits(false);
+  await goOn(page);
+  await goClick.waitFor();
+  unused("Sam", 601);
+  check("ended while the passkey window waits: the login, with its own words", (await shown(heading(page, "Log in"), 25000)) && (await said(page, "You have been logged out.")) && !(await page.getByText("Nothing was done.").isVisible()));
+  await waits(true);
+  check("and after logging in again an action works at once", (await logIn(page, browsing.who)) && (await seeAccountOf(page, TEXTS.door)));
+  await press(page, "Back");
+
+  // Leaving the page and coming back.
   await door.waitFor();
   await page.goto("about:blank");
   await page.goBack();
