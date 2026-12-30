@@ -110,6 +110,77 @@ export const T = {
 
   wentWrong: "That didn’t work.",
 
+  // Why, before an action.
+  seeAccount: "See the account",
+  why: {
+    open: "Why do you want to see the account?",
+    hide: "Why do you want to hide this report?",
+    block: "Why do you want to block this account?",
+    delete: "Why do you want to delete this account?",
+  },
+  choices: {
+    not_true: "Not true",
+    shows_who: "Shows who someone is: name, home, face, license plate",
+    threat: "Threat, or calls for hurting someone",
+    same_text: "The same text again and again",
+    not_ice: "Has nothing to do with ICE",
+  },
+  secondHasToAgree: "Two or more people confirmed it, so a second moderator has to agree.",
+  takeOffNow: "Take its text and photos off the map now",
+  logged: (more) => `This is logged. ${more}`,
+  more: {
+    open: (n) => `You can see ${n} more ${n === 1 ? "account" : "accounts"} this hour.`,
+    hide: (n) => `You can hide ${n} more ${n === 1 ? "report" : "reports"} this hour.`,
+    ask_hide: (n) => `You can ask ${n} more ${n === 1 ? "time" : "times"} this hour.`,
+    block: (n) => `You can block ${n} more ${n === 1 ? "time" : "times"} this hour.`,
+    delete: (n) => `You can ask ${n} more ${n === 1 ? "time" : "times"} this hour.`,
+  },
+  cancel: "Cancel",
+  goOn: "Go on with your passkey",
+
+  // What happened.
+  done: {
+    hidden: () => "The report is hidden.",
+    asked: () => "Asked. A second moderator has to agree.",
+    askedAndTakenOff: () => "Its text and photos are off the map. A second moderator has to agree to hide the report.",
+    restored: () => "The report is back.",
+    lifted: () => "The block is lifted.",
+    refused: () => "You said no.",
+    blocked: (days) => (days === 1 ? "The account is blocked for 1 day." : `The account is blocked for ${days} days.`),
+    blockedAndAsked: (days) => `The account is blocked for ${days === 1 ? "1 day" : `${days} days`}. The rest waits for a second moderator.`,
+  },
+  failed: {
+    cancelled: "Nothing was done.",
+    passkey: "Your passkey didn’t confirm it. Nothing was done.",
+    limit: "You have reached the limit for this. Nothing was done.",
+    busy: "Something else was working on it. Nothing was done. Try again.",
+    gone: "This has changed meanwhile. Nothing was done.",
+    own: "You have asked for this yourself. Another moderator has to agree.",
+    author_gone: "The author has deleted the account. Nothing can be blocked.",
+    unavailable: "This can’t be done at the moment. Nothing was done.",
+    unreachable: "The server couldn’t be reached. Load the list again to see whether it was done.",
+    input: "That didn’t work.",
+  },
+
+  // The account behind a report.
+  caseNumber: (number) => `Case ${number}`,
+  onlyThisVisit: "only for this visit",
+  accountGone: "The author has deleted the account. Then there is nothing to show or block.",
+  liveReports: "Live reports",
+  live: { 1: "1", "2-5": "2 to 5", ">5": "more than 5" },
+  disputedShare: "Disputed",
+  share: { none: "none", some: "some of them", most: "most of them" },
+  postedSoFar: "Posted so far",
+  posted: { "<5": "under 5", "5-20": "5 to 20", ">20": "more than 20" },
+  accountAge: "Account",
+  accountAges: { "<day": "less than a day old", "<week": "less than a week old", older: "older than a week" },
+  otherOfAccount: "Its other live reports, in random order, without places",
+  postedALot: "This account has posted a lot. 7 or 30 days need a second moderator. Until then, it is 1 day.",
+  blockFor: "Block for",
+  days: (days) => (days === 1 ? "1 day" : `${days} days`),
+  askDelete: "Ask to delete this account",
+  back: "Back",
+
   // Cover and warning.
   clickToGoOn: "Click to go on",
   stillThere: "Are you still there? You will be logged out in 1 minute.",

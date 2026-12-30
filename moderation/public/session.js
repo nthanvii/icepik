@@ -48,10 +48,28 @@ function dropPhotos() {
 export function show(nodes, focus) {
   dropPhotos();
   view.replaceChildren(...nodes.filter(Boolean));
-  const target = focus ?? view.querySelector("h1");
-  if (!target || covered) return;
+  focusOn(focus ?? view.querySelector("h1"));
+}
+
+// While covered, the focus goes there when the cover is lifted.
+function focusOn(target) {
+  if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
-  target.focus();
+  if (covered) focusBeforeCover = target;
+  else target.focus();
+}
+
+// Puts a question in place of the view. What it returns brings the view back
+// as it was, with the focus where it was.
+export function aside(nodes) {
+  const before = [...view.childNodes];
+  const focused = document.activeElement;
+  view.replaceChildren(...nodes.filter(Boolean));
+  focusOn(view.querySelector("h1"));
+  return () => {
+    view.replaceChildren(...before);
+    focusOn(focused?.isConnected ? focused : null);
+  };
 }
 
 // --- The session --------------------------------------------------------
@@ -234,10 +252,10 @@ export async function withPasskey(run) {
   } finally {
     passkeyOpen = false;
     // A moment for the focus to come back.
-    setTimeout(() => {
-      if (!covered || passkeyOpen) return;
+    await new Promise((done) => setTimeout(done, 200));
+    if (covered && !passkeyOpen) {
       if (!clickNeeded && document.hasFocus()) uncover();
       else clickNeeded = true;
-    }, 200);
+    }
   }
 }

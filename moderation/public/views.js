@@ -1,11 +1,12 @@
 // The four lists. Text from reports only ever becomes text on the page, and a
 // photo is fetched when somebody asks to see it.
+import { seeAccount } from "./actions.js";
 import { h } from "./dom.js";
 import { ask, Gone, photoUrl, say, session, show, used } from "./session.js";
 import { T } from "./texts.js";
 
 // What the latest answer said about the others, for the list of views.
-let latest = { here: [], waits: false, left: {} };
+export let latest = { here: [], waits: false, left: {} };
 let wanted = 0;
 
 // --- Times --------------------------------------------------------------
@@ -21,7 +22,7 @@ const age = (minutes) => (minutes < 1 ? T.justNow : minutes < 60 ? T.minutesAgo(
 // --- One report ---------------------------------------------------------
 let cards = 0;
 
-function photos(report, about) {
+export function photos(report, about) {
   if (!report.photos.length) return null;
   const box = h("div", { class: "photos", tabindex: "-1" });
   let busy = false;
@@ -102,6 +103,11 @@ function views(current) {
 // --- The four lists ------------------------------------------------------
 const title = (text, seen = false) => h("h1", seen ? {} : { class: "sr-only" }, text);
 const listOf = (items, empty) => (items.length ? items : [h("p", { class: "note" }, empty)]);
+// A button on a report's card. about: the id of the card's heading.
+const button = (label, about, onclick) => h("button", { type: "button", "aria-describedby": about, onclick }, label);
+const accountButton = (report, list) => (about) => [button(T.seeAccount, about, () => seeAccount(report, list))];
+
+const live = (report) => card(report, { buttons: accountButton(report, "reports") });
 
 const LISTS = {
   reports(said) {
@@ -110,8 +116,8 @@ const LISTS = {
     return [
       title(T.reports),
       h("p", { class: "note" }, lastLogin),
-      h("section", {}, h("div", { class: "heading" }, h("h2", {}, T.checkFirst), refresh), h("p", { class: "note" }, T.atRandom), listOf(said.first.map((r) => card(r)), T.noneToCheck)),
-      h("section", {}, h("h2", {}, T.otherReports), listOf(said.others.map((r) => card(r)), T.noOthers)),
+      h("section", {}, h("div", { class: "heading" }, h("h2", {}, T.checkFirst), refresh), h("p", { class: "note" }, T.atRandom), listOf(said.first.map(live), T.noneToCheck)),
+      h("section", {}, h("h2", {}, T.otherReports), listOf(said.others.map(live), T.noOthers)),
     ];
   },
   waiting({ request }) {
@@ -119,7 +125,9 @@ const LISTS = {
     return [
       title(T.oneRequest, true),
       h("p", {}, T.requests[request.what](request.days)),
-      request.report ? card(request.report) : h("p", { class: "note" }, T.reportLeft),
+      request.report
+        ? card(request.report, { buttons: ["block", "delete", "lift"].includes(request.what) ? accountButton(request.report, "waiting") : undefined })
+        : h("p", { class: "note" }, T.reportLeft),
       h("p", {}, T.reasonGiven(T.reasons[request.reason])),
     ];
   },

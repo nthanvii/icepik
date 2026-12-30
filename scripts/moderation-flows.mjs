@@ -14,10 +14,10 @@ import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing, lists", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists, account", tries: "n:how often each kind of login is timed (15)", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing", "lists"];
+const PARTS = ["login", "timing", "lists", "account"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -60,7 +60,7 @@ async function main() {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
     database.db("delete from moderation.sessions");
-    await { login: loginFlows, timing: loginTiming, lists: listFlows }[part]();
+    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows }[part]();
   }
   search();
 }
@@ -479,6 +479,85 @@ async function listFlows() {
   const block = await texts(page.locator("main section.block"));
   check("blocks: who, when and why, and the judged report", /^By Ben around .*: the same text again and again/.test(block) && block.includes(PLACES.money) && block.includes(TEXTS.money) && !block.includes(PLACES.copy), block);
   check("blocks: no end date", !/January|December|UTC|until/.test(block), block);
+
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
+}
+
+// --- The account behind a report -------------------------------------------
+const passkeyUses = async (browsing) => (await browsing.cdp.send("WebAuthn.getCredentials", { authenticatorId: browsing.authenticatorId })).credentials[0].signCount;
+const why = (page, title) => heading(page, title).waitFor();
+const goOn = (page) => page.getByRole("button", { name: "Go on with your passkey" }).click();
+const choose = (page, label) => page.getByLabel(label).check();
+
+async function seeAccountOf(page, words, reasonLabel = "Not true") {
+  await card(page, words).getByRole("button", { name: "See the account" }).click();
+  await why(page, "Why do you want to see the account?");
+  await choose(page, reasonLabel);
+  await goOn(page);
+  return shown(page.getByRole("heading", { level: 1, name: /^Case \d+$/ }));
+}
+
+async function accountFlows() {
+  await world();
+  const browsing = await inBrowser("Cam");
+  const { page, context, problems } = browsing;
+  await card(page, TEXTS.door).waitFor();
+
+  const see = card(page, TEXTS.door).getByRole("button", { name: "See the account" });
+  await see.click();
+  await why(page, "Why do you want to see the account?");
+  const form = await texts(page.locator("main"));
+  check("the reason: five choices, that it is logged, and how often still", (await page.getByRole("radio").count()) === 5 && form.includes("Shows who someone is: name, home, face, license plate") && form.includes("This is logged. You can see 5 more accounts this hour."), form);
+  check("the reason: no choice about photos here", (await page.getByRole("checkbox").count()) === 0);
+  const uses = await passkeyUses(browsing);
+  const asked = site.answers.length;
+  await goOn(page);
+  check("nothing happens without a reason", (await passkeyUses(browsing)) === uses && site.answers.slice(asked).every((a) => !a.asked.includes('"act"')));
+  await page.getByRole("button", { name: "Cancel" }).click();
+  check("Cancel brings the list back, with the focus where it was", (await shown(card(page, TEXTS.door))) && (await see.evaluate((e) => e === document.activeElement)));
+
+  check("the account opens with a passkey touch", (await seeAccountOf(page, TEXTS.door)) && (await passkeyUses(browsing)) === uses + 1);
+  const account = await texts(page.locator("main"));
+  check("the account: its four ranges", account.includes("only for this visit") && account.includes("Live reports2 to 5") && account.includes("Disputedsome of them") && account.includes("Posted so farunder 5") && account.includes("Accountless than a day old"), account);
+  check("the account: its other reports, without places or times", account.includes(`Vehicle: “${TEXTS.take}”`) && account.includes("Other: no text, 1 photo") && !Object.values(PLACES).some((place) => account.includes(place)) && !/ago/.test(account), account);
+  check("the account: no name, no id", !/zq_person|[0-9a-f]{8}-[0-9a-f]{4}/.test(await page.content()));
+  check("the account: block for 1, 7 or 30 days, or ask to delete", (await page.getByRole("button", { name: /^(1 day|7 days|30 days)$/ }).count()) === 3 && (await page.getByRole("button", { name: "Ask to delete this account" }).isVisible()));
+  check("a small account: one moderator may block it for long", !account.includes("This account has posted a lot."));
+  check("the case's heading has the focus", await page.getByRole("heading", { level: 1 }).evaluate((e) => e === document.activeElement));
+  await page.getByRole("listitem").filter({ hasText: "1 photo" }).getByRole("button", { name: "Show photo" }).click();
+  check("its photo, when asked for", await shown(page.getByRole("listitem").locator("img")));
+  await page.getByRole("button", { name: "Back" }).click();
+  check("Back goes to the list", await shown(card(page, TEXTS.door)));
+
+  check("a second opening has another case number", (await seeAccountOf(page, TEXTS.door)) && !account.includes(await page.getByRole("heading", { level: 1 }).textContent()));
+  await page.getByRole("button", { name: "Back" }).click();
+
+  await card(page, PLACES.money).waitFor();
+  await seeAccountOf(page, PLACES.money, "The same text again and again");
+  const big = await texts(page.locator("main"));
+  check("an old account that posted a lot: 7 or 30 days need a second one", big.includes("This account has posted a lot. 7 or 30 days need a second moderator. Until then, it is 1 day.") && big.includes("Posted so farmore than 20") && big.includes("Accountolder than a week") && !big.includes(String(POSTED)), big);
+  await page.getByRole("button", { name: "Back" }).click();
+
+  // A report whose author has deleted the account.
+  await card(page, TEXTS.man).waitFor();
+  database.db(`delete from public.sighting_reporters where sighting_id in (select id from public.sightings where description = ${sql(TEXTS.man)})`);
+  await card(page, TEXTS.man).getByRole("button", { name: "See the account" }).click();
+  await choose(page, "Not true");
+  await goOn(page);
+  check("an author who has deleted the account", await shown(page.getByText("The author has deleted the account. Then there is nothing to show or block.")));
+  await page.getByRole("button", { name: "Back" }).click();
+
+  // Refusing the passkey window leaves everything as it was.
+  await card(page, TEXTS.take).waitFor();
+  await card(page, TEXTS.take).getByRole("button", { name: "See the account" }).click();
+  await choose(page, "Not true");
+  await browsing.cdp.send("WebAuthn.setUserVerified", { authenticatorId: browsing.authenticatorId, isUserVerified: false });
+  await goOn(page);
+  check("a passkey that isn't confirmed: nothing was done", (await said(page, "Nothing was done.")) && (await heading(page, "Why do you want to see the account?").isVisible()));
+  await browsing.cdp.send("WebAuthn.setUserVerified", { authenticatorId: browsing.authenticatorId, isUserVerified: true });
+  await goOn(page);
+  check("and it can be tried again", await shown(page.getByRole("heading", { level: 1, name: /^Case/ })));
 
   check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
   await context.close();
