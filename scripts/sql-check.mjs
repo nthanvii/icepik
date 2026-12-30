@@ -17,12 +17,16 @@
 //     changes nothing about a sighting doesn't write it;
 //   - the photos of a Disputed sighting go at the next clean-up;
 //   - items 9.6 and 9.12 of AUDIT.md;
+//   - a sighting that has left the map is counted once, by month and result,
+//     and deleted with everything that belongs to it, and the time at which
+//     Supabase's webhook noted it;
 //   - accounts and sightings deleted during the clean-up, slow requests and votes
 //     of the last moment don't disturb it, and what was deleted is in no
 //     statistics and no table's file afterwards;
-//   - migrations/20261229_database_fixes.sql and 20261230_database_upkeep.sql
-//     make the same as the schema on an older project, with and without alerts,
-//     twice, and stop where something is missing.
+//   - migrations/20261229_database_fixes.sql, 20261230_database_upkeep.sql and
+//     20261231_old_sightings.sql make the same as the schema on an older
+//     project, with and without alerts, twice, and stop where something is
+//     missing.
 //
 //   node scripts/sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
@@ -144,10 +148,10 @@ select pg_get_functiondef(p.oid), (select string_agg(a::text, ' ' order by a::te
 select c.relname, c.relrowsecurity, (select string_agg(a::text, ' ' order by a::text) from unnest(c.relacl) a) from pg_class c
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1;
 select table_name, column_name, data_type, column_default, is_nullable, generation_expression from information_schema.columns where table_schema = 'public' order by 1, 2;
-select conrelid::regclass, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2;
+select conrelid::regclass::text, pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace order by 1, 2;
 select pg_get_triggerdef(oid) from pg_trigger where not tgisinternal order by 1;
 select tablename, policyname, roles, cmd, qual, with_check from pg_policies where schemaname = 'public' order by 1, 2;
-select a.attrelid::regclass, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
+select a.attrelid::regclass::text, a.attname, a.attstattarget from pg_attribute a join pg_class c on c.oid = a.attrelid
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped order by 1, 2;
 select * from cron.job order by 1;
 `;
@@ -261,7 +265,7 @@ try {
     return said.join() === TRANSLATED.join() || said.join(", ");
   };
   copy("older");
-  for (const name of ["fresh", "rules", "links", "meets", "gone", "before", "bare"]) copy(name);
+  for (const name of ["fresh", "rules", "links", "meets", "gone", "ended", "before", "bare"]) copy(name);
   check("Translations: who may ask, one at a time, the limit, and when they go", translates());
   check("The translation migration, on a project without it and run twice, makes the same", () => {
     sql(`drop table public.sighting_translations, public.translation_usage;
@@ -381,11 +385,11 @@ try {
   }
 
   // --- The hourly clean-up --------------------------------------------------
-  // Every hourly job, those of the full hour and those a minute later, each
+  // Every job of an hour, those of the full hour and those a minute later, each
   // sent as pg_cron sends it: all its statements at once. The 10 seconds that
   // the first one waits are left out.
   const cleanUp = (database) => {
-    for (const job of sql("select command from cron.job where schedule in ('0 * * * *', '1,21,41 * * * *') order by schedule, jobname", database).split("\n"))
+    for (const job of sql("select command from cron.job where schedule in ('0 * * * *', '0,20,40 * * * *', '1,21,41 * * * *') order by schedule, jobname", database).split("\n"))
       execFileSync(program("psql"), ["-h", dir, "-U", "postgres", "-d", database, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", job.replace("pg_sleep(10)", "pg_sleep(0)")], options);
   };
   // Supabase's Vault, and pg_net, which only counts what it is asked to send.
@@ -578,15 +582,16 @@ try {
       return now === "ok,ok,0" || now;
     });
   }
-  check("After the clean-up, no statistics and no file still hold who posted, who voted or a list of map squares that is gone", () => {
+  check("After the clean-up, no statistics and no file still hold a sighting that has left the map, who posted, who voted or a list of map squares that is gone", () => {
     const people = Array.from({ length: 40 }, (_, n) => person("gone", n < 10));
     const pins = people.slice(0, 10).map((who) => post(who, "gone"));
     for (const [n, who] of people.entries()) if (n >= 10) vote(who, pins[n % 10], n % 3 ? "confirm" : "dispute", "gone");
     sql("select public.push_create('https://web.push.apple.com/private' || n, repeat('a', 87), repeat('b', 22), array[public.push_cell(39 + n * 0.1, -75.16)], repeat('c', 43)) from generate_series(1, 40) n", "gone");
     // Two bytes of each square are the same everywhere, so look for all eight.
     const squares = sql("select encode(int8send(cells[1]), 'hex') from public.push_subscriptions", "gone").split("\n").map((hex) => Buffer.from(hex, "hex").reverse());
+    sql(`update public.sightings set description = 'made up ' || id, location_label = 'made up ' || id`, "gone");
     sql("analyze", "gone");
-    const TABLES = ["sighting_votes", "sighting_reporters", "push_subscriptions"];
+    const TABLES = ["sightings", "sighting_votes", "sighting_reporters", "push_subscriptions"];
     const look = () => {
       sql("analyze", "gone");
       execFileSync(program("psql"), ["-h", dir, "-U", "postgres", "-d", "gone", "-X", "-q", "-c", "checkpoint"], options);
@@ -595,13 +600,66 @@ try {
         or c.oid in (select indexrelid from pg_index where indrelid::regclass::text in ('${TABLES.join("','")}')))`, "gone").split("\n");
       const bytes = files.map((file) => readFileSync(join(data, file)));
       const holds = (what) => what.filter((part) => bytes.some((file) => file.includes(part))).length;
-      return [samples, holds(people.map((id) => Buffer.from(id.replaceAll("-", ""), "hex"))), holds(squares), holds([Buffer.from("apple.com/private")])].join();
+      return [samples, holds(people.map((id) => Buffer.from(id.replaceAll("-", ""), "hex"))), holds(squares), holds([Buffer.from("apple.com/private")]), holds(pins.map((id) => Buffer.from(`made up ${id}`)))].join();
     };
     const before = look();
     sql("update public.sightings set expires_at = now(); select public.push_delete(id, repeat('c', 43)) from public.push_subscriptions", "gone");
     cleanUp("gone");
     const now = look();
-    return (before.endsWith(",40,40,1") && now === "0,0,0,0") || `${before}, then ${now}`;
+    return (before === "0,40,40,1,10" && now === "0,0,0,0,0") || `${before}, then ${now}`;
+  });
+
+  // What Supabase makes for a webhook on new sightings: its trigger notes each
+  // call, with the time.
+  const HOOKS = "create schema supabase_functions; create table supabase_functions.hooks (id bigserial primary key, hook_name text, created_at timestamptz not null default now());";
+  // 70 older calls, and the samples Postgres takes of such a table by itself.
+  const CALLS = "insert into supabase_functions.hooks (hook_name, created_at) select 'push-sightings', now() - n * interval '7 minutes' from generate_series(1, 70) n; analyze supabase_functions.hooks;";
+  const noted = (database) => sql(`select (select count(*) from supabase_functions.hooks),
+    (select count(*) from pg_stats where schemaname = 'supabase_functions' and tablename = 'hooks' and attname = 'created_at')`, database);
+  sql(`${HOOKS}
+       create function supabase_functions.http_request() returns trigger language plpgsql security definer as $do$ begin insert into supabase_functions.hooks (hook_name) values (tg_name); return new; end $do$;
+       create trigger "push-sightings" after insert on public.sightings for each row execute function supabase_functions.http_request();`, "ended");
+  check("A sighting that has left the map is counted once, by month and result, and deleted with all that belongs to it", () => {
+    const me = person("ended", true);
+    const [verified, disputed, undecided, live] = Array.from({ length: 4 }, () => post(me, "ended"));
+    for (let n = 0; n < 2; n++) {
+      vote(person("ended"), verified, "confirm", "ended");
+      vote(person("ended"), disputed, "dispute", "ended");
+    }
+    const photo = reserve(me, verified, "ended");
+    sql(`select public.photo_uploaded('${photo}'); insert into storage.objects (bucket_id, name) values ('sighting-photos', '${photo}.jpg');
+         insert into public.sighting_translations (sighting_id, language, translated) values ('${undecided}', 'es', 'made up')`, "ended");
+    // Posted a minute before and after the new month begins in UTC.
+    sql(`update public.sightings set expires_at = now(), created_at = case when id = '${verified}' then timestamptz '2026-11-30 23:59:00+00' else timestamptz '2026-12-01 00:01:00+00' end where id <> '${live}'`, "ended");
+    const look = () => sql(`select (select string_agg(concat_ws(' ', month, r.verified, r.disputed, undecided), ', ' order by month) from public.sighting_results r),
+      (select string_agg(id::text, ' ') from public.sightings), (select count(*) from public.sighting_votes) + (select count(*) from public.sighting_photos) + (select count(*) from public.sighting_translations),
+      (select count(*) from public.sighting_reporters), (select string_agg(n, ' ') from public.photos_to_delete() n),
+      (select sightings_posted from public.profiles where id = '${me}'), (select sum(votes_cast) from public.profiles)`, "ended");
+    sql(CALLS, "ended");
+    const calls = [noted("ended")];
+    cleanUp("ended");
+    calls.push(noted("ended"));
+    sql(CALLS, "ended");
+    calls.push(noted("ended"));
+    cleanUp("ended");
+    if (calls.join() !== "74|1,0|0,70|0" || noted("ended") !== "0|0") return `the webhook's notes of when somebody posted, and samples of them: ${calls.join()}, then ${noted("ended")}`;
+    const once = look();
+    cleanUp("ended");
+    if (look() !== once) return `the second time ${look()}`;
+    if (once !== `2026-11-01 1 0 0, 2026-12-01 0 1 1|${live}|0|1|${photo}.jpg|4|4`) return once;
+    // And added to what is there already.
+    sql(`update public.sightings set expires_at = now(), created_at = '2026-12-31 23:59:00+00' where id = '${live}'`, "ended");
+    cleanUp("ended");
+    const last = look();
+    return last === `2026-11-01 1 0 0, 2026-12-01 0 1 2||0|0|${photo}.jpg|4|4` || last;
+  });
+  check("...within an hour, also when a run starts late, and so are the photos of a Disputed one", () => {
+    const jobs = sql("select string_agg(jobname, ' ' order by jobname) from cron.job where schedule = '0,20,40 * * * *'", "ended");
+    return jobs === "purge-disputed-photos purge-expired-links" || `three times an hour: ${jobs || "none"}`;
+  });
+  check("...and nobody but the SQL editor can read the counts", () => {
+    const open = ["anon", "authenticated", "service_role"].filter((role) => !refused(() => sql(`set local role ${role}; select 1 from public.sighting_results`, "ended")));
+    return !open.length || open.join();
   });
 
   // --- The migration --------------------------------------------------------
@@ -617,21 +675,36 @@ try {
     drop function if exists public.purge_disputed_photos();
     delete from cron.job where jobname = 'purge-disputed-photos';
     grant select on public.profiles, public.sighting_reporters, public.sighting_votes to anon;
-    revoke select on public.sightings, public.sighting_photos from anon, authenticated;`;
+    revoke select on public.sightings, public.sighting_photos from anon, authenticated;
+    drop table if exists public.sighting_results;
+    delete from cron.job where jobname = 'rewrite-sightings';
+    do $do$ declare c text; begin
+      for c in select attname from pg_attribute where attrelid = 'public.sightings'::regclass and attnum > 0 and not attisdropped loop
+        execute format('alter table public.sightings alter column %I set statistics -1', c);
+      end loop;
+    end $do$;
+    insert into public.sightings (lat, lng, category, description, created_at, expires_at, confirm_count, dispute_count)
+    select 39.9 + n * 0.001, -75.1, 'patrol', 'long ago ' || n, now() - n * interval '1 day', now() - n * interval '1 day' + interval '4 hours', n % 3, n % 4 from generate_series(1, 90) n;`;
   const NO_ALERTS = `
     drop table public.push_subscriptions, public.push_vapid_tokens, public.sighting_translations, public.translation_usage;
     drop function public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations cascade;
     delete from cron.job where jobname in ('purge-translations', 'purge-push-subscriptions');`;
   const migration = () => read("migrations/20261229_database_fixes.sql");
   const upkeep = () => read("migrations/20261230_database_upkeep.sql");
+  const old = () => read("migrations/20261231_old_sightings.sql");
   // Its last lines, which should all say true.
   const says = (text, database) => sql(text, database).split("\n").at(-1);
-  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230.
+  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230, 20261231.
   const query = readFileSync(new URL("../docs/database-handoff.md", import.meta.url), "utf8").match(/```sql\n(select '20261116[^`]+)```/)[1];
   const files = (database) => sql(query, database).split("\n").map((line) => line.at(-1)).join("");
   const seen = [];
-  check("The last two migrations, on an older project and run twice, make the same as icepik_schema.sql", () => {
-    sql(OLDER, "before");
+  // The 90 made-up old sightings of OLDER, by the rules of verification_status.
+  const COUNTED = Array.from({ length: 90 }, (_, n) => [(n + 1) % 3, (n + 1) % 4]).reduce((sum, [yes, no]) => {
+    sum[yes >= 2 && yes >= 2 * no ? 0 : no >= 2 && no > yes ? 1 : 2]++;
+    return sum;
+  }, [0, 0, 0]).join("|");
+  check("The last three migrations, on an older project and run twice, make the same as icepik_schema.sql", () => {
+    sql(OLDER + "analyze public.sightings;", "before");
     sql(read("migrations/20261217_sighting_photos.sql"), "before");
     if (sql(EVERYTHING, "before") === sql(EVERYTHING, "fresh")) return "the older project was no older";
     seen.push(files("before"));
@@ -645,6 +718,13 @@ try {
     const slower = says(upkeep(), "before");
     sql("alter role authenticated set statement_timeout = '8s'", "before");
     if (slower !== "t|t|t|t|f|t") return `with a longer time limit its last lines say ${slower}`;
+    seen.push(files("before"));
+    const results = () => sql("select sum(verified), sum(disputed), sum(undecided), (select count(*) from public.sightings), (select count(*) from pg_stats where schemaname = 'public' and tablename = 'sightings' and most_common_vals::text || histogram_bounds::text like '%long ago%') from public.sighting_results", "before");
+    // With a webhook that has been noting its calls for a while.
+    sql(HOOKS + CALLS, "before");
+    const [first, again] = [old, old].map((file) => `${says(file(), "before")} ${results()}`);
+    if (first !== `t|t|t|t|t|t|t ${COUNTED}|0|0` || again !== first) return `the old sightings: ${first} and ${again}`;
+    if (noted("before") !== "0|0") return `the webhook's notes, and samples of them: ${noted("before")}`;
     return differs("before", "fresh");
   });
   check("...and again when the two migrations before them ran again, as the steps say", () => {
@@ -657,16 +737,17 @@ try {
     sql(migration(), "before");
     seen.push(files("before"));
     sql(upkeep(), "before");
+    sql(old(), "before");
     return differs("before", "fresh");
   });
   check("Without alerts and translations, which they don't need, they run too, twice", () => {
     sql(OLDER + NO_ALERTS, "bare");
     sql(read("migrations/20261217_sighting_photos.sql"), "bare");
-    for (const file of [migration, migration, upkeep, upkeep]) sql(file(), "bare");
+    for (const file of [migration, migration, upkeep, upkeep, old, old]) sql(file(), "bare");
     seen.push(files("bare"));
     return true;
   });
-  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttff,tttttf,tttttt,ttfttt,ttttff,tttttf,tftftt" || seen.join());
+  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttfff,tttttff,ttttttf,ttttttt,ttftttt,ttttfff,tttttff,tftfttt" || seen.join());
   check("Where a migration before them is missing, they stop before they change anything", () => {
     const wrong = [];
     for (const [missing, file, runs = migration] of [
@@ -677,6 +758,7 @@ try {
       ["drop function public.signed_in_with_password_recently", "20261116"],
       ["drop table public.sightings cascade", "icepik_schema.sql"],
       ["select 1", "20261229", upkeep],
+      ["create or replace function public.purge_expired_links() returns void language sql as 'select null::void'", "20261230", old],
     ]) {
       copy("missing", "bare");
       sql(OLDER + missing, "missing");

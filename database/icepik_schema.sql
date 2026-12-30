@@ -6,8 +6,9 @@
 -- version keeps its data with the files in database/migrations instead
 -- (20261116_recovery_keys.sql, then 20261125_push_subscriptions.sql, then
 -- 20261217_sighting_photos.sql, then 20261221_description_translation.sql, then
--- 20261229_database_fixes.sql, then 20261230_database_upkeep.sql). Never use
--- the "Starting over" lines at the bottom on real data.
+-- 20261229_database_fixes.sql, then 20261230_database_upkeep.sql, then
+-- 20261231_old_sightings.sql). Never use the "Starting over" lines at the
+-- bottom on real data.
 --
 -- Dashboard settings this schema expects (Authentication section):
 --   1. Sign In / Providers -> "Allow anonymous sign-ins": ON
@@ -61,7 +62,8 @@
 --
 -- Tables
 --   profiles            one row per app user, no personal info
---   sightings           public ICE sighting pins shown on the map
+--   sightings           public ICE sighting pins shown on the map, while they are on it
+--   sighting_results    how many sightings ended with which result, per month
 --   sighting_votes      confirm / dispute votes that drive the verification factor
 --   sighting_reporters  private link between a sighting and the user who posted it
 --   recovery_keys       a hash of each saved account's recovery key
@@ -77,7 +79,9 @@
 --     API); who posted or voted on one is visible only to that same user.
 --   * Those private links are deleted within an hour after a sighting
 --     expires, so even someone with full database access (a breach, a legal
---     demand) can't rebuild who reported what in the past.
+--     demand) can't rebuild who reported what in the past. The sighting itself
+--     goes with them: its exact time could point to the account that was made
+--     just before it.
 --   * Pin locations are rounded to about 100 m. Voter locations are used for
 --     the 1 km check and never stored. Saved places (home, work) never leave
 --     the device: the app checks them against the pins it has loaded. For
@@ -105,13 +109,13 @@ create type public.vote_type as enum ('confirm', 'dispute');
 
 -- One profile per Supabase auth user (anonymous or saved).
 -- Deliberately holds no name, email, phone or location. The two totals
--- survive the hourly cleanup so you can still measure repeat contributors.
+-- survive the clean-up so you can still measure repeat contributors.
 create table public.profiles (
   id                 uuid primary key references auth.users (id) on delete cascade,
   sightings_posted   integer not null default 0,
   votes_cast         integer not null default 0,
   -- Posting limit: the clock hour of the user's latest post and how many
-  -- posts they made in it. Cleared by the hourly cleanup.
+  -- posts they made in it. Cleared by the clean-up.
   post_limit_hour    timestamptz,
   post_limit_count   smallint not null default 0,
   created_at         timestamptz not null default now()
@@ -158,6 +162,16 @@ create table public.sightings (
 
 create index sightings_expires_at_idx on public.sightings (expires_at);
 
+-- How the sightings of each month ended: this is what the accuracy metric
+-- reads. Nothing in it says where or when a single one was. Only the SQL
+-- editor can read it.
+create table public.sighting_results (
+  month     date primary key,
+  verified  integer not null default 0,
+  disputed  integer not null default 0,
+  undecided integer not null default 0
+);
+
 -- Who posted each sighting. Kept out of the sightings table so the public
 -- map feed and Realtime stream never carry a user id. Only the reporter can
 -- read their own rows; rows are written by a trigger, never by the app.
@@ -181,7 +195,24 @@ create table public.sighting_votes (
 create index sighting_votes_voter_idx on public.sighting_votes (voter_id);
 
 -- Postgres keeps samples of a table's columns, to plan queries with, and they
--- outlive the rows. These two are read by their keys, so they need none.
+-- outlive the rows. The map reads all sightings, and the other two tables are
+-- read by their keys, so they need none.
+alter table public.sightings
+  alter column id                  set statistics 0,
+  alter column lat                 set statistics 0,
+  alter column lng                 set statistics 0,
+  alter column location_label      set statistics 0,
+  alter column category            set statistics 0,
+  alter column agent_count         set statistics 0,
+  alter column vehicle_count       set statistics 0,
+  alter column description         set statistics 0,
+  alter column created_at          set statistics 0,
+  alter column expires_at          set statistics 0,
+  alter column confirm_count       set statistics 0,
+  alter column dispute_count       set statistics 0,
+  alter column photo_count         set statistics 0,
+  alter column verification_score  set statistics 0,
+  alter column verification_status set statistics 0;
 alter table public.sighting_reporters
   alter column sighting_id set statistics 0,
   alter column reporter_id set statistics 0;
@@ -737,13 +768,14 @@ grant execute on function public.check_recovery_key(text, text) to service_role;
 
 
 -- ---------------------------------------------------------------------
--- Hourly cleanup: forget who posted and voted on expired sightings
+-- Hourly cleanup: count the sightings that have left the map, and delete them
 -- ---------------------------------------------------------------------
 
--- Expired sightings keep their location, details and final counts (that's
--- what the accuracy metric uses); only the person-to-sighting links go,
--- along with posting-limit hours that have already ended, and the photos
--- (their rows here, then their files: see "Photos on reports" below).
+-- A sighting that has left the map is counted and deleted, with everything
+-- that belongs to it: who posted and voted on it, its translations, and its
+-- photos (their rows here, then their files: see "Photos on reports" below).
+-- Its exact time could otherwise be held against the time an account was
+-- made. Posting-limit hours that have already ended go too.
 create function public.purge_expired_links()
 returns void
 language plpgsql
@@ -784,6 +816,24 @@ begin
       where s.id = p.sighting_id
         and (s.expires_at <= now()
              or (not p.ready and s.created_at <= now() - interval '20 minutes'));
+
+      -- One statement, so that none is counted twice or lost.
+      with ended as (
+        delete from public.sightings s
+        where s.expires_at <= now()
+        returning date_trunc('month', s.created_at at time zone 'UTC')::date as month, s.verification_status as result
+      )
+      insert into public.sighting_results as r (month, verified, disputed, undecided)
+      select e.month,
+             count(*) filter (where e.result = 'verified'),
+             count(*) filter (where e.result = 'disputed'),
+             count(*) filter (where e.result = 'unverified')
+      from ended e
+      group by e.month
+      on conflict (month) do update
+      set verified  = r.verified  + excluded.verified,
+          disputed  = r.disputed  + excluded.disputed,
+          undecided = r.undecided + excluded.undecided;
 
       -- Posting hours that are over. Keep this as it is and as the last change
       -- (AUDIT.md, 9.12).
@@ -827,10 +877,12 @@ end $$;
 -- looking: a vote of the last moment can still keep its sighting on the map,
 -- and that must not come after its links are gone. now() stays the time at
 -- which the job began.
-select cron.schedule('purge-expired-links', '0 * * * *', 'select pg_sleep(10); select public.purge_expired_links()');
+-- Three times an hour, so that everything is gone within an hour, as the privacy
+-- notice says, also when a run starts late or fails.
+select cron.schedule('purge-expired-links', '0,20,40 * * * *', 'select pg_sleep(10); select public.purge_expired_links()');
 
--- A minute after the clean-up, and twice more in the hour, write the tables
--- that name a person anew, in the order of their ids. Deleted rows are then
+-- A minute after each clean-up, write the sightings
+-- and the tables that name a person anew, in the order of their ids. Deleted rows are then
 -- gone from the tables' files too, not only marked as deleted (backups and
 -- Postgres's log of changes keep them a while longer), and the order of the
 -- rows says nothing about who was active. Each is a job of its own, so that it
@@ -842,6 +894,16 @@ select cron.schedule('rewrite-reporters', '1,21,41 * * * *',
   'set lock_timeout = ''2s''; cluster public.sighting_reporters using sighting_reporters_pkey');
 select cron.schedule('rewrite-profiles', '1,21,41 * * * *',
   'set lock_timeout = ''2s''; cluster public.profiles using profiles_pkey');
+select cron.schedule('rewrite-sightings', '1,21,41 * * * *',
+  'set lock_timeout = ''2s''; cluster public.sightings using sightings_pkey');
+
+-- The database webhook that sends the alerts is Supabase's own. It notes the
+-- exact time of every call, so of every post, in a table that Supabase never
+-- empties. Nothing reads it, and it may not be there: a project without a
+-- webhook doesn't have it. The first time, the job also stops Postgres from
+-- keeping samples of those times, and deletes the old ones.
+select cron.schedule('purge-webhook-times', '1,21,41 * * * *',
+  'do $$ declare hooks oid := to_regclass(''supabase_functions.hooks''); begin if has_table_privilege(hooks, ''truncate'') then set local lock_timeout = ''2s''; truncate supabase_functions.hooks; if exists (select 1 from pg_attribute join pg_class c on c.oid = attrelid where attrelid = hooks and attname = ''created_at'' and attstattarget is distinct from 0 and pg_has_role(relowner, ''usage'')) then alter table supabase_functions.hooks alter column created_at type timestamptz, alter column created_at set statistics 0; end if; end if; end $$');
 
 
 -- ---------------------------------------------------------------------
@@ -1311,7 +1373,7 @@ select cron.schedule('purge-translations', '0 * * * *', 'select public.purge_tra
 -- make a link to a photo. The server shows a photo only after
 -- sighting_photo() (row level security, the viewer's own session) says its
 -- pin is on the map and not Disputed. When the pin expires or is deleted,
--- its photos can't be seen at once; the hourly cleanup deletes the rows, also
+-- its photos can't be seen at once; the clean-up deletes the rows, also
 -- those of a Disputed pin, and asks the purge-photos Edge Function (supabase/functions/purge-photos) to
 -- delete the files. See "Photos on reports" in docs/database-handoff.md.
 
@@ -1319,7 +1381,7 @@ create extension if not exists pg_net;
 
 -- One row per photo. Its id is also the stored file's name (<id>.jpg). No
 -- user id and no time: who added it is in sighting_reporters, which the
--- hourly cleanup empties, and when is the sighting's own created_at.
+-- clean-up empties, and when is the sighting's own created_at.
 create table public.sighting_photos (
   id          uuid primary key default gen_random_uuid(),
   sighting_id uuid not null references public.sightings (id) on delete cascade,
@@ -1608,7 +1670,7 @@ $$;
 
 revoke execute on function public.purge_disputed_photos() from public, anon, authenticated;
 
-select cron.schedule('purge-disputed-photos', '0 * * * *', 'select public.purge_disputed_photos()');
+select cron.schedule('purge-disputed-photos', '0,20,40 * * * *', 'select public.purge_disputed_photos()');
 
 -- ---------------------------------------------------------------------
 -- Who may call what. Postgres grants EXECUTE to PUBLIC by default.
@@ -1634,6 +1696,7 @@ alter table public.profiles           enable row level security;
 alter table public.sightings          enable row level security;
 alter table public.sighting_reporters enable row level security;
 alter table public.sighting_votes     enable row level security;
+alter table public.sighting_results   enable row level security;
 
 -- The rights the app needs, written down: Supabase used to give the two
 -- browser roles every right on a new table by itself, and newer projects may
@@ -1643,6 +1706,7 @@ revoke all on public.sightings, public.sighting_photos, public.profiles, public.
 grant select on public.sightings, public.sighting_photos to anon, authenticated;
 grant insert on public.sightings to authenticated;
 grant select on public.profiles, public.sighting_reporters, public.sighting_votes to authenticated;
+revoke all on public.sighting_results from anon, authenticated, service_role;
 
 -- profiles: you can read your own. Only the functions above write them, so
 -- there is no update policy.
@@ -1655,8 +1719,8 @@ revoke update on public.profiles from anon, authenticated;
 -- sightings: anyone can read active ones; signed-in users can post.
 -- Reporters delete their own through delete_my_sighting(), so there is no
 -- delete policy. Nobody edits a sighting after posting it.
--- Expired sightings stay in the table for your metrics but can't be read
--- through the API, so old pins and descriptions don't pile up in public.
+-- An expired sighting stays in the table until the next clean-up, but
+-- can't be read through the API any more.
 create policy "Anyone can read active sightings"
   on public.sightings for select to anon, authenticated
   using (expires_at > now());
@@ -1699,10 +1763,9 @@ alter publication supabase_realtime add table public.sightings;
 -- where sightings_posted + votes_cast > 1;
 
 -- Accuracy rate: share of community-decided sightings that were confirmed (goal: 80%+)
--- select round(100.0 * count(*) filter (where verification_status = 'verified')
---              / nullif(count(*) filter (where verification_status <> 'unverified'), 0), 1)
+-- select round(100.0 * sum(verified) / nullif(sum(verified) + sum(disputed), 0), 1)
 --        as accuracy_pct
--- from public.sightings;
+-- from public.sighting_results;
 
 
 -- =====================================================================
@@ -1714,6 +1777,6 @@ alter publication supabase_realtime add table public.sightings;
 -- files in database/migrations instead (see the top of this file).
 -- =====================================================================
 
--- drop table if exists public.sighting_translations, public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
+-- drop table if exists public.sighting_results, public.sighting_translations, public.translation_usage, public.sighting_photos, public.push_vapid_tokens, public.push_subscriptions, public.recovery_keys, public.sighting_votes, public.sighting_reporters, public.sightings, public.profiles cascade;
 -- drop function if exists public.handle_new_user, public.prepare_new_sighting, public.record_sighting_reporter, public.refresh_sighting_votes, public.sightings_near, public.distance_m, public.vote_on_sighting, public.delete_my_account, public.delete_my_sighting, public.set_my_language, public.block_auth_emails, public.signed_in_with_password_recently, public.create_recovery_key, public.has_recovery_key, public.replace_recovery_key, public.check_recovery_key, public.check_login_id, public.purge_expired_links, public.can_vote_on, public.push_cell, public.push_clean_cells, public.push_create, public.push_update, public.push_delete, public.push_targets, public.push_drop, public.push_vapid_get, public.push_vapid_put, public.push_purge, public.forget_translations, public.start_translation, public.finish_translation, public.purge_translations, public.refresh_photo_count, public.reserve_sighting_photo, public.photo_uploaded, public.photo_upload_failed, public.sighting_photo, public.photos_to_delete, public.request_photo_purge, public.purge_disputed_photos cascade;
 -- drop type if exists public.sighting_category, public.vote_type cascade;

@@ -3929,6 +3929,11 @@ The review of pull request 44 led to a second file, `20261230_database_upkeep.sq
 
 Two effects that the owner accepted: the vote of a deleted account stays in the count until the sighting leaves the map, and a place written as "614 South" or "95 South" becomes "South" ("I-95 South" stays).
 
+A third file, `20261231_old_sightings.sql`, deletes sightings that have left the map. Until then they stayed for good, with their exact time and place, and only the links to people were deleted. Now the hourly clean-up counts them by month and result in `sighting_results`, for the accuracy metric, and deletes them with everything that belongs to them. The owner decided this and ran the file on the real project on 29 December 2026. Three new agents looked at it first, and what they found is fixed. The checks are the two about sightings that have left the map in `sql-check.mjs`; they fail without the file.
+
+- The policy still says that ICEPik keeps the sighting itself. It keeps less than that now. The sentence changes together with the policy's next change, as the owner decided, so that people don't have to agree again for this alone.
+- Really rare or tiny, so left alone: each deletion makes an open map draw once more, also when the sighting wasn't on it, a few times an hour. And a vote on a sighting that was deleted a moment ago hears "no longer exists" instead of "has expired". The card closes either way.
+
 ## Already found by other areas, confirmed here from the SQL (area 9)
 
 - 4.10: `reserve_sighting_photo` counts rows (`count(*) + 1`, schema:1248), so a place left over by a failed upload makes the next photo invisible. `photo_uploaded` (schema:1266-1282) returns a row of nulls when the photo is gone.
