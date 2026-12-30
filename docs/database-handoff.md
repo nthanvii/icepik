@@ -1104,6 +1104,8 @@ A few moderators, chosen by the owner, can take a harmful report off the map, or
 ### The rules
 
 - **Nobody can log in with one thing alone.** The site needs its site key, the moderator's password and a passkey. Everything that changes something needs the passkey again, for exactly that action.
+- **After 5 wrong logins within 10 minutes**, whatever the names, a login only counts once its passkey question is 10 seconds old. The database counts them for the whole site, so it doesn't matter which server asked.
+- **A locked site refuses everything**, also a right login, but goes on counting wrong logins and asking for the same wait. `mod_challenge` answers `closed` there, and for `setup` and `login` still gives a question and the wait with it. `mod_login` answers `stale` and `slow` as always, and `closed` to everything else. A right login or setup changes nothing: no session, no message, and the passkey and the setup code aren't used up. With a wrong site key the answer is only `closed`, and nothing is counted.
 - **Moderators never see who somebody is.** They get no id, no username and no exact place. What a report is called on the site changes with every login.
 - **A report that 2 people have confirmed needs two moderators**, and so do blocks of 7 or 30 days and deleting an account. What two decided, only two can take back, or the owner. Nobody can agree to their own request.
 - **The other reports of a blocked account** go one after the other, at random moments, so that they don't point to one person. Confirmed ones stay.

@@ -962,7 +962,9 @@ $$;
 
 -- A question for the passkey: for 'setup' or 'login' without a session, or for
 -- one action. wait: how many seconds old it has to be before a login with it
--- counts.
+-- counts. A locked site says so, but gives the question and the wait for a
+-- setup or login all the same, so that a login there takes as long as on an
+-- open one.
 create or replace function public.mod_challenge(p_site_key text, p_session text, p_action text, p_handle text, p_choices jsonb)
 returns jsonb
 language plpgsql
@@ -970,22 +972,26 @@ volatile
 security definer set search_path = ''
 as $$
 declare
+  for_login constant boolean := coalesce(p_action in ('setup', 'login'), false);
+  is_open constant boolean := moderation.is_open(p_site_key);
   challenge text;
 begin
-  if not moderation.is_open(p_site_key) then
+  if not is_open and not (for_login and moderation.site_key_is_right(p_site_key)) then
     return moderation.refuse('closed');
   end if;
   challenge := moderation.question(clock_timestamp(), p_session, p_action, p_handle, p_choices);
   if challenge is null then
     return moderation.refuse('unavailable');
   end if;
-  return jsonb_build_object('ok', true, 'challenge', challenge,
-    'wait', case when p_action in ('setup', 'login') then moderation.login_wait() else 0 end);
+  return case when is_open then jsonb_build_object('ok', true) else moderation.refuse('closed') end
+    || jsonb_build_object('challenge', challenge, 'wait', case when for_login then moderation.login_wait() else 0 end);
 end;
 $$;
 
 -- With a setup code: saves a new passkey, and opens nothing. Without: logs in.
 -- Every wrong name, password, code or passkey gets the same answer.
+-- A locked site checks and counts in the same way, but refuses the right ones
+-- too, and changes nothing else than that count.
 create or replace function public.mod_login(
   p_site_key text, p_name text, p_password text, p_challenge text,
   p_client_data text, p_authenticator_data text, p_signature text, p_setup_code text
@@ -999,17 +1005,20 @@ declare
   setup constant boolean := p_setup_code is not null;
   made_at timestamptz;
   who moderation.moderators;
+  is_open boolean;
   is_right boolean;
   new_passkey bytea;
   token text;
   lock_key text;
 begin
-  if not moderation.is_open(p_site_key) then
+  if not moderation.site_key_is_right(p_site_key) then
     return moderation.refuse('closed');
   end if;
 
   -- One after the other, so that many at the same moment are counted too.
   perform pg_advisory_xact_lock(hashtext('icepik moderation login'));
+  -- Only now: the site may have been locked while this one waited its turn.
+  is_open := moderation.is_open(p_site_key);
 
   made_at := moderation.question_time(p_challenge, null, case when setup then 'setup' else 'login' end, null, null);
   if made_at is null then
@@ -1038,13 +1047,21 @@ begin
   end if;
 
   if is_right is not true then
-    update moderation.moderators m set wrong_in_a_row = m.wrong_in_a_row + 1 where m.name = who.name;
-    if who.wrong_in_a_row = 4 then
+    -- Not while the site is locked: the owner gets no message then, and the
+    -- count for it goes on where it was once the site is open again.
+    if is_open then
+      update moderation.moderators m set wrong_in_a_row = m.wrong_in_a_row + 1 where m.name = who.name;
+    end if;
+    if is_open and who.wrong_in_a_row = 4 then
       perform moderation.note(who.name, 'wrong_logins', null, 'somebody tried to log in as ' || who.name || ' 5 times in a row, and it was wrong each time.');
     end if;
     update moderation.settings s
     set wrong_logins = (s.wrong_logins || clock_timestamp())[greatest(cardinality(s.wrong_logins) - 3, 1):];
-    return moderation.refuse('login');
+    return moderation.refuse(case when is_open then 'login' else 'closed' end);
+  end if;
+
+  if not is_open then
+    return moderation.refuse('closed');
   end if;
 
   if setup then

@@ -423,6 +423,204 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("select moderation.unlock()");
     return all(facts);
   });
+  // Everything that the site keeps about moderators, and what was sent.
+  const kept = () =>
+    db(`select (select json_agg(m order by m.name) from moderation.moderators m) || '|' || coalesce((select json_agg(s order by s.id) from moderation.sessions s)::text, '')
+      || '|' || (select count(*) from moderation.log) || '|' || (select count(*) from net.sent) || '|' || (select row(s.locked, s.site_key_hash, s.address) from moderation.settings s)`);
+  const counted = () => db("select cardinality(wrong_logins) || ' ' || coalesce(wrong_logins[cardinality(wrong_logins)]::text, '') from moderation.settings");
+  const CLOSED = '{"ok":false,"code":"closed"}';
+  const whileLocked = async (act) => {
+    db("select moderation.lock()");
+    try {
+      return await act();
+    } finally {
+      db("select moderation.unlock()");
+    }
+  };
+  // The same as ask(), beside others.
+  const askBeside = (...what) =>
+    new Promise((go, stop) =>
+      execFile(program("psql"), ["-h", dir, "-U", "postgres", "-d", DB, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-c", `set local role anon; ${call(...what)}`], { ...options, stdio: undefined, encoding: "utf8" },
+        (error, said) => (error ? stop(error) : go(JSON.parse(said)))));
+  // Waits until the database has such a lock.
+  const locks = async (which) => {
+    for (let n = 0; n < 200; n++) {
+      if (db(`select count(*) from pg_locks where ${which}`) !== "0") return;
+      await new Promise((go) => setTimeout(go, 10));
+    }
+    throw new Error(`no lock: ${which}`);
+  };
+  await check("Moderation: a locked site counts wrong logins and makes them wait like an open one, and says the same to made-up, too old and too young questions", async () => {
+    const [who, other] = [moderator(), moderator()];
+    const fresh = added();
+    // Each step with its answer and how many wrong logins are counted then.
+    const story = () => {
+      calm();
+      db(`update moderation.moderators set last_touch = null where name = '${who.name}'`);
+      const said = [];
+      const step = (name, answer) => said.push(`${name}: ${JSON.stringify(answer)} ${counted().split(" ")[0]}`);
+      const asks = (action) => {
+        const { challenge: made, ...rest } = question(null, action);
+        step(`question for ${action}`, { ...rest, length: made?.length, now: Boolean(made) && Math.abs(Number(Buffer.from(made, "base64url").readBigInt64BE()) / 1000 - Date.now()) < 5e3 });
+      };
+      for (const action of ["login", "setup"]) asks(action);
+      for (let n = 0; n < 6; n++) step("made up", login(who, {}, { challenge: random() }));
+      step("made up, 56 bytes", login(who, {}, { challenge: randomBytes(56).toString("base64url") }));
+      step("changed", login(who, {}, { challenge: older(1, null, "login").slice(0, -4) + "AAAA" }));
+      step("too old", login(who, {}, { challenge: older(121, null, "login") }));
+      step("for a setup", login(who, {}, { challenge: older(1, null, "setup") }));
+      step("setup, made up", setup(fresh, {}, { challenge: random() }));
+      step("setup, for a login", setup(fresh, {}, { challenge: older(1, null, "login") }));
+      // With real questions, as the site gives them.
+      step("name", login(who, {}, { name: "aaaa-aaaa" }));
+      step("password", login(who, {}, { password: other.password }));
+      step("passkey", login({ ...who, phone: other.phone }));
+      step("setup code", setup(fresh, {}, { code: "aaaa-aaaa" }));
+      asks("login");
+      step("new passkey", setup(fresh, { origin: "https://evil.example" }));
+      for (const action of ["login", "setup"]) asks(action);
+      const before = counted();
+      step("too young", login(who, {}, { name: "aaaa-aaaa" }));
+      step("too young, all right", login(who));
+      step("9 seconds", login(who, {}, { challenge: older(9, null, "login") }));
+      step("setup, too young", setup(fresh));
+      step("the too young aren't counted", counted() === before);
+      step("11 seconds", login(who, {}, { password: "wrong", challenge: older(11, null, "login") }));
+      step("the newest is counted", counted() !== before);
+      step("still made up", login(who, {}, { challenge: random() }));
+      db("update moderation.settings set wrong_logins[1] = now() - interval '601 seconds'");
+      asks("login");
+      calm();
+      return said;
+    };
+    const open = story();
+    const locked = await whileLocked(story);
+    // The refusals of a locked site have their own code, and nothing else of their own.
+    const asOpen = open.map((line) => line.replace(/^(question.*)\{"ok":true/, '$1{"ok":false,"code":"closed"').replace('"code":"login"', '"code":"closed"'));
+    const codes = (lines) => lines.map((line) => line.match(/"code":"(\w+)"/)?.[1] ?? "-").join(" ");
+    return all({
+      open: codes(open) === "- - stale stale stale stale stale stale stale stale stale stale stale stale login login login login - login - - slow slow slow slow - login - stale -" || codes(open),
+      counts: open.map((line) => line.split(" ").at(-1)).join("") === "0000000000000012344555555555555" || open.map((line) => line.split(" ").at(-1)).join(""),
+      waits: open.filter((line) => line.includes('"wait":10')).length === 6 && open.filter((line) => line.includes('"wait":0')).length === 4,
+      questions: open.filter((line) => line.includes('"length":75,"now":true')).length === 6,
+      same: asOpen.join("\n") === locked.join("\n") || locked.filter((line, n) => line !== asOpen[n]),
+    });
+  });
+  await check("Moderation: of 20 wrong logins at the same moment 5 are looked at, on a locked site as on an open one", async () => {
+    const many = async () => {
+      calm();
+      const asked = Array.from({ length: 20 }, () => challenge(null, "login"));
+      // The count can't be changed until all of them are there.
+      const holding = together("select from moderation.settings for update; select pg_sleep(1.5)", DB);
+      await locks("relation = 'moderation.settings'::regclass and mode = 'RowShareLock'");
+      const said = await Promise.all(asked.map((one) => askBeside("mod_login", SITE, "aaaa-aaaa", "wrong", one, null, null, null, null)));
+      await holding;
+      const codes = said.map((one) => one.code).sort();
+      return `${codes.join(" ")} ${counted().split(" ")[0]} ${question(null, "login").wait}`;
+    };
+    const open = await many();
+    const locked = await whileLocked(many);
+    calm();
+    const wanted = (code) => `${[...Array(5).fill(code), ...Array(15).fill("slow")].join(" ")} 5 10`;
+    return all({ open: open === wanted("login") || open, locked: locked === wanted("closed") || locked });
+  });
+  await check("Moderation: a locked site refuses a right login and a right setup too, and that changes nothing: they work once it is open", async () => {
+    const [ana, ben] = [moderator(), added()];
+    const cat = added();
+    setup(cat);
+    const facts = {};
+    const again = {};
+    await whileLocked(() => {
+      // With a session as if the lock had forgotten it.
+      db(`insert into moderation.sessions (moderator, token_hash, secret, seen_at, used_at) values ('${ana.name}', '\\x${hash(random()).toString("hex")}', '\\x00', now(), now())`);
+      calm();
+      const before = kept();
+      const refused = (name, act, who, action) => {
+        again[name] = () => act(who, {}, { challenge: asked });
+        const asked = challenge(null, action);
+        const said = JSON.stringify(again[name]());
+        facts[name] = said === CLOSED || said;
+        facts[`${name}, changes`] = kept() === before || "something changed";
+      };
+      refused("login", login, ana, "login");
+      refused("first login", login, cat, "login");
+      refused("setup", setup, ben, "setup");
+      facts.counted = counted() === "0" || counted();
+    });
+    for (const [name, act] of Object.entries(again)) facts[`${name}, open again`] = act().ok;
+    return all(facts);
+  });
+  await check("Moderation: wrong logins on a locked site send no message and leave the count for it alone, so that it comes later", async () => {
+    const who = moderator();
+    const about = () => sent().filter((text) => text.includes(who.name) && text.includes("5 times in a row")).length;
+    const wrong = () => {
+      calm();
+      return login(who, {}, { password: "wrong" });
+    };
+    for (let n = 0; n < 4; n++) wrong();
+    const facts = {};
+    await whileLocked(() => {
+      const before = kept();
+      facts.refused = [1, 2, 3].every(() => JSON.stringify(wrong()) === CLOSED);
+      facts.counted = counted().startsWith("1 ");
+      facts.nothingElse = kept() === before || "something changed";
+    });
+    facts.none = about() === 0;
+    wrong();
+    facts.later = about() === 1;
+    calm();
+    return all(facts);
+  });
+  await check("Moderation: a login that waits its turn while the site gets locked is refused", async () => {
+    calm();
+    const who = moderator();
+    const asked = challenge(null, "login");
+    const holding = together("select pg_advisory_xact_lock(hashtext('icepik moderation login')); select pg_sleep(2)", DB);
+    await locks("locktype = 'advisory' and granted");
+    const waiting = askBeside("mod_login", SITE, who.login_name, who.password, asked, ...who.phone.touch(asked), null);
+    await locks("locktype = 'advisory' and not granted");
+    return whileLocked(async () => {
+      const said = JSON.stringify(await waiting);
+      await holding;
+      return all({ refused: said === CLOSED || said, session: db("select count(*) from moderation.sessions where token_hash is not null") === "0" });
+    });
+  });
+  await check("Moderation: with a wrong key, and for anything but a login, a locked site says only that it is closed, and nothing is counted", async () => {
+    const who = moderator();
+    const story = (keys) =>
+      keys.flatMap((site) => [
+        ...["login", "setup", "block", null].map((action) => question(null, action, null, null, site)),
+        login(who, {}, { site, password: "wrong", challenge: older(1, null, "login") }),
+        login(who, {}, { site, challenge: older(1, null, "login") }),
+        login(who, {}, { site, challenge: random() }),
+        ask("mod_login", site, who.login_name, who.password, older(1, null, "setup"), "x", "x", null, "aaaa-aaaa"),
+      ]);
+    const only = (said) => said.every((one) => JSON.stringify(one) === CLOSED) || said;
+    const wrongKeys = [null, "", random(), SITE.slice(1)];
+    calm();
+    const facts = { open: only(story(wrongKeys)), openCounted: counted() === "0" };
+    await whileLocked(() => {
+      const before = kept();
+      facts.locked = only(story(wrongKeys));
+      // As many wrong logins as it takes: the wait isn't told either.
+      db("update moderation.settings set wrong_logins = array_fill(now(), array[5])");
+      facts.lockedWaiting = only(story(wrongKeys));
+      calm();
+      facts.others = only(["block", "open", "", "Login", null].map((action) => question(who.session, action, "x", {})));
+      facts.lockedCounted = counted() === "0";
+      facts.nothingElse = kept() === before || "something changed";
+      // Without the key in the Vault: as on an open site.
+      db("alter view vault.decrypted_secrets rename to away");
+      try {
+        const said = ["login", "setup"].map((action) => JSON.stringify(question(null, action))).join();
+        facts.vault = said === '{"ok":false,"code":"unavailable"},{"ok":false,"code":"unavailable"}' || said;
+        facts.vaultWrongKey = only([question(null, "login", null, null, random())]);
+      } finally {
+        db("alter view vault.away rename to decrypted_secrets");
+      }
+    });
+    return all(facts);
+  });
   await check("Moderation: messages work for Slack and for Discord, and without an address nothing is sent", () => {
     const last = () => sent().at(-1);
     const address = (to) => db(`update vault.secrets set secret = ${q(to)} where name = 'icepik_moderation_messages_url'`);
