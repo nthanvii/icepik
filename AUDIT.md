@@ -555,7 +555,6 @@ Really rare, so nothing was changed for them:
 - Three forms for the same spot, one after the other while the answers hang: only the last one left is remembered, so a second pin is possible.
 - "ICEPik can't find out whether it was posted" and then a press on Post again: if the first one was posted after all, a second pin is possible.
 - After "Sighting posted" was said about a report whose form was closed, Post in a second form for the same spot makes a second pin. The person has been told.
-- Logging in to another account in the seconds in which a report hangs, and reporting the same kind on the same spot from it: ICEPik takes the first report for this one, and doesn't post it again. Only read in the code, not tried.
 - Two different reports hang, both forms are closed, the first is lost and the second arrives: "may not have been posted" shows for a moment, then "Sighting posted" takes its place.
 - Three forms for the same report, the first two closed: when the first fails, "may not have been posted" can show although the third is posting it again.
 - A report that was changed and posted three times, and whose first version arrives late: ICEPik says "Sighting posted", but the map has the first version.
