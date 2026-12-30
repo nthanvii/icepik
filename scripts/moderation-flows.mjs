@@ -377,6 +377,8 @@ async function world() {
   await report(veteran, { kind: "patrol", place: PLACES.copy, text: TEXTS.money, minutes: 5 });
   await report(helper, { kind: "vehicle", place: PLACES.man, text: TEXTS.man, minutes: 70, yes: 4 });
   await report(walker, { kind: "patrol", place: PLACES.north, text: TEXTS.north, minutes: 40, yes: 2 });
+  // Some go to the upper part at random: not here, so that the checks can tell.
+  database.db("delete from moderation.picks");
 }
 
 // A moderator without a browser, for what a second one has to do.
@@ -468,17 +470,18 @@ async function listFlows() {
   check("a second moderator asks, hides, takes text off and blocks", asked.done === "asked" && hidden.done === "hidden" && off.done === "asked" && blocked.done === "blocked" && blocked.days === 1 && blocked.asked === true, JSON.stringify([asked.done, hidden.done, off.done, blocked]));
 
   check("a waiting request is announced", (await open(page, "Reports", "Reports")) && (await shown(tab(page, "Waiting (new)"))));
-  // Two wait now, and one at a time comes, at random.
+  // Three wait now (two to hide, one to block), and one at a time comes, at random.
   const seen = new Map();
-  for (let i = 0; i < 30 && seen.size < 2; i++) {
+  for (let i = 0; i < 60 && seen.size < 3; i++) {
     await open(page, "Reports", "Reports");
     await tab(page, "Waiting (new)").click();
     await heading(page, "One request at a time").waitFor();
-    seen.set(await texts(page.locator("main h1 + p")), await texts(page.locator("main")));
+    seen.set(`${await texts(page.locator("main h1 + p"))} ${await texts(page.locator("main .quote"))}`, await texts(page.locator("main")));
   }
-  const hide = seen.get("Hide this report? Two or more people confirmed it.") ?? "";
-  check("waiting: a request to hide, with its report and reason", hide.includes(TEXTS.north) && hide.includes("Reason given: not true"), [...seen.keys()].join(" | "));
-  const longer = seen.get("Block this account for 7 days?") ?? "";
+  const find = (title, words) => [...seen.values()].find((request) => request.includes(title) && request.includes(words)) ?? "";
+  const hide = find("Hide this report? Two or more people confirmed it.", TEXTS.north);
+  check("waiting: a request to hide, with its report and reason", seen.size === 3 && hide.includes("Reason given: not true"), [...seen.keys()].join(" | "));
+  const longer = find("Block this account for 7 days?", TEXTS.money);
   check("waiting: a request to block for longer", longer.includes("Reason given: the same text again and again"), longer);
   check("waiting: it doesn't say who asked or when", ![hide, longer].some((words) => /Ben|around/.test(words)));
 
