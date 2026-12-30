@@ -27,11 +27,17 @@
 //     20261231_old_sightings.sql make the same as the schema on an older
 //     project, with and without alerts, twice, and stop where something is
 //     missing;
-//   - migrations/20270102_moderation.sql, so far only its check of a passkey's
-//     signature: right ones, wrong ones, damaged ones and broken keys.
+//   - migrations/20270102_moderation.sql: the same, that undo_moderation.sql
+//     takes it back, a passkey's signature (right, wrong, damaged, broken keys),
+//     and everything in lib/moderation-checks.mjs: who may do what, what two
+//     people have to decide, the limits, the jobs, the photo function, and that
+//     a copy of the database ties no account to a place.
 //
 //   node scripts/sql-check.mjs
 //   Options: --bin /usr/lib/postgresql/16/bin   (where initdb and psql are)
+//            --moderation <pattern>   only the moderation checks whose name fits
+//                                     (. is all of them, '' everything else)
+//            --migration <file>       another moderation migration, for those
 //
 // Needs Postgres 15 or newer installed on this machine. It makes a new, empty
 // server in a temporary folder, reached through a socket there and never
@@ -804,7 +810,7 @@ checks: try {
   const old = () => read("migrations/20261231_old_sightings.sql");
   // Its last lines, which should all say true.
   const says = (text, database) => sql(text, database).split("\n").at(-1);
-  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230, 20261231.
+  // What the query in docs/database-handoff.md says about a project: 20261116, 20261125, 20261217, 20261221, 20261229, 20261230, 20261231, 20270102.
   const query = readFileSync(new URL("../docs/database-handoff.md", import.meta.url), "utf8").match(/```sql\n(select '20261116[^`]+)```/)[1];
   const files = (database) => sql(query, database).split("\n").map((line) => line.at(-1)).join("");
   const seen = [];
@@ -868,7 +874,7 @@ checks: try {
     seen.push(files("bare"));
     return true;
   });
-  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttfff,tttttff,ttttttf,ttttttt,ttftttt,ttttfff,tttttff,tftfttt" || seen.join());
+  check("The query in docs/database-handoff.md says which files a project has", () => seen.join() === "ttttffff,tttttfff,ttttttff,tttttttt,ttfttttt,ttttffff,tttttfff,tftftttf" || seen.join());
   check("Where a migration before them is missing, they stop before they change anything", () => {
     const wrong = [];
     for (const [missing, file, runs = migration] of [

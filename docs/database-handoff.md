@@ -4,7 +4,7 @@ Nov 19, 2026 · @Juan
 
 ## Overview
 
-The ICEPik backend is ready for the MVP: a Supabase Postgres database with eleven tables (two of them for translated descriptions), the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
+The ICEPik backend is ready for the MVP: a Supabase Postgres database with twelve tables (two of them for translated descriptions), a private schema for the moderation site, the database functions the app and its server actions call, and a live feed of map pins. Browsers read pins and manage their own account with supabase-js and the publishable key; posting, voting, deleting a pin and password resets go through Next.js server actions. The server enforces every rule, so the app can't break them by accident.
 
 **The one rule everything follows:** nothing another user can read may connect a person to a place. Pins are public. Who posted or voted on a pin is private to that person, and those records are deleted within an hour after the pin expires. The section "What we need from you" lists how the app keeps this rule too.
 
@@ -47,8 +47,9 @@ Then run the files that came later, each on its own, in this order. Every one is
 | `20261229_database_fixes.sql` | None |
 | `20261230_database_upkeep.sql` | None |
 | `20261231_old_sightings.sql` | Deletes every sighting that has left the map, for good. Take out first what you want to keep |
+| `20270102_moderation.sql` | "Moderation". Needs the alerts and the translations too |
 
-The owner ran the last two on the real project on 29 December 2026. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
+The owner ran `20261230` and `20261231` on the real project on 29 December 2026. `20270102_moderation.sql` hasn't run there yet. After running an older one again, run every later one again too: some of them replace the same functions. This query only reads, and shows which of them a project has:
 
 ```sql
 select '20261116 recovery keys' as file, to_regclass('public.recovery_keys') is not null as is_there
@@ -60,7 +61,13 @@ union all select '20261229 database fixes', to_regprocedure('public.purge_disput
   and exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%votes_cast%')
 union all select '20261230 database upkeep', exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%deadlock_detected%')
 union all select '20261231 old sightings', exists (select 1 from pg_proc where proname = 'purge_expired_links' and prosrc like '%sighting_results%')
-  and exists (select 1 from cron.job where jobname = 'purge-expired-links' and schedule = '0,20,40 * * * *');
+  and exists (select 1 from cron.job where jobname = 'purge-expired-links' and schedule = '0,20,40 * * * *')
+union all select '20270102 moderation', to_regprocedure('public.blocked_until(public.profiles)') is not null
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.prepare_new_sighting()') and prosrc like '%moderation.%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.vote_on_sighting(uuid, public.vote_type, double precision, double precision)') and prosrc like '%moderation.%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.reserve_sighting_photo(uuid, integer, integer)') and prosrc like '%hidden%')
+  and exists (select 1 from pg_proc where oid = to_regprocedure('public.refresh_photo_count()') and prosrc like '%hidden%')
+  and exists (select 1 from pg_proc where proname = 'start_translation' and prosrc like '%hidden%');
 ```
 
 **Client.** Set up supabase-js with `@supabase/ssr`, the way Supabase's [Next.js guide](https://supabase.com/docs/guides/auth/server-side/nextjs) does: `createBrowserClient` in client components, and `createServerClient` with cookies in server code and middleware. The saved session *is* the anonymous account: if its cookie isn't kept, the user loses their account and their posts.
@@ -118,6 +125,7 @@ Browsers read pins, receive live updates and manage their own account (recovery 
 | `photo_count` | whole number 0–3 | Read only; how many photos the pin has (see "Photos on reports") |
 | `verification_score` | number 0.00–1.00 | Read only; 0.50 before any votes. The app doesn't show it |
 | `verification_status` | `verified`, `disputed` or `unverified` | Read only |
+| `hidden` | 0, 1 or 2 | Read only. What the moderators did: 0 nothing, 1 the text and photos are off, 2 the pin is off the map, and then only the database can read it |
 
 The app reads active pins (signed in or not) and inserts new ones. It deletes its own active pins through `delete_my_sighting()`. Nobody can edit a pin after posting it.
 
@@ -134,6 +142,8 @@ The app reads active pins (signed in or not) and inserts new ones. It deletes it
 | `push_vapid_tokens` | `origin` (a push service), `public_key`, `subject`, `header` (a signed VAPID `Authorization` value), `expires_at` | Nothing: no grants for the browser roles and no row policies. Only `push_vapid_get` and `push_vapid_put`, called with the secret key, read or write it. It never holds the private key. See "Push alerts" below |
 | `sighting_translations` | `sighting_id`, `language`, `translated` (null if the description was already in that language), `asked_at` (only while Google is being asked) | Nothing: no grants and no row policies, for the secret key either. Only the two translation functions read or write it. It never says who asked. See "Sighting description translation" below |
 | `translation_usage` | `utc_day` (primary key), `characters_used` | Nothing: the same. `start_translation()` counts the characters sent to Google each day |
+
+`map_removals` (`sighting_id`) is public and always empty. When a pin is hidden, its id goes in and out again in one step, so that open maps get a "deleted" message and remove the pin. The tables of the moderation site are in the schema `moderation`, which the API can't reach: see "Moderation" below.
 
 The browser roles have only the rights they need: both may read `sightings` and `sighting_photos`, a signed-in person may also insert into `sightings` and read the first three tables above, and a visitor has no right on those three at all. Row level security then decides which rows. `sighting_photos`, whose rows are public, is described under "Photos on reports".
 
@@ -165,6 +175,10 @@ The browser roles have only the rights they need: both may read `sightings` and 
 | `purge_disputed_photos()` | Nobody through the API | Deletes the photos of Disputed pins, three times an hour. A job of its own |
 | `purge_translations()` | Nobody through the API | The hourly deletion of translations whose sighting is off the map |
 | `forget_translations()` | Nobody through the API | Trigger: deletes a sighting's translations when its description changes |
+| `blocked_until`, a computed field of `profiles` | Signed in | Whether the account is blocked. Always 56 characters. See "Moderation" below |
+| `lifted_dates()`, `marker_is_set(p_session)` | Server only (secret key) | For the marker of a block. See "Moderation" below |
+| `mod_challenge`, `mod_login`, `mod_alive`, `mod_read`, `mod_act`, `mod_end` | Anyone, but they only answer the moderation site | Everything the moderation site asks. See "Moderation" below |
+| `mod_photo(p_site_key, p_session, p_photo)` | Server only (secret key) | For the `moderation-photo` function: the file behind a photo's handle |
 
 Three times an hour, five more jobs (`rewrite-sightings`, `rewrite-votes`, `rewrite-reporters`, `rewrite-profiles` and `rewrite-push-subscriptions`) write the sightings and the tables that name a person or hold map squares anew, in the order of their ids. So deleted rows are gone from the tables' files too, and of the sightings, who posted, who voted and which squares have alerts Postgres keeps no samples either (`set statistics 0`). A sixth, `purge-webhook-times`, empties `supabase_functions.hooks`, where Supabase notes the time of every call of a database webhook, so of every post, and never deletes it; its first run also ends Postgres's samples of those times. Backups keep deleted rows as long as Supabase keeps the backups.
 
@@ -691,6 +705,8 @@ ICEPik's own checks return `error.code` `P0001` with a message written for users
 | Error | When | What the app should do |
 | --- | --- | --- |
 | "You can post up to 5 sightings an hour. Try again later." | 6th post in a clock hour | Show it and keep what the user typed |
+| "A new account can post 2 sightings in its first 24 hours. Try again later." | Only once the owner has switched this measure on (see "Moderation") | The same |
+| "You already posted a report with the same details. Change the text, or wait until that report has left the map." | The same | The same |
 | "You need to be within 1 km of a sighting to confirm or dispute it." | Voter is too far away | Show it; your pre-check should usually prevent this |
 | "Turn on location to confirm or dispute a sighting." | No location sent | Ask for location permission |
 | "This sighting has expired." | Voting on an expired pin | Remove the pin from the map |
@@ -1081,6 +1097,60 @@ Done on the real project on 17 December 2026.
    It returns a request number. After a few seconds, `select status_code, content from net._http_response where id = <that number>;` should be `200` and `ok`, and the function's log should show `{"event":"purge-photos","deleted":0,"failed":0}`. `401 unauthorized`: the Vault secret and `PURGE_PHOTOS_SECRET` differ (watch for a trailing space or newline). `404`: the URL is wrong or the function isn't deployed. `500 error`: see the function's log (`not_configured`: its secret isn't set; `list_failed`: the migration hasn't run). No row at all: `pg_net` isn't on, or the URL secret is missing.
 6. **The app.** `SUPABASE_SECRET_KEY` is already set for the password reset; photos use the same key, so nothing new goes into Vercel. Without the key, the form says photos can't be added here and cards show none.
 
+## Moderation
+
+A few moderators, chosen by the owner, can take a harmful report off the map, or only its text and photos, and block or delete the account that posted it. They use a site of its own. This is the database's part (`20270102_moderation.sql`); the site and the app's part aren't built yet. Until the owner has run `moderation.set_up()`, nothing changes for anybody.
+
+### The rules
+
+- **Nobody can log in with one thing alone.** The site needs its site key, the moderator's password and a passkey. Everything that changes something needs the passkey again, for exactly that action.
+- **Moderators never see who somebody is.** They get no id, no username and no exact place. What a report is called on the site changes with every login.
+- **A report that 2 people have confirmed needs two moderators**, and so do blocks of 7 or 30 days and deleting an account. What two decided, only two can take back, or the owner. Nobody can agree to their own request.
+- **The other reports of a blocked account** go one after the other, at random moments, so that they don't point to one person. Confirmed ones stay.
+- **A block doesn't name the account**: it holds a code, made with a key from the Vault. Once a report has left the map, nothing in these tables ties an account to a place.
+- **Everything is written down** for 90 days: who did what, why and in which hour, but never about whom or which report.
+
+### What is stored
+
+Everything is in the schema `moderation`, where no role of the API has any right.
+
+| Table | What it holds, and until when |
+| --- | --- |
+| `moderators` | Name, login name, hashes of the password and the setup code (48 hours), the public key of the passkey, the last login |
+| `sessions` | One per moderator, with hashes of its keys. It ends after 10 minutes without use, 2 minutes without a sign of life, or 4 hours |
+| `settings`, `limits` | The site's address, whether it is locked, the times of the last 5 wrong logins; how much each moderator may do in an hour and a day |
+| `log` | See above: 90 days |
+| `blocks` | The code of the account, the end date, who decided, and codes of the browsers it was signed in with: until the end date |
+| `hidden`, `requests`, `picks` | Why a report is hidden, what waits for a second moderator, and what the list shows first: deleted together with the report |
+
+Two jobs belong to it. `moderation-due`, every minute, hides and brings back the reports of blocked accounts, each in a transaction of its own. `moderation-tidy`, at 3, 23 and 43 minutes past, deletes accounts that wait to be deleted and everything that is over, and then writes these tables anew, like the `rewrite-` jobs above.
+
+### For the owner, in the SQL Editor
+
+| Statement | What it does |
+| --- | --- |
+| `select * from moderation.set_up('https://<address of the site>');` | Prepares everything, and shows two keys once: the site key for the moderation site, the marker key for ICEPik. Again: a new site key and address, and all sessions end |
+| `select * from moderation.add_moderator('Name');` | Shows the login name, the password and a setup code once |
+| `select * from moderation.new_passkey('Name');` | After a lost phone: a new setup code, and the old passkey stops working |
+| `select moderation.remove_moderator('Name');` | Ends the access at once |
+| `select moderation.lock();` and `select moderation.unlock();` | Closes the site for everyone, and opens it again |
+| `select moderation.undo('Name');` | Takes back everything this moderator hid or blocked that is still in force |
+| `select moderation.lift('<username, account id or block id>');` | Lifts one block |
+| `select * from moderation.overview();` | Shows whether the site is open, the moderators, the blocks, the last 50 lines of the log, and whether the messages arrived |
+| `update moderation.limits set switched_on = true;` | Switches on the two measures against trolls: 2 reports in an account's first 24 hours, and not the same text twice |
+
+If the Vault has a secret called `icepik_moderation_messages_url` (a webhook of Slack or Discord), the owner gets a message about blocks, logins, locks and limits. It never says anything about a report or an account.
+
+### Owner steps for moderation
+
+1. **Run the migration.** In the SQL Editor, run `database/migrations/20270102_moderation.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). The last lines should all say `true`. Whenever an earlier file of that folder runs again, run every later one again after it, this one last: the earlier ones bring back functions that know nothing about hidden reports and blocks.
+2. **Deploy the photo function**, from your own computer, linked as in "Owner steps for push": `npx supabase functions deploy moderation-photo --no-verify-jwt --use-api`. It needs no secret of its own: the database checks the site key and the session. Its log shows only `not_configured`, `lookup_failed`, `file_failed` or `unexpected`, and nothing at all when it works.
+3. **Set up** with the first statement of the table above, once the site and the app's part exist.
+
+To take everything back: run `select moderation.lock();`, switch the feature off in the app, wait a day, and run `database/undo_moderation.sql`. All blocks end, and accounts that wait to be deleted stay. Reports that are hidden at that moment are deleted, and so are texts and photos that were taken off.
+
+`node scripts/sql-check.mjs --moderation .` runs only the checks of this part.
+
 ## Sighting description translation
 
 **Switched on 29 December 2026**, with the owner's approval of the policy text: `descriptionTranslation` in `lib/features.ts` is `true`. Setting it back to `false` hides the button, and the server then answers every request with `translationOff`. Where the server has no key, as on Vercel's previews, the button is grey from the start, a line under it says “Translation is turned off right now.”, and a press sends nothing (30 December 2026, as the owner asked). The page learns it from the server each time it is opened (`app/page.tsx`).
@@ -1175,7 +1245,7 @@ These are outside the MVP schema. Ask before building screens that need them.
 - **Description translation: on since 29 December 2026.** Step 7 of its [owner steps](#owner-steps-for-translation), the try on the live site, is still open.
 - **Stretch features with no tables yet** include local news and live streaming.
 - **Out of scope in the PRD:** comments and followers.
-- **No moderation:** there's no "report this pin" flow. For now, admins delete harmful posts in Supabase's Table Editor. A report button needs a new table, so ask first.
+- **Moderation: only the database's part is built** (see [Moderation](#moderation)). Until the site exists, admins delete harmful posts in Supabase's Table Editor. There's no "report this pin" flow. A report button needs a new table, so ask first.
 - **Run the live checks before upgrading the live project.** The database was tested on a local copy, not on Supabase itself. `scripts/supabase-live-checks.mjs` runs against a scratch Supabase project set up like production (its header lists the settings) and checks what this design depends on: CAPTCHA and "Require current password" really on, anonymous sign-in with the new trigger on `auth.users`, saving an anonymous account, the `amr` claim after a sign-in and after a refresh, that a reset ends every session and that the old tokens of those sessions can't make a key or delete the account, that Supabase's own "forgot password" is refused by the hook and stores no code, and the delete rules. Supabase Auth's source already shows two of these: the current-password check applies only to users who already have a password (`internal/api/user.go`), and an admin password change logs out every session (`internal/api/admin.go` calls `UpdatePassword` with no session, which runs `Logout`).
 - **Supabase's own logs** record each request's IP address, a rough location worked out from it, the full URL and the user id from the session token. They're kept about 1 day on the Free plan and 7 days on Pro, and Pro's daily backups keep deleted rows for 7 days. Server actions hide the user's IP but not their user id, so while logs are kept they can match a user's posts and votes to their browser requests, which carry their IP, and a post's time to its public `created_at`. For each session, Supabase Auth also keeps in `auth.sessions` the IP address and browser of its last token refresh (about hourly while the app is open), until that session ends: a sign-out on that device, a password reset or deleting the account. A sign-in on a device that already has a session leaves the earlier one behind, which is why every flow of ICEPik that signs in ends it (`signInWithPasswordAgain`). Only when that request fails does it stay. That can't be turned off; Supabase's session time-box and inactivity timeout settings, where the plan offers them, would remove stale rows. Vercel also sees every visitor's IP. With CAPTCHA required, Cloudflare's Turnstile sees each visitor's IP address, browser and TLS fingerprint when an account is created, and whenever someone opens Log in, Save account, Forgot password or Make a new recovery key, or, for a saved account, Delete my account; its privacy notice gives no retention period. A subpoena or warrant can demand all of it, so tell users plainly what is kept instead of promising complete anonymity. CARTO's tile servers and its delivery network (Fastly) also see each visitor's IP and the area they view. Fastly keeps full client IPs for up to two business days (seven when tied to transmission errors, at least a year when tied to activity it flags as suspicious). CARTO shortens IP addresses before logging them and keeps those logs for 30 days in the US. Its terms forbid proxying its tiles, so hiding visitors' IPs from the tile server would mean hosting your own tiles, which isn't decided yet.
 - **Anyone can check whether a username exists.** Supabase's own password-reset endpoint answers differently for a username that has an account, and so does saving ("That username is taken"). CAPTCHA, now required, guards the reset endpoint, account creation and password sign-in. Saving has no CAPTCHA: once someone has one anonymous account, only Supabase's per-IP rate limits (Authentication → Rate Limits) slow down checks made that way, so consider lowering the limit for user updates. Tell people not to pick a username that identifies them.

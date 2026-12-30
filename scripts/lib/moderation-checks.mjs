@@ -481,7 +481,8 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const twice = report(null, "Two said yes to it", "confirm_count = 2");
     const said = list(ana, "reports");
     const one = said.others.find((r) => r.text === "At the corner, two cars");
-    const { handle, photos, ...rest } = one;
+    const { photos, ...rest } = one;
+    delete rest.handle;
     return all({
       two: said.first.length + said.others.length === 2,
       seen: JSON.stringify(Object.entries(rest).sort()) === JSON.stringify(Object.entries({ kind: "raid", place: "Market St & 52nd St", minutes: 12, text: "At the corner, two cars", agents: 2, vehicles: 1, yes: 1, no: 0, status: "unverified", taken_off: false, needs_second: false, asked: false, disputed: false, same_text: false }).sort()) || rest,

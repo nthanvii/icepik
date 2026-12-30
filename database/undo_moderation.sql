@@ -5,9 +5,10 @@
 -- Only for the owner, in the SQL editor, and only if the moderation site should
 -- go for good. To close it for a while: select moderation.lock();
 --
--- First switch the moderation feature off in the app (lib/features.ts) and wait
--- until that version is online. The app asks for things that are gone after
--- this.
+-- First run "select moderation.lock();" and switch the moderation feature off in
+-- the app (lib/features.ts). From then on ICEPik's server deletes every marker
+-- it sees. Then wait a day, because pages that are still open use the version
+-- from before.
 --
 -- What happens to people and reports:
 --   * Every block ends, and nobody waits to be deleted any more. A marker that

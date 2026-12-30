@@ -3,6 +3,13 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      map_removals: {
+        Row: { sighting_id: string };
+        ComputedFields: never;
+        Insert: { sighting_id: string };
+        Update: { sighting_id?: string };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           created_at: string;
@@ -11,8 +18,9 @@ export type Database = {
           post_limit_hour: string | null;
           sightings_posted: number;
           votes_cast: number;
+          blocked_until: string | null;
         };
-        ComputedFields: never;
+        ComputedFields: "blocked_until";
         Insert: {
           created_at?: string;
           id: string;
@@ -165,6 +173,7 @@ export type Database = {
           description: string | null;
           dispute_count: number;
           expires_at: string;
+          hidden: number;
           id: string;
           lat: number;
           lng: number;
@@ -183,6 +192,7 @@ export type Database = {
           description?: string | null;
           dispute_count?: number;
           expires_at?: string;
+          hidden?: number;
           id?: string;
           lat: number;
           lng: number;
@@ -200,6 +210,7 @@ export type Database = {
           description?: string | null;
           dispute_count?: number;
           expires_at?: string;
+          hidden?: number;
           id?: string;
           lat?: number;
           lng?: number;
@@ -248,6 +259,52 @@ export type Database = {
         Returns: number;
       };
       has_recovery_key: { Args: Record<PropertyKey, never>; Returns: boolean };
+      lifted_dates: { Args: Record<PropertyKey, never>; Returns: string[] };
+      marker_is_set: { Args: { p_session: string }; Returns: undefined };
+      mod_act: {
+        Args: {
+          p_action: string;
+          p_authenticator_data: string | null;
+          p_challenge: string | null;
+          p_choices: Json;
+          p_client_data: string | null;
+          p_handle: string;
+          p_session: string;
+          p_signature: string | null;
+          p_site_key: string;
+        };
+        Returns: Json;
+      };
+      mod_alive: { Args: { p_session: string; p_site_key: string }; Returns: Json };
+      mod_challenge: {
+        Args: {
+          p_action: string;
+          p_choices: Json;
+          p_handle: string | null;
+          p_session: string | null;
+          p_site_key: string;
+        };
+        Returns: Json;
+      };
+      mod_end: {
+        Args: { p_lock: boolean; p_lock_key: string | null; p_session: string | null; p_site_key: string };
+        Returns: Json;
+      };
+      mod_login: {
+        Args: {
+          p_authenticator_data: string;
+          p_challenge: string;
+          p_client_data: string;
+          p_name: string;
+          p_password: string;
+          p_setup_code: string | null;
+          p_signature: string | null;
+          p_site_key: string;
+        };
+        Returns: Json;
+      };
+      mod_photo: { Args: { p_photo: string; p_session: string; p_site_key: string }; Returns: Json };
+      mod_read: { Args: { p_list: string; p_session: string; p_site_key: string }; Returns: Json };
       photo_upload_failed: { Args: { p_photo_id: string }; Returns: undefined };
       photo_uploaded: {
         Args: { p_photo_id: string };
@@ -259,6 +316,7 @@ export type Database = {
           description: string | null;
           dispute_count: number;
           expires_at: string;
+          hidden: number;
           id: string;
           lat: number;
           lng: number;
@@ -348,6 +406,7 @@ export type Database = {
           description: string | null;
           dispute_count: number;
           expires_at: string;
+          hidden: number;
           id: string;
           lat: number;
           lng: number;
