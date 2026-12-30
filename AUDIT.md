@@ -599,6 +599,13 @@ Really rare, so nothing was changed for them:
 - The server fails while making the page: the error screen shows `error.generic` and `map.list.retry` instead of words (`app/error.tsx`).
 - A part of the page crashes and "Try again" repairs it: focus isn't put back (`app/_components/broken-part.tsx`).
 
+A new agent read the four fixes. It found only really rare leftovers:
+
+- After a lost answer, someone types a wrong count, presses Post and then closes the form: the old question comes, and no notice, as before the fix.
+- A refusal because of too many tries (429) also asks "It may already be on the map". ICEPik can't tell it from an answer that never came (504).
+- Tapping any report of one's own in the form's list closes the form without the notice, also an older one.
+- When the first answer was lost, the connection is back and only the look for the report fails, the second press says "You're offline".
+
 About the checks, the app is right in all of these: in `photo-flows.mjs`, "...and no other photo is sent behind it" can't fail, because Next.js sends one action at a time, and the "too far" round runs twice with the blue dot on. No check covers three rules: a closed form sends no photos, two closed forms with the same report send it once, and an earlier report of one's own on the same spot isn't taken for the new one.
 
 ## Areas read
