@@ -872,7 +872,9 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
   const hide = (who, text, more = {}, reason = "not_true") => act(who, "hide", shown(who, text).handle, { reason, ...more });
   const row = (id) => table(`select hidden, description, photo_count, confirm_count from public.sightings where id = '${id}'`)[0];
   const onMap = (id, role = "anon") => db(`set local role ${role}; select count(*) from public.sightings where id = '${id}'`) === "1";
-  const log = () => db("select coalesce(string_agg(concat_ws(' ', moderator, action, reason), ', ' order by ctid), '') from moderation.log where action not in ('passkey', 'wrong_logins', 'lock')");
+  // In the order of writing, as each call is a transaction of its own. Not by the
+  // place on disk: after a vacuum a new row can take the place of an old one.
+  const log = () => db("select coalesce(string_agg(concat_ws(' ', moderator, action, reason), ', ' order by age(xmin) desc), '') from moderation.log where action not in ('passkey', 'wrong_logins', 'lock')");
   const confirmed = (text, more = "") => report(person(DB), text, `confirm_count = 2${more}`);
   const done = (said, what) => (said?.ok === true && said.done === what) || said;
 
