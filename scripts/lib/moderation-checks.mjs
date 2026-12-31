@@ -1452,7 +1452,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const judged = report(troll, "Deletes the account after this");
     on(ana, "Deletes the account after this", "block");
     const byThemselves = () => db(`set local icepik.who = '${troll}'; set local role authenticated; select public.delete_my_account()`);
-    const refused = fails(byThemselves, "A blocked account can't be deleted before its block ends.");
+    const refused = fails(byThemselves, "Enter your password again to delete your account.");
     const there = db(`select count(*) from auth.users where id = '${troll}'`) === "1" && Boolean(blocks()[0].code);
     db(`delete from auth.users where id = '${troll}'`);
     const left = blocks()[0];
@@ -1469,6 +1469,23 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db(`update moderation.blocks set lifted = true where ${code(freed)}; update moderation.blocks set until = '${inDays(0)}' where ${code(waited)}`);
     facts.again = [freed, waited].every((who) => db(`set local icepik.who = '${who}'; set local role authenticated; select public.delete_my_account()`) === "" && db(`select count(*) from auth.users where id = '${who}'`) === "0");
     return all(facts);
+  });
+  await check("Moderation: a deletion that comes while the account is being blocked waits for the block, and is refused", async () => {
+    full();
+    const ana = moderator();
+    const troll = person(DB);
+    report(troll, "Wants to be faster than the block");
+    const { account } = opened(ana, "Wants to be faster than the block");
+    const choices = { reason: "threat", days: 7 };
+    const asked = challenge(ana.session, "block", account.case, choices);
+    const block = together(`set local role anon; ${call("mod_act", SITE, ana.session, "block", account.case, choices, asked, ...ana.phone.touch(asked))}; select pg_sleep(1)`, DB);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const said = await together(`set local icepik.who = '${troll}'; set local role authenticated; select public.delete_my_account()`, DB);
+    return all({
+      blocked: (await block) === null && Boolean(blocks()[0]?.code),
+      refused: String(said).includes("Enter your password again to delete your account.") || said,
+      there: db(`select count(*) from auth.users where id = '${troll}'`) === "1",
+    });
   });
   await check("Moderation: if the Vault doesn't answer, posts, votes and deletions go through, and nobody gets blocked by mistake", () => {
     full();

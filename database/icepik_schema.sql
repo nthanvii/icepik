@@ -613,15 +613,17 @@ begin
     raise exception 'Sign in to delete your account.';
   end if;
 
-  if exists (select 1 from auth.users u
-             where u.id = auth.uid() and nullif(u.email, '') is not null)
-     and not public.signed_in_with_password_recently() then
-    raise exception 'Enter your password again to delete your account.';
-  end if;
+  -- A block that is being made right now comes first (moderation.lock_account).
+  lock table public.sighting_photos, public.profiles in row exclusive mode;
+  perform 1 from public.profiles p where p.id = auth.uid() for no key update;
 
-  -- Not while a moderator blocks it. The app says so before it asks.
-  if moderation.is_blocked(auth.uid()) then
-    raise exception 'A blocked account can''t be deleted before its block ends.';
+  -- Nor while a moderator blocks the account: with the same answer, because
+  -- the database's log keeps it. The app says the real reason.
+  if (exists (select 1 from auth.users u
+              where u.id = auth.uid() and nullif(u.email, '') is not null)
+      and not public.signed_in_with_password_recently())
+     or moderation.is_blocked(auth.uid()) then
+    raise exception 'Enter your password again to delete your account.';
   end if;
 
   -- The photos of its active reports go too; the reports stay.
@@ -3609,8 +3611,8 @@ begin
         waits = b.waits or p_waits
     where b.id = block;
   else
-    -- The browsers in which the account is signed in at this moment, and only
-    -- those: later ones could belong to somebody else.
+    -- The browsers in which the account is signed in at this moment. If it is to
+    -- be deleted, it waits until these have the marker.
     insert into moderation.blocks (code, until, moderators, waits, browsers)
     select new_code, new_until, p_moderators, p_waits, array_agg(c.code order by random())
     from (
