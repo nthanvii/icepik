@@ -11,7 +11,7 @@ export function whenLoggedIn(show) {
 }
 
 const field = (label, props) => {
-  const input = h("input", { required: true, maxlength: 100, spellcheck: "false", autocapitalize: "none", ...props });
+  const input = h("input", { required: true, maxlength: 100, spellcheck: "false", autocapitalize: "none", autocorrect: "off", ...props });
   return { input, row: h("p", { class: "field" }, h("label", { for: props.id }, label), input) };
 };
 

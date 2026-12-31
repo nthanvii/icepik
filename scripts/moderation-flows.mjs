@@ -145,6 +145,7 @@ async function loginFlows() {
 
   const emergency = page.locator("#bar button");
   check("both emergency buttons have their place and can be pressed", (await emergency.count()) === 2 && (await emergency.first().isEnabled()) && (await emergency.last().isEnabled()));
+  check("a phone corrects nothing that is typed", (await page.locator("form input").evaluateAll((all) => all.every((e) => e.getAttribute("autocorrect") === "off" && e.autocapitalize === "none" && !e.spellcheck))));
   check("the login screen", (await shown(heading(page, "Log in"))) && (await page.getByLabel("Login name").evaluate((e) => e === document.activeElement)));
 
   await fill(page, ana, { password: "wrong-password" });
