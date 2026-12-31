@@ -1099,7 +1099,7 @@
           "why": "Meaning review: “como cualquier sitio web” had no verb, so the comparison was unclear, and “sus traducciones” could mean the reader's.",
           "predicted": "check, flag and fit find nothing new for this text.",
           "observed": "fit: no problem in this text at 8 sizes. No new flag.",
-          "result": "kept",
+          "result": "revised",
           "by": "agent",
           "stage": "Translate button policy",
           "date": "2026-12-29",
@@ -1129,7 +1129,7 @@
           "why": "Meaning review: the language read as part of what the description mentions, and “memperbaiki terjemahan” as correcting it.",
           "predicted": "check, flag and fit find nothing new for this text.",
           "observed": "fit: no problem in this text at 8 sizes. No new flag.",
-          "result": "kept",
+          "result": "revised",
           "by": "agent",
           "stage": "Translate button policy",
           "date": "2026-12-29",
@@ -3615,6 +3615,36 @@
           "stage": "moderation-notice",
           "date": "2026-12-31",
           "seq": 238
+        },
+        {
+          "n": 46,
+          "lang": "es",
+          "key": "policy.privacy.translations",
+          "from": "<lead>Traducciones.</lead> Cuando usted toca “Traducir con Google” debajo de un reporte, nuestro servidor envía a Google la descripción del reporte tal como se escribió, con cualquier lugar o nombre que aparezca en ella, y el idioma en que usted usa ICEPik. No enviamos a Google su dirección IP, su cuenta ni la ubicación del pin en el mapa. El logotipo de Google junto a una traducción es un enlace: si usted lo abre, Google ve su dirección IP, como lo hace cualquier sitio web. Guardamos la traducción sin anotar quién la pidió, y la borramos en menos de una hora después de que el reporte sale del mapa. Cualquier persona puede pedir la traducción de una descripción que usted escribió. Google dice que guarda el texto solo por poco tiempo y que no lo usa para mejorar las traducciones de Google. Las traducciones automáticas pueden estar equivocadas.",
+          "to": "<lead>Traducciones.</lead> Cuando usted toca “Traducir con Google” debajo de un reporte, nuestro servidor envía a Google la descripción del reporte tal como se escribió, con cualquier lugar o nombre que aparezca en ella, y el idioma en que usted usa ICEPik. No enviamos a Google su dirección IP, su cuenta ni la ubicación del pin en el mapa. El logotipo de Google junto a una traducción es un enlace: si usted lo abre, Google ve su dirección IP, como lo hace cualquier sitio web. Guardamos la traducción sin anotar quién la pidió, y la borramos en menos de una hora después de que el reporte sale del mapa. Cualquier persona puede pedir la traducción de una descripción que usted escribió. El equipo de moderación también puede pedirla después de ocultar el reporte o su texto, y esa traducción no la guardamos. Google dice que guarda el texto solo por poco tiempo y que no lo usa para mejorar las traducciones de Google. Las traducciones automáticas pueden estar equivocadas.",
+          "why": "The English has a new sentence: moderators can have a hidden text translated too, and that translation is not saved.",
+          "predicted": "No new flag.",
+          "observed": "No flag on it. The owner and the native speakers have approved the sentence.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "moderation-translation",
+          "date": "2026-12-31",
+          "seq": 239
+        },
+        {
+          "n": 47,
+          "lang": "id",
+          "key": "policy.privacy.translations",
+          "from": "<lead>Terjemahan.</lead> Saat Anda menekan “Terjemahkan dengan Google” di bawah sebuah laporan, server kami mengirim keterangannya ke Google persis seperti yang ditulis, termasuk tempat atau nama apa pun yang disebut di dalamnya. Saat itu, bahasa yang Anda pakai di ICEPik juga dikirim ke Google. Kami tidak mengirim alamat IP Anda, akun Anda, atau lokasi pin di peta ke Google. Logo Google di samping terjemahan adalah link: kalau Anda membukanya, Google melihat alamat IP Anda, sama seperti website mana pun. Terjemahannya kami simpan tanpa mencatat siapa yang memintanya, dan kami hapus paling lama satu jam setelah laporan hilang dari peta. Siapa pun bisa meminta terjemahan keterangan yang Anda tulis. Google bilang mereka menyimpan teksnya hanya sebentar dan tidak memakainya untuk membuat terjemahan Google jadi lebih bagus. Terjemahan otomatis bisa salah.",
+          "to": "<lead>Terjemahan.</lead> Saat Anda menekan “Terjemahkan dengan Google” di bawah sebuah laporan, server kami mengirim keterangannya ke Google persis seperti yang ditulis, termasuk tempat atau nama apa pun yang disebut di dalamnya. Saat itu, bahasa yang Anda pakai di ICEPik juga dikirim ke Google. Kami tidak mengirim alamat IP Anda, akun Anda, atau lokasi pin di peta ke Google. Logo Google di samping terjemahan adalah link: kalau Anda membukanya, Google melihat alamat IP Anda, sama seperti website mana pun. Terjemahannya kami simpan tanpa mencatat siapa yang memintanya, dan kami hapus paling lama satu jam setelah laporan hilang dari peta. Siapa pun bisa meminta terjemahan keterangan yang Anda tulis. Moderator juga bisa memintanya setelah mereka menyembunyikan laporan atau teksnya, dan terjemahan itu tidak kami simpan. Google bilang mereka menyimpan teksnya hanya sebentar dan tidak memakainya untuk membuat terjemahan Google jadi lebih bagus. Terjemahan otomatis bisa salah.",
+          "why": "The English has a new sentence: moderators can have a hidden text translated too, and that translation is not saved.",
+          "predicted": "No new flag.",
+          "observed": "No flag on it. The owner and the native speakers have approved the sentence.",
+          "result": "kept",
+          "by": "owner",
+          "stage": "moderation-translation",
+          "date": "2026-12-31",
+          "seq": 240
         }
       ]
     }
