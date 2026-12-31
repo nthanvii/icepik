@@ -11,7 +11,7 @@
 //
 // Needs Chromium (Playwright), Postgres 15 or newer and Node 22.18 or later.
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -678,6 +678,7 @@ async function accountFlows() {
 }
 
 // --- Translations -----------------------------------------------------------
+const GOOGLE_DISCLAIMER = JSON.parse(readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"))["policy.privacy.googleDisclaimer"];
 async function translateFlows() {
   await world();
   const { google } = supabase;
@@ -723,6 +724,14 @@ async function translateFlows() {
   const picture = badge.locator("img");
   const drawn = () => picture.evaluate(async (img) => (await img.decode(), `${new URL(img.currentSrc).pathname} ${img.width}x${img.height} ${img.naturalWidth > 0}`));
   check("Google's badge beside it, linking to Google", (await badge.getAttribute("href")) === "http://translate.google.com" && (await badge.getAttribute("target")) === "_blank" && (await badge.getAttribute("rel")) === "noreferrer");
+  const about = door.locator("details");
+  const small = door.getByText(GOOGLE_DISCLAIMER, { exact: true });
+  check("Google's disclaimer is there, closed", (await about.count()) === 1 && !(await small.isVisible()));
+  await door.getByText("About this translation").focus();
+  await page.keyboard.press("Enter");
+  check("a press opens it, word for word as in ICEPik's notice", await small.isVisible());
+  await door.getByText("About this translation").click();
+  check("and another closes it", !(await small.isVisible()));
   await page.emulateMedia({ colorScheme: "dark" });
   check("the badge for dark", await soon(async () => (await drawn()) === "/google-translate/white-regular.png 176x16 true"), await drawn());
   await page.emulateMedia({ colorScheme: "light" });
@@ -764,7 +773,7 @@ async function translateFlows() {
   problems.length = 0; // being offline was the point
   google.answer = ({ q }) => Response.json({ data: { translations: [{ translatedText: q, detectedSourceLanguage: "en" }] } });
   await button(take).click();
-  check("a text that is in English already", (await shown(take.getByText("This text is already in English."))) && (await take.getByRole("link").count()) === 0);
+  check("a text that is in English already", (await shown(take.getByText("This text is already in English."))) && (await take.locator("a, details").count()) === 0);
   google.answer = google.usual;
 
   // Twice quickly is one press.
@@ -1747,6 +1756,8 @@ async function lookFlows() {
   await press(card(page, TEXTS.take), "Translate with Google");
   await page.getByText(inEnglish(TEXTS.take)).waitFor();
   await look("reports");
+  await page.getByText("About this translation").click();
+  await look("reports-disclaimer");
 
   await press(card(page, TEXTS.take), "Hide");
   await look("reason");

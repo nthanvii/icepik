@@ -83,7 +83,7 @@ export function translation(handle, about) {
             used();
             say();
             if (said.text === null) box.append(h("p", { class: "note" }, T.alreadyEnglish));
-            else box.append(h("p", { class: "quote", lang: "en" }, T.quoted(said.text)), googleBadge());
+            else box.append(h("p", { class: "quote", lang: "en" }, T.quoted(said.text)), h("div", { class: "source" }, googleBadge(), disclaimer()));
             button.remove();
             focusOn(box);
           } finally {
@@ -114,6 +114,11 @@ function googleBadge() {
     h("span", { class: "sr-only" }, ` ${T.opensNewTab}`),
   );
 }
+
+// Google's rules want its disclaimer on every site with its translations. It
+// opens with a press, not as a tooltip: phones have no pointer to hover with,
+// and Esc, which closes a tooltip, is one of the emergency keys here.
+const disclaimer = () => h("details", {}, h("summary", {}, T.aboutTranslation), h("p", { class: "note" }, T.googleDisclaimer));
 
 // lines: what a list adds under the report. buttons: given the id of the
 // card's heading, the things that can be done with it. brief: only what was

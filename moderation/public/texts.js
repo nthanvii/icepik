@@ -79,6 +79,10 @@ export const T = {
   alreadyEnglish: "This text is already in English.",
   googleBadge: "Powered by Google Translate",
   opensNewTab: "(opens in a new tab)",
+  aboutTranslation: "About this translation",
+  // Google's own words, as in ICEPik's notice (policy.privacy.googleDisclaimer).
+  googleDisclaimer:
+    "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.",
   notTranslated: {
     gone: "This text is no longer there.",
     limit: "You have reached your limit for translations. Try again later.",
