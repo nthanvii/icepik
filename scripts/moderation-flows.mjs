@@ -958,7 +958,7 @@ async function actionFlows() {
   await press(card(page, TEXTS.man), "Restore the text");
   check("restore the text", await said(page, "The report is back."));
   await press(card(page, TEXTS.north), "Ask to restore");
-  check("what two hid, two restore", (await said(page, "Asked. A second moderator has to agree.")) && (await shown(card(page, TEXTS.north).getByText("You have asked to restore it."))) && (await card(page, TEXTS.north).getByRole("button").count()) === 0);
+  check("what two hid, two restore", (await said(page, "Asked. A second moderator has to agree.")) && (await shown(card(page, TEXTS.north).getByText("You have asked to restore it."))) && (await card(page, TEXTS.north).getByRole("button").allTextContents()).join() === "Translate with Google");
   const back = await waitingFor(other);
   check("waiting: a request to restore", back.includes("Restore this report? Two moderators hid it.") && back.includes(TEXTS.north), back);
   await press(other, "Yes, restore it");
