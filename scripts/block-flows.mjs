@@ -595,7 +595,8 @@ if (wants("leaving")) {
       await forget();
       await page.click(".modal .form .danger-button");
       const said = await formError(page);
-      const asked = (await requests()).filter((r) => r.method === "POST").map((r) => r.path);
+      // The server's answer about the block tells the database, for everybody.
+      const asked = (await requests()).filter((r) => r.method === "POST" && r.path !== "/rest/v1/rpc/marker_is_set").map((r) => r.path);
       check("...and says so under the form when the block came later, without asking the database to delete it", said === NO_DELETE(inDays(7)) && (await sessionOf(page))?.user.id === mine.id && !asked.length, `${said} ${asked}`);
     }
     const there = await mock("/auth/v1/token?grant_type=password", { email: `${mine.username}@icepik.invalid`, password: mine.password });
