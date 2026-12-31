@@ -6,8 +6,10 @@
 //   feed.tokens()                           whose access tokens it sent, in order
 //   feed.insert(sighting)                   a new sighting, as the database sends it
 //   feed.remove(id)                         a sighting that was taken down
+//   feed.hide(id)                           one that a moderator hid, on the app's second channel
+//   liveFeed(context, { refuse: "map-removals" })   that channel can't be joined
 
-export async function liveFeed(context) {
+export async function liveFeed(context, { refuse } = {}) {
   const sockets = [];
   const tokens = [];
   await context.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
@@ -24,7 +26,11 @@ export async function liveFeed(context) {
       if (payload?.access_token) tokens.push(payload.access_token);
       if (event === "phx_join") {
         const changes = (payload?.config?.postgres_changes ?? []).map((filter, i) => ({ ...filter, id: 7000 + i }));
-        state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id) });
+        if (refuse && topic === `realtime:${refuse}`) {
+          ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "error", response: { reason: "refused" } }]));
+          return;
+        }
+        state.joins.push({ joinRef, topic, ids: changes.map((c) => c.id), tables: changes.map((c) => c.table) });
         ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: { postgres_changes: changes } }]));
       } else if (ref) {
         ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: {} }]));
@@ -34,6 +40,7 @@ export async function liveFeed(context) {
   const send = (change) => {
     for (const { ws, joins } of sockets) {
       for (const join of joins) {
+        if (!join.tables.includes(change.table ?? "sightings")) continue;
         ws.send(
           JSON.stringify([
             join.joinRef,
@@ -62,5 +69,7 @@ export async function liveFeed(context) {
     insert: (record) => send({ type: "INSERT", record }),
     // As the database sends it: only the id, with the type of its column.
     remove: (id) => send({ type: "DELETE", columns: [{ name: "id", type: "uuid" }], old_record: { id } }),
+    hide: (id) =>
+      send({ type: "DELETE", table: "map_removals", columns: [{ name: "sighting_id", type: "uuid" }], old_record: { sighting_id: id } }),
   };
 }

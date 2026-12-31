@@ -61,8 +61,9 @@
 // GET /__mock/photos lists stored files as { name, bytes, markers, width,
 // height } (the JPEG markers up to the image data, never the bytes).
 // GET /__mock/requests lists the requests this project received (method,
-// path, and whether they used the secret key in both apikey and
-// Authorization: never a body or a header).
+// path, query, whether they used the secret key in both apikey and
+// Authorization, and how many bytes the answer had: never a body or a
+// header).
 // POST /__mock/requests clears that list.
 // GET /__mock/translation returns { used, kept }: the characters counted today
 // and, by "sighting id|language", whether a translation is kept or Google is
@@ -80,11 +81,24 @@
 // between the browser and Supabase, { answer: "none" } never, any other answer
 // is the code of a refusal ({ answer: "session_expired" }),
 // { wait: 1500 } that many milliseconds late, {} as usual again.
+// Moderation, as database/migrations/20270102_moderation.sql (the site's own
+// functions aren't here: scripts/moderation-flows.mjs uses a real Postgres):
+// - a profile request that asks for blocked_until gets the account's own
+//   numbers and those 56 characters. The marker in them is signed with
+//   BLOCK_MARKER_KEY, the same made-up key that the app is started with;
+// - a blocked account's posts, votes and photos get the SQL's refusals;
+// - a hidden sighting (2) is in no list, one without its text (1) has none;
+// - lifted_dates and marker_is_set take the secret key only.
+// POST /__mock/block { id, until, wait } blocks that account for the browsers
+// signed in now; wait: it waits to be deleted. { id, lift: true } lifts it. lifted_dates always answers with the
+// date in 9 days. POST /__mock/hide { id, level } hides a sighting
+// (2), takes off its text (1) or brings it back (0). GET /__mock/block returns
+// { marked }: how often marker_is_set fit a browser of such an account.
 // GET /__mock/push lists the push subscriptions as { id, cells } only (never
 // an endpoint, key or secret hash), for scripts/alerts-flows.mjs to see what
 // the server would alert for; POST /__mock/push deletes them all, as the
 // daily cleanup does to expired rows.
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import http from "node:http";
 
 const PORT = Number(process.env.MOCK_PORT || 54321);
@@ -112,6 +126,7 @@ const base = (i, o) => ({
   verification_score: null,
   verification_status: "unverified",
   photo_count: 0,
+  hidden: 0,
   ...o,
 });
 const N = Number(process.env.MOCK_COUNT || 8);
@@ -704,7 +719,11 @@ FIXTURE_PHOTOS.forEach((bytes, i) => {
   bucket.set(`${id}.jpg`, bytes);
 });
 // Sightings on the map: the fixtures and the active posted ones.
-const activeRows = () => [...rows(), ...postedRows()].map((r) => (described.has(r.id) ? { ...r, description: described.get(r.id) } : r));
+const activeRows = () =>
+  [...rows(), ...postedRows()]
+    .map((r) => (described.has(r.id) ? { ...r, description: described.get(r.id) } : r))
+    .filter((r) => hidden.get(r.id) !== 2)
+    .map((r) => (hidden.get(r.id) === 1 ? { ...r, hidden: 1, description: null, photo_count: 0 } : r));
 const HOUR = 3600000;
 const postedRows = () => [...posted.values()].map((p) => p.row).filter((r) => Date.parse(r.expires_at) > Date.now());
 const readRaw = (req) =>
@@ -739,12 +758,50 @@ function jpegSummary(buf) {
   return { markers, width, height };
 }
 
+// Moderation: see the top of this file.
+const hidden = new Map(); // sighting id -> 1 or 2
+const blocks = new Map(); // account id -> { until, logins, wait, lifted }
+const liftedDates = [plusDays(9)];
+let marked = 0;
+const made = () => randomBytes(32).toString("base64url");
+const markerFor = (date) =>
+  createHmac("sha256", Buffer.from(process.env.BLOCK_MARKER_KEY ?? "", "hex")).update(`icepik-until ${date}`).digest("base64url");
+const isBlocked = (session) => {
+  const block = session && blocks.get(session.userId);
+  return Boolean(block && !block.lifted && block.until > utcDay());
+};
+function blockedUntil(session) {
+  const block = blocks.get(session.userId);
+  if (!block || block.until <= utcDay()) return `n.${plusDays(1 + Math.floor(Math.random() * 30))}.${made()}`;
+  if (block.lifted) return `l.${block.until}.${made()}`;
+  if (!block.logins.has(session.login.id)) return `b.${block.until}.${made()}`;
+  return `${block.wait ? "d" : "m"}.${block.until}.${markerFor(block.until)}`;
+}
+
+async function moderation(req, url) {
+  const path = url.pathname;
+  const session = live(req);
+  if (path === "/rest/v1/profiles" && req.method === "GET" && url.searchParams.get("select")?.includes("blocked_until")) {
+    if (!session) return [200, []];
+    const own = [...posted.values()].filter((p) => p.reporter === session.userId).length;
+    return [200, [{ sightings_posted: own, votes_cast: 0, blocked_until: blockedUntil(session) }]];
+  }
+  const rpc = path.match(/^\/rest\/v1\/rpc\/(lifted_dates|marker_is_set)$/)?.[1];
+  if (!rpc || req.method !== "POST") return null;
+  const input = await readBody(req);
+  if (!isSecretKey(req)) return dbError(`permission denied for function ${rpc}`, "42501");
+  if (rpc === "lifted_dates") return [200, liftedDates];
+  if ([...blocks.values()].some((block) => block.wait && block.logins.has(input.p_session))) marked++;
+  return [204, null];
+}
+
 async function photos(req, url) {
   const path = url.pathname;
   const session = live(req);
   if (path === "/rest/v1/sightings" && req.method === "POST") {
     if (!session) return dbError("new row violates row-level security policy", "42501");
     const input = await readBody(req);
+    if (isBlocked(session)) return dbError("You can post up to 5 sightings an hour. Try again later.");
     const row = base(0, {
       id: randomUUID(),
       lat: Math.round(input.lat * 1000) / 1000,
@@ -786,6 +843,8 @@ async function photos(req, url) {
     const p = posted.get(input.target_sighting_id);
     if (
       !p ||
+      isBlocked(session) ||
+      hidden.has(p.row.id) ||
       p.reporter !== u.id ||
       Date.parse(p.row.expires_at) <= Date.now() ||
       Date.parse(p.row.created_at) <= Date.now() - 10 * MINUTE
@@ -938,16 +997,46 @@ http
       res.writeHead(200, h);
       return res.end(JSON.stringify([...bucket].map(([name, buf]) => ({ name, bytes: buf.length, ...jpegSummary(buf) }))));
     }
+    if (url.pathname === "/__mock/block") {
+      if (req.method === "POST") {
+        const input = await readBody(req);
+        const u = users.get(input.id);
+        if (!u) {
+          res.writeHead(404, h);
+          return res.end("{}");
+        }
+        if (input.lift) blocks.get(u.id).lifted = true;
+        else {
+          const logins = new Set([...sessions.values()].filter((s) => s.userId === u.id && !s.login.over).map((s) => s.login.id));
+          blocks.set(u.id, { until: input.until, logins, wait: Boolean(input.wait), lifted: false });
+        }
+      }
+      res.writeHead(200, h);
+      return res.end(JSON.stringify({ marked }));
+    }
+    if (url.pathname === "/__mock/hide" && req.method === "POST") {
+      const input = await readBody(req);
+      if (input.level) hidden.set(input.id, input.level);
+      else hidden.delete(input.id);
+      res.writeHead(200, h);
+      return res.end("{}");
+    }
     if (url.pathname === "/__mock/push") {
       if (req.method === "POST") pushRows.clear();
       res.writeHead(200, h);
       return res.end(JSON.stringify([...pushRows.values()].map((r) => ({ id: r.id, cells: r.cells }))));
     }
-    requests.push({ method: req.method, path: url.pathname, secretKey: isAdmin(req) });
+    const noted = { method: req.method, path: url.pathname, query: url.search, secretKey: isAdmin(req), bytes: null };
+    requests.push(noted);
+    const end = res.end.bind(res);
+    res.end = (body) => {
+      noted.bytes = Buffer.byteLength(body ?? "");
+      return end(body);
+    };
     if (requests.length > 5000) requests.shift();
     const answer =
       (await translation(req, url)) ??
-      (await accounts(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
+      (await accounts(req, url)) ?? (await moderation(req, url)) ?? (await push(req, url)) ?? (await vapid(req, url)) ?? (await photos(req, url));
     if (answer) {
       const [code, json, raw, type = "image/jpeg"] = answer;
       if (url.pathname.startsWith("/auth/") && !raw) Object.assign(h, AUTH_VERSION);
@@ -961,8 +1050,8 @@ http
       // As the database's vote_on_sighting(): one vote per person (this
       // stand-in has one person), and the real map's 1 km check.
       const input = await readBody(req);
-      const row = rows().find((r) => r.id === input.target_sighting_id);
-      if (!row) {
+      const row = rows().find((r) => r.id === input.target_sighting_id && hidden.get(r.id) !== 2);
+      if (!row || isBlocked(live(req))) {
         status = 400;
         body = JSON.stringify({ code: "P0001", message: "This sighting no longer exists." });
       } else if (
