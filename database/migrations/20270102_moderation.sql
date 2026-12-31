@@ -373,8 +373,9 @@ create table if not exists moderation.log (
 
 -- A block doesn't name the account: code is made from it with a key from the
 -- Vault. It ends at midnight UTC at the start of the date in "until". browsers
--- holds a code for each browser in which the account was signed in, and made-up
--- ones: 8, 16, 24... in all.
+-- always holds 32 codes: one for each browser in which the account was signed
+-- in, up to the newest 32, and made-up ones. A number that depends on the
+-- account's sessions would point to it.
 -- After lifting, only the code and the date are left; after the account is
 -- deleted, or for the old date when a block gets longer, only the date.
 create table if not exists moderation.blocks (
@@ -1852,15 +1853,16 @@ begin
         waits = b.waits or p_waits
     where b.id = block;
   else
-    -- The browsers in which the account is signed in at this moment. If it is to
-    -- be deleted, it waits until these have the marker.
+    -- The browsers in which the account is signed in at this moment, up to the
+    -- newest 32. If it is to be deleted, it waits until these have the marker.
     insert into moderation.blocks (code, until, moderators, waits, browsers)
     select new_code, new_until, p_moderators, p_waits, array_agg(c.code order by random())
     from (
-      select moderation.code('browser', s.id::text) as code from auth.sessions s where s.user_id = p_account
+      (select moderation.code('browser', s.id::text) as code from auth.sessions s where s.user_id = p_account
+       order by s.created_at desc nulls last, s.id limit 32)
       union all
       select extensions.gen_random_bytes(32)
-      from generate_series(1, (select case when count(*) = 0 then 8 else (8 - count(*) % 8) % 8 end from auth.sessions s where s.user_id = p_account))
+      from generate_series(1, 32 - (select count(*) from auth.sessions s where s.user_id = p_account))
     ) c
     returning id into block;
   end if;
@@ -2911,8 +2913,9 @@ end;
 $$;
 
 -- An account that two moderators want deleted goes as soon as every browser in
--- which it is still signed in has the marker, and at the latest when its block
--- ends. As with delete_my_account(), its photos go first and its reports stay.
+-- which it is still signed in has the marker (of those whose codes the block
+-- holds), and at the latest when its block ends. As with delete_my_account(),
+-- its photos go first and its reports stay.
 create or replace function moderation.delete_accounts()
 returns void
 language plpgsql
@@ -3037,8 +3040,10 @@ begin
     'cluster moderation.picks using picks_pkey',
     'cluster moderation.log using log_pkey',
     'cluster public.map_removals using map_removals_pkey',
-    -- pg_cron notes every run, and the other job runs 1440 times a day.
-    'delete from cron.job_run_details d where d.command = ''call moderation.hide_what_is_due()'' and d.start_time < now() - interval ''1 day'''
+    -- pg_cron notes every run of the other job to the second, and so when a
+    -- report was hidden; the log keeps only the hour. Finished runs go at once,
+    -- and one that never got an end after a day.
+    'delete from cron.job_run_details d where d.command = ''call moderation.hide_what_is_due()'' and (d.end_time is not null or d.start_time < now() - interval ''1 day'')'
   ] loop
     -- Never in the way for long: posts and logins wait for it. If something else
     -- is busy with a table, it looks again in a moment.

@@ -1191,7 +1191,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.message = sent().at(-1).includes(`${ana.name} has blocked an account.`);
     facts.log = log().endsWith(`${ana.name} block 7 threat`) || log();
     const row = blocks()[0];
-    facts.row = (blocks().length === 1 && row.until === inDays(8) && row.moderators.join() === ana.name && row.browsers.length === 8 && !JSON.stringify(row).includes(troll) && !JSON.stringify(row).includes(troll.replaceAll("-", ""))) || row;
+    facts.row = (blocks().length === 1 && row.until === inDays(8) && row.moderators.join() === ana.name && row.browsers.length === 32 && !JSON.stringify(row).includes(troll) && !JSON.stringify(row).includes(troll.replaceAll("-", ""))) || row;
     const listed = list(ana, "blocks").blocks;
     facts.listed = (listed.length === 1 && listed[0].report.text === "Free money, write to me" && listed[0].reason === "threat" && listed[0].moderators.join() === ana.name && !listed[0].lift_needs_second && Object.keys(listed[0]).sort().join() === "asked,handle,hour,lift_needs_second,moderators,reason,report") || listed;
     facts.notInHidden = list(ana, "hidden").hidden.length === 0;
@@ -1401,13 +1401,55 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.later = (said.b === said.m && said.none === said.m) || said;
     facts.other = said.n.startsWith("n.") && profile(other, theirs) !== said.n;
     facts.browserOfOther = state(other, mine[0]) === "n";
-    facts.sixteen = blocks()[0].browsers.length === 16 || blocks()[0].browsers.length;
+    facts.codes = blocks()[0].browsers.length === 32 || blocks()[0].browsers.length;
     // Not about somebody else, also not with a made-up row.
     facts.forged = db(`set local icepik.who = '${other}'; set local icepik.browser = '${mine[0]}'; set local role authenticated; select public.blocked_until(row('${troll}', 0, 0, now(), null, null)::public.profiles)`).startsWith("n.");
     facts.visitor = ["anon", "service_role"].every((role) => fails(() => db(`set local role ${role}; select public.blocked_until(null)`), "permission denied") === true);
     act(ana, "lift", list(ana, "blocks").blocks[0].handle);
     const lifted = profile(troll, mine[0]);
     facts.lifted = (lifted.startsWith(`l.${inDays(8)}.`) && lifted.length === 56 && !lifted.endsWith(signed(inDays(8)))) || lifted;
+    return all(facts);
+  });
+  await check("Moderation: a block always holds 32 codes for browsers, however many sessions the account has, and real ones for the newest", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const facts = {};
+    for (const many of [0, 1, 9, 32, 40]) {
+      const troll = person(DB);
+      report(troll, `Signed in with ${many} browsers`);
+      // The newest first.
+      const made = db(`insert into auth.sessions (user_id, created_at) select '${troll}', now() - make_interval(hours => n) from generate_series(1, ${many}) n returning id`).split("\n").filter(Boolean);
+      db("delete from moderation.log");
+      on(ana, `Signed in with ${many} browsers`, "delete");
+      act(ben, "yes", waiting(ben).handle);
+      const mine = () => blocks().find((one) => one.waits);
+      const codes = made.length ? db(`select moderation.code('browser', id::text) from unnest(array['${made.join("','")}']) id`).split("\n") : [];
+      const real = () => codes.filter((code) => mine().browsers.includes(code));
+      const right = () => new Set(mine().browsers).size === 32 && mine().browsers.length === 32;
+      facts[`${many}`] = right() || mine().browsers.length;
+      facts[`${many}: real`] = real().join() === codes.slice(0, 32).join() || real().length;
+      // In no order: not the newest first, and not the real ones before the others.
+      if (many >= 9) facts[`${many}: order`] = mine().browsers.slice(0, codes.length).join() !== codes.slice(0, 32).join();
+      if (many) {
+        db(`set local role service_role; select public.marker_is_set('${made[0]}')`);
+        facts[`${many}: set`] = (right() && real().join() === codes.slice(1, 32).join()) || mine().browsers.length;
+      }
+      // Longer, after more browsers: the same codes stay.
+      const before = mine().browsers.join();
+      Array.from({ length: 3 }, () => browser(troll));
+      db(`update moderation.blocks set until = '${inDays(3)}' where waits; delete from moderation.log`);
+      const longer = on(ben, `Signed in with ${many} browsers`, "block", { days: 30 });
+      facts[`${many}: longer`] = (longer.ok && mine().until === inDays(31) && right() && mine().browsers.join() === before) || longer;
+      // Only the listed ones are waited for: the older ones and the 3 new ones aren't.
+      if (many > 32) {
+        facts.older = made.slice(32).every((id) => state(troll, id) === "m") && state(troll, made[31]) === "d";
+        made.slice(1, 32).forEach((id) => db(`set local role service_role; select public.marker_is_set('${id}')`));
+        facts.allSet = right() && real().length === 0;
+        db("select moderation.delete_accounts()");
+        facts.gone = db(`select count(*) from auth.users where id = '${troll}'`) === "0";
+      }
+      full();
+    }
     return all(facts);
   });
   await check("Moderation: a date no longer counts only when every block that ended then was lifted", () => {
@@ -1454,7 +1496,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     set(db("select gen_random_uuid()"));
     facts.unknown = blocks()[0].browsers.join() === before.join();
     set(session);
-    facts.set = (blocks()[0].browsers.filter((code) => !before.includes(code)).length === 1 && blocks()[0].browsers.length === 8 && state(troll, session) === "m") || blocks()[0].browsers;
+    facts.set = (blocks()[0].browsers.filter((code) => !before.includes(code)).length === 1 && blocks()[0].browsers.length === 32 && state(troll, session) === "m") || blocks()[0].browsers;
     // Of somebody whose account doesn't wait, nothing is noted.
     report(helper, "This helper posts very much");
     regular(helper);
@@ -1925,6 +1967,21 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
       open: ask("mod_alive", SITE, here.session).ok,
     };
     return all(facts);
+  });
+  await check("Moderation: every tidying forgets the finished runs of the job that hides reports, and no other job's", () => {
+    db(`delete from cron.job_run_details;
+        insert into cron.job_run_details (command, status, start_time, end_time) values
+          ('call moderation.hide_what_is_due()', 'succeeded', now() - interval '2 minutes', now() - interval '1 minute'),
+          ('call moderation.hide_what_is_due()', 'failed', now() - interval '1 minute', now()),
+          ('call moderation.hide_what_is_due()', 'running', now() - interval '30 seconds', null),
+          ('call moderation.hide_what_is_due()', 'lost', now() - interval '25 hours', null),
+          ('another', 'succeeded', now() - interval '9 days', now() - interval '9 days'),
+          ('another', 'failed', now() - interval '1 minute', now()),
+          ('another', 'running', now() - interval '9 days', null)`);
+    tidy();
+    const left = db("select string_agg(command || ' ' || status, ', ' order by command, status) from cron.job_run_details");
+    db("delete from cron.job_run_details");
+    return left === "another failed, another running, another succeeded, call moderation.hide_what_is_due() running" || left;
   });
   await check("Moderation: after a report is gone, a copy of the database ties no account to a place: no row, no deleted row in a file, no sample, no trace of the moment", () => {
     full();

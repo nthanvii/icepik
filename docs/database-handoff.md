@@ -1123,7 +1123,7 @@ Everything is in the schema `moderation`, where no role of the API has any right
 | `sessions` | One per moderator, with hashes of its keys. It ends after 10 minutes without use, 2 minutes without a sign of life, or 4 hours |
 | `settings`, `limits` | The site's address, whether it is locked, the times of the last 5 wrong logins; how much each moderator may do in an hour and a day |
 | `log` | See above: 90 days |
-| `blocks` | The code of the account, the end date, who decided, and codes of the browsers it was signed in with: until the end date |
+| `blocks` | The code of the account, the end date, who decided, and always 32 codes, for the browsers it was signed in with (at most the newest 32) and made-up ones: until the end date |
 | `hidden`, `requests`, `picks` | Why a report is hidden, what waits for a second moderator, and what the list shows first: deleted together with the report |
 
 Two jobs belong to it. `moderation-due`, every minute, hides and brings back the reports of blocked accounts, each in a transaction of its own. `moderation-tidy`, at 3, 23 and 43 minutes past, deletes accounts that wait to be deleted and everything that is over, and then writes these tables anew, like the `rewrite-` jobs above.
