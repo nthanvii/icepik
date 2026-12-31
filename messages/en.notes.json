@@ -1240,7 +1240,7 @@
     "refersTo": []
   },
   "error.sightingMissing": {
-    "note": "Database: a vote on a deleted sighting. The card then closes.",
+    "note": "Database: a vote on a sighting that was deleted, or that a moderator hid. The two aren't told apart. The card then closes.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -8183,6 +8183,16 @@
     "labelOf": null,
     "refersTo": []
   },
+  "policy.terms.moderation": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "policy.terms.keepSecrets": {
     "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit.",
     "screen": "consent",
@@ -8252,7 +8262,7 @@
     "refersTo": []
   },
   "policy.privacy.nobodySeesWho": {
-    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the three results of a sighting: use each one word for word as it is translated.",
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the three results of a sighting: use each one word for word as it is translated. It points to the heading “Moderators” of policy.privacy.moderators.",
     "screen": "consent",
     "tier": 1,
     "max": null,
@@ -8265,6 +8275,46 @@
       "status.verified",
       "status.disputed",
       "status.unverified"
+    ]
+  },
+  "policy.privacy.moderators": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. “Who posted a sighting” (policy.privacy.nobodySeesWho) points to this heading: keep it the same as there.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "policy.privacy.blocked": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Clear this device”: use its translated label word for word.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
+    ]
+  },
+  "policy.privacy.blockCookie": {
+    "note": "Item of the terms and privacy notice, shown on the consent screen and in Settings. Part of the terms people agree to: the translation must keep every fact, condition, number and limit. <lead> is the bold lead-in; keep it in front of the sentence it introduces. It quotes the button “Clear this device”: use its translated label word for word. settings.markerStays names this heading: keep it the same as there.",
+    "screen": "consent",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [
+      "lead"
+    ],
+    "labelOf": null,
+    "refersTo": [
+      "settings.clearRow"
     ]
   },
   "policy.privacy.location": {

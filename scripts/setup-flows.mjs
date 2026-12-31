@@ -2781,7 +2781,7 @@ if (wants("late")) {
       if (goesOn) await row(page, "Market Street & 15th").click();
       answer();
       const told = await page
-        .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent === text, what === "a delete" ? "Sighting deleted." : "This sighting no longer exists.", { timeout: 5000 })
+        .waitForFunction((text) => [...document.querySelectorAll(".app > p.visually-hidden[role=status]")].at(-1)?.textContent === text, what === "a delete" ? "Sighting deleted." : "This sighting is no longer on the map.", { timeout: 5000 })
         .then(() => true, () => false);
       await page.waitForTimeout(300);
       const card = await page.locator(".detail-card h2").allTextContents();
