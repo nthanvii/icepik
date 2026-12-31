@@ -683,7 +683,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     delete rest.handle;
     return all({
       two: said.first.length + said.others.length === 2,
-      seen: JSON.stringify(Object.entries(rest).sort()) === JSON.stringify(Object.entries({ kind: "raid", place: "Market St & 52nd St", minutes: 12, text: "At the corner, two cars", agents: 2, vehicles: 1, yes: 1, no: 0, status: "unverified", taken_off: false, needs_second: false, asked: false, disputed: false, same_text: false }).sort()) || rest,
+      seen: JSON.stringify(Object.entries(rest).sort()) === JSON.stringify(Object.entries({ kind: "raid", place: "Market St & 52nd St", minutes: 12, text: "At the corner, two cars", agents: 2, vehicles: 1, yes: 1, no: 0, status: "unverified", taken_off: false, needs_second: false, can_open: true, asked: false, disputed: false, same_text: false }).sort()) || rest,
       photo: photos.length === 1,
       second: said.others.find((r) => r.text === "Two said yes to it").needs_second,
       noId: ![me, live, twice].some((id) => JSON.stringify(said).includes(id)) && !/"(id|lat|lng|created_at|expires_at)"/.test(JSON.stringify(said)),
@@ -753,14 +753,14 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     clear();
     const [ana, ben] = [moderator(), moderator()];
     const who = person(DB);
-    const about = (said) => (({ live, disputed, posted, age, block_needs_second }) => [live, disputed, posted, age, block_needs_second].join())(said.account);
+    const about = (said) => (({ live, posted, age, block_needs_second }) => [live, posted, age, block_needs_second].join())(said.account);
     report(who, "The first of eight reports");
     aged(who, 0, 1);
-    const facts = { new: about(opened(ana, "The first of eight reports")) === "1,none,<5,<day,false" || "new" };
+    const facts = { new: about(opened(ana, "The first of eight reports")) === "1,<5,<day,false" || "new" };
     for (let n = 2; n <= 5; n++) report(who, `Number ${n} of eight reports`);
     db(`update public.sightings set dispute_count = 2 where description like 'Number 2%'`);
     aged(who, 3, 5);
-    facts.five = about(opened(ana, "The first of eight reports")) === "2-5,some,5-20,<week,false" || about(opened(ana, "The first of eight reports"));
+    facts.five = about(opened(ana, "The first of eight reports")) === "2-5,5-20,<week,false" || about(opened(ana, "The first of eight reports"));
     for (let n = 6; n <= 8; n++) report(who, `Number ${n} of eight reports`);
     const other = report(person(DB), "From somebody else here");
     photo(other);
@@ -768,11 +768,11 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     aged(who, 8, 21);
     db("delete from moderation.log");
     const [a, b] = [opened(ana, "The first of eight reports"), opened(ben, "The first of eight reports")];
-    facts.many = about(a) === ">5,most,>20,older,true" || about(a);
+    facts.many = about(a) === ">5,>20,older,true" || about(a);
     aged(who, 8, 20);
-    facts.twenty = about(opened(ana, "The first of eight reports")) === ">5,most,5-20,older,false";
+    facts.twenty = about(opened(ana, "The first of eight reports")) === ">5,5-20,older,false";
     aged(who, 6, 21);
-    facts.week = about(opened(ana, "The first of eight reports")) === ">5,most,>20,<week,false";
+    facts.week = about(opened(ana, "The first of eight reports")) === ">5,>20,<week,false";
     const texts = (said) => said.account.others.map((one) => one.text);
     // Five of the account's eight. Four, if the one that was opened is among them.
     const five = db(`select string_agg(description, ',') from (select s.description from public.sightings s join public.sighting_reporters r on r.sighting_id = s.id where r.reporter_id = '${who}' order by moderation.code('other', s.id::text), s.id limit 5) t`).split(",");
@@ -786,11 +786,99 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("update moderation.limits set an_hour = 5, a_day = 15 where what = 'open'");
     facts.order = new Set(seen.map((said) => texts(said).join())).size > 1;
     facts.cases = new Set(seen.map((said) => said.account.case_number)).size > 1 && seen.every((said) => said.account.case_number >= 1000 && said.account.case_number <= 9999);
-    facts.nothingElse = Object.keys(a.account).sort().join() === "age,block_needs_second,case,case_number,disputed,gone,live,others,posted" || Object.keys(a.account).sort().join();
+    facts.nothingElse = Object.keys(a.account).sort().join() === "age,block_needs_second,case,case_number,gone,live,others,posted" || Object.keys(a.account).sort().join();
     facts.log = db(`select string_agg(distinct concat_ws(' ', moderator, action, reason, hour = date_trunc('hour', now())), ', ') from moderation.log where action = 'open'`) === `${ana.name} open not_true t`;
     db(`delete from auth.users where id = '${who}'; delete from moderation.log`);
     const gone = opened(ana, "The first of eight reports");
     facts.gone = JSON.stringify(gone.account) === '{"gone":true}' || gone;
+    return all(facts);
+  });
+  await check("Moderation: nothing about disputed reports is in an account: its answer is the same with none and with all of them", () => {
+    clear();
+    const ana = moderator();
+    const who = person(DB);
+    report(who, "The one that is opened");
+    report(who, "The other one of these two");
+    const facts = () => {
+      const { case: handle, case_number: number, ...rest } = opened(ana, "The one that is opened").account;
+      return handle && number && JSON.stringify(rest);
+    };
+    const before = facts();
+    db("update public.sightings set dispute_count = 2");
+    const after = facts();
+    if (before !== after || /disput/.test(after)) return `${before} and ${after}`;
+    // And the notice doesn't say that moderators see it.
+    return all(
+      Object.fromEntries(
+        ["en", "es", "id"].map((lang) => {
+          const said = JSON.parse(readFileSync(new URL(`../../messages/${lang}.json`, import.meta.url), "utf8"))["policy.privacy.moderators"];
+          return [lang, !/disput|dudas|diragukan/i.test(said) || said];
+        }),
+      ),
+    );
+  });
+  await check("Moderation: an account is shown up to 4 hours after the report was posted, an older one is refused and doesn't count", () => {
+    clear();
+    const ana = moderator();
+    const id = report(person(DB), "A report that gets older");
+    const aged = (time) => db(`update public.sightings set created_at = now() - interval '${time}', expires_at = now() + interval '2 hours' where id = '${id}'`);
+    const left = () => list(ana, "reports").left.open;
+    const noted = () => Number(db("select count(*) from moderation.log where action = 'open'"));
+    const facts = { new: shown(ana, "A report that gets older").can_open === true };
+    aged("3 hours 59 minutes");
+    facts.within = shown(ana, "A report that gets older").can_open === true && opened(ana, "A report that gets older").ok === true && left() === 4;
+    const early = shown(ana, "A report that gets older").handle;
+    aged("4 hours 1 second");
+    facts.offered = shown(ana, "A report that gets older").can_open === false;
+    // Also with a handle from a list that was loaded before.
+    for (const handle of [early, shown(ana, "A report that gets older").handle]) facts[`refused ${handle === early}`] = says(act(ana, "open", handle, { reason: "not_true" }), "too_old");
+    facts.free = (left() === 4 && noted() === 1) || `${left()} left, ${noted()} noted`;
+    // Confirming keeps the report on the map, but doesn't make it younger.
+    db(`insert into public.sighting_votes (sighting_id, voter_id, vote) values ('${id}', '${person(DB)}', 'confirm')`);
+    facts.confirmed = says(act(ana, "open", early, { reason: "not_true" }), "too_old");
+    facts.hide = act(ana, "hide", early, { reason: "not_true" }).ok;
+    return all(facts);
+  });
+  await check("Moderation: the other reports of an account are only those posted within 4 hours of the one that is opened", () => {
+    clear();
+    const ana = moderator();
+    const who = person(DB);
+    const ages = { "Opened, two hours old now": "2 hours", "Almost four hours before it": "5 hours 59 minutes", "More than four hours before": "6 hours 1 minute", "Posted after it, just now": "0 hours" };
+    const ids = Object.entries(ages).map(([text, age]) => report(who, text, `created_at = now() - interval '${age}', expires_at = now() + interval '2 hours'`));
+    const others = (said) => said.account.others.map((one) => one.text).sort().join();
+    const said = opened(ana, "Opened, two hours old now");
+    const facts = { near: others(said) === "Almost four hours before it,Posted after it, just now" || others(said), all: said.account.live === "2-5" };
+    const newest = opened(ana, "Posted after it, just now");
+    facts.newest = others(newest) === "Opened, two hours old now" || others(newest);
+    // Never more than from the same five, whichever report is opened.
+    db(`delete from public.sightings where id <> '${ids[0]}'`);
+    for (let n = 1; n <= 9; n++) report(who, `Report ${n} of nine more`, `created_at = now() - interval '${n % 2 ? "1 hour" : "9 hours"}', expires_at = now() + interval '2 hours'`);
+    const five = db(`select string_agg(description, ';') from (select s.description from public.sightings s order by moderation.code('other', s.id::text), s.id limit 5) t`).split(";");
+    const seen = opened(ana, "Opened, two hours old now").account.others.map((one) => one.text);
+    const near = five.filter((text) => /Report [13579] /.test(text));
+    facts.five = seen.sort().join() === near.sort().join() || `${seen} and ${near}`;
+    return all(facts);
+  });
+  await check("Moderation: a case that is open and a request that waits go on working after the 4 hours", () => {
+    clear();
+    const [ana, ben] = [moderator(), moderator()];
+    const older = () => db("update public.sightings set created_at = now() - interval '5 hours', expires_at = now() + interval '2 hours'");
+    const why = { reason: "threat" };
+    const [short, long] = [person(DB), person(DB)];
+    report(short, "Blocked from an open case");
+    report(long, "Asked for by one, agreed late");
+    aged(long, 20, 30);
+    const cases = ["Blocked from an open case", "Asked for by one, agreed late"].map((text) => opened(ana, text).account.case);
+    older();
+    const facts = {
+      block: act(ana, "block", cases[0], { ...why, days: 7 }).ok,
+      ask: act(ana, "delete", cases[1], why).asked === true,
+    };
+    const { request } = list(ben, "waiting");
+    facts.waits = (request?.what === "delete" && request.report.can_open === false) || request;
+    facts.notSeen = says(act(ben, "open", request.report.handle, why), "too_old");
+    facts.yes = act(ben, "yes", request.handle).ok;
+    facts.both = db("select string_agg((until - moderation.today())::text || waits, ',' order by until) from moderation.blocks where code is not null") === "8false,31true" || db("select string_agg((until - moderation.today())::text || waits, ',' order by until) from moderation.blocks where code is not null");
     return all(facts);
   });
   await check("Moderation: opening an account needs a reason and a touch of the passkey for exactly that, and works once", () => {

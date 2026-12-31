@@ -150,7 +150,6 @@ function showAccount(account, list) {
         "dl",
         {},
         fact(T.liveReports, T.live[account.live]),
-        fact(T.disputedShare, T.share[account.disputed]),
         fact(T.postedSoFar, T.posted[account.posted]),
         fact(T.accountAge, T.accountAges[account.age]),
       ),

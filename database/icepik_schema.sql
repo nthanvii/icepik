@@ -3020,7 +3020,8 @@ as $$
 $$;
 
 -- A report as a moderator sees it: what the map shows, without the exact
--- position. p_all: also a text and photos that were taken off.
+-- position. p_all: also a text and photos that were taken off. can_open: the
+-- account behind it can still be seen.
 create function moderation.report(p_sighting uuid, p_secret bytea, p_all boolean)
 returns jsonb
 language sql
@@ -3040,16 +3041,18 @@ as $$
     'status', s.verification_status,
     'photos', case when h.level = 1 and not p_all then '[]' else moderation.photo_handles(s.id, p_secret) end,
     'taken_off', coalesce(h.level = 1, false),
-    'needs_second', s.confirm_count >= 2)
+    'needs_second', s.confirm_count >= 2,
+    'can_open', s.created_at >= now() - interval '4 hours')
   from public.sightings s
   left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
   where s.id = p_sighting;
 $$;
 
--- What a moderator learns about the account behind a report: four ranges, and
+-- What a moderator learns about the account behind a report: three ranges, and
 -- up to 5 of its other live reports, in random order and without time or place.
--- They are the same 5 whoever opens it and from whichever report (4, if that one
--- is among them). gone: the author has deleted the account.
+-- They come from the same 5 whoever opens it and from whichever report (4, if
+-- that one is among them), and only those posted within 4 hours of that report
+-- are shown. gone: the author has deleted the account.
 create function moderation.account(p_sighting uuid, p_secret bytea)
 returns jsonb
 language plpgsql
@@ -3059,7 +3062,6 @@ as $$
 declare
   who public.profiles;
   live integer;
-  disputed integer;
   others jsonb;
 begin
   select p.* into who from public.profiles p
@@ -3069,7 +3071,7 @@ begin
     return jsonb_build_object('gone', true);
   end if;
 
-  select count(*), count(*) filter (where s.verification_status = 'disputed') into live, disputed
+  select count(*) into live
   from public.sighting_reporters r
   join public.sightings s on s.id = r.sighting_id
   where r.reporter_id = who.id and s.expires_at > now();
@@ -3084,14 +3086,15 @@ begin
     where r.reporter_id = who.id and s.expires_at > now()
     order by moderation.code('other', s.id::text), s.id
     limit 5) o
-  where o.id <> p_sighting;
+  join public.sightings this on this.id = p_sighting
+  where o.id <> p_sighting
+    and o.created_at between this.created_at - interval '4 hours' and this.created_at + interval '4 hours';
 
   return jsonb_build_object(
     'gone', false,
     'case', moderation.handle(p_secret, 'case', p_sighting),
     'case_number', 1000 + floor(random() * 9000),
     'live', case when live <= 1 then '1' when live <= 5 then '2-5' else '>5' end,
-    'disputed', case when disputed = 0 then 'none' when disputed * 2 > live then 'most' else 'some' end,
     'posted', case when who.sightings_posted < 5 then '<5' when who.sightings_posted <= 20 then '5-20' else '>20' end,
     'age', case when who.created_at > now() - interval '1 day' then '<day' when who.created_at > now() - interval '7 days' then '<week' else 'older' end,
     'block_needs_second', moderation.is_established(who),
@@ -3948,7 +3951,8 @@ $$;
 
 -- One action of a moderator whose passkey has just signed it. First the limit,
 -- then whether it is possible. p_handle and p_choices for each:
---   open     a report   reason             the account behind it
+--   open     a report   reason             the account behind it, up to 4 hours
+--                                          after the report was posted
 --   hide     a report   reason, take_off   off the map; a confirmed one only by
 --                                          two (take_off: its text and photos
 --                                          at once)
@@ -3997,6 +4001,9 @@ begin
     end if;
     if not exists (select 1 from public.sightings s where s.id = sighting and s.expires_at > now()) then
       return moderation.refuse('gone');
+    end if;
+    if not exists (select 1 from public.sightings s where s.id = sighting and s.created_at >= now() - interval '4 hours') then
+      return moderation.refuse('too_old');
     end if;
     perform moderation.did(p_me, 'open', reason);
     return jsonb_build_object('ok', true, 'account', moderation.account(sighting, p_secret));

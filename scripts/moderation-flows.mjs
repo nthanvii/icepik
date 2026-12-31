@@ -606,7 +606,7 @@ async function accountFlows() {
 
   check("the account opens with a passkey touch", (await seeAccountOf(page, TEXTS.door)) && (await passkeyUses(browsing)) === uses + 1);
   const account = await texts(page.locator("main"));
-  check("the account: its four ranges", account.includes("only for this visit") && account.includes("Live reports2 to 5") && account.includes("Disputedsome of them") && account.includes("Posted so farunder 5") && account.includes("Accountless than a day old"), account);
+  check("the account: its three ranges, and nothing about disputed reports", account.includes("only for this visit") && account.includes("Live reports2 to 5") && !/disputed/i.test(account) && account.includes("Posted so farunder 5") && account.includes("Accountless than a day old"), account);
   check("the account: its other reports, without places or times", account.includes(`Vehicle: “${TEXTS.take}”`) && account.includes("Other: no text, 1 photo") && !Object.values(PLACES).some((place) => account.includes(place)) && !/ago/.test(account), account);
   check("the account: no name, no id", !/zq_person|[0-9a-f]{8}-[0-9a-f]{4}/.test(await page.content()));
   check("the account: block for 1, 7 or 30 days, or ask to delete", (await page.getByRole("button", { name: /^(1 day|7 days|30 days)$/ }).count()) === 3 && (await page.getByRole("button", { name: "Ask to delete this account" }).isVisible()));
@@ -625,6 +625,33 @@ async function accountFlows() {
   const big = await texts(page.locator("main"));
   check("an old account that posted a lot: 7 or 30 days need a second one", big.includes("This account has posted a lot. 7 or 30 days need a second moderator. Until then, it is 1 day.") && big.includes("Posted so farmore than 20") && big.includes("Accountolder than a week") && !big.includes(String(POSTED)), big);
   await page.getByRole("button", { name: "Back" }).click();
+
+  // The 4 hours in which the account behind a report can be seen.
+  const older = (words, hours) => database.db(`update public.sightings set created_at = now() - interval '${hours} hours', expires_at = now() + interval '2 hours' where description = ${sql(words)}`);
+  const left = () => database.db("select count(*) from moderation.log where action = 'open'");
+  const opensOf = (words) => card(page, words).getByRole("button", { name: "See the account" });
+  await opensOf(TEXTS.north).waitFor();
+  const noted = left();
+  older(TEXTS.north, 5);
+  await opensOf(TEXTS.north).click();
+  await choose(page, "Not true");
+  await goOn(page);
+  check("a report that got older than 4 hours meanwhile: the site says so, and it isn't counted", (await said(page, "This report is more than 4 hours old, so its account can’t be seen any more. This didn’t count toward your limit.")) && left() === noted);
+  await card(page, TEXTS.north).waitFor();
+  check("an older report has no button for its account, but can be hidden", (await opensOf(TEXTS.north).count()) === 0 && (await card(page, TEXTS.north).getByRole("button", { name: "Ask to hide" }).isVisible()) && (await opensOf(TEXTS.door).count()) === 1);
+  older(TEXTS.north, 0);
+  await tab(page, "Reports").click();
+  await opensOf(TEXTS.north).click();
+  await choose(page, "Not true");
+  await goOn(page);
+  await page.getByRole("button", { name: "7 days", exact: true }).waitFor();
+  older(TEXTS.north, 5);
+  await page.getByRole("button", { name: "7 days", exact: true }).click();
+  await choose(page, "Not true");
+  await goOn(page);
+  check("a case that is open still blocks after the 4 hours", await said(page, "The account is blocked for 7 days."));
+  // The rest opens more accounts than an hour allows.
+  database.db("delete from moderation.log");
 
   // A report whose author has deleted the account.
   await card(page, TEXTS.man).waitFor();
@@ -1572,7 +1599,7 @@ async function lookFlows() {
 
 // --- What no answer may hold ----------------------------------------------
 const KEYS = new Set(("ok code challenge wait setup name session lock_key last_login idle ends here new left open hide hide_ownerless ask_hide block lift delete yes no restore " +
-  "first others handle kind place minutes text agents vehicles status photos taken_off needs_second disputed same_text asked more request what days reason report " +
+  "first others handle kind place minutes text agents vehicles status photos taken_off needs_second can_open disputed same_text asked more request what days reason report " +
   "hidden moderators hour restore_needs_second blocks lift_needs_second account gone case case_number live posted age block_needs_second done").split(" "));
 const NUMBERS = new Set("wait idle ends minutes agents vehicles yes no days case_number open hide hide_ownerless ask_hide block lift delete restore".split(" "));
 
@@ -1605,7 +1632,7 @@ function search() {
     walk(answer, "", asked);
     if (answer.account && !answer.account.gone) {
       accountsSeen++;
-      if (Object.keys(answer.account).sort().join() !== "age,block_needs_second,case,case_number,disputed,gone,live,others,posted") problems.add("an account with other members");
+      if (Object.keys(answer.account).sort().join() !== "age,block_needs_second,case,case_number,gone,live,others,posted") problems.add("an account with other members");
       for (const other of answer.account.others) if (Object.keys(other).sort().join() !== "kind,photos,text") problems.add("an account's report with a place or a time");
       if (Object.values(PLACES).some((place) => text.includes(place))) problems.add("a place in an account");
     }

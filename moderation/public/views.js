@@ -118,7 +118,8 @@ const title = (text, seen = false) => h("h1", seen ? {} : { class: "sr-only" }, 
 const listOf = (items, empty) => (items.length ? items : [h("p", { class: "note" }, empty)]);
 // A button on a report's card. about: the id of the card's heading.
 const button = (label, about, onclick) => h("button", { type: "button", "aria-describedby": about, onclick }, label);
-const accountButton = (report, list) => (about) => [button(T.seeAccount, about, () => seeAccount(report, list))];
+// The database shows an account only in the first 4 hours after a report.
+const accountButton = (report, list) => (about) => [report.can_open && button(T.seeAccount, about, () => seeAccount(report, list))];
 
 // One that I have asked to hide, with its text off already, has nothing left to
 // ask for.
