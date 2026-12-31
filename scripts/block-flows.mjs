@@ -563,9 +563,11 @@ if (wants("leaving")) {
       await hold(page);
       await page.locator('.modal input[type="password"]').fill(mine.password);
       await block(mine.id, 7);
+      await forget();
       await page.click(".modal .form .danger-button");
       const said = await formError(page);
-      check("...and says so under the form when the block came later", said === NO_DELETE(inDays(7)) && (await sessionOf(page))?.user.id === mine.id, said);
+      const asked = (await requests()).filter((r) => r.method === "POST").map((r) => r.path);
+      check("...and says so under the form when the block came later, without asking the database to delete it", said === NO_DELETE(inDays(7)) && (await sessionOf(page))?.user.id === mine.id && !asked.length, `${said} ${asked}`);
     }
     const there = await mock("/auth/v1/token?grant_type=password", { email: `${mine.username}@icepik.invalid`, password: mine.password });
     check("...and it's still there", Boolean(there.access_token));
