@@ -25,6 +25,7 @@
 //   if (!result.ok) showMessage(t(errorKey(result.code)))
 
 import { createClient } from '@/lib/supabase/server'
+import { blockedHere } from '@/lib/block-marker'
 import { inServiceArea } from '@/lib/service-area'
 import { failure, UUID, type ActionResult } from '@/lib/action-result'
 import type { ErrorCode } from '@/lib/errors'
@@ -45,6 +46,8 @@ const VOTES: readonly VoteType[] = ['confirm', 'dispute']
 export async function postSighting(input: NewSighting): Promise<ActionResult<Sighting>> {
   const problem = checkNewSighting(input)
   if (problem) return { ok: false, code: problem }
+  const blocked = await blockedHere()
+  if (blocked) return blocked
 
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -87,6 +90,8 @@ export async function voteOnSighting(input: {
   if (!UUID.test(String(input.sightingId)) || !VOTES.includes(input.vote)) {
     return { ok: false, code: 'generic' }
   }
+  const blocked = await blockedHere()
+  if (blocked) return blocked
 
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('vote_on_sighting', {

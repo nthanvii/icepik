@@ -25,6 +25,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { blockedHere } from '@/lib/block-marker'
 import { failure, UUID, type ActionResult } from '@/lib/action-result'
 import { cleanJpeg } from '@/lib/jpeg'
 import { PHOTO_LIMITS } from '@/lib/photos'
@@ -38,6 +39,8 @@ const BUCKET = 'sighting-photos'
 export async function addSightingPhoto(form: FormData): Promise<ActionResult<Sighting>> {
   if (!featureOn('photos')) return { ok: false, code: 'photosUnavailable' }
   if (!(form instanceof FormData)) return { ok: false, code: 'generic' }
+  const blocked = await blockedHere()
+  if (blocked) return blocked
   const admin = createAdminClient()
   if (!admin) return { ok: false, code: 'photosUnavailable' }
 

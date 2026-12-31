@@ -548,5 +548,15 @@
     "es": "Translated by Google",
     "id": "Translated by Google",
     "note": "The words in Google's short badge. Stays in English, as “Powered by Google Translate”."
+  },
+  "moderator": {
+    "es": "equipo de moderación",
+    "id": "moderator",
+    "note": "The few people who can hide harmful sightings. Spanish: the team, not “moderador”, so it doesn't mean only men. The heading in the notice: “Moderación”."
+  },
+  "block (an account)": {
+    "es": "bloquear, bloqueo",
+    "id": "blokir",
+    "note": "A moderator stops an account from posting and voting for some days. Never “ban” or “suspend”. A browser that blocks something (cookies, location) is another meaning."
   }
 }

@@ -1017,6 +1017,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.blocked": {
+    "note": "Message box at the top of the map for a person whose account a moderator blocked: on opening ICEPik with that account, else only on trying to post, vote or log in. “You” is whoever uses this browser.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "until": "when the block ends, in the person's own time zone: January 5, 7:00 PM"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "error.pickSpot": {
     "note": "Report form: sent without a point on the map.",
     "screen": "error",
@@ -1109,6 +1121,26 @@
   },
   "error.postRateLimit": {
     "note": "Database: a sixth report within an hour.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.newAccountLimit": {
+    "note": "Database: a third report within the first 24 hours of a new account.",
+    "screen": "error",
+    "tier": 2,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.sameText": {
+    "note": "Database: the same details as in another report of this account that is still on the map.",
     "screen": "error",
     "tier": 2,
     "max": null,
@@ -1365,6 +1397,18 @@
     "tier": 2,
     "max": null,
     "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "error.accountBlockedHere": {
+    "note": "Log-in form, in a browser where an account is blocked: the username and password are right, but another account can't be used here until then.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "until": "when the block ends, in the person's own time zone: January 5, 7:00 PM"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -4984,6 +5028,26 @@
     "labelOf": null,
     "refersTo": []
   },
+  "notice.reportHidden": {
+    "note": "Message for the author of a report that a moderator took off the map, up to half an hour later.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "notice.reportTextHidden": {
+    "note": "Message for the author of a report whose text and photos a moderator took off. The report itself stays on the map.",
+    "screen": "map",
+    "tier": 1,
+    "max": null,
+    "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "account.usernameRules": {
     "note": "Hint under the Username box on Save account and the sign-up forms. {min} and {max} are the limits the app checks (3 and 20). A fragment, no final full stop.",
     "screen": "settings",
@@ -5736,6 +5800,18 @@
     "tier": 1,
     "max": null,
     "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.accountBlocked": {
+    "note": "Account section in Settings, the setup's Account step and the password reset, in a browser where an account is blocked. In Settings and the setup it is there instead of “Save account”.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "until": "when the block ends, in the person's own time zone: January 5, 7:00 PM"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []
@@ -6575,6 +6651,18 @@
     "tier": 1,
     "max": null,
     "placeholders": {},
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
+  "settings.markerStays": {
+    "note": "“Clear this device” and “Delete my account”, only in a browser where an account is blocked. “The cookie for a block” is a heading in the privacy notice (policy.privacy.blockCookie).",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "until": "when the block ends, in the person's own time zone: January 5, 7:00 PM"
+    },
     "tags": [],
     "labelOf": null,
     "refersTo": []

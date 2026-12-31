@@ -26,6 +26,8 @@ export const DATABASE_MESSAGES: Readonly<Record<string, ErrorCode>> = {
   "Usernames are 3 to 20 lowercase letters, numbers or underscores.": "usernameInvalid",
   "ICEPik accounts have no phone number.": "noPhone",
   "You can post up to 5 sightings an hour. Try again later.": "postRateLimit",
+  "A new account can post 2 sightings in its first 24 hours. Try again later.": "newAccountLimit",
+  "You already posted a report with the same details. Change the text, or wait until that report has left the map.": "sameText",
   "Sign in to confirm or dispute a sighting.": "voteSignIn",
   "Turn on location to confirm or dispute a sighting.": "voteNeedsLocation",
   "This sighting no longer exists.": "sightingMissing",

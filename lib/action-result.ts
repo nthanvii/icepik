@@ -4,7 +4,8 @@ import { databaseErrorCode, type ErrorCode } from "@/lib/errors";
 // What every server action gives back: errors as codes, which the app says in
 // the reader's language. (A "use server" file can export only its actions, so
 // what they share is here.)
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode };
+// until: only with "blocked", the date on which the block ends (lib/block-marker.ts).
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode; until?: string };
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

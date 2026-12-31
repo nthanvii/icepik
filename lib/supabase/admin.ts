@@ -12,6 +12,8 @@ import { supabaseUrl } from "./config";
  *   bucket, after the database has checked the person's own session
  * - app/api/translate/route.ts for translated descriptions, through two
  *   database functions that only answer for sightings on the map
+ * - lib/block-marker.ts for the marker of a block: which dates no longer
+ *   count, and that a browser has it
  * Never create a secret-key client anywhere else.
  * Never give a secret key a NEXT_PUBLIC_ name.
  */

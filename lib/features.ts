@@ -11,6 +11,11 @@ const SHIPPED = {
   // December 2026, with the owner's approval of the policy text
   // (POLICY_VERSION 2026-12-29).
   descriptionTranslation: true,
+  // What moderators can do to a report or an account, on this side: hidden
+  // reports leave open maps, and a blocked account can't post, vote or add
+  // photos. Off until the owner has run database/migrations/20270102_moderation.sql
+  // and set BLOCK_MARKER_KEY, and approved the notice.
+  moderation: false,
 } as const;
 
 export type Feature = keyof typeof SHIPPED;
