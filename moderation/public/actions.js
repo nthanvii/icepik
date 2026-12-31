@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { signWithPasskey } from "./passkey.js";
 import { aside, ask, Gone, say, session, show, used, withPasskey } from "./session.js";
 import { T } from "./texts.js";
-import { go, latest, photos, run } from "./views.js";
+import { go, latest, photos, run, stopLoading } from "./views.js";
 
 // One action: the server's question for it, the passkey, the action. Returns
 // the server's answer, or why there is none.
@@ -64,6 +64,7 @@ function reason({ action, handle, list, more, choices = {}, confirmed = false, t
     const chosen = { reason: new FormData(event.target).get("reason"), ...choices, ...(confirmed ? { take_off: Boolean(box) && box.checked } : {}) };
     perform(action, handle, chosen, { list, then: (said) => then(said, chosen) });
   };
+  stopLoading();
   const back = aside([
     h(
       "main",

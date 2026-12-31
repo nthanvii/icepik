@@ -677,6 +677,26 @@ async function actionFlows() {
   };
   await list();
 
+  // A list that is still on its way when the question opens.
+  let arrived;
+  const answered = new Promise((resolve) => (arrived = resolve));
+  await page.route("**/api/call", async (route) => {
+    if (route.request().postDataJSON().op !== "read") return route.fallback();
+    const response = await route.fetch();
+    await page.waitForTimeout(800);
+    await route.fulfill({ response });
+    arrived();
+  });
+  await press(page, "Refresh");
+  await press(card(page, TEXTS.door), "Hide");
+  await choose(page, "Not true");
+  await answered;
+  await page.waitForTimeout(300);
+  check("a list that arrives late leaves the question about the reason, and what was chosen, as it is", (await shown(heading(page, "Why do you want to hide this report?"))) && (await page.getByLabel("Not true").isChecked()));
+  await page.unroute("**/api/call");
+  await press(page, "Cancel");
+  await list();
+
   // Hiding a report that fewer than two confirmed.
   await press(card(page, TEXTS.door), "Hide");
   await why(page, "Why do you want to hide this report?");

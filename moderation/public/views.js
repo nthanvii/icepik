@@ -228,6 +228,11 @@ export function go(list, { focus, message = "" } = {}) {
   });
 }
 
+// A list that is still on its way doesn't take the place of what is opened now.
+export function stopLoading() {
+  wanted++;
+}
+
 // The next session starts without anything from this one.
 export function forgetViews() {
   wanted++;
