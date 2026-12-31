@@ -32,6 +32,9 @@
 //   Options: --only headers,fresh,enable,push,tap,asleep,busy,sync,stop,
 //            teardown,realtime,screen,sender
 //            --port 3210  --keep-logs <dir>  (the app's output is kept there)
+//            --marker  the same with the marker of a block (lib/block-marker.ts)
+//            in every browser, and moderation switched on. Such a browser makes
+//            no account and can't post, so what needs that is left out, and said.
 //
 // It starts scripts/mock-supabase.mjs on port 54321, and `next dev` with NEXT_PUBLIC_TURNSTILE_SITE_KEY empty
 // and a throwaway NEXT_PUBLIC_VAPID_PUBLIC_KEY made here (never a real key),
@@ -46,7 +49,7 @@
 // or a coordinate.
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
-import { webcrypto } from "node:crypto";
+import { createHmac, randomBytes, webcrypto } from "node:crypto";
 import { mkdtempSync, readFileSync, createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,6 +63,7 @@ cli({
   name: "scripts/alerts-flows.mjs",
   about: "drives push alerts in Chromium against the stand-ins and checks what the server is told and the phone shows.",
   flags: { only: "a,b:only these parts (headers, fresh, enable, push, tap, asleep, busy, sync, stop, teardown, realtime, screen, sender)", port: "n:the app's port (default 3210)", "keep-logs": "dir:keep the app's output there" },
+  switches: { marker: "with the marker of a block in every browser (leaves out what posts or needs an account)" },
   example: "node scripts/alerts-flows.mjs --only push,tap",
 });
 
@@ -73,6 +77,7 @@ const PORT = Number(option("port", "3210"));
 const url = `http://127.0.0.1:${PORT}`;
 const only = option("only")?.split(",");
 const wants = (name) => !only || only.includes(name);
+const withMarker = process.argv.includes("--marker");
 const logDir = option("keep-logs") ?? mkdtempSync(join(tmpdir(), "icepik-alerts-"));
 if (!existsSync(logDir)) mkdirSync(logDir, { recursive: true });
 const MOCK = "http://127.0.0.1:54321";
@@ -112,6 +117,12 @@ const remember = (value) => {
   if (typeof value === "string" && value.length >= 6) secrets.add(value);
   return value;
 };
+
+// --marker: a made-up key and the marker of a block that ends in a week.
+const markerKey = remember(randomBytes(32).toString("hex"));
+const markerDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+const MARKER = remember(`${markerDate}.${createHmac("sha256", Buffer.from(markerKey, "hex")).update(`icepik-until ${markerDate}`).digest("base64url")}`);
+const leaveOut = (what) => say(`LEFT OUT (--marker)  ${what}`);
 
 // --- Test places (made up, in Philadelphia) --------------------------------
 
@@ -161,7 +172,8 @@ function start(command, args, env, name) {
   children.push(child);
   return child;
 }
-start(process.execPath, ["scripts/mock-supabase.mjs"], { MOCK_PORT: "54321" }, "mock");
+const markerEnv = withMarker ? { BLOCK_MARKER_KEY: markerKey, NEXT_PUBLIC_FEATURES_FOR_CHECKS: "moderation" } : {};
+start(process.execPath, ["scripts/mock-supabase.mjs"], { MOCK_PORT: "54321", ...markerEnv }, "mock");
 const appEnv = {
   NEXT_PUBLIC_SUPABASE_URL: MOCK,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
@@ -171,6 +183,7 @@ const appEnv = {
   TURNSTILE_SECRET_KEY: "",
   VERCEL_ENV: "",
   NEXT_TELEMETRY_DISABLED: "1",
+  ...markerEnv,
 };
 start("node_modules/.bin/next", ["dev", "-p", String(PORT), "-H", "127.0.0.1"], appEnv, "next");
 
@@ -309,6 +322,22 @@ async function newContext({ position = null } = {}) {
   );
   context.on("request", (request) => requestUrls.push(request.url()));
   context.on("console", (message) => consoleLines.push(message.text()));
+  if (withMarker) {
+    await context.addCookies([{ name: "__Host-icepik-until", value: MARKER, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+    // What was checked in this browser was checked with a marker that counts:
+    // the server takes one away that doesn't, and only without one there is an
+    // account.
+    const close = context.close.bind(context);
+    context.close = async () => {
+      const cookies = await context.cookies();
+      check(
+        "The marker was in this browser to the end, and no account",
+        cookies.some((c) => c.name === "__Host-icepik-until" && c.value === MARKER) && !cookies.some((c) => c.name.startsWith("sb-")),
+        cookies.map((c) => c.name).join(" "),
+      );
+      await close();
+    };
+  }
   return context;
 }
 
@@ -1174,6 +1203,10 @@ if (wants("busy")) {
     ["The report form", STEPS["report-form"], ".modal textarea", ".modal .form-actions .secondary-button"],
     ["Naming a place", STEPS.name, ".place-form input", ".place-form .secondary-button"],
   ]) {
+    if (withMarker && ["Delete my account", "Choosing a spot", "The report form"].includes(what)) {
+      leaveOut(`${what} stays when an alert is tapped`);
+      continue;
+    }
     // Another card is open before: Cancel puts it back, and the alert's comes over it.
     if (what === "Choosing a spot") await page.locator(".report-list .report-row").filter({ hasText: "South 9th Street" }).click();
     await open(page, desktop);
@@ -1194,12 +1227,15 @@ if (wants("busy")) {
   check("On a phone, Know Your Rights gives way to the card", (await cardShows()) && !(await there(".modal")));
   if (await there(".modal")) await page.click(".modal-head .icon-button");
   if (await there(".detail-card")) await closeCard();
-  await STEPS.pick(page);
-  await tap();
-  const early = (await cardShows(1000)) || !(await there(".pick-banner"));
-  await page.click(".pick-banner .secondary-button");
-  check("...choosing a spot stays, and the card shows once that is closed", !early && (await cardShows()));
-  if (await there(".detail-card")) await closeCard();
+  if (withMarker) leaveOut("...choosing a spot stays");
+  else {
+    await STEPS.pick(page);
+    await tap();
+    const early = (await cardShows(1000)) || !(await there(".pick-banner"));
+    await page.click(".pick-banner .secondary-button");
+    check("...choosing a spot stays, and the card shows once that is closed", !early && (await cardShows()));
+    if (await there(".detail-card")) await closeCard();
+  }
   await watchNotices(page);
   await page.click(".rail-reports");
   await tap("00000000-0000-4000-8000-000000000998");
@@ -1753,29 +1789,32 @@ if (wants("teardown")) {
   );
   await second.close();
 
-  // Deleting the account (an anonymous one, as the stand-in makes). Clearing
-  // the device in the other tab brings the terms back in this one too: a reload
-  // before that would catch the tab halfway, with its history not in order.
-  await page.waitForSelector(".consent-text", { timeout: 30000 });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await agree(page);
-  await savePlaces(page);
-  await enableWith(page);
-  await clearMockRequests();
-  await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
-  // The button opens the profile menu, with an entry for each of Settings' tabs.
-  await page.click('#profile-menu [data-tab="privacy"]');
-  await opened(page);
-  await page.click('[data-opens="delete"]');
-  await holdToTheEnd(page);
-  await page.click('.modal button[type="submit"].danger-button');
-  await waitFor(async () => (await settings(page))?.on === false, 15000, "alerts off").catch(() => undefined);
-  seen = await footprint(page);
-  check(
-    "Deleting the account on / turns alerts off (delete, unsubscribe, no copy, no worker)",
-    (await pushCalls()).includes("push_delete") && !seen.workers && !seen.database && (await mockRows()).length === 0,
-    JSON.stringify(seen),
-  );
+  if (withMarker) leaveOut("Deleting the account turns alerts off");
+  else {
+    // Deleting the account (an anonymous one, as the stand-in makes). Clearing
+    // the device in the other tab brings the terms back in this one too: a reload
+    // before that would catch the tab halfway, with its history not in order.
+    await page.waitForSelector(".consent-text", { timeout: 30000 });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await agree(page);
+    await savePlaces(page);
+    await enableWith(page);
+    await clearMockRequests();
+    await page.click((await page.locator(".rail-settings").isVisible()) ? ".rail-settings" : ".panel-settings");
+    // The button opens the profile menu, with an entry for each of Settings' tabs.
+    await page.click('#profile-menu [data-tab="privacy"]');
+    await opened(page);
+    await page.click('[data-opens="delete"]');
+    await holdToTheEnd(page);
+    await page.click('.modal button[type="submit"].danger-button');
+    await waitFor(async () => (await settings(page))?.on === false, 15000, "alerts off").catch(() => undefined);
+    seen = await footprint(page);
+    check(
+      "Deleting the account on / turns alerts off (delete, unsubscribe, no copy, no worker)",
+      (await pushCalls()).includes("push_delete") && !seen.workers && !seen.database && (await mockRows()).length === 0,
+      JSON.stringify(seen),
+    );
+  }
   await context.close();
 }
 
