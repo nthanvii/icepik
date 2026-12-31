@@ -10,7 +10,7 @@ export type ProfileTotals = { sightings_posted: number; votes_cast: number; bloc
 
 // How often ICEPik's server hears what the profile says about a block, while
 // the page stays open: with the first answer, and then once an hour. For
-// everybody alike (app/actions/block.ts).
+// everybody alike (app/api/block/route.ts).
 const TELL_AGAIN_MS = 60 * 60_000;
 
 type Activity = {

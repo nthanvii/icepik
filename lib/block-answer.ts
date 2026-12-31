@@ -15,3 +15,7 @@ export function readBlock(answer: unknown): Block | null {
   const [, state, marker, until] = (typeof answer === "string" && FORM.exec(answer)) || [];
   return state ? { state: state as Block["state"], until, marker } : null;
 }
+
+// Stands for "no date" wherever the server says until when a marker counts: as
+// long as a date, and always over.
+export const NO_DATE = "0000-00-00";

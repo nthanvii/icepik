@@ -371,10 +371,8 @@ if (wants("marker")) {
   await block(waiting, 30, { wait: true });
   await reopen(waits);
   const set = (await marker(waits, markerFor(inDays(30)))) === markerFor(inDays(30));
-  const at = Date.now();
-  const early = (await mock("/__mock/block")).marked;
-  const after = await until(async () => (await mock("/__mock/block")).marked, (now) => now > before, 65_000);
-  check("The database hears, only later, that a browser of an account to be deleted has its marker", set && early === before && after === before + 1 && Date.now() - at > 4000, `${before}, ${early}, ${after}`);
+  const after = await until(async () => (await mock("/__mock/block")).marked, (now) => now > before, 20_000);
+  check("The database hears once that a browser of an account to be deleted has its marker", set && after === before + 1, `${before}, ${after}`);
   await close(waits);
 }
 
@@ -1116,12 +1114,24 @@ if (wants("requests")) {
     if (state && state !== "listed") await block(id, 7, state === "waits" ? { wait: true } : {});
     if (state === "lifted") await lift(id);
     const parts = [];
+    // What ICEPik's own server sends: the page, and the answers about a block.
+    const answers = [];
+    page.on("response", (response) => {
+      const request = response.request();
+      if (new URL(response.url()).origin !== new URL(url).origin) return;
+      if (request.method() === "POST" || request.isNavigationRequest()) answers.push(response);
+    });
     const part = async (name, step) => {
       await forget();
       await step();
       await quiet(page);
       await page.waitForTimeout(1200);
-      const list = (await requests()).filter((r) => !/lifted_dates|marker_is_set/.test(r.path));
+      const list = (await requests()).filter((r) => !/lifted_dates/.test(r.path));
+      for (const response of answers.splice(0)) {
+        const head = (await response.headersArray()).reduce((sum, { name: key, value }) => sum + key.length + value.length, 0);
+        const { length } = await response.body();
+        parts.push(`${name}: ICEPik ${response.request().method()} ${new URL(response.url()).pathname} ${response.status()} ${head} ${length}`);
+      }
       parts.push(...list.map((r) => `${name}: ${r.method} ${r.path}${r.query.replace(/[0-9a-f-]{36}/g, "id")} ${r.bytes}`).sort());
     };
     const listed = () => state === "listed" && giveCookie(page.context(), markerFor(inDays(9)));
@@ -1144,9 +1154,9 @@ if (wants("requests")) {
     const theirs = await visit(state);
     const count = (text, line) => text.split("\n").filter((other) => other === line).length;
     const diff = [...new Set(`${theirs}\n${usual}`.split("\n"))].filter((line) => count(theirs, line) !== count(usual, line)).map((line) => `${line}: ${count(theirs, line)} times, not ${count(usual, line)}`);
-    check(`Supabase gets the same requests, with answers of the same length, from somebody ${name}`, theirs === usual, diff.slice(0, 8).join("\n      "));
+    check(`Supabase and ICEPik's own server get the same requests, with answers of the same length, from somebody ${name}`, theirs === usual, diff.slice(0, 8).join("\n      "));
   }
-  check("...and they aren't none", usual.includes("blocked_until") && usual.split("\n").length > 10, usual);
+  check("...and they aren't none", usual.includes("blocked_until") && usual.includes("marker_is_set") && usual.includes("ICEPik POST") && usual.split("\n").length > 10, usual);
 }
 
 // --- off -------------------------------------------------------------------------------

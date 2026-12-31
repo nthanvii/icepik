@@ -1,12 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { tellBlock } from "@/app/actions/block";
 import type { ActionResult } from "./action-result";
 import { readBlock } from "./block-answer";
 import type { ErrorCode } from "./errors";
 import { featureOn } from "./features";
 import type { MessageKey, Values } from "./i18n/core";
 import { formatBlockEnd } from "./i18n/format";
-import { runAction } from "./run-action";
 import type { Client } from "./supabase/client";
 
 // A block, on the phone's side (the server's: lib/block-marker.ts). Two things
@@ -23,8 +21,9 @@ const counts = (date: string | null) => (date && date > new Date().toISOString()
 export const markerNow = () => counts(marker);
 
 export function setMarker(date: string | null) {
-  if (marker === date) return;
-  marker = date;
+  const next = counts(date);
+  if (marker === next) return;
+  marker = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -50,8 +49,17 @@ export const later = (one: string | null, other: string | null) => (one && other
 // Hands the profile's answer to ICEPik's server, which keeps the marker, and
 // asks which date counts now. Without an answer from there, the last one does.
 export async function tellServer(answer?: string | null) {
-  const told = await runAction(() => tellBlock(answer ?? undefined));
-  if (told.ok) setMarker(told.data);
+  try {
+    const response = await fetch("/api/block", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: answer ?? "" }),
+    });
+    const { until } = (await response.json()) as { until?: unknown };
+    if (typeof until === "string") setMarker(until);
+  } catch {
+    // No connection, or not an answer.
+  }
   return markerNow();
 }
 

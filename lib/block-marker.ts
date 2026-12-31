@@ -1,8 +1,8 @@
 import "server-only";
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { ActionResult } from "./action-result";
+import type { Block } from "./block-answer";
 import { featureOn } from "./features";
 import { createAdminClient } from "./supabase/admin";
 
@@ -42,8 +42,8 @@ let askedAt = 0;
 let answeredAt = 0;
 const isLifted = (date: string) => Date.now() - answeredAt < RENEW_MS && lifted.has(date);
 
-// After a page has been sent (app/page.tsx), whoever it was for, so that
-// nobody waits for it and the time of the request says nothing.
+// After a page has been sent (app/page.tsx) and in app/api/block, whoever it is
+// for, so that the time of the request says nothing.
 export async function renewLiftedDates() {
   if (!featureOn("moderation") || Date.now() - askedAt < RENEW_MS) return;
   askedAt = Date.now();
@@ -75,36 +75,59 @@ export async function blockedHere(): Promise<Extract<ActionResult<never>, { ok: 
   return until ? { ok: false, code: "blocked", until } : null;
 }
 
-// Only in a server action, which can set cookies.
-export async function dropMarker() {
-  // As it was set: a browser refuses a "__Host-" cookie without these.
-  (await cookies()).set(COOKIE, "", { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: 0 });
-}
+// The cookie of an answer that changes nothing: a name that no browser ever
+// keeps, because it has already expired when it arrives. As long as the real one.
+const NOTHING = "__Host-icepik-empty";
 
-// Keeps a marker that the database gave this browser's account. Only a later
-// date replaces an earlier one. Returns the date that counts now.
-export async function keepMarker(marker: string) {
-  const { until: before } = await readMarker();
-  const key = markerKey();
-  const date = key && dateOf(marker, key);
-  if (!featureOn("moderation") || !date || date <= todayUtc() || (before && before >= date)) return before;
-  // The database says that this date counts, whatever it said ten minutes ago.
-  if (lifted.has(date)) lifted = new Set([...lifted].filter((other) => other !== date));
-  (await cookies()).set(COOKIE, marker, {
-    path: "/",
-    secure: true,
-    httpOnly: true,
-    sameSite: "lax",
-    expires: new Date(`${date}T00:00:00Z`),
-  });
-  return date;
+// What the profile's answer (block) does to this browser's marker. Returns the
+// date that counts now. Only in a route handler or a server action, which can
+// set cookies.
+//
+// Every answer sets one cookie, always equally long: a marker, the end of one,
+// or nothing. Otherwise the size of the answer would show, to whoever sees the
+// traffic, that this browser was blocked just now.
+export async function settleMarker(block: Block | null): Promise<string | null> {
+  const store = await cookies();
+  const set = (name: string, value: string | null, date: string | null) =>
+    store.set(name, value ?? `${todayUtc()}.${randomBytes(32).toString("base64url")}`, {
+      path: "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "lax",
+      expires: date ? new Date(`${date}T00:00:00Z`) : new Date(0),
+    });
+  const { until, stale } = await readMarker();
+
+  // Lifted: the marker with that date goes, and an older one of the same
+  // block, from before it was made longer. A later one is another block's.
+  // This takes the browser's word: whoever wants to be rid of a cookie can
+  // delete it in the browser as well.
+  if (block?.state === "l" && until && until <= block.until) {
+    set(COOKIE, null, null);
+    return null;
+  }
+  // A marker that the database gave this browser's account. Only a later date
+  // replaces an earlier one.
+  if (featureOn("moderation") && (block?.state === "m" || block?.state === "d")) {
+    const key = markerKey();
+    const date = key && dateOf(block.marker, key);
+    if (date && date > todayUtc() && (!until || until < date)) {
+      // The database says that this date counts, whatever it said ten minutes ago.
+      if (lifted.has(date)) lifted = new Set([...lifted].filter((other) => other !== date));
+      set(COOKIE, block.marker, date);
+      return date;
+    }
+  }
+  if (until) set(COOKIE, store.get(COOKIE)!.value, until);
+  else if (stale) set(COOKIE, null, null);
+  else set(NOTHING, null, null);
+  return until;
 }
 
 // Tells the database that this browser has the marker, so that an account that
-// waits to be deleted can go: at a random moment within a minute, and without
-// naming the account, so that Supabase's log doesn't show whose browser it is.
-// If the server stops before, the next visit does it again.
-export async function reportMarker(session: string) {
-  await sleep(randomInt(5_000, 55_000));
-  await createAdminClient()?.rpc("marker_is_set", { p_session: session });
+// waits to be deleted can go. For everybody else the same call goes out with a
+// made-up number that fits nothing (session: null). So neither Supabase's log
+// nor how long this server worked shows whose browser it is.
+export async function reportMarker(session: string | null) {
+  await createAdminClient()?.rpc("marker_is_set", { p_session: session ?? randomUUID() });
 }

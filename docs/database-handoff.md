@@ -1153,7 +1153,7 @@ If the Vault has a secret called `icepik_moderation_messages_url` (a webhook of 
 
 The app's part, all behind that switch:
 
-- `lib/use-my-activity.ts` reads `blocked_until` with the person's own profile, and `app/actions/block.ts` hands the marker in it to `lib/block-marker.ts`, which keeps it in the cookie `__Host-icepik-until`. Everybody's app makes the same requests at the same moments, blocked or not. Keep it that way: a request that only blocked people send would show in the logs who is blocked.
+- `lib/use-my-activity.ts` reads `blocked_until` with the person's own profile, and `app/api/block/route.ts` hands the marker in it to `lib/block-marker.ts`, which keeps it in the cookie `__Host-icepik-until`. Everybody's app makes the same requests at the same moments, blocked or not, and gets answers of the same length. Keep it that way: a request that only blocked people send, or a longer answer, would show who is blocked.
 - With a marker, `app/actions/sightings.ts` and `app/actions/photos.ts` refuse before they ask Supabase anything.
 - `lib/log-in.ts` logs in, in a client that keeps nothing in the browser, and then decides whether this browser may use the account.
 - `lib/use-live-sightings.ts` listens to `map_removals` on a channel of its own.
