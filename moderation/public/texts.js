@@ -8,6 +8,8 @@ export const T = {
   clearKeys: "Esc Esc",
   lockEveryone: "Lock everyone out",
   lockKeys: "Ctrl+Shift+Enter",
+  // On the emptied page, once the server has the lock.
+  locked: "Done",
 
   // Logging in.
   logIn: "Log in",

@@ -375,6 +375,11 @@ main {
   color: var(--warn-ink);
 }
 
+/* The only word on the page that has locked everyone out. */
+#done {
+  margin: 1rem;
+}
+
 /* On a phone the emergency buttons are at the bottom, within reach. */
 @media (width < 40rem) {
   html {

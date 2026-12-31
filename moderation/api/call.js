@@ -51,6 +51,9 @@ const FORMS = {
   // The question for one action, and the action with the passkey's answer.
   question: { session: token, action, handle, choices },
   act: { session: token, action, handle, choices, challenge: question, ...passkey, signature: encoded(1, 200) },
+  // Logging out, or locking the site. lock_key: the key that can only lock, for
+  // when the session has ended.
+  end: { session: nullOr(token), lock_key: nullOr(token), lock: oneOf(true, false) },
 };
 
 function readForm(body) {
@@ -193,6 +196,7 @@ const OPERATIONS = {
       p_authenticator_data: asked.device,
       p_signature: asked.signature,
     }),
+  end: (config, { session, lock_key, lock }) => rpc(config, "mod_end", { p_site_key: config.siteKey, p_session: session, p_lock_key: lock_key, p_lock: lock }),
 };
 
 const json = (answer, status = 200) => Response.json(answer, { status, headers: HEADERS });

@@ -6,6 +6,9 @@
 //   node scripts/moderation-flows.mjs
 //   node scripts/moderation-flows.mjs --only looks --shots <folder>
 //
+// The parts don't need each other: with --only they can run side by side, each
+// with its own database and browser.
+//
 // Needs Chromium (Playwright), Postgres 15 or newer and Node 22.18 or later.
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -18,10 +21,10 @@ import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing, lists, account, actions, session, keyboard, looks", tries: "n:how often each kind of login is timed (15)", shots: "folder:save a picture of every screen", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists, account, actions, session, clear, lock-keys, lock-buttons, emergency, offline, lock-key, tabs, keyboard, looks", tries: "n:how often each kind of login is timed (15)", shots: "folder:save a picture of every screen", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing", "lists", "account", "actions", "session", "keyboard", "looks"];
+const PARTS = ["login", "timing", "lists", "account", "actions", "session", "clear", "lock-keys", "lock-buttons", "emergency", "offline", "lock-key", "tabs", "keyboard", "looks"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -64,7 +67,7 @@ async function main() {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
     database.db("delete from moderation.sessions");
-    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows, session: sessionFlows, keyboard: keyboardFlows, looks: lookFlows }[part]();
+    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows, session: sessionFlows, clear: clearFlows, "lock-keys": () => lockFlows("keys"), "lock-buttons": () => lockFlows("button"), emergency: emergencyFlows, offline: offlineFlows, "lock-key": lockKeyFlows, tabs: tabFlows, keyboard: keyboardFlows, looks: lookFlows }[part]();
   }
   search();
 }
@@ -141,7 +144,7 @@ async function loginFlows() {
   check("the page is marked not to be translated", (await page.locator("html").getAttribute("translate")) === "no");
 
   const emergency = page.locator("#bar button");
-  check("both emergency buttons have their place, and don't work yet", (await emergency.count()) === 2 && (await emergency.first().isDisabled()) && (await emergency.last().isDisabled()));
+  check("both emergency buttons have their place and can be pressed", (await emergency.count()) === 2 && (await emergency.first().isEnabled()) && (await emergency.last().isEnabled()));
   check("the login screen", (await shown(heading(page, "Log in"))) && (await page.getByLabel("Login name").evaluate((e) => e === document.activeElement)));
 
   await fill(page, ana, { password: "wrong-password" });
@@ -203,9 +206,10 @@ async function refusedBeforeTheDatabase() {
     await send(own, JSON.stringify({ op: "start", action: "login", more: 1 })),
     await send(own, JSON.stringify({ op: "constructor" })),
     await send(own, JSON.stringify({ op: "alive", session: "short" })),
+    await send(own, JSON.stringify({ op: "end", session: null, lock_key: null, lock: "yes" })),
     await send(own, JSON.stringify({ op: "start", action: "login", padding: "x".repeat(9000) })),
   ];
-  check("refused: another method, another page, another form", statuses.join() === "405,403,403,403,403,400,400,400,400,400,400,400,400", statuses.join());
+  check("refused: another method, another page, another form", statuses.join() === "405,403,403,403,403,400,400,400,400,400,400,400,400,400", statuses.join());
   check("and the database is never asked", supabase.calls.length === before);
 }
 
@@ -354,6 +358,8 @@ async function loginTiming() {
     { op: "photo", session, photo: handle },
     { op: "question", ...action },
     { op: "act", ...action, challenge: "C".repeat(75), client: "x", device: "x", signature: "x" },
+    { op: "end", session, lock_key: null, lock: false },
+    { op: "end", session: null, lock_key: session, lock: true },
   ];
   const stranger = async () => {
     const said = [];
@@ -903,6 +909,377 @@ async function sessionFlows() {
 
   check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
   await context.close();
+}
+
+// --- The two emergency keys -------------------------------------------------
+const ESC = async (page) => {
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+};
+const LOCK_KEYS = (page) => page.keyboard.press("Control+Shift+Enter");
+const barButton = (name) => (page) => page.locator("#bar").getByRole("button", { name }).click({ timeout: 5000 });
+const CLEAR = { keys: ESC, button: barButton("Clear and log out") };
+const LOCK = { keys: LOCK_KEYS, button: barButton("Lock everyone out") };
+const sessionsOf = (name) => Number(database.db(`select count(*) from moderation.sessions where moderator = '${name}' and token_hash is not null`));
+const isLocked = () => database.db("select locked from moderation.settings") === "t";
+const soon = async (test, ms = 8000) => {
+  for (const until = Date.now() + ms; Date.now() < until; await new Promise((done) => setTimeout(done, 50))) if (await test()) return true;
+  return false;
+};
+const isBlank = async (page) => page.url() === "about:blank" && (await page.evaluate(() => document.documentElement.textContent.trim() === ""));
+// The page as it has to be while the lock isn't confirmed: still the site's,
+// with nothing at all to see or hear.
+const isEmptied = (page) =>
+  page.evaluate(() => document.body.innerText.trim() === "" && document.body.textContent.trim() === "" && !document.querySelector("img, input, button, a, h1") && !document.documentElement.matches(":has([aria-label], [title])"));
+const isDone = (page) => page.evaluate(() => document.body.innerText.trim() === "Done" && document.querySelector("[role=status]")?.textContent === "Done" && document.body.querySelectorAll("*").length === 1);
+
+// The site's answers to op "end" can be held, lost or changed.
+const holdEnd = async (page, answer) => {
+  let seen = 0;
+  const handler = (route) => {
+    if (JSON.parse(route.request().postData() ?? "{}").op !== "end") return route.fallback();
+    seen++;
+    return answer(route, seen);
+  };
+  await page.route("**/api/call", handler);
+  return { seen: () => seen, stop: () => page.unroute("**/api/call", handler) };
+};
+const presence = (one, enabled) => one.cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId: one.authenticatorId, enabled });
+
+// Every state the page can be in: how to get there.
+const states = {
+  "with a list": async () => {},
+  "with a photo": async ({ page }) => {
+    await card(page, PLACES.money).getByRole("button", { name: "Show photo" }).click();
+    await card(page, PLACES.money).locator("img").waitFor();
+  },
+  "with a question open": async ({ page }) => {
+    await card(page, TEXTS.door).getByRole("button", { name: "Hide" }).click();
+    await page.getByRole("radio").first().check();
+  },
+  "with an account open": async ({ page }) => seeAccountOf(page, TEXTS.door),
+  "covered": async ({ page }) => {
+    await elsewhere(page);
+    await page.getByRole("button", { name: "Click to go on" }).waitFor();
+  },
+  "with the warning": async ({ page, who }) => {
+    unused(who.name, 9 * 60 + 15);
+    if (!(await shown(page.getByRole("alertdialog"), 25000))) throw new Error("no warning");
+  },
+  "while loading": async (one) => {
+    one.release = await new Promise((resolve) => {
+      one.page.route("**/api/call", (route) => {
+        if (JSON.parse(route.request().postData()).op !== "read") return route.fallback();
+        resolve(() => route.continue().catch(() => {}));
+      }).then(() => one.page.locator("#refresh").click());
+    });
+  },
+  "while the passkey window is open": async (one) => {
+    await presence(one, false);
+    await card(one.page, TEXTS.door).getByRole("button", { name: "See the account" }).click();
+    await choose(one.page, "Not true");
+    await goOn(one.page);
+    await one.page.getByRole("button", { name: "Click to go on" }).waitFor();
+  },
+};
+
+let turn = 0;
+const loggedIn = async (options, more) => {
+  const name = `Em${++turn}`;
+  const one = await inBrowser(name, options, more);
+  await card(one.page, TEXTS.door).waitFor();
+  one.who.name = name;
+  return one;
+};
+const noTrace = async (page) => {
+  const content = await page.content();
+  return !Object.values({ ...TEXTS, ...PLACES }).some((words) => content.includes(words));
+};
+
+// Every state, with the keys and with the button: four at a time.
+async function clearFlows() {
+  await world();
+  const cases = Object.entries(states).flatMap(([state, reach]) => ["keys", "button"].map((way) => [state, reach, way]));
+  const work = async () => {
+    for (let next = cases.shift(); next; next = cases.shift()) await clearIn(...next);
+  };
+  await Promise.all([work(), work(), work(), work()]);
+}
+async function clearIn(state, reach, way) {
+  const one = await loggedIn(way === "button" ? { viewport: { width: 390, height: 844 } } : {});
+  const { page, context, who } = one;
+  await reach(one);
+  const length = await page.evaluate(() => history.length);
+  const told = page.waitForRequest((request) => request.url().endsWith("/api/call") && JSON.parse(request.postData()).op === "end", { timeout: 5000 }).catch(() => null);
+  await CLEAR[way](page);
+  check(`clear ${state} (${way}): an empty page`, await soon(() => isBlank(page).catch(() => false), 3000), page.url());
+  check(`clear ${state} (${way}): the server hears of it`, Boolean(await told) && (await soon(() => sessionsOf(who.name) === 0)));
+  one.release?.();
+  check(`clear ${state} (${way}): no new entry in the history`, (await page.evaluate(() => history.length)) === length);
+  await page.goBack({ timeout: 3000 }).catch(() => {});
+  check(`clear ${state} (${way}): Back shows nothing from before`, (await isBlank(page)) && (await noTrace(page)));
+  check(`clear ${state} (${way}): nobody is locked out`, !isLocked());
+  await context.close();
+}
+async function lockFlows(way) {
+  await world();
+  for (const [state, reach] of Object.entries(states)) {
+    const one = await loggedIn(way === "button" ? { viewport: { width: 390, height: 844 } } : {});
+    const { page, context } = one;
+    await reach(one);
+    let release;
+    const held = new Promise((done) => (release = done));
+    const end = await holdEnd(page, async (route) => {
+      await held;
+      return route.continue();
+    });
+    await LOCK[way](page);
+    check(`lock ${state} (${way}): the page empties at once`, (await soon(() => isEmptied(page), 1000)) && (await noTrace(page)));
+    await soon(() => end.seen() > 0);
+    one.release?.();
+    await page.waitForTimeout(400);
+    check(`lock ${state} (${way}): nothing is said before the server has the lock`, (await isEmptied(page)) && !isLocked());
+    release();
+    check(`lock ${state} (${way}): "Done" once it is locked`, (await soon(() => isDone(page))) && isLocked());
+    await ESC(page);
+    check(`lock ${state} (${way}): Esc afterwards changes nothing`, await isDone(page));
+    await page.goto("about:blank");
+    await page.goBack();
+    check(`lock ${state} (${way}): Back shows nothing from before`, await soon(async () => (await noTrace(page)) && ((await isDone(page)) || (await heading(page, "Log in").isVisible()))));
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+}
+
+async function emergencyFlows() {
+  await world();
+  // Everybody is out, and nobody gets in, until the owner opens the site.
+  {
+    const again = await byApi("Witness");
+    check("before the lock another moderator is in", (await again.read("reports")).ok === true);
+    const one = await loggedIn();
+    await LOCK_KEYS(one.page);
+    check("the lock is confirmed", await soon(() => isDone(one.page)));
+    check("the lock throws every other moderator out", (await again.read("reports")).code === "session" && Number(database.db("select count(*) from moderation.sessions where token_hash is not null")) === 0);
+    const late = await person();
+    await setUpPasskey(late.page, moderator("Late"));
+    check("and nobody gets in", await said(late.page, "That didn’t work."));
+    await late.context.close();
+    await one.context.close();
+    database.db("select moderation.unlock()");
+  }
+
+  // While typing a login: no session, so nothing to tell the server.
+  for (const [what, ways] of [["clear", CLEAR], ["lock", LOCK]]) {
+    for (const way of ["keys", "button"]) {
+      const { page, context, problems } = await person();
+      await page.getByRole("button", { name: "First time here? Set up your passkey" }).click();
+      await fill(page, { login_name: "typed-name", password: "typed-password" }, { code: "typed-code" });
+      await page.getByLabel("Password").focus();
+      await ways[way](page);
+      check(`${what} while typing (${way}): an empty page`, await soon(() => isBlank(page).catch(() => false), 3000));
+      await page.goBack({ timeout: 3000 }).catch(() => {});
+      check(`${what} while typing (${way}): Back brings nothing typed`, await isBlank(page));
+      check(`${what} while typing (${way}): without a login nobody is locked out`, !isLocked());
+      check(`${what} while typing (${way}): no errors`, !problems.length, problems.join(" | "));
+      await context.close();
+    }
+  }
+
+  // Esc once, slowly, or held down does nothing.
+  {
+    const { page, context, problems } = await loggedIn();
+    const there = async () => (await card(page, TEXTS.door).isVisible()) && page.url().startsWith(site.address);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(900);
+    check("Esc once does nothing", await there());
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(900);
+    check("Esc twice, but slowly, does nothing", await there());
+    await page.keyboard.down("Escape");
+    await page.keyboard.down("Escape");
+    await page.keyboard.down("Escape");
+    await page.waitForTimeout(300);
+    check("Esc held down does nothing", await there());
+    await page.keyboard.up("Escape");
+    await page.waitForTimeout(900);
+    await page.keyboard.press("Control+Enter");
+    await page.keyboard.press("Shift+Enter");
+    check("Ctrl+Enter and Shift+Enter lock nobody out", (await there()) && !isLocked());
+    // The Esc that closes the passkey window never reaches the page.
+    await page.evaluate(() => {
+      navigator.credentials.get = () => new Promise((_, refuse) => (window.closeWindow = () => refuse(new DOMException("closed", "NotAllowedError"))));
+    });
+    await card(page, TEXTS.door).getByRole("button", { name: "See the account" }).click();
+    await choose(page, "Not true");
+    await goOn(page);
+    await page.waitForFunction(() => window.closeWindow);
+    await page.evaluate(() => window.closeWindow());
+    await page.keyboard.press("Escape");
+    check("Esc that closes the passkey window, and Esc once more: cleared", await soon(() => isBlank(page).catch(() => false), 3000));
+    check("no errors from the keys", !problems.length, problems.join(" | "));
+    await context.close();
+  }
+}
+
+async function offlineFlows() {
+  await world();
+  for (const way of ["keys", "button"]) {
+    const { page, context, who } = await loggedIn();
+    await context.setOffline(true);
+    await CLEAR[way](page);
+    check(`clear offline (${way}): an empty page all the same`, await soon(() => isBlank(page).catch(() => false), 3000));
+    await context.setOffline(false);
+    const { session } = JSON.parse(site.answers.findLast(({ asked }) => JSON.parse(asked).op === "login").said);
+    check(`clear offline (${way}): the server didn't hear of it`, sessionsOf(who.name) === 1);
+    database.db(`update moderation.sessions set seen_at = seen_at - interval '2 minutes' where moderator = '${who.name}'`);
+    check(`clear offline (${way}): the session ends by itself after 2 minutes`, (await api({ op: "alive", session })).answer.code === "session");
+    await context.close();
+  }
+  for (const way of ["keys", "button"]) {
+    const { page, context } = await loggedIn();
+    await context.setOffline(true);
+    await LOCK[way](page);
+    await page.waitForTimeout(2500);
+    check(`lock offline (${way}): the page is empty and says nothing`, (await isEmptied(page)) && !isLocked());
+    await context.setOffline(false);
+    check(`lock offline (${way}): "Done" once the connection is back`, (await soon(() => isDone(page))) && isLocked());
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+
+  // Answers that aren't a lock: lost, broken, "busy".
+  {
+    const { page, context } = await loggedIn();
+    const end = await holdEnd(page, (route, seen) =>
+      seen === 1 ? route.abort() : seen === 2 ? route.fulfill({ status: 502, contentType: "text/html", body: "<h1>Bad gateway</h1>" }) : route.fulfill({ status: 503, contentType: "application/json", body: '{"ok":false,"code":"unreachable"}' }),
+    );
+    await LOCK_KEYS(page);
+    check("lock: it goes on after a lost, a broken and a failed answer", await soon(() => end.seen() >= 4, 12000));
+    check("lock: and says nothing meanwhile", (await isEmptied(page)) && !isLocked());
+    await end.stop();
+    check("lock: until the server has it", (await soon(() => isDone(page))) && isLocked());
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+
+  // Left before "Done": what the browser can still send, it sends.
+  {
+    const { page, context } = await loggedIn();
+    const end = await holdEnd(page, (route) => route.abort());
+    await LOCK_KEYS(page);
+    await soon(() => end.seen() > 0);
+    await end.stop();
+    await page.goto("about:blank");
+    check("lock: leaving before “Done” still sends it", await soon(isLocked));
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+}
+
+// The key that locks outlives the session, for its 4 hours.
+async function lockKeyFlows() {
+  await world();
+  {
+    const one = await loggedIn({}, { clock: true });
+    const { page, context, who } = one;
+    unused(who.name, 601);
+    check("logged out after 10 minutes", await shown(heading(page, "Log in"), 25000));
+    await LOCK_KEYS(page);
+    check("lock after the session has ended: “Done”", (await soon(() => isDone(page))) && isLocked());
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+  {
+    const { page, context, who } = await loggedIn({}, { clock: true });
+    unused(who.name, 601);
+    await shown(heading(page, "Log in"), 25000);
+    await page.clock.fastForward("04:00:01");
+    await LOCK_KEYS(page);
+    check("lock 4 hours after the login: an empty page, no “Done”", (await soon(() => isBlank(page).catch(() => false), 3000)) && !isLocked());
+    await context.close();
+  }
+  {
+    const { page, context, who } = await loggedIn({}, { clock: true });
+    unused(who.name, 601);
+    await shown(heading(page, "Log in"), 25000);
+    const first = database.db(`select encode(lock_hash, 'hex') from moderation.sessions where moderator = '${who.name}' order by started_at desc limit 1`);
+    check("log in again", await logIn(page, who));
+    const asked = page.waitForRequest((request) => request.url().endsWith("/api/call") && JSON.parse(request.postData()).op === "end");
+    await LOCK_KEYS(page);
+    const { lock_key: key } = JSON.parse((await asked).postData());
+    check("a new login replaces the key", database.db(`select encode(sha256(convert_to('${key}', 'UTF8')), 'hex')`) !== first && (await soon(() => isDone(page))));
+    await context.close();
+    database.db("select moderation.unlock()");
+  }
+  // The owner opened the site while a page was offline: its key is worth nothing.
+  {
+    const { page, context } = await loggedIn();
+    await context.setOffline(true);
+    await LOCK_KEYS(page);
+    await soon(() => isEmptied(page));
+    database.db("select moderation.unlock()");
+    await context.setOffline(false);
+    await page.waitForTimeout(3000);
+    check("a page that was offline doesn't lock again what the owner opened", !isLocked() && (await isEmptied(page)));
+    await context.close();
+  }
+}
+
+async function tabFlows() {
+  await world();
+  const secondTab = async (one, login) => {
+    const tab = await one.context.newPage();
+    const cdp = await one.context.newCDPSession(tab);
+    await cdp.send("WebAuthn.enable");
+    const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    for (const credential of (await one.cdp.send("WebAuthn.getCredentials", { authenticatorId: one.authenticatorId })).credentials) await cdp.send("WebAuthn.addCredential", { authenticatorId, credential });
+    await tab.goto(site.address);
+    if (login) await logIn(tab, one.who);
+    else await fill(tab, one.who);
+    return tab;
+  };
+  {
+    const one = await loggedIn();
+    const other = await secondTab(one, false);
+    await ESC(one.page);
+    check("clear with a second tab: both are empty", (await soon(() => isBlank(one.page).catch(() => false))) && (await soon(() => isBlank(other).catch(() => false))));
+    check("clear with a second tab: the session has ended", await soon(() => sessionsOf(one.who.name) === 0));
+    await one.context.close();
+  }
+  {
+    const one = await loggedIn();
+    const other = await secondTab(one, false);
+    await ESC(other);
+    check("clear in the tab without a login: both are empty", (await soon(() => isBlank(one.page).catch(() => false))) && (await soon(() => isBlank(other).catch(() => false))));
+    check("clear in the tab without a login: the other one's session ends", await soon(() => sessionsOf(one.who.name) === 0));
+    await one.context.close();
+  }
+  {
+    const one = await loggedIn();
+    const other = await secondTab(one, false);
+    await LOCK_KEYS(one.page);
+    check("lock with a second tab: “Done” here, the other one is empty", (await soon(() => isDone(one.page))) && isLocked() && (await soon(() => isBlank(other).catch(() => false))));
+    await one.context.close();
+    database.db("select moderation.unlock()");
+  }
+  {
+    const one = await loggedIn();
+    const other = await secondTab(one, false);
+    await LOCK_KEYS(other);
+    check("lock in the tab without a login: the one with a login locks, and only it says “Done”", (await soon(() => isBlank(other).catch(() => false))) && (await soon(() => isDone(one.page))) && isLocked());
+    await one.context.close();
+    database.db("select moderation.unlock()");
+  }
+  {
+    // A second login ends the first one's session; its key still locks.
+    const one = await loggedIn();
+    const other = await secondTab(one, true);
+    await LOCK_KEYS(other);
+    check("lock with two logins in two tabs: “Done”, and no reports anywhere", (await soon(() => isDone(other))) && isLocked() && (await soon(() => isBlank(one.page).catch(() => false))));
+    await one.context.close();
+    database.db("select moderation.unlock()");
+  }
 }
 
 // --- By keyboard alone -------------------------------------------------------

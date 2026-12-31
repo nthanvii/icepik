@@ -1,13 +1,22 @@
 // The browser's side of a passkey. The database checks what comes out: it
 // accepts only ES256, and only when the device has checked the person.
+import { countEscape } from "./emergency.js";
 import { T } from "./texts.js";
 
 const fromText = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
 const toText = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 const TIMEOUT_MS = 110_000; // the database's question is good for 2 minutes
 
-export async function makePasskey(challenge) {
+// Somebody closed the passkey window, or let it wait too long: it doesn't say
+// which. With Esc, that was the first of the two that clear the page.
+function closed(error) {
+  if (error?.name === "NotAllowedError") countEscape();
+  throw error;
+}
+
+export async function makePasskey(challenge, signal) {
   const { rawId, response } = await navigator.credentials.create({
+    signal,
     publicKey: {
       challenge: fromText(challenge),
       rp: { id: location.hostname, name: T.passkeyName },
@@ -19,7 +28,7 @@ export async function makePasskey(challenge) {
       attestation: "none",
       timeout: TIMEOUT_MS,
     },
-  });
+  }).catch(closed);
   return { id: rawId, client: toText(response.clientDataJSON), device: toText(response.getAuthenticatorData()), signature: null };
 }
 
@@ -46,7 +55,7 @@ export async function signWithPasskey(challenge, id, signal) {
       userVerification: "required",
       timeout: TIMEOUT_MS,
     },
-  });
+  }).catch(closed);
   const { response } = credential;
   return {
     id: credential.rawId,

@@ -11,10 +11,13 @@ const ALIVE_MS = 20_000;
 const SILENCE_MS = 2 * 60_000;
 
 // --- The frame ----------------------------------------------------------
-// The two emergency buttons have their place on every screen. They don't work
-// yet, and look it.
-const emergency = (label, keys) => h("button", { type: "button", class: "emergency", disabled: true }, h("span", {}, label), h("kbd", {}, keys));
-const bar = h("header", { id: "bar" }, emergency(T.clearAndLogOut, T.clearKeys), emergency(T.lockEveryone, T.lockKeys));
+// The two emergency buttons have their place on every screen, above the cover.
+// What they do is in emergency.js.
+const emergency = (label, keys, shortcut) =>
+  h("button", { type: "button", class: "emergency", "aria-keyshortcuts": shortcut }, h("span", {}, label), h("kbd", {}, keys));
+export const clearButton = emergency(T.clearAndLogOut, T.clearKeys);
+export const lockButton = emergency(T.lockEveryone, T.lockKeys, "Control+Shift+Enter");
+const bar = h("header", { id: "bar" }, clearButton, lockButton);
 const status = h("p", { id: "status", role: "status" });
 const view = h("div", { id: "app" });
 const cover = h("div", { id: "cover", hidden: true }, h("button", { type: "button", onclick: () => uncover() }, T.clickToGoOn));
@@ -79,16 +82,44 @@ export let session = null;
 export class Gone extends Error {}
 
 let timer;
+let forget = () => {};
 let loggedOutView = () => {};
-export function whenLoggedOut(show) {
+// forgetting: drops what others keep of the session. show: what comes then.
+export function whenLoggedOut(forgetting, show) {
+  forget = forgetting;
   loggedOutView = show;
 }
 
+// The key that can do nothing but lock the site. It outlives the session, for
+// the 4 hours that the database takes it: a stolen login ends this session,
+// and then its owner has to be able to lock the site.
+let lockKey = null;
+let lockKeyTimer;
+function keepLockKey(value) {
+  dropLockKey();
+  if (!value) return;
+  lockKey = { value, until: Date.now() + LONGEST_MS };
+  lockKeyTimer = setTimeout(dropLockKey, LONGEST_MS);
+}
+function dropLockKey() {
+  clearTimeout(lockKeyTimer);
+  lockKey = null;
+}
+// Timers stand still while a computer sleeps, so the time is looked at too.
+export function lockKeyNow() {
+  if (lockKey && Date.now() >= lockKey.until) dropLockKey();
+  return lockKey;
+}
+
+// Ends everything that runs once the page has been emptied for good.
+const emptied = new AbortController();
+export const untilEmptied = emptied.signal;
+
 export function begin(said, passkeyId) {
   const now = Date.now();
+  keepLockKey(said.lock_key);
   session = {
     token: said.session,
-    lockKey: said.lock_key,
     name: said.name,
     lastLogin: said.last_login,
     passkeyId,
@@ -102,7 +133,7 @@ export function begin(said, passkeyId) {
   timer = setInterval(tick, 1000);
 }
 
-// Forgets everything and shows the login.
+// Forgets everything but the key that locks, and shows the login.
 export function leave(message = T.loggedOut) {
   if (!session) return;
   session.abort.abort();
@@ -114,10 +145,32 @@ export function leave(message = T.loggedOut) {
   view.replaceChildren();
   // Nothing from the session is held on to.
   focusBeforeCover = focusBeforeWarning = undefined;
+  forget();
   loggedOutView(message);
 }
 
-export async function call(body, signal) {
+// The emergency keys: empties the page for good, at once, whatever it shows or
+// waits for. Returns the session's token and the key that locks, for the last
+// word to the server, or null if this was done before.
+export function wipe() {
+  if (untilEmptied.aborted) return null;
+  const left = { token: session?.token ?? null, key: lockKeyNow() };
+  emptied.abort();
+  session?.abort.abort();
+  session = null;
+  clearInterval(timer);
+  dropLockKey();
+  dropPhotos();
+  for (const input of view.querySelectorAll("input")) input.value = "";
+  view.replaceChildren();
+  status.textContent = "";
+  document.body.replaceChildren();
+  focusBeforeCover = focusBeforeWarning = undefined;
+  forget();
+  return left;
+}
+
+export async function call(body, signal = untilEmptied) {
   const res = await fetch("/api/call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
   if (res.headers.get("content-type") === "image/jpeg") return { ok: true, photo: await res.blob() };
   return res.json();
@@ -243,7 +296,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") lookedAway();
   else tick();
 });
-// Going to another page or closing this one: nothing stays in memory.
+// Going to another page or closing this one: nothing of the session stays.
 addEventListener("pagehide", () => leave());
 
 export async function withPasskey(run) {

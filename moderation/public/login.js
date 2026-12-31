@@ -2,7 +2,7 @@
 // same words, and the server takes the same time.
 import { h } from "./dom.js";
 import { forgetPasskey, makePasskey, signWithPasskey } from "./passkey.js";
-import { begin, call, say, show } from "./session.js";
+import { begin, call, say, show, untilEmptied } from "./session.js";
 import { T } from "./texts.js";
 
 let entered = () => {};
@@ -41,7 +41,7 @@ function form(setup, message = "", given = {}) {
       if (!asked.ok) return say(T.unreachable);
       let proof;
       try {
-        proof = setup ? await makePasskey(asked.challenge) : await signWithPasskey(asked.challenge);
+        proof = setup ? await makePasskey(asked.challenge, untilEmptied) : await signWithPasskey(asked.challenge, undefined, untilEmptied);
       } catch {
         return say(T.loginFailed);
       }
