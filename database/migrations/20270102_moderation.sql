@@ -2126,9 +2126,10 @@ as $$
   order by b.until;
 $$;
 
--- For ICEPik's server, at a random moment after it has set the marker in a
--- browser of an account that waits to be deleted. That browser's code turns
--- into a made-up one. When no real one is left, the account can go.
+-- For ICEPik's server, right after it has set the marker in a browser of an
+-- account that waits to be deleted. For everybody else it calls this too, with
+-- a made-up session. That browser's code turns into a made-up one. When no real
+-- one is left, the account can go once its reports have left the map.
 create or replace function public.marker_is_set(p_session uuid)
 returns void
 language sql
@@ -2919,10 +2920,12 @@ begin
 end;
 $$;
 
--- An account that two moderators want deleted goes as soon as every browser in
--- which it is still signed in has the marker (of those whose codes the block
--- holds), and at the latest when its block ends. As with delete_my_account(),
--- its photos go first and its reports stay.
+-- An account that two moderators want deleted goes once every browser in which
+-- it is still signed in has the marker (of those whose codes the block holds)
+-- and none of its reports is live any more, hidden ones included: a live report
+-- without an account would show the moment. When its block ends, it goes in any
+-- case. As with delete_my_account(), its photos go first, and reports that are
+-- still live then stay.
 create or replace function moderation.delete_accounts()
 returns void
 language plpgsql
@@ -2946,8 +2949,11 @@ begin
   for waiting in select * from moderation.blocks b where b.waits and b.code is not null order by b.id loop
     select u.id into account from auth.users u
     where extensions.hmac(convert_to('account ' || u.id, 'UTF8'), secret, 'sha256') = waiting.code;
-    if account is null or (waiting.until > moderation.today() and exists (
-         select 1 from auth.sessions s where s.user_id = account and moderation.code('browser', s.id::text) = any(waiting.browsers))) then
+    if account is null or (waiting.until > moderation.today() and (
+         exists (select 1 from auth.sessions s where s.user_id = account and moderation.code('browser', s.id::text) = any(waiting.browsers))
+         or exists (select 1 from public.sighting_reporters r
+                    join public.sightings s on s.id = r.sighting_id
+                    where r.reporter_id = account and s.expires_at > now()))) then
       continue;
     end if;
     delete from public.sighting_photos p

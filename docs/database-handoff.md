@@ -1111,6 +1111,7 @@ A few moderators, chosen by the owner, can take a harmful report off the map, or
 - **A report that 2 people have confirmed needs two moderators**, and so do blocks of 7 or 30 days and deleting an account. What two decided, only two can take back, or the owner. Nobody can agree to their own request.
 - **The other reports of a blocked account** go one after the other, at random moments, so that they don't point to one person. Confirmed ones stay.
 - **A blocked account can't be deleted by its person** until the block ends. Every browser that is signed in to it gets the marker, also one that logs in during the block: so whoever logs in on a shared computer blocks that one too, until the same date.
+- **An account that two moderators want deleted** goes at the next clean-up once every browser it is signed in with has the marker and none of its reports is live any more, hidden ones included. When its block ends, it goes in any case.
 - **A block doesn't name the account**: it holds a code, made with a key from the Vault. Once a report has left the map, nothing in these tables ties an account to a place.
 - **Everything is written down** for 90 days: who did what, why and in which hour, but never about whom or which report.
 
@@ -1127,7 +1128,7 @@ Everything is in the schema `moderation`, where no role of the API has any right
 | `blocks` | The code of the account, the end date, who decided, and always 32 codes, for the browsers it was signed in with (at most the newest 32) and made-up ones: until the end date |
 | `hidden`, `requests`, `picks` | Why a report is hidden, what waits for a second moderator, and what the list shows first: deleted together with the report |
 
-Two jobs belong to it. `moderation-due`, every minute, hides and brings back the reports of blocked accounts, each in a transaction of its own. `moderation-tidy`, at 3, 23 and 43 minutes past, deletes accounts that wait to be deleted and everything that is over, and then writes these tables anew, like the `rewrite-` jobs above.
+Two jobs belong to it. `moderation-due`, every minute, hides and brings back the reports of blocked accounts, each in a transaction of its own. `moderation-tidy`, at 3, 23 and 43 minutes past, deletes accounts that wait to be deleted and may go now (see the rules above) and everything that is over, and then writes these tables anew, like the `rewrite-` jobs above.
 
 ### For the owner, in the SQL Editor
 

@@ -1533,7 +1533,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
         facts.older = made.slice(32).every((id) => state(troll, id) === "m") && state(troll, made[31]) === "d";
         made.slice(1, 32).forEach((id) => db(`set local role service_role; select public.marker_is_set('${id}')`));
         facts.allSet = right() && real().length === 0;
-        db("select moderation.delete_accounts()");
+        db(`update public.sightings set expires_at = now(); select moderation.delete_accounts()`);
         facts.gone = db(`select count(*) from auth.users where id = '${troll}'`) === "0";
       }
       full();
@@ -1948,11 +1948,58 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     }
     return all(facts);
   });
-  await check("Moderation: an account goes when all its browsers have the marker or its block ends, and its reports stay", () => {
+  // Two agree to delete the account behind this report.
+  const agreed = (ana, ben, text) => {
+    db("delete from moderation.log");
+    on(ana, text, "delete");
+    return act(ben, "yes", waiting(ben).handle).ok;
+  };
+  const there = (who) => db(`select count(*) from auth.users where id = '${who}'`) === "1";
+  const setMarker = (id) => db(`set local role service_role; select public.marker_is_set('${id}')`);
+  const offTheMap = (id) => db(`update public.sightings set expires_at = now() where id = '${id}'`);
+  await check("Moderation: an account that is to be deleted stays while one of its reports is on the map, and goes with the first clean-up after that", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const troll = person(DB);
+    const session = browser(troll);
+    const judged = report(troll, "Two of us want it deleted");
+    const good = report(troll, "Confirmed by many of us", "confirm_count = 3");
+    photo(good);
+    agreed(ana, ben, "Two of us want it deleted");
+    setMarker(session);
+    offTheMap(judged);
+    tidy();
+    const facts = { live: there(troll) && onMap(good), photo: db(`select count(*) from public.sighting_photos where sighting_id = '${good}'`) === "1" };
+    offTheMap(good);
+    tidy();
+    facts.gone = !there(troll);
+    facts.date = db("select count(*) from moderation.blocks where code is null and moderators is null and browsers is null and not waits") === "1";
+    return all(facts);
+  });
+  await check("Moderation: a hidden report that is still live keeps such an account too, whether a block or a moderator hid it", () => {
+    full();
+    const [ana, ben] = [moderator(), moderator()];
+    const [troll, other] = [person(DB), person(DB)];
+    const facts = {};
+    for (const [name, who, text] of [["block", troll, "Hidden by its block alone"], ["both", other, "Hidden by a moderator before"]]) {
+      const id = report(who, text);
+      const handle = opened(ana, text).account.case;
+      if (name === "both") act(ana, "hide", shown(ana, text).handle, { reason: "threat" });
+      act(ana, "delete", handle, { reason: "threat" });
+      db("delete from moderation.log");
+      act(ben, "yes", waiting(ben).handle);
+      tidy();
+      facts[name] = there(who) && row(id).hidden === 2 && db("select count(*) from moderation.blocks where waits") === "1";
+      offTheMap(id);
+      tidy();
+      facts[`${name}, then gone`] = !there(who);
+    }
+    return all(facts);
+  });
+  await check("Moderation: without a live report, such an account goes when all its browsers have the marker, and with one when its block ends", () => {
     full();
     const [ana, ben] = [moderator(), moderator()];
     const [troll, late] = [person(DB), person(DB)];
-    const there = (who) => db(`select count(*) from auth.users where id = '${who}'`) === "1";
     const sessions = [browser(troll), browser(troll)];
     browser(late);
     const judged = report(troll, "Two of us want it deleted");
@@ -1960,23 +2007,24 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const plain = person(DB);
     report(plain, "Blocked, and nothing more");
     on(ben, "Blocked, and nothing more", "block");
-    const good = report(troll, "Confirmed by many of us", "confirm_count = 3");
+    const good = report(late, "Confirmed by many of us", "confirm_count = 3");
     photo(good);
-    report(late, "Never comes back to ICEPik");
+    const hidden = report(late, "Never comes back to ICEPik");
     on(ana, "Two of us want it deleted", "delete");
+    offTheMap(judged);
     tidy();
     const facts = { asked: there(troll) && there(plain) };
+    db(`update public.sightings set expires_at = now() + interval '1 hour' where id = '${judged}'`);
     act(ben, "yes", waiting(ben).handle);
+    offTheMap(judged);
     on(ben, "Never comes back to ICEPik", "delete");
     act(ana, "yes", waiting(ana).handle);
-    const mark = (id) => db(`set local role service_role; select public.marker_is_set('${id}')`);
-    mark(sessions[0]);
+    setMarker(sessions[0]);
     tidy();
     facts.waits = there(troll) && there(late);
-    mark(sessions[1]);
+    setMarker(sessions[1]);
     tidy();
     facts.gone = !there(troll) && there(late) && there(plain);
-    facts.reports = row(judged).hidden === 2 && onMap(good) && db(`select count(*) from public.sighting_photos where sighting_id = '${good}'`) === "0";
     facts.date = db("select count(*) from moderation.blocks where code is null and moderators is null and browsers is null and not waits") === "1";
     // The Vault doesn't answer on the last day: nothing goes by mistake, and the block stays for the next time.
     db(`update moderation.blocks set until = '${inDays(0)}' where waits; alter view vault.decrypted_secrets rename to away`);
@@ -1985,13 +2033,16 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("alter view vault.away rename to decrypted_secrets");
     tidy();
     facts.lastDay = !there(late);
+    // Its reports are still live, and stay, no longer hidden, as whenever a block ends; its photos went.
+    facts.reports = onMap(hidden) && onMap(good) && db(`select count(*) from public.sighting_photos where sighting_id = '${good}'`) === "0";
     // Somebody who logs out in the meantime isn't waited for.
     const third = person(DB);
     const only = browser(third);
-    report(third, "Logs out while it waits");
-    db("delete from moderation.log");
-    on(ana, "Logs out while it waits", "delete");
-    act(ben, "yes", waiting(ben).handle);
+    const last = report(third, "Logs out while it waits");
+    agreed(ana, ben, "Logs out while it waits");
+    offTheMap(last);
+    tidy();
+    facts.stays = there(third);
     db(`delete from auth.sessions where id = '${only}'`);
     tidy();
     facts.loggedOut = !there(third);
@@ -2010,9 +2061,13 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const facts = { posts: Boolean(posts(troll)) };
     report(troll, "Posted after midnight at once");
     facts.blocked = on(cat, "Posted after midnight at once", "block", { days: 1 }).done === "blocked" && blocks().filter((one) => one.code).length === 1 && blocks().at(-1).waits;
+    // The new block made it longer, so its live reports have to leave the map first.
     db("delete from auth.sessions");
     tidy();
-    facts.gone = db(`select count(*) from auth.users where id = '${troll}'`) === "0";
+    facts.stays = there(troll);
+    db("update public.sightings set expires_at = now()");
+    tidy();
+    facts.gone = !there(troll);
     // Hidden by a block, and still live when it ends.
     const other = person(DB);
     const id = report(other, "Still live after the block");
