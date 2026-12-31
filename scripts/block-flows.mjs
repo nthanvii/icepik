@@ -838,7 +838,8 @@ if (wants("login")) {
   check("Another account is refused in a browser with a marker", said === OTHER(inDays(7)), said);
   await shot(page, "login-refused");
   await quiet(page);
-  const during = await requests();
+  const reported = (r) => r.path === "/rest/v1/rpc/marker_is_set";
+  const during = await until(requests, (list) => list.some(reported) && list.some((r) => r.path === "/auth/v1/logout"));
   check("...after one log-in, which is ended again", during.filter((r) => r.query.includes("grant_type=password")).length === 1 && during.filter((r) => r.path === "/auth/v1/logout").length === 1, JSON.stringify(during.map((r) => r.path + r.query)));
   await closeSettings(page);
   await reopen(page);
@@ -914,14 +915,23 @@ if (wants("login")) {
   await until(() => sessionOf(free), (now) => now?.user.id === theirs.id, 15_000);
   await free.waitForSelector(".modal", { state: "detached" });
   await quiet(free);
-  const usual = await requests();
+  const usual = await until(requests, (list) => list.some(reported));
   check("Without a marker, logging in works as before, with one log-in", (await sessionOf(free))?.user.id === theirs.id && usual.filter((r) => r.query.includes("grant_type=password")).length === 1, JSON.stringify(usual.map((r) => r.path + r.query)));
   // Up to where the app knows which account it is, nothing tells the two apart.
+  // ICEPik's server reports the marker just after it has answered, while the
+  // browser goes on with the log-in: which of the two comes first is chance.
   const upTo = (list) => {
-    const at = list.findIndex((r) => r.query.includes("grant_type=password"));
-    return JSON.stringify(list.slice(0, at + 2).map((r) => `${r.method} ${r.path}${r.query}`));
+    const others = list.filter((r) => !reported(r));
+    const at = others.findIndex((r) => r.query.includes("grant_type=password"));
+    return JSON.stringify(others.slice(0, at + 2).map((r) => `${r.method} ${r.path}${r.query}`));
   };
   check("...and the requests up to there are the same with a marker", upTo(usual) === upTo(during), `${upTo(usual)}\n      ${upTo(during)}`);
+  // Until the next account's own rows are read, which only happens without one.
+  const reports = (list) => {
+    const next = list.findIndex((r, i) => r.path === "/rest/v1/sighting_reporters" && list.slice(0, i).some((r) => r.path === "/auth/v1/logout"));
+    return list.slice(0, next < 0 ? undefined : next).filter(reported).length;
+  };
+  check("...and the server reports a marker as often without one", reports(usual) === reports(during) && reports(during) > 0, `${reports(usual)} without, ${reports(during)} with`);
   await reopen(free);
   check("...and the account is there after a reload", (await account(free)) === theirs.id);
   await close(free);
