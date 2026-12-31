@@ -2064,7 +2064,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
   });
   await check("Moderation: no answer that the site ever got holds an id, a username, an exact place or the end of a block", () => {
     const text = answers.join("\n");
-    const found = text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|test_\d+|icepik\.invalid|"(lat|lng|until|username|reporter_id|voter_id|created_at|expires_at)"|39\.9\d|-75\.1\d/);
+    const found = text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|test_\d+|icepik\.invalid|"(lat|lng|until|username|reporter_id|voter_id|created_at|expires_at)"|(?<!T\d\d:\d\d:)39\.9\d|-75\.1\d/);
     return (answers.length > 100 || pattern !== undefined) && !found ? true : `${answers.length} answers, ${found?.[0]}`;
   });
 
