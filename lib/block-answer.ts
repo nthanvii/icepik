@@ -2,8 +2,8 @@
 // (blocked_until in database/icepik_schema.sql). Always 56 characters, so that
 // the length of the answer says nothing:
 //   n  not blocked; the rest is made up
-//   b  blocked until that date; this browser gets no marker
 //   m  blocked, and this browser gets the marker
+//   b  blocked, but the database has no key for a marker
 //   d  the same, and the account waits to be deleted
 //   l  the block until that date was lifted
 export type Block = { state: "b" | "m" | "d" | "l"; until: string; marker: string };

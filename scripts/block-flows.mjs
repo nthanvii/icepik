@@ -18,8 +18,8 @@
 // this script needs too. --only off wants a build without the feature. The
 // other parts leave it out, and each part can have a stand-in of its own.
 import { createHmac, randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync, readFileSync } from "node:fs";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 import { holdToTheEnd as hold } from "./lib/app-states.mjs";
 import { cli, fail, summary } from "./lib/cli.mjs";
@@ -73,7 +73,8 @@ const shown = (date) => {
 const BLOCKED = (date) =>
   `You can't post, confirm or dispute sightings until ${shown(date)}, because a moderator blocked an account used in this browser. The map and your alerts still work.`;
 const ACCOUNT = (date) =>
-  `In this browser you can't save, make or log in to another account until ${shown(date)}. You can still log in to the blocked account, for example to delete it.`;
+  `In this browser you can't save, make or log in to another account until ${shown(date)}. You can still log in to the blocked account.`;
+const NO_DELETE = (date) => `You can't delete this account until ${shown(date)}, because a moderator blocked it.`;
 const OTHER = (date) => `You can't use this account in this browser until ${shown(date)}.`;
 const STAYS = (date) =>
   `One thing stays in this browser: the date until which you can't post (${shown(date)}). Under Privacy, “The cookie for a block” says what it can show.`;
@@ -331,9 +332,35 @@ if (wants("marker")) {
   await quiet(late);
   await reopen(late);
   await says(late, BLOCKED(inDays(7)));
-  await late.waitForTimeout(1000);
-  check("A browser that logs in after the block gets no marker", (await markerOf(late)) === null);
+  check("A browser that logs in during the block gets the marker too", (await marker(late, markerFor(inDays(7)))) === markerFor(inDays(7)));
   await close(late);
+
+  // The server's list of dates that no longer count, ten minutes later. Its
+  // own code runs here, with a clock and a database of ours.
+  {
+    const cookie = { value: markerFor(inDays(9)) };
+    let now = Date.now();
+    globalThis.blockMarkerParts = {
+      "server-only": {},
+      "node:crypto": await import("node:crypto"),
+      "node:timers/promises": { setTimeout: async () => {} },
+      "next/headers": { cookies: async () => ({ get: () => cookie, set: () => {} }) },
+      "./features": { featureOn: () => true },
+      "./supabase/admin": { createAdminClient: () => ({ rpc: async () => ({ data: [inDays(9)] }) }) },
+      clock: { now: () => now },
+    };
+    const code = stripTypeScriptTypes(readFileSync("lib/block-marker.ts", "utf8"))
+      .replace(/^import type .*$/gm, "")
+      .replace(/^import "server-only";$/gm, "")
+      .replace(/^import (\{.*\}) from "(.+)";$/gm, (_, names, from) => `const ${names.replace(" as ", ": ")} = globalThis.blockMarkerParts["${from}"];`)
+      .replaceAll("Date.now()", "globalThis.blockMarkerParts.clock.now()");
+    const { readMarker, renewLiftedDates } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+    await renewLiftedDates();
+    const fresh = await readMarker();
+    now += 11 * 60_000;
+    const old = await readMarker();
+    check("The list of dates that no longer count takes markers away for ten minutes, and an older one takes none", fresh.stale && !fresh.until && !old.stale && old.until === inDays(9), JSON.stringify([fresh, old]));
+  }
 
   // An account that waits to be deleted.
   const before = (await mock("/__mock/block")).marked;
@@ -392,6 +419,12 @@ if (wants("blocked")) {
     check(`After it the map works, no account is made, and nothing mentions the block (${size})`, (await sessionOf(page)) === null && !(await requests()).some((r) => r.path === "/auth/v1/signup") && (await page.locator(".starter").count()) === 0 && !(await notice(page)).includes("moderator"), await notice(page));
     await page.click(".report-button");
     check(`...until somebody tries to post (${size})`, await says(page, BLOCKED(inDays(7))), await notice(page));
+    await openSettings(page);
+    const quietly = await settingsText(page);
+    await page.click('[data-opens="login"]');
+    await page.waitForSelector(".account-form");
+    const aloud = await settingsText(page);
+    check(`Settings then says it only in the log-in form (${size})`, !quietly.includes("blocked account") && aloud.includes(ACCOUNT(inDays(7))), `${quietly}\n      ${aloud}`);
     await close(page);
   }
 
@@ -446,7 +479,41 @@ if (wants("blocked")) {
     await close(late);
   }
 
-  // A saved account can be deleted.
+  // A blocked account can't be deleted: known before, or only at the last moment.
+  for (const known of [true, false]) {
+    const mine = await savedAccount();
+    const page = await newPage();
+    await account(page);
+    await login(page, mine);
+    await until(() => sessionOf(page), (now) => now?.user.id === mine.id);
+    await page.waitForSelector(".modal", { state: "detached" });
+    await quiet(page);
+    if (known) {
+      await block(mine.id, 7);
+      await reopen(page);
+      await marker(page, markerFor(inDays(7)));
+      await quiet(page);
+    }
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="delete"]');
+    if (known) {
+      const text = await settingsText(page);
+      check("Delete my account says until when a blocked account can't be deleted, and has no button for it", text.includes(NO_DELETE(inDays(7))) && !(await page.locator(".modal .hold-button").count()), text);
+      await shot(page, "delete-blocked");
+    } else {
+      await hold(page);
+      await page.locator('.modal input[type="password"]').fill(mine.password);
+      await block(mine.id, 7);
+      await page.click(".modal .form .danger-button");
+      const said = await formError(page);
+      check("...and says so under the form when the block came later", said === NO_DELETE(inDays(7)) && (await sessionOf(page))?.user.id === mine.id, said);
+    }
+    const there = await mock("/auth/v1/token?grant_type=password", { email: `${mine.username}@icepik.invalid`, password: mine.password });
+    check("...and it's still there", Boolean(there.access_token));
+    await close(page);
+  }
+
+  // Another saved account can, in a browser with the marker.
   const saved = await savedAccount();
   const theirs = await newPage();
   await account(theirs);
@@ -454,9 +521,9 @@ if (wants("blocked")) {
   await theirs.waitForSelector(".account-form", { state: "detached" });
   await until(() => sessionOf(theirs), (now) => now?.user.id === saved.id);
   await quiet(theirs);
-  await block(saved.id, 7);
+  await giveCookie(theirs.context(), markerFor(inDays(7)));
   await reopen(theirs);
-  await marker(theirs, markerFor(inDays(7)));
+  await quiet(theirs);
   await openSettings(theirs, "privacy").catch(() => {});
   if (!(await theirs.locator('[data-opens="delete"]').count())) {
     await closeSettings(theirs);
@@ -473,6 +540,37 @@ if (wants("blocked")) {
   check("...and deletes it, and the marker stays", (await sessionOf(theirs)) === null && gone.code === "invalid_credentials" && (await markerOf(theirs)) !== null);
   await close(theirs);
 
+  // The screen doesn't know the account yet, because its session is still being
+  // renewed: the marker comes all the same.
+  {
+    const page = await newPage();
+    const own = await account(page);
+    await quiet(page);
+    await block(own, 7);
+    let answer;
+    const answered = new Promise((resolve) => (answer = resolve));
+    await page.route("**/auth/v1/token?grant_type=refresh_token**", (route) => answered.then(() => route.continue()));
+    // The session looks over to the page, before the app reads it.
+    await page.addInitScript(() => {
+      const name = "sb-127-auth-token";
+      const value = document.cookie.split("; ").find((cookie) => cookie.startsWith(`${name}=`))?.slice(name.length + 1);
+      if (!value) return;
+      const bytes = Uint8Array.from(atob(decodeURIComponent(value).replace(/^base64-/, "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      const session = { ...JSON.parse(new TextDecoder().decode(bytes)), expires_at: 1 };
+      document.cookie = `${name}=base64-${btoa(JSON.stringify(session)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}; path=/`;
+    });
+    await reopen(page);
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="clear"]');
+    await hold(page);
+    const before = await markerOf(page);
+    await page.click(".modal .form .danger-button");
+    setTimeout(answer, 300);
+    const after = await marker(page, markerFor(inDays(7)));
+    check("Clear this device asks for the marker even while the session is being renewed", before === null && after !== null, `${before?.value}, ${after}`);
+    await close(page);
+  }
+
   // The setup.
   const setup = await newPage({ marker: markerFor(inDays(7)), go: false });
   await setup.addInitScript(() => localStorage.removeItem("icepik.setup"));
@@ -485,8 +583,16 @@ if (wants("blocked")) {
     await setup.waitForTimeout(600);
   }
   const step = plain(await setup.locator(".setup").innerText());
-  check("The setup offers to log in, but not to create an account, and says why", step.includes(ACCOUNT(inDays(7))) && step.includes("Log in to an existing account") && !step.includes("Create an account"), step);
+  check("Without an account, the setup offers to log in, not to create an account, and doesn't mention the block", !step.includes("block") && step.includes("Log in to an existing account") && !step.includes("Create an account"), step);
   await shot(setup, "setup");
+  await setup.locator(".setup-choice").filter({ hasText: "Log in to an existing account" }).click();
+  for (let i = 0; i < 3 && !(await setup.locator(".account-form").count()); i++) {
+    await setup.click("[data-setup-next]");
+    await setup.waitForTimeout(600);
+  }
+  const form = plain(await setup.locator(".account-form").innerText());
+  check("...until somebody wants to log in: then the form says it", form.includes(ACCOUNT(inDays(7))), form);
+  await shot(setup, "setup-login");
   await close(setup);
 }
 
@@ -657,6 +763,39 @@ if (wants("login")) {
   check("The blocked account can log in there", (await sessionOf(page))?.user.id === blocked.id && (await says(page, BLOCKED(inDays(7)))), await notice(page));
   await close(page);
 
+  // The marker takes longer than the 3 seconds that the log-in waits for it.
+  {
+    const slow = await newPage();
+    const own = await account(slow);
+    await quiet(slow);
+    await block(own, 7);
+    const after = (ms) => async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.continue();
+    };
+    await slow.route("**/rest/v1/profiles**", after(3300));
+    await slow.route("**/auth/v1/token?grant_type=password**", after(2000));
+    await login(slow, theirs);
+    check("Another account is refused also when the marker comes only during the log-in", (await formError(slow)) === OTHER(inDays(7)) && (await sessionOf(slow))?.user.id === own);
+    await close(slow);
+  }
+
+  // "Logged in as" doesn't take the place of the block's message.
+  {
+    const other = await newPage();
+    await account(other);
+    await quiet(other);
+    await other.route("**/rest/v1/rpc/has_recovery_key", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await login(other, blocked);
+    await other.waitForSelector(".modal", { state: "detached" });
+    await other.waitForTimeout(500);
+    check("After logging in to the blocked account, its message stays", (await notice(other)) === BLOCKED(inDays(7)), await notice(other));
+    await close(other);
+  }
+
   // Without a marker, as before.
   const free = await newPage({ feed: {} });
   await account(free);
@@ -795,6 +934,45 @@ if (wants("hidden")) {
     await close(page);
   }
 
+  // A phone stops a page's timers in the background, and runs the overdue ones
+  // when somebody opens it again.
+  {
+    const page = await newPage({ feed: {}, go: false });
+    await page.clock.install();
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    await agree(page);
+    await account(page);
+    await quiet(page);
+    await until(() => page.live.listening(), Boolean);
+    await post(page, "phone in a pocket");
+    await quiet(page);
+    const id = await ownId(page);
+    await mock("/__mock/hide", { id, level: 2 });
+    const before = await rows(page);
+    page.live.hide(id);
+    await until(() => rows(page), (now) => now === before - 1);
+    await page.clock.fastForward(31 * 60_000);
+    await page.waitForTimeout(2000);
+    check("An author whose phone slept past the moment isn't told when it's opened", !(await notice(page)).includes("moderator"), await notice(page));
+    await close(page);
+  }
+
+  // An answer that is as long as Supabase allows leaves out the oldest ones.
+  for (const length of [1000, 999]) {
+    const { page, id } = await author();
+    const [one] = await mock("/rest/v1/sightings");
+    const many = Array.from({ length }, (_, i) => ({ ...one, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, created_at: new Date().toISOString() }));
+    await page.route("**/rest/v1/sightings?**", (route) => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(many) }));
+    await front(page);
+    await until(() => rows(page), (now) => now > 20);
+    await quiet(page);
+    await front(page);
+    await page.waitForTimeout(4000);
+    const heard = (await notice(page)) === HIDDEN;
+    check(length === 1000 ? "A report that a full answer leaves out isn't called hidden" : "...but one that is missing from a shorter answer is", heard === (length < 1000), `${id} ${await notice(page)}`);
+    await close(page);
+  }
+
   // The second channel doesn't work.
   const without = await newPage({ feed: { refuse: "map-removals" }, go: false });
   await without.clock.install();
@@ -825,7 +1003,7 @@ if (wants("requests")) {
     const page = await newPage({ feed: {} });
     const id = await account(page);
     await quiet(page);
-    if (state) await block(id, 7, state === "waits" ? { wait: true } : {});
+    if (state && state !== "listed") await block(id, 7, state === "waits" ? { wait: true } : {});
     if (state === "lifted") await lift(id);
     const parts = [];
     const part = async (name, step) => {
@@ -836,8 +1014,11 @@ if (wants("requests")) {
       const list = (await requests()).filter((r) => !/lifted_dates|marker_is_set/.test(r.path));
       parts.push(...list.map((r) => `${name}: ${r.method} ${r.path}${r.query.replace(/[0-9a-f-]{36}/g, "id")} ${r.bytes}`).sort());
     };
+    const listed = () => state === "listed" && giveCookie(page.context(), markerFor(inDays(9)));
+    await listed();
     await part("open", () => reopen(page));
     await part("front", () => front(page));
+    await listed();
     await part("again", () => reopen(page));
     await openSettings(page, "privacy");
     await page.click('[data-opens="clear"]');
@@ -849,7 +1030,7 @@ if (wants("requests")) {
     return parts.join("\n");
   }
   const usual = await visit(null);
-  for (const [state, name] of [["blocked", "who is blocked"], ["waits", "whose account waits to be deleted"], ["lifted", "whose block was lifted"]]) {
+  for (const [state, name] of [["blocked", "who is blocked"], ["waits", "whose account waits to be deleted"], ["lifted", "whose block was lifted"], ["listed", "whose marker's date no longer counts"]]) {
     const theirs = await visit(state);
     const count = (text, line) => text.split("\n").filter((other) => other === line).length;
     const diff = [...new Set(`${theirs}\n${usual}`.split("\n"))].filter((line) => count(theirs, line) !== count(usual, line)).map((line) => `${line}: ${count(theirs, line)} times, not ${count(usual, line)}`);

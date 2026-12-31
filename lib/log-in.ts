@@ -2,7 +2,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import type { Session } from "@supabase/supabase-js";
 import { signInWithPasswordAgain } from "@/app/_components/account-form-parts";
 import type { Database } from "@/database.types";
-import { markerBefore, ownBlock, readProfile } from "./block";
+import { later, markerBefore, markerNow, ownBlock, readProfile, setMarker } from "./block";
 import { featureOn } from "./features";
 import type { Client } from "./supabase/client";
 import { supabaseKey, supabaseUrl } from "./supabase/config";
@@ -11,7 +11,7 @@ import { handOver } from "./supabase/renewals";
 type Problem = { code?: string; blockedUntil?: string };
 
 // Log in, and the log-in after a password reset. In a browser with a marker
-// (lib/block.ts) only a blocked account can be used, for example to delete it.
+// (lib/block.ts) only a blocked account can be used.
 //
 // Which account it is, only the log-in shows. So it happens once, in a client
 // that keeps nothing in the browser, and the account's own profile is read
@@ -22,14 +22,13 @@ type Problem = { code?: string; blockedUntil?: string };
 // blockedUntil: refused, because of the marker.
 export async function logIn(
   supabase: Client,
-  signedIn: boolean,
   loginId: string,
   password: string,
   options: { captchaToken: string } | undefined,
 ): Promise<Problem | null> {
   if (!featureOn("moderation")) return signInWithPasswordAgain(supabase, loginId, password, options);
 
-  const marker = await markerBefore(supabase, signedIn);
+  await markerBefore(supabase);
   const { client, forget } = clientWithoutMemory();
   try {
     const { data, error } = await client.auth.signInWithPassword({ email: loginId, password, options });
@@ -38,11 +37,17 @@ export async function logIn(
       ({ data }) => data,
       () => null,
     );
-    if (marker && !ownBlock(profile?.blocked_until)) {
+    const own = ownBlock(profile?.blocked_until);
+    // Read now: the marker may have come since.
+    const marker = markerNow();
+    if (marker && !own) {
       void supabase.auth.admin.signOut(data.session.access_token, "local").catch(() => undefined);
       return { blockedUntil: marker };
     }
-    return await takeOver(supabase, data.session, loginId, password);
+    const problem = await takeOver(supabase, data.session, loginId, password);
+    // This browser gets the marker too, with the account's next profile.
+    if (!problem && own) setMarker(later(marker, own));
+    return problem;
   } finally {
     forget();
   }

@@ -246,7 +246,7 @@ export function ForgotPassword({
     setBusy(true);
     setMessage(null);
     setField(null);
-    const blockedUntil = await markerBefore(supabase, user !== null);
+    const { marker: blockedUntil } = await markerBefore(supabase);
     if (blockedUntil && !marker) {
       setBusy(false);
       return setMessage(untilMsg("settings.accountBlocked", blockedUntil));
@@ -264,7 +264,7 @@ export function ForgotPassword({
     // reset doesn't use.
     const logIn = async () => {
       const error = await Promise.race([
-        logInHere(supabase, user !== null, loginIdFor(name), password, captcha.options),
+        logInHere(supabase, loginIdFor(name), password, captcha.options),
         new Promise<{ code?: string; blockedUntil?: string }>((resolve) =>
           window.setTimeout(() => resolve({}), SIGN_IN_WAIT_MS),
         ),
@@ -441,7 +441,7 @@ export function MakeRecoveryKey({
     setMessage(null);
     setWrongPassword(false);
     // It signs in once more: the last moment to get the marker of a block.
-    await markerBefore(supabase, true);
+    await markerBefore(supabase);
     const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
     captcha.used();
     if (error) {

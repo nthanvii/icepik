@@ -2,6 +2,7 @@
 
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setMarker, tellServer } from "@/lib/block";
+import { featureOn } from "@/lib/features";
 import { readSetupDone, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { useCleanDoubleClicks } from "@/lib/double-click";
 import { askAgainForSightings } from "@/lib/first-sightings";
@@ -36,8 +37,10 @@ export function IcepikApp({
 }) {
   // Before the map shows. A page can't delete a cookie: a server action does.
   useLayoutEffect(() => setMarker(blockedUntil), [blockedUntil]);
+  // With the feature on, the call that everybody's app makes takes it away
+  // (use-my-activity.ts, account-starter.tsx): one more would show in the logs.
   useEffect(() => {
-    if (staleMarker) void tellServer();
+    if (staleMarker && !featureOn("moderation")) void tellServer();
   }, [staleMarker]);
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;

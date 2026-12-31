@@ -47,7 +47,7 @@ export function AccountSection({
         ) : marker ? null : (
           <p>{t("settings.accountAnonymous")}</p>
         )}
-        {marker ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
+        {marker && user ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         <div className="button-row">
           {username || marker ? null : (
             <button type="button" className="primary-button" data-opens="save" onClick={() => onOpen("save")} disabled={!user}>

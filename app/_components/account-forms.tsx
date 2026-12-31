@@ -11,9 +11,10 @@ import {
   loginIdFor,
   normalizeUsername,
 } from "@/lib/accounts";
-import { markerBefore, untilMsg, withUntil } from "@/lib/block";
+import { markerBefore, markerNow, untilMsg, useMarker, withUntil } from "@/lib/block";
 import { enterToNextEmpty, useFocusInvalid } from "@/lib/focus";
 import { useT } from "@/lib/i18n/react";
+import { formatBlockEnd } from "@/lib/i18n/format";
 import { logIn as logInHere } from "@/lib/log-in";
 import {
   AccountCard,
@@ -72,7 +73,7 @@ export function SaveAccount({
     setField(null);
     // Not in a browser with the marker of a block. This is also the last moment
     // to get it: saving signs in once more.
-    const blockedUntil = await markerBefore(supabase, true);
+    const { marker: blockedUntil } = await markerBefore(supabase);
     if (blockedUntil) {
       setBusy(false);
       return setMessage(untilMsg("settings.accountBlocked", blockedUntil));
@@ -207,6 +208,7 @@ export function LogIn({
   const errorId = `${useId()}-error`;
   const invalid = wrong ? { "aria-invalid": true, "aria-describedby": errorId } : {};
   const unsaved = user?.is_anonymous ?? false;
+  const marker = useMarker();
 
   async function logIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -220,7 +222,7 @@ export function LogIn({
     setBusy(true);
     setMessage(null);
     setWrong(false);
-    const error = await logInHere(supabase, user !== null, loginIdFor(username), password, captcha.options);
+    const error = await logInHere(supabase, loginIdFor(username), password, captcha.options);
     captcha.used();
     if (error) {
       setBusy(false);
@@ -234,7 +236,8 @@ export function LogIn({
     const { data: hasKey } = await supabase.rpc("has_recovery_key");
     setBusy(false);
     if (hasKey === false && onScreen.current) return onNoKey();
-    onNotice({ key: "settings.noticeLoggedIn", values: { username: normalizeUsername(username) } });
+    // A blocked account's own message is there instead (map-app.tsx).
+    if (!markerNow()) onNotice({ key: "settings.noticeLoggedIn", values: { username: normalizeUsername(username) } });
     if (onScreen.current) onClose();
   }
 
@@ -242,6 +245,7 @@ export function LogIn({
     <form className="form account-form" onSubmit={logIn} onKeyDown={enterToNextEmpty} noValidate>
       <AccountCard>
         <h3>{t("settings.loginTitle")}</h3>
+        {marker && !user ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         {unsaved ? (
           <ul className="warning-list">
             <li>

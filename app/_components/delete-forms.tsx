@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authErrorCode, usernameOf } from "@/lib/accounts";
 import { deleteRowsAgain, disableAlerts } from "@/lib/alerts/client";
 import { forgetEmojiOf } from "@/lib/avatar";
-import { markerBefore, useMarker } from "@/lib/block";
+import { markerBefore, ownBlock, untilMsg, useMarker, withUntil } from "@/lib/block";
 import { clearDeviceStorage } from "@/lib/device-storage";
 import { callErrorCode } from "@/lib/errors";
 import { useFocusInvalid } from "@/lib/focus";
@@ -39,10 +39,11 @@ const CLEAR_HOLD_SECONDS = 5;
 export function DeleteAccount({
   supabase,
   user,
+  profile,
   onNotice,
   onClose,
   onBack,
-}: Pick<SettingsProps, "supabase" | "user" | "onNotice" | "onClose"> & { onBack: () => void }) {
+}: Pick<SettingsProps, "supabase" | "user" | "profile" | "onNotice" | "onClose"> & { onBack: () => void }) {
   // A saved account must sign in with its password first: the database
   // deletes one only within 10 minutes of a password sign-in, so someone
   // holding an unlocked phone can't delete it. Anonymous accounts have no
@@ -85,8 +86,13 @@ export function DeleteAccount({
     setBusy(true);
     setMessage(null);
     setWrongPassword(false);
-    // The last moment to get the marker of a block.
-    await markerBefore(supabase, user !== null);
+    // The last moment to get the marker of a block. A blocked account stays
+    // until its block ends; the database refuses it too.
+    const { own } = await markerBefore(supabase);
+    if (own) {
+      setBusy(false);
+      return setMessage(untilMsg("error.deleteAccountBlocked", own));
+    }
     if (loginId !== null) {
       const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
       captcha.used();
@@ -119,6 +125,21 @@ export function DeleteAccount({
     await supabase.auth.signOut({ scope: "local" });
     onNotice({ key: "settings.noticeAccountDeleted" });
     if (onScreen.current) onClose();
+  }
+
+  const blockedUntil = ownBlock(profile?.blocked_until);
+  if (blockedUntil) {
+    return (
+      <div className="form">
+        <h3>{t("settings.deleteTitle")}</h3>
+        <p>{t("error.deleteAccountBlocked", { until: formatBlockEnd(blockedUntil) })}</p>
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={onBack}>
+            {t("settings.policyBack")}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!held) {
@@ -179,7 +200,7 @@ export function DeleteAccount({
       )}
       {message ? (
         <p id={errorId} className="form-error" role="alert">
-          {t(message.key, message.values)}
+          {t(message.key, withUntil(message.values))}
         </p>
       ) : null}
       <FormActions
@@ -211,7 +232,7 @@ export function ClearDevice({
   async function clearDevice() {
     setBusy(true);
     // The last moment to get the marker of a block.
-    await markerBefore(supabase, user !== null);
+    await markerBefore(supabase);
     // Push alerts first, so the server's copy is deleted with the stored id and
     // secret before anything is cleared ("Keep the server in step").
     await disableAlerts();

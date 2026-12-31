@@ -52,6 +52,9 @@ async function first() {
 // How long the feed must stay down before it counts as not live, so a
 // backgrounded phone or a quick reconnect doesn't make the list flicker.
 const LIVE_GRACE_MS = 3000;
+// Supabase's usual limit. An answer with so many leaves out the oldest, so one
+// that isn't in it wasn't hidden.
+const FULL_ANSWER = 1000;
 // While nothing says which reports a moderator hides, the list is loaded again
 // this often.
 const WITHOUT_REMOVALS_MS = 5 * 60_000;
@@ -113,7 +116,8 @@ export function useLiveSightings(
       for (const sighting of before.values()) {
         const reason = left.current.get(sighting.id);
         left.current.delete(sighting.id);
-        if (!byId.has(sighting.id) && isActive(sighting, at) && reason !== "deleted") {
+        const missing = !byId.has(sighting.id) && isActive(sighting, at);
+        if (missing && (reason === "hidden" || (!reason && byId.size < FULL_ANSWER))) {
           missingListener.current?.(sighting, reason === "hidden");
         }
       }

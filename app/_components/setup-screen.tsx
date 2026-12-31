@@ -504,7 +504,8 @@ function AccountStep({
   const user = settings?.user ?? null;
   const username = usernameOf(user);
   // In a browser with the marker of a block, no account can be saved
-  // (lib/block.ts).
+  // (lib/block.ts). Without an account, only the log-in form says why: after
+  // "Clear this device" the phone may be in other hands.
   const marker = useMarker();
   const options: AccountChoice[] = username
     ? ["keep", "login"]
@@ -589,7 +590,7 @@ function AccountStep({
             <p>{t("setup.accountKinds")}</p>
           </>
         )}
-        {marker ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
+        {marker && user ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         <fieldset className="setup-choices">
           <legend className="visually-hidden">{t("setup.accountLegend")}</legend>
           {options.map((option) => (

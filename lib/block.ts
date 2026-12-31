@@ -66,13 +66,21 @@ export const readProfile = (supabase: Client) =>
 // Before this browser's session ends or another one takes its place: the last
 // moment at which the database gives this browser the marker. For everybody,
 // and for no longer than WAIT_MS: what the person asked for goes on in any
-// case. Returns the marker's date.
+// case. Whether there is an account, the session says and not the screen,
+// which doesn't have it yet, or lost it for a moment. Returns the marker's
+// date, and the account's own.
 const WAIT_MS = 3000;
-export async function markerBefore(supabase: Client, signedIn: boolean) {
-  if (!featureOn("moderation")) return null;
-  const ask = async () => tellServer(signedIn ? (await readProfile(supabase)).data?.blocked_until : undefined);
+export async function markerBefore(supabase: Client): Promise<{ marker: string | null; own: string | null }> {
+  let own: string | null = null;
+  if (!featureOn("moderation")) return { marker: null, own };
+  const ask = async () => {
+    const { data } = await supabase.auth.getSession();
+    const answer = data.session ? (await readProfile(supabase)).data?.blocked_until : undefined;
+    own = ownBlock(answer);
+    await tellServer(answer);
+  };
   await Promise.race([ask(), new Promise((resolve) => window.setTimeout(resolve, WAIT_MS))]).catch(() => undefined);
-  return markerNow();
+  return { marker: markerNow(), own };
 }
 
 // What the database answers to a blocked account. Others get these too, so

@@ -6,8 +6,8 @@ import type { ActionResult } from "./action-result";
 import { featureOn } from "./features";
 import { createAdminClient } from "./supabase/admin";
 
-// The marker of a block: a cookie in the browsers in which an account was
-// signed in when a moderator blocked it. It holds only the date on which the
+// The marker of a block: a cookie in every browser in which a blocked account
+// is signed in. It holds only the date on which the
 // block ends (00:00 UTC) and a signature, the same for everyone with that
 // date. The database makes it (moderation.marker), and this server, which has
 // a copy of the key, checks it by itself: so no log of Supabase's shows that a
@@ -34,10 +34,13 @@ function dateOf(marker: string | undefined, key: Buffer) {
 }
 
 // The dates that no longer count, because every block that ended then was
-// lifted. In this server's memory, and asked for again after ten minutes.
+// lifted. In this server's memory, and asked for again after ten minutes. An
+// older list says nothing: a new block may end on one of its dates.
 const RENEW_MS = 10 * 60_000;
 let lifted: ReadonlySet<string> = new Set();
 let askedAt = 0;
+let answeredAt = 0;
+const isLifted = (date: string) => Date.now() - answeredAt < RENEW_MS && lifted.has(date);
 
 // After a page has been sent (app/page.tsx), whoever it was for, so that
 // nobody waits for it and the time of the request says nothing.
@@ -45,8 +48,9 @@ export async function renewLiftedDates() {
   if (!featureOn("moderation") || Date.now() - askedAt < RENEW_MS) return;
   askedAt = Date.now();
   const { data } = (await createAdminClient()?.rpc("lifted_dates")) ?? {};
-  // Without an answer the last list stays.
-  if (Array.isArray(data)) lifted = new Set(data);
+  if (!Array.isArray(data)) return;
+  lifted = new Set(data);
+  answeredAt = askedAt;
 }
 
 // The date that this browser's marker holds, if it counts. stale: there is a
@@ -59,7 +63,7 @@ export async function readMarker(): Promise<{ until: string | null; stale: boole
   const key = markerKey();
   if (!key) return { until: null, stale: false };
   const date = dateOf(cookie, key);
-  const counts = date !== null && date > todayUtc() && !lifted.has(date);
+  const counts = date !== null && date > todayUtc() && !isLifted(date);
   return { until: counts ? date : null, stale: !counts };
 }
 

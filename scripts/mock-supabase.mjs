@@ -386,6 +386,7 @@ async function accounts(req, url) {
   if (!token) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const u = users.get(token.userId);
   if (rpc[1] === "delete_my_account") {
+    if (isBlocked(token)) return dbError("A blocked account can't be deleted before its block ends.");
     users.delete(u.id);
     for (const s of sessions.values()) {
       if (s.userId !== u.id) continue;
@@ -774,8 +775,7 @@ function blockedUntil(session) {
   const block = blocks.get(session.userId);
   if (!block || block.until <= utcDay()) return `n.${plusDays(1 + Math.floor(Math.random() * 30))}.${made()}`;
   if (block.lifted) return `l.${block.until}.${made()}`;
-  if (!block.logins.has(session.login.id)) return `b.${block.until}.${made()}`;
-  return `${block.wait ? "d" : "m"}.${block.until}.${markerFor(block.until)}`;
+  return `${block.wait && block.logins.has(session.login.id) ? "d" : "m"}.${block.until}.${markerFor(block.until)}`;
 }
 
 async function moderation(req, url) {

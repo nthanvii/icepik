@@ -12,6 +12,10 @@ import { msg, type Notice } from "@/lib/use-notices";
 // sure: the database said that this report was hidden. Otherwise it was only
 // missing when the list was loaded again.
 const WITHIN_MS = 30 * 60_000;
+// A phone stops the timers of a page in the background, and then runs those
+// that are overdue the moment somebody opens it: a test after all. So one that
+// comes later than this says nothing.
+const LATE_MS = 5_000;
 
 // "off": hidden. "text": its text and photos were taken off.
 type Kind = "off" | "text";
@@ -37,8 +41,11 @@ export function useHiddenNotice({
     const before = latest.current.posts;
     const key = `${kind} ${sighting.id}`;
     if (!before.has(sighting.id) || said.current.has(kind) || timers.current.has(key)) return;
+    const delay = Math.random() * WITHIN_MS;
+    const due = Date.now() + delay;
     const say = () => {
       timers.current.delete(key);
+      if (Date.now() > due + LATE_MS) return;
       if (said.current.has(kind) || document.visibilityState !== "visible") return;
       const { sightings, posts, onNotice } = latest.current;
       // Deleted by the author, in this tab or somewhere else. One that was
@@ -51,7 +58,7 @@ export function useHiddenNotice({
       said.current.add(kind);
       onNotice(msg(kind === "off" ? "notice.reportHidden" : "notice.reportTextHidden"));
     };
-    timers.current.set(key, window.setTimeout(say, Math.random() * WITHIN_MS));
+    timers.current.set(key, window.setTimeout(say, delay));
   }, []);
 
   useEffect(() => {
