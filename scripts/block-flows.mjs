@@ -3,6 +3,8 @@
 //
 //   - marker: which browser gets the cookie, what it holds, when it goes;
 //   - blocked: what still works with a marker, also without a connection;
+//   - leaving: clearing the device and deleting the account, before and during
+//     a block;
 //   - refused: posts, votes and photos that the app didn't stop by itself;
 //   - login: another account is refused, and the one that was there stays;
 //   - hidden: reports that a moderator hid, and what their author is told;
@@ -30,7 +32,7 @@ import { blockCarto } from "./stand-in-tile.mjs";
 const args = cli({
   name: "scripts/block-flows.mjs",
   about: "drives the map's side of moderation in Chromium, against the stand-in.",
-  flags: { url: "url:the app (default http://127.0.0.1:3000)", only: "a,b:only these parts (marker, blocked, refused, login, hidden, requests, off)", shots: "dir:screenshots for a person" },
+  flags: { url: "url:the app (default http://127.0.0.1:3000)", only: "a,b:only these parts (marker, blocked, leaving, refused, login, hidden, requests, off)", shots: "dir:screenshots for a person" },
   example: "node scripts/block-flows.mjs --only marker",
 });
 const url = args.url ?? "http://127.0.0.1:3000";
@@ -380,7 +382,7 @@ if (wants("marker")) {
 
 if (wants("blocked")) {
   for (const size of ["1280x800", "390x844"]) {
-    const page = await newPage({ size });
+    const page = await newPage({ size, feed: {} });
     const id = await account(page);
     await quiet(page);
     await block(id, 7);
@@ -425,6 +427,35 @@ if (wants("blocked")) {
     await page.waitForSelector(".account-form");
     const aloud = await settingsText(page);
     check(`Settings then says it only in the log-in form (${size})`, !quietly.includes("blocked account") && aloud.includes(ACCOUNT(inDays(7))), `${quietly}\n      ${aloud}`);
+    await closeSettings(page);
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="clear"]');
+    const again = await settingsText(page);
+    check(`...and not in Clear this device (${size})`, again.includes("Clear this device") && !again.includes("One thing stays"), again);
+    await close(page);
+  }
+
+  // A marker that came after the page was sent, before an account is made.
+  {
+    const page = await newPage({ agreed: false });
+    await page.waitForSelector(".consent-text");
+    await giveCookie(page.context(), markerFor(inDays(7)));
+    await forget();
+    await agree(page);
+    await quiet(page);
+    await page.waitForTimeout(1500);
+    check("Before it makes an account, the app asks ICEPik's server for a marker", (await sessionOf(page)) === null && !(await requests()).some((r) => r.path === "/auth/v1/signup") && (await page.locator(".starter").count()) === 0);
+    await close(page);
+  }
+  // A marker that no longer counts, but that the page still knows.
+  {
+    const page = await newPage({ marker: markerFor(inDays(7)), feed: {} });
+    await quiet(page);
+    await forget();
+    await giveCookie(page.context(), markerFor(inDays(9)));
+    const made = await account(page);
+    const sent = await requests();
+    check("Without an account, a page asks once more by itself whether its marker still counts, and Supabase hears nothing of it", Boolean(made) && (await markerOf(page)) === null && sent.find((r) => r.method !== "OPTIONS")?.path === "/auth/v1/signup", JSON.stringify(sent.slice(0, 4)));
     await close(page);
   }
 
@@ -461,6 +492,34 @@ if (wants("blocked")) {
   check("...and Clear this device works", (await sessionOf(away)) === null && (await markerOf(away)) !== null && Date.now() - start < 15_000, `${Date.now() - start} ms`);
   await close(away);
 
+  // The setup.
+  const setup = await newPage({ marker: markerFor(inDays(7)), go: false });
+  await setup.addInitScript(() => localStorage.removeItem("icepik.setup"));
+  await setup.goto(url, { waitUntil: "domcontentloaded" });
+  await setup.waitForSelector(".consent-text");
+  await agree(setup);
+  await opened(setup, ".setup [data-setup-next]");
+  for (let i = 0; i < 10 && !(await setup.locator(".setup-choice").filter({ hasText: "Log in to an existing account" }).count()); i++) {
+    await setup.click("[data-setup-next]");
+    await setup.waitForTimeout(600);
+  }
+  const step = plain(await setup.locator(".setup").innerText());
+  check("Without an account, the setup offers to log in, not to create an account, and doesn't mention the block", !step.includes("block") && step.includes("Log in to an existing account") && !step.includes("Create an account"), step);
+  await shot(setup, "setup");
+  await setup.locator(".setup-choice").filter({ hasText: "Log in to an existing account" }).click();
+  for (let i = 0; i < 3 && !(await setup.locator(".account-form").count()); i++) {
+    await setup.click("[data-setup-next]");
+    await setup.waitForTimeout(600);
+  }
+  const form = plain(await setup.locator(".account-form").innerText());
+  check("...until somebody wants to log in: then the form says it", form.includes(ACCOUNT(inDays(7))), form);
+  await shot(setup, "setup-login");
+  await close(setup);
+}
+
+// --- leaving -----------------------------------------------------------------------
+
+if (wants("leaving")) {
   // The last moment to get the marker.
   for (const answers of [true, false]) {
     const late = await newPage();
@@ -510,6 +569,46 @@ if (wants("blocked")) {
     }
     const there = await mock("/auth/v1/token?grant_type=password", { email: `${mine.username}@icepik.invalid`, password: mine.password });
     check("...and it's still there", Boolean(there.access_token));
+    await close(page);
+  }
+
+  // The database never refuses a blocked account that the app knew about, and
+  // says nothing about it when it does.
+  for (const saved of [true, false]) {
+    const page = await newPage();
+    let id = await account(page);
+    const mine = saved ? await savedAccount() : null;
+    if (mine) {
+      await login(page, mine);
+      id = (await until(() => sessionOf(page), (now) => now?.user.id === mine.id))?.user.id;
+      await page.waitForSelector(".modal", { state: "detached" });
+    }
+    await quiet(page);
+    const what = saved ? "a saved account" : "an unsaved one";
+    const answer = async () => {
+      await hold(page);
+      if (mine) await page.locator('.modal input[type="password"]').fill(mine.password);
+      await page.click(".modal .form .danger-button");
+      return formError(page);
+    };
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="delete"]');
+    await block(id, 7);
+    await page.route("**/rest/v1/profiles**", (route) => route.abort());
+    await forget();
+    const unknown = await answer();
+    check(`Without an answer about blocks, ${what} isn't deleted, and nobody asks for it`, unknown === "Something went wrong. Please try again." && !(await requests()).some((r) => r.path.endsWith("/delete_my_account")) && (await sessionOf(page))?.user.id === id, unknown);
+    await page.unroute("**/rest/v1/profiles**");
+    await lift(id);
+    await closeSettings(page);
+    await openSettings(page, "privacy");
+    await page.click('[data-opens="delete"]');
+    await page.route("**/rest/v1/rpc/delete_my_account**", async (route) => {
+      if (route.request().method() === "POST") await block(id, 7);
+      await route.continue();
+    });
+    const since = await answer();
+    check(`...and blocked at that very moment, ${what} stays, and the message has its date`, since === NO_DELETE(inDays(7)) && (await sessionOf(page))?.user.id === id, since);
     await close(page);
   }
 
@@ -570,30 +669,6 @@ if (wants("blocked")) {
     check("Clear this device asks for the marker even while the session is being renewed", before === null && after !== null, `${before?.value}, ${after}`);
     await close(page);
   }
-
-  // The setup.
-  const setup = await newPage({ marker: markerFor(inDays(7)), go: false });
-  await setup.addInitScript(() => localStorage.removeItem("icepik.setup"));
-  await setup.goto(url, { waitUntil: "domcontentloaded" });
-  await setup.waitForSelector(".consent-text");
-  await agree(setup);
-  await opened(setup, ".setup [data-setup-next]");
-  for (let i = 0; i < 10 && !(await setup.locator(".setup-choice").filter({ hasText: "Log in to an existing account" }).count()); i++) {
-    await setup.click("[data-setup-next]");
-    await setup.waitForTimeout(600);
-  }
-  const step = plain(await setup.locator(".setup").innerText());
-  check("Without an account, the setup offers to log in, not to create an account, and doesn't mention the block", !step.includes("block") && step.includes("Log in to an existing account") && !step.includes("Create an account"), step);
-  await shot(setup, "setup");
-  await setup.locator(".setup-choice").filter({ hasText: "Log in to an existing account" }).click();
-  for (let i = 0; i < 3 && !(await setup.locator(".account-form").count()); i++) {
-    await setup.click("[data-setup-next]");
-    await setup.waitForTimeout(600);
-  }
-  const form = plain(await setup.locator(".account-form").innerText());
-  check("...until somebody wants to log in: then the form says it", form.includes(ACCOUNT(inDays(7))), form);
-  await shot(setup, "setup-login");
-  await close(setup);
 }
 
 // --- refused -----------------------------------------------------------------------
@@ -962,6 +1037,8 @@ if (wants("hidden")) {
     const { page, id } = await author();
     const [one] = await mock("/rest/v1/sightings");
     const many = Array.from({ length }, (_, i) => ({ ...one, id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, created_at: new Date().toISOString() }));
+    // One is over by this device's clock: the answer is as long all the same.
+    if (length === 1000) many[0].expires_at = new Date(Date.now() - 60_000).toISOString();
     await page.route("**/rest/v1/sightings?**", (route) => route.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(many) }));
     await front(page);
     await until(() => rows(page), (now) => now > 20);

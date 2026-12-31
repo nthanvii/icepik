@@ -107,6 +107,8 @@ export function useLiveSightings(
   });
   // Why one was taken away, as far as it was said.
   const left = useRef(new Map<string, "deleted" | "hidden">());
+  // Whether the latest answer was a full one.
+  const full = useRef(false);
   // What is on the map now, for those that go missing.
   const onMap = useRef(byId);
   useEffect(() => {
@@ -117,7 +119,7 @@ export function useLiveSightings(
         const reason = left.current.get(sighting.id);
         left.current.delete(sighting.id);
         const missing = !byId.has(sighting.id) && isActive(sighting, at);
-        if (missing && (reason === "hidden" || (!reason && byId.size < FULL_ANSWER))) {
+        if (missing && (reason === "hidden" || (!reason && !full.current))) {
           missingListener.current?.(sighting, reason === "hidden");
         }
       }
@@ -188,6 +190,7 @@ export function useLiveSightings(
     // A newer reload answered first: this answer is from before it.
     if (attempt < shown.current) return true;
     shown.current = attempt;
+    full.current = data.length >= FULL_ANSWER;
     const pins = pinsById(data);
     queue.forEach((change) => change(pins));
     const synced = Date.now();

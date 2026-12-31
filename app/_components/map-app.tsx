@@ -47,6 +47,7 @@ import {
   maybeBlocked,
   ownBlock,
   setMarker,
+  tellServer,
   untilMsg,
   useMarker,
   withUntil,
@@ -128,6 +129,8 @@ const ROAM_REST_MS = 500;
 const ACCOUNT_WAITS_MS = 1000;
 // How long a refusal waits for the person's profile, which may know more.
 const PROFILE_WAIT_MS = 3000;
+// When a browser that has only a marker asks whether it still counts.
+const ASK_AGAIN_MS = 5000;
 
 // For the terms (map-code.tsx), which reach this screen's files through this one.
 export { loadMapFilesAhead } from "./map-files";
@@ -777,6 +780,15 @@ export function MapApp() {
   // Phones: the account set-up message can cover "Submit a report". While it
   // does, the button is out of the Tab order, like the map buttons under a card.
   const starterShown = Boolean(supabase && user === null && !starterHidden && !marker);
+  // Without an account nothing else asks whether the marker still counts, and
+  // the server that sent this page may not have known yet that it was lifted.
+  // Without a session, Supabase hears nothing of it.
+  const onlyMarker = user === null && marker !== null;
+  useEffect(() => {
+    if (!onlyMarker) return;
+    const timer = window.setTimeout(() => void tellServer(), ASK_AGAIN_MS);
+    return () => window.clearTimeout(timer);
+  }, [onlyMarker]);
   const starterCovers = useMeasured(
     () => {
       const starter = document.querySelector(".starter")?.getBoundingClientRect();

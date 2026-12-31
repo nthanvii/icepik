@@ -386,7 +386,7 @@ async function accounts(req, url) {
   if (!token) return dbError(`permission denied for function ${rpc[1]}`, "42501");
   const u = users.get(token.userId);
   if (rpc[1] === "delete_my_account") {
-    if (isBlocked(token)) return dbError("A blocked account can't be deleted before its block ends.");
+    if (isBlocked(token)) return dbError("Enter your password again to delete your account.");
     users.delete(u.id);
     for (const s of sessions.values()) {
       if (s.userId !== u.id) continue;

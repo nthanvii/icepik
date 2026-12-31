@@ -25,16 +25,19 @@ import {
 import { HoldButton } from "./hold-button";
 import type { SettingsProps } from "./settings-dialog";
 
-// Only in a browser with the marker of a block (lib/block.ts): it stays.
-function MarkerStays() {
+// Only in a browser with the marker of a block (lib/block.ts): it stays. Not
+// without an account: the phone may be in other hands then.
+function MarkerStays({ user }: Pick<SettingsProps, "user">) {
   const { t } = useT();
   const marker = useMarker();
-  return marker ? <p>{t("settings.markerStays", { until: formatBlockEnd(marker) })}</p> : null;
+  return marker && user ? <p>{t("settings.markerStays", { until: formatBlockEnd(marker) })}</p> : null;
 }
 
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
 const CLEAR_HOLD_SECONDS = 5;
+// How long deleting waits to hear whether the account is blocked.
+const PROFILE_WAIT_MS = 10_000;
 
 export function DeleteAccount({
   supabase,
@@ -87,11 +90,15 @@ export function DeleteAccount({
     setMessage(null);
     setWrongPassword(false);
     // The last moment to get the marker of a block. A blocked account stays
-    // until its block ends; the database refuses it too.
-    const { own } = await markerBefore(supabase);
-    if (own) {
+    // until its block ends, and the database refuses it too. So that no log
+    // shows such a refusal, nobody asks for it without knowing.
+    const { own, read } = await markerBefore(supabase, PROFILE_WAIT_MS);
+    if (own || !read) {
+      if (unsure.current && (await accountGone())) return finish();
       setBusy(false);
-      return setMessage(untilMsg("error.deleteAccountBlocked", own));
+      return setMessage(
+        own ? untilMsg("error.deleteAccountBlocked", own) : errorMsg(navigator.onLine ? "generic" : "offline"),
+      );
     }
     if (loginId !== null) {
       const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
@@ -110,9 +117,12 @@ export function DeleteAccount({
       // Without an answer, the server knows whether the account is gone.
       unsure.current ||= !error.code;
       if (unsure.current && (await accountGone())) return finish();
-      setBusy(false);
       // P0001: one of ICEPik's own database checks; its code (lib/errors.ts).
-      return setMessage(errorMsg(callErrorCode(error)));
+      const code = callErrorCode(error);
+      // Blocked since a moment ago, perhaps: the database gives no reason.
+      const since = code === "deleteAccountReauth" ? (await markerBefore(supabase, PROFILE_WAIT_MS)).own : null;
+      setBusy(false);
+      return setMessage(since ? untilMsg("error.deleteAccountBlocked", since) : errorMsg(code));
     }
     return finish();
   }
@@ -147,7 +157,7 @@ export function DeleteAccount({
       <div className="form">
         <h3>{t("settings.deleteTitle")}</h3>
         <p>{t("settings.deleteWarning")}</p>
-        <MarkerStays />
+        <MarkerStays user={user} />
         <HoldButton
           seconds={DELETE_HOLD_SECONDS}
           label={t("settings.deleteSubmit")}
@@ -172,7 +182,7 @@ export function DeleteAccount({
     >
       <h3>{t("settings.deleteTitle")}</h3>
       <p>{t("settings.deleteWarning")}</p>
-      <MarkerStays />
+      <MarkerStays user={user} />
       {loginId !== null ? (
         <>
           {/* Tells password managers which saved login to fill. */}
@@ -254,7 +264,7 @@ export function ClearDevice({
     <div className="form">
       <h3>{t("settings.clearTitle")}</h3>
       <p>{usernameOf(user) ? t("settings.clearIntroSaved") : t("settings.clearIntroAnonymous")}</p>
-      <MarkerStays />
+      <MarkerStays user={user} />
       {held ? (
         <>
           <p ref={question} className="last-question" tabIndex={-1}>

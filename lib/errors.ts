@@ -36,7 +36,6 @@ export const DATABASE_MESSAGES: Readonly<Record<string, ErrorCode>> = {
   "You need to be within 1 km of a sighting to confirm or dispute it.": "voteTooFar",
   "Sign in to delete your account.": "deleteAccountSignIn",
   "Enter your password again to delete your account.": "deleteAccountReauth",
-  "A blocked account can't be deleted before its block ends.": "deleteAccountBlocked",
   "Sign in to delete a sighting.": "deleteSightingSignIn",
   "You can only delete active sightings you posted.": "deleteSightingNotYours",
   "Save your account with a username and password first.": "recoveryKeyNeedsAccount",

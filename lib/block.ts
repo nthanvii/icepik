@@ -68,19 +68,20 @@ export const readProfile = (supabase: Client) =>
 // and for no longer than WAIT_MS: what the person asked for goes on in any
 // case. Whether there is an account, the session says and not the screen,
 // which doesn't have it yet, or lost it for a moment. Returns the marker's
-// date, and the account's own.
+// date, the account's own, and whether the database answered about that.
 const WAIT_MS = 3000;
-export async function markerBefore(supabase: Client): Promise<{ marker: string | null; own: string | null }> {
-  let own: string | null = null;
-  if (!featureOn("moderation")) return { marker: null, own };
+export async function markerBefore(supabase: Client, wait = WAIT_MS) {
+  const said: { marker: string | null; own: string | null; read: boolean } = { marker: null, own: null, read: false };
+  if (!featureOn("moderation")) return { ...said, read: true };
   const ask = async () => {
     const { data } = await supabase.auth.getSession();
-    const answer = data.session ? (await readProfile(supabase)).data?.blocked_until : undefined;
-    own = ownBlock(answer);
-    await tellServer(answer);
+    const profile = data.session ? await readProfile(supabase) : null;
+    said.own = ownBlock(profile?.data?.blocked_until);
+    said.read = !profile?.error;
+    await tellServer(profile?.data?.blocked_until);
   };
-  await Promise.race([ask(), new Promise((resolve) => window.setTimeout(resolve, WAIT_MS))]).catch(() => undefined);
-  return { marker: markerNow(), own };
+  await Promise.race([ask(), new Promise((resolve) => window.setTimeout(resolve, wait))]).catch(() => undefined);
+  return { ...said, marker: markerNow() };
 }
 
 // What the database answers to a blocked account. Others get these too, so
