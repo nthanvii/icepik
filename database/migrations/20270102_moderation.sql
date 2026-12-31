@@ -17,6 +17,9 @@
 --     photos, and block or delete the account that posted it. They have a
 --     site and a login of their own, and see neither who somebody is nor any
 --     exact place. Everything for that is in the private schema "moderation".
+--   * A blocked account can't post, vote, add photos or be deleted by its
+--     person until the block ends. Every browser that is signed in to it gets
+--     a marker with the date.
 --   * A report people have confirmed twice needs two moderators, and what two
 --     decided only two can take back, or the owner.
 --   * Nothing changes for anybody until the owner has run
@@ -2068,9 +2071,11 @@ $$;
 -- Always 56 characters, "s.2027-01-06.<43 characters>", so that Supabase's log
 -- of the answers' lengths says nothing. The first one says what it means:
 --   n  not blocked; the rest is made up
---   b  blocked until that date; this browser gets no marker, its rest is made up
---   m  blocked, and this browser gets the marker: the date and its signature
---   d  the same, and the account waits to be deleted
+--   m  blocked, and this browser gets the marker: the date and its signature.
+--      Every browser that is signed in to the account gets it, also one that
+--      logs in during the block
+--   d  the same, and the account waits to be deleted until this browser has it
+--   b  blocked, but there is no marker key: the rest is made up
 --   l  the block until that date was lifted; the rest is made up
 create or replace function public.blocked_until(who public.profiles)
 returns text
@@ -2090,9 +2095,9 @@ begin
     if found then
       ends := block.until;
       state := case when block.lifted then 'l' else 'b' end;
-      if not block.lifted and moderation.code('browser', auth.jwt() ->> 'session_id') = any(block.browsers)
-         and moderation.marker(block.until) is not null then
-        state := case when block.waits then 'd' else 'm' end;
+      if not block.lifted and moderation.marker(block.until) is not null then
+        state := case when block.waits and moderation.code('browser', auth.jwt() ->> 'session_id') = any(block.browsers)
+                      then 'd' else 'm' end;
         signature := moderation.marker(block.until);
       end if;
     end if;
@@ -2640,6 +2645,38 @@ begin
 
   select * into target from public.sightings where id = target_sighting_id;
   return target;
+end;
+$$;
+
+-- Nor delete the account before the block ends.
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to delete your account.';
+  end if;
+
+  if exists (select 1 from auth.users u
+             where u.id = auth.uid() and nullif(u.email, '') is not null)
+     and not public.signed_in_with_password_recently() then
+    raise exception 'Enter your password again to delete your account.';
+  end if;
+
+  -- Not while a moderator blocks it. The app says so before it asks.
+  if moderation.is_blocked(auth.uid()) then
+    raise exception 'A blocked account can''t be deleted before its block ends.';
+  end if;
+
+  -- The photos of its active reports go too; the reports stay.
+  delete from public.sighting_photos p
+  using public.sighting_reporters r
+  where r.sighting_id = p.sighting_id
+    and r.reporter_id = auth.uid();
+
+  delete from auth.users where id = auth.uid();
 end;
 $$;
 

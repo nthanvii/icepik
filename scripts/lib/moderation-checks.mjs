@@ -1312,12 +1312,12 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.noLonger = on(cy, "From somebody who posts a lot", "block", { days: 1 }).ok && blocks()[0].until === inDays(1) && blocks().length === 1;
     const asked = waiting(ben);
     facts.request = (asked.what === "block" && asked.days === 30 && asked.reason === "threat" && asked.report.text === "From somebody who posts a lot") || asked;
-    // One browser more, which isn't theirs.
+    // One browser more, during the block.
     const later = browser(helper);
     facts.yes = done(act(ben, "yes", asked.handle), "blocked");
     facts.both = (blocks().length === 2 && blocks()[1].until === inDays(31) && blocks()[1].moderators.join() === `${ana.name},${ben.name}`) || blocks();
     facts.oldDate = (blocks()[0].until === inDays(1) && !blocks()[0].code && !blocks()[0].browsers && !blocks()[0].moderators && !blocks()[0].lifted) || blocks()[0];
-    facts.browsers = state(helper, session) === "m" && state(helper, later) === "b";
+    facts.browsers = state(helper, session) === "m" && state(helper, later) === "m";
     // A third one alone changes nothing about what two decided.
     on(cy, "From somebody who posts a lot", "block", { days: 1 });
     facts.stays = (blocks()[1].until === inDays(31) && blocks()[1].moderators.join() === `${ana.name},${ben.name}` && list(cy, "blocks").blocks[0].lift_needs_second) || blocks();
@@ -1352,11 +1352,11 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const facts = { shorter: blocks().length === 1 && blocks()[0].until === inDays(8) };
     on(ben, "Blocked for a short time", "block", { days: 30 });
     facts.longer = (blocks().map((one) => one.until).join() === [inDays(8), inDays(31)].join() && !blocks()[0].code) || blocks();
-    facts.browsers = state(troll, first) === "m" && state(troll, later) === "b";
+    facts.browsers = state(troll, first) === "m" && state(troll, later) === "m";
     facts.oneList = list(ana, "blocks").blocks.length === 1 && Boolean(second);
     return all(facts);
   });
-  await check("Moderation: the profile answer is 56 characters for everybody, and only a browser from the moment of the block gets the marker", () => {
+  await check("Moderation: the profile answer is 56 characters for everybody, and every browser of a blocked account gets the marker", () => {
     full();
     const ana = moderator();
     const [troll, other] = [person(DB), person(DB)];
@@ -1370,7 +1370,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.length = Object.values(said).every((text) => /^[nbmdl]\.\d{4}-\d\d-\d\d\.[A-Za-z0-9_-]{43}$/.test(text)) || said;
     facts.marker = said.m === `m.${inDays(8)}.${signed(inDays(8))}` || said.m;
     facts.all = mine.every((session) => profile(troll, session) === said.m);
-    facts.without = (said.b.startsWith(`b.${inDays(8)}.`) && !said.b.endsWith(signed(inDays(8))) && said.none.startsWith("b.") && !said.none.endsWith(signed(inDays(8)))) || said;
+    facts.later = (said.b === said.m && said.none === said.m) || said;
     facts.other = said.n.startsWith("n.") && profile(other, theirs) !== said.n;
     facts.browserOfOther = state(other, mine[0]) === "n";
     facts.sixteen = blocks()[0].browsers.length === 16 || blocks()[0].browsers.length;
@@ -1400,7 +1400,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     // Blocked again after that: the old date stays lifted, without the account.
     db("delete from moderation.log; delete from moderation.hidden; select moderation.refresh_report(id) from public.sightings");
     const again = on(ana, "The first of two blocked", "block", { days: 30 });
-    facts.again = (again.days === 30 && dates() === inDays(8) && state(one) === "b" && db(`select count(*) from moderation.blocks where until = '${inDays(8)}' and code is null and lifted`) === "1") || blocks();
+    facts.again = (again.days === 30 && dates() === inDays(8) && state(one) === "m" && db(`select count(*) from moderation.blocks where until = '${inDays(8)}' and code is null and lifted`) === "1") || blocks();
     db(`update moderation.blocks set until = '${inDays(0)}' where lifted`);
     facts.past = dates() === "";
     return all(facts);
@@ -1426,7 +1426,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     set(db("select gen_random_uuid()"));
     facts.unknown = blocks()[0].browsers.join() === before.join();
     set(session);
-    facts.set = (blocks()[0].browsers.filter((code) => !before.includes(code)).length === 1 && blocks()[0].browsers.length === 8 && state(troll, session) === "b") || blocks()[0].browsers;
+    facts.set = (blocks()[0].browsers.filter((code) => !before.includes(code)).length === 1 && blocks()[0].browsers.length === 8 && state(troll, session) === "m") || blocks()[0].browsers;
     // Of somebody whose account doesn't wait, nothing is noted.
     report(helper, "This helper posts very much");
     regular(helper);
@@ -1442,19 +1442,32 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("delete from moderation.log");
     on(ana, "Nobody agrees to this one", "delete");
     db("update public.sightings set expires_at = now(); select public.purge_expired_links()");
-    facts.ended = db("select count(*) from moderation.requests") === "0" && blocked(third) === true && state(third) === "b";
+    facts.ended = db("select count(*) from moderation.requests") === "0" && blocked(third) === true && state(third) === "m";
     return all(facts);
   });
-  await check("Moderation: whoever deletes a blocked account, only the date of its block stays", () => {
+  await check("Moderation: a blocked account can't be deleted by its person, and when it goes all the same only the date of its block stays", () => {
     full();
     const ana = moderator();
     const troll = person(DB);
     const judged = report(troll, "Deletes the account after this");
     on(ana, "Deletes the account after this", "block");
-    db(`set local icepik.who = '${troll}'; set local role authenticated; select public.delete_my_account()`);
+    const byThemselves = () => db(`set local icepik.who = '${troll}'; set local role authenticated; select public.delete_my_account()`);
+    const refused = fails(byThemselves, "A blocked account can't be deleted before its block ends.");
+    const there = db(`select count(*) from auth.users where id = '${troll}'`) === "1" && Boolean(blocks()[0].code);
+    db(`delete from auth.users where id = '${troll}'`);
     const left = blocks()[0];
-    const facts = { left: (blocks().length === 1 && left.until === inDays(8) && !left.code && !left.browsers && !left.moderators && !left.waits && !left.lifted) || left, hidden: !onMap(judged) && list(ana, "blocks").blocks.length === 1 };
+    const facts = { refused, there, left: (blocks().length === 1 && left.until === inDays(8) && !left.code && !left.browsers && !left.moderators && !left.waits && !left.lifted) || left, hidden: !onMap(judged) && list(ana, "blocks").blocks.length === 1 };
     facts.lift = done(act(ana, "lift", list(ana, "blocks").blocks[0].handle), "lifted") === true && blocks()[0].lifted;
+    // Lifted, or over: deleting works again.
+    const [freed, waited] = [person(DB), person(DB)];
+    for (const [who, text] of [[freed, "The block of this one is lifted"], [waited, "The block of this one ends"]]) {
+      report(who, text);
+      db("delete from moderation.log");
+      on(ana, text, "block");
+    }
+    const code = (who) => `code = moderation.code('account', '${who}')`;
+    db(`update moderation.blocks set lifted = true where ${code(freed)}; update moderation.blocks set until = '${inDays(0)}' where ${code(waited)}`);
+    facts.again = [freed, waited].every((who) => db(`set local icepik.who = '${who}'; set local role authenticated; select public.delete_my_account()`) === "" && db(`select count(*) from auth.users where id = '${who}'`) === "0");
     return all(facts);
   });
   await check("Moderation: if the Vault doesn't answer, posts, votes and deletions go through, and nobody gets blocked by mistake", () => {

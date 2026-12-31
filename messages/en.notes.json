@@ -1301,6 +1301,18 @@
     "labelOf": null,
     "refersTo": []
   },
+  "error.deleteAccountBlocked": {
+    "note": "“Delete my account”, while a moderator is blocking this account: it's there instead of the button, and under the form if the block came later.",
+    "screen": "settings",
+    "tier": 1,
+    "max": null,
+    "placeholders": {
+      "until": "when the block ends, in the person's own time zone: January 5, 7:00 PM"
+    },
+    "tags": [],
+    "labelOf": null,
+    "refersTo": []
+  },
   "error.deleteSightingSignIn": {
     "note": "Database: deleting a report without a session.",
     "screen": "error",

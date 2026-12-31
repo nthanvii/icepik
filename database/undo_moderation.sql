@@ -198,6 +198,32 @@ begin
 end;
 $$;
 
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to delete your account.';
+  end if;
+
+  if exists (select 1 from auth.users u
+             where u.id = auth.uid() and nullif(u.email, '') is not null)
+     and not public.signed_in_with_password_recently() then
+    raise exception 'Enter your password again to delete your account.';
+  end if;
+
+  -- The photos of its active reports go too; the reports stay.
+  delete from public.sighting_photos p
+  using public.sighting_reporters r
+  where r.sighting_id = p.sighting_id
+    and r.reporter_id = auth.uid();
+
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
 create or replace function public.reserve_sighting_photo(
   target_sighting_id uuid,
   photo_width        integer,

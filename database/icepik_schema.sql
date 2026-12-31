@@ -599,7 +599,8 @@ grant execute on function public.vote_on_sighting(uuid, public.vote_type, double
 -- Users must be able to delete their account themselves from Settings.
 -- A saved account must have signed in with its password in the last 10
 -- minutes, so someone holding an unlocked phone can't delete it. An anonymous
--- account has no password and can always delete itself.
+-- account has no password and can delete itself without one. A blocked account
+-- waits until its block ends.
 --   saved accounts first: await supabase.auth.signInWithPassword({ email: loginId, password, options: { captchaToken } })
 --   await supabase.rpc('delete_my_account'); await supabase.auth.signOut({ scope: 'local' })
 create function public.delete_my_account()
@@ -616,6 +617,11 @@ begin
              where u.id = auth.uid() and nullif(u.email, '') is not null)
      and not public.signed_in_with_password_recently() then
     raise exception 'Enter your password again to delete your account.';
+  end if;
+
+  -- Not while a moderator blocks it. The app says so before it asks.
+  if moderation.is_blocked(auth.uid()) then
+    raise exception 'A blocked account can''t be deleted before its block ends.';
   end if;
 
   -- The photos of its active reports go too; the reports stay.
@@ -3820,9 +3826,11 @@ $$;
 -- Always 56 characters, "s.2027-01-06.<43 characters>", so that Supabase's log
 -- of the answers' lengths says nothing. The first one says what it means:
 --   n  not blocked; the rest is made up
---   b  blocked until that date; this browser gets no marker, its rest is made up
---   m  blocked, and this browser gets the marker: the date and its signature
---   d  the same, and the account waits to be deleted
+--   m  blocked, and this browser gets the marker: the date and its signature.
+--      Every browser that is signed in to the account gets it, also one that
+--      logs in during the block
+--   d  the same, and the account waits to be deleted until this browser has it
+--   b  blocked, but there is no marker key: the rest is made up
 --   l  the block until that date was lifted; the rest is made up
 create function public.blocked_until(who public.profiles)
 returns text
@@ -3842,9 +3850,9 @@ begin
     if found then
       ends := block.until;
       state := case when block.lifted then 'l' else 'b' end;
-      if not block.lifted and moderation.code('browser', auth.jwt() ->> 'session_id') = any(block.browsers)
-         and moderation.marker(block.until) is not null then
-        state := case when block.waits then 'd' else 'm' end;
+      if not block.lifted and moderation.marker(block.until) is not null then
+        state := case when block.waits and moderation.code('browser', auth.jwt() ->> 'session_id') = any(block.browsers)
+                      then 'd' else 'm' end;
         signature := moderation.marker(block.until);
       end if;
     end if;
