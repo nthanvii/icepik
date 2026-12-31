@@ -3,7 +3,9 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import { authErrorCode } from "@/lib/accounts";
+import { tellServer } from "@/lib/block";
 import { errorKey, type ErrorCode } from "@/lib/errors";
+import { featureOn } from "@/lib/features";
 import { useT } from "@/lib/i18n/react";
 import type { Client } from "@/lib/supabase/client";
 import { Captcha, captchaEnabled } from "./captcha";
@@ -22,6 +24,10 @@ type Found = { attempt: number; result: "no-session" | "error" };
 // then would replace it, and an unsaved anonymous account can't be recovered.
 // So every attempt asks getSession() first, and creates an account only when
 // it finds no session and no error.
+//
+// Nor in a browser with the marker of a block (lib/block.ts): there the server
+// is asked once more, because another tab may have got it. MapApp then takes
+// this away.
 export function AccountStarter({
   supabase,
   onSession,
@@ -48,7 +54,9 @@ export function AccountStarter({
     if (checked.current === attempt) return;
     checked.current = attempt;
 
-    void supabase.auth.getSession().then(({ data, error }) => {
+    const marker = featureOn("moderation") ? tellServer() : null;
+    void supabase.auth.getSession().then(async ({ data, error }) => {
+      if (!error && !data.session && (await marker)) return;
       if (error) setFound({ attempt, result: "error" });
       else if (data.session) onSession(data.session.user);
       else setFound({ attempt, result: "no-session" });

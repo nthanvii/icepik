@@ -19,10 +19,13 @@ import {
   recoveryKeyGroups,
   usernameOf,
 } from "@/lib/accounts";
+import { markerBefore, untilMsg, useMarker, withUntil } from "@/lib/block";
 import { callErrorCode, type ErrorCode } from "@/lib/errors";
 import { enterToNextEmpty, useFocusInvalid } from "@/lib/focus";
 import type { MessageKey } from "@/lib/i18n/core";
+import { formatBlockEnd } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
+import { logIn as logInHere } from "@/lib/log-in";
 import { runAction } from "@/lib/run-action";
 import type { Client } from "@/lib/supabase/client";
 import {
@@ -186,6 +189,7 @@ export function ForgotPassword({
   supabase,
   user,
   activePosts,
+  onNotice,
   onBusy,
   onBack,
   onKey,
@@ -193,6 +197,7 @@ export function ForgotPassword({
   supabase: Client;
   user: User | null;
   activePosts: number;
+  onNotice: (message: Msg) => void;
   onBusy: (busy: boolean) => void;
   onBack: () => void;
   onKey: (shown: ShownKey) => void;
@@ -217,6 +222,9 @@ export function ForgotPassword({
       ? { "aria-invalid": true, "aria-describedby": errorId }
       : {};
   const unsaved = user?.is_anonymous ?? false;
+  // In a browser with the marker of a block, another account can't be used
+  // after the reset either: said before it starts.
+  const marker = useMarker();
 
   async function reset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -238,6 +246,11 @@ export function ForgotPassword({
     setBusy(true);
     setMessage(null);
     setField(null);
+    const blockedUntil = await markerBefore(supabase, user !== null);
+    if (blockedUntil && !marker) {
+      setBusy(false);
+      return setMessage(untilMsg("settings.accountBlocked", blockedUntil));
+    }
     const name = normalizeUsername(username);
     const online = navigator.onLine;
     const result = await runAction(() =>
@@ -249,11 +262,16 @@ export function ForgotPassword({
     );
     // Signs in with the new password and this form's CAPTCHA token, which the
     // reset doesn't use.
-    const logIn = () =>
-      Promise.race([
-        signInWithPasswordAgain(supabase, loginIdFor(name), password, captcha.options),
-        new Promise<{ code?: string }>((resolve) => window.setTimeout(() => resolve({}), SIGN_IN_WAIT_MS)),
+    const logIn = async () => {
+      const error = await Promise.race([
+        logInHere(supabase, user !== null, loginIdFor(name), password, captcha.options),
+        new Promise<{ code?: string; blockedUntil?: string }>((resolve) =>
+          window.setTimeout(() => resolve({}), SIGN_IN_WAIT_MS),
+        ),
       ]);
+      if (error?.blockedUntil) onNotice(untilMsg("error.accountBlockedHere", error.blockedUntil));
+      return error;
+    };
     if (!result.ok) {
       // Whether the new password works says whether the reset did.
       if (online && (MAYBE_RESET.has(result.code) || (unsure.current && result.code === "recoveryNoMatch"))) {
@@ -263,6 +281,11 @@ export function ForgotPassword({
           const { data: key } = await supabase.rpc("create_recovery_key");
           setBusy(false);
           if (key) return onKey({ key, reason: "reset", username: name, signedIn: true });
+          return setMessage(errorMsg("recoveryKeyNotReplaced"));
+        }
+        // The new password works, only not in this browser.
+        if (error.blockedUntil) {
+          setBusy(false);
           return setMessage(errorMsg("recoveryKeyNotReplaced"));
         }
         unsure.current = error.code !== "invalid_credentials";
@@ -297,6 +320,7 @@ export function ForgotPassword({
             <li>{activePosts ? tp("recovery.unsavedWarningPosts", activePosts) : t("recovery.unsavedWarning")}</li>
           </ul>
         ) : null}
+        {marker ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         <label>
           {t("recovery.resetUsernameLabel")}
           <input
@@ -358,7 +382,7 @@ export function ForgotPassword({
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {t(message.key, message.values)}
+            {t(message.key, withUntil(message.values))}
           </p>
         ) : null}
         <FormActions
@@ -416,6 +440,8 @@ export function MakeRecoveryKey({
     setBusy(true);
     setMessage(null);
     setWrongPassword(false);
+    // It signs in once more: the last moment to get the marker of a block.
+    await markerBefore(supabase, true);
     const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
     captcha.used();
     if (error) {

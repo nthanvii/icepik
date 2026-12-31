@@ -11,8 +11,10 @@ import {
   loginIdFor,
   normalizeUsername,
 } from "@/lib/accounts";
+import { markerBefore, untilMsg, withUntil } from "@/lib/block";
 import { enterToNextEmpty, useFocusInvalid } from "@/lib/focus";
 import { useT } from "@/lib/i18n/react";
+import { logIn as logInHere } from "@/lib/log-in";
 import {
   AccountCard,
   CURRENT_PASSWORD,
@@ -68,6 +70,13 @@ export function SaveAccount({
     setBusy(true);
     setMessage(null);
     setField(null);
+    // Not in a browser with the marker of a block. This is also the last moment
+    // to get it: saving signs in once more.
+    const blockedUntil = await markerBefore(supabase, true);
+    if (blockedUntil) {
+      setBusy(false);
+      return setMessage(untilMsg("settings.accountBlocked", blockedUntil));
+    }
     // Same user id: posts and votes stay with the account.
     const { error } = await supabase.auth.updateUser({ email: loginIdFor(username), password });
     const signIn = async () => {
@@ -155,7 +164,7 @@ export function SaveAccount({
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {t(message.key, message.values)}
+            {t(message.key, withUntil(message.values))}
           </p>
         ) : null}
         <FormActions
@@ -211,10 +220,11 @@ export function LogIn({
     setBusy(true);
     setMessage(null);
     setWrong(false);
-    const error = await signInWithPasswordAgain(supabase, loginIdFor(username), password, captcha.options);
+    const error = await logInHere(supabase, user !== null, loginIdFor(username), password, captcha.options);
     captcha.used();
     if (error) {
       setBusy(false);
+      if (error.blockedUntil) return setMessage(untilMsg("error.accountBlockedHere", error.blockedUntil));
       setWrong(error.code === "invalid_credentials");
       focusInvalid(form, CURRENT_PASSWORD);
       return setMessage(errorMsg(authErrorCode(error)));
@@ -283,7 +293,7 @@ export function LogIn({
         {captcha.widget}
         {message ? (
           <p id={errorId} className="form-error" role="alert">
-            {t(message.key, message.values)}
+            {t(message.key, withUntil(message.values))}
           </p>
         ) : null}
         <FormActions

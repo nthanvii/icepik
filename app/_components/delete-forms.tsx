@@ -5,9 +5,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { authErrorCode, usernameOf } from "@/lib/accounts";
 import { deleteRowsAgain, disableAlerts } from "@/lib/alerts/client";
 import { forgetEmojiOf } from "@/lib/avatar";
+import { markerBefore, useMarker } from "@/lib/block";
 import { clearDeviceStorage } from "@/lib/device-storage";
 import { callErrorCode } from "@/lib/errors";
 import { useFocusInvalid } from "@/lib/focus";
+import { formatBlockEnd } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { forgetSession } from "@/lib/supabase/client";
 import {
@@ -22,6 +24,13 @@ import {
 } from "./account-form-parts";
 import { HoldButton } from "./hold-button";
 import type { SettingsProps } from "./settings-dialog";
+
+// Only in a browser with the marker of a block (lib/block.ts): it stays.
+function MarkerStays() {
+  const { t } = useT();
+  const marker = useMarker();
+  return marker ? <p>{t("settings.markerStays", { until: formatBlockEnd(marker) })}</p> : null;
+}
 
 // How long the red buttons are held before the step that deletes.
 const DELETE_HOLD_SECONDS = 10;
@@ -76,6 +85,8 @@ export function DeleteAccount({
     setBusy(true);
     setMessage(null);
     setWrongPassword(false);
+    // The last moment to get the marker of a block.
+    await markerBefore(supabase, user !== null);
     if (loginId !== null) {
       const error = await signInWithPasswordAgain(supabase, loginId, password, captcha.options);
       captcha.used();
@@ -115,6 +126,7 @@ export function DeleteAccount({
       <div className="form">
         <h3>{t("settings.deleteTitle")}</h3>
         <p>{t("settings.deleteWarning")}</p>
+        <MarkerStays />
         <HoldButton
           seconds={DELETE_HOLD_SECONDS}
           label={t("settings.deleteSubmit")}
@@ -139,6 +151,7 @@ export function DeleteAccount({
     >
       <h3>{t("settings.deleteTitle")}</h3>
       <p>{t("settings.deleteWarning")}</p>
+      <MarkerStays />
       {loginId !== null ? (
         <>
           {/* Tells password managers which saved login to fill. */}
@@ -197,6 +210,8 @@ export function ClearDevice({
 
   async function clearDevice() {
     setBusy(true);
+    // The last moment to get the marker of a block.
+    await markerBefore(supabase, user !== null);
     // Push alerts first, so the server's copy is deleted with the stored id and
     // secret before anything is cleared ("Keep the server in step").
     await disableAlerts();
@@ -218,6 +233,7 @@ export function ClearDevice({
     <div className="form">
       <h3>{t("settings.clearTitle")}</h3>
       <p>{usernameOf(user) ? t("settings.clearIntroSaved") : t("settings.clearIntroAnonymous")}</p>
+      <MarkerStays />
       {held ? (
         <>
           <p ref={question} className="last-question" tabIndex={-1}>

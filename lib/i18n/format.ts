@@ -14,6 +14,14 @@ export function formatTime(date: Date | string | number, language: ActiveLanguag
   return new Date(date).toLocaleTimeString(language.locale, { hour: "numeric", minute: "2-digit" });
 }
 
+// "January 5, 7:00 PM": when a block ends, on this device's clock. A block's
+// date is a day in UTC, and it ends as that day begins.
+export function formatBlockEnd(date: string, language: ActiveLanguage = activeLanguage()) {
+  const end = new Date(`${date}T00:00:00Z`);
+  const day = end.toLocaleDateString(language.locale, { month: "long", day: "numeric" });
+  return `${day}, ${formatTime(end, language)}`;
+}
+
 export function formatNumber(
   value: number,
   options?: Intl.NumberFormatOptions,

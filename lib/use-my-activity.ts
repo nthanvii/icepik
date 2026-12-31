@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readProfile, tellServer } from "@/lib/block";
+import { featureOn } from "@/lib/features";
 import type { Client } from "@/lib/supabase/client";
 import type { VoteType } from "@/lib/sightings";
 
-export type ProfileTotals = { sightings_posted: number; votes_cast: number };
+// blocked_until: what the database says about the account's own block
+// (lib/block-answer.ts), only with the moderation feature.
+export type ProfileTotals = { sightings_posted: number; votes_cast: number; blocked_until?: string | null };
+
+// How often ICEPik's server hears what the profile says about a block, while
+// the page stays open: with the first answer, and then once an hour. For
+// everybody alike (app/actions/block.ts).
+const TELL_AGAIN_MS = 60 * 60_000;
 
 type Activity = {
   userId: string;
@@ -34,17 +43,26 @@ export function useMyActivity(supabase: Client | null, userId: string | null) {
     account.current = userId;
   }, [userId]);
 
-  const reload = useCallback(async () => {
-    if (!supabase || !userId) return;
+  const told = useRef<{ userId: string; at: number } | null>(null);
+  // The profile that came, or null. tell: the server hears of it in any case.
+  const reload = useCallback(async (tell = false) => {
+    if (!supabase || !userId) return null;
     const queue: Change[] = [];
     inFlight.current.add(queue);
     const [posts, votes, profile] = await Promise.all([
       supabase.from("sighting_reporters").select("sighting_id"),
       supabase.from("sighting_votes").select("sighting_id, vote"),
-      supabase.from("profiles").select("sightings_posted, votes_cast").maybeSingle(),
+      readProfile(supabase),
     ]);
     inFlight.current.delete(queue);
-    if (account.current !== userId) return;
+    if (account.current !== userId) return null;
+    if (featureOn("moderation") && profile.data) {
+      const last = told.current;
+      if (tell || last?.userId !== userId || Date.now() - last.at > TELL_AGAIN_MS) {
+        told.current = { userId, at: Date.now() };
+        void tellServer(profile.data.blocked_until);
+      }
+    }
     setActivity((activity) => {
       // What couldn't be read stays as it was.
       const before = rowsOf(userId, activity);
@@ -56,6 +74,7 @@ export function useMyActivity(supabase: Client | null, userId: string | null) {
       };
       return queue.reduce((current, change) => ({ ...current, ...change(current) }), loaded);
     });
+    return profile.data;
   }, [supabase, userId]);
 
   useEffect(() => {

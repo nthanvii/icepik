@@ -3,6 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usernameOf } from "@/lib/accounts";
+import { useMarker } from "@/lib/block";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { type MessageKey } from "@/lib/i18n/core";
 import { useT } from "@/lib/i18n/react";
@@ -312,6 +313,7 @@ export function SettingsDialog(outerProps: Props) {
           supabase={supabase}
           user={user}
           activePosts={props.activePosts}
+          onNotice={onNotice}
           onBusy={props.onBusy}
           onBack={() => go("login", '[data-opens="forgot"]')}
           onKey={showKey}
@@ -432,15 +434,17 @@ function SettingsShell({
 function ProfileCard({ user, avatar }: Pick<Props, "user" | "avatar">) {
   const { t } = useT();
   const username = usernameOf(user);
+  // No account, and none is being made (lib/block.ts).
+  const none = useMarker() !== null && !user;
   return (
     <div className="settings-profile">
       <ProfileAvatar avatar={avatar} className="avatar-large" />
       <span className="settings-profile-text">
         <span className="settings-profile-name">
-          {username ?? (user ? t("settings.profileAnonymous") : t("settings.profileSettingUp"))}
+          {username ?? (user || none ? t("settings.profileAnonymous") : t("settings.profileSettingUp"))}
         </span>
         <span className="settings-profile-status">
-          {username ? t("settings.profileSaved") : t("settings.profileDeviceOnly")}
+          {username ? t("settings.profileSaved") : t(none ? "settings.summaryAccountNotSaved" : "settings.profileDeviceOnly")}
         </span>
       </span>
     </div>

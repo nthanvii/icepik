@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usernameOf } from "@/lib/accounts";
+import { useMarker } from "@/lib/block";
 import { useAlertSettings, useAlertSupport } from "@/lib/alerts/client";
 import {
   useThemeChoice,
@@ -16,6 +17,7 @@ import { useBackStep } from "@/lib/use-back-layers";
 import { startAtTop } from "@/lib/focus";
 import type { MessageKey, Values } from "@/lib/i18n/core";
 import { languageInfo } from "@/lib/i18n/languages";
+import { formatBlockEnd } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { PlacesList, type PlaceSaid } from "./places-list";
 import { SettingsDialog, type SettingsProps } from "./settings-dialog";
@@ -501,7 +503,14 @@ function AccountStep({
   const { t, tr } = useT();
   const user = settings?.user ?? null;
   const username = usernameOf(user);
-  const options: AccountChoice[] = username ? ["keep", "login"] : ["anonymous", "login", "create"];
+  // In a browser with the marker of a block, no account can be saved
+  // (lib/block.ts).
+  const marker = useMarker();
+  const options: AccountChoice[] = username
+    ? ["keep", "login"]
+    : marker
+      ? ["anonymous", "login"]
+      : ["anonymous", "login", "create"];
   const [message, setMessage] = useState<Line>(null);
   const name = useId();
   const messageId = useId();
@@ -580,6 +589,7 @@ function AccountStep({
             <p>{t("setup.accountKinds")}</p>
           </>
         )}
+        {marker ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         <fieldset className="setup-choices">
           <legend className="visually-hidden">{t("setup.accountLegend")}</legend>
           {options.map((option) => (

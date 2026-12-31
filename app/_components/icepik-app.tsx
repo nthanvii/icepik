@@ -1,6 +1,7 @@
 "use client";
 
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { setMarker, tellServer } from "@/lib/block";
 import { readSetupDone, useAcceptedPolicyVersion } from "@/lib/device-storage";
 import { useCleanDoubleClicks } from "@/lib/double-click";
 import { askAgainForSightings } from "@/lib/first-sightings";
@@ -17,8 +18,27 @@ import { POLICY_VERSION } from "./policy-version";
 import { TranslationServerContext } from "./translation-server-context";
 
 // language: what the server picked, with the terms' texts. photos and
-// translation: whether it can store photos and translate.
-export function IcepikApp({ language, photos, translation }: { language: PageLanguage; photos: boolean; translation: boolean }) {
+// translation: whether it can store photos and translate. blockedUntil: the
+// date of this browser's marker. staleMarker: it has one that no longer counts
+// (lib/block-marker.ts).
+export function IcepikApp({
+  language,
+  photos,
+  translation,
+  blockedUntil,
+  staleMarker,
+}: {
+  language: PageLanguage;
+  photos: boolean;
+  translation: boolean;
+  blockedUntil: string | null;
+  staleMarker: boolean;
+}) {
+  // Before the map shows. A page can't delete a cookie: a server action does.
+  useLayoutEffect(() => setMarker(blockedUntil), [blockedUntil]);
+  useEffect(() => {
+    if (staleMarker) void tellServer();
+  }, [staleMarker]);
   const accepted = useAcceptedPolicyVersion();
   const agreed = accepted === POLICY_VERSION;
   // Someone who agreed before has them on their way already

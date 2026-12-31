@@ -41,6 +41,17 @@ import {
 } from "@/lib/device-storage";
 import { usePressUnderPhoto, useSecondPress } from "@/lib/double-press";
 import { usernameOf } from "@/lib/accounts";
+import {
+  later,
+  markerNow,
+  maybeBlocked,
+  ownBlock,
+  setMarker,
+  untilMsg,
+  useMarker,
+  withUntil,
+  type Refusal,
+} from "@/lib/block";
 import { useAlertSettings } from "@/lib/alerts/client";
 import { useNearbyNotice } from "@/lib/alerts/nearby";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -60,6 +71,7 @@ import { clientCode, useClient } from "@/lib/supabase/client-code";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { endedElsewhere } from "@/lib/supabase/renewals";
 import { findReport, type SentReport } from "@/lib/find-report";
+import { useHiddenNotice } from "@/lib/use-hidden-notice";
 import { useLiveSightings } from "@/lib/use-live-sightings";
 import { useMeasured } from "@/lib/use-measured";
 import { useMyActivity } from "@/lib/use-my-activity";
@@ -114,6 +126,8 @@ const ZOOM_SHOWN_MS = 5000;
 const ROAM_REST_MS = 500;
 // How long "Submit a report" waits for the account at most.
 const ACCOUNT_WAITS_MS = 1000;
+// How long a refusal waits for the person's profile, which may know more.
+const PROFILE_WAIT_MS = 3000;
 
 // For the terms (map-code.tsx), which reach this screen's files through this one.
 export { loadMapFilesAhead } from "./map-files";
@@ -134,6 +148,7 @@ export function MapApp() {
   const { sightings, loadState, now, upsert, remove, reload, caughtUp, live, lastSync } = useLiveSightings(
     supabase,
     onNewSighting,
+    onMissing,
   );
   const activity = useMyActivity(supabase, user?.id ?? null);
   const photoServer = use(PhotoServerContext);
@@ -298,6 +313,45 @@ export function MapApp() {
     }
   }, [live, lastSync, notice, showNotice]);
 
+  // Until when nobody can post or vote here, or null: this browser's marker,
+  // or the account's own block (lib/block.ts).
+  const marker = useMarker();
+  const { profile, reload: reloadActivity } = activity;
+  const ownUntil = ownBlock(profile?.blocked_until);
+  const blockedUntil = later(marker, ownUntil);
+  // Said when ICEPik opens with the blocked account, or logs in to it. A block
+  // that is made later says nothing by itself: somebody could be watching this
+  // screen for it.
+  const greeted = useRef<string | null>(null);
+  const onProfile = useEffectEvent((userId: string) => {
+    if (greeted.current === userId) return;
+    greeted.current = userId;
+    if (ownUntil) showNotice(untilMsg("error.blocked", ownUntil));
+  });
+  const profileOf = profile && user?.id;
+  useEffect(() => {
+    if (profileOf) onProfile(profileOf);
+  }, [profileOf]);
+  // Somebody tries to post or vote here all the same. Nothing is asked for it:
+  // a request that only blocked people send would show who is blocked.
+  const sayBlocked = (until: string) => showNotice(untilMsg("error.blocked", until));
+  // Whether a refusal was because of a block, and then that is said. The
+  // database gives a blocked account a reason that others get too.
+  async function refusedByBlock(refusal: Refusal) {
+    if (!maybeBlocked(refusal)) return false;
+    let until = refusal.until ?? null;
+    if (until) setMarker(until);
+    else {
+      const loaded = await Promise.race([
+        reloadActivity(true),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), PROFILE_WAIT_MS)),
+      ]).catch(() => null);
+      until = later(markerNow(), ownBlock(loaded?.blocked_until));
+    }
+    if (until) showNotice(untilMsg("error.blocked", until));
+    return until !== null;
+  }
+
   // The account is ready, the location is known, or the searched place is off
   // the map: a message that says otherwise goes.
   const accountReady = Boolean(user);
@@ -338,6 +392,10 @@ export function MapApp() {
   });
   function onNewSighting(sighting: Sighting) {
     nearbyNotice(sighting);
+  }
+  const hiddenNotice = useHiddenNotice({ sightings, posts: activity.posts, onNotice: showNotice });
+  function onMissing(sighting: Sighting, sure: boolean) {
+    hiddenNotice(sighting, sure);
   }
 
   const { onPhotoOpen, isStrayPress } = usePressUnderPhoto();
@@ -718,7 +776,7 @@ export function MapApp() {
 
   // Phones: the account set-up message can cover "Submit a report". While it
   // does, the button is out of the Tab order, like the map buttons under a card.
-  const starterShown = Boolean(supabase && user === null && !starterHidden);
+  const starterShown = Boolean(supabase && user === null && !starterHidden && !marker);
   const starterCovers = useMeasured(
     () => {
       const starter = document.querySelector(".starter")?.getBoundingClientRect();
@@ -932,6 +990,7 @@ export function MapApp() {
 
   function startReport() {
     if (!isSupabaseConfigured) return showNotice(msg("error.notConnected"));
+    if (blockedUntil) return sayBlocked(blockedUntil);
     if (user === undefined) return waitForAccount();
     if (!user) return sayAccountNotReady();
     // Tapped again while it checks the spot near a searched place: stop.
@@ -1063,7 +1122,7 @@ export function MapApp() {
     : null;
 
   const says = notice?.says ?? "";
-  const noticeContent = typeof says === "string" ? says : t(says.key, says.values);
+  const noticeContent = typeof says === "string" ? says : t(says.key, withUntil(says.values));
   const noticeText = noticeContent || (me.status === "asking" && !setupShowing ? t("map.locationAsk") : "");
 
   // Behind Log in and Save account, in Settings and in the setup.
@@ -1275,6 +1334,8 @@ export function MapApp() {
               isMine={activity.posts.has(selected.id)}
               myVote={activity.votes.get(selected.id)}
               signedIn={Boolean(user)}
+              onBlocked={blockedUntil ? () => sayBlocked(blockedUntil) : undefined}
+              onRefused={refusedByBlock}
               position={me.position}
               onClose={card.close}
               onVoted={voted}
@@ -1353,6 +1414,7 @@ export function MapApp() {
         onSent={activity.addPost}
         onPosted={posted}
         onMaybeNotPosted={maybeNotPosted}
+        onRefused={refusedByBlock}
         lastSentRef={lastSent}
         findReport={(sent) => findReport(supabase, sent)}
         photoAccess={photoAccessFor(user, photoServer, now)}
@@ -1464,7 +1526,7 @@ export function MapApp() {
         />
       ) : null}
 
-      {supabase && user === null && !starterHidden ? (
+      {supabase && starterShown ? (
         <AccountStarter
           supabase={supabase}
           onSession={setUser}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { addSightingPhoto } from "@/app/actions/photos";
 import { postSighting } from "@/app/actions/sightings";
+import type { Refusal } from "@/lib/block";
 import { NEARBY_RADIUS_M, PIN_ROUNDING_M, distanceMeters } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
 import { postedAgain, sameSpot, type FindReport, type SentReport } from "@/lib/find-report";
@@ -51,6 +52,7 @@ const SLOW_MS = 30_000;
 const PHOTO_LIMIT_MS = 60_000;
 // Refusals that count for the report's other photos too.
 const NO_PHOTO_AT_ALL: ReadonlySet<ErrorCode> = new Set<ErrorCode>([
+  "blocked",
   "photoAccountTooNew",
   "photoNeedsAccount",
   "photosUnavailable",
@@ -86,6 +88,8 @@ type Props = {
   onPosted: (sighting: Sighting, says: PostedNotice, left?: boolean) => void;
   // The form was closed, and then no answer came, or a no.
   onMaybeNotPosted: () => void;
+  // Whether a refusal was because of a block, and then it's said.
+  onRefused: (refusal: Refusal) => Promise<boolean>;
   // The last report that was sent and isn't known to be posted, also from a
   // form that was closed since. findReport: whether it was, all the same.
   lastSentRef: React.RefObject<SentReport | null>;
@@ -183,6 +187,7 @@ export function ReportForm({
   onSent,
   onPosted,
   onMaybeNotPosted,
+  onRefused,
   lastSentRef,
   findReport,
   onBusy,
@@ -550,6 +555,11 @@ export function ReportForm({
       );
     };
     const says = (photosFailed: boolean): PostedNotice => (changed() ? "postedUnchanged" : photosFailed ? "photosNotAdded" : "posted");
+    // What was typed stays in the form.
+    if (!result.ok && (await onRefused(result))) {
+      setBusy(false);
+      return setSightingsBefore(null);
+    }
     // The form was closed: if the report is on the map all the same, it's said.
     if (!result.ok && left.current) {
       const found = MAYBE_POSTED.has(result.code) ? await findReport(sent!) : null;
@@ -576,6 +586,7 @@ export function ReportForm({
     const allowed = photoAccess.kind === "allowed" ? photos : [];
     let sighting = result.data;
     let failed = allowed.length < photos.length;
+    let refusal: Refusal | null = null;
     for (const [index, photo] of allowed.entries()) {
       setSending({ number: index + 1, count: allowed.length });
       const data = new FormData();
@@ -585,6 +596,7 @@ export function ReportForm({
       if (added?.ok) sighting = added.data;
       else {
         failed = true;
+        if (added) refusal = added;
         // The next one would only wait behind one that hangs.
         if (!added || NO_PHOTO_AT_ALL.has(added.code)) break;
       }
@@ -592,6 +604,7 @@ export function ReportForm({
     setSending(null);
     setBusy(false);
     onPosted(sighting, says(failed));
+    if (refusal) void onRefused(refusal);
   }
 
   return (

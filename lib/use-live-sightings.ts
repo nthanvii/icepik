@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { featureOn } from "@/lib/features";
 import { arrivedSightings, firstSightings, readSightings } from "@/lib/first-sightings";
 import type { Client } from "@/lib/supabase/client";
 import { clientCode } from "@/lib/supabase/client-code";
@@ -13,10 +14,13 @@ type Pins = ReadonlyMap<string, Sighting>;
 
 const pinsById = (sightings: Sighting[]) => new Map(sightings.map((sighting) => [sighting.id, sighting]));
 
-// Without the expired ones. The same map when none has expired: everything
+// Hidden by a moderator: no longer on the map. (1: only its text and photos.)
+const HIDDEN = 2;
+
+// Without the expired and the hidden ones. The same map when none has expired: everything
 // that shows sightings is drawn again only when they change.
 function withoutExpired(pins: Pins, now: number): Pins {
-  const active = [...pins.values()].filter((sighting) => isActive(sighting, now));
+  const active = [...pins.values()].filter((sighting) => isActive(sighting, now) && sighting.hidden !== HIDDEN);
   return active.length === pins.size ? pins : pinsById(active);
 }
 
@@ -48,6 +52,9 @@ async function first() {
 // How long the feed must stay down before it counts as not live, so a
 // backgrounded phone or a quick reconnect doesn't make the list flicker.
 const LIVE_GRACE_MS = 3000;
+// While nothing says which reports a moderator hides, the list is loaded again
+// this often.
+const WITHOUT_REMOVALS_MS = 5 * 60_000;
 
 // Active sightings, kept live: Realtime pushes new pins, new counts, later
 // expiries and deletions. Pins expire without an event, so the clock is
@@ -60,7 +67,14 @@ const LIVE_GRACE_MS = 3000;
 // lastSync is when the last reload worked, so the list can say how old it is.
 // The first load doesn't wait for the Supabase client (supabase is null until
 // its code is here); the reload once Realtime listens closes the gap.
-export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: Sighting) => void) {
+// onMissing hears each one that left the map before it expired: sure when the
+// database said that a moderator hid it, not when it was only missing from a
+// reload.
+export function useLiveSightings(
+  supabase: Client | null,
+  onInsert?: (sighting: Sighting) => void,
+  onMissing?: (sighting: Sighting, sure: boolean) => void,
+) {
   // Often here before the screen is: then it is drawn with them at once.
   const [arrived] = useState(() => arrivedSightings());
   // Never holds an expired one.
@@ -83,9 +97,29 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
   // The latest reload whose answer is on the map.
   const shown = useRef(0);
   const insertListener = useRef(onInsert);
+  const missingListener = useRef(onMissing);
   useEffect(() => {
     insertListener.current = onInsert;
+    missingListener.current = onMissing;
   });
+  // Why one was taken away, as far as it was said.
+  const left = useRef(new Map<string, "deleted" | "hidden">());
+  // What is on the map now, for those that go missing.
+  const onMap = useRef(byId);
+  useEffect(() => {
+    if (featureOn("moderation") && onMap.current !== byId) {
+      const before = onMap.current;
+      const at = Date.now();
+      for (const sighting of before.values()) {
+        const reason = left.current.get(sighting.id);
+        left.current.delete(sighting.id);
+        if (!byId.has(sighting.id) && isActive(sighting, at) && reason !== "deleted") {
+          missingListener.current?.(sighting, reason === "hidden");
+        }
+      }
+    }
+    onMap.current = byId;
+  }, [byId]);
 
   const apply = useCallback((change: Change) => {
     inFlight.current.forEach((queue) => queue.push(change));
@@ -102,7 +136,13 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
     [apply],
   );
 
-  const remove = useCallback((id: string) => apply((pins) => void pins.delete(id)), [apply]);
+  const remove = useCallback(
+    (id: string, why: "deleted" | "hidden" = "deleted") => {
+      if (featureOn("moderation") && onMap.current.has(id)) left.current.set(id, why);
+      apply((pins) => void pins.delete(id));
+    },
+    [apply],
+  );
 
   const startDownTimer = useCallback(() => {
     if (downTimer.current !== undefined || !watching.current) return;
@@ -287,6 +327,43 @@ export function useLiveSightings(supabase: Client | null, onInsert?: (sighting: 
       void supabase.realtime.setAuth().catch(() => undefined);
     };
   }, [supabase, reload, upsert, remove, checkHealth]);
+
+  // Which reports a moderator hides comes on a channel of its own, so that a
+  // mistake there can't stop the map. The database sends nothing about a row
+  // that people may no longer read, so it puts the report's id into a table
+  // that is always empty, and takes it out again.
+  useEffect(() => {
+    if (!supabase || !featureOn("moderation")) return;
+    let active = true;
+    let timer: number | undefined;
+    const down = () => {
+      timer ??= window.setInterval(() => void reload(), WITHOUT_REMOVALS_MS);
+    };
+    // Until it is up for the first time.
+    down();
+    const channel = supabase
+      .channel("map-removals")
+      .on<{ sighting_id: string }>(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "map_removals" },
+        ({ old }) => {
+          if (old.sighting_id) remove(old.sighting_id, "hidden");
+        },
+      )
+      .subscribe((status) => {
+        if (!active) return;
+        if (status !== "SUBSCRIBED") return down();
+        window.clearInterval(timer);
+        timer = undefined;
+        // What was missed isn't sent again.
+        void reload();
+      });
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, reload, remove]);
 
   const sightings = useMemo(
     () => [...byId.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),

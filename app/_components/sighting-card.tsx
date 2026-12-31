@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteSighting, voteOnSighting } from "@/app/actions/sightings";
+import type { Refusal } from "@/lib/block";
 import { featureOn } from "@/lib/features";
 import { VOTE_RADIUS_M, distanceMeters, roundCoord } from "@/lib/geo";
 import { errorKey, type ErrorCode } from "@/lib/errors";
@@ -54,6 +55,10 @@ type Props = {
   isMine: boolean;
   myVote: VoteType | undefined;
   signedIn: boolean;
+  // While nobody can vote here because of a block: says so.
+  onBlocked?: () => void;
+  // Whether a refused vote was because of a block, and then it's said.
+  onRefused: (refusal: Refusal) => Promise<boolean>;
   onClose: () => void;
   onVoted: (sighting: Sighting, vote: VoteType) => void;
   onGone: (id: string, code: ErrorCode) => void;
@@ -90,6 +95,8 @@ export function SightingCard({
   isMine,
   myVote,
   signedIn,
+  onBlocked,
+  onRefused,
   onClose,
   onVoted,
   onGone,
@@ -255,8 +262,16 @@ export function SightingCard({
       >
         {isMine ? (
           <OwnSighting sighting={sighting} onDeleted={onDeleted} />
-        ) : signedIn ? (
-          <VoteControls sighting={sighting} position={position} myVote={myVote} onVoted={onVoted} onGone={onGone} />
+        ) : signedIn || onBlocked ? (
+          <VoteControls
+            sighting={sighting}
+            position={position}
+            myVote={myVote}
+            onBlocked={onBlocked}
+            onRefused={onRefused}
+            onVoted={onVoted}
+            onGone={onGone}
+          />
         ) : (
           <p className="detail-note">{t("error.accountSettingUp")}</p>
         )}
@@ -269,9 +284,11 @@ function VoteControls({
   sighting,
   position,
   myVote,
+  onBlocked,
+  onRefused,
   onVoted,
   onGone,
-}: Pick<Props, "sighting" | "position" | "myVote" | "onVoted" | "onGone">) {
+}: Pick<Props, "sighting" | "position" | "myVote" | "onBlocked" | "onRefused" | "onVoted" | "onGone">) {
   const { t } = useT();
   const units = useUnits();
   // What this card found when it looked, and where the blue dot was then.
@@ -351,6 +368,7 @@ function VoteControls({
   }, []);
 
   async function vote(choice: VoteType) {
+    if (onBlocked) return onBlocked();
     setVoting(choice);
     setMessage(null);
     const here = await locate();
@@ -362,7 +380,9 @@ function VoteControls({
     const result = await runAction(() =>
       voteOnSighting({ sightingId: sighting.id, vote: choice, myLat: here.lat, myLng: here.lng }),
     );
+    const blocked = !result.ok && (await onRefused(result));
     setVoting(null);
+    if (blocked) return;
     if (result.ok) onVoted(result.data, choice);
     else if (GONE.has(result.code)) onGone(sighting.id, result.code);
     else setMessage(result.code);

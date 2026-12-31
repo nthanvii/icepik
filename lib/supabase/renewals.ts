@@ -19,6 +19,13 @@ let signUp: AbortController | null = null;
 let refused = false;
 export const endedElsewhere = () => refused;
 
+// The answer to the next password log-in, when it is here already
+// (lib/log-in.ts).
+let answer: unknown = null;
+export const handOver = (session: unknown) => {
+  answer = session;
+};
+
 // The fetch that every client uses for an account's session. The client
 // deletes the session after nearly every refusal of its renewal, so it only
 // hears of the ones above. Any other says nothing about the session (too many
@@ -31,9 +38,12 @@ export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit)
     signUp = new AbortController();
     return fetch(input, { ...init, signal: signUp.signal });
   }
-  const response = await fetch(input, init);
+  const loggingIn = address.includes("/auth/v1/token?grant_type=password");
+  const here = loggingIn ? answer : null;
+  if (here) answer = null;
+  const response = here ? Response.json(here) : await fetch(input, init);
   // Logged in: a sign-up that is answered only now would take its place.
-  if (response.ok && address.includes("/auth/v1/token?grant_type=password")) signUp?.abort();
+  if (response.ok && loggingIn) signUp?.abort();
   if (!address.endsWith("/auth/v1/token?grant_type=refresh_token")) return response;
   refused = false;
   if (response.ok) return response;

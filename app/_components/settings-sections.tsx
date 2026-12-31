@@ -2,6 +2,7 @@
 // is a file of its own (alerts-settings.tsx).
 
 import { usernameOf } from "@/lib/accounts";
+import { useMarker } from "@/lib/block";
 import {
   rememberBackgroundMotion,
   rememberKeepNotices,
@@ -10,6 +11,7 @@ import {
   type SavedPlace,
 } from "@/lib/device-storage";
 import { ONE_MILE_M, distanceMeters } from "@/lib/geo";
+import { formatBlockEnd } from "@/lib/i18n/format";
 import { useT } from "@/lib/i18n/react";
 import { useUnits } from "@/lib/units";
 import { ChevronIcon } from "./icons";
@@ -33,17 +35,21 @@ export function AccountSection({
 }) {
   const { t, tr } = useT();
   const username = usernameOf(user);
+  // In a browser with the marker of a block, only the blocked account can be
+  // used, and no account is made (lib/block.ts).
+  const marker = useMarker();
   return (
     <>
       <section className="pane-group" aria-labelledby="account-title">
         <h4 id="account-title">{username ? t("settings.accountHeadingSaved") : t("settings.accountHeadingDevice")}</h4>
         {username ? (
           <p>{tr("settings.accountSaved", { username }, { name: (c) => <strong translate="no">{c}</strong> })}</p>
-        ) : (
+        ) : marker ? null : (
           <p>{t("settings.accountAnonymous")}</p>
         )}
+        {marker ? <p>{t("settings.accountBlocked", { until: formatBlockEnd(marker) })}</p> : null}
         <div className="button-row">
-          {username ? null : (
+          {username || marker ? null : (
             <button type="button" className="primary-button" data-opens="save" onClick={() => onOpen("save")} disabled={!user}>
               {t("settings.saveAccountButton")}
             </button>
@@ -52,7 +58,7 @@ export function AccountSection({
             {username ? t("settings.loginAnotherButton") : t("settings.loginButton")}
           </button>
         </div>
-        {user === null ? <p className="detail-hint">{t("error.accountSettingUp")}</p> : null}
+        {user === null && !marker ? <p className="detail-hint">{t("error.accountSettingUp")}</p> : null}
       </section>
 
       <section className="pane-group" aria-labelledby="activity-title">

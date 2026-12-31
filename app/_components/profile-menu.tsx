@@ -3,6 +3,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usernameOf } from "@/lib/accounts";
+import { useMarker } from "@/lib/block";
 import type { ProfileAvatar as ProfileAvatarState } from "@/lib/avatar";
 import { focusFirst } from "@/lib/focus";
 import type { MessageKey } from "@/lib/i18n/core";
@@ -63,6 +64,8 @@ export function ProfileMenu({
   // The key of what was said, read aloud; "" for nothing yet.
   const [status, setStatus] = useState<MessageKey | "">("");
   const username = usernameOf(user ?? null);
+  // Without an account, none is being made (lib/block.ts).
+  const marker = useMarker();
   // Whose account it is isn't known yet, for a moment on a slow connection:
   // the menu says nothing about it, in as much space.
   const unread = user === undefined;
@@ -138,7 +141,7 @@ export function ProfileMenu({
               ? "\u00a0"
               : username
                 ? t("profile.statusSaved")
-                : user
+                : user || marker
                   ? t("profile.statusNotSaved")
                   : t("profile.statusSettingUp")}
           </p>
