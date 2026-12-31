@@ -179,6 +179,7 @@ The browser roles have only the rights they need: both may read `sightings` and 
 | `lifted_dates()`, `marker_is_set(p_session)` | Server only (secret key) | For the marker of a block. See "Moderation" below |
 | `mod_challenge`, `mod_login`, `mod_alive`, `mod_read`, `mod_act`, `mod_end` | Anyone, but they only answer the moderation site | Everything the moderation site asks. See "Moderation" below |
 | `mod_photo(p_site_key, p_session, p_photo)` | Server only (secret key) | For the `moderation-photo` function: the file behind a photo's handle |
+| `mod_translate(p_site_key, p_session, p_text, p_again)`, `mod_translated(p_site_key, p_session, p_text, p_ticket, p_answered, p_translated)` | Server only (secret key) | For the `moderation-translate` function: what to do about the text behind a handle, and, once Google has answered, whether the moderator may still see it |
 
 Three times an hour, five more jobs (`rewrite-sightings`, `rewrite-votes`, `rewrite-reporters`, `rewrite-profiles` and `rewrite-push-subscriptions`) write the sightings and the tables that name a person or hold map squares anew, in the order of their ids. So deleted rows are gone from the tables' files too, and of the sightings, who posted, who voted and which squares have alerts Postgres keeps no samples either (`set statistics 0`). A sixth, `purge-webhook-times`, empties `supabase_functions.hooks`, where Supabase notes the time of every call of a database webhook, so of every post, and never deletes it; its first run also ends Postgres's samples of those times. Backups keep deleted rows as long as Supabase keeps the backups.
 
@@ -1099,7 +1100,7 @@ Done on the real project on 17 December 2026.
 
 ## Moderation
 
-A few moderators, chosen by the owner, can take a harmful report off the map, or only its text and photos, and block or delete the account that posted it. They use a site of its own. The database's part is `20270102_moderation.sql`, the site is in `moderation/`, and the app's part is switched off (step 4 below). Until the owner has run `moderation.set_up()`, nothing changes for anybody.
+A few moderators, chosen by the owner, can take a harmful report off the map, or only its text and photos, and block or delete the account that posted it. They use a site of its own. The database's part is `20270102_moderation.sql`, the site is in `moderation/`, and the app's part is switched off (step 5 below). Until the owner has run `moderation.set_up()`, nothing changes for anybody.
 
 ### The rules
 
@@ -1113,7 +1114,8 @@ A few moderators, chosen by the owner, can take a harmful report off the map, or
 - **A blocked account can't be deleted by its person** until the block ends. Every browser that is signed in to it gets the marker, also one that logs in during the block: so whoever logs in on a shared computer blocks that one too, until the same date.
 - **An account that two moderators want deleted** goes at the next clean-up once every browser it is signed in with has the marker and none of its reports is live any more, hidden ones included. When its block ends, it goes in any case.
 - **A block doesn't name the account**: it holds a code, made with a key from the Vault. Once a report has left the map, nothing in these tables ties an account to a place.
-- **Everything is written down** for 90 days: who did what, why and in which hour, but never about whom or which report.
+- **A moderator can have a report's text translated into English**, by pressing “Translate with Google” under it. The original stays. Google gets the text and the language, nothing else. A text on the map uses the same saved translation as ICEPik's readers. The translation of a hidden text, or of one that was taken off, is never saved. Nor is that of an account's other reports, because a moderator could see on the map which pin has one; for those, a saved translation of any pin with the same text is used. A press isn't in the log. Each moderator has 30 presses an hour and 100 a day, and all of them together 7,500 of the 15,000 characters a day that ICEPik may send to Google. The 15,000 is in `app/api/translate/route.ts` and in `mod_translate`: change both together.
+- **Everything else is written down** for 90 days: who did what, why and in which hour, but never about whom or which report.
 
 ### What is stored
 
@@ -1125,6 +1127,8 @@ Everything is in the schema `moderation`, where no role of the API has any right
 | `sessions` | One per moderator, with hashes of its keys. It ends after 10 minutes without use, 2 minutes without a sign of life, or 4 hours |
 | `settings`, `limits` | The site's address, whether it is locked, the times of the last 5 wrong logins; how much each moderator may do in an hour and a day |
 | `log` | See above: 90 days |
+| `translations` | How many texts each moderator had translated in an hour, never which: a day |
+| `translated_characters` | How many of today's characters went to Google for the site: until midnight UTC |
 | `blocks` | The code of the account, the end date, who decided, and always 32 codes, for the browsers it was signed in with (at most the newest 32) and made-up ones: until the end date |
 | `hidden`, `requests`, `picks` | Why a report is hidden, what waits for a second moderator, and what the list shows first: deleted together with the report |
 
@@ -1150,8 +1154,19 @@ If the Vault has a secret called `icepik_moderation_messages_url` (a webhook of 
 
 1. **Run the migration.** In the SQL Editor, run `database/migrations/20270102_moderation.sql` (a fresh project runs `database/icepik_schema.sql` instead, which includes it). The last lines should all say `true`. Whenever an earlier file of that folder runs again, run every later one again after it, this one last: the earlier ones bring back functions that know nothing about hidden reports and blocks.
 2. **Deploy the photo function**, from your own computer, linked as in "Owner steps for push": `npx supabase functions deploy moderation-photo --no-verify-jwt --use-api`. It needs no secret of its own: the database checks the site key and the session. Its log shows only `not_configured`, `lookup_failed`, `file_failed` or `unexpected`, and nothing at all when it works.
-3. **Set up** with the first statement of the table above.
-4. **The app.** Put the marker key that `set_up` showed into ICEPik's Vercel project as `BLOCK_MARKER_KEY` (64 hex characters), in **Production** only, with **Sensitive** turned on. Then switch `moderation` on in `lib/features.ts`, together with the new notice. Without the key no marker counts and nobody is stopped by one; the database still refuses a blocked account.
+3. **The translation function.** Make a Google key of its own as in step 3 of "Owner steps for translation", also restricted to the Cloud Translation API. Save it in Supabase under Edge Functions → Secrets as `MODERATION_GOOGLE_TRANSLATE_KEY`; every function of that project can read it. Then `npx supabase functions deploy moderation-translate --no-verify-jwt --use-api`. The site and its Vercel project never get this key. The function's log shows nothing when it works, and otherwise one of these words, never a text, a length or an id:
+
+   | Word | Meaning |
+   | --- | --- |
+   | `not_configured` | The secret is missing |
+   | `lookup_failed`, `second_look_failed` | The database didn't answer, or the migration hasn't run. After the second one the moderator gets nothing, although Google had answered |
+   | `google_answered_<number>` | Google refused. 403: Google's own daily limit, the billing, or a key that isn't allowed to use this API |
+   | `google_took_too_long`, `no_usable_answer_from_google` | No answer within 8 seconds, or one without a translation |
+   | `unexpected` | Anything else |
+
+   Supabase's own logs keep how long each request and answer was, so all of them have the same length. Google's daily limit (step 3 there) counts both keys together if they are in the same Google project.
+4. **Set up** with the first statement of the table above.
+5. **The app.** Put the marker key that `set_up` showed into ICEPik's Vercel project as `BLOCK_MARKER_KEY` (64 hex characters), in **Production** only, with **Sensitive** turned on. Then switch `moderation` on in `lib/features.ts`, together with the new notice. Without the key no marker counts and nobody is stopped by one; the database still refuses a blocked account.
 
 The app's part, all behind that switch:
 

@@ -228,6 +228,16 @@ nav .tab[aria-current="page"] {
   white-space: pre-wrap;
 }
 
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.badge img {
+  display: block;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -55,7 +55,7 @@ export function show(nodes, focus) {
 }
 
 // While covered, the focus goes there when the cover is lifted.
-function focusOn(target) {
+export function focusOn(target) {
   if (!target) return;
   if (target.tagName === "H1") target.tabIndex = -1;
   if (covered) focusBeforeCover = target;

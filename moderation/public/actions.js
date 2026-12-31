@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { signWithPasskey } from "./passkey.js";
 import { aside, ask, Gone, say, session, show, used, withPasskey } from "./session.js";
 import { T } from "./texts.js";
-import { go, latest, photos, run, stopLoading } from "./views.js";
+import { go, latest, photos, run, stopLoading, translation } from "./views.js";
 
 // One action: the server's question for it, the passkey, the action. Returns
 // the server's answer, or why there is none.
@@ -124,7 +124,7 @@ function showAccount(account, list) {
   const others = account.others.map((other, i) => {
     const id = `other-${i}`;
     const words = other.text === null ? [T.noText, other.photos.length > 0 && T.photoCount(other.photos.length)].filter(Boolean).join(", ") : T.quoted(other.text);
-    return h("li", {}, h("p", { id }, `${T.kinds[other.kind]}: ${words}`), photos(other, id));
+    return h("li", {}, h("p", { id }, `${T.kinds[other.kind]}: ${words}`), other.handle && translation(other.handle, id), photos(other, id));
   });
   const block = (days) =>
     h(

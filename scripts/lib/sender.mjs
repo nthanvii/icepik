@@ -30,6 +30,7 @@ export async function loadSender(name = "push-sightings") {
     VAPID_PRIVATE_JWK: JSON.stringify(await webcrypto.subtle.exportKey("jwk", privateKey)),
     VAPID_SUBJECT: "mailto:test@icepik.invalid",
     PUSH_WEBHOOK_SECRET: SECRET,
+    MODERATION_GOOGLE_TRANSLATE_KEY: "test-google-key",
   };
   let handle;
   let passed = 0;
@@ -53,7 +54,7 @@ export async function loadSender(name = "push-sightings") {
     const log = [];
     const waits = [];
     const real = { fetch, setTimeout, now: Date.now, log: console.log, error: console.error };
-    globalThis.fetch = async (url, init) => answer(String(url), init.body);
+    globalThis.fetch = async (url, init) => answer(String(url), init.body, init);
     globalThis.setTimeout = (done, ms) => {
       waits.push(ms);
       passed += ms;

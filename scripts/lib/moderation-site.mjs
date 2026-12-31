@@ -4,8 +4,10 @@
 //   - a throwaway Postgres with database/icepik_schema.sql, reached through a
 //     socket in a temporary folder, deleted afterwards (as sql-check.mjs does);
 //   - a stand-in for Supabase's API that passes the site's calls on to it, runs
-//     the real photo function (supabase/functions/moderation-photo) and keeps
-//     made-up photo files;
+//     the real photo and translation functions (supabase/functions/moderation-photo
+//     and moderation-translate) and keeps made-up photo files;
+//   - a stand-in for Google's translation: whatever else would leave this
+//     machine is refused;
 //   - the site itself: the files of moderation/public and moderation/api/call.js,
 //     with the headers of moderation/vercel.json;
 //   - a passkey in software, for calls that don't go through a browser.
@@ -21,6 +23,7 @@ import { join } from "node:path";
 
 export const PUBLIC_KEY = "sb_publishable_made_up";
 const SECRET_KEY = "sb_secret_made_up";
+export const GOOGLE_KEY = "made_up_google_key";
 const root = new URL("../../", import.meta.url);
 
 // What Supabase adds to Postgres, as far as the schema needs it.
@@ -133,11 +136,30 @@ const listen = (handler) =>
     server.listen(0, "127.0.0.1", () => resolve({ server, port: server.address().port }));
   });
 
+// In place of Google. asked: every request that would have reached it. answer:
+// what it says, which a check can change; it can also take its time.
+export const inEnglish = (text) => `In English: ${text}`;
+function startGoogle() {
+  const usual = ({ q }) => Response.json({ data: { translations: [{ translatedText: inEnglish(q), detectedSourceLanguage: "es" }] } });
+  const google = { asked: [], usual, answer: usual };
+  const machine = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const { hostname } = new URL(url instanceof Request ? url.url : url);
+    if (["127.0.0.1", "localhost"].includes(hostname)) return machine(url, init);
+    if (hostname !== "translation.googleapis.com") throw new TypeError("refused");
+    const body = JSON.parse(init.body);
+    google.asked.push({ url: String(url), method: init.method, headers: init.headers, body });
+    return google.answer(body);
+  };
+  return google;
+}
+
 // The stand-in for Supabase's API. calls: every request that reached it.
 export async function startSupabase(database) {
   const calls = [];
   const files = new Map();
-  let photoFunction;
+  const functions = {};
+  const google = startGoogle();
 
   const { server, port } = await listen(async (req, res, body) => {
     const reply = (status, type, content) => res.writeHead(status, { "content-type": type }).end(content);
@@ -157,9 +179,10 @@ export async function startSupabase(database) {
         return reply(400, "application/json", "{}");
       }
     }
-    if (req.url === "/functions/v1/moderation-photo") {
-      calls.push({ name: "moderation-photo", given: JSON.parse(body), key });
-      const answer = await photoFunction(new Request(`http://supabase.invalid${req.url}`, { method: req.method, headers: { "content-type": "application/json" }, body }));
+    const called = req.url.match(/^\/functions\/v1\/(moderation-[a-z]+)$/)?.[1];
+    if (functions[called]) {
+      calls.push({ name: called, given: JSON.parse(body), key });
+      const answer = await functions[called](new Request(`http://supabase.invalid${req.url}`, { method: req.method, headers: { "content-type": "application/json" }, body }));
       return reply(answer.status, answer.headers.get("content-type"), Buffer.from(await answer.arrayBuffer()));
     }
     const file = req.url.match(/^\/storage\/v1\/object\/sighting-photos\/([0-9a-f-]+\.jpg)$/);
@@ -168,10 +191,12 @@ export async function startSupabase(database) {
   });
 
   const url = `http://127.0.0.1:${port}`;
-  const env = { SUPABASE_URL: url, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET_KEY }) };
-  globalThis.Deno = { env: { get: (name) => env[name] }, serve: (handler) => (photoFunction = handler) };
-  await import("../../supabase/functions/moderation-photo/index.ts");
-  return { url, calls, files, stop: () => server.close() };
+  const env = { SUPABASE_URL: url, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET_KEY }), MODERATION_GOOGLE_TRANSLATE_KEY: GOOGLE_KEY };
+  for (const name of ["moderation-photo", "moderation-translate"]) {
+    globalThis.Deno = { env: { get: (what) => env[what] }, serve: (handler) => (functions[name] = handler) };
+    await import(`../../supabase/functions/${name}/index.ts`);
+  }
+  return { url, calls, files, google, stop: () => server.close() };
 }
 
 // The site, with the headers that moderation/vercel.json gives every answer.
@@ -180,7 +205,7 @@ let instances = 0;
 export async function startSite() {
   const config = JSON.parse(readFileSync(new URL("moderation/vercel.json", root), "utf8"));
   const { default: handler } = await import(`../../moderation/api/call.js?instance=${++instances}`);
-  const types = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8" };
+  const types = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png" };
   let current = handler;
   // Everything the server function said, for the search of what mustn't be there.
   const answers = [];
@@ -200,7 +225,7 @@ export async function startSite() {
     }
     const name = path === "/" ? "index.html" : path.slice(1);
     const file = new URL(`moderation/public/${name}`, root);
-    if (!/^[a-z-]+\.(html|js|css)$/.test(name) || !existsSync(file)) return res.writeHead(404, headers).end();
+    if (!/^([a-z-]+\.(html|js|css)|google-translate\/[a-z-]+(@[23]x)?\.png)$/.test(name) || !existsSync(file)) return res.writeHead(404, headers).end();
     return res.writeHead(200, { ...headers, "content-type": types[name.split(".")[1]] }).end(readFileSync(file));
   });
   return {

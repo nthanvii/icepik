@@ -778,7 +778,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const five = db(`select string_agg(description, ',') from (select s.description from public.sightings s join public.sighting_reporters r on r.sighting_id = s.id where r.reporter_id = '${who}' order by moderation.code('other', s.id::text), s.id limit 5) t`).split(",");
     facts.others = five.length === 5 && [...texts(a)].sort().join() === five.filter((text) => text !== "The first of eight reports").sort().join() && texts(a).every((text) => /^Number \d of eight reports$/.test(text));
     facts.same = [...texts(a)].sort().join() === [...texts(b)].sort().join() || `${texts(a)} and ${texts(b)}`;
-    facts.keys = a.account.others.every((one) => Object.keys(one).sort().join() === "kind,photos,text");
+    facts.keys = a.account.others.every((one) => Object.keys(one).sort().join() === "handle,kind,photos,text");
     // In random order: 8 times the same one happens once in 120^7.
     db("delete from moderation.log");
     db("update moderation.limits set an_hour = 100, a_day = 100 where what = 'open'");
@@ -801,7 +801,8 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     report(who, "The other one of these two");
     const facts = () => {
       const { case: handle, case_number: number, ...rest } = opened(ana, "The one that is opened").account;
-      return handle && number && JSON.stringify(rest);
+      // Handles are other ones every time.
+      return handle && number && JSON.stringify(rest, (name, value) => (name === "handle" ? Boolean(value) : value));
     };
     const before = facts();
     db("update public.sightings set dispute_count = 2");
@@ -1260,7 +1261,10 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
   const votes = (who, id) => db(asPerson(who, `select id from public.vote_on_sighting('${id}', 'confirm', 39.95, -75.16)`));
   const blocked = (who) => fails(() => posts(who), "You can post up to 5 sightings an hour. Try again later.");
   const blocks = () => table("select * from moderation.blocks order by until, code nulls first");
-  const full = () => clear() ?? db("delete from auth.sessions; delete from auth.users");
+  const full = () => {
+    clear();
+    db("delete from auth.sessions; delete from auth.users");
+  };
   // Someone who has posted a lot for a long time.
   const regular = (who) => (aged(who, 30, 21), who);
 
@@ -2136,7 +2140,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     pins.slice(8).forEach((id) => db(`update public.sightings set confirm_count = 2 where id = '${id}'`));
     const text = (n, which = "a") => `made up text number ${n} ${which}`;
     // Blocked, blocked and lifted, asked to be deleted, hidden, text taken off.
-    db("update moderation.limits set an_hour = 99, a_day = 99 where an_hour is not null");
+    db("update moderation.limits set an_hour = 99, a_day = 99 where an_hour is not null and what <> 'translate'");
     try {
       [0, 1, 2].forEach((n) => on(ana, text(n), "block"));
       act(ana, "lift", list(ana, "blocks").blocks.find((one) => one.report.text === text(1)).handle);
@@ -2257,6 +2261,261 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("select moderation.unlock()");
     return all(facts);
   });
+  // --- Translations --------------------------------------------------------
+  // What the translation function asks, in one answer as it gets it.
+  const start = (who, handle, again = false, site = SITE) => db(`set local role service_role; ${call("mod_translate", site, who.session, handle, again)}`);
+  const begun = (...what) => JSON.parse(start(...what));
+  const finish = (who, handle, ticket, answered = true, text = "English") => JSON.parse(db(`set local role service_role; ${call("mod_translated", SITE, who.session, handle, ticket, answered, text)}`));
+  // What ICEPik's own server asks for a reader.
+  const reader = (id) => table(`select * from public.start_translation('${id}', 'en', 15000)`)[0];
+  const keptOf = (id) => table(`select language, translated, asked_at is null as done from public.sighting_translations where sighting_id = '${id}'`);
+  const usedToday = () => Number(db("select coalesce(sum(characters_used), 0) from public.translation_usage"));
+  const byModerators = () => Number(db("select coalesce(sum(characters), 0) from moderation.translated_characters"));
+  const fresh = () => {
+    full();
+    db("delete from public.translation_usage; delete from moderation.translated_characters; delete from moderation.translations");
+  };
+
+  await check("Moderation: a text on the map uses the one translation that ICEPik keeps, and its characters count once", () => {
+    fresh();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = report(person(DB), "Tres camionetas en la calle");
+    const handle = shown(ana, "Tres camionetas en la calle").handle;
+    const first = begun(ana, handle);
+    const facts = {
+      ask: (first.state === "ask" && first.original === "Tres camionetas en la calle" && Boolean(first.ticket)) || first,
+      readerWaits: reader(id).state === "wait",
+      wait: begun(ana, handle, true).state === "wait",
+      done: finish(ana, handle, first.ticket, true, "Three vans in the street").ok,
+      kept: JSON.stringify(keptOf(id)) === '[{"language":"en","translated":"Three vans in the street","done":true}]' || keptOf(id),
+      reader: reader(id).translated === "Three vans in the street",
+      other: begun(ben, shown(ben, "Tres camionetas en la calle").handle).translated === "Three vans in the street",
+      once: usedToday() === 27 && byModerators() === 27,
+    };
+    // The other way round: a reader was first.
+    const id2 = report(person(DB), "Una patrulla en la esquina");
+    const asked = reader(id2);
+    db(`select public.finish_translation('${id2}', 'en', '${asked.ticket}', true, 'A patrol at the corner')`);
+    facts.byReader = begun(ana, shown(ana, "Una patrulla en la esquina").handle).translated === "A patrol at the corner" && byModerators() === 27;
+    // Google didn't answer: the next one may ask again.
+    const id3 = report(person(DB), "Una redada en la fábrica");
+    const failed = begun(ana, shown(ana, "Una redada en la fábrica").handle);
+    facts.failed = finish(ana, shown(ana, "Una redada en la fábrica").handle, failed.ticket, false, null).ok && keptOf(id3).length === 0 && reader(id3).state === "ask";
+    // In English already.
+    const id4 = report(person(DB), "It is in English already");
+    const same = shown(ana, "It is in English already").handle;
+    finish(ana, same, begun(ana, same).ticket, true, null);
+    facts.english = (({ state, translated }) => state === "saved" && translated === null)(begun(ana, same)) && keptOf(id4)[0].done;
+    return all(facts);
+  });
+  await check("Moderation: the translation of a hidden text, or of one that was taken off, is never kept, also when it is hidden while Google answers", () => {
+    fresh();
+    const [ana, ben] = [moderator(), moderator()];
+    const off = report(person(DB), "Un texto que se oculta");
+    const taken = confirmed("Un texto que se quita");
+    hide(ana, "Un texto que se oculta");
+    hide(ana, "Un texto que se quita", { take_off: true });
+    const facts = {};
+    for (const [text, id] of [["Un texto que se oculta", off], ["Un texto que se quita", taken]]) {
+      const { handle } = listed(ben, text);
+      const said = begun(ben, handle);
+      facts[text] = (said.state === "ask" && said.original === text && said.ticket === null && keptOf(id).length === 0) || said;
+      facts[`${text}, answered`] = finish(ben, handle, null, true, "Hidden words").ok && keptOf(id).length === 0;
+      facts[`${text}, for readers`] = reader(id).state === "gone" || reader(id);
+      facts[`${text}, again`] = begun(ben, handle).state === "ask";
+    }
+    facts.counted = usedToday() === 2 * (22 + 21) && byModerators() === usedToday();
+    const id = report(person(DB), "Se oculta mientras tanto");
+    const { handle } = shown(ben, "Se oculta mientras tanto");
+    const { ticket } = begun(ben, handle);
+    hide(ana, "Se oculta mientras tanto");
+    facts.meanwhile = Boolean(ticket) && finish(ben, handle, ticket, true, "Hidden meanwhile").ok && keptOf(id).length === 0;
+    facts.nowhere = db("select count(*) from public.sighting_translations") === "0";
+    // Nor does the log know of any of it.
+    facts.log = db("select count(*) from moderation.log where action like '%transl%'") === "0";
+    return all(facts);
+  });
+  await check("Moderation: translating an account's other report leaves no trace on the map, and doesn't tell when it leaves", () => {
+    fresh();
+    const ana = moderator();
+    const who = person(DB);
+    report(who, "The one that is opened");
+    const id = report(who, "Otro texto de la cuenta");
+    report(who);
+    const others = opened(ana, "The one that is opened").account.others;
+    const { handle } = others.find((one) => one.text);
+    const said = begun(ana, handle);
+    const facts = {
+      ask: (said.state === "ask" && said.original === "Otro texto de la cuenta" && said.ticket === null) || said,
+      done: finish(ana, handle, null, true, "Another text").ok,
+      noTrace: keptOf(id).length === 0 && reader(id).state === "ask",
+      noText: others.find((one) => !one.text).handle === null,
+      // It is only good for the text.
+      onlyText: says(act(ana, "hide", handle, { reason: "threat" }), "gone") === true && JSON.parse(db(`set local role service_role; ${call("mod_photo", SITE, ana.session, handle)}`)).code === "gone",
+    };
+    // A reader's request for this very report, on its way or kept, looks the
+    // same as one for another report with the same text.
+    facts.onItsWay = begun(ana, handle).state === "ask";
+    db("delete from public.sighting_translations");
+    const twin = report(person(DB), "Otro texto de la cuenta");
+    db(`insert into public.sighting_translations values ('${twin}', 'en', 'From the twin', null)`);
+    facts.twin = begun(ana, handle).translated === "From the twin";
+    db(`delete from public.sighting_translations; insert into public.sighting_translations values ('${id}', 'en', 'From itself', null)`);
+    facts.itself = begun(ana, handle).translated === "From itself";
+    db("delete from public.sighting_translations");
+    db(`update public.sightings set expires_at = now() where id = '${id}'`);
+    facts.left = begun(ana, handle).state === "ask" || "it says that the report has left the map";
+    db(`update public.sightings set expires_at = now() + interval '1 hour', hidden = 2 where id = '${id}'`);
+    facts.hidden = begun(ana, handle).state === "ask";
+    return all(facts);
+  });
+  await check("Moderation: a moderator can have 30 texts translated in an hour and 100 in a day, counting every press", () => {
+    fresh();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = report(person(DB), "Lo mismo otra vez");
+    db(`insert into public.sighting_translations values ('${id}', 'en', 'The same again', null)`);
+    const handle = shown(ana, "Lo mismo otra vez").handle;
+    const presses = (who, what) => Array.from({ length: 32 }, () => begun(who, what)).filter((said) => said.ok).length;
+    const facts = { hour: presses(ana, handle) === 30, code: says(((s) => ({ ok: s.ok, code: s.code }))(begun(ana, handle)), "limit") };
+    facts.waiting = begun(ana, handle, true).ok === true;
+    facts.others = begun(ben, shown(ben, "Lo mismo otra vez").handle).ok === true;
+    const back = (hours) => db(`delete from moderation.translations; insert into moderation.translations values ${hours.map(([ago, many]) => `('${ana.name}', date_trunc('hour', now()) - interval '${ago} hours', ${many})`).join(", ")}`);
+    back([[1, 29]]);
+    facts.hourBefore = presses(ana, handle) === 1;
+    back([[2, 30], [5, 30], [23, 25]]);
+    facts.day = presses(ana, handle) === 15 || "not 100 a day";
+    // A handle that isn't one counts too, so that nobody can try them out.
+    back([[2, 1]]);
+    facts.madeUp = begun(ana, "x".repeat(64)).code === "gone" && db(`select sum(how_many) from moderation.translations where moderator = '${ana.name}'`) === "2";
+    back([[24, 7], [25, 5], [40, 9]]);
+    db("insert into moderation.translated_characters values ((now() at time zone 'UTC')::date - 1, 50); select moderation.end_what_is_over()");
+    facts.goes = db("select string_agg(how_many::text, ',') from moderation.translations") === "7" && db("select count(*) from moderation.translated_characters where utc_day < (now() at time zone 'UTC')::date") === "0";
+    facts.left = !("translate" in list(ana, "reports").left);
+    return all(facts);
+  });
+  await check("Moderation: all moderators together get 7,500 of the 15,000 characters a day, and no more than the readers leave", () => {
+    fresh();
+    const [ana, ben] = [moderator(), moderator()];
+    const id = report(person(DB), "x".repeat(280));
+    const other = report(person(DB), "Un texto corto");
+    const facts = {};
+    const spent = (moderators, everybody) => db(`delete from public.sighting_translations; delete from public.translation_usage; delete from moderation.translated_characters;
+      insert into moderation.translated_characters values ((now() at time zone 'UTC')::date, ${moderators}); insert into public.translation_usage values ((now() at time zone 'UTC')::date, ${everybody})`);
+    const off = report(person(DB), "y".repeat(280));
+    hide(ana, "y".repeat(280));
+    const [onMapHandle, hiddenHandle, short] = [shown(ana, "x".repeat(280)).handle, listed(ana, "y".repeat(280)).handle, shown(ben, "Un texto corto").handle];
+    for (const [where, handle] of [["map", onMapHandle], ["hidden", hiddenHandle]]) {
+      spent(7220, 7220);
+      facts[`${where}, just enough`] = begun(ana, handle).state === "ask" && usedToday() === 7500 && byModerators() === 7500;
+      spent(7221, 7221);
+      facts[`${where}, one too many`] = begun(ana, handle).code === "day" && usedToday() === 7221 && byModerators() === 7221;
+      spent(0, 14720);
+      facts[`${where}, the readers' day`] = begun(ana, handle).state === "ask" && usedToday() === 15000;
+      spent(0, 14721);
+      facts[`${where}, the readers' day is over`] = begun(ana, handle).code === "day" && usedToday() === 14721 && byModerators() === 0;
+    }
+    spent(7500, 7500);
+    facts.refused = begun(ben, short).code === "day" && keptOf(other).length === 0;
+    facts.readerStill = reader(other).state === "ask";
+    db(`update public.sighting_translations set translated = 'A short text', asked_at = null where sighting_id = '${other}'`);
+    facts.keptStill = begun(ben, short).translated === "A short text";
+    // The same number in the app and in the database.
+    const inApp = Number(readFileSync(new URL("../../app/api/translate/route.ts", import.meta.url), "utf8").match(/DAILY_LIMIT = ([\d_]+)/)[1].replace("_", ""));
+    facts.sameNumber = db("select prosrc from pg_proc where proname = 'mod_translate'").includes(`daily_limit constant integer := ${inApp};`);
+    return all({ ...facts, there: Boolean(id && off) });
+  });
+  await check("Moderation: the translation function gives Google only the text and the language, hands out nothing after a lock or a logout, and logs nothing about it", async () => {
+    fresh();
+    const [ana, ben] = [moderator(), moderator()];
+    const words = 'Dos "agentes" \\ en la calle 🚐';
+    const id = report(person(DB), words);
+    const { handle } = shown(ana, words);
+    const sender = await loadSender("moderation-translate");
+    const asked = [];
+    const google = (text, from = "es", status = 200) => () => Response.json({ data: { translations: [{ translatedText: text, detectedSourceLanguage: from }] } }, { status });
+    let googleSays = google("Two agents");
+    const sizes = new Set();
+    const saving = new Set();
+    const answer = async (url, body, init) => {
+      asked.push({ url, body, headers: init.headers, redirect: init.redirect });
+      if (url.includes("googleapis")) return googleSays();
+      const { p_site_key, p_session, p_text, ...more } = JSON.parse(body);
+      saving.add(Buffer.byteLength(body));
+      const name = url.split("/").at(-1);
+      if (init.headers["accept-encoding"] !== "identity") saving.add("compressed");
+      const said = db(`set local role service_role; ${call(name, p_site_key, p_session, p_text, ...Object.values(more))}`);
+      if (name === "mod_translate") sizes.add(Buffer.byteLength(said));
+      return new Response(said);
+    };
+    const lengths = new Set();
+    const logs = [];
+    const get = async (given = {}, how = answer) => {
+      asked.length = 0;
+      const said = await sender.call({ site_key: SITE, session: ana.session, text: handle, ...given }, how);
+      const body = Buffer.from(await said.answer.arrayBuffer());
+      lengths.add(body.length);
+      logs.push(said.log);
+      return { status: said.status, log: said.log, cache: said.answer.headers.get("cache-control"), said: JSON.parse(body.toString()) };
+    };
+    const forget = () => db("delete from public.sighting_translations; delete from moderation.translations");
+    const is = (said, expected, log = "") => (JSON.stringify(said.said) === JSON.stringify(expected) && said.log === log) || said;
+    const no = (code) => ({ ok: false, code });
+    const line = (error) => JSON.stringify({ event: "moderation-translate", error });
+    const right = await get();
+    const facts = { right: is(right, { ok: true, text: "Two agents" }), store: right.cache === "no-store, no-transform" };
+    const [, toGoogle, last] = asked;
+    facts.google = asked.length === 3 && toGoogle.url === "https://translation.googleapis.com/language/translate/v2" && toGoogle.redirect === "manual";
+    facts.onlyText = toGoogle.body === JSON.stringify({ q: words, target: "en", format: "text" }) || toGoogle.body;
+    facts.headers = JSON.stringify(toGoogle.headers) === '{"content-type":"application/json","X-goog-api-key":"test-google-key"}' || toGoogle.headers;
+    facts.last = last.url.endsWith("/mod_translated") && keptOf(id)[0]?.translated === "Two agents";
+    facts.keyOnlyThere = asked.filter((one) => JSON.stringify(one).includes("test-google-key")).length === 1;
+    facts.saved = is(await get(), { ok: true, text: "Two agents" }) === true && asked.length === 1;
+    forget();
+    googleSays = google(words, "en");
+    facts.english = is(await get(), { ok: true, text: null });
+    forget();
+    googleSays = google("\u0001".repeat(4000));
+    facts.longest = (await get()).said.text?.length === 4000;
+    facts.longestAgain = (await get()).said.text?.length === 4000 && asked.length === 1;
+    for (const [what, how, log] of [
+      ["refused", google("x", "es", 403), "google_answered_403"], ["empty", google("  "), "no_usable_answer_from_google"], ["noLanguage", google("x", ""), "no_usable_answer_from_google"], ["tooLong", google("x".repeat(4001)), "no_usable_answer_from_google"],
+      ["nothing", () => new Response("no"), "no_usable_answer_from_google"], ["broken", () => { throw new Error(`secret ${words}`); }, "no_usable_answer_from_google"],
+    ]) {
+      forget();
+      googleSays = how;
+      facts[what] = is(await get(), no("failed"), line(log)) === true && keptOf(id).length === 0;
+    }
+    // Locked, logged out or taken over while Google answers.
+    const during = async (happens) => {
+      forget();
+      googleSays = () => (happens(), google("Two agents")());
+      return get();
+    };
+    facts.lockedMeanwhile = is(await during(() => db("update moderation.settings set locked = true")), no("closed"));
+    facts.locked = is(await get(), no("closed")) === true && asked.length === 1;
+    db("update moderation.settings set locked = false");
+    facts.loggedOutMeanwhile = is(await during(() => ask("mod_end", SITE, ana.session, null, false)), no("session"));
+    facts.loggedOut = is(await get(), no("session")) === true && asked.length === 1;
+    const { handle: his } = shown(ben, words);
+    forget();
+    googleSays = google("Two agents");
+    const as = { session: ben.session, text: his };
+    facts.noSecondLook = is(await get(as, async (url, ...more) => (url.endsWith("mod_translated") ? new Response("x", { status: 503 }) : answer(url, ...more))), no("failed"), line("second_look_failed"));
+    forget();
+    facts.siteKey = is(await get({ ...as, site_key: "wrong" }), no("closed"));
+    facts.hers = is(await get({ ...as, text: handle }), no("gone"));
+    facts.down = is(await get(as, async () => new Response("x", { status: 503 })), no("failed"), line("lookup_failed"));
+    // A reader's request is on its way: waits, asks nobody, then gives up.
+    forget();
+    reader(id);
+    const waited = await get(as);
+    facts.waits = is(waited, no("failed")) === true && !asked.some((one) => one.url.includes("googleapis")) && asked.length > 5 && db(`select sum(how_many) from moderation.translations where moderator = '${ben.name}'`) === "1";
+    facts.noText = (await get({ text: 5 })).status === 400 && asked.length === 0;
+    facts.long = (await get({ text: "x".repeat(3000) })).status === 400 && asked.length === 0;
+    facts.oneLength = lengths.size === 1 && sizes.size === 1 && saving.size === 1 ? true : { lengths: [...lengths], sizes: [...sizes], saving: [...saving] };
+    facts.logs = !logs.some((one) => one && !/^\{"event":"moderation-translate","error":"[a-z_0-9]+"\}$/.test(one));
+    return all(facts);
+  });
   await check("Moderation: every function refuses a visitor, an account, a moderator without the passkey, a removed one, after logging out and while the site is locked", () => {
     full();
     const [ana, gone, out] = [moderator(), moderator(), moderator()];
@@ -2269,17 +2528,19 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     const choices = { open: { reason: "threat" }, hide: { reason: "threat" }, block: { reason: "threat", days: 1 }, delete: { reason: "threat" } };
     const LISTS = ["reports", "waiting", "hidden", "blocks"];
     const picture = (who, session) => JSON.parse(db(`set local role service_role; ${call("mod_photo", SITE, session, handles[who.name] ?? handle)}`));
+    const english = (who, session) => [["mod_translate", false], ["mod_translated", null, true, "x"]].map(([name, ...more]) => JSON.parse(db(`set local role service_role; ${call(name, SITE, session, handles[who.name] ?? handle, ...more)}`)));
     // Everything with a session, as somebody whose session isn't open.
     const everything = (who, session, code) => {
-      const said = [ask("mod_alive", SITE, session), picture(who, session), ...LISTS.map((name) => ask("mod_read", SITE, session, name)), ...ACTIONS.map((action) => act({ ...who, session }, action, handles[who.name] ?? handle, choices[action] ?? {}))];
+      const said = [ask("mod_alive", SITE, session), picture(who, session), ...english(who, session), ...LISTS.map((name) => ask("mod_read", SITE, session, name)), ...ACTIONS.map((action) => act({ ...who, session }, action, handles[who.name] ?? handle, choices[action] ?? {}))];
       return said.every((one) => says(one, code) === true) || said;
     };
     const facts = { visitor: everything(ana, null, "session"), madeUp: everything(ana, random(), "session") };
     // An account, with everything right but its role.
     const calls = [call("mod_challenge", SITE, null, "login", null, null), call("mod_login", SITE, ana.login_name, ana.password, "x", "x", "x", "x", null), call("mod_alive", SITE, ana.session), call("mod_read", SITE, ana.session, "reports"),
-      call("mod_act", SITE, ana.session, "open", handle, {}, "x", "x", "x", "x"), call("mod_end", SITE, ana.session, ana.lock, true), call("mod_photo", SITE, ana.session, handle)];
+      call("mod_act", SITE, ana.session, "open", handle, {}, "x", "x", "x", "x"), call("mod_end", SITE, ana.session, ana.lock, true), call("mod_photo", SITE, ana.session, handle),
+      call("mod_translate", SITE, ana.session, handle, false), call("mod_translated", SITE, ana.session, handle, null, true, "x")];
     facts.account = calls.every((one) => fails(() => db(`set local role authenticated; ${one}`), "permission denied") === true);
-    facts.photoAsVisitor = fails(() => db(`set local role anon; ${calls.at(-1)}`), "permission denied");
+    facts.serverOnlyAsVisitor = calls.slice(-3).every((one) => fails(() => db(`set local role anon; ${one}`), "permission denied") === true);
     // Her session is stolen, but not her passkey: only looking works.
     facts.noPasskey = ACTIONS.every((action) => says(act({ ...ana, phone: phone() }, action, handle, choices[action] ?? {}), "passkey") === true && says(act(ana, action, handle, choices[action] ?? {}, { answer: [null, null, null] }), "passkey") === true);
     facts.nothingDone = row(id).hidden === 0 && db("select count(*) from moderation.log where action <> 'passkey'") === "0" && blocks().length === 0;
@@ -2290,7 +2551,7 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     db("select moderation.lock()");
     // With a session as if the lock had forgotten it.
     db(`insert into moderation.sessions (moderator, token_hash, secret, seen_at, used_at) values ('${ana.name}', '\\x${hash(ana.session).toString("hex")}', '\\x00', now(), now())`);
-    const said = [ask("mod_alive", SITE, ana.session), picture(ana, ana.session), ask("mod_challenge", SITE, null, "login", null, null), ...LISTS.map((name) => ask("mod_read", SITE, ana.session, name)),
+    const said = [ask("mod_alive", SITE, ana.session), picture(ana, ana.session), ...english(ana, ana.session), ask("mod_challenge", SITE, null, "login", null, null), ...LISTS.map((name) => ask("mod_read", SITE, ana.session, name)),
       ...ACTIONS.map((action) => act(ana, action, handle, choices[action] ?? {}, { question: older(1, ana.session, action, handle, choices[action] ?? {}) }))];
     facts.locked = said.every((one) => says(one, "closed") === true) || said;
     db("select moderation.unlock()");

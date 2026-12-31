@@ -1,6 +1,7 @@
 // The moderation site's one server function. The page talks only to this, and
-// this talks only to our database and its photo function. It has the public
-// key and the site key, never Supabase's secret key. The database decides
+// this talks only to our database and its two functions, for photos and for
+// translations. It has the public key and the site key, never Supabase's secret
+// key or Google's. The database decides
 // everything; here are only the things it can't do itself:
 //
 //   - refusing whatever doesn't come from the site's own page, or has the
@@ -21,6 +22,9 @@ const LOGIN_MS = 1500;
 const START_MS = 300;
 const MAX_BODY = 8192;
 const TIMEOUT_MS = 8000;
+// Longer than the translation function takes at most, and shorter than the 30
+// seconds that vercel.json gives this one.
+const TRANSLATION_MS = 26_000;
 const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
 // --- What a request may hold --------------------------------------------
@@ -30,7 +34,7 @@ const oneOf = (...values) => (value) => values.includes(value);
 const nullOr = (is) => (value) => value === null || is(value);
 const typed = (value) => typeof value === "string" && value.length <= 100;
 const token = encoded(43); // a session's token
-const handle = encoded(64); // a report, photo, block or request, for this session only
+const handle = encoded(64); // a report, photo, text, block or request, for this session only
 const question = encoded(75); // what a passkey signs
 const passkey = { client: encoded(1, 2700), device: encoded(1, 1500) };
 
@@ -48,6 +52,7 @@ const FORMS = {
   alive: { session: token },
   read: { session: token, list: oneOf("reports", "waiting", "hidden", "blocks") },
   photo: { session: token, photo: handle },
+  translate: { session: token, text: handle },
   // The question for one action, and the action with the passkey's answer.
   question: { session: token, action, handle, choices },
   act: { session: token, action, handle, choices, challenge: question, ...passkey, signature: encoded(1, 200) },
@@ -86,12 +91,12 @@ function readConfig() {
   return url && key && siteKey ? { url: url.replace(/\/+$/, ""), key, siteKey } : null;
 }
 
-async function post(config, path, body) {
+async function post(config, path, body, { timeout = TIMEOUT_MS, headers = {} } = {}) {
   return fetch(`${config.url}${path}`, {
     method: "POST",
-    headers: { apikey: config.key, "content-type": "application/json" },
+    headers: { apikey: config.key, "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeout),
   });
 }
 
@@ -183,6 +188,7 @@ const OPERATIONS = {
   alive,
   read: (config, { session, list }) => rpc(config, "mod_read", { p_site_key: config.siteKey, p_session: session, p_list: list }),
   photo,
+  translate,
   question: actionQuestion,
   act: (config, asked) =>
     rpc(config, "mod_act", {
@@ -209,6 +215,17 @@ async function photo(config, { session, photo: which }) {
   }
   const word = (await res.text()).trim();
   return json(asEnded({ ok: false, code: ["closed", "session", "gone"].includes(word) ? word : "unreachable" }));
+}
+
+// The translation function answers with the English text (null: it was English
+// already), or with a code.
+async function translate(config, { session, text }) {
+  // Not compressed: every answer has the same length, for Supabase's logs.
+  const how = { timeout: TRANSLATION_MS, headers: { "accept-encoding": "identity" } };
+  const res = await post(config, "/functions/v1/moderation-translate", { site_key: config.siteKey, session, text }, how);
+  const said = await res.json();
+  if (said?.ok === true) return { ok: true, text: typeof said.text === "string" ? said.text : null };
+  return { ok: false, code: ["closed", "session", "gone", "limit", "day", "failed"].includes(said?.code) ? said.code : "unreachable" };
 }
 
 const handler = {

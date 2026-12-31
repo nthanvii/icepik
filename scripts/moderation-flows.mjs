@@ -16,15 +16,15 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import { cli, fail, summary } from "./lib/cli.mjs";
-import { PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } from "./lib/moderation-site.mjs";
+import { GOOGLE_KEY, inEnglish, PUBLIC_KEY, softwarePasskey, startDatabase, startSite, startSupabase } from "./lib/moderation-site.mjs";
 
 const args = cli({
   name: "moderation-flows",
   about: "the moderation site in a browser, against a throwaway database",
-  flags: { only: "part:login, timing, lists, account, actions, session, clear, lock-keys, lock-buttons, emergency, offline, lock-key, tabs, keyboard, looks", tries: "n:how often each kind of login is timed (15)", shots: "folder:save a picture of every screen", "pg-bin": "folder:Postgres programs" },
+  flags: { only: "part:login, timing, lists, account, translate, actions, session, clear, lock-keys, lock-buttons, emergency, offline, lock-key, tabs, keyboard, looks", tries: "n:how often each kind of login is timed (15)", shots: "folder:save a picture of every screen", "pg-bin": "folder:Postgres programs" },
   example: "node scripts/moderation-flows.mjs --only login",
 });
-const PARTS = ["login", "timing", "lists", "account", "actions", "session", "clear", "lock-keys", "lock-buttons", "emergency", "offline", "lock-key", "tabs", "keyboard", "looks"];
+const PARTS = ["login", "timing", "lists", "account", "translate", "actions", "session", "clear", "lock-keys", "lock-buttons", "emergency", "offline", "lock-key", "tabs", "keyboard", "looks"];
 if (args.only && !PARTS.includes(args.only)) fail("bad-part", `There is no part "${args.only}"`, `Use one of: ${PARTS.join(", ")}`);
 const TRIES = Number(args.tries ?? 15);
 
@@ -67,7 +67,7 @@ async function main() {
     if (args.only && args.only !== part) continue;
     console.log(`-- ${part}`);
     database.db("delete from moderation.sessions");
-    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, actions: actionFlows, session: sessionFlows, clear: clearFlows, "lock-keys": () => lockFlows("keys"), "lock-buttons": () => lockFlows("button"), emergency: emergencyFlows, offline: offlineFlows, "lock-key": lockKeyFlows, tabs: tabFlows, keyboard: keyboardFlows, looks: lookFlows }[part]();
+    await { login: loginFlows, timing: loginTiming, lists: listFlows, account: accountFlows, translate: translateFlows, actions: actionFlows, session: sessionFlows, clear: clearFlows, "lock-keys": () => lockFlows("keys"), "lock-buttons": () => lockFlows("button"), emergency: emergencyFlows, offline: offlineFlows, "lock-key": lockKeyFlows, tabs: tabFlows, keyboard: keyboardFlows, looks: lookFlows }[part]();
   }
   search();
 }
@@ -677,6 +677,183 @@ async function accountFlows() {
   await context.close();
 }
 
+// --- Translations -----------------------------------------------------------
+async function translateFlows() {
+  await world();
+  const { google } = supabase;
+  const ben = await byApi("Tia");
+  const { page, context, problems } = await inBrowser("Tom");
+  const NAME = "Translate with Google";
+  const button = (where) => where.getByRole("button", { name: NAME });
+  const box = (where) => where.locator(".translation");
+  const result = (words) => page.getByText(`“${inEnglish(words)}”`, { exact: true });
+  const kept = () => database.db("select coalesce(string_agg(s.description, ','), '') from public.sighting_translations t join public.sightings s on s.id = t.sighting_id where t.asked_at is null");
+  // Google's answer waits until it is let go.
+  const hold = (answer = google.usual) => {
+    let release;
+    const held = new Promise((done) => (release = done));
+    const come = new Promise((arrived) => (google.answer = async (body) => (arrived(), await held, answer(body))));
+    // Never asked: a mistake here, and not a reason to wait for ever.
+    const never = new Promise((_, refuse) => setTimeout(refuse, 15000, new Error("Google wasn't asked")).unref());
+    never.catch(() => {});
+    return { come: Promise.race([come, never]), release: () => ((google.answer = google.usual), release()) };
+  };
+  const answered = () => page.waitForResponse((response) => response.request().postData()?.includes('"op":"translate"'));
+
+  const door = card(page, TEXTS.door);
+  await door.waitFor();
+  const everyText = async (where, original = ":not(.translation) > .quote") => {
+    const [originals, boxes] = [await where.locator(original).count(), await box(where).count()];
+    return originals > 0 && originals === boxes;
+  };
+  check("a button under every text, and none where there is no text", (await everyText(page)) && (await button(card(page, PLACES.quiet)).count()) === 0);
+  check("nobody is asked before a press", !google.asked.length && !supabase.calls.some((call) => call.name.includes("translat")));
+
+  const request = page.waitForRequest((sent) => sent.postData()?.includes('"op":"translate"'));
+  await button(door).click();
+  check("the English text comes under the original, which stays", (await shown(result(TEXTS.door))) && (await door.getByText(`“${TEXTS.door}”`, { exact: true }).isVisible()) && (await button(door).count()) === 0);
+  const sent = JSON.parse((await request).postData());
+  check("the browser sends the session and a handle, nothing else", Object.keys(sent).sort().join() === "op,session,text" && /^[\w-]{64}$/.test(sent.text) && !JSON.stringify(sent).includes(TEXTS.door));
+  const [asked] = google.asked;
+  check("Google gets the text and the language, nothing else", google.asked.length === 1 && JSON.stringify(asked.body) === JSON.stringify({ q: TEXTS.door, target: "en", format: "text" }) && Object.keys(asked.headers).join() === "content-type,X-goog-api-key", JSON.stringify(asked));
+  const reached = JSON.stringify(supabase.calls.filter((call) => !call.name.startsWith("mod_translate"))) + JSON.stringify(site.answers.map((one) => one.said.toString()));
+  check("Google's key and the text's id never reach the site", asked.headers["X-goog-api-key"] === GOOGLE_KEY && !reached.includes(GOOGLE_KEY));
+  check("the focus goes to the translation", await box(door).evaluate((e) => e === document.activeElement));
+  const badge = door.getByRole("link", { name: "Powered by Google Translate (opens in a new tab)" });
+  const picture = badge.locator("img");
+  const drawn = () => picture.evaluate(async (img) => (await img.decode(), `${new URL(img.currentSrc).pathname} ${img.width}x${img.height} ${img.naturalWidth > 0}`));
+  check("Google's badge beside it, linking to Google", (await badge.getAttribute("href")) === "http://translate.google.com" && (await badge.getAttribute("target")) === "_blank" && (await badge.getAttribute("rel")) === "noreferrer");
+  await page.emulateMedia({ colorScheme: "dark" });
+  check("the badge for dark", await soon(async () => (await drawn()) === "/google-translate/white-regular.png 176x16 true"), await drawn());
+  await page.emulateMedia({ colorScheme: "light" });
+  check("the badge for light", await soon(async () => (await drawn()) === "/google-translate/color-regular.png 176x16 true"), await drawn());
+  check("a text on the map: ICEPik's readers get the same translation", kept() === TEXTS.door);
+
+  // Everything that treats a text treats its translation too.
+  await elsewhere(page);
+  check("covered with the text", !(await result(TEXTS.door).isVisible()));
+  await page.getByRole("button", { name: "Click to go on" }).click();
+  check("and there again after it", await result(TEXTS.door).isVisible());
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await button(door).waitFor();
+  check("gone with the view", (await result(TEXTS.door).count()) === 0);
+  await button(door).click();
+  check("the second time it is the saved one", (await shown(result(TEXTS.door))) && google.asked.length === 1);
+
+  // What can go wrong.
+  const take = card(page, TEXTS.take);
+  const fails = async (what, words) => {
+    await button(take).click();
+    check(`${what}: it says so, and the button is still there`, (await said(page, words)) && (await button(take).evaluate((e) => e === document.activeElement && !e.hasAttribute("aria-disabled"))) && (await box(take).locator("p").count()) === 0);
+  };
+  google.answer = () => new Response("no", { status: 500 });
+  await fails("no answer from Google", "Google’s translation didn’t come. Try again.");
+  google.answer = google.usual;
+  database.db("insert into moderation.translations values ('Tom', date_trunc('hour', now()), 30) on conflict (moderator, hour) do update set how_many = 30");
+  await fails("the moderator's limit", "You have reached your limit for translations. Try again later.");
+  database.db("delete from moderation.translations; insert into moderation.translated_characters values ((now() at time zone 'UTC')::date, 7500) on conflict (utc_day) do update set characters = 7500");
+  await fails("the day's characters", "No more translations today. They start again at midnight UTC.");
+  database.db("delete from moderation.translated_characters");
+  const until = database.db(`select expires_at from public.sightings where description = ${sql(TEXTS.take)}`);
+  database.db(`update public.sightings set expires_at = now() where description = ${sql(TEXTS.take)}`);
+  await fails("a report that has left the map", "This text is no longer there.");
+  database.db(`update public.sightings set expires_at = '${until}' where description = ${sql(TEXTS.take)}`);
+  await context.setOffline(true);
+  await fails("no connection", "The server couldn’t be reached. Try again.");
+  await context.setOffline(false);
+  problems.length = 0; // being offline was the point
+  google.answer = ({ q }) => Response.json({ data: { translations: [{ translatedText: q, detectedSourceLanguage: "en" }] } });
+  await button(take).click();
+  check("a text that is in English already", (await shown(take.getByText("This text is already in English."))) && (await take.getByRole("link").count()) === 0);
+  google.answer = google.usual;
+
+  // Twice quickly is one press.
+  const man = card(page, TEXTS.man);
+  const presses = () => Number(database.db("select sum(how_many) from moderation.translations where moderator = 'Tom'"));
+  const before = [google.asked.length, presses()];
+  await button(man).evaluate((e) => (e.click(), e.click()));
+  check("two quick clicks ask once", (await shown(result(TEXTS.man))) && google.asked.length === before[0] + 1 && presses() === before[1] + 1);
+
+  // An answer that comes late.
+  const north = card(page, TEXTS.north);
+  let slow = hold();
+  await button(north).click();
+  await slow.come;
+  await open(page, "Hidden", "Hidden reports");
+  let late = answered();
+  slow.release();
+  await late;
+  await page.waitForTimeout(200);
+  check("an answer that comes after another list was opened is thrown away", (await result(TEXTS.north).count()) === 0 && (await texts(page.locator("#status"))) === "" && (await page.getByText("No hidden reports.").isVisible()));
+  await open(page, "Reports", "Reports");
+  database.db("delete from public.sighting_translations");
+  slow = hold(() => new Response("no", { status: 500 }));
+  await button(take).click();
+  await slow.come;
+  await open(page, "Hidden", "Hidden reports");
+  late = answered();
+  slow.release();
+  await late;
+  await page.waitForTimeout(200);
+  check("nor does a late failure say anything there", (await texts(page.locator("#status"))) === "");
+  await open(page, "Reports", "Reports");
+  const money = card(page, PLACES.money);
+  slow = hold();
+  await button(money).click();
+  await slow.come;
+  await elsewhere(page);
+  late = answered();
+  slow.release();
+  await late;
+  await page.waitForTimeout(200);
+  check("one that comes under the cover stays under it", !(await result(TEXTS.money).isVisible()));
+  await page.getByRole("button", { name: "Click to go on" }).click();
+  check("and has the focus after it", (await result(TEXTS.money).isVisible()) && (await box(money).evaluate((e) => e === document.activeElement)));
+
+  // Texts that aren't on the map, and the other lists.
+  await ben.act("hide", (await ben.find(TEXTS.north)).handle, { reason: "not_true", take_off: false });
+  await ben.act("hide", (await ben.find(TEXTS.door)).handle, { reason: "not_true" });
+  await ben.act("hide", (await ben.find(TEXTS.man)).handle, { reason: "shows_who", take_off: true });
+  database.db("delete from public.sighting_translations; delete from moderation.translations");
+  for (const words of [TEXTS.door, TEXTS.man]) {
+    const count = google.asked.length;
+    await open(page, "Hidden", "Hidden reports");
+    check(`hidden: ${words}`, (await everyText(page)) && (await button(card(page, words)).click(), await shown(result(words))) && google.asked.length === count + 1);
+  }
+  check("nothing of a hidden text or one that was taken off is kept", kept() === "" && database.db("select count(*) from public.sighting_translations") === "0");
+  await tab(page, "Waiting (new)").or(tab(page, "Waiting")).click();
+  await heading(page, "One request at a time").waitFor();
+  const waits = (await texts(page.locator("main .quote"))).slice(1, -1);
+  await button(page).click();
+  check("waiting", await shown(result(waits)));
+  database.db("delete from public.sighting_translations");
+  await open(page, "Reports", "Reports");
+  await seeAccountOf(page, PLACES.copy);
+  check("an account: a button under each text of its other reports", await everyText(page.locator("main ul"), "p[id]:has-text('“')"));
+  await button(page.getByRole("listitem").first()).click();
+  check("an account: the translation, which isn't kept", (await shown(result(TEXTS.money))) && kept() === "");
+  const opened = await ben.act("open", (await ben.find(PLACES.money)).handle, { reason: "same_text" });
+  await ben.act("block", opened.account.case, { reason: "same_text", days: 1 });
+  await press(page, "Back");
+  await open(page, "Blocks", "Blocks that still hide a report");
+  await button(page).first().click();
+  check("blocks", (await shown(result(TEXTS.money))) && kept() === "");
+
+  // Somebody locks the site while Google answers.
+  await open(page, "Reports", "Reports");
+  slow = hold();
+  await button(take).click();
+  await slow.come;
+  database.db("select moderation.lock()");
+  slow.release();
+  check("locked while Google answers: the login, and nothing of the text", (await shown(heading(page, "Log in"))) && !(await page.content()).includes(TEXTS.take));
+  database.db("select moderation.unlock()");
+
+  check("the log knows nothing of translations", database.db("select count(*) from moderation.log where action like '%transl%'") === "0");
+  check("no errors, no blocked content, nothing fetched elsewhere", !problems.length, problems.join(" | "));
+  await context.close();
+}
+
 // --- Each action ------------------------------------------------------------
 const press = (locator, name) => locator.getByRole("button", { name, exact: true }).click();
 // The request that "Waiting" shows now, as its whole text.
@@ -1000,6 +1177,18 @@ const states = {
   "with a photo": async ({ page }) => {
     await card(page, PLACES.money).getByRole("button", { name: "Show photo" }).click();
     await card(page, PLACES.money).locator("img").waitFor();
+  },
+  "with a translation": async ({ page }) => {
+    await press(card(page, TEXTS.door), "Translate with Google");
+    await page.getByText(inEnglish(TEXTS.door)).waitFor();
+  },
+  "while translating": async (one) => {
+    one.release = await new Promise((resolve) => {
+      one.page.route("**/api/call", (route) => {
+        if (JSON.parse(route.request().postData()).op !== "translate") return route.fallback();
+        resolve(() => route.continue().catch(() => {}));
+      }).then(() => press(card(one.page, TEXTS.take), "Translate with Google"));
+    });
   },
   "with a question open": async ({ page }) => {
     await card(page, TEXTS.door).getByRole("button", { name: "Hide" }).click();
@@ -1555,6 +1744,8 @@ async function lookFlows() {
   await open(page, "Reports", "Reports");
   await card(page, PLACES.money).getByRole("button", { name: "Show photo" }).click();
   await card(page, PLACES.money).locator("img").waitFor();
+  await press(card(page, TEXTS.take), "Translate with Google");
+  await page.getByText(inEnglish(TEXTS.take)).waitFor();
   await look("reports");
 
   await press(card(page, TEXTS.take), "Hide");
@@ -1633,7 +1824,7 @@ function search() {
     if (answer.account && !answer.account.gone) {
       accountsSeen++;
       if (Object.keys(answer.account).sort().join() !== "age,block_needs_second,case,case_number,gone,live,others,posted") problems.add("an account with other members");
-      for (const other of answer.account.others) if (Object.keys(other).sort().join() !== "kind,photos,text") problems.add("an account's report with a place or a time");
+      for (const other of answer.account.others) if (Object.keys(other).sort().join() !== "handle,kind,photos,text") problems.add("an account's report with a place or a time");
       if (Object.values(PLACES).some((place) => text.includes(place))) problems.add("a place in an account");
     }
   }

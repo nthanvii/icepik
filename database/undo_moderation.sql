@@ -349,6 +349,8 @@ drop function if exists public.mod_read(text, text, text);
 drop function if exists public.mod_act(text, text, text, text, jsonb, text, text, text, text);
 drop function if exists public.mod_end(text, text, text, boolean);
 drop function if exists public.mod_photo(text, text, text);
+drop function if exists public.mod_translate(text, text, text, boolean);
+drop function if exists public.mod_translated(text, text, text, timestamptz, boolean, text);
 drop function if exists public.blocked_until(public.profiles);
 drop function if exists public.lifted_dates();
 drop function if exists public.marker_is_set(uuid);

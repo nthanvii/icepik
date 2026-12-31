@@ -2,7 +2,7 @@
 // photo is fetched when somebody asks to see it.
 import { answer, hideReport, lift, restore, seeAccount } from "./actions.js";
 import { h } from "./dom.js";
-import { ask, Gone, photoUrl, say, session, show, used } from "./session.js";
+import { ask, focusOn, Gone, photoUrl, say, session, show, used } from "./session.js";
 import { T } from "./texts.js";
 
 // What the latest answer said about the others, for the list of views.
@@ -46,7 +46,7 @@ export function photos(report, about) {
             }
             box.append(...images);
             button.remove();
-            box.focus();
+            focusOn(box);
           } finally {
             busy = false;
           }
@@ -56,6 +56,63 @@ export function photos(report, about) {
   );
   box.append(button);
   return box;
+}
+
+// The button under a report's text, and in its place then what Google makes of
+// it. The original stays above. about: the id of what it belongs to.
+export function translation(handle, about) {
+  const box = h("div", { class: "translation", tabindex: "-1" });
+  let busy = false;
+  const button = h(
+    "button",
+    {
+      type: "button",
+      class: "link",
+      "aria-describedby": about,
+      onclick: () =>
+        run(async () => {
+          if (busy) return;
+          busy = true;
+          button.setAttribute("aria-disabled", "true");
+          say(T.pleaseWait);
+          try {
+            const said = await ask({ op: "translate", text: handle });
+            // Something else is shown by now: thrown away.
+            if (!button.isConnected) return;
+            if (!said.ok) return say(T.notTranslated[said.code] ?? T.notTranslated.failed);
+            used();
+            say();
+            if (said.text === null) box.append(h("p", { class: "note" }, T.alreadyEnglish));
+            else box.append(h("p", { class: "quote", lang: "en" }, T.quoted(said.text)), googleBadge());
+            button.remove();
+            focusOn(box);
+          } finally {
+            busy = false;
+            button.removeAttribute("aria-disabled");
+          }
+        }),
+    },
+    T.translate,
+  );
+  box.append(button);
+  return box;
+}
+
+// Google's rules: beside every translation, unaltered, linking to its site
+// (public/google-translate/README.md in the app).
+function googleBadge() {
+  const files = (colour) => ["", "@2x", "@3x"].map((size, i) => `/google-translate/${colour}-regular${size}.png ${i + 1}x`).join(", ");
+  return h(
+    "a",
+    { href: "http://translate.google.com", target: "_blank", rel: "noreferrer", class: "badge" },
+    h(
+      "picture",
+      {},
+      h("source", { srcset: files("color"), media: "(prefers-color-scheme: light)" }),
+      h("img", { src: "/google-translate/white-regular.png", srcset: files("white"), width: 176, height: 16, alt: T.googleBadge }),
+    ),
+    h("span", { class: "sr-only" }, ` ${T.opensNewTab}`),
+  );
 }
 
 // lines: what a list adds under the report. buttons: given the id of the
@@ -80,6 +137,7 @@ export function card(report, { marks = [], lines = [], buttons = () => [], brief
     !brief && h("p", { class: "facts" }, facts.flatMap((fact, i) => (i ? [" · ", fact] : [fact]))),
     !brief && counts.length > 0 && h("p", { class: "note" }, counts.join(" · ")),
     report.text !== null && h("p", { class: "quote" }, T.quoted(report.text)),
+    report.text !== null && translation(report.handle, id),
     !brief && report.taken_off && report.text === null && h("p", { class: "note" }, T.takenOff),
     lines.filter(Boolean).map((line) => h("p", {}, line)),
     photos(report, id),

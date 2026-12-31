@@ -2115,9 +2115,26 @@ insert into moderation.limits (what, an_hour, a_day, switched_on) values
   ('yes', 5, 15, true),
   ('no', 10, 30, true),
   ('restore', 10, 30, true),           -- restore a report, or ask for it
+  ('translate', 30, 100, true),        -- have a text translated
+  ('translate_characters', null, 7500, true),  -- in those texts, for all moderators together
   ('new_account', null, 2, false),     -- reports in an account's first 24 hours
   ('same_text', null, null, false)     -- not the same text twice
 on conflict (what) do nothing;
+
+-- How many texts each moderator had translated, per hour. Only the count, never
+-- which text, and only for the last 24 hours.
+create table moderation.translations (
+  moderator text not null references moderation.moderators (name) on delete cascade,
+  hour      timestamptz not null default date_trunc('hour', now()),
+  how_many  integer not null default 1,
+  primary key (moderator, hour)
+);
+
+-- How many characters of today's went to Google for the moderation site.
+create table moderation.translated_characters (
+  utc_day    date primary key,
+  characters integer not null default 0
+);
 
 -- Who did what, why and in which hour. Never about whom, or which report.
 -- message is the number that pg_net gave the message to the owner, until it is
@@ -2984,13 +3001,30 @@ as $$
   group by a.an_hour, a.a_day;
 $$;
 
+-- The same for translations, which have a count of their own.
+create function moderation.translations_left(p_moderator text)
+returns integer
+language sql
+stable
+set search_path = ''
+as $$
+  select greatest(0, least(
+    a.an_hour - coalesce(sum(t.how_many) filter (where t.hour >= date_trunc('hour', now()) - interval '1 hour'), 0),
+    a.a_day - coalesce(sum(t.how_many), 0)))::integer
+  from moderation.limits a
+  left join moderation.translations t on t.moderator = p_moderator and t.hour >= date_trunc('hour', now()) - interval '24 hours'
+  where a.what = 'translate'
+  group by a.an_hour, a.a_day;
+$$;
+
 create function moderation.all_left(p_moderator text)
 returns jsonb
 language sql
 stable
 set search_path = ''
 as $$
-  select jsonb_object_agg(a.what, moderation.left_of(p_moderator, a.what)) from moderation.limits a where a.an_hour is not null;
+  select jsonb_object_agg(a.what, moderation.left_of(p_moderator, a.what)) from moderation.limits a
+  where a.an_hour is not null and a.what <> 'translate';
 $$;
 
 -- A text as it is compared with others, or null if it is too short to say
@@ -3078,6 +3112,7 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
            'kind', o.category, 'text', o.description,
+           'handle', case when o.description is not null then moderation.handle(p_secret, 'text', o.id) end,
            'photos', case when o.hidden = 1 then '[]' else moderation.photo_handles(o.id, p_secret) end) order by random()), '[]')
   into others
   from (
@@ -3308,6 +3343,164 @@ revoke execute on function public.mod_read(text, text, text) from public, anon, 
 revoke execute on function public.mod_photo(text, text, text) from public, anon, authenticated, service_role;
 grant execute on function public.mod_read(text, text, text) to anon;
 grant execute on function public.mod_photo(text, text, text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- Translating a text into English
+-- ---------------------------------------------------------------------
+
+-- An answer that always has the same length: Supabase's logs keep how long an
+-- answer was, and that would say how long a text is. A translation has 4,000
+-- characters at most, and jsonb writes one with 6 bytes at most.
+create function moderation.of_one_length(p_answer jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_answer || jsonb_build_object('fill', repeat(' ', greatest(0, 24200 - octet_length(p_answer::text))));
+$$;
+
+-- For the Edge Function moderation-translate only: what to do about the text
+-- behind a handle. p_again: it asked a moment ago and was told to wait. Says
+-- in "state":
+--   saved  here is the translation (null: it is in English already)
+--   wait   a reader's request for the same translation is on its way
+--   ask    send "original" to Google, then call mod_translated()
+-- or refuses: closed, session, gone, limit (this moderator's), day (the
+-- characters of the day). This counts as use, and every press counts toward
+-- the limit, also for a saved translation.
+--
+-- A text on the map uses the translation that ICEPik keeps for its readers.
+-- One that is hidden or taken off the map is never kept.
+-- Nor is the text of an account's other reports, wherever it is: whoever then
+-- found it translated already on the map would know which pin it is. For the
+-- same reason the answer about those doesn't depend on whether the report is
+-- still on the map. Both can use what is kept for the same text of any pin.
+create function public.mod_translate(p_site_key text, p_session text, p_text text, p_again boolean)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  -- For ICEPik's readers and the moderators together, as in app/api/translate/route.ts.
+  daily_limit constant integer := 15000;
+  session moderation.sessions;
+  report uuid;
+  words text;
+  on_map boolean;
+  used integer;
+  allowed integer;
+  now_state text;
+  now_text text;
+  now_ticket timestamptz;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.of_one_length(moderation.refuse('closed'));
+  end if;
+  session := moderation.session(p_session);
+  if session.id is null then
+    return moderation.of_one_length(moderation.refuse('session'));
+  end if;
+  -- Several presses at once wait for each other here, so all of them count.
+  update moderation.sessions s set seen_at = now(), used_at = now() where s.id = session.id;
+  if p_again is not true then
+    if coalesce(moderation.translations_left(session.moderator), 0) = 0 then
+      return moderation.of_one_length(moderation.refuse('limit'));
+    end if;
+    insert into moderation.translations as t (moderator) values (session.moderator)
+    on conflict (moderator, hour) do update set how_many = t.how_many + 1;
+  end if;
+
+  report := moderation.from_handle(session.secret, 'report', p_text);
+  if report is not null then
+    select coalesce(s.description, h.description), s.hidden = 0 into words, on_map
+    from public.sightings s
+    left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
+    where s.id = report and s.expires_at > now();
+  else
+    select coalesce(s.description, h.description), false into words, on_map
+    from public.sightings s
+    left join moderation.hidden h on h.sighting_id = s.id and h.block_id is null
+    where s.id = moderation.from_handle(session.secret, 'text', p_text);
+  end if;
+  if (words ~ '[^[:space:]]') is not true then
+    return moderation.of_one_length(moderation.refuse('gone'));
+  end if;
+
+  -- The moderators together get only a part of the day's characters, so that
+  -- the readers' translations never run out because of them.
+  insert into moderation.translated_characters (utc_day) values (moderation.today()) on conflict (utc_day) do nothing;
+  select c.characters into used from moderation.translated_characters c where c.utc_day = moderation.today() for update;
+  select case when used + char_length(words) <= a.a_day then daily_limit else 0 end into allowed
+  from moderation.limits a where a.what = 'translate_characters';
+  allowed := coalesce(allowed, 0);
+
+  if on_map then
+    -- With 0 characters it still gives a translation that is kept.
+    select t.state, t.original, t.translated, t.ticket into now_state, words, now_text, now_ticket
+    from public.start_translation(report, 'en', allowed) t;
+  else
+    select 'saved', t.translated into now_state, now_text
+    from public.sighting_translations t
+    join public.sightings s on s.id = t.sighting_id
+    where s.description = words and s.hidden = 0 and s.expires_at > now() and t.language = 'en' and t.asked_at is null
+    limit 1;
+    if not found then
+      -- Counted before Google is asked, as start_translation() does.
+      insert into public.translation_usage as u (utc_day, characters_used)
+      select moderation.today(), char_length(words) where char_length(words) <= allowed
+      on conflict (utc_day) do update
+      set characters_used = u.characters_used + excluded.characters_used
+      where u.characters_used + excluded.characters_used <= allowed;
+      now_state := case when found then 'ask' else 'limit' end;
+    end if;
+  end if;
+
+  if now_state = 'ask' then
+    update moderation.translated_characters c set characters = c.characters + char_length(words) where c.utc_day = moderation.today();
+    return moderation.of_one_length(jsonb_build_object('ok', true, 'state', 'ask', 'original', words, 'ticket', now_ticket));
+  elsif now_state in ('saved', 'wait') then
+    return moderation.of_one_length(jsonb_build_object('ok', true, 'state', now_state, 'translated', now_text));
+  end if;
+  return moderation.of_one_length(moderation.refuse(case when now_state = 'limit' then 'day' else 'gone' end));
+end;
+$$;
+
+-- After Google has answered, or hasn't (p_answered). Keeps the translation if
+-- there is a ticket: only a text on the map has one, and it is worth nothing
+-- any more once the report has been hidden. Then says whether the moderator may
+-- still see it: the site can have been locked meanwhile, or the session ended.
+-- A translation isn't kept then, and the next reader asks again.
+create function public.mod_translated(
+  p_site_key text, p_session text, p_text text, p_ticket timestamptz, p_answered boolean, p_translated text
+)
+returns jsonb
+language plpgsql
+volatile
+security definer set search_path = ''
+as $$
+declare
+  session moderation.sessions;
+begin
+  if not moderation.is_open(p_site_key) then
+    return moderation.refuse('closed');
+  end if;
+  session := moderation.session(p_session);
+  if session.id is null then
+    return moderation.refuse('session');
+  end if;
+  if p_ticket is not null then
+    perform public.finish_translation(moderation.from_handle(session.secret, 'report', p_text), 'en', p_ticket, p_answered, p_translated);
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke execute on function public.mod_translate(text, text, text, boolean) from public, anon, authenticated, service_role;
+revoke execute on function public.mod_translated(text, text, text, timestamptz, boolean, text) from public, anon, authenticated, service_role;
+grant execute on function public.mod_translate(text, text, text, boolean) to service_role;
+grant execute on function public.mod_translated(text, text, text, timestamptz, boolean, text) to service_role;
 
 -- ---------------------------------------------------------------------
 -- Hiding and restoring
@@ -4406,6 +4599,8 @@ begin
   -- pg_net has forgotten the answer by then.
   update moderation.log l set arrived = false, message = null where l.message is not null and l.hour < now() - interval '1 day';
   delete from moderation.log l where l.hour < now() - interval '90 days';
+  delete from moderation.translations t where t.hour < date_trunc('hour', now()) - interval '24 hours';
+  delete from moderation.translated_characters c where c.utc_day < moderation.today();
 end;
 $$;
 
@@ -4420,7 +4615,8 @@ as $$
 begin
   -- "settings" first, as every call does.
   lock table moderation.settings, moderation.sessions, moderation.moderators, moderation.limits, moderation.blocks,
-    moderation.hidden, moderation.requests, moderation.picks, moderation.log in access exclusive mode;
+    moderation.hidden, moderation.requests, moderation.picks, moderation.log, moderation.translations,
+    moderation.translated_characters in access exclusive mode;
   update moderation.settings set one = one;
   update moderation.sessions set id = id;
   update moderation.moderators set name = name;
@@ -4430,6 +4626,8 @@ begin
   update moderation.requests set id = id;
   update moderation.picks set sighting_id = sighting_id;
   update moderation.log set id = id;
+  update moderation.translations set hour = hour;
+  update moderation.translated_characters set utc_day = utc_day;
 end;
 $$;
 
@@ -4456,6 +4654,8 @@ begin
     'cluster moderation.requests using requests_pkey',
     'cluster moderation.picks using picks_pkey',
     'cluster moderation.log using log_pkey',
+    'cluster moderation.translations using translations_pkey',
+    'cluster moderation.translated_characters using translated_characters_pkey',
     'cluster public.map_removals using map_removals_pkey',
     -- pg_cron notes every run of the other job to the second, and so when a
     -- report was hidden; the log keeps only the hour. Finished runs go at once,

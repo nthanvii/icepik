@@ -74,6 +74,19 @@ export const T = {
   photoAlt: (number, of) => `Photo ${number} of ${of} of the report`,
   photoGone: "That photo is no longer there.",
 
+  // Under a report's text.
+  translate: "Translate with Google",
+  alreadyEnglish: "This text is already in English.",
+  googleBadge: "Powered by Google Translate",
+  opensNewTab: "(opens in a new tab)",
+  notTranslated: {
+    gone: "This text is no longer there.",
+    limit: "You have reached your limit for translations. Try again later.",
+    day: "No more translations today. They start again at midnight UTC.",
+    failed: "Google’s translation didn’t come. Try again.",
+    unreachable: "The server couldn’t be reached. Try again.",
+  },
+
   // Why, as written after "Reason given:" and after a moderator's name.
   reasons: {
     not_true: "not true",
