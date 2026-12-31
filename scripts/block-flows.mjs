@@ -459,6 +459,37 @@ if (wants("blocked")) {
     await close(page);
   }
 
+  // Somebody blocked can still take their own sighting off the map: that ends
+  // its link to their account.
+  for (const size of ["1280x800", "390x844"]) {
+    const page = await newPage({ size, feed: {} });
+    const id = await account(page);
+    await quiet(page);
+    const headers = { authorization: `Bearer ${(await sessionOf(page)).access_token}` };
+    await fetch(`${MOCK}/rest/v1/sightings`, { method: "POST", headers, body: JSON.stringify({ lat: 39.952, lng: -75.166, category: "patrol", location_label: "Own Street" }) });
+    await block(id, 7);
+    await reopen(page);
+    await says(page, BLOCKED(inDays(7)));
+    await marker(page, markerFor(inDays(7)));
+    await quiet(page);
+    const own = page.locator(".report-list .report-row").filter({ hasText: "Own Street" });
+    const linked = async () => (await (await fetch(`${MOCK}/rest/v1/sighting_reporters`, { headers })).json()).length;
+    const before = [await until(() => own.count(), (now) => now === 1), await linked()];
+    // On a phone the list is a tab of its own, and the message lies over its top.
+    await page.click(".notice button");
+    if (size === "390x844") await page.click(".rail-reports");
+    await own.first().click();
+    await page.waitForSelector(".detail-card");
+    await page.getByRole("button", { name: "Delete this sighting" }).click();
+    await shot(page, `delete-own-${size}`);
+    await page.locator(".confirm-row .danger-button").click();
+    const said = await says(page, "Sighting deleted.");
+    const after = [await until(() => own.count(), (now) => now === 0), await linked()];
+    check(`A blocked person can delete their own sighting that is on the map, with a marker (${size})`, said && before.join() === "1,1" && after.join() === "0,0", `${before} then ${after}: ${await notice(page)}`);
+    check(`...and the block and its marker stay (${size})`, (await markerOf(page))?.value === markerFor(inDays(7)) && (await page.click(".report-button"), await says(page, BLOCKED(inDays(7)))), await notice(page));
+    await close(page);
+  }
+
   // Voting, with an account and without one.
   const page = await newPage({ marker: markerFor(inDays(7)) });
   await quiet(page);

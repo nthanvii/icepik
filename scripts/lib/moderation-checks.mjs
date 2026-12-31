@@ -1204,6 +1204,32 @@ export async function moderationChecks({ sql, copy, read, check: note, together,
     facts.canDelete = db(`set local icepik.who = '${other}'; set local role authenticated; select public.delete_my_account()`) === "";
     return all(facts);
   });
+  await check("Moderation: a blocked account can delete its own reports that are still on the map, and nothing ties them to it then", () => {
+    full();
+    const ana = moderator();
+    const [troll, other] = [person(DB, true), person(DB)];
+    const session = browser(troll);
+    report(troll, "The one that was judged");
+    // Confirmed ones stay on the map, and the others until their second comes.
+    const stays = report(troll, "Two people confirmed this", "confirm_count = 2");
+    const waits = report(troll, "On the map for a few minutes");
+    const theirs = report(other, "Of somebody else");
+    photo(stays);
+    const facts = { blocked: on(ana, "The one that was judged", "block").done === "blocked" && blocked(troll) === true && state(troll, session) === "m" };
+    const as = (what) => db(`set local icepik.who = '${troll}'; set local icepik.browser = '${session}'; set local role authenticated; ${what}`);
+    const mine = () => as("select string_agg(r.sighting_id::text, ' ' order by r.sighting_id) from public.sighting_reporters r join public.sightings s on s.id = r.sighting_id");
+    // What the app shows as one's own.
+    facts.shown = mine() === [stays, waits].sort().join(" ") || mine();
+    const remove = (id) => as(`select public.delete_my_sighting('${id}')`);
+    for (const [name, id] of Object.entries({ stays, waits })) {
+      facts[`${name}: goes`] = remove(id) === "" && !onMap(id);
+      facts[`${name}: no trace`] = db(`select (select count(*) from public.sightings where id = '${id}') + (select count(*) from public.sighting_reporters where sighting_id = '${id}')
+        + (select count(*) from public.sighting_photos where sighting_id = '${id}') + (select count(*) from moderation.hidden where sighting_id = '${id}')`) === "0";
+    }
+    facts.notOthers = fails(() => remove(theirs), "You can only delete active sightings you posted.") === true && onMap(theirs);
+    facts.blockStays = blocks().length === 1 && blocks()[0].until === inDays(8) && blocked(troll) === true && state(troll, session) === "m";
+    return all(facts);
+  });
   await check("Moderation: a block needs the account to have been opened, a reason, and a number of days that exists", () => {
     full();
     const [ana, ben] = [moderator(), moderator()];
