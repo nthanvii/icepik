@@ -155,7 +155,7 @@ npx mapshaper@0.6.102 osm-148838.geojson -explode -each "$(cat scripts/service-a
 
 ---
 
-## Screenshots
+## Screenshots (OUTDATED)
 
 **Sign-up page on the live site, with the web address showing**
 ![Sign up page](screenshots/template-sign-up.webp)
